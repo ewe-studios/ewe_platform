@@ -10,5 +10,6 @@ pub use visual::{
     save_motion_strip_with_reference_png, save_side_by_side_png, should_keep_scans,
     should_update_references, MotionVisualSpec, StillVisualSpec, VisualCaptureConfig,
     VisualCompareError, VisualComparison, VisualCrop, VisualCropRect, VisualPlatform,
-    VisualThemeVariant, VisualThresholds, KEEP_SCANS_ENV, KEEP_STILLS_FLAG, UPDATE_REFERENCES_ENV,
+    VisualRenderMode, VisualThemeVariant, VisualThresholds, KEEP_SCANS_ENV, KEEP_STILLS_FLAG,
+    UPDATE_REFERENCES_ENV,
 };

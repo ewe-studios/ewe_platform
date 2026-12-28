@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 
 use foundation_ui_native::inspect::visual::{
     assert_motion_matches, assert_still_matches, crop_png, MotionVisualSpec, StillVisualSpec,
-    VisualCrop, VisualPlatform, VisualThemeVariant, VisualThresholds,
+    VisualCrop, VisualPlatform, VisualRenderMode, VisualThemeVariant, VisualThresholds,
 };
 use tempfile::tempdir;
 
@@ -158,4 +158,49 @@ fn assert_motion_matches_verifies_frames_and_progression() {
     let results = assert_motion_matches(&spec, &[frame0, frame1]);
     assert_eq!(results.len(), 2);
     assert!(!spec.scans_dir().exists());
+}
+
+#[test]
+fn visual_render_mode_separates_on_device_and_server_artifacts() {
+    assert_eq!(
+        VisualRenderMode::ALL,
+        [VisualRenderMode::OnDevice, VisualRenderMode::ServerRendered]
+    );
+    assert_eq!(VisualRenderMode::OnDevice.slug(), "on-device");
+    assert_eq!(VisualRenderMode::ServerRendered.slug(), "server");
+
+    let root = Path::new("tests/visuals");
+
+    let web_local = StillVisualSpec::new(root, "alert", "light", VisualPlatform::Web)
+        .with_render_mode(VisualRenderMode::OnDevice);
+    assert!(web_local
+        .reference_path()
+        .ends_with("tests/visuals/alert/web/references/on-device-light.png"));
+    assert!(web_local
+        .scan_dir()
+        .ends_with("tests/visuals/alert/web/.scans/on-device-light"));
+
+    let web_server = StillVisualSpec::new(root, "alert", "light", VisualPlatform::Web)
+        .with_render_mode(VisualRenderMode::ServerRendered);
+    assert!(web_server
+        .reference_path()
+        .ends_with("tests/visuals/alert/web/references/server-light.png"));
+
+    let android_material_server =
+        StillVisualSpec::new(root, "alert", "dark", VisualPlatform::Android)
+            .with_theme_variant(VisualThemeVariant::Material)
+            .with_render_mode(VisualRenderMode::ServerRendered);
+    assert!(android_material_server
+        .reference_path()
+        .ends_with("tests/visuals/alert/android/references/material-server-dark.png"));
+
+    let ios_local_motion = MotionVisualSpec::new(root, "carousel", "next-slide", VisualPlatform::Ios)
+        .with_theme_variant(VisualThemeVariant::AppleIos)
+        .with_render_mode(VisualRenderMode::OnDevice);
+    assert!(ios_local_motion
+        .reference_dir()
+        .ends_with("tests/visuals/carousel/ios/references/ios-on-device-next-slide"));
+    assert!(ios_local_motion
+        .scan_dir()
+        .ends_with("tests/visuals/carousel/ios/.scans/ios-on-device-next-slide"));
 }

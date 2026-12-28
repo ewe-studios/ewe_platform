@@ -80,6 +80,29 @@ impl VisualThemeVariant {
     }
 }
 
+/// Frame origin under test: local on-device rendering or server-rendered remote frames.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VisualRenderMode {
+    /// Local on-device frame rendered without a remote server.
+    OnDevice,
+    /// Remote frame delivered by a server backend.
+    ServerRendered,
+}
+
+impl VisualRenderMode {
+    /// All render modes that parity suites verify.
+    pub const ALL: [Self; 2] = [Self::OnDevice, Self::ServerRendered];
+
+    /// Return the filename slug for this render mode.
+    #[must_use]
+    pub const fn slug(self) -> &'static str {
+        match self {
+            Self::OnDevice => "on-device",
+            Self::ServerRendered => "server",
+        }
+    }
+}
+
 /// Device-pixel crop rectangle that zooms into one component region.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct VisualCrop {
@@ -304,6 +327,8 @@ pub struct StillVisualSpec {
     pub platform: VisualPlatform,
     /// Optional design system variant prefix (`gpuikit`, `material`, or `ios`).
     pub theme_variant: Option<VisualThemeVariant>,
+    /// Optional render mode prefix (`on-device` or `server`).
+    pub render_mode: Option<VisualRenderMode>,
     /// Per-platform directory containing `references/` and `.scans/`.
     pub platform_dir: PathBuf,
     /// Comparison thresholds for this specification.
@@ -333,6 +358,7 @@ impl StillVisualSpec {
             name: name.into(),
             platform,
             theme_variant: None,
+            render_mode: None,
             platform_dir,
             thresholds: VisualThresholds::default(),
             actual_crop: None,
@@ -344,6 +370,13 @@ impl StillVisualSpec {
     #[must_use]
     pub const fn with_theme_variant(mut self, variant: VisualThemeVariant) -> Self {
         self.theme_variant = Some(variant);
+        self
+    }
+
+    /// Prefix reference and scan artifacts with a render mode (`on-device` or `server`).
+    #[must_use]
+    pub const fn with_render_mode(mut self, mode: VisualRenderMode) -> Self {
+        self.render_mode = Some(mode);
         self
     }
 
@@ -376,13 +409,10 @@ impl StillVisualSpec {
         self
     }
 
-    /// Return the artifact base name, prefixed with the theme variant when set.
+    /// Return the artifact base name, prefixed with theme variant and render mode when set.
     #[must_use]
     pub fn artifact_name(&self) -> String {
-        match self.theme_variant {
-            Some(variant) => format!("{}-{}", variant.slug(), self.name),
-            None => self.name.clone(),
-        }
+        format_artifact_name(self.theme_variant, self.render_mode, &self.name)
     }
 
     /// Return the co-located `references/` directory for this component and platform.
@@ -422,6 +452,8 @@ pub struct MotionVisualSpec {
     pub platform: VisualPlatform,
     /// Optional design system variant prefix (`gpuikit`, `material`, or `ios`).
     pub theme_variant: Option<VisualThemeVariant>,
+    /// Optional render mode prefix (`on-device` or `server`).
+    pub render_mode: Option<VisualRenderMode>,
     /// Per-platform directory containing `references/` and `.scans/`.
     pub platform_dir: PathBuf,
     /// Comparison thresholds for this specification.
@@ -453,6 +485,7 @@ impl MotionVisualSpec {
             name: name.into(),
             platform,
             theme_variant: None,
+            render_mode: None,
             platform_dir,
             thresholds: VisualThresholds::default(),
             expect_motion: true,
@@ -465,6 +498,13 @@ impl MotionVisualSpec {
     #[must_use]
     pub const fn with_theme_variant(mut self, variant: VisualThemeVariant) -> Self {
         self.theme_variant = Some(variant);
+        self
+    }
+
+    /// Prefix reference and scan artifacts with a render mode (`on-device` or `server`).
+    #[must_use]
+    pub const fn with_render_mode(mut self, mode: VisualRenderMode) -> Self {
+        self.render_mode = Some(mode);
         self
     }
 
@@ -504,13 +544,10 @@ impl MotionVisualSpec {
         self
     }
 
-    /// Return the artifact base name, prefixed with the theme variant when set.
+    /// Return the artifact base name, prefixed with theme variant and render mode when set.
     #[must_use]
     pub fn artifact_name(&self) -> String {
-        match self.theme_variant {
-            Some(variant) => format!("{}-{}", variant.slug(), self.name),
-            None => self.name.clone(),
-        }
+        format_artifact_name(self.theme_variant, self.render_mode, &self.name)
     }
 
     /// Return the co-located `references/` directory for this component and platform.
@@ -1022,6 +1059,19 @@ fn write_motion_scan_frames(scan_dir: &Path, frames: &[Vec<u8>]) -> Vec<PathBuf>
         scan_paths.push(path);
     }
     scan_paths
+}
+
+fn format_artifact_name(
+    theme_variant: Option<VisualThemeVariant>,
+    render_mode: Option<VisualRenderMode>,
+    name: &str,
+) -> String {
+    match (theme_variant, render_mode) {
+        (Some(variant), Some(mode)) => format!("{}-{}-{name}", variant.slug(), mode.slug()),
+        (Some(variant), None) => format!("{}-{name}", variant.slug()),
+        (None, Some(mode)) => format!("{}-{name}", mode.slug()),
+        (None, None) => name.to_string(),
+    }
 }
 
 fn frame_filename(index: usize) -> String {
