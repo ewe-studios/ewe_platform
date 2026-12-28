@@ -1,26 +1,14 @@
 //! Unit tests for the reusable visual acceptance framework in `foundation_ui_native`.
 
-use std::{fs, io::Cursor, path::Path};
+use std::{fs, path::Path};
 
 use foundation_ui_native::inspect::visual::{
     assert_motion_matches, assert_still_matches, crop_png, MotionVisualSpec, StillVisualSpec,
     VisualCrop, VisualPlatform, VisualThemeVariant, VisualThresholds,
 };
-use image::{ImageFormat, Rgba, RgbaImage};
 use tempfile::tempdir;
 
-fn encode_test_png(width: u32, height: u32, paint: impl Fn(u32, u32) -> [u8; 4]) -> Vec<u8> {
-    let mut img = RgbaImage::new(width, height);
-    for y in 0..height {
-        for x in 0..width {
-            img.put_pixel(x, y, Rgba(paint(x, y)));
-        }
-    }
-    let mut out = Cursor::new(Vec::new());
-    img.write_to(&mut out, ImageFormat::Png)
-        .expect("Encode synthetic PNG");
-    out.into_inner()
-}
+use crate::support::png::encode_test_png;
 
 #[test]
 fn visual_platform_and_theme_variant_paths_match_layout() {

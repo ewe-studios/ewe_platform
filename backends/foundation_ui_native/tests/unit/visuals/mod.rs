@@ -1,3 +1,4 @@
-//! Unit tests for visual inspection and visual acceptance utilities.
+//! Visual comparison and acceptance unit tests.
 
 mod acceptance;
+mod compare;
