@@ -414,7 +414,7 @@ fn resolve_child_deadline(
     }
 }
 
-/// Builder for executing a local taskless child [`DurableAction`] under a parent [`TaskContext`].
+/// Builder for executing or scheduling a [`DurableAction`] child under a parent [`TaskContext`].
 pub struct ChildExecutionBuilder<'a, A: DurableAction> {
     parent: &'a TaskContext,
     action: A,
@@ -572,6 +572,17 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 }
             }
         })
+    }
+
+    /// Schedules the action as a remote task-backed child promise and returns a [`ChildHandle`].
+    pub fn schedule(self) -> WorkerFuture<'a, ChildHandle> {
+        ChildScheduleBuilder {
+            parent: self.parent,
+            action_name: self.action.action_name().to_owned(),
+            version: self.action.version().to_owned(),
+            options: self.options,
+        }
+        .schedule()
     }
 }
 

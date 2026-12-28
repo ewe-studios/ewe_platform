@@ -3,7 +3,7 @@
 ## Context
 
 Inside a `#[valtron::durable_task]` handler, `TaskContext` exposes `deadline(&self) -> u64` (the parent promise's deadline) and provides three child-creation entry points:
-1. `ctx.create<A: DurableAction + 'static>(action: A, payload: PromisePayload) -> ChildExecutionBuilder<'_, A>` (finalized by `.execute()` only, for local memoized taskless child steps).
+1. `ctx.create<A: DurableAction + 'static>(action: A, payload: PromisePayload) -> ChildExecutionBuilder<'_, A>` (finalized by `.execute()` for local memoized taskless child steps, or `.schedule()` for remote task-backed children returning `ChildHandle`).
 2. `ctx.task<D: DurableTask + Default>(payload: PromisePayload) -> ChildScheduleBuilder<'_>` (finalized by `.schedule()`, for `#[valtron::durable_task]` remote/worker children returning `ChildHandle`).
 3. `ctx.create_remote(action_name: impl Into<String>, version: impl Into<String>, payload: PromisePayload) -> ChildScheduleBuilder<'_>` (finalized by `.schedule()`, for remote `(action_name, version)` pairs returning `ChildHandle`).
 
@@ -40,6 +40,8 @@ Finalizers:
     - When `wait_settled` wins first, drops `action.run` and maps the settled promise uniformly.
   - On `CreateOutcome::Created(p)` or `CreateOutcome::Existing(p)` where `p.status != Pending` (already settled or created past deadline):
     - Skips `action.run` and maps `p` directly to `Ok(p)` (`Resolved`) or `Err(ErrorTrace<WorkerError::{Failed, Cancelled, TimedOut}>)`.
+- `ChildExecutionBuilder::schedule(self) -> WorkerFuture<'a, ChildHandle>`:
+  - Delegates to the same remote task scheduling logic as `ChildScheduleBuilder::schedule()`, using `action.action_name()` and `action.version()`, without running `action.run` locally.
 - `ChildScheduleBuilder::schedule(self) -> WorkerFuture<'a, ChildHandle>`:
   - Creates a task-backed child promise via `transport.create_task(...)` and returns `ChildHandle`.
 
@@ -67,6 +69,12 @@ Feature: Child steps, handles, and idempotent replay on TaskContext
       When the parent calls ctx.task::<charge_card>(payload).with_child_id("charge").schedule().await
       Then the parent task moves to Blocked while keeping its active lock and ChildHandle reports is_created() true
       And when a worker dispatches and fulfills "order-42.charge", ChildHandle::wait() resolves Ok and the parent unblocks to Locked and settles Resolved
+
+    Scenario: Parent task schedules a remote child task via ctx.create(action, payload).schedule() and awaits ChildHandle::wait()
+      Given a DurableWorker with the parent and remote child handler registered
+      When the parent calls ctx.create(action, payload).with_child_id("charge_action").schedule().await
+      Then the action does not run locally, the parent task moves to Blocked with an active lock, and ChildHandle reports is_created() true with the action name and version
+      And when a remote worker executes the scheduled child, ChildHandle::wait() resolves Ok and the parent settles Resolved
 
     Scenario: Nested sub-child inside a child task extends lineage with double colons
       Given a root task "order-42" that schedules direct child "order-42.charge"

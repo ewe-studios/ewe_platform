@@ -282,6 +282,54 @@ impl DurableTask for LocalChildParentTask {
     }
 }
 
+/// Parent task for scheduling a [`DurableAction`] remotely via `ctx.create(action, payload).schedule()`.
+struct ScheduleActionChildParentTask {
+    local_runs: Arc<AtomicUsize>,
+    is_created: Arc<AtomicBool>,
+    has_task_id: Arc<AtomicBool>,
+    child_id: Arc<Mutex<Option<PromiseId>>>,
+}
+
+impl DurableTask for ScheduleActionChildParentTask {
+    fn action_name(&self) -> &'static str {
+        "schedule_action_child_parent"
+    }
+
+    fn version(&self) -> &'static str {
+        "1.0.0"
+    }
+
+    fn run(&self, ctx: TaskContext, payload: PromisePayload) -> TaskRunFuture<'_> {
+        let local_runs = self.local_runs.clone();
+        let is_created = self.is_created.clone();
+        let has_task_id = self.has_task_id.clone();
+        let child_id = self.child_id.clone();
+        Box::pin(async move {
+            let action = CountingStepAction {
+                name: "charge_card",
+                version: "1.0.0",
+                runs: local_runs,
+            };
+            let handle = ctx
+                .create(action, payload)
+                .with_child_id("charge_action")
+                .schedule()
+                .await
+                .map_err(|err| PromisePayload::text(format!("schedule failed: {err}")))?;
+            is_created.store(handle.is_created(), Ordering::SeqCst);
+            has_task_id.store(handle.task_id().is_some(), Ordering::SeqCst);
+            *child_id.lock().expect("lock child id") = Some(handle.id());
+
+            let settled = handle
+                .wait()
+                .await
+                .map_err(|err| PromisePayload::text(format!("wait failed: {err}")))?;
+            let child_out = settled.result.as_ref().map_or("none", payload_text);
+            Ok(PromisePayload::text(format!("order-complete:{child_out}")))
+        })
+    }
+}
+
 /// Parent task for Scenario 2: schedules `charge_card` via `ctx.task::<charge_card>` and awaits `wait()`.
 struct RemoteChildParentTask {
     is_created: Arc<AtomicBool>,
@@ -814,6 +862,35 @@ impl<'a> PromiseChildrenDsl<'a> {
         self.handles.insert("main".to_owned(), handle);
     }
 
+    async fn given_parent_for_scheduling_durable_action_remotely(&mut self) {
+        self.registry
+            .register::<charge_card>()
+            .expect("register charge_card");
+        self.registry
+            .register_instance(ScheduleActionChildParentTask {
+                local_runs: self.runs_a.clone(),
+                is_created: self.flag_a.clone(),
+                has_task_id: self.flag_b.clone(),
+                child_id: self.child_id_slot.clone(),
+            })
+            .expect("register ScheduleActionChildParentTask");
+        let root = self.env.root_alias("order_42_create_schedule");
+        let handle = self
+            .env
+            .client
+            .create_remote(
+                "schedule_action_child_parent",
+                "1.0.0",
+                PromisePayload::text("card-1"),
+            )
+            .with_root_id(&root)
+            .schedule()
+            .await
+            .expect("schedule action child parent");
+        self.roots.insert("main".to_owned(), root);
+        self.handles.insert("main".to_owned(), handle);
+    }
+
     async fn given_parent_and_charge_card_handlers_registered(&mut self) {
         self.registry
             .register::<charge_card>()
@@ -1285,6 +1362,26 @@ impl<'a> PromiseChildrenDsl<'a> {
         assert!(task.locked_by.is_some());
         assert!(self.flag_a.load(Ordering::SeqCst));
         assert!(self.flag_b.load(Ordering::SeqCst));
+    }
+
+    async fn and_scheduled_action_child_used_action_name_and_version_without_local_run(&self) {
+        assert_eq!(
+            self.runs_a.load(Ordering::SeqCst),
+            0,
+            "schedule() must not run the DurableAction locally"
+        );
+        let root = self.roots.get("main").expect("main root");
+        let child_name = format!("{root}.charge_action");
+        let stored = self
+            .env
+            .store
+            .get_by_name(&child_name)
+            .await
+            .expect("get scheduled action child")
+            .expect("scheduled action child must exist");
+        assert_eq!(stored.action_name, "charge_card");
+        assert_eq!(stored.version, "1.0.0");
+        assert!(stored.task.is_some());
     }
 
     fn and_child_fulfilled_and_parent_unblocked_and_settled_resolved(&self) {
@@ -1866,6 +1963,21 @@ impl<'a> PromiseChildrenSpec<'a> {
         self.when_parent_schedules_child_blocks_and_worker_completes_child()
             .await;
         self.then_parent_blocked_with_active_lock_and_child_handle_reported_created();
+        self.and_child_fulfilled_and_parent_unblocked_and_settled_resolved();
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn parent_task_schedules_durable_action_via_create_schedule_and_awaits_remote_resolution(
+        &mut self,
+    ) {
+        self.given_parent_for_scheduling_durable_action_remotely()
+            .await;
+        self.when_parent_schedules_child_blocks_and_worker_completes_child()
+            .await;
+        self.then_parent_blocked_with_active_lock_and_child_handle_reported_created();
+        self.and_scheduled_action_child_used_action_name_and_version_without_local_run()
+            .await;
         self.and_child_fulfilled_and_parent_unblocked_and_settled_resolved();
     }
 

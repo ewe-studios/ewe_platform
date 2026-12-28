@@ -39,7 +39,7 @@ A `DurableWorker` backed by `LocalStoreTransport` (`MemoryPromiseStore` or `SqlP
 ## Behaviours
 
 - B1: `ctx.create(action, payload).execute()` creates a nested taskless child under `ctx.promise_name()`, runs `action.run` only when `Created(Pending)`, settles it, and returns `Ok(promise)` on `Resolved` or `Err(ErrorTrace<WorkerError::{Failed, Cancelled, TimedOut}>)` on non-resolved terminal states.
-- B2: `ctx.task::<T>(payload).schedule()` and `ctx.create_remote(name, version, payload).schedule()` create a nested task-backed child (moving the parent to `Blocked` when not detached) and return `ChildHandle` (`is_created()`, `is_existing()`, `handle()`, `wait()`, `refresh()`, `cancel()`).
+- B2: `ctx.create(action, payload).schedule()`, `ctx.task::<T>(payload).schedule()`, and `ctx.create_remote(name, version, payload).schedule()` create a nested task-backed child (moving the parent to `Blocked` when not detached) and return `ChildHandle` (`is_created()`, `is_existing()`, `handle()`, `wait()`, `refresh()`, `cancel()`).
 - B3: `.detached()` marks the child `detached = true` so the parent stays `Locked` and settles without waiting for the detached child.
 - B4: Nested sub-children inside a child `#[valtron::durable_task]` automatically extend the lineage with `::` (`{root}.{c1}::{c2}`) and preserve `root_scope` and `root_id`.
 - B5: When a parent task replays on a new worker after lease expiry, already-settled local and remote children return `CreateOutcome::Existing` immediately without re-executing, and the parent completes with the remaining steps.
