@@ -18,12 +18,12 @@ use crate::infra::helpers::promise_signer::TestActorSigner;
 use core::future::Future;
 use core::pin::Pin;
 use ewe_specs::{AliasGenerator, CachedAlias};
-use foundation_compact::crypto::{ActorPublicKey, ActorSigner, Blake3Hasher};
+use foundation_compact::crypto::{ActorPublicKey, ActorSigner};
 use foundation_compact::rng::SysRng;
 use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, Promise, PromiseId, PromiseStatus, PromiseStore,
-    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
+    CreateTaskRequest, LockTaskRequest, Promise, PromiseId, PromisePayload, PromiseStatus,
+    PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
     SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
 };
 use std::collections::BTreeMap;
@@ -410,7 +410,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             detached: false,
             action_name: String::from(DEFAULT_ACTION),
             version: None,
-            data: b"payload".to_vec(),
+            data: PromisePayload::binary(b"payload"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
         };
@@ -436,7 +436,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     promise_id: promise.id,
                     version: promise.version,
                     status: PromiseStatus::Resolved,
-                    result: Some(result.to_vec()),
+                    result: Some(PromisePayload::binary(result)),
                 },
             )
             .await
@@ -457,7 +457,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             detached: false,
             action_name: String::from(DEFAULT_ACTION),
             version: String::from(DEFAULT_VERSION),
-            data: b"task-payload".to_vec(),
+            data: PromisePayload::binary(b"task-payload"),
             metadata: BTreeMap::new(),
             deadline: Some(deadline),
         };
@@ -529,7 +529,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             detached: false,
             action_name: String::from("child_step"),
             version: None,
-            data: b"child-data".to_vec(),
+            data: PromisePayload::binary(b"child-data"),
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
         };
@@ -573,7 +573,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             detached: false,
             action_name: String::from("child_step_2"),
             version: None,
-            data: b"child-data-2".to_vec(),
+            data: PromisePayload::binary(b"child-data-2"),
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
         };
@@ -659,7 +659,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     promise_id: child2.id,
                     version: child2.version,
                     status: PromiseStatus::Resolved,
-                    result: Some(b"done-child-2".to_vec()),
+                    result: Some(PromisePayload::binary(b"done-child-2")),
                 },
             )
             .await
@@ -688,7 +688,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             detached: false,
             action_name: String::from(DEFAULT_ACTION),
             version: None,
-            data: data.to_vec(),
+            data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline,
         };
@@ -716,7 +716,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             detached: false,
             action_name: String::from(DEFAULT_ACTION),
             version: version.to_owned(),
-            data: data.to_vec(),
+            data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
             deadline,
         };
@@ -761,7 +761,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             detached: false,
             action_name: existing.action_name.clone(),
             version: Some(existing.version.clone()),
-            data: b"different-data".to_vec(),
+            data: PromisePayload::binary(b"different-data"),
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
         };
@@ -1042,7 +1042,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     fence,
                     version: promise.version,
                     status,
-                    result,
+                    result: result.map(PromisePayload::binary),
                 },
             )
             .await;
@@ -1083,7 +1083,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     detached: false,
                     action_name: String::from("spoof_action"),
                     version: None,
-                    data: Vec::new(),
+                    data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(self.future_deadline()),
                 },
@@ -1101,7 +1101,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     fence,
                     version: promise.version,
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"spoofed".to_vec()),
+                    result: Some(PromisePayload::binary(b"spoofed")),
                 },
             )
             .await
@@ -1147,7 +1147,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             detached,
             action_name: String::from("child_work"),
             version: None,
-            data: b"child-payload".to_vec(),
+            data: PromisePayload::binary(b"child-payload"),
             metadata: BTreeMap::new(),
             deadline: Some(self.future_deadline()),
         };
@@ -1176,7 +1176,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             detached: false,
             action_name: String::from("instant_child"),
             version: None,
-            data: Vec::new(),
+            data: PromisePayload::empty(),
             metadata: BTreeMap::new(),
             deadline: Some(self.driver.now_ms()),
         };
@@ -1204,7 +1204,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     detached: false,
                     action_name: String::from("bad_root"),
                     version: None,
-                    data: Vec::new(),
+                    data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(self.future_deadline()),
                 },
@@ -1227,7 +1227,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     detached: false,
                     action_name: String::from("self_cycle"),
                     version: None,
-                    data: Vec::new(),
+                    data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
                     deadline: Some(self.future_deadline()),
                 },
@@ -1253,7 +1253,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     promise_id,
                     version: version.to_owned(),
                     status,
-                    result,
+                    result: result.map(PromisePayload::binary),
                 },
             )
             .await;
@@ -1292,7 +1292,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     fence,
                     version: promise.version,
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"late".to_vec()),
+                    result: Some(PromisePayload::binary(b"late")),
                 },
             )
             .await
@@ -1324,7 +1324,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                 CancelPromiseRequest {
                     promise_id,
                     fence,
-                    result: Some(b"cancelled".to_vec()),
+                    result: Some(PromisePayload::binary(b"cancelled")),
                 },
             )
             .await;
@@ -1352,7 +1352,12 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
         assert!(promise.root.is_none());
         assert_eq!(promise.status, PromiseStatus::Pending);
         assert_eq!(promise.version, DEFAULT_TASKLESS_VERSION);
-        assert_eq!(promise.data_hash, Blake3Hasher::hash_bytes(expected_data));
+        assert_eq!(
+            promise.data_hash,
+            PromisePayload::binary(expected_data)
+                .compute_blake3_hash()
+                .expect("hash expected_data")
+        );
         assert!(promise.task.is_none());
         assert!(promise.result.is_none());
     }
@@ -1711,7 +1716,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     fence: task.fence,
                     version: parent.version,
                     status: TaskStatus::Fulfilled,
-                    result: Some(b"parent-ok".to_vec()),
+                    result: Some(PromisePayload::binary(b"parent-ok")),
                 },
             )
             .await
@@ -1734,7 +1739,10 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             .as_ref()
             .expect("settlement must succeed");
         assert_eq!(promise.status, expected_status);
-        assert_eq!(promise.result.as_deref(), Some(expected_result));
+        assert_eq!(
+            promise.result.as_ref(),
+            Some(&PromisePayload::binary(expected_result))
+        );
     }
 
     fn then_task_and_promise_settled_atomically(
@@ -1750,7 +1758,10 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             .as_ref()
             .expect("settle_task must succeed");
         assert_eq!(promise.status, expected_promise_status);
-        assert_eq!(promise.result.as_deref(), Some(expected_result));
+        assert_eq!(
+            promise.result.as_ref(),
+            Some(&PromisePayload::binary(expected_result))
+        );
         let task = promise.task.as_ref().expect("task");
         assert_eq!(task.status, expected_task_status);
         assert!(task.locked_by.is_none());

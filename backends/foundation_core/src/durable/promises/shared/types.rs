@@ -7,10 +7,11 @@ use core::future::Future;
 use core::pin::Pin;
 use core::time::Duration;
 use foundation_compact::crypto::{
-    ActorPublicKey, ActorSigner, RequestSignature, SignatureVerifier, SigningError,
+    ActorPublicKey, ActorSigner, Blake3Hasher, RequestSignature, SignatureVerifier, SigningError,
 };
 use foundation_compact::uuid::UuidV8;
 use serde::{Deserialize, Serialize};
+use serde_json::{json, Value as JsonValue};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -182,6 +183,468 @@ pub struct Task {
     pub lock_expires_at: Option<u64>,
 }
 
+/// Typed payload carried as promise input `data` or terminal `result`.
+///
+/// Storage backends split text and binary formats cleanly.
+/// `Json` and `Text` store in `TEXT` with `NULL` blob.
+/// Binary formats store a JavaScript Object Notation (JSON) descriptor in `TEXT` and raw bytes in the blob column.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PromisePayload {
+    /// Structured JSON value with optional key-value metadata.
+    Json {
+        /// JSON value payload.
+        value: JsonValue,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+    /// Plain or typed text value with optional content type and metadata.
+    Text {
+        /// UTF-8 text payload.
+        value: String,
+        /// Optional Multipurpose Internet Mail Extensions (MIME) content type.
+        content_type: Option<String>,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+    /// Raw binary bytes with optional content type and metadata.
+    Binary {
+        /// Raw binary bytes.
+        data: Vec<u8>,
+        /// Optional MIME content type.
+        content_type: Option<String>,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+    /// Protocol Buffers (Protobuf) message bytes with schema identifier.
+    Protobuf {
+        /// Fully qualified Protobuf schema or message name.
+        schema: String,
+        /// Raw Protobuf wire bytes.
+        data: Vec<u8>,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+    /// `FlatBuffers` message bytes with schema identifier.
+    Flatbuffers {
+        /// `FlatBuffers` schema or root table name.
+        schema: String,
+        /// Raw `FlatBuffers` wire bytes.
+        data: Vec<u8>,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+    /// Apache Arrow Inter-Process Communication (IPC) bytes with optional schema identifier.
+    Arrow {
+        /// Optional Arrow schema identifier.
+        schema: Option<String>,
+        /// Raw Arrow IPC bytes.
+        data: Vec<u8>,
+        /// Sorted key-value metadata for this payload.
+        metadata: BTreeMap<String, String>,
+    },
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum StoredPayloadDescriptor<'a> {
+    Json {
+        value: &'a JsonValue,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+    Text {
+        value: &'a str,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        content_type: Option<&'a str>,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+    Binary {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        content_type: Option<&'a str>,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+    Protobuf {
+        schema: &'a str,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+    Flatbuffers {
+        schema: &'a str,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+    Arrow {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        schema: Option<&'a str>,
+        #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+        metadata: &'a BTreeMap<String, String>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum OwnedPayloadDescriptor {
+    Json {
+        value: JsonValue,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+    Text {
+        value: String,
+        #[serde(default)]
+        content_type: Option<String>,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+    Binary {
+        #[serde(default)]
+        content_type: Option<String>,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+    Protobuf {
+        schema: String,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+    Flatbuffers {
+        schema: String,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+    Arrow {
+        #[serde(default)]
+        schema: Option<String>,
+        #[serde(default)]
+        metadata: BTreeMap<String, String>,
+    },
+}
+
+impl Default for PromisePayload {
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
+impl PromisePayload {
+    /// Creates an empty JSON object payload (`{}`) with no metadata.
+    #[must_use]
+    pub fn empty() -> Self {
+        Self::Json {
+            value: json!({}),
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Json`] variant with empty metadata.
+    #[must_use]
+    pub const fn json(value: JsonValue) -> Self {
+        Self::Json {
+            value,
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Text`] variant with no content type and empty metadata.
+    #[must_use]
+    pub fn text(value: impl Into<String>) -> Self {
+        Self::Text {
+            value: value.into(),
+            content_type: None,
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Binary`] variant with no content type and empty metadata.
+    #[must_use]
+    pub fn binary(data: impl Into<Vec<u8>>) -> Self {
+        Self::Binary {
+            data: data.into(),
+            content_type: None,
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Protobuf`] variant with empty metadata.
+    #[must_use]
+    pub fn protobuf(schema: impl Into<String>, data: impl Into<Vec<u8>>) -> Self {
+        Self::Protobuf {
+            schema: schema.into(),
+            data: data.into(),
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Flatbuffers`] variant with empty metadata.
+    #[must_use]
+    pub fn flatbuffers(schema: impl Into<String>, data: impl Into<Vec<u8>>) -> Self {
+        Self::Flatbuffers {
+            schema: schema.into(),
+            data: data.into(),
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    /// Creates a [`PromisePayload::Arrow`] variant with empty metadata.
+    #[must_use]
+    pub fn arrow(schema: Option<String>, data: impl Into<Vec<u8>>) -> Self {
+        Self::Arrow {
+            schema,
+            data: data.into(),
+            metadata: BTreeMap::new(),
+        }
+    }
+
+    fn blob_bytes(&self) -> Option<&[u8]> {
+        match self {
+            Self::Json { .. } | Self::Text { .. } => None,
+            Self::Binary { data, .. }
+            | Self::Protobuf { data, .. }
+            | Self::Flatbuffers { data, .. }
+            | Self::Arrow { data, .. } => Some(data.as_slice()),
+        }
+    }
+
+    fn encode_descriptor(&self) -> Result<String, PromiseStoreError> {
+        let descriptor = match self {
+            Self::Json { value, metadata } => StoredPayloadDescriptor::Json { value, metadata },
+            Self::Text {
+                value,
+                content_type,
+                metadata,
+            } => StoredPayloadDescriptor::Text {
+                value,
+                content_type: content_type.as_deref(),
+                metadata,
+            },
+            Self::Binary {
+                content_type,
+                metadata,
+                ..
+            } => StoredPayloadDescriptor::Binary {
+                content_type: content_type.as_deref(),
+                metadata,
+            },
+            Self::Protobuf {
+                schema, metadata, ..
+            } => StoredPayloadDescriptor::Protobuf { schema, metadata },
+            Self::Flatbuffers {
+                schema, metadata, ..
+            } => StoredPayloadDescriptor::Flatbuffers { schema, metadata },
+            Self::Arrow {
+                schema, metadata, ..
+            } => StoredPayloadDescriptor::Arrow {
+                schema: schema.as_deref(),
+                metadata,
+            },
+        };
+        serde_json::to_string(&descriptor).map_err(|err| {
+            PromiseStoreError::InvalidPayload(format!(
+                "failed to serialize payload descriptor: {err}"
+            ))
+        })
+    }
+
+    /// Splits this payload into canonical JSON text and optional raw binary bytes.
+    ///
+    /// `Json` and `Text` return `(json_text, None)`.
+    /// Binary formats return `(json_descriptor, Some(raw_bytes))` with zero Base64 overhead.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidPayload`] if JSON serialization fails.
+    pub fn encode_for_storage(&self) -> Result<(String, Option<Vec<u8>>), PromiseStoreError> {
+        let json_text = self.encode_descriptor()?;
+        let blob = self.blob_bytes().map(<[u8]>::to_vec);
+        Ok((json_text, blob))
+    }
+
+    /// Reconstructs a [`PromisePayload`] from stored JSON text and an optional raw blob.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidPayload`] if the JSON descriptor is malformed,
+    /// a binary kind is missing its blob, or a text or JSON kind carries a blob.
+    pub fn decode_from_storage(
+        json_text: &str,
+        blob: Option<Vec<u8>>,
+    ) -> Result<Self, PromiseStoreError> {
+        let descriptor: OwnedPayloadDescriptor =
+            serde_json::from_str(json_text).map_err(|err| {
+                PromiseStoreError::InvalidPayload(format!(
+                    "failed to parse payload descriptor: {err}"
+                ))
+            })?;
+        match descriptor {
+            OwnedPayloadDescriptor::Json { value, metadata } => {
+                if blob.is_some() {
+                    return Err(PromiseStoreError::InvalidPayload(String::from(
+                        "json payload must not include a binary blob",
+                    )));
+                }
+                Ok(Self::Json { value, metadata })
+            }
+            OwnedPayloadDescriptor::Text {
+                value,
+                content_type,
+                metadata,
+            } => {
+                if blob.is_some() {
+                    return Err(PromiseStoreError::InvalidPayload(String::from(
+                        "text payload must not include a binary blob",
+                    )));
+                }
+                Ok(Self::Text {
+                    value,
+                    content_type,
+                    metadata,
+                })
+            }
+            OwnedPayloadDescriptor::Binary {
+                content_type,
+                metadata,
+            } => {
+                let data = blob.ok_or_else(|| {
+                    PromiseStoreError::InvalidPayload(String::from(
+                        "binary payload requires a binary blob",
+                    ))
+                })?;
+                Ok(Self::Binary {
+                    data,
+                    content_type,
+                    metadata,
+                })
+            }
+            OwnedPayloadDescriptor::Protobuf { schema, metadata } => {
+                let data = blob.ok_or_else(|| {
+                    PromiseStoreError::InvalidPayload(String::from(
+                        "protobuf payload requires a binary blob",
+                    ))
+                })?;
+                Ok(Self::Protobuf {
+                    schema,
+                    data,
+                    metadata,
+                })
+            }
+            OwnedPayloadDescriptor::Flatbuffers { schema, metadata } => {
+                let data = blob.ok_or_else(|| {
+                    PromiseStoreError::InvalidPayload(String::from(
+                        "flatbuffers payload requires a binary blob",
+                    ))
+                })?;
+                Ok(Self::Flatbuffers {
+                    schema,
+                    data,
+                    metadata,
+                })
+            }
+            OwnedPayloadDescriptor::Arrow { schema, metadata } => {
+                let data = blob.ok_or_else(|| {
+                    PromiseStoreError::InvalidPayload(String::from(
+                        "arrow payload requires a binary blob",
+                    ))
+                })?;
+                Ok(Self::Arrow {
+                    schema,
+                    data,
+                    metadata,
+                })
+            }
+        }
+    }
+
+    /// Returns the total encoded byte length of the JSON descriptor plus any raw blob bytes.
+    #[must_use]
+    pub fn encoded_byte_len(&self) -> usize {
+        let text_len = self.encode_descriptor().map_or(0, |text| text.len());
+        let blob_len = self.blob_bytes().map_or(0, <[u8]>::len);
+        text_len.saturating_add(blob_len)
+    }
+
+    fn write_canonical_logical_bytes(&self, out: &mut Vec<u8>) -> Result<(), PromiseStoreError> {
+        push_str(out, "promise_payload:v1");
+        match self {
+            Self::Json { value, metadata } => {
+                out.push(0);
+                let canonical = serde_json::to_string(value).map_err(|err| {
+                    PromiseStoreError::InvalidPayload(format!(
+                        "failed to serialize json payload value: {err}"
+                    ))
+                })?;
+                push_str(out, &canonical);
+                push_metadata(out, metadata);
+            }
+            Self::Text {
+                value,
+                content_type,
+                metadata,
+            } => {
+                out.push(1);
+                push_str(out, value);
+                push_opt_str(out, content_type.as_deref());
+                push_metadata(out, metadata);
+            }
+            Self::Binary {
+                data,
+                content_type,
+                metadata,
+            } => {
+                out.push(2);
+                push_bytes(out, data);
+                push_opt_str(out, content_type.as_deref());
+                push_metadata(out, metadata);
+            }
+            Self::Protobuf {
+                schema,
+                data,
+                metadata,
+            } => {
+                out.push(3);
+                push_str(out, schema);
+                push_bytes(out, data);
+                push_metadata(out, metadata);
+            }
+            Self::Flatbuffers {
+                schema,
+                data,
+                metadata,
+            } => {
+                out.push(4);
+                push_str(out, schema);
+                push_bytes(out, data);
+                push_metadata(out, metadata);
+            }
+            Self::Arrow {
+                schema,
+                data,
+                metadata,
+            } => {
+                out.push(5);
+                push_opt_str(out, schema.as_deref());
+                push_bytes(out, data);
+                push_metadata(out, metadata);
+            }
+        }
+        Ok(())
+    }
+
+    /// Computes a deterministic 32-byte BLAKE3 digest over the canonical logical payload fields.
+    ///
+    /// Hashes the variant tag and logical fields directly before any storage column split.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidPayload`] if JSON serialization fails.
+    pub fn compute_blake3_hash(&self) -> Result<[u8; 32], PromiseStoreError> {
+        let mut out = Vec::new();
+        self.write_canonical_logical_bytes(&mut out)?;
+        Ok(Blake3Hasher::hash_bytes(&out))
+    }
+}
+
 /// Durable aggregate root representing an asynchronous operation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Promise {
@@ -204,16 +667,16 @@ pub struct Promise {
     pub action_name: String,
     /// Immutable action version string.
     pub version: String,
-    /// Opaque serialized input arguments.
-    pub data: Vec<u8>,
+    /// Typed input payload.
+    pub data: PromisePayload,
     /// Server-computed BLAKE3 digest of `data`.
     pub data_hash: [u8; 32],
     /// Structured opaque key-value metadata.
     pub metadata: BTreeMap<String, String>,
     /// Verified public key of the creator.
     pub requester_identity: ActorPublicKey,
-    /// Nullable outcome payload for any terminal state.
-    pub result: Option<Vec<u8>>,
+    /// Nullable typed outcome payload for any terminal state.
+    pub result: Option<PromisePayload>,
     /// Expiration timestamp in UTC unix milliseconds.
     pub deadline: u64,
     /// Current lifecycle status.
@@ -523,8 +986,8 @@ pub struct CreatePromiseRequest {
     pub action_name: String,
     /// Optional version; defaults to `PromiseConfig::default_taskless_version`.
     pub version: Option<String>,
-    /// Opaque serialized input arguments.
-    pub data: Vec<u8>,
+    /// Typed input payload.
+    pub data: PromisePayload,
     /// Structured opaque metadata.
     pub metadata: BTreeMap<String, String>,
     /// Optional expiration instant in UTC unix milliseconds.
@@ -548,8 +1011,8 @@ pub struct CreateTaskRequest {
     pub action_name: String,
     /// Required immutable action version.
     pub version: String,
-    /// Opaque serialized input arguments.
-    pub data: Vec<u8>,
+    /// Typed input payload.
+    pub data: PromisePayload,
     /// Structured opaque metadata.
     pub metadata: BTreeMap<String, String>,
     /// Optional expiration instant in UTC unix milliseconds.
@@ -594,8 +1057,8 @@ pub struct SettlePromiseRequest {
     pub version: String,
     /// Target terminal status (`Resolved` or `RejectedFailed` only).
     pub status: PromiseStatus,
-    /// Optional outcome payload.
-    pub result: Option<Vec<u8>>,
+    /// Optional typed outcome payload.
+    pub result: Option<PromisePayload>,
 }
 
 /// Request payload for `settle_task` (task-backed promises only).
@@ -609,8 +1072,8 @@ pub struct SettleTaskRequest {
     pub version: String,
     /// Target terminal task status (`Fulfilled` or `Failed` only).
     pub status: TaskStatus,
-    /// Optional outcome payload.
-    pub result: Option<Vec<u8>>,
+    /// Optional typed outcome payload.
+    pub result: Option<PromisePayload>,
 }
 
 /// Request payload for `cancel`.
@@ -620,8 +1083,8 @@ pub struct CancelPromiseRequest {
     pub promise_id: PromiseId,
     /// Active task fence when an owning worker cancels its own task.
     pub fence: Option<u64>,
-    /// Optional cancellation detail payload.
-    pub result: Option<Vec<u8>>,
+    /// Optional typed cancellation detail payload.
+    pub result: Option<PromisePayload>,
 }
 
 fn push_bytes(out: &mut Vec<u8>, bytes: &[u8]) {
@@ -664,11 +1127,15 @@ fn push_opt_str(out: &mut Vec<u8>, value: Option<&str>) {
     }
 }
 
-fn push_opt_bytes(out: &mut Vec<u8>, value: Option<&[u8]>) {
-    match value {
-        Some(bytes) => {
+fn push_payload(out: &mut Vec<u8>, payload: &PromisePayload) {
+    let _ = payload.write_canonical_logical_bytes(out);
+}
+
+fn push_opt_payload(out: &mut Vec<u8>, payload: Option<&PromisePayload>) {
+    match payload {
+        Some(value) => {
             out.push(1);
-            push_bytes(out, bytes);
+            push_payload(out, value);
         }
         None => out.push(0),
     }
@@ -694,7 +1161,7 @@ impl CanonicalSigningPayload for CreatePromiseRequest {
         out.push(u8::from(self.detached));
         push_str(&mut out, &self.action_name);
         push_opt_str(&mut out, self.version.as_deref());
-        push_bytes(&mut out, &self.data);
+        push_payload(&mut out, &self.data);
         push_metadata(&mut out, &self.metadata);
         push_opt_u64(&mut out, self.deadline);
         out
@@ -712,7 +1179,7 @@ impl CanonicalSigningPayload for CreateTaskRequest {
         out.push(u8::from(self.detached));
         push_str(&mut out, &self.action_name);
         push_str(&mut out, &self.version);
-        push_bytes(&mut out, &self.data);
+        push_payload(&mut out, &self.data);
         push_metadata(&mut out, &self.metadata);
         push_opt_u64(&mut out, self.deadline);
         out
@@ -757,7 +1224,7 @@ impl CanonicalSigningPayload for SettlePromiseRequest {
         out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
         push_str(&mut out, &self.version);
         out.push(self.status.tag_byte());
-        push_opt_bytes(&mut out, self.result.as_deref());
+        push_opt_payload(&mut out, self.result.as_ref());
         out
     }
 }
@@ -770,7 +1237,7 @@ impl CanonicalSigningPayload for SettleTaskRequest {
         out.extend_from_slice(&self.fence.to_be_bytes());
         push_str(&mut out, &self.version);
         out.push(self.status.tag_byte());
-        push_opt_bytes(&mut out, self.result.as_deref());
+        push_opt_payload(&mut out, self.result.as_ref());
         out
     }
 }
@@ -781,7 +1248,7 @@ impl CanonicalSigningPayload for CancelPromiseRequest {
         push_str(&mut out, "cancel_promise:v1");
         out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
         push_opt_u64(&mut out, self.fence);
-        push_opt_bytes(&mut out, self.result.as_deref());
+        push_opt_payload(&mut out, self.result.as_ref());
         out
     }
 }
