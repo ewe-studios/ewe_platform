@@ -16,6 +16,7 @@
 | L10 | Story 4 #[valtron::durable_task], TaskContext, ActionRegistry, TaskExecutor, and ValtronTaskExecutor | Story 4 | 2026-12-28 |
 | L11 | Story 5 child builders, ChildHandle, ancestor deadline expansion, replay resurrection, and settled_by | Story 5 | 2026-12-28 |
 | L12 | Roadmap for Story 6 audit log and Story 7 foundation_promise server | Roadmap | 2026-12-28 |
+| L13 | Story 6 append-only audit log, cursor pagination, and atomic SQL batch writes | Story 6 | 2026-12-28 |
 
 ## L1
 
@@ -135,3 +136,14 @@ The owner confirms the next two stories after Story 5:
 
 - **Story 6**: Append-Only Audit Log and History Queries backed by `durable_promise_audit_events`.
 - **Story 7**: Authoritative Promise Server in a new `foundation_promise` crate. This server supports Hypertext Transfer Protocol (HTTP) 1.1, HTTP/2, HTTP/3, Connect Remote Procedure Call (ConnectRPC), Cloudflare Workers, and Cloudflare Durable Objects.
+
+## L13
+
+Story 6 (`06-audit-log-and-history`) settles and verifies these rules:
+
+- The `durable_promise_audit_events` table stores append-only audit records with `seq BIGINT PRIMARY KEY`, deterministic `event_id`, and `ON DELETE RESTRICT`.
+- Heartbeat audit recording defaults to `audit_heartbeats = false` to avoid log bloat during normal worker leases.
+- History queries support filtering by `root_scope` and `promise_id` with cursor pagination bounded by `max_audit_page_size = 100`.
+- `SqlPromiseStore` writes state mutations and audit events atomically through `execute_batch_statements` across SQLite, Turso, Libsql, and PostgreSQL.
+- Live Kiri PostgreSQL 16 (`16/16` tests in `sql_promise_store_tests`), `6/6` WebAssembly checks, and `45/45` lockfile checks pass.
+- **Next**: Story 7 builds the Authoritative Promise Server in the new `foundation_promise` crate across HTTP/1.1, HTTP/2, HTTP/3, ConnectRPC, Cloudflare Workers, and Cloudflare Durable Objects.

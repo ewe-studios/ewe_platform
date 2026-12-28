@@ -24,13 +24,14 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    ActionFuture, ActionRegistry, CancelPromiseRequest, ClientConfig, ClientError, CompactId,
-    CreatePromiseRequest, CreateTaskRequest, DocumentMetadata, DurableAction, DurableTask,
-    DurableTaskClient, DurableWorker, IntentKey, LocalStoreTransport, LockTaskRequest, NameLimits,
-    NameSegment, Promise, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload,
-    PromiseStatus, PromiseStore, PromiseStoreError, PromiseTransport, ReleaseLockRequest,
-    RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext,
-    TaskRunFuture, TaskStatus, UpdateDocumentRequest, WorkerConfig, WorkerError,
+    ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType, CancelPromiseRequest,
+    ClientConfig, ClientError, CompactId, CreatePromiseRequest, CreateTaskRequest,
+    DocumentMetadata, DurableAction, DurableTask, DurableTaskClient, DurableWorker, IntentKey,
+    LocalStoreTransport, LockTaskRequest, NameLimits, NameSegment, Promise, PromiseAuditEvent,
+    PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus,
+    PromiseStore, PromiseStoreError, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext, TaskRunFuture, TaskStatus,
+    UpdateDocumentRequest, WorkerConfig, WorkerError,
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
@@ -3910,6 +3911,483 @@ async fn spec_child_steps_and_replay<D: PromiseStoreDriver>() {
     fx.cleanup().await;
 }
 
+#[allow(clippy::too_many_lines)]
+async fn spec_audit_log_and_history<D: PromiseStoreDriver>() {
+    // 1. Default config (audit_heartbeats == false): lifecycle, document, deadline expansion, expiry, cancel, filtering.
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let start = fx.now_ms();
+    let deadline = start + 60_000;
+
+    // 1a. Full task lifecycle: Created -> Locked -> (renew skipped) -> Unlocked -> Locked -> Settled.
+    let task_p = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "Audit-Order-1",
+            b"order",
+            Some(deadline),
+        ))
+        .await
+        .expect("create task")
+        .into_promise();
+    let task_id = task_p.task.as_ref().expect("task").id;
+
+    fx.advance_ms(1_000);
+    let locked1 = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, task_p.id, 10_000))
+        .await
+        .expect("lock1");
+    let f1 = locked1.task.as_ref().expect("task").fence;
+
+    // Renew lease with audit_heartbeats == false writes zero Heartbeated rows.
+    fx.advance_ms(1_000);
+    let _renewed = fx
+        .store
+        .renew_lease(
+            SignedRequest::sign(
+                &fx.worker_a,
+                RenewLeaseRequest {
+                    promise_id: task_p.id,
+                    fence: f1,
+                    lease_duration_ms: 10_000,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("renew");
+
+    fx.advance_ms(1_000);
+    let _released = fx
+        .store
+        .release_lock(
+            SignedRequest::sign(
+                &fx.worker_a,
+                ReleaseLockRequest {
+                    promise_id: task_p.id,
+                    fence: f1,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("release");
+
+    fx.advance_ms(1_000);
+    let locked2 = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_b, task_p.id, 10_000))
+        .await
+        .expect("lock2");
+    let f3 = locked2.task.as_ref().expect("task").fence;
+
+    fx.advance_ms(1_000);
+    let _settled = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_b,
+                SettleTaskRequest {
+                    promise_id: task_p.id,
+                    fence: f3,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Fulfilled,
+                    result: Some(PromisePayload::text("done")),
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("settle");
+
+    let lifecycle_page = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(task_p.id))
+        .await
+        .expect("list lifecycle events");
+    let types: Vec<AuditEventType> = lifecycle_page.events.iter().map(|e| e.event_type).collect();
+    assert_eq!(
+        types,
+        vec![
+            AuditEventType::Created,
+            AuditEventType::Locked,
+            AuditEventType::Unlocked,
+            AuditEventType::Locked,
+            AuditEventType::Settled,
+        ]
+    );
+    assert_eq!(lifecycle_page.next_after_seq, None);
+    for ev in &lifecycle_page.events {
+        assert_eq!(
+            ev.event_id,
+            PromiseAuditEvent::derive_event_id(ev.promise_id, ev.seq, ev.event_type)
+        );
+        assert_eq!(ev.task_id, Some(task_id));
+    }
+    assert_eq!(
+        lifecycle_page.events[0].actor_identity.as_ref(),
+        Some(fx.requester.public_key())
+    );
+    assert_eq!(lifecycle_page.events[0].fence, Some(0));
+    assert_eq!(lifecycle_page.events[0].from_status, None);
+    assert_eq!(lifecycle_page.events[0].to_status, "pending");
+    assert_eq!(
+        lifecycle_page.events[0].details,
+        serde_json::json!({"detached": false, "has_task": true})
+    );
+    assert_eq!(lifecycle_page.events[1].fence, Some(1));
+    assert_eq!(lifecycle_page.events[2].fence, Some(2));
+    assert_eq!(lifecycle_page.events[3].fence, Some(3));
+    assert_eq!(lifecycle_page.events[4].fence, Some(3));
+    assert_eq!(lifecycle_page.events[4].to_status, "resolved");
+
+    // 1b. DocumentUpdated records document_version and lowercase hex content_hash.
+    let doc_p = fx
+        .store
+        .create_promise(sign_root_promise(
+            &fx.requester,
+            "audit_doc_1",
+            b"doc",
+            Some(fx.now_ms() + 60_000),
+        ))
+        .await
+        .expect("create doc promise")
+        .into_promise();
+    let doc_bytes = b"sql-audit-doc";
+    let doc_hash = Blake3Hasher::hash_bytes(doc_bytes);
+    let _updated_doc = fx
+        .store
+        .update_document(
+            SignedRequest::sign(
+                &fx.requester,
+                UpdateDocumentRequest {
+                    promise_id: doc_p.id,
+                    expected_fence: None,
+                    expected_document_version: 0,
+                    document: PromiseDocument::Inline {
+                        blob: doc_bytes.to_vec(),
+                        metadata: DocumentMetadata {
+                            content_type: "text/plain".to_owned(),
+                            byte_length: u64::try_from(doc_bytes.len()).expect("len"),
+                            content_hash: Some(doc_hash),
+                            storage_uri: None,
+                            attributes: BTreeMap::new(),
+                        },
+                    },
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("update_document");
+    let doc_page = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(doc_p.id))
+        .await
+        .expect("list doc events");
+    assert_eq!(doc_page.events.len(), 2);
+    assert_eq!(
+        doc_page.events[1].event_type,
+        AuditEventType::DocumentUpdated
+    );
+    assert_eq!(
+        doc_page.events[1].details["document_version"],
+        serde_json::json!(1)
+    );
+    assert_eq!(
+        doc_page.events[1].details["content_hash"],
+        serde_json::json!(hex::encode(doc_hash))
+    );
+
+    // 1c. DeadlineExpanded (bottom-up) + child Created, plus case-insensitive root_scope vs promise_id filtering.
+    let tree_now = fx.now_ms();
+    let tree_dl = tree_now + 60_000;
+    let wf_root = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "Audit-Tree",
+            b"root",
+            Some(tree_dl),
+        ))
+        .await
+        .expect("create wf_root")
+        .into_promise();
+    let wf_root_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, wf_root.id, 10_000))
+        .await
+        .expect("lock wf_root");
+    let wf_root_fence = wf_root_locked.task.as_ref().expect("task").fence;
+    let wf_child = fx
+        .store
+        .create_task(sign_child_task(
+            &fx.worker_a,
+            "Audit-Tree.step1",
+            "Audit-Tree",
+            wf_root.id,
+            wf_root_fence,
+            false,
+            b"step1",
+            tree_dl,
+        ))
+        .await
+        .expect("create wf_child")
+        .into_promise();
+    let wf_child_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_b, wf_child.id, 10_000))
+        .await
+        .expect("lock wf_child");
+    let wf_child_fence = wf_child_locked.task.as_ref().expect("task").fence;
+    let expanded_dl = tree_now + 120_000;
+    let wf_sub = fx
+        .store
+        .create_task(sign_child_task(
+            &fx.worker_b,
+            "Audit-Tree.step1::sub",
+            "Audit-Tree",
+            wf_child.id,
+            wf_child_fence,
+            false,
+            b"sub",
+            expanded_dl,
+        ))
+        .await
+        .expect("create wf_sub")
+        .into_promise();
+
+    let scope_page = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_root_scope("AUDIT-TREE"))
+        .await
+        .expect("list by root_scope");
+    let tail = &scope_page.events[scope_page.events.len() - 3..];
+    assert_eq!(tail[0].event_type, AuditEventType::DeadlineExpanded);
+    assert_eq!(tail[0].promise_id, wf_child.id);
+    assert_eq!(tail[0].details["old_deadline"], serde_json::json!(tree_dl));
+    assert_eq!(
+        tail[0].details["new_deadline"],
+        serde_json::json!(expanded_dl)
+    );
+    assert_eq!(
+        tail[0].details["trigger_child_id"],
+        serde_json::json!(wf_sub.id.to_string())
+    );
+    assert_eq!(tail[1].event_type, AuditEventType::DeadlineExpanded);
+    assert_eq!(tail[1].promise_id, wf_root.id);
+    assert_eq!(tail[2].event_type, AuditEventType::Created);
+    assert_eq!(tail[2].promise_id, wf_sub.id);
+
+    // 1d. Cascade Cancelled records Cancelled for root, child, and sub-child.
+    let _cancelled = fx
+        .store
+        .cancel(
+            SignedRequest::sign(
+                &fx.requester,
+                CancelPromiseRequest {
+                    promise_id: wf_root.id,
+                    fence: None,
+                    result: None,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("cancel wf_root");
+    let after_cancel = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_root_scope("audit-tree"))
+        .await
+        .expect("list after cancel");
+    let cancel_tail = &after_cancel.events[after_cancel.events.len() - 3..];
+    assert!(cancel_tail.iter().all(|e| {
+        e.event_type == AuditEventType::Cancelled
+            && e.to_status == "rejected_cancelled"
+            && e.actor_identity.as_ref() == Some(fx.requester.public_key())
+    }));
+    assert_eq!(cancel_tail[0].promise_id, wf_root.id);
+    assert_eq!(cancel_tail[1].promise_id, wf_child.id);
+    assert_eq!(cancel_tail[2].promise_id, wf_sub.id);
+
+    // 1e. LeaseExpired and Expired record actor_identity == None.
+    let exp_now = fx.now_ms();
+    let exp_p = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "audit_exp_1",
+            b"exp",
+            Some(exp_now + 30_000),
+        ))
+        .await
+        .expect("create exp task")
+        .into_promise();
+    let _ = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, exp_p.id, 10_000))
+        .await
+        .expect("lock exp task");
+    fx.advance_ms(10_000);
+    let _ = fx.store.expire_lease(exp_p.id).await.expect("expire_lease");
+    fx.advance_ms(20_000);
+    let _ = fx
+        .store
+        .expire_deadline(exp_p.id)
+        .await
+        .expect("expire_deadline");
+    assert!(matches!(
+        fx.store.expire_deadline(exp_p.id).await,
+        Err(PromiseStoreError::AlreadySettled(_))
+    ));
+    let exp_page = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(exp_p.id))
+        .await
+        .expect("list exp events");
+    let exp_types: Vec<AuditEventType> = exp_page.events.iter().map(|e| e.event_type).collect();
+    assert_eq!(
+        exp_types,
+        vec![
+            AuditEventType::Created,
+            AuditEventType::Locked,
+            AuditEventType::LeaseExpired,
+            AuditEventType::Expired,
+        ]
+    );
+    assert_eq!(exp_page.events[2].actor_identity, None);
+    assert_eq!(exp_page.events[3].actor_identity, None);
+    assert_eq!(exp_page.events[3].to_status, "rejected_timeout");
+
+    fx.cleanup().await;
+
+    // 2. Configured store: audit_heartbeats == true and max_audit_page_size == 2 pagination.
+    let cfg = PromiseConfig::default()
+        .with_audit_heartbeats(true)
+        .with_max_audit_page_size(2);
+    let Some(fx2) = setup_driver_with_config::<D>(true, cfg).await else {
+        return;
+    };
+    let p2 = fx2
+        .store
+        .create_task(sign_root_task(
+            &fx2.requester,
+            "audit_paged_1",
+            b"paged",
+            Some(fx2.now_ms() + 60_000),
+        ))
+        .await
+        .expect("create p2")
+        .into_promise();
+    let l1 = fx2
+        .store
+        .lock_task(sign_lock(&fx2.worker_a, p2.id, 10_000))
+        .await
+        .expect("lock p2");
+    let f1 = l1.task.as_ref().expect("task").fence;
+    fx2.advance_ms(1_000);
+    let renewed = fx2
+        .store
+        .renew_lease(
+            SignedRequest::sign(
+                &fx2.worker_a,
+                RenewLeaseRequest {
+                    promise_id: p2.id,
+                    fence: f1,
+                    lease_duration_ms: 10_000,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("renew p2");
+    let renewed_exp = renewed
+        .task
+        .as_ref()
+        .expect("task")
+        .lock_expires_at
+        .expect("lock_expires_at");
+    let _released = fx2
+        .store
+        .release_lock(
+            SignedRequest::sign(
+                &fx2.worker_a,
+                ReleaseLockRequest {
+                    promise_id: p2.id,
+                    fence: f1,
+                },
+            )
+            .expect("sign"),
+        )
+        .await
+        .expect("release p2");
+
+    // 4 events so far: Created, Locked, Heartbeated, Unlocked -> exact boundary at page size 2.
+    let zero_page = fx2
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(p2.id).with_limit(0))
+        .await
+        .expect("limit 0");
+    assert_eq!(zero_page.events, Vec::new());
+    assert_eq!(zero_page.next_after_seq, None);
+
+    let exact1 = fx2
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(p2.id).with_limit(2))
+        .await
+        .expect("exact page 1");
+    assert_eq!(exact1.events.len(), 2);
+    let cursor1 = exact1.next_after_seq.expect("cursor1");
+    let exact2 = fx2
+        .store
+        .list_audit_events(
+            AuditEventQuery::default()
+                .for_promise(p2.id)
+                .after_seq(cursor1)
+                .with_limit(2),
+        )
+        .await
+        .expect("exact page 2");
+    assert_eq!(exact2.events.len(), 2);
+    assert_eq!(exact2.next_after_seq, None);
+    assert_eq!(exact2.events[0].event_type, AuditEventType::Heartbeated);
+    assert_eq!(
+        exact2.events[0].details["lock_expires_at"],
+        serde_json::json!(renewed_exp)
+    );
+
+    // Add 5th event and paginate with limit 10 (clamped to max_audit_page_size == 2).
+    let _l2 = fx2
+        .store
+        .lock_task(sign_lock(&fx2.worker_b, p2.id, 10_000))
+        .await
+        .expect("lock2 p2");
+    let mut cursor: Option<u64> = None;
+    let mut pages = Vec::new();
+    loop {
+        let mut q = AuditEventQuery::default().for_promise(p2.id).with_limit(10);
+        if let Some(after) = cursor {
+            q = q.after_seq(after);
+        }
+        let page = fx2.store.list_audit_events(q).await.expect("clamped page");
+        cursor = page.next_after_seq;
+        pages.push(page);
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(pages.len(), 3);
+    assert_eq!(pages[0].events.len(), 2);
+    assert_eq!(pages[1].events.len(), 2);
+    assert_eq!(pages[2].events.len(), 1);
+    assert_eq!(pages[2].next_after_seq, None);
+
+    fx2.cleanup().await;
+}
+
 // =========================================================================
 // Suite Instantiation Macro
 // =========================================================================
@@ -3992,6 +4470,11 @@ macro_rules! define_driver_suite {
             #[valtron_test]
             async fn child_steps_and_replay() {
                 spec_child_steps_and_replay::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn audit_log_and_history() {
+                spec_audit_log_and_history::<$driver>().await;
             }
         }
     };
