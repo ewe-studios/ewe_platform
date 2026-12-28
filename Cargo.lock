@@ -6907,6 +6907,7 @@ dependencies = [
  "foundation_buildtools",
  "foundation_compact",
  "foundation_context",
+ "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
  "foundation_wasm",

@@ -141,6 +141,13 @@ impl CompactId {
         Self(encode_base32_lower(&digest))
     }
 
+    /// Hashes `version` and `content` with length-prefixed framing into a 26-character compact identifier.
+    #[must_use]
+    pub fn from_versioned_bytes(version: &str, content: &[u8]) -> Self {
+        let _ = (version, content);
+        todo!("implemented in Step 2")
+    }
+
     /// Hashes `content` with BLAKE3 extendable output and encodes an exact `char_len` identifier.
     ///
     /// # Errors

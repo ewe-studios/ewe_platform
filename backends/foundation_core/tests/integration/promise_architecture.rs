@@ -67,6 +67,7 @@ fn promises_shared_core_contains_no_banned_runtime_or_global_clock_references() 
         "naming.rs",
         "store.rs",
         "memory.rs",
+        "client.rs",
     ] {
         assert!(
             scanned_files.contains(required),
