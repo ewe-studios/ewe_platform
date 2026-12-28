@@ -1223,9 +1223,21 @@ body:has(.gallery-shell) {
 }
 
 .gallery-shell .desktop-overlay-trigger {
+  position: absolute;
+  inset-block-end: calc(100% + 6px);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  white-space: nowrap;
   opacity: 0;
   pointer-events: none;
   transition: opacity 150ms ease;
+}
+
+.gallery-shell .tooltip {
+  position: absolute;
+  z-index: 30;
+  white-space: nowrap;
 }
 
 .gallery-shell :hover > .desktop-overlay-trigger,
@@ -1573,4 +1585,135 @@ body:has(.gallery-shell) {
     max-inline-size: calc(100vw - 48px);
     overflow-x: auto;
   }
+}
+
+/* =========================================================================
+ * Wave M3 component parity rules (DescriptionList, Dialog, Diff, Dock,
+ * DropdownButton, Editor, Empty, Form)
+ * ========================================================================= */
+
+/* Modal without dimmed backdrop */
+dialog.ewe-modal.sheet-no-overlay::backdrop {
+  background: transparent;
+}
+
+/* Floating menus and checkable menu items */
+.gallery-shell .menu {
+  position: relative;
+}
+
+.gallery-shell .menu-entries,
+.gallery-shell .popup-dropdown,
+.gallery-shell .button-demo-menu {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  z-index: 40;
+  min-inline-size: max(100%, 140px);
+  border: 1px solid var(--gallery-border);
+  border-radius: 6px;
+  background: var(--gallery-surface);
+  box-shadow: 0 8px 24px -6px rgb(0 0 0 / 0.18);
+}
+
+.gallery-shell .menu-entries.popup-top-right,
+.gallery-shell .popup-dropdown.popup-top-right,
+.gallery-shell .button-demo-menu.popup-top-right {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+.gallery-shell .menu-entries > button,
+.gallery-shell .popup-dropdown > button,
+.gallery-shell .button-demo-menu > button {
+  inline-size: 100%;
+  justify-content: flex-start;
+}
+
+.gallery-shell :is(.avatar-choice, .kit-menu-checkable)[aria-pressed="true"]::after {
+  content: "\2713";
+  margin-inline-start: auto;
+  padding-inline-start: 8px;
+  flex-shrink: 0;
+}
+
+/* Dock ResizableGroup splitters as thin 1px drag dividers */
+.gallery-shell input.ewe-slider:is(.layout-splitter-horizontal, .layout-splitter-vertical) {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  flex-shrink: 0;
+  background: var(--gallery-border);
+}
+
+.gallery-shell input.ewe-slider.layout-splitter-horizontal {
+  inline-size: 1px;
+  min-inline-size: 1px;
+  block-size: auto;
+  align-self: stretch;
+  cursor: col-resize;
+}
+
+.gallery-shell input.ewe-slider.layout-splitter-vertical {
+  block-size: 1px;
+  min-block-size: 1px;
+  inline-size: 100%;
+  cursor: row-resize;
+}
+
+.gallery-shell input.ewe-slider.layout-splitter-hidden {
+  background: transparent;
+}
+
+.gallery-shell input.ewe-slider:is(.layout-splitter-horizontal, .layout-splitter-vertical)::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 0;
+  block-size: 0;
+  border: 0;
+  background: transparent;
+}
+
+.gallery-shell input.ewe-slider:is(.layout-splitter-horizontal, .layout-splitter-vertical)::-moz-range-thumb {
+  inline-size: 0;
+  block-size: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* DescriptionList inline highlighted segments */
+.gallery-shell .label-highlighted {
+  display: block;
+}
+
+.gallery-shell .label-highlighted > .ewe-text,
+.gallery-shell .label-highlighted > .label-plain,
+.gallery-shell .label-highlighted > .label-strong {
+  display: inline;
+}
+
+.gallery-shell .label-strong {
+  font-weight: 600;
+}
+
+/* EditorDiff single-line cell clipping */
+.gallery-shell .editor-diff-code {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Form prefix trigger padding and XSmall input height overrides */
+.gallery-shell .select-size-md.kit-form-prefix-trigger,
+.gallery-shell .kit-form-prefix-trigger {
+  padding-inline: 0;
+}
+
+.gallery-shell .kit-form-h-xs,
+.gallery-shell .kit-form-h-xs .input-group-control,
+.gallery-shell .input-group-control.kit-form-h-xs {
+  height: 20px;
+  min-height: 20px;
 }

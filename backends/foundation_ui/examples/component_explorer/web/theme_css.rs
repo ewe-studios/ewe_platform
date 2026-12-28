@@ -236,6 +236,7 @@ struct RuleBuckets {
     placeholder: Vec<String>,
     disabled: Vec<String>,
     content_wrapper: Vec<String>,
+    checked_symbol: Option<String>,
     narrow: Vec<String>,
     wide: Vec<String>,
     grid_medium: Vec<String>,
@@ -252,6 +253,7 @@ impl RuleBuckets {
             && self.placeholder.is_empty()
             && self.disabled.is_empty()
             && self.content_wrapper.is_empty()
+            && self.checked_symbol.is_none()
             && self.narrow.is_empty()
             && self.wide.is_empty()
             && self.grid_medium.is_empty()
@@ -362,6 +364,13 @@ fn write_rule_set(out: &mut String, prefix: &str, class_name: &str, buckets: &Ru
             buckets.disabled.join(";")
         );
     }
+    if let Some(symbol) = &buckets.checked_symbol {
+        let escaped = symbol.replace('\\', "\\\\").replace('"', "\\\"");
+        let _ = writeln!(
+            out,
+            "{scope}.{class_name}[aria-pressed=\"true\"]::after{{content:\"{escaped}\";margin-inline-start:auto;padding-inline-start:8px;flex-shrink:0}}"
+        );
+    }
     if prefix.is_empty() {
         let compact = buckets.compact_max_width.unwrap_or(840);
         if !buckets.narrow.is_empty() {
@@ -420,7 +429,21 @@ fn collect_rules(
         buckets.compact_max_width = pair[mode_index].trim().parse::<u32>().ok();
     }
 
+    // Emit shorthand border-width before per-side border-*-width declarations so
+    // alphabetical BTreeMap ordering never overwrites per-side borders with border-width: 0.
+    if let Some(pair) = props.get("border-width") {
+        if !(only_diffs && pair[0] == pair[1]) {
+            let value = pair[mode_index].trim();
+            if !value.is_empty() {
+                push_border_width(&mut buckets, "border", value, has_border_style);
+            }
+        }
+    }
+
     for (name, pair) in props {
+        if name == "border-width" {
+            continue;
+        }
         if only_diffs && pair[0] == pair[1] {
             continue;
         }
@@ -867,6 +890,9 @@ fn translate_pseudo_and_tokens(name: &str, value: &str, buckets: &mut RuleBucket
         }
         "placeholder-color" => {
             buckets.placeholder.push(format!("color:{value}"));
+        }
+        "menu-checked-symbol" => {
+            buckets.checked_symbol = Some(value.to_owned());
         }
         "hide-disabled" if value == "true" => {
             buckets.disabled.push("display:none".to_owned());

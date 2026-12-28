@@ -203,7 +203,40 @@ function applyClasses(node, classes) {
     if (value) node.style.setProperty?.(property, value);
     else node.style.removeProperty?.(property);
   }
+  if (node.tagName === "INPUT" || node.tagName === "TEXTAREA") {
+    node.readOnly = ordered.includes("input-read-only");
+  }
   utilityClasses.set(node, applied);
+}
+
+// Track optional <label class="ewe-checkbox-label"> wrappers around checkbox inputs.
+const checkboxWrappers = new WeakMap();
+const mountedNode = node => checkboxWrappers.get(node)?.label ?? node;
+
+function syncCheckboxLabel(doc, input, text) {
+  const existing = checkboxWrappers.get(input);
+  if (!text) {
+    if (existing) {
+      const { label } = existing;
+      if (label.parentNode) label.parentNode.insertBefore(input, label);
+      label.remove();
+      checkboxWrappers.delete(input);
+    }
+    return;
+  }
+  if (existing) {
+    existing.span.textContent = text;
+    return;
+  }
+  const label = doc.createElement("label");
+  label.className = "ewe-checkbox-label";
+  if (input.hasAttribute("hidden")) label.setAttribute("hidden", "");
+  const span = doc.createElement("span");
+  span.textContent = text;
+  if (input.parentNode) input.parentNode.insertBefore(label, input);
+  label.appendChild(input);
+  label.appendChild(span);
+  checkboxWrappers.set(input, { label, span });
 }
 
 // Portable marks use unit coordinates and straight red, green, blue and alpha bytes.
@@ -244,6 +277,7 @@ function bindPortableDrawing(canvas, drawing) {
     const dx = contain ? side : w, dy = contain ? side : h;
     const x = v => (w - dx) / 2 + v * dx;
     const y = v => (h - dy) / 2 + v * dy;
+    const tint = host.getComputedStyle?.(canvas)?.getPropertyValue("--ewe-drawing-color")?.trim() || "";
     for (const mark of drawing.marks) {
       ctx.beginPath();
       for (const c of mark.commands) {
@@ -254,7 +288,7 @@ function bindPortableDrawing(canvas, drawing) {
           case wire.DrawingVerb.Close: ctx.closePath(); break;
         }
       }
-      const color = "#" + mark.color.toString(16).padStart(8, "0");
+      const color = tint || ("#" + mark.color.toString(16).padStart(8, "0"));
       if (mark.strokeWidth) {
         ctx.strokeStyle = color;
         ctx.lineWidth = side * mark.strokeWidth;
@@ -267,7 +301,19 @@ function bindPortableDrawing(canvas, drawing) {
   };
   portableDrawings.get(canvas)?.disconnect();
   const observer = new host.ResizeObserver(paint);
-  portableDrawings.set(canvas, observer);
+  let themeObserver = null;
+  if (host.MutationObserver && canvas.ownerDocument?.documentElement) {
+    themeObserver = new host.MutationObserver(paint);
+    themeObserver.observe(canvas.ownerDocument.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    const shell = canvas.closest?.(".gallery-shell");
+    if (shell) themeObserver.observe(shell, { attributes: true, attributeFilter: ["class"] });
+  }
+  portableDrawings.set(canvas, {
+    disconnect() {
+      observer.disconnect();
+      themeObserver?.disconnect();
+    },
+  });
   observer.observe(canvas);
 }
 
@@ -332,13 +378,28 @@ function applyProp(node, id, type, value) {
       node.style[prop === "COLOR" ? "color" : "backgroundColor"] = "var(--ewe-color-" + value.id + ")"; break;
     case "ENABLED": case "HIDDEN": {
       const attr = prop === "HIDDEN" ? "hidden" : "disabled";
-      if (prop === "HIDDEN" ? v : !v) node.setAttribute(attr, "");
+      const hidden = prop === "HIDDEN";
+      if (hidden ? v : !v) node.setAttribute(attr, "");
       else node.removeAttribute(attr);
+      if (hidden) {
+        const wrapper = checkboxWrappers.get(node);
+        if (wrapper) {
+          if (v) wrapper.label.setAttribute("hidden", "");
+          else wrapper.label.removeAttribute("hidden");
+        }
+      }
       break;
     }
     case "UTILITY_CLASSES": applyClasses(node, v); break;
     case "A11Y_LABEL": node.setAttribute("aria-label", v ?? ""); break;
-    case "SOURCE": node.setAttribute("src", v ?? ""); break;
+    case "SOURCE": {
+      let src = v ?? "";
+      if (src && !src.includes("/") && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(src)) {
+        src = "/explorer-media/" + (src.endsWith(".svg") ? src : src + ".svg");
+      }
+      node.setAttribute("src", src);
+      break;
+    }
     case "PLACEHOLDER": node.setAttribute("placeholder", v ?? ""); break;
     case "VALUE": node.value = v ?? ""; break;
     case "CHECKED":
@@ -454,6 +515,7 @@ export class FrameApplicator {
     this.sharedKinds = new WeakMap();
     this.drawingTargets = [];
     this.drawingJobs = new Map();
+    this.pendingFocus = [];
   }
   bindDrawing(canvas, nodeId) {
     const graphics = this.deps.graphics;
@@ -616,6 +678,15 @@ export class FrameApplicator {
         }
       }
       for (const [canvas, nodeId] of this.drawingTargets.splice(0)) this.bindDrawing(canvas, nodeId);
+      for (const target of this.pendingFocus.splice(0)) {
+        if (!target.isConnected || target.closest("[hidden], [inert]")) continue;
+        const focusable = target.matches("input, textarea, select, button, [tabindex]")
+          ? target
+          : target.querySelector("input, textarea, select, button, [tabindex]");
+        if (focusable && !focusable.disabled && this.document.activeElement !== focusable) {
+          focusable.focus({ preventScroll: true });
+        }
+      }
       this.registry = previousRegistry;
       this.origin = previousOrigin;
       this.deps.onApplied?.();
@@ -658,20 +729,26 @@ export class FrameApplicator {
   }
   // A named field keeps its element, text, focus, and selection when a swap has the same input name.
   preserveNamedInput(target, replacement) {
-    if (target?.tagName !== "INPUT" || replacement?.tagName !== "INPUT") return false;
+    const editable = node => node?.tagName === "INPUT" || node?.tagName === "TEXTAREA";
+    if (!editable(target) || target.tagName !== replacement?.tagName) return false;
     const name = target.getAttribute("id");
     if (!name || name !== replacement.getAttribute("id")) return false;
     for (const attribute of Array.from(replacement.attributes ?? [])) {
       if (attribute.name !== "value" && attribute.name !== "primal-id") target.setAttribute(attribute.name, attribute.value);
     }
     target.className = replacement.className;
-    for (const [prop, field] of [["disabled", "disabled"], ["hidden", "hidden"], ["checked", "checked"]]) {
-      if (replacement[field] !== target[field]) target[prop] = replacement[field];
+    for (const [prop, field] of [["disabled", "disabled"], ["hidden", "hidden"], ["checked", "checked"], ["readOnly", "readOnly"]]) {
+      if (prop in target && replacement[field] !== target[field]) target[prop] = replacement[field];
+    }
+    const nextWrapper = checkboxWrappers.get(replacement);
+    if (nextWrapper) {
+      syncCheckboxLabel(this.document, target, nextWrapper.span.textContent);
     }
     this.discard(replacement);
     return true;
   }
   discard(node) {
+    checkboxWrappers.delete(node);
     portableDrawings.get(node)?.disconnect();
     portableDrawings.delete(node);
     viewportBindings.get(node)?.();
@@ -887,7 +964,7 @@ export class FrameApplicator {
       this.validatePlacementNames(reader, mount, Array.from(mount.childNodes));
       for (const node of Array.from(mount.childNodes)) { this.discard(node); node.remove(); }
       this.applyNested(reader, index);
-      mount.appendChild(this.node(reader.rootNode(), true));
+      mount.appendChild(mountedNode(this.node(reader.rootNode(), true)));
       return;
     }
     const selector = reader.target()?.unpack();
@@ -900,7 +977,7 @@ export class FrameApplicator {
     const child = childSelector && this.placementTarget(childSelector, target, scope);
     if (childSelector && (!child || child.parentNode !== target)) throw problem(missing(childSelector), { detail: "Placement child missing" });
     this.validatePlacementNames(reader, scope, kind === "Swap" ? [target] : []);
-    if (kind === "Remove") { this.discard(target); target.remove(); return; }
+    if (kind === "Remove") { const mountTarget = mountedNode(target); this.discard(mountTarget); mountTarget.remove(); return; }
     if (kind === "Swap") {
       this.applyNested(reader, index);
       const replacement = this.node(reader.rootNode(), true);
@@ -914,8 +991,10 @@ export class FrameApplicator {
           Array.from(replacement.querySelectorAll("[id]")).find(node => node.id === focused.id);
       }
       const restoreInlineScroll = preserveInlineScroll(target, replacement);
-      this.discard(target);
-      target.replaceWith(replacement);
+      const mountTarget = mountedNode(target);
+      const mountReplacement = mountedNode(replacement);
+      this.discard(mountTarget);
+      mountTarget.replaceWith(mountReplacement);
       restoreInlineScroll?.();
       if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" &&
           nextFocus.getAttribute("role") === focused.getAttribute("role") &&
@@ -925,12 +1004,12 @@ export class FrameApplicator {
       return;
     }
     this.applyNested(reader, index);
-    const root = this.node(reader.rootNode(), true);
+    const root = mountedNode(this.node(reader.rootNode(), true));
     switch (kind) {
       case "Append": target.appendChild(root); break;
-      case "Swap": target.replaceWith(root); break;
-      case "Before": target.insertBefore(root, child ?? target.firstChild); break;
-      case "After": target.insertBefore(root, child?.nextSibling ?? null); break;
+      case "Swap": mountedNode(target).replaceWith(root); break;
+      case "Before": target.insertBefore(root, mountedNode(child) ?? target.firstChild); break;
+      case "After": target.insertBefore(root, mountedNode(child)?.nextSibling ?? null); break;
       default: throw problem("UnknownOp");
     }
   }
@@ -968,6 +1047,20 @@ export class FrameApplicator {
                   && node.hasAttribute("primal:onclick"));
               cancel?.click();
             }, options);
+            if (m.kind === wire.NodeKind.MODAL) {
+              el.addEventListener("click", event => {
+                if (event.target !== el || el.classList.contains("sheet-overlay-locked")) return;
+                const rect = el.getBoundingClientRect();
+                const outside = event.clientX < rect.left || event.clientX > rect.right
+                  || event.clientY < rect.top || event.clientY > rect.bottom;
+                if (!outside) return;
+                const cancel = Array.from(el.querySelectorAll('.ewe-cancel-button'))
+                  .find(node => node.closest("dialog") === el && !node.disabled && !node.closest("[hidden]")
+                    && node.hasAttribute("primal:onclick"));
+                if (cancel) cancel.click();
+                else if (el.open) el.close();
+              }, options);
+            }
           } else {
             wireBottomSheet(el, options);
           }
@@ -982,22 +1075,40 @@ export class FrameApplicator {
       }
       case "SetText": {
         const node = this.node(m.nodeId);
+        if (this.sharedKinds.get(node) === "CHECKBOX") {
+          syncCheckboxLabel(d, node, m.text ?? "");
+          break;
+        }
         for (const child of Array.from(node.childNodes)) this.discard(child);
         node.textContent = m.text ?? ""; break;
       }
-      case "SetProp": applyProp(this.node(m.nodeId), m.prop, m.valueType, m.value); break;
-      case "AppendChild": this.node(m.parentId).appendChild(this.node(m.childId, true)); break;
-      case "InsertBefore": {
-        const parent = this.node(m.parentId);
-        const before = this.node(m.beforeId);
-        parent.insertBefore(this.node(m.childId, true), before);
+      case "SetProp": {
+        const node = this.node(m.nodeId);
+        applyProp(node, m.prop, m.valueType, m.value);
+        if (m.prop === wire.PropId.UTILITY_CLASSES && node.classList.contains("focus-on-update")) {
+          this.pendingFocus.push(node);
+        }
         break;
       }
-      case "Remove": { const node = this.node(m.nodeId); this.discard(node); node.remove(); this.registry.unregister(m.nodeId); break; }
+      case "AppendChild": this.node(m.parentId).appendChild(mountedNode(this.node(m.childId, true))); break;
+      case "InsertBefore": {
+        const parent = this.node(m.parentId);
+        const before = mountedNode(this.node(m.beforeId));
+        parent.insertBefore(mountedNode(this.node(m.childId, true)), before);
+        break;
+      }
+      case "Remove": {
+        const node = this.node(m.nodeId);
+        const mountTarget = mountedNode(node);
+        this.discard(mountTarget);
+        mountTarget.remove();
+        this.registry.unregister(m.nodeId);
+        break;
+      }
       case "BindAction": case "UnbindAction": {
         const el = this.node(m.nodeId);
         const liveEdit = m.event === wire.EventId.CHANGE
-          && ["SEARCH_INPUT", "TEXT_INPUT"].includes(this.sharedKinds.get(el));
+          && ["SEARCH_INPUT", "TEXT_INPUT", "TEXTAREA"].includes(this.sharedKinds.get(el));
         const event = liveEdit ? "input" : vocab.WEB_EVENTS[m.event];
         if (!event) throw problem("UnknownOp");
         if (m.event === wire.EventId.SCROLL_VIEWPORT) {

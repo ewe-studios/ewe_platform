@@ -135,7 +135,7 @@ const SIZES: [(&str, &str, &str); 4] = [
 
 impl Gallery {
     fn activate(&mut self, name: &str, event: &str) -> Option<()> {
-        if event == "tap" {
+        if matches!(event, "tap" | "click") {
             if name == "story-size" {
                 self.menu = !self.menu;
                 return Some(());
@@ -160,9 +160,9 @@ impl Gallery {
         let count = group.positions();
         let position = &mut self.positions[group as usize];
         let destination = match (event, command) {
-            ("carousel-first", "previous") | ("tap", "first") => 0,
-            ("carousel-last", "next") | ("tap", "last") => count - 1,
-            ("tap", "previous" | "next") => {
+            ("carousel-first", "previous") | ("tap" | "click", "first") => 0,
+            ("carousel-last", "next") | ("tap" | "click", "last") => count - 1,
+            ("tap" | "click", "previous" | "next") => {
                 let direction = if command == "next" {
                     CarouselDirection::Next
                 } else {
@@ -170,7 +170,7 @@ impl Gallery {
                 };
                 position.destination(count, direction, group == Group::Looping)?
             }
-            ("tap", value) if group == Group::Basic => {
+            ("tap" | "click", value) if group == Group::Basic => {
                 let page = value.strip_prefix("page-")?.parse::<usize>().ok()?;
                 (1..=count).contains(&page).then(|| page - 1)?
             }
