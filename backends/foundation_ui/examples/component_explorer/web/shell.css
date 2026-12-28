@@ -952,10 +952,67 @@ body:has(.gallery-shell) {
 }
 
 .gallery-shell .ewe-segmented-control button.kit-tabs-gallery-pill[aria-pressed="true"],
-.gallery-shell .ewe-segmented-control button.kit-tabs-gallery-pill[aria-selected="true"] {
+.gallery-shell .ewe-segmented-control button.kit-tabs-gallery-pill[aria-selected="true"],
+.gallery-shell .ewe-segmented-control button.tab-pill[aria-pressed="true"],
+.gallery-shell .ewe-segmented-control button.tab-pill[aria-selected="true"] {
   background: var(--gallery-tab-active);
   color: var(--gallery-tab-active-on);
   border-radius: 999px;
+}
+
+.gallery-shell .ewe-segmented-control button.tab-underline {
+  border: 0;
+  border-radius: 0;
+  border-block-end: 2px solid transparent;
+  background: transparent;
+  color: var(--gallery-tab-ink);
+  padding-inline: 0;
+  padding-block: 6px 8px;
+}
+
+.gallery-shell .ewe-segmented-control button.tab-underline[aria-pressed="true"],
+.gallery-shell .ewe-segmented-control button.tab-underline[aria-selected="true"] {
+  background: transparent;
+  color: var(--gallery-tab-active);
+  border-block-end-color: var(--gallery-tab-active);
+  font-weight: 600;
+}
+
+.gallery-shell .ewe-segmented-control button.tab-xsmall {
+  font-size: 11px;
+  line-height: 14px;
+  padding-block: 2px 4px;
+  min-block-size: 22px;
+}
+
+.gallery-shell .ewe-segmented-control button.tab-small {
+  font-size: 12px;
+  line-height: 16px;
+  padding-block: 4px 6px;
+  min-block-size: 26px;
+}
+
+.gallery-shell .ewe-segmented-control button.tab-large {
+  font-size: 16px;
+  line-height: 22px;
+  padding-block: 8px 10px;
+  min-block-size: 38px;
+}
+
+.gallery-shell .ewe-segmented-control button.tab-limit-90 {
+  display: inline-block;
+  max-inline-size: 90px;
+  padding-inline: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gallery-shell .ewe-segmented-control button.tab-limit-120 {
+  display: inline-block;
+  max-inline-size: 120px;
+  padding-inline: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Tint monochrome SVG icons in dark mode */
@@ -1345,6 +1402,21 @@ body:has(.gallery-shell) {
   margin: 0;
   flex-shrink: 0;
   accent-color: var(--gallery-ink);
+}
+
+.gallery-shell .ewe-radio-label {
+  inline-size: 100%;
+}
+
+.gallery-shell .ewe-radio-label > input.ewe-radio {
+  inline-size: 14px !important;
+  width: 14px !important;
+  block-size: 14px !important;
+  height: 14px !important;
+  min-inline-size: 14px;
+  min-block-size: 14px;
+  padding: 0;
+  flex: 0 0 auto;
 }
 
 .gallery-shell :is(.menu-entries, .popup-dropdown, .kit-alert-menu) .ewe-radio-label {
@@ -2162,4 +2234,115 @@ dialog.ewe-modal.sheet-no-overlay::backdrop {
   border-color: transparent;
   align-items: center;
   vertical-align: middle;
+}
+
+/* =========================================================================
+ * Floating notifications and toasts (default top-right on Web)
+ * ========================================================================= */
+
+.gallery-shell .notification-stack,
+.gallery-shell .notification-layer,
+.gallery-shell .toast-layer,
+.gallery-shell .kit-notification-layer,
+.gallery-shell .notification-region,
+.gallery-shell .alert-dialog-notification {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  bottom: auto;
+  left: auto;
+  z-index: 60;
+  width: min(420px, calc(100vw - 32px));
+  max-width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.gallery-shell :is(
+  .notification-stack,
+  .notification-layer,
+  .toast-layer,
+  .kit-notification-layer,
+  .notification-region,
+  .alert-dialog-notification
+):empty {
+  display: none;
+  pointer-events: none;
+}
+
+.gallery-shell :is(
+  .notification-stack,
+  .notification-layer,
+  .toast-layer,
+  .kit-notification-layer,
+  .notification-region,
+  .alert-dialog-notification
+) > *,
+.gallery-shell .notification-card,
+.gallery-shell .att-toast,
+.gallery-shell .kit-confirm-toast {
+  pointer-events: auto;
+}
+
+.gallery-shell :is(.toast-top-left, .notification-top-left) {
+  top: 16px;
+  bottom: auto;
+  left: 16px;
+  right: auto;
+  transform: none;
+}
+
+.gallery-shell :is(.toast-top-center, .notification-top-center) {
+  top: 16px;
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+.gallery-shell :is(.toast-top-right, .notification-top-right) {
+  top: 16px;
+  bottom: auto;
+  left: auto;
+  right: 16px;
+  transform: none;
+}
+
+.gallery-shell :is(.toast-bottom-left, .notification-bottom-left) {
+  top: auto;
+  bottom: 16px;
+  left: 16px;
+  right: auto;
+  transform: none;
+}
+
+.gallery-shell :is(.toast-bottom-center, .notification-bottom-center) {
+  top: auto;
+  bottom: 16px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+.gallery-shell :is(.toast-bottom-right, .notification-bottom-right) {
+  top: auto;
+  bottom: 16px;
+  left: auto;
+  right: 16px;
+  transform: none;
+}
+
+.gallery-shell :is(.toast-left-center, .notification-left-center) {
+  top: 50%;
+  bottom: auto;
+  left: 16px;
+  right: auto;
+  transform: translateY(-50%);
+}
+
+.gallery-shell :is(.toast-right-center, .notification-right-center) {
+  top: 50%;
+  bottom: auto;
+  left: auto;
+  right: 16px;
+  transform: translateY(-50%);
 }

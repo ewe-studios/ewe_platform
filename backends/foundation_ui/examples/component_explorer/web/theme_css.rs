@@ -872,9 +872,9 @@ fn translate_position(value: &str, edges: ExplicitEdges, buckets: &mut RuleBucke
         }
         "toast" => {
             push_position_rule(buckets, "position:fixed");
-            push_position_rule(buckets, "inset-block-end:16px");
+            push_position_rule(buckets, "inset-block-start:16px");
             push_position_rule(buckets, "inset-inline-end:16px");
-            push_position_rule(buckets, "z-index:50");
+            push_position_rule(buckets, "z-index:60");
         }
         _ => {}
     }

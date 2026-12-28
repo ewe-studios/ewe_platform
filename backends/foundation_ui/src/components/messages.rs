@@ -786,6 +786,121 @@ pub enum BubbleAlignment {
     Outgoing,
 }
 
+/// Visual conversation style preset for a message and its bubbles.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum MessageStyle {
+    /// Default Kit message and bubble appearance.
+    #[default]
+    Standard,
+    /// Apple Messages style with blue outgoing bubbles and neutral incoming bubbles.
+    IMessage,
+    /// Android Messages (Material 3) style with rounded grouped corners and tonal surfaces.
+    AndroidMessages,
+}
+
+impl MessageStyle {
+    const fn message_class(self) -> Option<&'static str> {
+        match self {
+            Self::Standard => None,
+            Self::IMessage => Some("msg-style-imessage"),
+            Self::AndroidMessages => Some("msg-style-m3"),
+        }
+    }
+
+    const fn bubble_class(self, alignment: BubbleAlignment) -> Option<&'static str> {
+        match (self, alignment) {
+            (Self::Standard, _) => None,
+            (Self::IMessage, BubbleAlignment::Incoming) => Some("bubble-imessage-in"),
+            (Self::IMessage, BubbleAlignment::Outgoing) => Some("bubble-imessage-out"),
+            (Self::AndroidMessages, BubbleAlignment::Incoming) => Some("bubble-m3-in"),
+            (Self::AndroidMessages, BubbleAlignment::Outgoing) => Some("bubble-m3-out"),
+        }
+    }
+
+    const fn corner_class(
+        self,
+        alignment: BubbleAlignment,
+        position: BubbleGroupPosition,
+    ) -> Option<&'static str> {
+        match (self, alignment, position) {
+            (Self::Standard, _, _) => None,
+            (Self::IMessage, BubbleAlignment::Incoming, BubbleGroupPosition::Single) => {
+                Some("bubble-imessage-in-single")
+            }
+            (Self::IMessage, BubbleAlignment::Incoming, BubbleGroupPosition::First) => {
+                Some("bubble-imessage-in-first")
+            }
+            (Self::IMessage, BubbleAlignment::Incoming, BubbleGroupPosition::Middle) => {
+                Some("bubble-imessage-in-middle")
+            }
+            (Self::IMessage, BubbleAlignment::Incoming, BubbleGroupPosition::Last) => {
+                Some("bubble-imessage-in-last")
+            }
+            (Self::IMessage, BubbleAlignment::Outgoing, BubbleGroupPosition::Single) => {
+                Some("bubble-imessage-out-single")
+            }
+            (Self::IMessage, BubbleAlignment::Outgoing, BubbleGroupPosition::First) => {
+                Some("bubble-imessage-out-first")
+            }
+            (Self::IMessage, BubbleAlignment::Outgoing, BubbleGroupPosition::Middle) => {
+                Some("bubble-imessage-out-middle")
+            }
+            (Self::IMessage, BubbleAlignment::Outgoing, BubbleGroupPosition::Last) => {
+                Some("bubble-imessage-out-last")
+            }
+            (Self::AndroidMessages, BubbleAlignment::Incoming, BubbleGroupPosition::Single) => {
+                Some("bubble-m3-in-single")
+            }
+            (Self::AndroidMessages, BubbleAlignment::Incoming, BubbleGroupPosition::First) => {
+                Some("bubble-m3-in-first")
+            }
+            (Self::AndroidMessages, BubbleAlignment::Incoming, BubbleGroupPosition::Middle) => {
+                Some("bubble-m3-in-middle")
+            }
+            (Self::AndroidMessages, BubbleAlignment::Incoming, BubbleGroupPosition::Last) => {
+                Some("bubble-m3-in-last")
+            }
+            (Self::AndroidMessages, BubbleAlignment::Outgoing, BubbleGroupPosition::Single) => {
+                Some("bubble-m3-out-single")
+            }
+            (Self::AndroidMessages, BubbleAlignment::Outgoing, BubbleGroupPosition::First) => {
+                Some("bubble-m3-out-first")
+            }
+            (Self::AndroidMessages, BubbleAlignment::Outgoing, BubbleGroupPosition::Middle) => {
+                Some("bubble-m3-out-middle")
+            }
+            (Self::AndroidMessages, BubbleAlignment::Outgoing, BubbleGroupPosition::Last) => {
+                Some("bubble-m3-out-last")
+            }
+        }
+    }
+}
+
+/// Position of a bubble inside a consecutive group from one sender.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum BubbleGroupPosition {
+    /// Standalone bubble with no adjacent sibling from the same sender.
+    #[default]
+    Single,
+    /// First bubble in a consecutive group from the same sender.
+    First,
+    /// Interior bubble between the first and last bubbles in a group.
+    Middle,
+    /// Last bubble in a consecutive group from the same sender.
+    Last,
+}
+
+impl BubbleGroupPosition {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::Single => "bubble-pos-single",
+            Self::First => "bubble-pos-first",
+            Self::Middle => "bubble-pos-middle",
+            Self::Last => "bubble-pos-last",
+        }
+    }
+}
+
 /// Edge placement for a reaction badge attached to a bubble.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum BubbleReactionEdge {
@@ -812,6 +927,8 @@ pub struct Bubble {
     content: Html,
     class: Option<HtmlText>,
     alignment: Option<BubbleAlignment>,
+    style: Option<MessageStyle>,
+    group_position: Option<BubbleGroupPosition>,
     reactions: Vec<Html>,
 }
 
@@ -834,6 +951,8 @@ impl Bubble {
             content,
             class: None,
             alignment: None,
+            style: None,
+            group_position: None,
             reactions: Vec::new(),
         }
     }
@@ -875,6 +994,20 @@ impl Bubble {
     #[must_use]
     pub const fn with_alignment(mut self, alignment: BubbleAlignment) -> Self {
         self.alignment = Some(alignment);
+        self
+    }
+
+    /// Apply a visual style preset to this bubble.
+    #[must_use]
+    pub const fn with_style(mut self, style: MessageStyle) -> Self {
+        self.style = Some(style);
+        self
+    }
+
+    /// Set the position of this bubble inside a consecutive sender group.
+    #[must_use]
+    pub const fn with_group_position(mut self, position: BubbleGroupPosition) -> Self {
+        self.group_position = Some(position);
         self
     }
 
@@ -971,21 +1104,45 @@ impl Bubble {
     #[must_use]
     pub fn render(&self) -> Html {
         let mut group = named("Stack", self.name.clone(), None);
-        let outgoing = matches!(self.alignment, Some(BubbleAlignment::Outgoing));
-        match (&self.class, outgoing) {
-            (Some(classes), true) if !classes.is_empty() => {
-                group.attributes.push((
-                    "class".into(),
-                    format!("{} bubble-out", classes.as_ref()).into(),
-                ));
+        let alignment = self.alignment.unwrap_or(BubbleAlignment::Incoming);
+        let outgoing = alignment == BubbleAlignment::Outgoing;
+        let mut classes = Vec::new();
+        if let Some(custom) = &self.class {
+            if !custom.is_empty() {
+                classes.push(custom.as_ref());
             }
-            (Some(classes), _) => {
-                group.attributes.push(("class".into(), classes.clone()));
+        } else if matches!(
+            self.style,
+            Some(MessageStyle::IMessage | MessageStyle::AndroidMessages)
+        ) {
+            classes.push("bubble-surface");
+        }
+        if outgoing {
+            classes.push("bubble-out");
+        }
+        if let Some(style) = self.style {
+            if let Some(token) = style.bubble_class(alignment) {
+                classes.push(token);
             }
-            (None, true) => {
-                group.attributes.push(("class".into(), "bubble-out".into()));
+        }
+        if let Some(position) = self.group_position {
+            classes.push(position.class());
+            if let Some(style) = self.style {
+                if let Some(corner) = style.corner_class(alignment, position) {
+                    classes.push(corner);
+                }
             }
-            (None, false) => {}
+        } else if let Some(style) = self.style {
+            if let Some(corner) = style.corner_class(alignment, BubbleGroupPosition::Single) {
+                classes.push(corner);
+            }
+        }
+        if !classes.is_empty() {
+            group
+                .attributes
+                .push(("class".into(), classes.join(" ").into()));
+        } else if let Some(custom) = &self.class {
+            group.attributes.push(("class".into(), custom.clone()));
         }
         group.children.push(self.content.clone());
         group.children.extend(self.reactions.iter().cloned());
@@ -1516,6 +1673,7 @@ pub struct Message {
     bubbles: Vec<Html>,
     actions: Vec<Html>,
     alignment: Option<MessageAlignment>,
+    style: Option<MessageStyle>,
     avatar: Option<MessageAvatarSlot>,
     header: Option<Html>,
     show_sender: bool,
@@ -1537,6 +1695,7 @@ impl Message {
             bubbles: Vec::new(),
             actions: Vec::new(),
             alignment: None,
+            style: None,
             avatar: None,
             header: None,
             show_sender: true,
@@ -1553,6 +1712,13 @@ impl Message {
     #[must_use]
     pub const fn with_alignment(mut self, alignment: MessageAlignment) -> Self {
         self.alignment = Some(alignment);
+        self
+    }
+
+    /// Apply a visual style preset to this message container.
+    #[must_use]
+    pub const fn with_style(mut self, style: MessageStyle) -> Self {
+        self.style = Some(style);
         self
     }
 
@@ -1665,6 +1831,7 @@ impl Message {
 
     fn uses_structured_layout(&self) -> bool {
         self.alignment.is_some()
+            || self.style.is_some()
             || self.avatar.is_some()
             || self.header.is_some()
             || !self.show_sender
@@ -1700,13 +1867,18 @@ impl Message {
         } else {
             "msg-row msg-in"
         };
-        let container_class = self
+        let base_class = self
             .container_class
             .as_deref()
             .unwrap_or(default_class);
+        let container_class = match self.style.and_then(MessageStyle::message_class) {
+            Some(style_class) if !base_class.is_empty() => format!("{base_class} {style_class}"),
+            Some(style_class) => String::from(style_class),
+            None => String::from(base_class),
+        };
         group
             .attributes
-            .push(("class".into(), String::from(container_class).into()));
+            .push(("class".into(), container_class.into()));
 
         let mut column = Html::view_element(
             "Stack",
