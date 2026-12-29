@@ -414,7 +414,7 @@ impl MemoryPromiseStore {
         if let Some(existing) =
             lookup_idempotent(&state, &spec, data_hash, effective_quarantine_policy)?
         {
-            return Ok(CreateOutcome::Existing(existing));
+            return Ok(CreateOutcome::existing(existing, None));
         }
 
         // Step 5: enforce remaining limits, validate document, verify parent task lock, check deadline, and persist.
@@ -522,6 +522,7 @@ impl MemoryPromiseStore {
             document,
             document_version: 0,
             quarantine_policy: effective_quarantine_policy,
+            ancestry_group_id: None,
         };
 
         expand_ancestors_and_audit(
@@ -556,7 +557,7 @@ impl MemoryPromiseStore {
             status = ?promise.status,
             "created durable promise"
         );
-        Ok(CreateOutcome::Created(promise))
+        Ok(CreateOutcome::created(promise, None))
     }
 
     #[allow(clippy::too_many_lines)]
@@ -1686,6 +1687,7 @@ impl MemoryPromiseStore {
             updated_at: now,
             retry_policy: req.payload.retry_policy,
             quarantine_policy: req.payload.quarantine_policy,
+            ancestry_group_id: None,
         };
 
         state
@@ -2151,6 +2153,7 @@ fn spawn_scheduled_task_in_state(
         document: PromiseDocument::None,
         document_version: 0,
         quarantine_policy: schedule.quarantine_policy.or(default_quarantine_policy),
+        ancestry_group_id: None,
     };
 
     state.ids_by_name.insert(unique_name, promise_id);
@@ -3383,5 +3386,13 @@ impl PromiseStore for MemoryPromiseStore {
             self.alert_sink.on_alert(alert);
             Ok(Some(updated))
         })
+    }
+
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        _ancestry_group_id: &'a str,
+        _exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, crate::durable::promises::shared::types::AncestrySnapshot> {
+        todo!("Story 10 Step 2")
     }
 }

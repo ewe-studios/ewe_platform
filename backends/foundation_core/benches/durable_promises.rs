@@ -192,6 +192,7 @@ fn bench_memory_store_task_cycle(c: &mut Criterion) {
             document: PromiseDocument::None,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign create_task");

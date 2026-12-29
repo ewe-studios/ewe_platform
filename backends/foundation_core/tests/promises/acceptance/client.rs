@@ -348,6 +348,7 @@ impl<'a> PromiseClientDsl<'a> {
                 deadline: Some(self.env.now_ms() + 60_000),
                 document: PromiseDocument::None,
                 quarantine_policy: None,
+                ancestry_group_id: None,
             }))
             .await
             .expect("pre-create pending promise")

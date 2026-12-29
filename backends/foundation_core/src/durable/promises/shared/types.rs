@@ -1421,6 +1421,86 @@ pub struct Promise {
     pub document_version: u64,
     /// Optional per-promise quarantine policy override.
     pub quarantine_policy: Option<QuarantinePolicy>,
+    /// Optional normalized flat ancestry group identifier.
+    pub ancestry_group_id: Option<String>,
+}
+
+/// Snapshot of the latest promises in one flat `ancestry_group_id`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AncestrySnapshot {
+    /// Latest promise in the group regardless of status (pending, resolved, or rejected).
+    pub latest: Option<Promise>,
+    /// Latest promise in the group whose status is [`PromiseStatus::Resolved`].
+    pub latest_resolved: Option<Promise>,
+}
+
+impl AncestrySnapshot {
+    /// Returns `true` when neither `latest` nor `latest_resolved` is present.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.latest.is_none() && self.latest_resolved.is_none()
+    }
+
+    /// Borrows the latest promise in the group, if present.
+    #[must_use]
+    pub const fn latest(&self) -> Option<&Promise> {
+        self.latest.as_ref()
+    }
+
+    /// Borrows the latest resolved promise in the group, if present.
+    #[must_use]
+    pub const fn latest_resolved(&self) -> Option<&Promise> {
+        self.latest_resolved.as_ref()
+    }
+
+    /// Borrows the result payload of `latest_resolved`, if present.
+    #[must_use]
+    pub fn latest_resolved_result(&self) -> Option<&PromisePayload> {
+        self.latest_resolved
+            .as_ref()
+            .and_then(|promise| promise.result.as_ref())
+    }
+}
+
+/// Normalizes and validates a flat `ancestry_group_id` against `max_bytes`.
+///
+/// Trims surrounding whitespace, converts American Standard Code for Information Interchange
+/// (ASCII) letters to lowercase, checks non-emptiness and `max_bytes`, and allows only
+/// `[a-z0-9_-]`.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidAncestryGroupId`] when validation fails.
+pub fn normalize_ancestry_group_id(
+    raw: &str,
+    max_bytes: usize,
+) -> Result<String, PromiseStoreError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(PromiseStoreError::InvalidAncestryGroupId {
+            reason: String::from("ancestry_group_id must not be empty"),
+        });
+    }
+    let normalized = trimmed.to_ascii_lowercase();
+    if max_bytes == 0 || normalized.len() > max_bytes {
+        return Err(PromiseStoreError::InvalidAncestryGroupId {
+            reason: format!(
+                "ancestry_group_id length {} exceeds maximum of {max_bytes} bytes",
+                normalized.len()
+            ),
+        });
+    }
+    if let Some(bad) = normalized
+        .bytes()
+        .find(|b| !matches!(b, b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_'))
+    {
+        return Err(PromiseStoreError::InvalidAncestryGroupId {
+            reason: format!(
+                "ancestry_group_id contains disallowed byte 0x{bad:02x}; allowed characters are [a-z0-9_-]"
+            ),
+        });
+    }
+    Ok(normalized)
 }
 
 /// Summary handle for a created or existing [`Promise`] and its optional [`Task`].
@@ -1452,6 +1532,8 @@ pub struct PromiseHandle {
     pub task_id: Option<TaskId>,
     /// Optional linked task lifecycle status.
     pub task_status: Option<TaskStatus>,
+    /// Optional normalized flat ancestry group identifier.
+    pub ancestry_group_id: Option<String>,
 }
 
 impl PromiseHandle {
@@ -1472,6 +1554,7 @@ impl PromiseHandle {
             status: promise.status,
             task_id: promise.task.as_ref().map(|task| task.id),
             task_status: promise.task.as_ref().map(|task| task.status),
+            ancestry_group_id: promise.ancestry_group_id.clone(),
         }
     }
 }
@@ -1480,29 +1563,59 @@ impl PromiseHandle {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CreateOutcome {
     /// Store persisted a new promise record.
-    Created(Promise),
+    Created {
+        /// Newly created promise.
+        promise: Promise,
+        /// Latest prior promises in `promise.ancestry_group_id` when set.
+        ancestry: Option<AncestrySnapshot>,
+    },
     /// Store returned an existing matching promise record unchanged.
-    Existing(Promise),
+    Existing {
+        /// Existing matched promise.
+        promise: Promise,
+        /// Current group head excluding `promise.id` when `promise.ancestry_group_id` is set.
+        ancestry: Option<AncestrySnapshot>,
+    },
 }
 
 impl CreateOutcome {
+    /// Constructs a [`CreateOutcome::Created`] value.
+    #[must_use]
+    pub const fn created(promise: Promise, ancestry: Option<AncestrySnapshot>) -> Self {
+        Self::Created { promise, ancestry }
+    }
+
+    /// Constructs a [`CreateOutcome::Existing`] value.
+    #[must_use]
+    pub const fn existing(promise: Promise, ancestry: Option<AncestrySnapshot>) -> Self {
+        Self::Existing { promise, ancestry }
+    }
+
     /// Returns `true` when this outcome created a new record.
     #[must_use]
     pub const fn is_created(&self) -> bool {
-        matches!(self, Self::Created(_))
+        matches!(self, Self::Created { .. })
     }
 
     /// Returns `true` when this outcome matched an existing record.
     #[must_use]
     pub const fn is_existing(&self) -> bool {
-        matches!(self, Self::Existing(_))
+        matches!(self, Self::Existing { .. })
     }
 
     /// Borrows the inner [`Promise`].
     #[must_use]
     pub const fn promise(&self) -> &Promise {
         match self {
-            Self::Created(promise) | Self::Existing(promise) => promise,
+            Self::Created { promise, .. } | Self::Existing { promise, .. } => promise,
+        }
+    }
+
+    /// Borrows the optional [`AncestrySnapshot`] returned with this outcome.
+    #[must_use]
+    pub const fn ancestry(&self) -> Option<&AncestrySnapshot> {
+        match self {
+            Self::Created { ancestry, .. } | Self::Existing { ancestry, .. } => ancestry.as_ref(),
         }
     }
 
@@ -1510,7 +1623,17 @@ impl CreateOutcome {
     #[must_use]
     pub fn into_promise(self) -> Promise {
         match self {
-            Self::Created(promise) | Self::Existing(promise) => promise,
+            Self::Created { promise, .. } | Self::Existing { promise, .. } => promise,
+        }
+    }
+
+    /// Consumes this outcome and returns `(promise, ancestry)`.
+    #[must_use]
+    pub fn into_parts(self) -> (Promise, Option<AncestrySnapshot>) {
+        match self {
+            Self::Created { promise, ancestry } | Self::Existing { promise, ancestry } => {
+                (promise, ancestry)
+            }
         }
     }
 
@@ -1637,6 +1760,10 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `100`, matching standard REST pagination bounds.
     pub max_quarantine_page_size: usize,
+    /// Maximum length in bytes of a normalized flat `ancestry_group_id`.
+    ///
+    /// Defaults to `256` bytes, matching standard bounded database identifier columns.
+    pub max_ancestry_group_id_bytes: usize,
 }
 
 impl Default for PromiseConfig {
@@ -1659,6 +1786,7 @@ impl Default for PromiseConfig {
             max_retry_attempts: 10,
             default_quarantine_policy: None,
             max_quarantine_page_size: 100,
+            max_ancestry_group_id_bytes: 256,
         }
     }
 }
@@ -1780,6 +1908,13 @@ impl PromiseConfig {
     #[must_use]
     pub const fn with_max_quarantine_page_size(mut self, max_page_size: usize) -> Self {
         self.max_quarantine_page_size = max_page_size;
+        self
+    }
+
+    /// Sets the maximum byte length for a normalized flat `ancestry_group_id`.
+    #[must_use]
+    pub const fn with_max_ancestry_group_id_bytes(mut self, bytes: usize) -> Self {
+        self.max_ancestry_group_id_bytes = bytes;
         self
     }
 }
@@ -2041,6 +2176,8 @@ pub struct CreatePromiseRequest {
     pub document: PromiseDocument,
     /// Optional per-promise quarantine policy override.
     pub quarantine_policy: Option<QuarantinePolicy>,
+    /// Optional flat ancestry group identifier.
+    pub ancestry_group_id: Option<String>,
 }
 
 /// Request payload for `create_task`.
@@ -2074,6 +2211,8 @@ pub struct CreateTaskRequest {
     pub retry_policy: Option<RetryPolicy>,
     /// Optional per-task quarantine policy override.
     pub quarantine_policy: Option<QuarantinePolicy>,
+    /// Optional flat ancestry group identifier.
+    pub ancestry_group_id: Option<String>,
 }
 
 /// Request payload for `update_document`.
@@ -2313,6 +2452,7 @@ impl CanonicalSigningPayload for CreatePromiseRequest {
         push_opt_u64(&mut out, self.deadline);
         push_promise_document(&mut out, &self.document);
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
+        push_opt_str(&mut out, self.ancestry_group_id.as_deref());
         out
     }
 }
@@ -2335,6 +2475,7 @@ impl CanonicalSigningPayload for CreateTaskRequest {
         push_promise_document(&mut out, &self.document);
         push_opt_retry_policy(&mut out, self.retry_policy);
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
+        push_opt_str(&mut out, self.ancestry_group_id.as_deref());
         out
     }
 }
@@ -2617,6 +2758,8 @@ pub struct Schedule {
     pub retry_policy: Option<RetryPolicy>,
     /// Optional quarantine policy copied onto spawned tasks.
     pub quarantine_policy: Option<QuarantinePolicy>,
+    /// Optional normalized flat ancestry group identifier copied onto spawned tasks.
+    pub ancestry_group_id: Option<String>,
 }
 
 /// Result of `create_schedule` distinguishing new creation from idempotent replay.
@@ -2685,6 +2828,8 @@ pub struct CreateScheduleRequest {
     pub retry_policy: Option<RetryPolicy>,
     /// Optional quarantine policy copied onto spawned tasks.
     pub quarantine_policy: Option<QuarantinePolicy>,
+    /// Optional flat ancestry group identifier copied onto spawned tasks.
+    pub ancestry_group_id: Option<String>,
 }
 
 /// Request payload for `pause_schedule`.
@@ -2782,6 +2927,7 @@ impl CanonicalSigningPayload for CreateScheduleRequest {
         push_misfire_policy(&mut out, self.misfire_policy);
         push_opt_retry_policy(&mut out, self.retry_policy);
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
+        push_opt_str(&mut out, self.ancestry_group_id.as_deref());
         out
     }
 }

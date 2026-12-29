@@ -83,6 +83,7 @@ fn sign_root_promise(
             deadline,
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign root promise")
@@ -111,6 +112,7 @@ fn sign_root_task(
             document: PromiseDocument::None,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign root task")
@@ -144,6 +146,7 @@ fn sign_child_task(
             document: PromiseDocument::None,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign child task")
@@ -176,6 +179,7 @@ fn sign_child_promise(
             deadline: Some(deadline),
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign child promise")
@@ -798,6 +802,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             deadline: Some(deadline),
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -827,6 +832,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             deadline: Some(deadline),
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -857,6 +863,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             document: PromiseDocument::None,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");

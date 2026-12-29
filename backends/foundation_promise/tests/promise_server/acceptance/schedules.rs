@@ -110,6 +110,7 @@ impl<D: PromiseTransportDriver> SchedulesDsl<D> {
                 document: PromiseDocument::None,
                 retry_policy: None,
                 quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let outcome = self
@@ -210,6 +211,7 @@ impl<D: PromiseTransportDriver> SchedulesDsl<D> {
                 misfire_policy: MisfirePolicy::FireOnce,
                 retry_policy: None,
                 quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let outcome = self
@@ -555,6 +557,7 @@ impl HttpJsonSchedulesDsl {
                 document: PromiseDocument::None,
                 retry_policy: None,
                 quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let delayed_body =
@@ -591,6 +594,7 @@ impl HttpJsonSchedulesDsl {
                 misfire_policy: MisfirePolicy::FireOnce,
                 retry_policy: None,
                 quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let create_body = serde_json::to_vec(&create_schedule).expect("serialize create_schedule");

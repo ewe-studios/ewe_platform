@@ -9,13 +9,13 @@ use crate::durable::promises::shared::naming::{
 };
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CanonicalSigningPayload,
-    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
-    PauseScheduleRequest, Promise, PromiseDocument, PromiseHandle, PromiseId, PromisePayload,
-    PromiseStatus, QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, Schedule,
-    ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
+    CanonicalSigningPayload, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
+    LockTaskRequest, PauseScheduleRequest, Promise, PromiseDocument, PromiseHandle, PromiseId,
+    PromisePayload, PromiseStatus, QuarantineListQuery, QuarantinePage, QuarantinePolicy,
+    QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy,
+    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
     SignedRequest, TaskId, TickSchedulesReport, UpdateDocumentRequest,
 };
 use crate::durable::promises::shared::worker::DurableTask;
@@ -188,6 +188,14 @@ pub trait PromiseTransport: Send + Sync {
         &self,
         req: SignedRequest<ClearQuarantineRequest>,
     ) -> PromiseFuture<'_, Option<QuarantineRecord>>;
+
+    /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id`,
+    /// optionally excluding `exclude_promise_id`.
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot>;
 }
 
 /// Direct in-process [`PromiseTransport`] backed by an [`Arc`] of any [`PromiseStore`].
@@ -353,6 +361,15 @@ impl<S: PromiseStore> PromiseTransport for LocalStoreTransport<S> {
     ) -> PromiseFuture<'_, Option<QuarantineRecord>> {
         self.store.clear_quarantine(req)
     }
+
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot> {
+        self.store
+            .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
+    }
 }
 
 /// Local durable action executed by [`ExecutionBuilder::execute`].
@@ -480,6 +497,7 @@ struct BuilderOptions {
     document: PromiseDocument,
     retry_policy: Option<RetryPolicy>,
     quarantine_policy: Option<QuarantinePolicy>,
+    ancestry_group_id: Option<String>,
 }
 
 impl BuilderOptions {
@@ -493,6 +511,7 @@ impl BuilderOptions {
             document: PromiseDocument::None,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         }
     }
 }
@@ -639,6 +658,7 @@ fn schedule_task<T: PromiseTransport>(
             document: options.document,
             retry_policy: options.retry_policy,
             quarantine_policy: options.quarantine_policy,
+            ancestry_group_id: options.ancestry_group_id,
         };
         let signed = sign_request(client.signer.as_ref(), req)?;
         let outcome = client
@@ -881,6 +901,33 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
                 .map_err(map_store_err)
         })
     }
+
+    /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id`.
+    pub fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+    ) -> ClientFuture<'a, AncestrySnapshot> {
+        Box::pin(async move {
+            self.transport
+                .get_ancestry_latest(ancestry_group_id, None)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id` excluding `exclude_promise_id`.
+    pub fn get_ancestry_latest_excluding<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: PromiseId,
+    ) -> ClientFuture<'a, AncestrySnapshot> {
+        Box::pin(async move {
+            self.transport
+                .get_ancestry_latest(ancestry_group_id, Some(exclude_promise_id))
+                .await
+                .map_err(map_store_err)
+        })
+    }
 }
 
 /// Builder for executing a local [`DurableAction`] or scheduling it as a remote task.
@@ -971,6 +1018,13 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
         self
     }
 
+    /// Attaches a flat `ancestry_group_id` to the promise or scheduled task.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.options.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
     /// Executes the action locally as a taskless promise and settles its terminal outcome.
     pub fn execute(self) -> ClientFuture<'a, Promise> {
         let Self {
@@ -1004,6 +1058,7 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                 deadline: Some(deadline),
                 document: options.document,
                 quarantine_policy: options.quarantine_policy,
+                ancestry_group_id: options.ancestry_group_id,
             };
             let signed_create = sign_request(client.signer.as_ref(), create_req)?;
             let outcome = client
@@ -1013,7 +1068,7 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                 .map_err(map_store_err)?;
 
             match outcome {
-                CreateOutcome::Created(promise) => {
+                CreateOutcome::Created { promise, .. } => {
                     if promise.status != PromiseStatus::Pending {
                         return map_settled_promise(promise);
                     }
@@ -1056,7 +1111,7 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                         }
                     }
                 }
-                CreateOutcome::Existing(promise) => {
+                CreateOutcome::Existing { promise, .. } => {
                     if promise.status != PromiseStatus::Pending {
                         return map_settled_promise(promise);
                     }
@@ -1169,6 +1224,13 @@ impl<'a, T: PromiseTransport> RemoteScheduleBuilder<'a, T> {
         self
     }
 
+    /// Attaches a flat `ancestry_group_id` to the scheduled task.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.options.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
     /// Schedules the remote task and returns a [`TaskHandle`].
     pub fn schedule(self) -> ClientFuture<'a, TaskHandle<T>> {
         schedule_task(self.client, self.action_name, self.version, self.options)
@@ -1213,6 +1275,12 @@ impl<T: PromiseTransport> TaskHandle<T> {
     #[must_use]
     pub const fn initial_promise(&self) -> &Promise {
         self.outcome.promise()
+    }
+
+    /// Borrows the optional [`AncestrySnapshot`] returned at scheduling time.
+    #[must_use]
+    pub const fn ancestry(&self) -> Option<&AncestrySnapshot> {
+        self.outcome.ancestry()
     }
 
     /// Returns the deterministic [`PromiseId`].

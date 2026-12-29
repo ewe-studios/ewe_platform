@@ -170,6 +170,13 @@ pub enum PromiseStoreError {
         reason: String,
     },
 
+    /// Ancestry group identifier fails normalization, character set, or length checks.
+    #[display("invalid ancestry_group_id: {reason}")]
+    InvalidAncestryGroupId {
+        /// Explanation of the validation failure.
+        reason: String,
+    },
+
     /// Action key `(action_name, version, scope_key)` is quarantined and rejected this request.
     #[display(
         "action {action_name}@{version} in scope {scope_key} is quarantined (level {quarantine_level}, rejected {requests_rejected})"

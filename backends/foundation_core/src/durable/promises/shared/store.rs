@@ -3,13 +3,13 @@
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::NameLimits;
 use crate::durable::promises::shared::types::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
-    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
-    DeleteScheduleRequest, LockTaskRequest, PauseScheduleRequest, Promise, PromiseId,
-    QuarantineListQuery, QuarantinePage, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest,
-    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
-    UpdateDocumentRequest,
+    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
+    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    PauseScheduleRequest, Promise, PromiseId, QuarantineListQuery, QuarantinePage,
+    QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule,
+    ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TickSchedulesReport, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -141,4 +141,12 @@ pub trait PromiseStore: Send + Sync {
         &self,
         req: SignedRequest<ClearQuarantineRequest>,
     ) -> PromiseFuture<'_, Option<QuarantineRecord>>;
+
+    /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id`,
+    /// optionally excluding `exclude_promise_id`.
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot>;
 }

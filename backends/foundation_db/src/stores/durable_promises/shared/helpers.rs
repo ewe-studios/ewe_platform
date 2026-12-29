@@ -1312,6 +1312,7 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         document,
         document_version,
         quarantine_policy,
+        ancestry_group_id: None,
     })
 }
 
@@ -1437,6 +1438,7 @@ pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> 
         updated_at,
         retry_policy,
         quarantine_policy,
+        ancestry_group_id: None,
     })
 }
 

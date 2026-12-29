@@ -1116,6 +1116,7 @@ impl<'a> PromiseChildrenDsl<'a> {
                 deadline: Some(locked.deadline),
                 document: PromiseDocument::None,
                 quarantine_policy: None,
+                ancestry_group_id: None,
             }))
             .await
             .expect("Worker 1 creates pending taskless child");

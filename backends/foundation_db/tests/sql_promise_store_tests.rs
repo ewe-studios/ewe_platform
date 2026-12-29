@@ -357,6 +357,7 @@ fn sign_root_promise(
             deadline,
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign root promise")
@@ -385,6 +386,7 @@ fn sign_root_task(
             document: PromiseDocument::None,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign root task")
@@ -418,6 +420,7 @@ fn sign_child_task(
             document: PromiseDocument::None,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign child task")
@@ -450,6 +453,7 @@ fn sign_child_promise(
             deadline: Some(deadline),
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign child promise")
@@ -1206,6 +1210,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             deadline: Some(deadline),
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -1234,6 +1239,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             deadline: Some(deadline),
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -1261,6 +1267,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             deadline: Some(deadline),
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -1973,6 +1980,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             deadline: Some(deadline),
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -2001,6 +2009,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             deadline: Some(deadline),
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -2030,6 +2039,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             document: PromiseDocument::None,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -2598,6 +2608,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
                 },
             },
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign inline create");
@@ -2646,6 +2657,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             deadline: Some(deadline),
             document: PromiseDocument::None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign dup create");
@@ -2681,6 +2693,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             deadline: Some(deadline),
             document: PromiseDocument::External(ext_meta.clone()),
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign external create");
@@ -2990,6 +3003,7 @@ async fn spec_payload_variants_round_trip<D: PromiseStoreDriver>() {
                         deadline: Some(deadline),
                         document: PromiseDocument::None,
                         quarantine_policy: None,
+                        ancestry_group_id: None,
                     },
                 )
                 .expect("sign create_promise"),
@@ -3924,6 +3938,7 @@ async fn spec_child_steps_and_replay<D: PromiseStoreDriver>() {
                     deadline: Some(locked.deadline),
                     document: PromiseDocument::None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign worker_a pending child"),
@@ -4498,6 +4513,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign delayed_ok"),
@@ -4527,6 +4543,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign too_long"),
@@ -4554,6 +4571,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign bad_window"),
@@ -4581,6 +4599,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign conflict"),
@@ -4610,6 +4629,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign delayed_gate"),
@@ -4678,6 +4698,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                 misfire_policy: misfire,
                 retry_policy: None,
                 quarantine_policy: None,
+                ancestry_group_id: None,
             },
         )
         .expect("sign create schedule")
@@ -5091,6 +5112,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                 jitter_bps: 0,
             }),
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign perm task");
@@ -5161,6 +5183,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                 jitter_bps: 0,
             }),
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign exp task");
@@ -5294,6 +5317,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                 jitter_bps: 0,
             }),
             quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign lease task");
@@ -5392,6 +5416,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                         document: PromiseDocument::None,
                         retry_policy: None,
                         quarantine_policy: Some(q_policy),
+                        ancestry_group_id: None,
                     },
                 )
                 .expect("sign fail child"),
@@ -5453,13 +5478,14 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: Some(q_policy),
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign scope_b child"),
         )
         .await
         .expect("scope_b must not be quarantined");
-    assert!(matches!(scope_b_child, CreateOutcome::Created(_)));
+    assert!(matches!(scope_b_child, CreateOutcome::Created { .. }));
 
     // Idempotent replay of existing name in quarantined scope still returns Existing.
     let replay = fx
@@ -5482,13 +5508,14 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: Some(q_policy),
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign replay"),
         )
         .await
         .expect("idempotent replay must return Existing even while quarantined");
-    assert!(matches!(replay, CreateOutcome::Existing(_)));
+    assert!(matches!(replay, CreateOutcome::Existing { .. }));
 
     // 4 requests rejected, 5th admitted as probe, probe fails -> relapses to level 3.
     for idx in 1..=4u32 {
@@ -5512,6 +5539,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                         document: PromiseDocument::None,
                         retry_policy: None,
                         quarantine_policy: Some(q_policy),
+                        ancestry_group_id: None,
                     },
                 )
                 .expect("sign rej"),
@@ -5541,6 +5569,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: Some(q_policy),
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign probe_fail"),
@@ -5605,6 +5634,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: Some(q_policy),
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign rec");
@@ -5669,6 +5699,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                         document: PromiseDocument::None,
                         retry_policy: None,
                         quarantine_policy: Some(q_policy),
+                        ancestry_group_id: None,
                     },
                 )
                 .expect("sign reenter"),

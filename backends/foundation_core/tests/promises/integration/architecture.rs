@@ -103,6 +103,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),
@@ -163,6 +164,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),
@@ -312,6 +314,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),
@@ -360,6 +363,7 @@ async fn durable_promises_valtron_wrapper_covers_all_operations_end_to_end() {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),

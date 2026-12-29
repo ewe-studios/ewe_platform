@@ -779,4 +779,12 @@ impl PromiseTransport for RemotePromiseTransport {
                 .map_err(server_error_to_store)
         }))
     }
+
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        _ancestry_group_id: &'a str,
+        _exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, foundation_core::durable::promises::shared::AncestrySnapshot> {
+        todo!("Story 10 Step 3")
+    }
 }

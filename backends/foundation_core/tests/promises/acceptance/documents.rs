@@ -383,6 +383,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             deadline,
             document,
             quarantine_policy: None,
+            ancestry_group_id: None,
         }
     }
 
@@ -406,6 +407,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             document,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         }
     }
 
@@ -531,6 +533,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await

@@ -20,18 +20,19 @@ pub use memory::MemoryPromiseStore;
 pub use naming::{CompactId, IntentKey, NameLimits, NameSegment, PromiseName, TaskName};
 pub use store::{PromiseFuture, PromiseStore};
 pub use types::{
-    decode_stored_document, validate_and_normalize_document, AuditEventPage, AuditEventQuery,
-    AuditEventType, BackoffStrategy, CancelPromiseRequest, CanonicalSigningPayload,
-    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, DocumentMetadata,
-    IntoTaskFailure, LockTaskRequest, MisfirePolicy, NoopQuarantineAlertSink, NormalizedDocument,
-    OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
-    PromiseDocument, PromiseHandle, PromiseId, PromisePayload, PromiseStatus, QuarantineAlert,
-    QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
-    QuarantinePolicy, QuarantineRecord, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
-    ResumeScheduleRequest, RetryPolicy, RetryableError, Schedule, ScheduleId, ScheduleListQuery,
-    SchedulePage, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task,
-    TaskFailure, TaskId, TaskStatus, TickSchedulesReport, UpdateDocumentRequest,
+    decode_stored_document, normalize_ancestry_group_id, validate_and_normalize_document,
+    AncestrySnapshot, AuditEventPage, AuditEventQuery, AuditEventType, BackoffStrategy,
+    CancelPromiseRequest, CanonicalSigningPayload, ClearQuarantineRequest, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, DocumentMetadata, IntoTaskFailure, LockTaskRequest, MisfirePolicy,
+    NoopQuarantineAlertSink, NormalizedDocument, OverlapPolicy, PauseScheduleRequest, Promise,
+    PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseHandle, PromiseId, PromisePayload,
+    PromiseStatus, QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery,
+    QuarantinePage, QuarantinePolicy, QuarantineRecord, QuarantineStatus, ReleaseLockRequest,
+    RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, RetryableError, Schedule, ScheduleId,
+    ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, Task, TaskFailure, TaskId, TaskStatus, TickSchedulesReport,
+    UpdateDocumentRequest,
 };
 pub use worker::{
     ActionRegistry, ChildExecutionBuilder, ChildHandle, ChildScheduleBuilder, ChildTaskBuilder,

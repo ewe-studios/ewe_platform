@@ -10,11 +10,11 @@ use crate::durable::promises::shared::naming::{
 };
 use crate::durable::promises::shared::store::PromiseFuture;
 use crate::durable::promises::shared::types::{
-    CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument, PromiseHandle, PromiseId,
-    PromisePayload, PromiseStatus, QuarantinePolicy, RenewLeaseRequest, RetryPolicy,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskFailure, TaskId, TaskStatus,
-    UpdateDocumentRequest,
+    AncestrySnapshot, CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome,
+    CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument,
+    PromiseHandle, PromiseId, PromisePayload, PromiseStatus, QuarantinePolicy, RenewLeaseRequest,
+    RetryPolicy, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskFailure, TaskId,
+    TaskStatus, UpdateDocumentRequest,
 };
 use core::fmt;
 use core::future::Future;
@@ -156,6 +156,7 @@ pub struct TaskContext {
     version: String,
     fence: u64,
     deadline: u64,
+    ancestry_group_id: Option<String>,
     document_version: Arc<AtomicU64>,
     transport: Arc<dyn PromiseTransport>,
     signer: Arc<dyn ActorSigner>,
@@ -171,6 +172,7 @@ impl fmt::Debug for TaskContext {
             .field("version", &self.version)
             .field("fence", &self.fence)
             .field("deadline", &self.deadline)
+            .field("ancestry_group_id", &self.ancestry_group_id)
             .field("document_version", &self.document_version())
             .finish_non_exhaustive()
     }
@@ -202,10 +204,42 @@ impl TaskContext {
             version,
             fence,
             deadline,
+            ancestry_group_id: None,
             document_version: Arc::new(AtomicU64::new(document_version)),
             transport,
             signer,
         }
+    }
+
+    /// Sets the normalized flat `ancestry_group_id` on this task context.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: Option<String>) -> Self {
+        self.ancestry_group_id = group_id;
+        self
+    }
+
+    /// Borrows the normalized flat `ancestry_group_id`, if any.
+    #[must_use]
+    pub fn ancestry_group_id(&self) -> Option<&str> {
+        self.ancestry_group_id.as_deref()
+    }
+
+    /// Reads the current [`AncestrySnapshot`] for this task's `ancestry_group_id`,
+    /// excluding `self.promise_id`.
+    ///
+    /// Returns `Ok(None)` immediately when this task has no `ancestry_group_id`.
+    pub fn ancestry_latest(&self) -> WorkerFuture<'_, Option<AncestrySnapshot>> {
+        Box::pin(async move {
+            let Some(group_id) = self.ancestry_group_id.as_deref() else {
+                return Ok(None);
+            };
+            let snapshot = self
+                .transport
+                .get_ancestry_latest(group_id, Some(self.promise_id))
+                .await
+                .map_err(map_store_err)?;
+            Ok(Some(snapshot))
+        })
     }
 
     /// Borrows the injected execution context.
@@ -396,6 +430,7 @@ struct ChildBuilderOptions {
     detached: bool,
     retry_policy: Option<RetryPolicy>,
     quarantine_policy: Option<QuarantinePolicy>,
+    ancestry_group_id: Option<String>,
 }
 
 impl ChildBuilderOptions {
@@ -410,6 +445,7 @@ impl ChildBuilderOptions {
             detached: false,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         }
     }
 }
@@ -581,6 +617,13 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
         self
     }
 
+    /// Attaches a flat `ancestry_group_id` to this child promise or task.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.options.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
     /// Creates, runs, and settles the local taskless child promise.
     pub fn execute(self) -> WorkerFuture<'a, Promise> {
         let Self {
@@ -597,6 +640,7 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                     detached,
                     retry_policy: _,
                     quarantine_policy,
+                    ancestry_group_id,
                 },
         } = self;
         Box::pin(async move {
@@ -629,6 +673,7 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 deadline: Some(resolved_deadline),
                 document,
                 quarantine_policy,
+                ancestry_group_id,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -651,40 +696,7 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
             }
             .await;
 
-            match race_outcome {
-                WorkerRaceOutcome::Settled(res) => {
-                    let settled = (*res).map_err(map_store_err)?;
-                    map_settled_worker_promise(settled)
-                }
-                WorkerRaceOutcome::TaskFinished(action_result) => {
-                    let (status, result_payload) = match action_result {
-                        Ok(out) => (PromiseStatus::Resolved, Some(out)),
-                        Err(err_out) => {
-                            (PromiseStatus::RejectedFailed, Some(err_out.into_payload()))
-                        }
-                    };
-                    let settle_req = SettlePromiseRequest {
-                        promise_id,
-                        version,
-                        status,
-                        result: result_payload,
-                    };
-                    let signed_settle = sign_request(parent.signer.as_ref(), settle_req)?;
-                    match parent.transport.settle_promise(signed_settle).await {
-                        Ok(settled) => map_settled_worker_promise(settled),
-                        Err(PromiseStoreError::AlreadySettled(settled)) => {
-                            map_settled_worker_promise(*settled)
-                        }
-                        Err(PromiseStoreError::DeadlineExpired) => {
-                            match parent.transport.get_by_id(promise_id).await {
-                                Ok(Some(settled)) => map_settled_worker_promise(settled),
-                                _ => Err(map_store_err(PromiseStoreError::DeadlineExpired)),
-                            }
-                        }
-                        Err(other) => Err(map_store_err(other)),
-                    }
-                }
-            }
+            finish_local_child_execution(parent, promise_id, version, race_outcome).await
         })
     }
 
@@ -794,6 +806,13 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
         self
     }
 
+    /// Attaches a flat `ancestry_group_id` to this child promise or task.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.options.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
     /// Creates, runs, and settles the task as a local memoized taskless child promise.
     pub fn execute(self) -> WorkerFuture<'a, Promise> {
         let Self {
@@ -810,6 +829,7 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                     detached,
                     retry_policy: _,
                     quarantine_policy,
+                    ancestry_group_id,
                 },
         } = self;
         Box::pin(async move {
@@ -842,6 +862,7 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 deadline: Some(resolved_deadline),
                 document,
                 quarantine_policy,
+                ancestry_group_id,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -868,7 +889,8 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 promise.document_version,
                 Arc::clone(&parent.transport),
                 Arc::clone(&parent.signer),
-            );
+            )
+            .with_ancestry_group_id(promise.ancestry_group_id.clone());
             let race_outcome = RaceSettledAndTaskRun {
                 wait_settled: parent.transport.wait_settled(promise_id),
                 task_run: task.run_task(child_ctx, payload),
@@ -1026,6 +1048,13 @@ impl<'a> ChildScheduleBuilder<'a> {
         self
     }
 
+    /// Attaches a flat `ancestry_group_id` to the scheduled child task.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.options.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
     /// Schedules the task-backed child promise and returns a [`ChildHandle`].
     pub fn schedule(self) -> WorkerFuture<'a, ChildHandle> {
         let Self {
@@ -1043,6 +1072,7 @@ impl<'a> ChildScheduleBuilder<'a> {
                     detached,
                     retry_policy,
                     quarantine_policy,
+                    ancestry_group_id,
                 },
         } = self;
         Box::pin(async move {
@@ -1074,6 +1104,7 @@ impl<'a> ChildScheduleBuilder<'a> {
                 document,
                 retry_policy,
                 quarantine_policy,
+                ancestry_group_id,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -1134,6 +1165,12 @@ impl ChildHandle {
     #[must_use]
     pub const fn initial_promise(&self) -> &Promise {
         self.outcome.promise()
+    }
+
+    /// Borrows the optional [`AncestrySnapshot`] returned at scheduling time.
+    #[must_use]
+    pub const fn ancestry(&self) -> Option<&AncestrySnapshot> {
+        self.outcome.ancestry()
     }
 
     /// Returns the deterministic [`PromiseId`] of the child promise.
@@ -1603,7 +1640,8 @@ async fn dispatch_inner(
         locked.document_version,
         Arc::clone(&inner.transport),
         Arc::clone(&inner.signer),
-    );
+    )
+    .with_ancestry_group_id(locked.ancestry_group_id);
 
     let race_outcome = RaceSettledAndTaskRun {
         wait_settled: inner.transport.wait_settled(promise_id),

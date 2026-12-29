@@ -172,7 +172,8 @@ impl HttpJsonResponse {
             | PromiseStoreError::InvalidDocument { .. }
             | PromiseStoreError::InvalidSchedule { .. }
             | PromiseStoreError::InvalidRetryPolicy { .. }
-            | PromiseStoreError::InvalidQuarantinePolicy { .. } => {
+            | PromiseStoreError::InvalidQuarantinePolicy { .. }
+            | PromiseStoreError::InvalidAncestryGroupId { .. } => {
                 (400, "invalid_argument", serde_json::Value::Null)
             }
         }

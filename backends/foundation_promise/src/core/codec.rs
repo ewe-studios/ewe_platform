@@ -841,6 +841,7 @@ pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> 
         document,
         document_version: wire.document_version,
         quarantine_policy,
+        ancestry_group_id: None,
     })
 }
 
@@ -869,9 +870,9 @@ pub fn decode_create_outcome(
     })?;
     let domain = decode_promise(wire)?;
     Ok(if created {
-        CreateOutcome::Created(domain)
+        CreateOutcome::created(domain, None)
     } else {
-        CreateOutcome::Existing(domain)
+        CreateOutcome::existing(domain, None)
     })
 }
 
@@ -1142,6 +1143,7 @@ pub fn decode_create_promise_req(
             deadline: wire.deadline,
             document,
             quarantine_policy,
+            ancestry_group_id: None,
         },
     })
 }
@@ -1231,6 +1233,7 @@ pub fn decode_create_task_req(
             document,
             retry_policy,
             quarantine_policy,
+            ancestry_group_id: None,
         },
     })
 }
@@ -1750,6 +1753,7 @@ pub fn decode_schedule(wire: v1::Schedule) -> Result<Schedule, PromiseServerErro
         updated_at: wire.updated_at,
         retry_policy,
         quarantine_policy,
+        ancestry_group_id: None,
     })
 }
 
@@ -1867,6 +1871,7 @@ pub fn decode_create_schedule_req(
             misfire_policy,
             retry_policy,
             quarantine_policy,
+            ancestry_group_id: None,
         },
     })
 }
@@ -2252,6 +2257,10 @@ fn encode_error_parts(err: &PromiseServerError) -> (Code, v1::PromiseErrorDetail
                     Code::InvalidArgument,
                     v1::PromiseErrorKind::InvalidQuarantinePolicy,
                 )
+            }
+            PromiseStoreError::InvalidAncestryGroupId { reason } => {
+                detail.message.clone_from(reason);
+                (Code::InvalidArgument, v1::PromiseErrorKind::Unspecified)
             }
             PromiseStoreError::Quarantined {
                 action_name,

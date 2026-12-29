@@ -341,6 +341,7 @@ impl PromiseScheduleProtocol for MemoryScheduleDriver {
                     misfire_policy: MisfirePolicy::FireOnce,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 })
                 .await
                 .map_err(|err| format!("create_schedule failed: {err}"))?
@@ -444,6 +445,7 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
             misfire_policy,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         }
     }
 
@@ -489,6 +491,7 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
             document: PromiseDocument::None,
             retry_policy: None,
             quarantine_policy: None,
+            ancestry_group_id: None,
         };
         let outcome = self
             .driver
@@ -562,6 +565,7 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await;
@@ -586,6 +590,7 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await;
@@ -610,6 +615,7 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await;
@@ -744,6 +750,7 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await;
@@ -767,6 +774,7 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
                     document: PromiseDocument::None,
                     retry_policy: None,
                     quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await;

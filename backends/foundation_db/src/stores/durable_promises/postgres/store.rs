@@ -983,7 +983,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             .lookup_idempotent(&spec, data_hash, effective_quarantine_policy)
             .await?
         {
-            return Ok(CreateOutcome::Existing(existing));
+            return Ok(CreateOutcome::existing(existing, None));
         }
 
         validate_create_limits(&self.config, &spec)?;
@@ -1078,6 +1078,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             document,
             document_version: 0,
             quarantine_policy: effective_quarantine_policy,
+            ancestry_group_id: None,
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
@@ -1105,7 +1106,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             status = ?promise.status,
             "created durable promise"
         );
-        Ok(CreateOutcome::Created(promise))
+        Ok(CreateOutcome::created(promise, None))
     }
 
     #[allow(clippy::too_many_lines)]
@@ -2561,6 +2562,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             updated_at: now,
             retry_policy: req.payload.retry_policy,
             quarantine_policy: req.payload.quarantine_policy,
+            ancestry_group_id: None,
         };
 
         let (data_text, data_blob) = schedule.data.encode_for_storage()?;
@@ -2930,6 +2932,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             quarantine_policy: schedule
                 .quarantine_policy
                 .or(self.config.default_quarantine_policy),
+            ancestry_group_id: None,
         };
 
         let metadata_json = serialize_metadata(&promise.metadata)?;
@@ -3643,5 +3646,13 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
             self.alert_sink.on_alert(alert);
             Ok(Some(record))
         })
+    }
+
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        _ancestry_group_id: &'a str,
+        _exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, foundation_core::durable::promises::shared::AncestrySnapshot> {
+        todo!("Story 10 Step 2")
     }
 }
