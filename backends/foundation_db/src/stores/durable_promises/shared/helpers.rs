@@ -267,6 +267,10 @@ pub fn build_initial_state(
             locked_by: None,
             lock_expires_at: None,
             settled_by: None,
+            attempt: 1,
+            max_attempts: 1,
+            retry_policy: None,
+            last_error: None,
         };
         Ok((PromiseStatus::Pending, Some(task)))
     } else if deadline <= now {
@@ -790,6 +794,10 @@ pub fn decode_optional_task(row: &SqlRow) -> Result<Option<Task>, PromiseStoreEr
         locked_by,
         lock_expires_at,
         settled_by,
+        attempt: 1,
+        max_attempts: 1,
+        retry_policy: None,
+        last_error: None,
     }))
 }
 
@@ -875,6 +883,7 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         task,
         document,
         document_version,
+        quarantine_policy: None,
     })
 }
 
@@ -991,6 +1000,8 @@ pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> 
         requester_identity,
         created_at,
         updated_at,
+        retry_policy: None,
+        quarantine_policy: None,
     })
 }
 

@@ -715,4 +715,27 @@ impl PromiseTransport for RemotePromiseTransport {
             decode_tick_schedules_report(&resp.msg).map_err(server_error_to_store)
         }))
     }
+
+    fn get_quarantine<'a>(
+        &'a self,
+        _action_name: &'a str,
+        _version: &'a str,
+        _scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<foundation_core::durable::promises::QuarantineRecord>> {
+        Box::pin(async move { todo!("Story 9 Step 2") })
+    }
+
+    fn list_quarantines(
+        &self,
+        _query: foundation_core::durable::promises::QuarantineListQuery,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::QuarantinePage> {
+        Box::pin(async move { todo!("Story 9 Step 2") })
+    }
+
+    fn clear_quarantine(
+        &self,
+        _req: SignedRequest<foundation_core::durable::promises::ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<foundation_core::durable::promises::QuarantineRecord>> {
+        Box::pin(async move { todo!("Story 9 Step 2") })
+    }
 }

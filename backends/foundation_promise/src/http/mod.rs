@@ -87,74 +87,97 @@ impl HttpJsonResponse {
         }
     }
 
+    fn store_error_to_http(
+        store_err: &PromiseStoreError,
+    ) -> (u16, &'static str, serde_json::Value) {
+        match store_err {
+            PromiseStoreError::NotFound => (404, "not_found", serde_json::Value::Null),
+            PromiseStoreError::InvalidSignature => {
+                (403, "unauthenticated", serde_json::Value::Null)
+            }
+            PromiseStoreError::NotOwner | PromiseStoreError::UnauthorizedCancel => {
+                (403, "permission_denied", serde_json::Value::Null)
+            }
+            PromiseStoreError::ParameterConflict => {
+                (409, "parameter_conflict", serde_json::Value::Null)
+            }
+            PromiseStoreError::AlreadySettled(promise) => (
+                409,
+                "already_settled",
+                serde_json::to_value(promise).unwrap_or(serde_json::Value::Null),
+            ),
+            PromiseStoreError::DocumentVersionConflict { expected, actual } => (
+                409,
+                "document_version_conflict",
+                json!({ "expected": expected, "actual": actual }),
+            ),
+            PromiseStoreError::NotReadyYet { start_at } => {
+                (412, "not_ready_yet", json!({ "start_at": start_at }))
+            }
+            PromiseStoreError::ScheduleNotFound(id) => (
+                404,
+                "schedule_not_found",
+                json!({ "schedule_id": id.to_string() }),
+            ),
+            PromiseStoreError::UnauthorizedScheduleAction => {
+                (403, "unauthorized_schedule_action", serde_json::Value::Null)
+            }
+            PromiseStoreError::NotLocked
+            | PromiseStoreError::FenceMismatch
+            | PromiseStoreError::LeaseExpired
+            | PromiseStoreError::DeadlineExpired
+            | PromiseStoreError::BlockedByPendingChildren
+            | PromiseStoreError::VersionMismatch
+            | PromiseStoreError::DirectTasklessSettleForbidden => {
+                (412, "failed_precondition", serde_json::Value::Null)
+            }
+            PromiseStoreError::LimitExceeded => (413, "limit_exceeded", serde_json::Value::Null),
+            PromiseStoreError::Quarantined {
+                action_name,
+                version,
+                scope_key,
+                quarantine_level,
+                requests_rejected,
+            } => (
+                429,
+                "quarantined",
+                json!({
+                    "action_name": action_name,
+                    "version": version,
+                    "scope_key": scope_key,
+                    "quarantine_level": quarantine_level,
+                    "requests_rejected": requests_rejected,
+                }),
+            ),
+            PromiseStoreError::MissingContext | PromiseStoreError::Storage(_) => {
+                (500, "internal", serde_json::Value::Null)
+            }
+            PromiseStoreError::PastDeadline
+            | PromiseStoreError::InvalidDeadline
+            | PromiseStoreError::InvalidLeaseDuration
+            | PromiseStoreError::InvalidLineage
+            | PromiseStoreError::InvalidNameLimits
+            | PromiseStoreError::ReservedTaskPrefix
+            | PromiseStoreError::InvalidPromiseName
+            | PromiseStoreError::InvalidSegment
+            | PromiseStoreError::SegmentTooLong
+            | PromiseStoreError::NameTooLong
+            | PromiseStoreError::NestingDepthExceeded
+            | PromiseStoreError::InvalidCompactIdLength
+            | PromiseStoreError::InvalidSettlementStatus
+            | PromiseStoreError::InvalidPayload(_)
+            | PromiseStoreError::InvalidDocument { .. }
+            | PromiseStoreError::InvalidSchedule { .. }
+            | PromiseStoreError::InvalidRetryPolicy { .. }
+            | PromiseStoreError::InvalidQuarantinePolicy { .. } => {
+                (400, "invalid_argument", serde_json::Value::Null)
+            }
+        }
+    }
+
     fn from_server_error(err: &PromiseServerError) -> Self {
         let (status, code, detail) = match err {
-            PromiseServerError::Store(store_err) => match store_err {
-                PromiseStoreError::NotFound => (404, "not_found", serde_json::Value::Null),
-                PromiseStoreError::InvalidSignature => {
-                    (403, "unauthenticated", serde_json::Value::Null)
-                }
-                PromiseStoreError::NotOwner | PromiseStoreError::UnauthorizedCancel => {
-                    (403, "permission_denied", serde_json::Value::Null)
-                }
-                PromiseStoreError::ParameterConflict => {
-                    (409, "parameter_conflict", serde_json::Value::Null)
-                }
-                PromiseStoreError::AlreadySettled(promise) => (
-                    409,
-                    "already_settled",
-                    serde_json::to_value(promise).unwrap_or(serde_json::Value::Null),
-                ),
-                PromiseStoreError::DocumentVersionConflict { expected, actual } => (
-                    409,
-                    "document_version_conflict",
-                    json!({ "expected": expected, "actual": actual }),
-                ),
-                PromiseStoreError::NotReadyYet { start_at } => {
-                    (412, "not_ready_yet", json!({ "start_at": start_at }))
-                }
-                PromiseStoreError::ScheduleNotFound(id) => (
-                    404,
-                    "schedule_not_found",
-                    json!({ "schedule_id": id.to_string() }),
-                ),
-                PromiseStoreError::UnauthorizedScheduleAction => {
-                    (403, "unauthorized_schedule_action", serde_json::Value::Null)
-                }
-                PromiseStoreError::NotLocked
-                | PromiseStoreError::FenceMismatch
-                | PromiseStoreError::LeaseExpired
-                | PromiseStoreError::DeadlineExpired
-                | PromiseStoreError::BlockedByPendingChildren
-                | PromiseStoreError::VersionMismatch
-                | PromiseStoreError::DirectTasklessSettleForbidden => {
-                    (412, "failed_precondition", serde_json::Value::Null)
-                }
-                PromiseStoreError::LimitExceeded => {
-                    (413, "limit_exceeded", serde_json::Value::Null)
-                }
-                PromiseStoreError::MissingContext | PromiseStoreError::Storage(_) => {
-                    (500, "internal", serde_json::Value::Null)
-                }
-                PromiseStoreError::PastDeadline
-                | PromiseStoreError::InvalidDeadline
-                | PromiseStoreError::InvalidLeaseDuration
-                | PromiseStoreError::InvalidLineage
-                | PromiseStoreError::InvalidNameLimits
-                | PromiseStoreError::ReservedTaskPrefix
-                | PromiseStoreError::InvalidPromiseName
-                | PromiseStoreError::InvalidSegment
-                | PromiseStoreError::SegmentTooLong
-                | PromiseStoreError::NameTooLong
-                | PromiseStoreError::NestingDepthExceeded
-                | PromiseStoreError::InvalidCompactIdLength
-                | PromiseStoreError::InvalidSettlementStatus
-                | PromiseStoreError::InvalidPayload(_)
-                | PromiseStoreError::InvalidDocument { .. }
-                | PromiseStoreError::InvalidSchedule { .. } => {
-                    (400, "invalid_argument", serde_json::Value::Null)
-                }
-            },
+            PromiseServerError::Store(store_err) => Self::store_error_to_http(store_err),
             PromiseServerError::UnregisteredAction {
                 action_name,
                 version,

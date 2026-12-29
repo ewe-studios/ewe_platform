@@ -156,6 +156,37 @@ pub enum PromiseStoreError {
     #[display("caller is not authorized to modify schedule")]
     UnauthorizedScheduleAction,
 
+    /// Retry policy parameters violate bounds.
+    #[display("invalid retry policy: {reason}")]
+    InvalidRetryPolicy {
+        /// Explanation of the retry policy validation failure.
+        reason: String,
+    },
+
+    /// Quarantine policy parameters violate bounds.
+    #[display("invalid quarantine policy: {reason}")]
+    InvalidQuarantinePolicy {
+        /// Explanation of the quarantine policy validation failure.
+        reason: String,
+    },
+
+    /// Action key `(action_name, version, scope_key)` is quarantined and rejected this request.
+    #[display(
+        "action {action_name}@{version} in scope {scope_key} is quarantined (level {quarantine_level}, rejected {requests_rejected})"
+    )]
+    Quarantined {
+        /// Action name currently quarantined.
+        action_name: String,
+        /// Action version currently quarantined.
+        version: String,
+        /// Isolated root scope key.
+        scope_key: String,
+        /// Current quarantine depth (`1..=recovery_successes`).
+        quarantine_level: u32,
+        /// Total requests rejected in the current quarantine episode.
+        requests_rejected: u64,
+    },
+
     /// Required context capability is missing.
     #[display("required context is missing")]
     MissingContext,

@@ -122,6 +122,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
             },
         );
         let created = self
@@ -195,6 +196,8 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
             },
         );
         let task_created = self
@@ -256,6 +259,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: String::from("1.0.0"),
                 status: TaskStatus::Fulfilled,
                 result: Some(PromisePayload::text("computed")),
+                retryable: false,
             },
         );
         self.settled_task_promise = Some(
@@ -281,6 +285,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
             },
         );
         let cancel_id = self
@@ -316,6 +321,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 start_at: None,
                 deadline: Some(now + 1_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
             },
         );
         let expire_id = self
@@ -389,6 +395,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
             },
         );
         self.recorded_errors.push(
@@ -414,6 +421,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 start_at: None,
                 deadline: Some(now + 999_999_999_999),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
             },
         );
         self.recorded_errors.push(
@@ -439,6 +447,8 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
             },
         );
         let created = self
@@ -464,6 +474,8 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
             },
         );
         self.recorded_errors.push(
@@ -497,6 +509,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                         version: String::from("1.0.0"),
                         status: TaskStatus::Fulfilled,
                         result: None,
+                        retryable: false,
                     },
                 ))
                 .await
@@ -514,6 +527,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                         version: String::from("9.9.9"),
                         status: TaskStatus::Fulfilled,
                         result: None,
+                        retryable: false,
                     },
                 ))
                 .await
@@ -547,6 +561,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                     version: String::from("1.0.0"),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::text("final")),
+                    retryable: false,
                 },
             ))
             .await
@@ -561,6 +576,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                         version: String::from("1.0.0"),
                         status: TaskStatus::Fulfilled,
                         result: None,
+                        retryable: false,
                     },
                 ))
                 .await
@@ -611,6 +627,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
             },
         );
         let id = self.driver.create_promise(req).await.expect("create").id();

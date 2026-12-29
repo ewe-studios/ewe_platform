@@ -152,6 +152,8 @@ impl<D: PromiseTransportDriver> WorkersDsl<D> {
                     start_at: None,
                     deadline: Some(now + 60_000),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
         };
@@ -207,6 +209,8 @@ impl<D: PromiseTransportDriver> WorkersDsl<D> {
                 start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
             },
         );
         let _ = self.driver.create_task(create).await.expect("create_task");

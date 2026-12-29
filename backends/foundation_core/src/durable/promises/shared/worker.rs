@@ -12,8 +12,9 @@ use crate::durable::promises::shared::store::PromiseFuture;
 use crate::durable::promises::shared::types::{
     CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
     CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument, PromiseHandle, PromiseId,
-    PromisePayload, PromiseStatus, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, TaskId, TaskStatus, UpdateDocumentRequest,
+    PromisePayload, PromiseStatus, QuarantinePolicy, RenewLeaseRequest, RetryPolicy,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskFailure, TaskId, TaskStatus,
+    UpdateDocumentRequest,
 };
 use core::fmt;
 use core::future::Future;
@@ -40,6 +41,13 @@ pub type WorkerFuture<'a, T> = Pin<Box<dyn Future<Output = WorkerResult<T>> + Se
 /// `Err(payload)` settles the task as `Failed` and the promise as `RejectedFailed`.
 pub type TaskRunFuture<'a> =
     Pin<Box<dyn Future<Output = Result<PromisePayload, PromisePayload>> + Send + 'a>>;
+
+/// Boxed future returned by [`DurableTask::run_task`].
+///
+/// `Ok(payload)` settles the task as `Fulfilled` and the promise as `Resolved`.
+/// `Err(failure)` settles the task as `Failed` with `retryable = failure.is_retryable()`.
+pub type TaskFailureRunFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<PromisePayload, TaskFailure>> + Send + 'a>>;
 
 /// Typed errors returned by [`ActionRegistry`], [`WorkerConfig`], [`TaskContext`], and [`DurableWorker`].
 #[derive(Debug, Display, Error)]
@@ -116,6 +124,23 @@ pub trait DurableTask: Send + Sync {
 
     /// Runs the task with its [`TaskContext`] and input [`PromisePayload`].
     fn run(&self, ctx: TaskContext, payload: PromisePayload) -> TaskRunFuture<'_>;
+
+    /// Runs the task and returns a retry-aware [`TaskFailure`] on error.
+    ///
+    /// Defaults to calling [`Self::run`] and wrapping errors in [`TaskFailure::Permanent`].
+    fn run_task(&self, ctx: TaskContext, payload: PromisePayload) -> TaskFailureRunFuture<'_> {
+        Box::pin(async move { self.run(ctx, payload).await.map_err(TaskFailure::Permanent) })
+    }
+
+    /// Returns the default [`RetryPolicy`] configured for this task, if any.
+    fn default_retry_policy(&self) -> Option<RetryPolicy> {
+        None
+    }
+
+    /// Returns the default [`QuarantinePolicy`] configured for this task, if any.
+    fn default_quarantine_policy(&self) -> Option<QuarantinePolicy> {
+        None
+    }
 }
 
 /// Concrete, cloneable context passed to a running [`DurableTask`].
@@ -254,10 +279,14 @@ impl TaskContext {
         &self,
         payload: PromisePayload,
     ) -> ChildTaskBuilder<'_, D> {
+        let task = D::default();
+        let mut options = ChildBuilderOptions::new(payload);
+        options.retry_policy = task.default_retry_policy();
+        options.quarantine_policy = task.default_quarantine_policy();
         ChildTaskBuilder {
             parent: self,
-            task: D::default(),
-            options: ChildBuilderOptions::new(payload),
+            task,
+            options,
         }
     }
 
@@ -365,6 +394,8 @@ struct ChildBuilderOptions {
     metadata: BTreeMap<String, String>,
     document: PromiseDocument,
     detached: bool,
+    retry_policy: Option<RetryPolicy>,
+    quarantine_policy: Option<QuarantinePolicy>,
 }
 
 impl ChildBuilderOptions {
@@ -377,6 +408,8 @@ impl ChildBuilderOptions {
             metadata: BTreeMap::new(),
             document: PromiseDocument::None,
             detached: false,
+            retry_policy: None,
+            quarantine_policy: None,
         }
     }
 }
@@ -534,6 +567,20 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
         self
     }
 
+    /// Attaches a [`RetryPolicy`] when scheduling as a remote child task.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.options.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] override to this child promise or task.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.options.quarantine_policy = Some(policy);
+        self
+    }
+
     /// Creates, runs, and settles the local taskless child promise.
     pub fn execute(self) -> WorkerFuture<'a, Promise> {
         let Self {
@@ -548,6 +595,8 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                     metadata,
                     document,
                     detached,
+                    retry_policy: _,
+                    quarantine_policy,
                 },
         } = self;
         Box::pin(async move {
@@ -579,6 +628,7 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 start_at: resolved_start_at,
                 deadline: Some(resolved_deadline),
                 document,
+                quarantine_policy,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -595,7 +645,9 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
             let promise_id = promise.id;
             let race_outcome = RaceSettledAndTaskRun {
                 wait_settled: parent.transport.wait_settled(promise_id),
-                task_run: action.run(payload),
+                task_run: Box::pin(async move {
+                    action.run(payload).await.map_err(TaskFailure::Permanent)
+                }),
             }
             .await;
 
@@ -607,7 +659,9 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 WorkerRaceOutcome::TaskFinished(action_result) => {
                     let (status, result_payload) = match action_result {
                         Ok(out) => (PromiseStatus::Resolved, Some(out)),
-                        Err(err_out) => (PromiseStatus::RejectedFailed, Some(err_out)),
+                        Err(err_out) => {
+                            (PromiseStatus::RejectedFailed, Some(err_out.into_payload()))
+                        }
                     };
                     let settle_req = SettlePromiseRequest {
                         promise_id,
@@ -726,6 +780,20 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
         self
     }
 
+    /// Attaches a [`RetryPolicy`] when scheduling as a remote child task.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.options.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] override to this child promise or task.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.options.quarantine_policy = Some(policy);
+        self
+    }
+
     /// Creates, runs, and settles the task as a local memoized taskless child promise.
     pub fn execute(self) -> WorkerFuture<'a, Promise> {
         let Self {
@@ -740,6 +808,8 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                     metadata,
                     document,
                     detached,
+                    retry_policy: _,
+                    quarantine_policy,
                 },
         } = self;
         Box::pin(async move {
@@ -771,6 +841,7 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 start_at: resolved_start_at,
                 deadline: Some(resolved_deadline),
                 document,
+                quarantine_policy,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -800,7 +871,7 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
             );
             let race_outcome = RaceSettledAndTaskRun {
                 wait_settled: parent.transport.wait_settled(promise_id),
-                task_run: task.run(child_ctx, payload),
+                task_run: task.run_task(child_ctx, payload),
             }
             .await;
             finish_local_child_execution(parent, promise_id, version, race_outcome).await
@@ -834,7 +905,7 @@ async fn finish_local_child_execution(
         WorkerRaceOutcome::TaskFinished(action_result) => {
             let (status, result_payload) = match action_result {
                 Ok(out) => (PromiseStatus::Resolved, Some(out)),
-                Err(err_out) => (PromiseStatus::RejectedFailed, Some(err_out)),
+                Err(err_out) => (PromiseStatus::RejectedFailed, Some(err_out.into_payload())),
             };
             let settle_req = SettlePromiseRequest {
                 promise_id,
@@ -941,6 +1012,20 @@ impl<'a> ChildScheduleBuilder<'a> {
         self
     }
 
+    /// Attaches a [`RetryPolicy`] to the scheduled child task.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.options.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] override to the scheduled child task.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.options.quarantine_policy = Some(policy);
+        self
+    }
+
     /// Schedules the task-backed child promise and returns a [`ChildHandle`].
     pub fn schedule(self) -> WorkerFuture<'a, ChildHandle> {
         let Self {
@@ -956,6 +1041,8 @@ impl<'a> ChildScheduleBuilder<'a> {
                     metadata,
                     document,
                     detached,
+                    retry_policy,
+                    quarantine_policy,
                 },
         } = self;
         Box::pin(async move {
@@ -985,6 +1072,8 @@ impl<'a> ChildScheduleBuilder<'a> {
                 start_at: resolved_start_at,
                 deadline: Some(resolved_deadline),
                 document,
+                retry_policy,
+                quarantine_policy,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -1390,13 +1479,13 @@ fn map_settled_worker_promise(promise: Promise) -> Result<Promise, ErrorTrace<Wo
 
 enum WorkerRaceOutcome {
     Settled(Box<Result<Promise, PromiseStoreError>>),
-    TaskFinished(Result<PromisePayload, PromisePayload>),
+    TaskFinished(Result<PromisePayload, TaskFailure>),
 }
 
 /// Runtime-neutral race future that polls `wait_settled` before `task_run` on every poll.
 struct RaceSettledAndTaskRun<'a> {
     wait_settled: PromiseFuture<'a, Promise>,
-    task_run: TaskRunFuture<'a>,
+    task_run: TaskFailureRunFuture<'a>,
 }
 
 impl Future for RaceSettledAndTaskRun<'_> {
@@ -1518,7 +1607,7 @@ async fn dispatch_inner(
 
     let race_outcome = RaceSettledAndTaskRun {
         wait_settled: inner.transport.wait_settled(promise_id),
-        task_run: task.run(task_ctx, locked.data),
+        task_run: task.run_task(task_ctx, locked.data),
     }
     .await;
 
@@ -1528,32 +1617,51 @@ async fn dispatch_inner(
             map_settled_worker_promise(settled)
         }
         WorkerRaceOutcome::TaskFinished(task_result) => {
-            let (status, result_payload) = match task_result {
-                Ok(out) => (TaskStatus::Fulfilled, Some(out)),
-                Err(err_out) => (TaskStatus::Failed, Some(err_out)),
-            };
-            let settle_req = SettleTaskRequest {
-                promise_id,
-                fence,
-                version: task.version().to_owned(),
-                status,
-                result: result_payload,
-            };
-            let signed_settle = sign_request(inner.signer.as_ref(), settle_req)?;
-            match inner.transport.settle_task(signed_settle).await {
-                Ok(settled) => map_settled_worker_promise(settled),
-                Err(PromiseStoreError::AlreadySettled(settled)) => {
-                    map_settled_worker_promise(*settled)
-                }
-                Err(PromiseStoreError::DeadlineExpired) => {
-                    match inner.transport.get_by_id(promise_id).await {
-                        Ok(Some(settled)) => map_settled_worker_promise(settled),
-                        _ => Err(map_store_err(PromiseStoreError::DeadlineExpired)),
-                    }
-                }
-                Err(other) => Err(map_store_err(other)),
+            settle_dispatched_task(inner, promise_id, fence, task.version(), task_result).await
+        }
+    }
+}
+
+/// Settles a finished dispatched task, returning `Ok(promise)` cleanly when rescheduled for retry.
+async fn settle_dispatched_task(
+    inner: &DurableWorkerInner,
+    promise_id: PromiseId,
+    fence: u64,
+    version: &str,
+    task_result: Result<PromisePayload, TaskFailure>,
+) -> Result<Promise, ErrorTrace<WorkerError>> {
+    let (status, result_payload, retryable) = match task_result {
+        Ok(out) => (TaskStatus::Fulfilled, Some(out), false),
+        Err(failure) => {
+            let retryable = failure.is_retryable();
+            (TaskStatus::Failed, Some(failure.into_payload()), retryable)
+        }
+    };
+    let settle_req = SettleTaskRequest {
+        promise_id,
+        fence,
+        version: version.to_owned(),
+        status,
+        result: result_payload,
+        retryable,
+    };
+    let signed_settle = sign_request(inner.signer.as_ref(), settle_req)?;
+    match inner.transport.settle_task(signed_settle).await {
+        Ok(settled) => {
+            if settled.status == PromiseStatus::Pending {
+                Ok(settled)
+            } else {
+                map_settled_worker_promise(settled)
             }
         }
+        Err(PromiseStoreError::AlreadySettled(settled)) => map_settled_worker_promise(*settled),
+        Err(PromiseStoreError::DeadlineExpired) => {
+            match inner.transport.get_by_id(promise_id).await {
+                Ok(Some(settled)) => map_settled_worker_promise(settled),
+                _ => Err(map_store_err(PromiseStoreError::DeadlineExpired)),
+            }
+        }
+        Err(other) => Err(map_store_err(other)),
     }
 }
 

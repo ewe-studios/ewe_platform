@@ -59,6 +59,7 @@ use crate::frame::{
 /// [`attach`]: Self::attach
 pub struct ErrorTrace<C: ?Sized> {
     frames: Vec<Frame>,
+    retryable: bool,
     _context: PhantomData<fn() -> *const C>,
     #[cfg(feature = "backtrace")]
     backtrace: std::backtrace::Backtrace,
@@ -95,6 +96,7 @@ where
     pub fn new(context: C) -> Self {
         Self {
             frames: vec![Frame::new(ContextFrame { context })],
+            retryable: false,
             _context: PhantomData,
             #[cfg(feature = "backtrace")]
             backtrace: std::backtrace::Backtrace::capture(),
@@ -130,14 +132,57 @@ where
     where
         T: core::error::Error + Send + Sync + 'static,
     {
-        let Self { mut frames, .. } = self;
+        let Self {
+            mut frames,
+            retryable,
+            ..
+        } = self;
         frames.push(Frame::new(ContextFrame { context }));
         ErrorTrace {
             frames,
+            retryable,
             _context: PhantomData,
             #[cfg(feature = "backtrace")]
             backtrace: std::backtrace::Backtrace::capture(),
         }
+    }
+
+    /// Marks this error trace as retryable.
+    ///
+    /// # Errors
+    /// Never returns an error.
+    ///
+    /// # Panics
+    /// Never panics.
+    #[must_use]
+    pub fn mark_retryable(mut self) -> Self {
+        self.retryable = true;
+        self
+    }
+
+    /// Sets whether this error trace is retryable.
+    ///
+    /// # Errors
+    /// Never returns an error.
+    ///
+    /// # Panics
+    /// Never panics.
+    #[must_use]
+    pub fn with_retryable(mut self, retryable: bool) -> Self {
+        self.retryable = retryable;
+        self
+    }
+
+    /// Returns `true` when this error trace is marked retryable.
+    ///
+    /// # Errors
+    /// Never returns an error.
+    ///
+    /// # Panics
+    /// Never panics.
+    #[must_use]
+    pub fn is_retryable(&self) -> bool {
+        self.retryable
     }
 
     /// WHY: Printable attachments are the main way callers enrich an
@@ -461,8 +506,9 @@ where
     {
         use serde::ser::SerializeMap;
 
-        let mut map = serializer.serialize_map(Some(2))?;
+        let mut map = serializer.serialize_map(Some(3))?;
         map.serialize_entry("current_context", &self.current_context().to_string())?;
+        map.serialize_entry("retryable", &self.retryable)?;
         map.serialize_entry("frames", &self.frames().collect::<Vec<_>>())?;
         map.end()
     }
@@ -487,6 +533,9 @@ where
 pub struct StructuredErrorTrace {
     /// The current context message (what the error "is" now).
     pub current_context: alloc::string::String,
+    /// Whether the error trace is marked retryable.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub retryable: bool,
     /// All frames in the trace, in order from oldest to newest.
     pub frames: alloc::vec::Vec<StructuredFrame>,
     /// Optional backtrace string (only present when `backtrace` feature is on).
@@ -563,6 +612,7 @@ where
 
         StructuredErrorTrace {
             current_context: self.current_context().to_string(),
+            retryable: self.retryable,
             #[cfg(feature = "backtrace")]
             backtrace: self.backtrace.to_string(),
             frames,

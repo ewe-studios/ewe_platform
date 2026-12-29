@@ -840,6 +840,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             task,
             document,
             document_version: 0,
+            quarantine_policy: None,
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
@@ -2142,6 +2143,8 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             requester_identity: req.actor,
             created_at: now,
             updated_at: now,
+            retry_policy: None,
+            quarantine_policy: None,
         };
 
         let (data_text, data_blob) = schedule.data.encode_for_storage()?;
@@ -2474,6 +2477,10 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             locked_by: None,
             lock_expires_at: None,
             settled_by: None,
+            attempt: 1,
+            max_attempts: 1,
+            retry_policy: None,
+            last_error: None,
         };
         let promise = Promise {
             id: promise_id,
@@ -2496,6 +2503,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             task: Some(task),
             document: PromiseDocument::None,
             document_version: 0,
+            quarantine_policy: None,
         };
 
         let metadata_json = serialize_metadata(&promise.metadata)?;
@@ -3074,5 +3082,28 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
 
     fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
         Box::pin(async move { self.tick_schedules_inner().await })
+    }
+
+    fn get_quarantine<'a>(
+        &'a self,
+        _action_name: &'a str,
+        _version: &'a str,
+        _scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<foundation_core::durable::promises::QuarantineRecord>> {
+        Box::pin(async move { todo!("Story 9 Step 2") })
+    }
+
+    fn list_quarantines(
+        &self,
+        _query: foundation_core::durable::promises::QuarantineListQuery,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::QuarantinePage> {
+        Box::pin(async move { todo!("Story 9 Step 2") })
+    }
+
+    fn clear_quarantine(
+        &self,
+        _req: SignedRequest<foundation_core::durable::promises::ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<foundation_core::durable::promises::QuarantineRecord>> {
+        Box::pin(async move { todo!("Story 9 Step 2") })
     }
 }

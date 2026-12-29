@@ -9,13 +9,14 @@ use crate::durable::promises::shared::naming::{
 };
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome,
-    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
-    DeleteScheduleRequest, LockTaskRequest, PauseScheduleRequest, Promise, PromiseDocument,
-    PromiseHandle, PromiseId, PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
-    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, TickSchedulesReport,
-    UpdateDocumentRequest,
+    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CanonicalSigningPayload,
+    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    PauseScheduleRequest, Promise, PromiseDocument, PromiseHandle, PromiseId, PromisePayload,
+    PromiseStatus, QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, Schedule,
+    ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TaskId, TickSchedulesReport, UpdateDocumentRequest,
 };
 use crate::durable::promises::shared::worker::DurableTask;
 use core::future::Future;
@@ -170,6 +171,23 @@ pub trait PromiseTransport: Send + Sync {
 
     /// Evaluates due active schedules and returns fired runs plus `next_wake_at`.
     fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport>;
+
+    /// Reads the quarantine record for `(action_name, version, scope_key)`, if any.
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>>;
+
+    /// Lists quarantine records matching `query`.
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage>;
+
+    /// Manually clears a quarantined `(action_name, version, scope_key)` record.
+    fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>>;
 }
 
 /// Direct in-process [`PromiseTransport`] backed by an [`Arc`] of any [`PromiseStore`].
@@ -315,6 +333,26 @@ impl<S: PromiseStore> PromiseTransport for LocalStoreTransport<S> {
     fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
         self.store.tick_schedules()
     }
+
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>> {
+        self.store.get_quarantine(action_name, version, scope_key)
+    }
+
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
+        self.store.list_quarantines(query)
+    }
+
+    fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>> {
+        self.store.clear_quarantine(req)
+    }
 }
 
 /// Local durable action executed by [`ExecutionBuilder::execute`].
@@ -440,6 +478,8 @@ struct BuilderOptions {
     deadline: DeadlineSpec,
     metadata: BTreeMap<String, String>,
     document: PromiseDocument,
+    retry_policy: Option<RetryPolicy>,
+    quarantine_policy: Option<QuarantinePolicy>,
 }
 
 impl BuilderOptions {
@@ -451,6 +491,8 @@ impl BuilderOptions {
             deadline: DeadlineSpec::Default,
             metadata: BTreeMap::new(),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         }
     }
 }
@@ -595,6 +637,8 @@ fn schedule_task<T: PromiseTransport>(
             start_at,
             deadline: Some(deadline),
             document: options.document,
+            retry_policy: options.retry_policy,
+            quarantine_policy: options.quarantine_policy,
         };
         let signed = sign_request(client.signer.as_ref(), req)?;
         let outcome = client
@@ -672,7 +716,14 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
         payload: PromisePayload,
     ) -> RemoteScheduleBuilder<'_, T> {
         let task = D::default();
-        self.create_remote(task.action_name(), task.version(), payload)
+        let mut builder = self.create_remote(task.action_name(), task.version(), payload);
+        if let Some(retry_policy) = task.default_retry_policy() {
+            builder = builder.with_retry_policy(retry_policy);
+        }
+        if let Some(quarantine_policy) = task.default_quarantine_policy() {
+            builder = builder.with_quarantine_policy(quarantine_policy);
+        }
+        builder
     }
 
     /// Looks up a promise by `unique_name`.
@@ -784,6 +835,52 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
     pub fn tick_schedules(&self) -> ClientFuture<'_, TickSchedulesReport> {
         Box::pin(async move { self.transport.tick_schedules().await.map_err(map_store_err) })
     }
+
+    /// Reads the quarantine record for `(action_name, version, scope_key)`, if any.
+    pub fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> ClientFuture<'a, Option<QuarantineRecord>> {
+        Box::pin(async move {
+            self.transport
+                .get_quarantine(action_name, version, scope_key)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Lists quarantine records matching `query`.
+    pub fn list_quarantines(&self, query: QuarantineListQuery) -> ClientFuture<'_, QuarantinePage> {
+        Box::pin(async move {
+            self.transport
+                .list_quarantines(query)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Signs and sends a request to manually clear a quarantine record.
+    pub fn clear_quarantine(
+        &self,
+        action_name: impl Into<String>,
+        version: impl Into<String>,
+        scope_key: impl Into<String>,
+    ) -> ClientFuture<'_, Option<QuarantineRecord>> {
+        let req = ClearQuarantineRequest {
+            action_name: action_name.into(),
+            version: version.into(),
+            scope_key: scope_key.into(),
+        };
+        Box::pin(async move {
+            let signed = sign_request(self.signer.as_ref(), req)?;
+            self.transport
+                .clear_quarantine(signed)
+                .await
+                .map_err(map_store_err)
+        })
+    }
 }
 
 /// Builder for executing a local [`DurableAction`] or scheduling it as a remote task.
@@ -860,6 +957,20 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
         self
     }
 
+    /// Attaches a [`RetryPolicy`] when scheduling as a remote task.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.options.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] override to the promise or scheduled task.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.options.quarantine_policy = Some(policy);
+        self
+    }
+
     /// Executes the action locally as a taskless promise and settles its terminal outcome.
     pub fn execute(self) -> ClientFuture<'a, Promise> {
         let Self {
@@ -892,6 +1003,7 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                 start_at,
                 deadline: Some(deadline),
                 document: options.document,
+                quarantine_policy: options.quarantine_policy,
             };
             let signed_create = sign_request(client.signer.as_ref(), create_req)?;
             let outcome = client
@@ -1040,6 +1152,20 @@ impl<'a, T: PromiseTransport> RemoteScheduleBuilder<'a, T> {
     #[must_use]
     pub fn with_document(mut self, document: PromiseDocument) -> Self {
         self.options.document = document;
+        self
+    }
+
+    /// Attaches a [`RetryPolicy`] to the scheduled task.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.options.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] override to the scheduled task.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.options.quarantine_policy = Some(policy);
         self
     }
 

@@ -38,6 +38,7 @@ fn sign_create_promise(
             start_at: None,
             deadline,
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign create_promise")
@@ -64,6 +65,8 @@ fn sign_create_task(
             start_at: None,
             deadline,
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     )
     .expect("sign create_task")
@@ -176,6 +179,7 @@ fn promise_store_error_display_and_std_error_formatting() {
         task: None,
         document: PromiseDocument::None,
         document_version: 0,
+        quarantine_policy: None,
     };
 
     let cases: Vec<(PromiseStoreError, &str)> = vec![
@@ -341,6 +345,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -365,6 +370,8 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -389,6 +396,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -415,6 +423,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -489,6 +498,8 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
                     start_at: None,
                     deadline: Some(fixture.now_ms() + 10_000),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign"),
@@ -546,6 +557,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             version: "1.0.0".to_owned(),
             status: TaskStatus::Fulfilled,
             result: Some(PromisePayload::binary(vec![b'z'; 25])),
+            retryable: false,
         },
     )
     .expect("sign");
@@ -614,6 +626,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign"),
@@ -659,6 +673,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign"),
@@ -704,6 +720,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign"),
@@ -781,6 +798,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"g-ok")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -832,6 +850,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign"),
@@ -871,6 +891,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign"),
@@ -1033,6 +1055,7 @@ async fn lookup_and_not_found_errors_cover_all_operations() {
                         version: "1.0.0".to_owned(),
                         status: TaskStatus::Fulfilled,
                         result: None,
+                        retryable: false,
                     },
                 )
                 .expect("sign"),
@@ -1182,6 +1205,7 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
                     start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign"),
@@ -1336,6 +1360,8 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                         start_at: None,
                                         deadline: Some(now + 4_000),
                                         document: PromiseDocument::None,
+                                        retry_policy: None,
+                                        quarantine_policy: None,
                                     },
                                 )
                                 .expect("sign"),
@@ -1425,6 +1451,7 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                             result: Some(PromisePayload::binary(vec![
                                                 u8::try_from(step % 251).unwrap_or(0),
                                             ])),
+                                            retryable: false,
                                         },
                                     )
                                     .expect("sign"),
@@ -2013,6 +2040,7 @@ mod property_oracle {
                                     start_at: None,
                                     deadline: Some(deadline),
                                     document: PromiseDocument::None,
+                                    quarantine_policy: None,
                                 },
                             )
                             .expect("sign");
@@ -2053,6 +2081,8 @@ mod property_oracle {
                                     start_at: None,
                                     deadline: Some(deadline),
                                     document: PromiseDocument::None,
+                                    retry_policy: None,
+                                    quarantine_policy: None,
                                 },
                             )
                             .expect("sign");
@@ -2099,6 +2129,8 @@ mod property_oracle {
                                     start_at: None,
                                     deadline: Some(fixture.now_ms() + 3_000),
                                     document: PromiseDocument::None,
+                                    retry_policy: None,
+                                    quarantine_policy: None,
                                 },
                             )
                             .expect("sign");
@@ -2147,6 +2179,8 @@ mod property_oracle {
                                         start_at: None,
                                         deadline: Some(fixture.now_ms() + 3_000),
                                         document: PromiseDocument::None,
+                                        retry_policy: None,
+                                        quarantine_policy: None,
                                     },
                                 )
                                 .expect("sign");
@@ -2169,6 +2203,7 @@ mod property_oracle {
                                         start_at: None,
                                         deadline: Some(fixture.now_ms() + 3_000),
                                         document: PromiseDocument::None,
+                                        quarantine_policy: None,
                                     },
                                 )
                                 .expect("sign");
@@ -2323,6 +2358,7 @@ mod property_oracle {
                                         TaskStatus::Failed
                                     },
                                     result: Some(PromisePayload::binary(vec![slot])),
+                                    retryable: false,
                                 },
                             )
                             .expect("sign");

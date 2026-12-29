@@ -168,6 +168,10 @@ pub fn encode_audit_event_type(event_type: AuditEventType) -> EnumValue<v1::Audi
         AuditEventType::Settled => v1::AuditEventType::Settled,
         AuditEventType::Cancelled => v1::AuditEventType::Cancelled,
         AuditEventType::Expired => v1::AuditEventType::Expired,
+        AuditEventType::RetryScheduled
+        | AuditEventType::QuarantineEntered
+        | AuditEventType::QuarantineRelapsed
+        | AuditEventType::QuarantineCleared => v1::AuditEventType::Unspecified,
     })
 }
 
@@ -430,6 +434,10 @@ pub fn decode_task(wire: v1::Task) -> Result<Task, PromiseServerError> {
         locked_by: wire.locked_by.map(ActorPublicKey::new),
         lock_expires_at: wire.lock_expires_at,
         settled_by: wire.settled_by.map(ActorPublicKey::new),
+        attempt: 1,
+        max_attempts: 1,
+        retry_policy: None,
+        last_error: None,
     })
 }
 
@@ -512,6 +520,7 @@ pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> 
         task: wire.task.into_option().map(decode_task).transpose()?,
         document,
         document_version: wire.document_version,
+        quarantine_policy: None,
     })
 }
 
@@ -802,6 +811,7 @@ pub fn decode_create_promise_req(
             start_at: wire.start_at,
             deadline: wire.deadline,
             document,
+            quarantine_policy: None,
         },
     })
 }
@@ -869,6 +879,8 @@ pub fn decode_create_task_req(
             start_at: wire.start_at,
             deadline: wire.deadline,
             document,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     })
 }
@@ -1057,6 +1069,7 @@ pub fn decode_settle_task_req(
             version: wire.version,
             status: decode_task_status(wire.status)?,
             result: wire.result.into_option().map(decode_payload).transpose()?,
+            retryable: false,
         },
     })
 }
@@ -1366,6 +1379,8 @@ pub fn decode_schedule(wire: v1::Schedule) -> Result<Schedule, PromiseServerErro
         requester_identity: ActorPublicKey::new(wire.requester_identity),
         created_at: wire.created_at,
         updated_at: wire.updated_at,
+        retry_policy: None,
+        quarantine_policy: None,
     })
 }
 
@@ -1461,6 +1476,8 @@ pub fn decode_create_schedule_req(
             promise_timeout_ms: wire.promise_timeout_ms,
             overlap_policy: decode_overlap_policy(wire.overlap_policy)?,
             misfire_policy,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     })
 }
@@ -1833,6 +1850,23 @@ fn encode_error_parts(err: &PromiseServerError) -> (Code, v1::PromiseErrorDetail
                 Code::PermissionDenied,
                 v1::PromiseErrorKind::UnauthorizedScheduleAction,
             ),
+            PromiseStoreError::InvalidRetryPolicy { reason }
+            | PromiseStoreError::InvalidQuarantinePolicy { reason } => {
+                detail.message.clone_from(reason);
+                (Code::InvalidArgument, v1::PromiseErrorKind::Unspecified)
+            }
+            PromiseStoreError::Quarantined {
+                action_name,
+                version,
+                scope_key,
+                quarantine_level,
+                requests_rejected,
+            } => {
+                detail.message = format!(
+                    "action {action_name}@{version} in scope {scope_key} is quarantined (level {quarantine_level}, rejected {requests_rejected})"
+                );
+                (Code::ResourceExhausted, v1::PromiseErrorKind::Unspecified)
+            }
             PromiseStoreError::MissingContext => {
                 (Code::Internal, v1::PromiseErrorKind::MissingContext)
             }

@@ -382,6 +382,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             start_at: None,
             deadline,
             document,
+            quarantine_policy: None,
         }
     }
 
@@ -403,6 +404,8 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             start_at: None,
             deadline,
             document,
+            retry_policy: None,
+            quarantine_policy: None,
         }
     }
 
@@ -527,6 +530,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
                     start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
                 },
             )
             .await
@@ -654,6 +658,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
                     version: DEFAULT_VERSION.to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"done")),
+                    retryable: false,
                 },
             )
             .await

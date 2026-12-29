@@ -190,6 +190,8 @@ fn bench_memory_store_task_cycle(c: &mut Criterion) {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     )
     .expect("sign create_task");
@@ -211,6 +213,7 @@ fn bench_memory_store_task_cycle(c: &mut Criterion) {
             version: "1.0.0".to_owned(),
             status: TaskStatus::Fulfilled,
             result: Some(PromisePayload::text("ok")),
+            retryable: false,
         },
     )
     .expect("sign settle_task");

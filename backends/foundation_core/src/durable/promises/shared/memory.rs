@@ -5,13 +5,14 @@ use crate::durable::promises::shared::naming::{NameLimits, NameSegment, PromiseN
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     validate_and_normalize_document, AuditEventPage, AuditEventQuery, AuditEventType,
-    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
-    MisfirePolicy, OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
-    PromiseDocument, PromiseId, PromisePayload, PromiseStatus, ReleaseLockRequest,
-    RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery,
-    SchedulePage, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task,
-    TaskId, TaskStatus, TickSchedulesReport, UpdateDocumentRequest,
+    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
+    LockTaskRequest, MisfirePolicy, NoopQuarantineAlertSink, OverlapPolicy, PauseScheduleRequest,
+    Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromisePayload,
+    PromiseStatus, QuarantineAlertSink, QuarantineListQuery, QuarantinePage, QuarantineRecord,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId,
+    ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -194,6 +195,7 @@ pub struct MemoryPromiseStore {
     config: PromiseConfig,
     name_limits: NameLimits,
     state: Mutex<MemoryState>,
+    alert_sink: Arc<dyn QuarantineAlertSink>,
 }
 
 impl MemoryPromiseStore {
@@ -206,7 +208,21 @@ impl MemoryPromiseStore {
             config,
             name_limits: NameLimits::in_memory_default(),
             state: Mutex::new(MemoryState::default()),
+            alert_sink: Arc::new(NoopQuarantineAlertSink),
         }
+    }
+
+    /// Attaches a custom [`QuarantineAlertSink`] to receive quarantine notifications.
+    #[must_use]
+    pub fn with_quarantine_alert_sink(mut self, sink: Arc<dyn QuarantineAlertSink>) -> Self {
+        self.alert_sink = sink;
+        self
+    }
+
+    /// Borrows the configured [`QuarantineAlertSink`].
+    #[must_use]
+    pub fn quarantine_alert_sink(&self) -> &Arc<dyn QuarantineAlertSink> {
+        &self.alert_sink
     }
 
     /// Builds a new empty in-memory promise store with custom [`NameLimits`].
@@ -227,6 +243,7 @@ impl MemoryPromiseStore {
             config,
             name_limits,
             state: Mutex::new(MemoryState::default()),
+            alert_sink: Arc::new(NoopQuarantineAlertSink),
         })
     }
 
@@ -251,6 +268,7 @@ impl MemoryPromiseStore {
             config: self.config.clone(),
             name_limits,
             state: Mutex::new(snapshot),
+            alert_sink: Arc::clone(&self.alert_sink),
         })
     }
 
@@ -337,6 +355,24 @@ impl MemoryPromiseStore {
         Ok(now.saturating_add(effective_ms).min(deadline))
     }
 
+    fn resolve_create_deadline(
+        &self,
+        spec: &CreateSpec,
+        now: u64,
+    ) -> Result<u64, PromiseStoreError> {
+        let effective_start = spec.start_at.unwrap_or(now);
+        let deadline = spec
+            .deadline
+            .unwrap_or_else(|| effective_start.saturating_add(self.default_deadline_ms()));
+        if deadline > effective_start.saturating_add(self.config.max_deadline_duration_ms) {
+            return Err(PromiseStoreError::InvalidDeadline);
+        }
+        if spec.is_task && spec.start_at.is_some_and(|t| t > now) && deadline <= effective_start {
+            return Err(PromiseStoreError::InvalidDeadline);
+        }
+        Ok(deadline)
+    }
+
     fn create_inner(&self, mut spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
         // Step 2: parse and normalize unique_name against backend NameLimits.
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
@@ -378,16 +414,7 @@ impl MemoryPromiseStore {
             }
         }
 
-        let effective_start = spec.start_at.unwrap_or(now);
-        let deadline = spec
-            .deadline
-            .unwrap_or_else(|| effective_start.saturating_add(self.default_deadline_ms()));
-        if deadline > effective_start.saturating_add(self.config.max_deadline_duration_ms) {
-            return Err(PromiseStoreError::InvalidDeadline);
-        }
-        if spec.is_task && spec.start_at.is_some_and(|t| t > now) && deadline <= effective_start {
-            return Err(PromiseStoreError::InvalidDeadline);
-        }
+        let deadline = self.resolve_create_deadline(&spec, now)?;
 
         let ancestors_to_expand = collect_ancestors_to_expand(
             &state,
@@ -421,6 +448,7 @@ impl MemoryPromiseStore {
             task,
             document,
             document_version: 0,
+            quarantine_policy: None,
         };
 
         expand_ancestors_and_audit(
@@ -1396,6 +1424,8 @@ impl MemoryPromiseStore {
             requester_identity: req.actor,
             created_at: now,
             updated_at: now,
+            retry_policy: None,
+            quarantine_policy: None,
         };
 
         state
@@ -1799,6 +1829,10 @@ fn spawn_scheduled_task_in_state(
         locked_by: None,
         lock_expires_at: None,
         settled_by: None,
+        attempt: 1,
+        max_attempts: 1,
+        retry_policy: None,
+        last_error: None,
     };
 
     let promise = Promise {
@@ -1822,6 +1856,7 @@ fn spawn_scheduled_task_in_state(
         task: Some(task),
         document: PromiseDocument::None,
         document_version: 0,
+        quarantine_policy: None,
     };
 
     state.ids_by_name.insert(unique_name, promise_id);
@@ -2095,6 +2130,10 @@ fn build_initial_state(
             locked_by: None,
             lock_expires_at: None,
             settled_by: None,
+            attempt: 1,
+            max_attempts: 1,
+            retry_policy: None,
+            last_error: None,
         };
         Ok((PromiseStatus::Pending, Some(task)))
     } else if deadline <= now {
@@ -2669,5 +2708,25 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
         Box::pin(async move { self.tick_schedules_inner() })
+    }
+
+    fn get_quarantine<'a>(
+        &'a self,
+        _action_name: &'a str,
+        _version: &'a str,
+        _scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>> {
+        Box::pin(async move { todo!("Story 9 Step 2") })
+    }
+
+    fn list_quarantines(&self, _query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
+        Box::pin(async move { todo!("Story 9 Step 2") })
+    }
+
+    fn clear_quarantine(
+        &self,
+        _req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>> {
+        Box::pin(async move { todo!("Story 9 Step 2") })
     }
 }

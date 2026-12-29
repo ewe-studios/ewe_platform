@@ -339,6 +339,8 @@ impl PromiseScheduleProtocol for MemoryScheduleDriver {
                     promise_timeout_ms: ONE_MINUTE_MS,
                     overlap_policy: OverlapPolicy::Skip,
                     misfire_policy: MisfirePolicy::FireOnce,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 })
                 .await
                 .map_err(|err| format!("create_schedule failed: {err}"))?
@@ -440,6 +442,8 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
             promise_timeout_ms: 5 * ONE_MINUTE_MS,
             overlap_policy,
             misfire_policy,
+            retry_policy: None,
+            quarantine_policy: None,
         }
     }
 
@@ -483,6 +487,8 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
             start_at: Some(start_at),
             deadline: Some(start_at + window_ms),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         };
         let outcome = self
             .driver
@@ -554,6 +560,8 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
                     start_at: Some(start_at),
                     deadline: Some(start_at + ONE_DAY_MS),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await;
@@ -576,6 +584,8 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
                     start_at: Some(start_at),
                     deadline: Some(start_at + ONE_DAY_MS + 1),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await;
@@ -598,6 +608,8 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
                     start_at: Some(start_at),
                     deadline: Some(start_at),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await;
@@ -730,6 +742,8 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
                     start_at: Some(same_start),
                     deadline: Some(original.deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await;
@@ -751,6 +765,8 @@ impl<'a, D: PromiseScheduleProtocol> PromiseScheduleDsl<'a, D> {
                     start_at: Some(same_start + ONE_SECOND_MS),
                     deadline: Some(original.deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await;

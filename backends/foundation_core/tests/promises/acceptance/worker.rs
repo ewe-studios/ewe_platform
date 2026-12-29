@@ -628,6 +628,7 @@ impl<'a> PromiseWorkerDsl<'a> {
                 start_at: None,
                 deadline: Some(self.env.fixture.now_ms() + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
             }))
             .await
             .expect("create taskless promise")

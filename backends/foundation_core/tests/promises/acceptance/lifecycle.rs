@@ -416,6 +416,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let promise = self
             .driver
@@ -465,6 +466,8 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         };
         let promise = self
             .driver
@@ -539,6 +542,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(self.future_deadline()),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let child = self
             .driver
@@ -583,6 +587,8 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(self.future_deadline()),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         };
         let child = self
             .driver
@@ -629,6 +635,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(self.future_deadline()),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let child2 = self
             .driver
@@ -746,6 +753,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline,
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let res = self.driver.create_promise(ActorRole::Requester, req).await;
         if let Ok(ref promise) = res {
@@ -776,6 +784,8 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline,
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         };
         let res = self.driver.create_task(ActorRole::Requester, req).await;
         if let Ok(ref promise) = res {
@@ -800,6 +810,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(past_deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let res = self
             .driver
@@ -825,6 +836,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(self.future_deadline()),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let err_data = self
             .driver
@@ -846,6 +858,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(self.future_deadline()),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let err_action = self
             .driver
@@ -867,6 +880,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(self.future_deadline()),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let err_version = self
             .driver
@@ -888,6 +902,8 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(self.future_deadline()),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         };
         let err_shape = self
             .driver
@@ -1110,6 +1126,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     version: promise.version,
                     status,
                     result: result.map(PromisePayload::binary),
+                    retryable: false,
                 },
             )
             .await;
@@ -1155,6 +1172,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     start_at: None,
                     deadline: Some(self.future_deadline()),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
                 },
             )
             .await
@@ -1171,6 +1189,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     version: promise.version,
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"spoofed")),
+                    retryable: false,
                 },
             )
             .await
@@ -1221,6 +1240,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(self.future_deadline()),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let res = self.driver.create_promise(worker, req).await;
         if let Ok(ref child) = res {
@@ -1252,6 +1272,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             start_at: None,
             deadline: Some(self.driver.now_ms()),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let res = self.driver.create_promise(ActorRole::WorkerA, req).await;
         if let Ok(ref child) = res {
@@ -1282,6 +1303,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     start_at: None,
                     deadline: Some(self.future_deadline()),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
                 },
             )
             .await
@@ -1307,6 +1329,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     start_at: None,
                     deadline: Some(self.future_deadline()),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
                 },
             )
             .await
@@ -1370,6 +1393,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     version: promise.version,
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"late")),
+                    retryable: false,
                 },
             )
             .await
@@ -1794,6 +1818,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     version: parent.version,
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"parent-ok")),
+                    retryable: false,
                 },
             )
             .await

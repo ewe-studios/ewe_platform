@@ -3,11 +3,12 @@
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::NameLimits;
 use crate::durable::promises::shared::types::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
-    LockTaskRequest, PauseScheduleRequest, Promise, PromiseId, ReleaseLockRequest,
-    RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery,
-    SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
+    AuditEventPage, AuditEventQuery, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, LockTaskRequest, PauseScheduleRequest, Promise, PromiseId,
+    QuarantineListQuery, QuarantinePage, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
     UpdateDocumentRequest,
 };
 use core::future::Future;
@@ -123,4 +124,21 @@ pub trait PromiseStore: Send + Sync {
 
     /// Evaluates due active schedules under one write lock and returns fired runs plus `next_wake_at`.
     fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport>;
+
+    /// Reads the quarantine record for `(action_name, version, scope_key)`, if any.
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>>;
+
+    /// Lists quarantine records matching `query`.
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage>;
+
+    /// Manually clears a quarantined `(action_name, version, scope_key)` record.
+    fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>>;
 }

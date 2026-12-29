@@ -101,6 +101,7 @@ impl HttpJsonDsl {
                 start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
             },
         );
         let create_promise_body =
@@ -143,6 +144,8 @@ impl HttpJsonDsl {
                 start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
             },
         );
         let task_body = serde_json::to_vec(&create_task).expect("serialize create_task");

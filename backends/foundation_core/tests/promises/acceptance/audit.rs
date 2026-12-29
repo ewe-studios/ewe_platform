@@ -409,6 +409,8 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
             start_at: None,
             deadline: Some(now.saturating_add(deadline_offset_ms)),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         };
         let outcome = self
             .driver
@@ -437,6 +439,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
             start_at: None,
             deadline: Some(now.saturating_add(deadline_offset_ms)),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         };
         let outcome = self
             .driver
@@ -499,6 +502,8 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     start_at: None,
                     deadline: Some(now.saturating_add(deadline_offset_ms)),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await
@@ -536,6 +541,8 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     start_at: None,
                     deadline: Some(now.saturating_add(DEFAULT_DEADLINE_OFFSET_MS)),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await
@@ -565,6 +572,8 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     start_at: None,
                     deadline: Some(now.saturating_add(DEFAULT_DEADLINE_OFFSET_MS)),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await
@@ -664,6 +673,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     version: String::from(DEFAULT_VERSION),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::json(json!({"ok": true}))),
+                    retryable: false,
                 },
             )
             .await
@@ -693,6 +703,8 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     start_at: None,
                     deadline: Some(existing.deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await
@@ -710,6 +722,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     version: existing.version.clone(),
                     status: TaskStatus::Fulfilled,
                     result: None,
+                    retryable: false,
                 },
             )
             .await
@@ -734,6 +747,8 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     start_at: None,
                     deadline: Some(existing.deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await
@@ -925,6 +940,8 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     start_at: None,
                     deadline: Some(new_deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .await
@@ -1022,6 +1039,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     version: String::from(DEFAULT_VERSION),
                     status: TaskStatus::Fulfilled,
                     result: None,
+                    retryable: false,
                 },
             )
             .await

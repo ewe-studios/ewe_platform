@@ -108,6 +108,8 @@ impl<D: PromiseTransportDriver> SchedulesDsl<D> {
                 start_at: Some(start_at),
                 deadline: Some(start_at + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
             },
         );
         let outcome = self
@@ -206,6 +208,8 @@ impl<D: PromiseTransportDriver> SchedulesDsl<D> {
                 promise_timeout_ms: 60_000,
                 overlap_policy: OverlapPolicy::Skip,
                 misfire_policy: MisfirePolicy::FireOnce,
+                retry_policy: None,
+                quarantine_policy: None,
             },
         );
         let outcome = self
@@ -549,6 +553,8 @@ impl HttpJsonSchedulesDsl {
                 start_at: Some(delayed_start_at),
                 deadline: Some(delayed_start_at + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
             },
         );
         let delayed_body =
@@ -583,6 +589,8 @@ impl HttpJsonSchedulesDsl {
                 promise_timeout_ms: 60_000,
                 overlap_policy: OverlapPolicy::Skip,
                 misfire_policy: MisfirePolicy::FireOnce,
+                retry_policy: None,
+                quarantine_policy: None,
             },
         );
         let create_body = serde_json::to_vec(&create_schedule).expect("serialize create_schedule");

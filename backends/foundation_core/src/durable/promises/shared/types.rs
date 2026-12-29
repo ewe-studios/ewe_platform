@@ -9,7 +9,9 @@ use core::time::Duration;
 use foundation_compact::crypto::{
     ActorPublicKey, ActorSigner, Blake3Hasher, RequestSignature, SignatureVerifier, SigningError,
 };
+use foundation_compact::rng::Rng;
 use foundation_compact::uuid::UuidV8;
+use foundation_errstacks::ErrorTrace;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as JsonValue};
 use std::collections::BTreeMap;
@@ -183,6 +185,478 @@ pub struct Task {
     pub lock_expires_at: Option<u64>,
     /// Verified public key of the actor that settled or cancelled this task, if any.
     pub settled_by: Option<ActorPublicKey>,
+    /// Current execution attempt number starting at `1`.
+    pub attempt: u32,
+    /// Maximum total attempts allowed (`1` means no retries).
+    pub max_attempts: u32,
+    /// Optional retry policy attached to this task.
+    pub retry_policy: Option<RetryPolicy>,
+    /// Failure payload recorded from the most recent retryable failure.
+    pub last_error: Option<PromisePayload>,
+}
+
+/// Explicit retryability wrapper for typed task errors.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RetryableError<E> {
+    /// Transient error that the store may retry according to the task retry policy.
+    Retryable(E),
+    /// Permanent error that settles the task immediately with zero retries.
+    Permanent(E),
+}
+
+/// Wire-ready failure payload returned by a durable task handler.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TaskFailure {
+    /// Transient failure payload eligible for retry.
+    Retryable(PromisePayload),
+    /// Permanent failure payload that settles the promise immediately.
+    Permanent(PromisePayload),
+}
+
+impl TaskFailure {
+    /// Returns `true` when this failure is eligible for automatic retry.
+    #[must_use]
+    pub const fn is_retryable(&self) -> bool {
+        matches!(self, Self::Retryable(_))
+    }
+
+    /// Borrows the inner failure [`PromisePayload`].
+    #[must_use]
+    pub const fn payload(&self) -> &PromisePayload {
+        match self {
+            Self::Retryable(payload) | Self::Permanent(payload) => payload,
+        }
+    }
+
+    /// Consumes this failure and returns the inner [`PromisePayload`].
+    #[must_use]
+    pub fn into_payload(self) -> PromisePayload {
+        match self {
+            Self::Retryable(payload) | Self::Permanent(payload) => payload,
+        }
+    }
+
+    /// Converts an [`ErrorTrace`] into a [`TaskFailure`] preserving its retryability flag.
+    #[must_use]
+    pub fn from_error_trace<C>(err: &ErrorTrace<C>) -> Self
+    where
+        C: core::error::Error + Send + Sync + 'static,
+    {
+        let payload = PromisePayload::text(err.to_string());
+        if err.is_retryable() {
+            Self::Retryable(payload)
+        } else {
+            Self::Permanent(payload)
+        }
+    }
+}
+
+impl From<PromisePayload> for TaskFailure {
+    fn from(payload: PromisePayload) -> Self {
+        Self::Permanent(payload)
+    }
+}
+
+impl From<RetryableError<PromisePayload>> for TaskFailure {
+    fn from(err: RetryableError<PromisePayload>) -> Self {
+        match err {
+            RetryableError::Retryable(payload) => Self::Retryable(payload),
+            RetryableError::Permanent(payload) => Self::Permanent(payload),
+        }
+    }
+}
+
+impl<C> From<ErrorTrace<C>> for TaskFailure
+where
+    C: core::error::Error + Send + Sync + 'static,
+{
+    fn from(err: ErrorTrace<C>) -> Self {
+        Self::from_error_trace(&err)
+    }
+}
+
+/// Conversion trait from durable task handler error types into [`TaskFailure`].
+pub trait IntoTaskFailure {
+    /// Converts this handler error into a wire-ready [`TaskFailure`].
+    fn into_task_failure(self) -> TaskFailure;
+}
+
+impl IntoTaskFailure for PromisePayload {
+    fn into_task_failure(self) -> TaskFailure {
+        TaskFailure::Permanent(self)
+    }
+}
+
+impl IntoTaskFailure for TaskFailure {
+    fn into_task_failure(self) -> TaskFailure {
+        self
+    }
+}
+
+impl IntoTaskFailure for RetryableError<PromisePayload> {
+    fn into_task_failure(self) -> TaskFailure {
+        TaskFailure::from(self)
+    }
+}
+
+impl<C> IntoTaskFailure for ErrorTrace<C>
+where
+    C: core::error::Error + Send + Sync + 'static,
+{
+    fn into_task_failure(self) -> TaskFailure {
+        TaskFailure::from_error_trace(&self)
+    }
+}
+
+/// Deterministic delay calculation strategy between retry attempts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum BackoffStrategy {
+    /// Constant delay in milliseconds before each retry.
+    Fixed {
+        /// Delay duration in milliseconds.
+        delay_ms: u64,
+    },
+    /// Exponential delay using integer basis points (`10_000` equals `1.0x`).
+    Exponential {
+        /// Base delay in milliseconds for retry after attempt 1.
+        initial_delay_ms: u64,
+        /// Multiplier in basis points (`>= 10_000`).
+        multiplier_bps: u32,
+        /// Upper cap on computed delay in milliseconds.
+        max_delay_ms: u64,
+    },
+}
+
+/// Retry behavior attached to a task-backed promise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct RetryPolicy {
+    /// Maximum total execution attempts (`1` means no retries).
+    pub max_attempts: u32,
+    /// Backoff delay strategy between attempts.
+    pub backoff: BackoffStrategy,
+    /// Deterministic jitter range in basis points (`0..=10_000`).
+    pub jitter_bps: u32,
+}
+
+impl Default for RetryPolicy {
+    fn default() -> Self {
+        Self {
+            max_attempts: 1,
+            backoff: BackoffStrategy::Exponential {
+                initial_delay_ms: 1_000,
+                multiplier_bps: 20_000,
+                max_delay_ms: 60_000,
+            },
+            jitter_bps: 0,
+        }
+    }
+}
+
+impl RetryPolicy {
+    /// Validates this retry policy against `max_retry_attempts`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidRetryPolicy`] when any bound is violated.
+    pub fn validate(&self, max_retry_attempts: u32) -> Result<(), PromiseStoreError> {
+        if self.max_attempts == 0 || self.max_attempts > max_retry_attempts {
+            return Err(PromiseStoreError::InvalidRetryPolicy {
+                reason: format!(
+                    "max_attempts must be between 1 and {max_retry_attempts}, got {}",
+                    self.max_attempts
+                ),
+            });
+        }
+        if self.jitter_bps > 10_000 {
+            return Err(PromiseStoreError::InvalidRetryPolicy {
+                reason: format!("jitter_bps must be <= 10_000, got {}", self.jitter_bps),
+            });
+        }
+        if let BackoffStrategy::Exponential { multiplier_bps, .. } = self.backoff {
+            if multiplier_bps < 10_000 {
+                return Err(PromiseStoreError::InvalidRetryPolicy {
+                    reason: format!("multiplier_bps must be >= 10_000, got {multiplier_bps}"),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Computes the deterministic retry delay in milliseconds after `completed_attempt`.
+    ///
+    /// Uses pure integer arithmetic and reads jitter entropy from `rng`.
+    #[must_use]
+    pub fn compute_delay_ms<R: Rng + ?Sized>(&self, completed_attempt: u32, rng: &mut R) -> u64 {
+        let base: u128 = match self.backoff {
+            BackoffStrategy::Fixed { delay_ms } => u128::from(delay_ms),
+            BackoffStrategy::Exponential {
+                initial_delay_ms,
+                multiplier_bps,
+                max_delay_ms,
+            } => {
+                let cap = u128::from(max_delay_ms);
+                let mut delay = u128::from(initial_delay_ms).min(cap);
+                let steps = completed_attempt.saturating_sub(1);
+                for _ in 0..steps {
+                    delay = (delay.saturating_mul(u128::from(multiplier_bps)) / 10_000).min(cap);
+                }
+                delay
+            }
+        };
+
+        let total = if self.jitter_bps > 0 {
+            let max_jitter = (base.saturating_mul(u128::from(self.jitter_bps))) / 10_000;
+            let jitter = if max_jitter == 0 {
+                0
+            } else {
+                u128::from(rng.next_u64()) % (max_jitter + 1)
+            };
+            let with_jitter = base.saturating_add(jitter);
+            match self.backoff {
+                BackoffStrategy::Exponential { max_delay_ms, .. } if max_delay_ms > 0 => {
+                    with_jitter.min(u128::from(max_delay_ms))
+                }
+                _ => with_jitter,
+            }
+        } else {
+            base
+        };
+
+        u64::try_from(total).unwrap_or(u64::MAX)
+    }
+}
+
+/// Adaptive circuit breaker policy scoped to `(action_name, version, root_scope)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct QuarantinePolicy {
+    /// Consecutive terminal failures required to enter quarantine (`>= 1`).
+    pub failure_threshold: u32,
+    /// At full quarantine, allow 1 probe request out of every `N` requests (`>= 1`).
+    pub probe_every_n: u32,
+    /// Initial quarantine depth decremented by 1 on each resolved probe (`>= 1`).
+    pub recovery_successes: u32,
+    /// Optional sliding decay window in milliseconds for terminal failures.
+    pub window_ms: Option<u64>,
+}
+
+impl QuarantinePolicy {
+    /// Validates quarantine policy bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidQuarantinePolicy`] when any bound is violated.
+    pub fn validate(&self) -> Result<(), PromiseStoreError> {
+        if self.failure_threshold == 0 {
+            return Err(PromiseStoreError::InvalidQuarantinePolicy {
+                reason: String::from("failure_threshold must be >= 1"),
+            });
+        }
+        if self.probe_every_n == 0 {
+            return Err(PromiseStoreError::InvalidQuarantinePolicy {
+                reason: String::from("probe_every_n must be >= 1"),
+            });
+        }
+        if self.recovery_successes == 0 {
+            return Err(PromiseStoreError::InvalidQuarantinePolicy {
+                reason: String::from("recovery_successes must be >= 1"),
+            });
+        }
+        if self.window_ms == Some(0) {
+            return Err(PromiseStoreError::InvalidQuarantinePolicy {
+                reason: String::from("window_ms must be >= 1 when set"),
+            });
+        }
+        Ok(())
+    }
+
+    /// Computes the effective probe interval for `quarantine_level`.
+    #[must_use]
+    pub fn effective_probe_every(&self, quarantine_level: u32) -> u32 {
+        let numerator = u64::from(self.probe_every_n).saturating_mul(u64::from(quarantine_level));
+        let denom = u64::from(self.recovery_successes.max(1));
+        let raw = numerator.div_ceil(denom).max(1);
+        u32::try_from(raw).unwrap_or(u32::MAX)
+    }
+}
+
+/// Quarantine lifecycle state for one `(action_name, version, scope_key)` key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuarantineStatus {
+    /// Healthy; requests proceed normally.
+    Active,
+    /// Quarantined; only proportional probe requests proceed.
+    Quarantined,
+}
+
+impl QuarantineStatus {
+    /// Returns the canonical lowercase snake-case string name for this status.
+    #[must_use]
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Quarantined => "quarantined",
+        }
+    }
+
+    /// Parses a canonical lowercase snake-case quarantine status name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::Storage`] when `name` is not recognized.
+    pub fn from_str_name(name: &str) -> Result<Self, PromiseStoreError> {
+        match name {
+            "active" => Ok(Self::Active),
+            "quarantined" => Ok(Self::Quarantined),
+            other => Err(PromiseStoreError::Storage(format!(
+                "unknown quarantine status: {other}"
+            ))),
+        }
+    }
+}
+
+/// Stored quarantine state for one `(action_name, version, scope_key)` key.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuarantineRecord {
+    /// Action name protected by this quarantine record.
+    pub action_name: String,
+    /// Action version protected by this quarantine record.
+    pub version: String,
+    /// Isolated root scope key (`promise.root_scope`).
+    pub scope_key: String,
+    /// Current quarantine status (`Active` or `Quarantined`).
+    pub status: QuarantineStatus,
+    /// Policy active for this key.
+    pub policy: QuarantinePolicy,
+    /// Consecutive terminal failures observed within `policy.window_ms`.
+    pub consecutive_failures: u32,
+    /// Current quarantine depth (`0` when `Active`, `1..=recovery_successes` when `Quarantined`).
+    pub quarantine_level: u32,
+    /// Requests rejected or skipped since the last allowed probe.
+    pub requests_since_probe: u32,
+    /// Total requests rejected while in the current quarantine episode.
+    pub requests_rejected: u64,
+    /// `true` while one probe promise is currently running.
+    pub probe_in_flight: bool,
+    /// Identifier of the active probe promise when `probe_in_flight` is `true`.
+    pub probe_promise_id: Option<PromiseId>,
+    /// Timestamp of the most recent terminal failure in UTC unix milliseconds.
+    pub last_failure_at: Option<u64>,
+    /// Timestamp when this key entered quarantine in UTC unix milliseconds.
+    pub quarantined_at: Option<u64>,
+    /// Last update timestamp in UTC unix milliseconds.
+    pub updated_at: u64,
+}
+
+/// Category of quarantine alert emitted to [`QuarantineAlertSink`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuarantineAlertKind {
+    /// Key transitioned from `Active` to `Quarantined`.
+    Entered,
+    /// Non-probe request was rejected while key was `Quarantined`.
+    Rejected,
+    /// Probe promise failed and reset `quarantine_level` to full depth.
+    Relapsed,
+    /// Key returned to `Active` via probe recovery or `clear_quarantine`.
+    Cleared,
+}
+
+/// Structured alert emitted on quarantine transitions and rejections.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuarantineAlert {
+    /// Category of quarantine event.
+    pub kind: QuarantineAlertKind,
+    /// Action name for the quarantined key.
+    pub action_name: String,
+    /// Action version for the quarantined key.
+    pub version: String,
+    /// Isolated root scope key.
+    pub scope_key: String,
+    /// Quarantine depth after this event.
+    pub quarantine_level: u32,
+    /// Consecutive terminal failures recorded for this key.
+    pub consecutive_failures: u32,
+    /// Total requests rejected in the current quarantine episode.
+    pub requests_rejected: u64,
+    /// Event timestamp in UTC unix milliseconds.
+    pub occurred_at: u64,
+}
+
+/// Sink receiving notifications when quarantine states change or reject requests.
+pub trait QuarantineAlertSink: Send + Sync {
+    /// Receives one [`QuarantineAlert`].
+    fn on_alert(&self, alert: QuarantineAlert);
+}
+
+/// Default no-op [`QuarantineAlertSink`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoopQuarantineAlertSink;
+
+impl QuarantineAlertSink for NoopQuarantineAlertSink {
+    fn on_alert(&self, _alert: QuarantineAlert) {}
+}
+
+/// Filter parameters for `list_quarantines`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuarantineListQuery {
+    /// Optional status filter.
+    pub status: Option<QuarantineStatus>,
+    /// Optional exact action name filter.
+    pub action_name: Option<String>,
+    /// Optional root scope key filter.
+    pub scope_key: Option<String>,
+    /// Maximum number of records to return, clamped by `PromiseConfig::max_quarantine_page_size`.
+    pub limit: Option<usize>,
+}
+
+impl QuarantineListQuery {
+    /// Filters records by [`QuarantineStatus`].
+    #[must_use]
+    pub const fn with_status(mut self, status: QuarantineStatus) -> Self {
+        self.status = Some(status);
+        self
+    }
+
+    /// Filters records by exact `action_name`.
+    #[must_use]
+    pub fn with_action_name(mut self, action_name: impl Into<String>) -> Self {
+        self.action_name = Some(action_name.into());
+        self
+    }
+
+    /// Filters records by `scope_key`.
+    #[must_use]
+    pub fn with_scope_key(mut self, scope_key: impl Into<String>) -> Self {
+        self.scope_key = Some(scope_key.into());
+        self
+    }
+
+    /// Sets the requested maximum number of records in this page.
+    #[must_use]
+    pub const fn with_limit(mut self, limit: usize) -> Self {
+        self.limit = Some(limit);
+        self
+    }
+}
+
+/// Page of [`QuarantineRecord`] values returned by `list_quarantines`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuarantinePage {
+    /// Matching quarantine records.
+    pub records: Vec<QuarantineRecord>,
+}
+
+/// Signed request payload for `clear_quarantine`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClearQuarantineRequest {
+    /// Action name to clear.
+    pub action_name: String,
+    /// Action version to clear.
+    pub version: String,
+    /// Isolated root scope key to clear.
+    pub scope_key: String,
 }
 
 /// Structured metadata describing a document attached to a [`Promise`].
@@ -945,6 +1419,8 @@ pub struct Promise {
     pub document: PromiseDocument,
     /// Monotonic document version; starts at `0` and increases by `1` on each update.
     pub document_version: u64,
+    /// Optional per-promise quarantine policy override.
+    pub quarantine_policy: Option<QuarantinePolicy>,
 }
 
 /// Summary handle for a created or existing [`Promise`] and its optional [`Task`].
@@ -1149,6 +1625,18 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `100`, matching standard REST pagination bounds.
     pub max_schedule_page_size: usize,
+    /// Upper cap on `RetryPolicy::max_attempts`.
+    ///
+    /// Defaults to `10`, matching conservative workflow retry caps.
+    pub max_retry_attempts: u32,
+    /// Optional store-wide fallback [`QuarantinePolicy`] when a request omits one.
+    ///
+    /// Defaults to `None`.
+    pub default_quarantine_policy: Option<QuarantinePolicy>,
+    /// Maximum number of quarantine records returned per `list_quarantines` page.
+    ///
+    /// Defaults to `100`, matching standard REST pagination bounds.
+    pub max_quarantine_page_size: usize,
 }
 
 impl Default for PromiseConfig {
@@ -1168,6 +1656,9 @@ impl Default for PromiseConfig {
             max_audit_page_size: 100,
             max_schedule_catch_up_runs: 10,
             max_schedule_page_size: 100,
+            max_retry_attempts: 10,
+            default_quarantine_policy: None,
+            max_quarantine_page_size: 100,
         }
     }
 }
@@ -1270,6 +1761,27 @@ impl PromiseConfig {
         self.max_schedule_page_size = max_page_size;
         self
     }
+
+    /// Sets the upper cap on `RetryPolicy::max_attempts`.
+    #[must_use]
+    pub const fn with_max_retry_attempts(mut self, max_attempts: u32) -> Self {
+        self.max_retry_attempts = max_attempts;
+        self
+    }
+
+    /// Sets the store-wide default [`QuarantinePolicy`].
+    #[must_use]
+    pub const fn with_default_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.default_quarantine_policy = Some(policy);
+        self
+    }
+
+    /// Sets the maximum number of quarantine records returned per `list_quarantines` page.
+    #[must_use]
+    pub const fn with_max_quarantine_page_size(mut self, max_page_size: usize) -> Self {
+        self.max_quarantine_page_size = max_page_size;
+        self
+    }
 }
 
 /// Kind of real state transition recorded in the append-only promise audit log.
@@ -1296,6 +1808,14 @@ pub enum AuditEventType {
     Cancelled,
     /// Server clock expired a pending promise into `RejectedTimeout`.
     Expired,
+    /// Retryable task failure unlocked the task and scheduled a delayed retry via `start_at`.
+    RetryScheduled,
+    /// Terminal failures crossed `failure_threshold` and placed the scope key in quarantine.
+    QuarantineEntered,
+    /// A quarantined probe failed terminally and reset `quarantine_level` to full depth.
+    QuarantineRelapsed,
+    /// A quarantined key recovered to `Active` status.
+    QuarantineCleared,
 }
 
 impl AuditEventType {
@@ -1313,6 +1833,10 @@ impl AuditEventType {
             Self::Settled => "settled",
             Self::Cancelled => "cancelled",
             Self::Expired => "expired",
+            Self::RetryScheduled => "retry_scheduled",
+            Self::QuarantineEntered => "quarantine_entered",
+            Self::QuarantineRelapsed => "quarantine_relapsed",
+            Self::QuarantineCleared => "quarantine_cleared",
         }
     }
 
@@ -1333,6 +1857,10 @@ impl AuditEventType {
             "settled" => Ok(Self::Settled),
             "cancelled" => Ok(Self::Cancelled),
             "expired" => Ok(Self::Expired),
+            "retry_scheduled" => Ok(Self::RetryScheduled),
+            "quarantine_entered" => Ok(Self::QuarantineEntered),
+            "quarantine_relapsed" => Ok(Self::QuarantineRelapsed),
+            "quarantine_cleared" => Ok(Self::QuarantineCleared),
             other => Err(PromiseStoreError::Storage(format!(
                 "unknown audit event type: {other}"
             ))),
@@ -1511,6 +2039,8 @@ pub struct CreatePromiseRequest {
     pub deadline: Option<u64>,
     /// Initial document attached to the promise.
     pub document: PromiseDocument,
+    /// Optional per-promise quarantine policy override.
+    pub quarantine_policy: Option<QuarantinePolicy>,
 }
 
 /// Request payload for `create_task`.
@@ -1540,6 +2070,10 @@ pub struct CreateTaskRequest {
     pub deadline: Option<u64>,
     /// Initial document attached to the promise.
     pub document: PromiseDocument,
+    /// Optional retry policy for this task.
+    pub retry_policy: Option<RetryPolicy>,
+    /// Optional per-task quarantine policy override.
+    pub quarantine_policy: Option<QuarantinePolicy>,
 }
 
 /// Request payload for `update_document`.
@@ -1610,6 +2144,9 @@ pub struct SettleTaskRequest {
     pub status: TaskStatus,
     /// Optional typed outcome payload.
     pub result: Option<PromisePayload>,
+    /// When `true` and `status == TaskStatus::Failed`, the store may reschedule a retry.
+    #[serde(default)]
+    pub retryable: bool,
 }
 
 /// Request payload for `cancel`.
@@ -1719,6 +2256,46 @@ fn push_promise_document(out: &mut Vec<u8>, doc: &PromiseDocument) {
     }
 }
 
+fn push_opt_retry_policy(out: &mut Vec<u8>, policy: Option<RetryPolicy>) {
+    match policy {
+        None => out.push(0),
+        Some(p) => {
+            out.push(1);
+            out.extend_from_slice(&p.max_attempts.to_be_bytes());
+            match p.backoff {
+                BackoffStrategy::Fixed { delay_ms } => {
+                    out.push(0);
+                    out.extend_from_slice(&delay_ms.to_be_bytes());
+                }
+                BackoffStrategy::Exponential {
+                    initial_delay_ms,
+                    multiplier_bps,
+                    max_delay_ms,
+                } => {
+                    out.push(1);
+                    out.extend_from_slice(&initial_delay_ms.to_be_bytes());
+                    out.extend_from_slice(&multiplier_bps.to_be_bytes());
+                    out.extend_from_slice(&max_delay_ms.to_be_bytes());
+                }
+            }
+            out.extend_from_slice(&p.jitter_bps.to_be_bytes());
+        }
+    }
+}
+
+fn push_opt_quarantine_policy(out: &mut Vec<u8>, policy: Option<QuarantinePolicy>) {
+    match policy {
+        None => out.push(0),
+        Some(p) => {
+            out.push(1);
+            out.extend_from_slice(&p.failure_threshold.to_be_bytes());
+            out.extend_from_slice(&p.probe_every_n.to_be_bytes());
+            out.extend_from_slice(&p.recovery_successes.to_be_bytes());
+            push_opt_u64(out, p.window_ms);
+        }
+    }
+}
+
 impl CanonicalSigningPayload for CreatePromiseRequest {
     fn signing_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
@@ -1735,6 +2312,7 @@ impl CanonicalSigningPayload for CreatePromiseRequest {
         push_opt_u64(&mut out, self.start_at);
         push_opt_u64(&mut out, self.deadline);
         push_promise_document(&mut out, &self.document);
+        push_opt_quarantine_policy(&mut out, self.quarantine_policy);
         out
     }
 }
@@ -1755,6 +2333,8 @@ impl CanonicalSigningPayload for CreateTaskRequest {
         push_opt_u64(&mut out, self.start_at);
         push_opt_u64(&mut out, self.deadline);
         push_promise_document(&mut out, &self.document);
+        push_opt_retry_policy(&mut out, self.retry_policy);
+        push_opt_quarantine_policy(&mut out, self.quarantine_policy);
         out
     }
 }
@@ -1823,6 +2403,7 @@ impl CanonicalSigningPayload for SettleTaskRequest {
         push_str(&mut out, &self.version);
         out.push(self.status.tag_byte());
         push_opt_payload(&mut out, self.result.as_ref());
+        out.push(u8::from(self.retryable));
         out
     }
 }
@@ -2032,6 +2613,10 @@ pub struct Schedule {
     pub created_at: u64,
     /// Last modification timestamp in UTC unix milliseconds.
     pub updated_at: u64,
+    /// Optional retry policy copied onto spawned tasks.
+    pub retry_policy: Option<RetryPolicy>,
+    /// Optional quarantine policy copied onto spawned tasks.
+    pub quarantine_policy: Option<QuarantinePolicy>,
 }
 
 /// Result of `create_schedule` distinguishing new creation from idempotent replay.
@@ -2096,6 +2681,10 @@ pub struct CreateScheduleRequest {
     pub overlap_policy: OverlapPolicy,
     /// Misfire policy when multiple slots pass before `tick_schedules`.
     pub misfire_policy: MisfirePolicy,
+    /// Optional retry policy copied onto spawned tasks.
+    pub retry_policy: Option<RetryPolicy>,
+    /// Optional quarantine policy copied onto spawned tasks.
+    pub quarantine_policy: Option<QuarantinePolicy>,
 }
 
 /// Request payload for `pause_schedule`.
@@ -2191,6 +2780,19 @@ impl CanonicalSigningPayload for CreateScheduleRequest {
         out.extend_from_slice(&self.promise_timeout_ms.to_be_bytes());
         out.push(self.overlap_policy.tag_byte());
         push_misfire_policy(&mut out, self.misfire_policy);
+        push_opt_retry_policy(&mut out, self.retry_policy);
+        push_opt_quarantine_policy(&mut out, self.quarantine_policy);
+        out
+    }
+}
+
+impl CanonicalSigningPayload for ClearQuarantineRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "clear_quarantine:v1");
+        push_str(&mut out, &self.action_name);
+        push_str(&mut out, &self.version);
+        push_str(&mut out, &self.scope_key);
         out
     }
 }

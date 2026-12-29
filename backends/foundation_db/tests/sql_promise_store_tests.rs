@@ -355,6 +355,7 @@ fn sign_root_promise(
             start_at: None,
             deadline,
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign root promise")
@@ -381,6 +382,8 @@ fn sign_root_task(
             start_at: None,
             deadline,
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     )
     .expect("sign root task")
@@ -412,6 +415,8 @@ fn sign_child_task(
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     )
     .expect("sign child task")
@@ -443,6 +448,7 @@ fn sign_child_promise(
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign child promise")
@@ -913,6 +919,7 @@ async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Failed,
                     result: Some(PromisePayload::binary(b"err")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -1081,6 +1088,7 @@ async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"root-done")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -1196,6 +1204,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -1223,6 +1232,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -1249,6 +1259,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -1526,6 +1537,7 @@ async fn spec_edge_case_1_exact_boundary_ticks<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"late")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -1848,6 +1860,7 @@ async fn spec_edge_case_3_stale_worker_fencing_all_mutators<D: PromiseStoreDrive
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"stale")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -1958,6 +1971,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -1985,6 +1999,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -2012,6 +2027,8 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -2047,6 +2064,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Failed,
                     result: Some(PromisePayload::binary(b"boom")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -2500,6 +2518,7 @@ async fn spec_conformance_invariants_trace<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"complete")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -2577,6 +2596,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
                     attributes: inline_attrs.clone(),
                 },
             },
+            quarantine_policy: None,
         },
     )
     .expect("sign inline create");
@@ -2624,6 +2644,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign dup create");
@@ -2658,6 +2679,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::External(ext_meta.clone()),
+            quarantine_policy: None,
         },
     )
     .expect("sign external create");
@@ -2966,6 +2988,7 @@ async fn spec_payload_variants_round_trip<D: PromiseStoreDriver>() {
                         start_at: None,
                         deadline: Some(deadline),
                         document: PromiseDocument::None,
+                        quarantine_policy: None,
                     },
                 )
                 .expect("sign create_promise"),
@@ -3263,6 +3286,7 @@ async fn spec_durable_task_client<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(settled_payload.clone()),
+                    retryable: false,
                 },
             )
             .expect("sign settle_task"),
@@ -3898,6 +3922,7 @@ async fn spec_child_steps_and_replay<D: PromiseStoreDriver>() {
                     start_at: None,
                     deadline: Some(locked.deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign worker_a pending child"),
@@ -4038,6 +4063,7 @@ async fn spec_audit_log_and_history<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::text("done")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -4469,6 +4495,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     start_at: Some(start_at),
                     deadline: Some(start_at + ONE_DAY_MS),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign delayed_ok"),
@@ -4496,6 +4524,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     start_at: Some(start_at),
                     deadline: Some(start_at + ONE_DAY_MS + 1),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign too_long"),
@@ -4521,6 +4551,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     start_at: Some(start_at),
                     deadline: Some(start_at),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign bad_window"),
@@ -4546,6 +4578,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     start_at: Some(start_at + 1_000),
                     deadline: Some(start_at + ONE_DAY_MS),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign conflict"),
@@ -4573,6 +4607,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     start_at: Some(gate_start),
                     deadline: Some(gate_start + ONE_MINUTE_MS),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
                 },
             )
             .expect("sign delayed_gate"),
@@ -4639,6 +4675,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                 promise_timeout_ms: 5 * ONE_MINUTE_MS,
                 overlap_policy: overlap,
                 misfire_policy: misfire,
+                retry_policy: None,
+                quarantine_policy: None,
             },
         )
         .expect("sign create schedule")

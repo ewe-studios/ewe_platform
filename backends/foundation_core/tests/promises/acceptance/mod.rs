@@ -10,5 +10,6 @@ pub mod client;
 pub mod documents;
 pub mod lifecycle;
 pub mod naming;
+pub mod retries_and_quarantine;
 pub mod schedules;
 pub mod worker;

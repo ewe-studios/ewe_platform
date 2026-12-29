@@ -82,6 +82,7 @@ fn sign_root_promise(
             start_at: None,
             deadline,
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign root promise")
@@ -108,6 +109,8 @@ fn sign_root_task(
             start_at: None,
             deadline,
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     )
     .expect("sign root task")
@@ -139,6 +142,8 @@ fn sign_child_task(
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     )
     .expect("sign child task")
@@ -170,6 +175,7 @@ fn sign_child_promise(
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign child promise")
@@ -342,6 +348,7 @@ async fn edge_case_1_exact_deadline_and_lease_boundary_ticks() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"late")),
+                    retryable: false,
                 },
             )
             .expect("sign settle"),
@@ -675,6 +682,7 @@ async fn edge_case_3_stale_worker_fencing_race_across_all_mutators() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"stale")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -789,6 +797,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -817,6 +826,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -845,6 +855,8 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
         },
     )
     .expect("sign");
@@ -881,6 +893,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Failed,
                     result: Some(PromisePayload::binary(b"boom")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -1243,6 +1256,7 @@ async fn edge_case_6_create_outcome_and_bound_outcome_future_wakeups() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Failed,
                     result: Some(PromisePayload::binary(b"err")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -2522,6 +2536,7 @@ mod proptest_suite {
                                             TaskStatus::Failed
                                         },
                                         result: Some(PromisePayload::binary(b"res")),
+                                        retryable: false,
                                     },
                                 )
                                 .expect("sign");
