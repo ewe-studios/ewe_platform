@@ -2,7 +2,7 @@
 
 ## Active unit
 
-Story 8 (`08-delayed-promises-and-schedules`) on branch `feat/story-08-delayed-promises-and-schedules` is complete. All core, Structured Query Language (SQL), server, transport, scheduler, and Cloudflare Durable Object (DO) alarm checks pass.
+Story 9 (`09-retries-and-quarantine`) on branch `feat/story-09-retries-and-quarantine` is complete. All core, macro, Structured Query Language (SQL), server, transport, Cloudflare Durable Object (DO) alarm, and lockfile checks pass.
 
 ## Pull Request Status
 
@@ -14,6 +14,17 @@ Story 8 (`08-delayed-promises-and-schedules`) on branch `feat/story-08-delayed-p
 6. **Story 6**: `feat/story-06-audit-log-and-history` — Complete. This unit adds the append-only `durable_promise_audit_events` table with `seq BIGINT PRIMARY KEY`, deterministic `event_id`, and `ON DELETE RESTRICT`. It defaults `audit_heartbeats` to `false` and `max_audit_page_size` to `100`. It adds `root_scope` and `promise_id` queries with cursor pagination. It executes mutations and audit inserts atomically through `execute_batch_statements` across SQLite, Turso, Libsql, and PostgreSQL.
 7. **Story 7**: `feat/story-07-foundation-promise-server` — Implementation and local verification complete; live Cloudflare Edge proof pending. This unit adds `foundation_promise` (authoritative server, Connect Remote Procedure Call (ConnectRPC) and Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) routers, Cloudflare Workers `PromiseServerDo`, `PromiseWorkerDo`, `PromiseEdgeRouter`, and `examples/cf-promise`), forwards `wrangler.toml` DO bindings and `new_sqlite_classes` migrations in `foundation_sandbox`, and adds the Cloudflare deployment guide.
 8. **Story 8**: `feat/story-08-delayed-promises-and-schedules` — Complete. This unit adds delayed promises (`start_at`), recurring cron schedules, `tick_schedules`, lossless wire errors, native Valtron scheduling (`PromiseSchedulerTask`), and Cloudflare DO `alarm()` wakeups.
+9. **Story 9**: `feat/story-09-retries-and-quarantine` — Complete. This unit adds `ErrorTrace` retryability, `RetryPolicy` deterministic backoff, per-`(action_name, version, root_scope)` quarantine across in-memory and SQL stores, Protocol Buffers (Protobuf) and ConnectRPC wire bindings, plain HTTP/JSON `/v1/quarantines` routes, `RemotePromiseTransport` quarantine methods, and DO alarm sync on `SettleTask`.
+
+## Completed Verification (Story 9 Step 3)
+
+- Formatting: `cargo fmt -p foundation_promise -- --check` passes cleanly.
+- Linting: `cargo clippy --offline -p foundation_promise --features h3,testing --all-targets -- -D warnings` passes with zero warnings.
+- Server acceptance suite: `cargo test --offline -p foundation_promise --features h3,testing --test promise_server` passes `22/22` scenarios across in-process ConnectRPC, HTTP/1.1, HTTP/2, HTTP/3, and plain HTTP/JSON.
+- WebAssembly (WASM) client check: `cargo check --offline -p foundation_promise --target wasm32-unknown-unknown --no-default-features --features wasm-client` passes cleanly.
+- WASM worker check: `cargo check --offline -p foundation_promise --target wasm32-unknown-unknown --no-default-features --features worker` passes cleanly.
+- Cloudflare Worker release build: `worker-build --release -- --offline` builds `backends/foundation_promise/examples/cf-promise` cleanly.
+- Lockfile verification: `cargo run --offline --locked -p foundation_ci -- check-lockfiles` passes across all `47` checked manifests.
 
 ## Completed Verification (Story 8)
 

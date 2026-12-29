@@ -19,6 +19,7 @@
 | L13 | Story 6 append-only audit log, cursor pagination, and atomic SQL batch writes | Story 6 | 2026-12-28 |
 | L14 | Story 7 foundation_promise server, worker-build js-sys requirement, and Cloudflare DO forwarding | Story 7 | 2026-12-29 |
 | L15 | Story 8 delayed promises, cron schedules, Valtron PromiseSchedulerTask, and Durable Object alarms | Story 8 | 2026-12-29 |
+| L16 | Story 9 wire retry and quarantine codecs, HTTP/JSON routes, and DO alarm sync on SettleTask | Story 9 | 2026-12-29 |
 
 ## L1
 
@@ -171,3 +172,12 @@ Story 8 (`08-delayed-promises-and-schedules`) settles and verifies these impleme
 - `PromiseServerDo` arms its Cloudflare Durable Object (DO) alarm to `next_wake_at` after task or schedule mutations and re-arms it in `alarm()`.
 - Tests that advance a simulated clock past a one-minute cron boundary must set `worker_capability_ttl_ms` above the advance window so push workers stay active.
 - Adding `jiff` to `foundation_compact` requires updating `33` nested `Cargo.lock` files so `foundation_ci check-lockfiles` passes across all `47` manifests.
+
+## L16
+
+Story 9 (`09-retries-and-quarantine`) settles and verifies these server and wire lessons:
+
+- `PromiseErrorDetail` carries explicit `action_name`, `version`, `scope_key`, `quarantine_level`, and `requests_rejected` fields so `PromiseStoreError::Quarantined`, `InvalidRetryPolicy`, and `InvalidQuarantinePolicy` round-trip losslessly over Connect Remote Procedure Call (ConnectRPC).
+- `PromiseServerDo::should_sync_alarm` must include `procedure::SETTLE_TASK` and `POST /v1/tasks/:id/settle` so Cloudflare Durable Object (DO) alarms arm immediately when a retryable failure reschedules a task with a future `start_at`.
+- Multi-task quarantine tests under one `root_scope` must lock a root parent task and attach detached child tasks with `parent_fence` to satisfy lineage rules.
+- Attaching a `QuarantineAlertSink` to the underlying `PromiseStore` delivers `Entered`, `Rejected`, `Relapsed`, and `Cleared` alerts across both ConnectRPC and plain Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) routes.

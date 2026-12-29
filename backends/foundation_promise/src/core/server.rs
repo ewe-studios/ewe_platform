@@ -6,12 +6,13 @@ use crate::core::config::{
 use foundation_compact::crypto::SignatureVerifier;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
-    LockTaskRequest, PauseScheduleRequest, Promise, PromiseId, PromiseStore, PromiseStoreError,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId,
-    ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    TickSchedulesReport, UpdateDocumentRequest,
+    AuditEventPage, AuditEventQuery, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, LockTaskRequest, PauseScheduleRequest, Promise, PromiseId, PromiseStore,
+    PromiseStoreError, QuarantineListQuery, QuarantinePage, QuarantineRecord, ReleaseLockRequest,
+    RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery,
+    SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
+    UpdateDocumentRequest,
 };
 use futures::future::BoxFuture;
 use std::collections::BTreeMap;
@@ -595,5 +596,52 @@ impl<S: PromiseStore> PromiseServer<S> {
             }
         }
         Ok(report)
+    }
+
+    /// Reads the quarantine record for one `(action_name, version, scope_key)` key.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when storage fails.
+    pub async fn get_quarantine(
+        &self,
+        action_name: &str,
+        version: &str,
+        scope_key: &str,
+    ) -> Result<Option<QuarantineRecord>, PromiseServerError> {
+        self.store
+            .get_quarantine(action_name, version, scope_key)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Lists quarantine records matching `query`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when storage fails.
+    pub async fn list_quarantines(
+        &self,
+        query: QuarantineListQuery,
+    ) -> Result<QuarantinePage, PromiseServerError> {
+        self.store
+            .list_quarantines(query)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Clears a quarantined `(action_name, version, scope_key)` key from a signed request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when verification or storage fails.
+    pub async fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> Result<Option<QuarantineRecord>, PromiseServerError> {
+        self.store
+            .clear_quarantine(req)
+            .await
+            .map_err(PromiseServerError::from)
     }
 }

@@ -1,15 +1,15 @@
 //! `ConnectRPC` service adapter exposing [`PromiseServer`] over Connect, `gRPC`, and `gRPC-Web`.
 
 use crate::core::codec::{
-    decode_audit_query, decode_cancel_promise_req, decode_create_promise_req,
-    decode_create_schedule_req, decode_create_task_req, decode_delete_schedule_req,
-    decode_heartbeat_task_req, decode_lock_task_req, decode_pause_schedule_req,
-    decode_register_worker_req, decode_resume_schedule_req, decode_schedule_list_query,
-    decode_settle_promise_req, decode_settle_task_req, decode_unlock_task_req,
-    decode_update_document_req, encode_audit_page, encode_create_outcome,
-    encode_create_schedule_outcome, encode_promise, encode_schedule, encode_schedule_page,
-    encode_tick_schedules_report, encode_worker_registration, parse_promise_id, parse_schedule_id,
-    server_error_to_rpc,
+    decode_audit_query, decode_cancel_promise_req, decode_clear_quarantine_req,
+    decode_create_promise_req, decode_create_schedule_req, decode_create_task_req,
+    decode_delete_schedule_req, decode_heartbeat_task_req, decode_lock_task_req,
+    decode_pause_schedule_req, decode_quarantine_list_query, decode_register_worker_req,
+    decode_resume_schedule_req, decode_schedule_list_query, decode_settle_promise_req,
+    decode_settle_task_req, decode_unlock_task_req, decode_update_document_req, encode_audit_page,
+    encode_create_outcome, encode_create_schedule_outcome, encode_promise, encode_quarantine_page,
+    encode_quarantine_record, encode_schedule, encode_schedule_page, encode_tick_schedules_report,
+    encode_worker_registration, parse_promise_id, parse_schedule_id, server_error_to_rpc,
 };
 use crate::core::config::PromiseServerError;
 use crate::core::server::PromiseServer;
@@ -458,6 +458,57 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
     ) -> ConnectResult<Response<v1::TickSchedulesResponse>> {
         let report = self.server.tick_schedules().await.map_err(rpc_err)?;
         Ok(Response::new(encode_tick_schedules_report(&report)))
+    }
+
+    async fn get_quarantine(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::GetQuarantineRequest>,
+    ) -> ConnectResult<Response<v1::GetQuarantineResponse>> {
+        let found = self
+            .server
+            .get_quarantine(
+                &request.msg.action_name,
+                &request.msg.version,
+                &request.msg.scope_key,
+            )
+            .await
+            .map_err(rpc_err)?;
+        let record = found
+            .as_ref()
+            .map(encode_quarantine_record)
+            .map_or_else(MessageField::none, MessageField::some);
+        Ok(Response::new(v1::GetQuarantineResponse {
+            record,
+            ..Default::default()
+        }))
+    }
+
+    async fn list_quarantines(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::ListQuarantinesRequest>,
+    ) -> ConnectResult<Response<v1::ListQuarantinesResponse>> {
+        let query = decode_quarantine_list_query(request.msg).map_err(rpc_err)?;
+        let page = self.server.list_quarantines(query).await.map_err(rpc_err)?;
+        Ok(Response::new(encode_quarantine_page(&page)))
+    }
+
+    async fn clear_quarantine(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::ClearQuarantineRequest>,
+    ) -> ConnectResult<Response<v1::ClearQuarantineResponse>> {
+        let req = decode_clear_quarantine_req(request.msg).map_err(rpc_err)?;
+        let cleared = self.server.clear_quarantine(req).await.map_err(rpc_err)?;
+        let record = cleared
+            .as_ref()
+            .map(encode_quarantine_record)
+            .map_or_else(MessageField::none, MessageField::some);
+        Ok(Response::new(v1::ClearQuarantineResponse {
+            record,
+            ..Default::default()
+        }))
     }
 }
 

@@ -6,6 +6,7 @@ pub(crate) mod valtron {
 
 pub mod http_json;
 pub mod lifecycle;
+pub mod retries_and_quarantine;
 pub mod schedules;
 pub mod transports;
 pub mod workers;

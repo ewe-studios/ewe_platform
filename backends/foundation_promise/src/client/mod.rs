@@ -2,11 +2,12 @@
 
 use crate::core::codec::{
     decode_audit_page, decode_create_outcome, decode_create_schedule_outcome, decode_promise,
-    decode_schedule, decode_schedule_page, decode_tick_schedules_report,
-    decode_worker_registration, encode_audit_query, encode_cancel_promise_req,
-    encode_create_promise_req, encode_create_schedule_req, encode_create_task_req,
-    encode_delete_schedule_req, encode_heartbeat_task_req, encode_lock_task_req,
-    encode_pause_schedule_req, encode_register_worker_req_with_endpoint,
+    decode_quarantine_page, decode_quarantine_record, decode_schedule, decode_schedule_page,
+    decode_tick_schedules_report, decode_worker_registration, encode_audit_query,
+    encode_cancel_promise_req, encode_clear_quarantine_req, encode_create_promise_req,
+    encode_create_schedule_req, encode_create_task_req, encode_delete_schedule_req,
+    encode_heartbeat_task_req, encode_lock_task_req, encode_pause_schedule_req,
+    encode_quarantine_list_query, encode_register_worker_req_with_endpoint,
     encode_resume_schedule_req, encode_schedule_list_query, encode_settle_promise_req,
     encode_settle_task_req, encode_unlock_task_req, encode_update_document_req,
     rpc_error_to_server, server_error_to_store,
@@ -27,13 +28,13 @@ use foundation_connectrpc::{ClientOptions, Request, RpcCtx, Transport};
 #[cfg(not(target_family = "wasm"))]
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
-    LockTaskRequest, NameLimits, PauseScheduleRequest, Promise, PromiseFuture, PromiseId,
-    PromiseStoreError, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
-    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
-    UpdateDocumentRequest,
+    AuditEventPage, AuditEventQuery, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, LockTaskRequest, NameLimits, PauseScheduleRequest, Promise,
+    PromiseFuture, PromiseId, PromiseStoreError, PromiseTransport, QuarantineListQuery,
+    QuarantinePage, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
+    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TickSchedulesReport, UpdateDocumentRequest,
 };
 #[cfg(not(target_family = "wasm"))]
 use foundation_core::durable::promises::shared::{ClientConfig, DurableTaskClient};
@@ -718,24 +719,64 @@ impl PromiseTransport for RemotePromiseTransport {
 
     fn get_quarantine<'a>(
         &'a self,
-        _action_name: &'a str,
-        _version: &'a str,
-        _scope_key: &'a str,
-    ) -> PromiseFuture<'a, Option<foundation_core::durable::promises::QuarantineRecord>> {
-        Box::pin(async move { todo!("Story 9 Step 2") })
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .get_quarantine(
+                    RpcCtx::background(),
+                    Request::new(v1::GetQuarantineRequest {
+                        action_name: action_name.to_owned(),
+                        version: version.to_owned(),
+                        scope_key: scope_key.to_owned(),
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .record
+                .into_option()
+                .map(decode_quarantine_record)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
     }
 
-    fn list_quarantines(
-        &self,
-        _query: foundation_core::durable::promises::QuarantineListQuery,
-    ) -> PromiseFuture<'_, foundation_core::durable::promises::QuarantinePage> {
-        Box::pin(async move { todo!("Story 9 Step 2") })
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .list_quarantines(
+                    RpcCtx::background(),
+                    Request::new(encode_quarantine_list_query(&query)),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            decode_quarantine_page(resp.msg).map_err(server_error_to_store)
+        }))
     }
 
     fn clear_quarantine(
         &self,
-        _req: SignedRequest<foundation_core::durable::promises::ClearQuarantineRequest>,
-    ) -> PromiseFuture<'_, Option<foundation_core::durable::promises::QuarantineRecord>> {
-        Box::pin(async move { todo!("Story 9 Step 2") })
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_clear_quarantine_req(&req);
+            let resp = client
+                .clear_quarantine(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .record
+                .into_option()
+                .map(decode_quarantine_record)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
     }
 }

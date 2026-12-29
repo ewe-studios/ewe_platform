@@ -14,13 +14,14 @@ use foundation_connectrpc::H3Transport;
 use foundation_connectrpc::{H1Transport, H2Transport, Transport};
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome,
-    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
-    DeleteScheduleRequest, LockTaskRequest, MemoryPromiseStore, PauseScheduleRequest, Promise,
-    PromiseConfig, PromiseId, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
-    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
-    UpdateDocumentRequest,
+    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CanonicalSigningPayload,
+    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    MemoryPromiseStore, PauseScheduleRequest, Promise, PromiseConfig, PromiseId, PromiseTransport,
+    QuarantineAlert, QuarantineAlertSink, QuarantineListQuery, QuarantinePage, QuarantineRecord,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId,
+    ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    TickSchedulesReport, UpdateDocumentRequest,
 };
 use foundation_core::valtron::SimulatedClock;
 use foundation_netio::http::NativeHttpClient;
@@ -212,6 +213,34 @@ impl WorkerNotifier for RecordingWorkerNotifier {
     }
 }
 
+/// Test [`QuarantineAlertSink`] recording every emitted [`QuarantineAlert`].
+#[derive(Clone, Default)]
+pub struct RecordingQuarantineAlertSink {
+    alerts: Arc<Mutex<Vec<QuarantineAlert>>>,
+}
+
+impl RecordingQuarantineAlertSink {
+    /// Returns a snapshot of all recorded [`QuarantineAlert`] values.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal mutex is poisoned.
+    #[must_use]
+    pub fn snapshot(&self) -> Vec<QuarantineAlert> {
+        self.alerts
+            .lock()
+            .expect("alert sink mutex poisoned")
+            .clone()
+    }
+}
+
+impl QuarantineAlertSink for RecordingQuarantineAlertSink {
+    fn on_alert(&self, alert: QuarantineAlert) {
+        let mut guard = self.alerts.lock().expect("alert sink mutex poisoned");
+        guard.push(alert);
+    }
+}
+
 /// Shared simulated clock, signers, and authoritative [`PromiseServer`] fixture.
 pub struct ServerTestHarness {
     /// Simulated clock injected into `Ctx`.
@@ -232,6 +261,8 @@ pub struct ServerTestHarness {
     pub store: Arc<MemoryPromiseStore>,
     /// Recording worker notifier attached to `server`.
     pub notifier: Arc<RecordingWorkerNotifier>,
+    /// Recording quarantine alert sink attached to `store`.
+    pub alert_sink: Arc<RecordingQuarantineAlertSink>,
     /// Authoritative promise server core.
     pub server: Arc<PromiseServer<MemoryPromiseStore>>,
 }
@@ -258,11 +289,11 @@ impl ServerTestHarness {
         verifier.register(&worker_a);
         verifier.register(&worker_b);
 
-        let store = Arc::new(MemoryPromiseStore::new(
-            &ctx,
-            verifier.clone(),
-            store_config,
-        ));
+        let alert_sink = Arc::new(RecordingQuarantineAlertSink::default());
+        let store = Arc::new(
+            MemoryPromiseStore::new(&ctx, verifier.clone(), store_config)
+                .with_quarantine_alert_sink(alert_sink.clone()),
+        );
         let notifier = Arc::new(RecordingWorkerNotifier::default());
         let server = Arc::new(
             PromiseServer::new(store.clone(), ctx.fork(), verifier.clone(), server_config)
@@ -278,6 +309,7 @@ impl ServerTestHarness {
             untrusted,
             store,
             notifier,
+            alert_sink,
             server,
         }
     }
@@ -650,6 +682,54 @@ pub trait PromiseTransportDriver: Send + Sync {
     > {
         let transport = self.remote_transport();
         Box::pin(async move { transport.tick_schedules().await })
+    }
+
+    /// Executes `get_quarantine` through this driver.
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> DriverFuture<
+        'a,
+        Result<
+            Option<QuarantineRecord>,
+            foundation_core::durable::promises::shared::PromiseStoreError,
+        >,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move {
+            transport
+                .get_quarantine(action_name, version, scope_key)
+                .await
+        })
+    }
+
+    /// Executes `list_quarantines` through this driver.
+    fn list_quarantines(
+        &self,
+        query: QuarantineListQuery,
+    ) -> DriverFuture<
+        '_,
+        Result<QuarantinePage, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.list_quarantines(query).await })
+    }
+
+    /// Executes `clear_quarantine` through this driver.
+    fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> DriverFuture<
+        '_,
+        Result<
+            Option<QuarantineRecord>,
+            foundation_core::durable::promises::shared::PromiseStoreError,
+        >,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.clear_quarantine(req).await })
     }
 }
 

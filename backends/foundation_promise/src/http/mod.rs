@@ -4,11 +4,11 @@ use crate::core::codec::{parse_promise_id, parse_schedule_id};
 use crate::core::config::{PromiseServerError, RegisterWorkerPayload};
 use crate::core::server::PromiseServer;
 use foundation_core::durable::promises::shared::{
-    AuditEventQuery, CancelPromiseRequest, CreatePromiseRequest, CreateScheduleRequest,
-    CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest, PauseScheduleRequest, PromiseStore,
-    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
-    ScheduleListQuery, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    UpdateDocumentRequest,
+    AuditEventQuery, CancelPromiseRequest, ClearQuarantineRequest, CreatePromiseRequest,
+    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    PauseScheduleRequest, PromiseStore, PromiseStoreError, QuarantineListQuery, QuarantineStatus,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, ScheduleListQuery,
+    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -43,6 +43,9 @@ pub const HTTP_JSON_ROUTES: &[&str] = &[
     "/v1/schedules/:id/pause",
     "/v1/schedules/:id/resume",
     "/v1/schedules/:id/delete",
+    "/v1/quarantines",
+    "/v1/quarantines/clear",
+    "/v1/quarantines/:action_name/:version/:scope_key",
 ];
 
 /// Structured response returned by [`PromiseJsonRouter::handle_request`].
@@ -255,6 +258,40 @@ fn parse_schedule_list_query(query: Option<&str>) -> Result<ScheduleListQuery, P
             }
             "after_name" if !value.is_empty() => {
                 parsed.after_name = Some(value.to_owned());
+            }
+            "limit" if !value.is_empty() => {
+                let limit = value.parse::<usize>().map_err(|err| {
+                    PromiseServerError::InvalidRequest(format!("invalid limit: {err}"))
+                })?;
+                parsed.limit = Some(limit);
+            }
+            _ => {}
+        }
+    }
+    Ok(parsed)
+}
+
+fn parse_quarantine_list_query(
+    query: Option<&str>,
+) -> Result<QuarantineListQuery, PromiseServerError> {
+    let mut parsed = QuarantineListQuery::default();
+    let Some(raw_query) = query else {
+        return Ok(parsed);
+    };
+    for pair in raw_query.split('&').filter(|s| !s.is_empty()) {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        match key {
+            "status" if !value.is_empty() => {
+                let status = QuarantineStatus::from_str_name(value).map_err(|err| {
+                    PromiseServerError::InvalidRequest(format!("invalid status: {err}"))
+                })?;
+                parsed.status = Some(status);
+            }
+            "action_name" if !value.is_empty() => {
+                parsed.action_name = Some(value.to_owned());
+            }
+            "scope_key" if !value.is_empty() => {
+                parsed.scope_key = Some(value.to_owned());
             }
             "limit" if !value.is_empty() => {
                 let limit = value.parse::<usize>().map_err(|err| {
@@ -703,6 +740,42 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                 }
                 match self.server.delete_schedule(req).await {
                     Ok(schedule) => HttpJsonResponse::ok_json(&json!({ "schedule": schedule })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "quarantines"]) => {
+                let parsed_query = match parse_quarantine_list_query(query) {
+                    Ok(q) => q,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.list_quarantines(parsed_query).await {
+                    Ok(page) => HttpJsonResponse::ok_json(&page),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "quarantines", "clear"]) => {
+                let req: SignedRequest<ClearQuarantineRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.clear_quarantine(req).await {
+                    Ok(record) => HttpJsonResponse::ok_json(&json!({ "record": record })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "quarantines", action_name, version, scope_key]) => {
+                match self
+                    .server
+                    .get_quarantine(action_name, version, scope_key)
+                    .await
+                {
+                    Ok(Some(record)) => HttpJsonResponse::ok_json(&json!({ "record": record })),
+                    Ok(None) => HttpJsonResponse::from_server_error(&PromiseServerError::Store(
+                        PromiseStoreError::NotFound,
+                    )),
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }

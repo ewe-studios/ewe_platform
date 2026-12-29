@@ -98,6 +98,9 @@ const PROMISE_PROCEDURES: &[&str] = &[
     procedure::DELETE_SCHEDULE,
     procedure::LIST_SCHEDULES,
     procedure::TICK_SCHEDULES,
+    procedure::GET_QUARANTINE,
+    procedure::LIST_QUARANTINES,
+    procedure::CLEAR_QUARANTINE,
 ];
 
 /// Configurable request and response limits for [`PromiseWorkerHost`].
@@ -969,6 +972,7 @@ impl PromiseServerDo {
         if matches!(
             path,
             procedure::CREATE_TASK
+                | procedure::SETTLE_TASK
                 | procedure::CREATE_SCHEDULE
                 | procedure::RESUME_SCHEDULE
                 | procedure::PAUSE_SCHEDULE
@@ -982,6 +986,7 @@ impl PromiseServerDo {
         }
         let clean = path.trim_end_matches('/');
         clean == "/v1/tasks"
+            || (clean.starts_with("/v1/tasks/") && clean.ends_with("/settle"))
             || clean == "/v1/schedules"
             || clean == "/v1/schedules/tick"
             || (clean.starts_with("/v1/schedules/")
