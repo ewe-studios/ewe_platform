@@ -25,12 +25,14 @@ use foundation_compact::time::unix_millis;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
+/// Standard result type returned by [`DurableWorker`] and [`TaskContext`] operations.
+pub type WorkerResult<T> = Result<T, ErrorTrace<WorkerError>>;
+
 /// Boxed future returned by [`DurableWorker`] and [`TaskContext`] operations.
-pub type WorkerFuture<'a, T> =
-    Pin<Box<dyn Future<Output = Result<T, ErrorTrace<WorkerError>>> + Send + 'a>>;
+pub type WorkerFuture<'a, T> = Pin<Box<dyn Future<Output = WorkerResult<T>> + Send + 'a>>;
 
 /// Boxed future returned by [`DurableTask::run`].
 ///
@@ -243,14 +245,20 @@ impl TaskContext {
         }
     }
 
-    /// Starts a [`ChildScheduleBuilder`] for a default-constructible [`DurableTask`] child.
+    /// Starts a [`ChildTaskBuilder`] for a default-constructible [`DurableTask`] child.
+    ///
+    /// Call [`ChildTaskBuilder::execute`] to run it as a local memoized child step,
+    /// or [`ChildTaskBuilder::schedule`] to schedule it as a remote task-backed child.
     #[must_use]
-    pub fn task<D: DurableTask + Default>(
+    pub fn task<D: DurableTask + Default + 'static>(
         &self,
         payload: PromisePayload,
-    ) -> ChildScheduleBuilder<'_> {
-        let task = D::default();
-        self.create_remote(task.action_name(), task.version(), payload)
+    ) -> ChildTaskBuilder<'_, D> {
+        ChildTaskBuilder {
+            parent: self,
+            task: D::default(),
+            options: ChildBuilderOptions::new(payload),
+        }
     }
 
     /// Starts a [`ChildScheduleBuilder`] for a remote `(action_name, version)` child task.
@@ -583,6 +591,200 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
             options: self.options,
         }
         .schedule()
+    }
+}
+
+/// Builder for executing or scheduling a [`DurableTask`] child under a parent [`TaskContext`].
+pub struct ChildTaskBuilder<'a, D: DurableTask> {
+    parent: &'a TaskContext,
+    task: D,
+    options: ChildBuilderOptions,
+}
+
+impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
+    /// Sets an explicit child segment identifier (last call wins with [`Self::with_intent_key`]).
+    #[must_use]
+    pub fn with_child_id(mut self, child_id: impl Into<String>) -> Self {
+        self.options.child_name = ChildNameSpec::Explicit(child_id.into());
+        self
+    }
+
+    /// Sets a child segment derived from `label` and `key` (last call wins with [`Self::with_child_id`]).
+    #[must_use]
+    pub fn with_intent_key<K: IntentKey + ?Sized>(
+        mut self,
+        label: impl Into<String>,
+        key: &K,
+    ) -> Self {
+        self.options.child_name = ChildNameSpec::IntentKey {
+            label: label.into(),
+            compact_id: key.compact_id(self.task.version()),
+        };
+        self
+    }
+
+    /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
+    #[must_use]
+    pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
+        self.options.deadline = ChildDeadlineSpec::RelativeMs(duration_ms);
+        self
+    }
+
+    /// Sets an absolute deadline in UTC unix milliseconds (last call wins with [`Self::with_deadline_ms`]).
+    #[must_use]
+    pub const fn with_deadline_at(mut self, epoch_ms: u64) -> Self {
+        self.options.deadline = ChildDeadlineSpec::AbsoluteMs(epoch_ms);
+        self
+    }
+
+    /// Inserts a metadata key-value entry (last call wins for duplicate keys).
+    #[must_use]
+    pub fn with_metadata(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.options.metadata.insert(key.into(), value.into());
+        self
+    }
+
+    /// Attaches an initial [`PromiseDocument`] to the child promise.
+    #[must_use]
+    pub fn with_document(mut self, document: PromiseDocument) -> Self {
+        self.options.document = document;
+        self
+    }
+
+    /// Marks this child as detached so it never blocks parent settlement.
+    #[must_use]
+    pub const fn detached(mut self) -> Self {
+        self.options.detached = true;
+        self
+    }
+
+    /// Creates, runs, and settles the task as a local memoized taskless child promise.
+    pub fn execute(self) -> WorkerFuture<'a, Promise> {
+        let Self {
+            parent,
+            task,
+            options:
+                ChildBuilderOptions {
+                    payload,
+                    child_name,
+                    deadline,
+                    metadata,
+                    document,
+                    detached,
+                },
+        } = self;
+        Box::pin(async move {
+            let limits = parent.transport.name_limits();
+            let action_name = task.action_name().to_owned();
+            let version = task.version().to_owned();
+            let promise_name = resolve_child_name(
+                &parent.promise_name,
+                child_name,
+                &action_name,
+                &version,
+                &payload,
+                limits,
+            )?;
+            let resolved_deadline = resolve_child_deadline(deadline, parent.deadline, &parent.ctx)?;
+
+            let req = CreatePromiseRequest {
+                unique_name: promise_name.as_str().to_owned(),
+                root_scope: parent.root_scope.clone(),
+                parent: Some(parent.promise_id),
+                parent_fence: Some(parent.fence),
+                detached,
+                action_name: action_name.clone(),
+                version: Some(version.clone()),
+                data: payload.clone(),
+                metadata,
+                deadline: Some(resolved_deadline),
+                document,
+            };
+            let signed_create = sign_request(parent.signer.as_ref(), req)?;
+            let outcome = parent
+                .transport
+                .create_promise(signed_create)
+                .await
+                .map_err(map_store_err)?;
+
+            let promise = outcome.into_promise();
+            if promise.status != PromiseStatus::Pending {
+                return map_settled_worker_promise(promise);
+            }
+
+            let promise_id = promise.id;
+            let child_ctx = TaskContext::new(
+                parent.ctx.fork(),
+                promise_id,
+                promise_name,
+                parent.root_scope.clone(),
+                action_name,
+                version.clone(),
+                parent.fence,
+                promise.deadline,
+                promise.document_version,
+                Arc::clone(&parent.transport),
+                Arc::clone(&parent.signer),
+            );
+            let race_outcome = RaceSettledAndTaskRun {
+                wait_settled: parent.transport.wait_settled(promise_id),
+                task_run: task.run(child_ctx, payload),
+            }
+            .await;
+            finish_local_child_execution(parent, promise_id, version, race_outcome).await
+        })
+    }
+
+    /// Schedules the task as a remote task-backed child promise and returns a [`ChildHandle`].
+    pub fn schedule(self) -> WorkerFuture<'a, ChildHandle> {
+        ChildScheduleBuilder {
+            parent: self.parent,
+            action_name: self.task.action_name().to_owned(),
+            version: self.task.version().to_owned(),
+            options: self.options,
+        }
+        .schedule()
+    }
+}
+
+/// Settles or resolves a local memoized child promise after racing its handler with settlement.
+async fn finish_local_child_execution(
+    parent: &TaskContext,
+    promise_id: PromiseId,
+    version: String,
+    race_outcome: WorkerRaceOutcome,
+) -> WorkerResult<Promise> {
+    match race_outcome {
+        WorkerRaceOutcome::Settled(res) => {
+            let settled = (*res).map_err(map_store_err)?;
+            map_settled_worker_promise(settled)
+        }
+        WorkerRaceOutcome::TaskFinished(action_result) => {
+            let (status, result_payload) = match action_result {
+                Ok(out) => (PromiseStatus::Resolved, Some(out)),
+                Err(err_out) => (PromiseStatus::RejectedFailed, Some(err_out)),
+            };
+            let settle_req = SettlePromiseRequest {
+                promise_id,
+                version,
+                status,
+                result: result_payload,
+            };
+            let signed_settle = sign_request(parent.signer.as_ref(), settle_req)?;
+            match parent.transport.settle_promise(signed_settle).await {
+                Ok(settled) => map_settled_worker_promise(settled),
+                Err(PromiseStoreError::AlreadySettled(settled)) => {
+                    map_settled_worker_promise(*settled)
+                }
+                Err(PromiseStoreError::DeadlineExpired) => {
+                    match parent.transport.get_by_id(promise_id).await {
+                        Ok(Some(settled)) => map_settled_worker_promise(settled),
+                        _ => Err(map_store_err(PromiseStoreError::DeadlineExpired)),
+                    }
+                }
+                Err(other) => Err(map_store_err(other)),
+            }
+        }
     }
 }
 
@@ -947,12 +1149,24 @@ pub struct WorkerConfig {
     ///
     /// Defaults to `30_000` milliseconds (30 seconds).
     pub default_lease_duration_ms: u64,
+
+    /// Delay in milliseconds between idle poll ticks in [`DurableWorker::start`].
+    ///
+    /// Defaults to `10` milliseconds so background workers stay responsive without spinning.
+    pub poll_interval_ms: u64,
+
+    /// Maximum number of tasks this worker dispatches concurrently.
+    ///
+    /// Defaults to `16` concurrent tasks.
+    pub max_concurrent_tasks: usize,
 }
 
 impl Default for WorkerConfig {
     fn default() -> Self {
         Self {
             default_lease_duration_ms: 30_000,
+            poll_interval_ms: 10,
+            max_concurrent_tasks: 16,
         }
     }
 }
@@ -967,7 +1181,56 @@ impl WorkerConfig {
         let _ = validate_lease_duration_ms(default_lease_duration_ms, "default_lease_duration_ms")?;
         Ok(Self {
             default_lease_duration_ms,
+            ..Self::default()
         })
+    }
+
+    /// Sets the idle poll delay in milliseconds for background worker execution.
+    #[must_use]
+    pub const fn with_poll_interval_ms(mut self, poll_interval_ms: u64) -> Self {
+        self.poll_interval_ms = poll_interval_ms;
+        self
+    }
+
+    /// Sets the maximum number of concurrent tasks dispatched by a background worker.
+    #[must_use]
+    pub const fn with_max_concurrent_tasks(mut self, max_concurrent_tasks: usize) -> Self {
+        self.max_concurrent_tasks = max_concurrent_tasks;
+        self
+    }
+}
+
+/// Handle to a running background [`DurableWorker`] registered with its runtime.
+///
+/// Dropping this handle signals the worker to stop cleanly.
+#[derive(Debug)]
+pub struct RunningWorker {
+    stop: Arc<AtomicBool>,
+}
+
+impl RunningWorker {
+    /// Creates a [`RunningWorker`] backed by a shared stop flag.
+    #[cfg(feature = "valtron")]
+    #[must_use]
+    pub(crate) fn new(stop: Arc<AtomicBool>) -> Self {
+        Self { stop }
+    }
+
+    /// Signals the background worker to stop polling for new tasks.
+    pub fn stop(&self) {
+        self.stop.store(true, Ordering::Release);
+    }
+
+    /// Returns `true` when stop has been signalled.
+    #[must_use]
+    pub fn is_stopped(&self) -> bool {
+        self.stop.load(Ordering::Acquire)
+    }
+}
+
+impl Drop for RunningWorker {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 
@@ -1330,5 +1593,41 @@ impl DurableWorker {
         self.inner
             .executor
             .execute_task(self.clone().dispatch_promise_owned(promise_id))
+    }
+
+    /// Borrows the worker's transport handle.
+    #[cfg(feature = "valtron")]
+    #[must_use]
+    pub(crate) fn transport(&self) -> &Arc<dyn PromiseTransport> {
+        &self.inner.transport
+    }
+
+    /// Borrows the worker's action registry.
+    #[cfg(feature = "valtron")]
+    #[must_use]
+    pub(crate) fn registry(&self) -> &ActionRegistry {
+        &self.inner.registry
+    }
+
+    /// Borrows the worker's configuration.
+    #[cfg(feature = "valtron")]
+    #[must_use]
+    pub(crate) fn config(&self) -> &WorkerConfig {
+        &self.inner.config
+    }
+
+    /// Validates worker configuration before starting background execution.
+    #[cfg(feature = "valtron")]
+    pub(crate) fn validate_start_config(&self) -> WorkerResult<()> {
+        let _ = validate_lease_duration_ms(
+            self.inner.config.default_lease_duration_ms,
+            "default_lease_duration_ms",
+        )?;
+        if self.inner.config.max_concurrent_tasks == 0 {
+            return Err(ErrorTrace::new(WorkerError::InvalidConfig(String::from(
+                "max_concurrent_tasks must be > 0",
+            ))));
+        }
+        Ok(())
     }
 }

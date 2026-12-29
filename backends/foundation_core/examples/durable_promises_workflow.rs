@@ -7,127 +7,41 @@
 //! ```
 //!
 //! Demonstrates:
-//! - `#[valtron::durable_task]` handlers for a parent workflow and a remote child task
-//! - `DurableTaskClient`, `LocalStoreTransport`, and `MemoryPromiseStore`
-//! - `DurableWorker::builder(...).with_valtron_executor().build()`
-//! - A local memoized child step (`ctx.create(...).execute()`)
-//! - A remote child task (`ctx.task::<T>(...).schedule()` and `ChildHandle::wait()`)
-//! - A detached audit child (`.detached()`)
-//! - An attached `PromiseDocument` (`ctx.update_document(...)`)
+//! - `#[valtron::durable_task]` handlers for local and remote tasks
+//! - `Ed25519ActorSigner` and `Ed25519SignatureVerifier`
+//! - `DurableWorker::start()` background execution on Valtron
+//! - `DurableTaskClient` scheduling and awaiting settlement without calling workers directly
 
 use std::collections::BTreeMap;
-use std::future::Future;
-use std::pin::Pin;
-use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll};
+use std::result::Result;
+use std::sync::Arc;
 
-use foundation_compact::crypto::{
-    ActorPublicKey, ActorSigner, Blake3Hasher, RequestSignature, SignatureVerifier, SigningError,
-};
+use derive_more::{Debug, Display, Error};
+use foundation_compact::crypto::{ActorPublicKey, Ed25519ActorSigner, Ed25519SignatureVerifier};
 use foundation_context::Ctx;
 use foundation_core::durable;
 use foundation_core::durable::promises::shared::{
-    ActionFuture, ActionRegistry, ClientConfig, DocumentMetadata, DurableAction, DurableTaskClient,
-    DurableWorker, LocalStoreTransport, MemoryPromiseStore, PromiseConfig, PromiseDocument,
-    PromisePayload, PromiseTransport, TaskContext, WorkerConfig,
+    ActionRegistry, ClientConfig, DocumentMetadata, DurableTaskClient, DurableWorker,
+    LocalStoreTransport, MemoryPromiseStore, PromiseConfig, PromiseDocument, PromisePayload,
+    PromiseTransport, TaskContext, WorkerConfig,
 };
-use foundation_core::valtron::{self, execute, valtron, StreamIteratorExt};
+use foundation_core::valtron::{self, valtron};
+use foundation_errstacks::ErrorTrace;
 
-// -----------------------------------------------------------------------------
-// Example cryptographic signer and verifier (BLAKE3 keyed MAC for local demo)
-// -----------------------------------------------------------------------------
-
-#[derive(Clone)]
-struct DemoSigner {
-    public_key: ActorPublicKey,
-    secret_key: [u8; 32],
+#[derive(Debug, Display, Error)]
+enum WorkflowError {
+    #[display("worker failed")]
+    Worker,
+    #[display("client failed")]
+    Client,
 }
 
-impl DemoSigner {
-    fn from_name(name: &str) -> Self {
-        let secret_key = Blake3Hasher::hash_bytes(format!("demo-secret::{name}").as_bytes());
-        let public_bytes = Blake3Hasher::hash_bytes(format!("demo-public::{name}").as_bytes());
-        Self {
-            public_key: ActorPublicKey::new(public_bytes.to_vec()),
-            secret_key,
-        }
-    }
-
-    fn mac(secret_key: [u8; 32], message: &[u8]) -> [u8; 32] {
-        let mut combined = Vec::with_capacity(32 + message.len());
-        combined.extend_from_slice(&secret_key);
-        combined.extend_from_slice(message);
-        Blake3Hasher::hash_bytes(&combined)
-    }
-}
-
-impl ActorSigner for DemoSigner {
-    fn public_key(&self) -> &ActorPublicKey {
-        &self.public_key
-    }
-
-    fn sign(&self, message: &[u8]) -> Result<RequestSignature, SigningError> {
-        let mac = Self::mac(self.secret_key, message);
-        Ok(RequestSignature::new(mac.to_vec()))
-    }
-}
-
-#[derive(Default)]
-struct DemoVerifier {
-    keys: Mutex<BTreeMap<Vec<u8>, [u8; 32]>>,
-}
-
-impl DemoVerifier {
-    fn register(&self, signer: &DemoSigner) {
-        let mut guard = self.keys.lock().expect("verifier lock poisoned");
-        guard.insert(signer.public_key().as_bytes().to_vec(), signer.secret_key);
-    }
-}
-
-impl SignatureVerifier for DemoVerifier {
-    fn verify(
-        &self,
-        public_key: &ActorPublicKey,
-        message: &[u8],
-        signature: &RequestSignature,
-    ) -> Result<(), SigningError> {
-        let secret_key = {
-            let guard = self.keys.lock().expect("verifier lock poisoned");
-            *guard
-                .get(public_key.as_bytes())
-                .ok_or(SigningError::InvalidKey)?
-        };
-        let expected = DemoSigner::mac(secret_key, message);
-        if signature.as_bytes() == expected {
-            Ok(())
-        } else {
-            Err(SigningError::InvalidSignature)
-        }
-    }
-}
-
-/// Yields once to let scheduled Valtron tasks advance on the current executor.
-struct YieldOnce(bool);
-
-impl Future for YieldOnce {
-    type Output = ();
-
-    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        if self.0 {
-            Poll::Ready(())
-        } else {
-            self.0 = true;
-            cx.waker().wake_by_ref();
-            Poll::Pending
-        }
-    }
-}
+type WorkflowResult<T> = Result<T, ErrorTrace<WorkflowError>>;
 
 fn format_key_prefix(key: &ActorPublicKey) -> String {
-    let bytes = key.as_bytes();
+    use std::fmt::Write as _;
     let mut hex = String::with_capacity(16);
-    for byte in bytes.iter().take(8) {
-        use std::fmt::Write as _;
+    for byte in key.as_bytes().iter().take(8) {
         let _ = write!(&mut hex, "{byte:02x}");
     }
     format!("{hex}...")
@@ -140,28 +54,15 @@ fn payload_text(payload: &PromisePayload) -> &str {
     }
 }
 
-// -----------------------------------------------------------------------------
-// Local memoized child action and durable tasks
-// -----------------------------------------------------------------------------
-
-/// Local memoized action that validates an order before payment.
-struct ValidateOrder;
-
-impl DurableAction for ValidateOrder {
-    fn action_name(&self) -> &'static str {
-        "validate_order"
-    }
-
-    fn version(&self) -> &'static str {
-        "1.0.0"
-    }
-
-    fn run(&self, payload: PromisePayload) -> ActionFuture<'_> {
-        Box::pin(async move {
-            let order = payload_text(&payload);
-            Ok(PromisePayload::text(format!("validated({order})")))
-        })
-    }
+/// Local memoized child task that validates an order before payment.
+#[allow(clippy::unused_async)]
+#[valtron::durable_task(name = "validate_order", version = "1.0.0")]
+async fn validate_order(
+    _ctx: TaskContext,
+    payload: PromisePayload,
+) -> Result<PromisePayload, PromisePayload> {
+    let order = payload_text(&payload);
+    Ok(PromisePayload::text(format!("validated({order})")))
 }
 
 /// Remote child task that charges payment for an order.
@@ -183,7 +84,7 @@ async fn process_order(
 ) -> Result<PromisePayload, PromisePayload> {
     // 1. Run a local memoized child step.
     let validation = ctx
-        .create(ValidateOrder, payload.clone())
+        .task::<validate_order>(payload.clone())
         .with_child_id("validate")
         .execute()
         .await
@@ -200,13 +101,12 @@ async fn process_order(
         .map_err(|err| PromisePayload::text(format!("audit schedule failed: {err}")))?;
 
     // 3. Schedule a remote payment child task and wait for its result.
-    let payment_handle = ctx
+    let payment = ctx
         .task::<charge_payment>(payload)
         .with_child_id("payment")
         .schedule()
         .await
-        .map_err(|err| PromisePayload::text(format!("payment schedule failed: {err}")))?;
-    let payment = payment_handle
+        .map_err(|err| PromisePayload::text(format!("payment schedule failed: {err}")))?
         .wait()
         .await
         .map_err(|err| PromisePayload::text(format!("payment wait failed: {err}")))?;
@@ -236,110 +136,95 @@ async fn process_order(
     )))
 }
 
-#[valtron]
-async fn main() {
+async fn run() -> WorkflowResult<()> {
     let ctx = Ctx::host();
-    let requester = DemoSigner::from_name("checkout-client");
-    let parent_worker_signer = DemoSigner::from_name("order-worker-1");
-    let child_worker_signer = DemoSigner::from_name("payment-worker-2");
-
-    let verifier = Arc::new(DemoVerifier::default());
-    verifier.register(&requester);
-    verifier.register(&parent_worker_signer);
-    verifier.register(&child_worker_signer);
+    let requester = Arc::new(Ed25519ActorSigner::from_seed([1_u8; 32]));
+    let order_worker_signer = Arc::new(Ed25519ActorSigner::from_seed([2_u8; 32]));
+    let payment_worker_signer = Arc::new(Ed25519ActorSigner::from_seed([3_u8; 32]));
+    let verifier = Arc::new(Ed25519SignatureVerifier::new());
 
     let store = Arc::new(MemoryPromiseStore::new(
         &ctx,
         verifier,
         PromiseConfig::default(),
     ));
-    let transport = Arc::new(LocalStoreTransport::new(Arc::clone(&store)));
+    let transport = Arc::new(LocalStoreTransport::new(store));
 
     let client = DurableTaskClient::new(
         Arc::clone(&transport),
-        Arc::new(requester),
+        requester,
         ctx.fork(),
         ClientConfig::default(),
     );
 
-    let mut registry = ActionRegistry::new();
-    registry
+    let mut order_registry = ActionRegistry::new();
+    order_registry
         .register::<process_order>()
-        .expect("register process_order");
-    registry
+        .map_err(|err| err.change_context(WorkflowError::Worker))?;
+
+    let mut payment_registry = ActionRegistry::new();
+    payment_registry
         .register::<charge_payment>()
-        .expect("register charge_payment");
+        .map_err(|err| err.change_context(WorkflowError::Worker))?;
 
     let worker_transport: Arc<dyn PromiseTransport> = transport;
-    let parent_worker = DurableWorker::builder(
+    let order_worker = DurableWorker::builder(
         Arc::clone(&worker_transport),
-        Arc::new(parent_worker_signer),
+        order_worker_signer,
         ctx.fork(),
-        registry.clone(),
+        order_registry,
     )
     .with_config(WorkerConfig::default())
-    .with_valtron_executor()
-    .build();
+    .build()
+    .start()
+    .map_err(|err| err.change_context(WorkflowError::Worker))?;
 
-    let child_worker = DurableWorker::builder(
+    let payment_worker = DurableWorker::builder(
         worker_transport,
-        Arc::new(child_worker_signer),
+        payment_worker_signer,
         ctx.fork(),
-        registry,
+        payment_registry,
     )
     .with_config(WorkerConfig::default())
-    .with_valtron_executor()
-    .build();
+    .build()
+    .start()
+    .map_err(|err| err.change_context(WorkflowError::Worker))?;
 
-    // Schedule the root order workflow.
-    let root_handle = client
+    let settled = client
         .task::<process_order>(PromisePayload::text("order-100"))
         .with_root_id("order-100")
         .schedule()
         .await
-        .expect("schedule order-100");
-
-    // Start the parent worker task on the Valtron executor.
-    let parent_stream = execute(parent_worker.task_for(root_handle.id()), None)
-        .expect("schedule parent worker on Valtron");
-    let parent_ready = parent_stream.into_ready_future();
-
-    // Wait for the parent to schedule its remote payment child, then execute it on worker 2.
-    let payment_child = loop {
-        if let Some(found) = client
-            .get_by_name("order-100.payment")
-            .await
-            .expect("lookup payment child")
-        {
-            break found;
-        }
-        YieldOnce(false).await;
-    };
-    let settled_payment = child_worker
-        .execute(payment_child.id)
+        .map_err(|err| err.change_context(WorkflowError::Client))?
+        .wait()
         .await
-        .expect("execute remote payment child");
-    assert_eq!(settled_payment.unique_name, "order-100.payment");
+        .map_err(|err| err.change_context(WorkflowError::Client))?;
 
-    // Await final parent settlement.
-    let (settled_parent, _rest) = parent_ready
-        .await
-        .expect("parent Valtron stream produced a result");
-    let settled_parent = settled_parent.expect("parent workflow settled cleanly");
+    order_worker.stop();
+    payment_worker.stop();
 
-    let settled_by_display = settled_parent
+    let settled_by_display = settled
         .settled_by
         .as_ref()
         .map_or_else(|| String::from("none"), format_key_prefix);
 
     println!("=== Durable Promise Workflow Summary ===");
-    println!("unique_name:        {}", settled_parent.unique_name);
-    println!("status:             {:?}", settled_parent.status);
+    println!("unique_name:        {}", settled.unique_name);
+    println!("status:             {:?}", settled.status);
     println!(
         "requester_identity: {}",
-        format_key_prefix(&settled_parent.requester_identity)
+        format_key_prefix(&settled.requester_identity)
     );
     println!("settled_by:         {settled_by_display}");
-    println!("document_version:   {}", settled_parent.document_version);
-    println!("result:             {:?}", settled_parent.result);
+    println!("document_version:   {}", settled.document_version);
+    println!("result:             {:?}", settled.result);
+    Ok(())
+}
+
+#[valtron]
+async fn main() {
+    if let Err(err) = run().await {
+        eprintln!("{err:?}");
+        std::process::exit(1);
+    }
 }

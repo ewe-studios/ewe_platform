@@ -161,3 +161,88 @@ impl ByteHasher for Sha256Hasher {
         Self::hash_bytes(input)
     }
 }
+
+/// Ed25519 [`ActorSigner`] backed by `ed25519-compact`.
+#[cfg(feature = "crypto-ed25519")]
+#[derive(Clone)]
+pub struct Ed25519ActorSigner {
+    key_pair: ed25519_compact::KeyPair,
+    public_key: ActorPublicKey,
+}
+
+#[cfg(feature = "crypto-ed25519")]
+impl Ed25519ActorSigner {
+    /// Creates an Ed25519 actor signer from a 32-byte seed.
+    #[must_use]
+    pub fn from_seed(seed: [u8; 32]) -> Self {
+        let key_pair = ed25519_compact::KeyPair::from_seed(ed25519_compact::Seed::new(seed));
+        let public_key = ActorPublicKey::new(key_pair.pk.as_ref().to_vec());
+        Self {
+            key_pair,
+            public_key,
+        }
+    }
+
+    /// Creates an Ed25519 actor signer from a caller-supplied entropy source.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error produced by `fill`.
+    pub fn from_entropy<E>(fill: impl FnOnce(&mut [u8]) -> Result<(), E>) -> Result<Self, E> {
+        let mut seed = [0_u8; 32];
+        fill(&mut seed)?;
+        Ok(Self::from_seed(seed))
+    }
+}
+
+#[cfg(feature = "crypto-ed25519")]
+impl fmt::Debug for Ed25519ActorSigner {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Ed25519ActorSigner")
+            .field("public_key", &self.public_key)
+            .finish_non_exhaustive()
+    }
+}
+
+#[cfg(feature = "crypto-ed25519")]
+impl ActorSigner for Ed25519ActorSigner {
+    fn public_key(&self) -> &ActorPublicKey {
+        &self.public_key
+    }
+
+    fn sign(&self, message: &[u8]) -> Result<RequestSignature, SigningError> {
+        let signature = self.key_pair.sk.sign(message, None);
+        Ok(RequestSignature::new(signature.as_ref().to_vec()))
+    }
+}
+
+/// Stateless Ed25519 [`SignatureVerifier`] backed by `ed25519-compact`.
+#[cfg(feature = "crypto-ed25519")]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Ed25519SignatureVerifier;
+
+#[cfg(feature = "crypto-ed25519")]
+impl Ed25519SignatureVerifier {
+    /// Creates an [`Ed25519SignatureVerifier`].
+    #[must_use]
+    pub const fn new() -> Self {
+        Self
+    }
+}
+
+#[cfg(feature = "crypto-ed25519")]
+impl SignatureVerifier for Ed25519SignatureVerifier {
+    fn verify(
+        &self,
+        public_key: &ActorPublicKey,
+        message: &[u8],
+        signature: &RequestSignature,
+    ) -> Result<(), SigningError> {
+        let pk = ed25519_compact::PublicKey::from_slice(public_key.as_bytes())
+            .map_err(|_| SigningError::InvalidKey)?;
+        let sig = ed25519_compact::Signature::from_slice(signature.as_bytes())
+            .map_err(|_| SigningError::InvalidSignature)?;
+        pk.verify(message, &sig)
+            .map_err(|_| SigningError::InvalidSignature)
+    }
+}

@@ -19,6 +19,7 @@ serde = { version = "1", optional = true, default-features = false, features = [
 forkguard = { version = "0.1", optional = true }
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"], optional = true }
 blake3 = { version = "1.8.5", default-features = false, optional = true }
+ed25519-compact = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 zeroize = { workspace = true, features = ["derive"] }
 # `default-features = false` keeps `uuid` as a pure no_std value/formatting type:
@@ -84,6 +85,7 @@ native = ["std", "global_gen"]
 msrv = []
 crypto-chacha = ["dep:chacha20poly1305"]
 crypto-blake3 = ["dep:blake3"]
+crypto-ed25519 = ["dep:ed25519-compact"]
 crypto-sha2 = ["dep:sha2"]
 
 [target.'cfg(not(all(target_family = "wasm", any(target_os = "unknown", target_os = "none"))))'.dev-dependencies]
