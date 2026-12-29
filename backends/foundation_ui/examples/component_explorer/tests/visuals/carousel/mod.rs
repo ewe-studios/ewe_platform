@@ -2,5 +2,5 @@
 //!
 //! Per-platform modules and assets live under `tests/visuals/carousel/<platform>/`.
 
-#[cfg(feature = "server")]
+#[cfg(feature = "web-visuals")]
 mod web;

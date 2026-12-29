@@ -1,6 +1,7 @@
 //! Visual acceptance tests for the `Chart` component.
 //!
-//! Per-platform modules and assets live under `tests/visuals/chart/<platform>/`.
+//! Each platform module and its reference assets live under
+//! `tests/visuals/chart/<platform>/`.
 
 #[cfg(feature = "android-visuals")]
 mod android;
@@ -8,5 +9,5 @@ mod android;
 mod desktop_gpui;
 #[cfg(feature = "ios-visuals")]
 mod ios;
-#[cfg(feature = "server")]
+#[cfg(feature = "web-visuals")]
 mod web;
