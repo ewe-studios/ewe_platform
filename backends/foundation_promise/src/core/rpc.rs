@@ -261,8 +261,13 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
         _ctx: RpcCtx,
         request: Request<v1::RegisterWorkerRequest>,
     ) -> ConnectResult<Response<v1::RegisterWorkerResponse>> {
+        let notify_endpoint = request.msg.notify_endpoint.clone();
         let req = decode_register_worker_req(request.msg).map_err(rpc_err)?;
-        let reg = self.server.register_worker(req).await.map_err(rpc_err)?;
+        let reg = self
+            .server
+            .register_worker_with_endpoint(req, notify_endpoint)
+            .await
+            .map_err(rpc_err)?;
         Ok(Response::new(v1::RegisterWorkerResponse {
             registration: MessageField::some(encode_worker_registration(&reg)),
             ..Default::default()

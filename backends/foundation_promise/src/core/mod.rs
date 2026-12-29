@@ -9,4 +9,4 @@ pub use config::{
     PromiseServerConfig, PromiseServerError, RegisterWorkerPayload, WorkerRegistration,
 };
 pub use rpc::{promise_router, PromiseRpcService};
-pub use server::PromiseServer;
+pub use server::{PromiseServer, WorkerNotifier};

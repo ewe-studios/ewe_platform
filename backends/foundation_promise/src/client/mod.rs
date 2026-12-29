@@ -4,12 +4,13 @@ use crate::core::codec::{
     decode_audit_page, decode_create_outcome, decode_promise, decode_worker_registration,
     encode_audit_query, encode_cancel_promise_req, encode_create_promise_req,
     encode_create_task_req, encode_heartbeat_task_req, encode_lock_task_req,
-    encode_register_worker_req, encode_settle_promise_req, encode_settle_task_req,
+    encode_register_worker_req_with_endpoint, encode_settle_promise_req, encode_settle_task_req,
     encode_unlock_task_req, encode_update_document_req, rpc_error_to_server, server_error_to_store,
 };
 use crate::core::config::{PromiseServerError, RegisterWorkerPayload, WorkerRegistration};
 use crate::proto::v1;
 use crate::proto::v1::promise_service::PromiseServiceClient;
+use foundation_compact::SendWrapper;
 use foundation_connectrpc::{ClientOptions, Request, RpcCtx, Transport};
 use foundation_core::durable::promises::shared::{
     AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
@@ -107,8 +108,21 @@ impl RemotePromiseTransport {
         &self,
         req: SignedRequest<RegisterWorkerPayload>,
     ) -> Result<WorkerRegistration, PromiseServerError> {
+        self.register_worker_with_endpoint(req, None).await
+    }
+
+    /// Registers a signed worker with an optional server-push wakeup endpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when the RPC call fails.
+    pub async fn register_worker_with_endpoint(
+        &self,
+        req: SignedRequest<RegisterWorkerPayload>,
+        notify_endpoint: Option<String>,
+    ) -> Result<WorkerRegistration, PromiseServerError> {
         let client = self.client()?;
-        let wire_req = encode_register_worker_req(&req);
+        let wire_req = encode_register_worker_req_with_endpoint(&req, notify_endpoint);
         let resp = client
             .register_worker(RpcCtx::background(), Request::new(wire_req))
             .await
@@ -202,7 +216,7 @@ impl PromiseTransport for RemotePromiseTransport {
         &self,
         req: SignedRequest<CreatePromiseRequest>,
     ) -> PromiseFuture<'_, CreateOutcome> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let wire_req = encode_create_promise_req(&req).map_err(server_error_to_store)?;
             let resp = client
@@ -211,14 +225,14 @@ impl PromiseTransport for RemotePromiseTransport {
                 .map_err(map_rpc_store_err)?;
             decode_create_outcome(resp.msg.created, resp.msg.promise.into_option())
                 .map_err(server_error_to_store)
-        })
+        }))
     }
 
     fn create_task(
         &self,
         req: SignedRequest<CreateTaskRequest>,
     ) -> PromiseFuture<'_, CreateOutcome> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let wire_req = encode_create_task_req(&req).map_err(server_error_to_store)?;
             let resp = client
@@ -227,11 +241,11 @@ impl PromiseTransport for RemotePromiseTransport {
                 .map_err(map_rpc_store_err)?;
             decode_create_outcome(resp.msg.created, resp.msg.promise.into_option())
                 .map_err(server_error_to_store)
-        })
+        }))
     }
 
     fn get_by_name<'a>(&'a self, unique_name: &'a str) -> PromiseFuture<'a, Option<Promise>> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let resp = client
                 .get_by_name(
@@ -249,11 +263,11 @@ impl PromiseTransport for RemotePromiseTransport {
                 .map(decode_promise)
                 .transpose()
                 .map_err(server_error_to_store)
-        })
+        }))
     }
 
     fn get_by_id(&self, id: PromiseId) -> PromiseFuture<'_, Option<Promise>> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let resp = client
                 .get_by_id(
@@ -271,11 +285,11 @@ impl PromiseTransport for RemotePromiseTransport {
                 .map(decode_promise)
                 .transpose()
                 .map_err(server_error_to_store)
-        })
+        }))
     }
 
     fn lock_task(&self, req: SignedRequest<LockTaskRequest>) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let wire_req = encode_lock_task_req(&req);
             let resp = client
@@ -283,11 +297,11 @@ impl PromiseTransport for RemotePromiseTransport {
                 .await
                 .map_err(map_rpc_store_err)?;
             require_promise(resp.msg.promise.into_option(), "lock_task")
-        })
+        }))
     }
 
     fn renew_lease(&self, req: SignedRequest<RenewLeaseRequest>) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let wire_req = encode_heartbeat_task_req(&req);
             let resp = client
@@ -295,11 +309,11 @@ impl PromiseTransport for RemotePromiseTransport {
                 .await
                 .map_err(map_rpc_store_err)?;
             require_promise(resp.msg.promise.into_option(), "heartbeat_task")
-        })
+        }))
     }
 
     fn release_lock(&self, req: SignedRequest<ReleaseLockRequest>) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let wire_req = encode_unlock_task_req(&req);
             let resp = client
@@ -307,11 +321,11 @@ impl PromiseTransport for RemotePromiseTransport {
                 .await
                 .map_err(map_rpc_store_err)?;
             require_promise(resp.msg.promise.into_option(), "unlock_task")
-        })
+        }))
     }
 
     fn expire_lease(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let resp = client
                 .expire_lease(
@@ -324,14 +338,14 @@ impl PromiseTransport for RemotePromiseTransport {
                 .await
                 .map_err(map_rpc_store_err)?;
             require_promise(resp.msg.promise.into_option(), "expire_lease")
-        })
+        }))
     }
 
     fn settle_promise(
         &self,
         req: SignedRequest<SettlePromiseRequest>,
     ) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let wire_req = encode_settle_promise_req(&req).map_err(server_error_to_store)?;
             let resp = client
@@ -339,11 +353,11 @@ impl PromiseTransport for RemotePromiseTransport {
                 .await
                 .map_err(map_rpc_store_err)?;
             require_promise(resp.msg.promise.into_option(), "settle_promise")
-        })
+        }))
     }
 
     fn settle_task(&self, req: SignedRequest<SettleTaskRequest>) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let wire_req = encode_settle_task_req(&req).map_err(server_error_to_store)?;
             let resp = client
@@ -351,11 +365,11 @@ impl PromiseTransport for RemotePromiseTransport {
                 .await
                 .map_err(map_rpc_store_err)?;
             require_promise(resp.msg.promise.into_option(), "settle_task")
-        })
+        }))
     }
 
     fn cancel(&self, req: SignedRequest<CancelPromiseRequest>) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let wire_req = encode_cancel_promise_req(&req).map_err(server_error_to_store)?;
             let resp = client
@@ -363,11 +377,11 @@ impl PromiseTransport for RemotePromiseTransport {
                 .await
                 .map_err(map_rpc_store_err)?;
             require_promise(resp.msg.promise.into_option(), "cancel_promise")
-        })
+        }))
     }
 
     fn expire_deadline(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let resp = client
                 .expire_deadline(
@@ -380,14 +394,14 @@ impl PromiseTransport for RemotePromiseTransport {
                 .await
                 .map_err(map_rpc_store_err)?;
             require_promise(resp.msg.promise.into_option(), "expire_deadline")
-        })
+        }))
     }
 
     fn update_document(
         &self,
         req: SignedRequest<UpdateDocumentRequest>,
     ) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let wire_req = encode_update_document_req(&req);
             let resp = client
@@ -395,15 +409,17 @@ impl PromiseTransport for RemotePromiseTransport {
                 .await
                 .map_err(map_rpc_store_err)?;
             require_promise(resp.msg.promise.into_option(), "update_document")
-        })
+        }))
     }
 
     fn wait_settled(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move { self.watch_promise(id).await.map_err(server_error_to_store) })
+        Box::pin(SendWrapper::new(async move {
+            self.watch_promise(id).await.map_err(server_error_to_store)
+        }))
     }
 
     fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage> {
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let resp = client
                 .list_audit_events(
@@ -413,7 +429,7 @@ impl PromiseTransport for RemotePromiseTransport {
                 .await
                 .map_err(map_rpc_store_err)?;
             decode_audit_page(resp.msg).map_err(server_error_to_store)
-        })
+        }))
     }
 
     fn poll_pending_task(
@@ -428,7 +444,7 @@ impl PromiseTransport for RemotePromiseTransport {
                 ..Default::default()
             })
             .collect();
-        Box::pin(async move {
+        Box::pin(SendWrapper::new(async move {
             let client = self.client_for_store()?;
             let resp = client
                 .poll_pending_task(
@@ -446,6 +462,6 @@ impl PromiseTransport for RemotePromiseTransport {
                 .map(decode_promise)
                 .transpose()
                 .map_err(server_error_to_store)
-        })
+        }))
     }
 }

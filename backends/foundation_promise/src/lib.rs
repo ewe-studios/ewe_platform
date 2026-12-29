@@ -15,11 +15,17 @@ pub mod worker;
 pub use client::{RemotePromiseTransport, RemotePromiseTransportConfig};
 pub use core::{
     promise_router, PromiseRpcService, PromiseServer, PromiseServerConfig, PromiseServerError,
-    RegisterWorkerPayload, WorkerRegistration,
+    RegisterWorkerPayload, WorkerNotifier, WorkerRegistration,
 };
 pub use http::{HttpJsonResponse, PromiseJsonRouter};
 
 #[cfg(all(feature = "multi", not(target_family = "wasm")))]
 pub use native::{
     NativeProtocolMode, PromiseNativeServer, PromiseNativeServerConfig, PromiseNativeServerHandle,
+};
+
+#[cfg(all(feature = "worker", target_family = "wasm"))]
+pub use worker::{
+    PromiseEdgeRouter, PromiseServerDo, PromiseWorkerDo, PromiseWorkerHost, StubTransport,
+    StubWorkerNotifier, WorkerServeLimits, DEFAULT_RECOVERY_ALARM_INTERVAL_MS,
 };

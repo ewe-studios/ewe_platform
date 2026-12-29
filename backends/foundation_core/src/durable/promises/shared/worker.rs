@@ -932,6 +932,12 @@ impl ActionRegistry {
             version: version.to_owned(),
         }))
     }
+
+    /// Returns all registered `(action_name, version)` pairs in sorted order.
+    #[must_use]
+    pub fn capabilities(&self) -> Vec<(String, String)> {
+        self.actions.keys().cloned().collect()
+    }
 }
 
 /// Configuration for [`DurableWorker`].

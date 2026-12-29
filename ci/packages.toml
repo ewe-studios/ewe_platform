@@ -112,6 +112,7 @@ manifests = [
   "backends/foundation_auth/examples/cf-login-app/Cargo.toml",
   "backends/foundation_sandbox/examples/cf-sandbox-demo/Cargo.toml",
   "backends/foundation_core/examples/cf-valtron-counter/Cargo.toml",
+  "backends/foundation_promise/examples/cf-promise/Cargo.toml",
 ]
 recipe = "example-applications"
 build-members = ["answerme-agent"]

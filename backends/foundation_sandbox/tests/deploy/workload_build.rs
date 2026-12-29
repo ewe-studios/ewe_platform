@@ -315,3 +315,124 @@ fn real_project_snapshot_builds_both_worker_selectors() {
         }
     });
 }
+
+#[cfg(feature = "workload-client")]
+struct FakeWorkerBuild;
+
+#[cfg(feature = "workload-client")]
+impl CommandRunner for FakeWorkerBuild {
+    fn run(&self, spec: CommandSpec) -> DeployFuture<'_, Result<CommandOutput, DeployError>> {
+        assert_eq!(spec.program, "worker-build");
+        let cwd = spec.cwd.expect("worker-build cwd");
+        let out_dir = cwd.join("build").join("worker");
+        std::fs::create_dir_all(&out_dir).unwrap();
+        std::fs::write(out_dir.join("shim.mjs"), b"export default {};").unwrap();
+        std::fs::write(out_dir.join("index_bg.wasm"), b"\0asm\x01\0\0\0").unwrap();
+        Box::pin(std::future::ready(Ok(CommandOutput {
+            code: 0,
+            stdout: String::new(),
+            stderr: String::new(),
+        })))
+    }
+}
+
+#[test]
+#[cfg(feature = "workload-client")]
+fn project_snapshot_forwards_durable_object_bindings_and_migrations() {
+    use foundation_deployment_cloudflare::deploy::{validate, Binding, DoMigration};
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::sync::Arc;
+
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        let staging = root.path().join("staging");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(&staging).unwrap();
+
+        let version = FoundationCloudflareDeployer::VERSION;
+        std::fs::write(
+            project.join("Sandboxfile"),
+            format!("FROM ewe/Cloudflare:{version}\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            project.join("wrangler.toml"),
+            r#"name = "cf-promise"
+main = "build/worker/shim.mjs"
+compatibility_date = "2025-05-01"
+
+[[durable_objects.bindings]]
+name = "PROMISE_SERVER"
+class_name = "PromiseServerDo"
+
+[[durable_objects.bindings]]
+name = "PROMISE_WORKERS"
+class_name = "PromiseWorkerDo"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PromiseServerDo", "PromiseWorkerDo"]
+"#,
+        )
+        .unwrap();
+
+        let ctx = Ctx::host();
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+        let target = WorkerPublicationTarget {
+            project: "a".repeat(64).parse().unwrap(),
+            name: "cf-promise".parse().unwrap(),
+            tool: WorkerBase::Ewe(version.into()),
+        };
+
+        let prepared = build_project_worker(
+            &ctx,
+            Arc::new(FakeWorkerBuild),
+            &project,
+            &staging,
+            target,
+            SandboxLimits::default(),
+        )
+        .await
+        .expect("build_project_worker succeeds with DO bindings and migrations");
+
+        let expected_bindings = vec![
+            Binding::DurableObject {
+                name: "PROMISE_SERVER".into(),
+                class_name: "PromiseServerDo".into(),
+            },
+            Binding::DurableObject {
+                name: "PROMISE_WORKERS".into(),
+                class_name: "PromiseWorkerDo".into(),
+            },
+        ];
+        let expected_migrations = vec![DoMigration {
+            tag: "v1".into(),
+            new_sqlite_classes: vec!["PromiseServerDo".into(), "PromiseWorkerDo".into()],
+            renamed_classes: Vec::new(),
+        }];
+
+        assert_eq!(prepared.modules.bindings(), expected_bindings.as_slice());
+        assert_eq!(
+            prepared.modules.migrations(),
+            expected_migrations.as_slice()
+        );
+
+        let plan = DeploymentPlan {
+            worker: WorkerDeployment {
+                name: "cf-promise".into(),
+                main: prepared.manifest.main_module.clone().into(),
+                compatibility_date: "2025-05-01".into(),
+                cpu_ms: None,
+            },
+            bindings: prepared.modules.bindings().to_vec(),
+            migrations: prepared.modules.migrations().to_vec(),
+            containers: Vec::new(),
+            routes: Vec::new(),
+            secrets: Vec::new(),
+        };
+        validate(&plan).expect("forwarded DeploymentPlan passes Cloudflare validation");
+    });
+}

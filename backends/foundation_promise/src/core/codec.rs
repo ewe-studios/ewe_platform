@@ -677,6 +677,7 @@ pub fn encode_worker_registration(reg: &WorkerRegistration) -> v1::WorkerRegistr
             .collect(),
         registered_at_ms: reg.registered_at_ms,
         expires_at_ms: reg.expires_at_ms,
+        notify_endpoint: reg.notify_endpoint.clone(),
         ..Default::default()
     }
 }
@@ -694,6 +695,7 @@ pub fn decode_worker_registration(wire: v1::WorkerRegistration) -> WorkerRegistr
             .collect(),
         registered_at_ms: wire.registered_at_ms,
         expires_at_ms: wire.expires_at_ms,
+        notify_endpoint: wire.notify_endpoint,
     }
 }
 
@@ -1130,6 +1132,15 @@ pub fn decode_update_document_req(
 pub fn encode_register_worker_req(
     req: &SignedRequest<RegisterWorkerPayload>,
 ) -> v1::RegisterWorkerRequest {
+    encode_register_worker_req_with_endpoint(req, None)
+}
+
+/// Encodes a signed [`RegisterWorkerPayload`] with an optional server-push wakeup endpoint.
+#[must_use]
+pub fn encode_register_worker_req_with_endpoint(
+    req: &SignedRequest<RegisterWorkerPayload>,
+    notify_endpoint: Option<String>,
+) -> v1::RegisterWorkerRequest {
     v1::RegisterWorkerRequest {
         envelope: encode_envelope(req),
         worker_id: req.payload.worker_id.clone(),
@@ -1144,6 +1155,7 @@ pub fn encode_register_worker_req(
             })
             .collect(),
         ttl_ms: req.payload.ttl_ms,
+        notify_endpoint,
         ..Default::default()
     }
 }

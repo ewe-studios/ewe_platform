@@ -11,7 +11,7 @@ keywords = ["promises", "durable", "tasks", "connectrpc", "foundation"]
 
 [dependencies]
 foundation_core = { path = "../foundation_core", version = "0.0.28", default-features = false, features = ["std", "valtron"] }
-foundation_db = { workspace = true, default-features = false }
+foundation_db = { workspace = true, optional = true, default-features = false }
 foundation_connectrpc = { workspace = true, default-features = false, features = ["rpc"] }
 foundation_http = { path = "../foundation_http", version = "0.0.20", default-features = false }
 foundation_context = { workspace = true }
@@ -31,6 +31,7 @@ async-trait = { workspace = true }
 foundation_netio = { workspace = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
+foundation_netio = { workspace = true, optional = true }
 worker = { version = "0.8.3", optional = true, default-features = false }
 wasm-bindgen = { workspace = true, optional = true }
 wasm-bindgen-futures = { workspace = true, optional = true }
@@ -74,6 +75,8 @@ wasm-client = [
     "foundation_connectrpc/wasm-fetch",
 ]
 worker = [
+    "dep:foundation_db",
+    "dep:foundation_netio",
     "dep:worker",
     "dep:wasm-bindgen",
     "dep:wasm-bindgen-futures",

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
 use foundation_deployment_cloudflare::deploy::{
-    CommandRunner, DeployError, DeploymentPlan, WorkerDeployment,
+    Binding, CommandRunner, DeployError, DeploymentPlan, DoMigration, WorkerDeployment,
 };
 use foundation_nativeapis::native::vfs::NativeFs;
 use serde::Deserialize;
@@ -26,6 +26,98 @@ use super::{
 struct WorkerSettings {
     main: PathBuf,
     compatibility_date: String,
+    #[serde(default)]
+    durable_objects: Option<DurableObjectsSettings>,
+    #[serde(default)]
+    migrations: Vec<MigrationSettings>,
+}
+
+#[derive(Deserialize)]
+struct DurableObjectsSettings {
+    #[serde(default)]
+    bindings: Vec<DurableObjectBindingSettings>,
+}
+
+#[derive(Deserialize)]
+struct DurableObjectBindingSettings {
+    name: String,
+    class_name: String,
+    #[serde(default)]
+    script_name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct MigrationSettings {
+    tag: String,
+    #[serde(default)]
+    new_classes: Vec<String>,
+    #[serde(default)]
+    new_sqlite_classes: Vec<String>,
+    #[serde(default)]
+    deleted_classes: Vec<String>,
+    #[serde(default)]
+    renamed_classes: Vec<RenamedClassSettings>,
+}
+
+#[derive(Deserialize)]
+struct RenamedClassSettings {
+    from: String,
+    to: String,
+}
+
+fn parse_durable_object_bindings(
+    settings: Option<DurableObjectsSettings>,
+) -> Result<Vec<Binding>, DeployError> {
+    let Some(durable_objects) = settings else {
+        return Ok(Vec::new());
+    };
+    let mut bindings = Vec::with_capacity(durable_objects.bindings.len());
+    for entry in durable_objects.bindings {
+        if entry
+            .script_name
+            .as_deref()
+            .is_some_and(|name| !name.trim().is_empty())
+        {
+            return Err(DeployError::InvalidPlan {
+                field: "durable_objects.bindings.script_name".into(),
+                reason: "cross-script Durable Object bindings are not supported".into(),
+            });
+        }
+        bindings.push(Binding::DurableObject {
+            name: entry.name,
+            class_name: entry.class_name,
+        });
+    }
+    Ok(bindings)
+}
+
+fn parse_migrations(entries: Vec<MigrationSettings>) -> Result<Vec<DoMigration>, DeployError> {
+    let mut migrations = Vec::with_capacity(entries.len());
+    for entry in entries {
+        if !entry.new_classes.is_empty() {
+            return Err(DeployError::InvalidPlan {
+                field: "migrations.new_classes".into(),
+                reason: "use new_sqlite_classes for Durable Object migrations".into(),
+            });
+        }
+        if !entry.deleted_classes.is_empty() {
+            return Err(DeployError::InvalidPlan {
+                field: "migrations.deleted_classes".into(),
+                reason: "deleted_classes migrations are not supported".into(),
+            });
+        }
+        let renamed_classes = entry
+            .renamed_classes
+            .into_iter()
+            .map(|item| (item.from, item.to))
+            .collect();
+        migrations.push(DoMigration {
+            tag: entry.tag,
+            new_sqlite_classes: entry.new_sqlite_classes,
+            renamed_classes,
+        });
+    }
+    Ok(migrations)
 }
 
 /// Copy the authored project and build the exact selected Worker modules.
@@ -65,6 +157,8 @@ pub async fn build_project_worker(
             .map(PathBuf::from)
             .ok_or_else(invalid_configuration)?,
     };
+    let bindings = parse_durable_object_bindings(settings.durable_objects)?;
+    let migrations = parse_migrations(settings.migrations)?;
     let plan = DeploymentPlan {
         worker: WorkerDeployment {
             name: target.name.to_string(),
@@ -72,8 +166,8 @@ pub async fn build_project_worker(
             compatibility_date: settings.compatibility_date,
             cpu_ms: None,
         },
-        bindings: Vec::new(),
-        migrations: Vec::new(),
+        bindings,
+        migrations,
         containers: Vec::new(),
         routes: Vec::new(),
         secrets: Vec::new(),

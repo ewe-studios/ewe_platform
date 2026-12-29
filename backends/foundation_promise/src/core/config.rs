@@ -147,6 +147,9 @@ pub struct WorkerRegistration {
     pub registered_at_ms: u64,
     /// Expiration timestamp in Coordinated Universal Time (UTC) unix milliseconds.
     pub expires_at_ms: u64,
+    /// Optional server-push wakeup endpoint for this worker (for example `do://PROMISE_WORKERS/worker-1`).
+    #[serde(default)]
+    pub notify_endpoint: Option<String>,
 }
 
 /// Typed errors returned by [`crate::PromiseServer`] and remote helper methods.

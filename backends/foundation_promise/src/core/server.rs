@@ -11,10 +11,22 @@ use foundation_core::durable::promises::shared::{
     ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
     UpdateDocumentRequest,
 };
+use futures::future::BoxFuture;
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 type WorkerKey = (String, Vec<u8>);
+
+/// Asynchronous wakeup hook called when [`PromiseServer::create_task`] enqueues a new pending task.
+pub trait WorkerNotifier: Send + Sync + 'static {
+    /// Sends a best-effort wakeup notification to `notify_endpoint` for `promise_id`.
+    fn notify_task_ready<'a>(
+        &'a self,
+        notify_endpoint: &'a str,
+        promise_id: PromiseId,
+    ) -> BoxFuture<'a, ()>;
+}
 
 /// Authoritative, WebAssembly-safe durable promise server core.
 pub struct PromiseServer<S: PromiseStore> {
@@ -23,6 +35,8 @@ pub struct PromiseServer<S: PromiseStore> {
     verifier: Arc<dyn SignatureVerifier>,
     config: PromiseServerConfig,
     workers: Mutex<BTreeMap<WorkerKey, WorkerRegistration>>,
+    notifier: Option<Arc<dyn WorkerNotifier>>,
+    notify_cursor: AtomicUsize,
 }
 
 impl<S: PromiseStore> PromiseServer<S> {
@@ -40,7 +54,16 @@ impl<S: PromiseStore> PromiseServer<S> {
             verifier,
             config,
             workers: Mutex::new(BTreeMap::new()),
+            notifier: None,
+            notify_cursor: AtomicUsize::new(0),
         }
+    }
+
+    /// Attaches an optional [`WorkerNotifier`] for server-push task wakeup notifications.
+    #[must_use]
+    pub fn with_notifier(mut self, notifier: Arc<dyn WorkerNotifier>) -> Self {
+        self.notifier = Some(notifier);
+        self
     }
 
     /// Returns a shared reference to the underlying [`PromiseStore`].
@@ -114,10 +137,42 @@ impl<S: PromiseStore> PromiseServer<S> {
                 });
             }
         }
-        self.store
+        let action_name = req.payload.action_name.clone();
+        let version = req.payload.version.clone();
+        let outcome = self
+            .store
             .create_task(req)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from)?;
+        if outcome.is_created() {
+            if let Some(notifier) = &self.notifier {
+                let endpoint = self.pick_notify_endpoint(&action_name, &version);
+                if let Some(endpoint) = endpoint {
+                    notifier.notify_task_ready(&endpoint, outcome.id()).await;
+                }
+            }
+        }
+        Ok(outcome)
+    }
+
+    fn pick_notify_endpoint(&self, action_name: &str, version: &str) -> Option<String> {
+        let now_ms = self.now_ms().ok()?;
+        let mut workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
+        Self::prune_expired_locked(&mut workers, now_ms);
+        let endpoints: Vec<String> = workers
+            .values()
+            .filter(|reg| {
+                reg.capabilities
+                    .iter()
+                    .any(|(action, ver)| action == action_name && ver == version)
+            })
+            .filter_map(|reg| reg.notify_endpoint.clone())
+            .collect();
+        if endpoints.is_empty() {
+            return None;
+        }
+        let idx = self.notify_cursor.fetch_add(1, Ordering::Relaxed) % endpoints.len();
+        endpoints.into_iter().nth(idx)
     }
 
     /// Reads one promise by deterministic [`PromiseId`].
@@ -301,6 +356,20 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<RegisterWorkerPayload>,
     ) -> Result<WorkerRegistration, PromiseServerError> {
+        self.register_worker_with_endpoint(req, None).await
+    }
+
+    /// Registers a signed worker with an optional server-push wakeup endpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when verification or capacity checks fail.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    pub async fn register_worker_with_endpoint(
+        &self,
+        req: SignedRequest<RegisterWorkerPayload>,
+        notify_endpoint: Option<String>,
+    ) -> Result<WorkerRegistration, PromiseServerError> {
         req.verify(self.verifier.as_ref())?;
         if req.payload.worker_id.trim().is_empty() {
             return Err(PromiseServerError::InvalidRequest(String::from(
@@ -327,6 +396,7 @@ impl<S: PromiseStore> PromiseServer<S> {
             capabilities: req.payload.capabilities,
             registered_at_ms: now_ms,
             expires_at_ms: now_ms.saturating_add(effective_ttl),
+            notify_endpoint: notify_endpoint.filter(|ep| !ep.trim().is_empty()),
         };
         let key = (
             registration.worker_id.clone(),
