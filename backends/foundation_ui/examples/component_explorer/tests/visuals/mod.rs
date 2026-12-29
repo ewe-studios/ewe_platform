@@ -20,6 +20,7 @@ mod form;
 mod harness;
 mod input;
 mod menu;
+mod message;
 mod radio;
 mod select;
 mod sheet;

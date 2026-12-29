@@ -77,7 +77,12 @@ mod local_overlap;
 mod interrupt;
 
 #[cfg(feature = "server")]
+#[path = "controls/message/live.rs"]
 mod message;
+
+#[cfg(feature = "server")]
+#[path = "message.rs"]
+mod message_attachments;
 
 #[cfg(feature = "server")]
 mod visuals;
