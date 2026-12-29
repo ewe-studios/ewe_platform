@@ -17,6 +17,35 @@ Run all commands on your local workstation (macOS or Linux) unless a step names 
 ## Pathway A: Deploy with the Foundation Cloudflare Deployer
 
 This pathway uses `Sandboxfile` (`FROM ewe/Cloudflare:0.5.0`) and builds the Rust Worker locally with `worker-build`.
+The default `Sandboxfile` declares the Worker settings inline and does not require `wrangler.toml`:
+
+```dockerfile
+FROM ewe/Cloudflare:0.5.0
+COMPATIBILITY_DATE 2025-05-01
+MAIN build/worker/shim.mjs
+BIND DO PROMISE_SERVER PromiseServerDo
+BIND DO PROMISE_WORKERS PromiseWorkerDo
+MIGRATE v1 sqlite PromiseServerDo PromiseWorkerDo
+```
+
+Alternatively, replace the inline directives with `CONFIG cloudflare.toml` to load the same settings from a Tom's Obvious Minimal Language (TOML) file inside the project directory:
+
+```toml
+main = "build/worker/shim.mjs"
+compatibility_date = "2025-05-01"
+
+[[bindings]]
+durable_object = { name = "PROMISE_SERVER", class_name = "PromiseServerDo" }
+
+[[bindings]]
+durable_object = { name = "PROMISE_WORKERS", class_name = "PromiseWorkerDo" }
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PromiseServerDo", "PromiseWorkerDo"]
+```
+
+Do not combine `CONFIG` with inline directives (`COMPATIBILITY_DATE`, `MAIN`, `BIND`, `MIGRATE`) in one `Sandboxfile`.
 
 1. On your local workstation, enter the example directory and deploy:
 
@@ -29,7 +58,7 @@ ewe_sandbox deploy --host cf-promises --name cf-promise .
 
 ## Pathway B: Deploy with Wrangler
 
-This pathway uses `Sandboxfile.wrangler` (`FROM Cloudflare/wrangler:4.170.0`).
+This pathway uses `Sandboxfile.wrangler` (`FROM Cloudflare/wrangler:4.170.0`) together with `wrangler.toml`.
 
 1. On your local workstation, verify that the version in `Sandboxfile.wrangler` matches `wrangler --version`.
 2. Activate the Wrangler recipe and deploy:

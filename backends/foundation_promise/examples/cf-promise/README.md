@@ -21,7 +21,42 @@ The full sandbox operator guide lives at [Deploy durable promise workers on Clou
 
 ## Deploy with the Foundation Cloudflare Deployer (`ewe/Cloudflare:0.5.0`)
 
-`Sandboxfile` selects `FROM ewe/Cloudflare:0.5.0`.
+`Sandboxfile` selects `FROM ewe/Cloudflare:0.5.0` and declares its Worker configuration inline without `wrangler.toml`:
+
+```dockerfile
+FROM ewe/Cloudflare:0.5.0
+COMPATIBILITY_DATE 2025-05-01
+MAIN build/worker/shim.mjs
+BIND DO PROMISE_SERVER PromiseServerDo
+BIND DO PROMISE_WORKERS PromiseWorkerDo
+MIGRATE v1 sqlite PromiseServerDo PromiseWorkerDo
+```
+
+You can also store the same configuration in a separate Tom's Obvious Minimal Language (TOML) file inside the build context with `CONFIG`:
+
+```dockerfile
+FROM ewe/Cloudflare:0.5.0
+CONFIG cloudflare.toml
+```
+
+An equivalent `cloudflare.toml` defines `main`, `compatibility_date`, `bindings`, and `migrations`:
+
+```toml
+main = "build/worker/shim.mjs"
+compatibility_date = "2025-05-01"
+
+[[bindings]]
+durable_object = { name = "PROMISE_SERVER", class_name = "PromiseServerDo" }
+
+[[bindings]]
+durable_object = { name = "PROMISE_WORKERS", class_name = "PromiseWorkerDo" }
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PromiseServerDo", "PromiseWorkerDo"]
+```
+
+Do not mix `CONFIG` with inline directives (`COMPATIBILITY_DATE`, `MAIN`, `BIND`, `MIGRATE`) in the same `Sandboxfile`.
 
 ```sh
 cd backends/foundation_promise/examples/cf-promise
@@ -30,6 +65,7 @@ ewe_sandbox deploy --host cf-promises --name cf-promise .
 
 ## Deploy with Wrangler (`Cloudflare/wrangler`)
 
+`wrangler.toml` is used strictly by the Wrangler pathway (`Sandboxfile.wrangler`).
 Update `Sandboxfile.wrangler` to match your installed `wrangler --version` output, then deploy using that recipe.
 
 ```sh

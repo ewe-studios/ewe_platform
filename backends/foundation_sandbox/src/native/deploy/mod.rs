@@ -195,6 +195,29 @@ pub enum CloudflareDeploymentError {
     },
 }
 
+fn apply_control_plane_bindings(
+    plan: &mut DeploymentPlan,
+    identity: &PersonalHostKey,
+    worker: &str,
+    expected_url: &str,
+) {
+    let host_id = worker_host_identity(identity.account(), worker);
+    for (name, value) in [
+        ("SANDBOX_CONTROL_ONLY", "1".to_owned()),
+        (HOST_IDENTITY_BINDING, host_id.to_string()),
+        ("EWE_SANDBOX_ACCOUNT_ID", identity.account().to_owned()),
+        ("EWE_SANDBOX_OWNER_EMAIL", identity.owner().to_owned()),
+        ("EWE_SANDBOX_HOST_NAME", identity.name().to_owned()),
+        ("AGENT_RPC_LOCAL_PRINCIPAL", worker.to_owned()),
+        ("AGENT_RPC_PUBLIC_URL", expected_url.to_owned()),
+    ] {
+        plan.bindings.push(Binding::PlainText {
+            name: name.to_owned(),
+            value,
+        });
+    }
+}
+
 /// Deploy and check an authenticated sandbox control plane.
 ///
 /// The host supplies the Cloudflare API, image builder, and command runner.
@@ -223,30 +246,7 @@ pub async fn cloudflare(
     let mut plan = DeploymentPlan::sandbox_worker();
     plan.worker.name.clone_from(&worker);
     plan.worker.main = request.worker_main;
-    plan.bindings.push(Binding::PlainText {
-        name: "SANDBOX_CONTROL_ONLY".to_string(),
-        value: "1".to_string(),
-    });
-    let identity = worker_host_identity(request.identity.account(), &worker);
-    for (name, value) in [
-        (HOST_IDENTITY_BINDING, identity.to_string()),
-        (
-            "EWE_SANDBOX_ACCOUNT_ID",
-            request.identity.account().to_owned(),
-        ),
-        (
-            "EWE_SANDBOX_OWNER_EMAIL",
-            request.identity.owner().to_owned(),
-        ),
-        ("EWE_SANDBOX_HOST_NAME", request.identity.name().to_owned()),
-        ("AGENT_RPC_LOCAL_PRINCIPAL", worker.clone()),
-        ("AGENT_RPC_PUBLIC_URL", expected_url.to_owned()),
-    ] {
-        plan.bindings.push(Binding::PlainText {
-            name: name.to_owned(),
-            value,
-        });
-    }
+    apply_control_plane_bindings(&mut plan, &request.identity, &worker, expected_url);
     if let Some(runtime) = request.program_runtime {
         let value = serde_json::to_string(&runtime).map_err(|_| {
             CloudflareDeploymentError::Input("cannot encode the program runtime capability")
