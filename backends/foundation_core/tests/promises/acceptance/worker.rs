@@ -809,6 +809,7 @@ impl<'a> PromiseWorkerDsl<'a> {
             "process_order".to_owned(),
             "0.0.1".to_owned(),
             1,
+            self.env.fixture.now_ms() + 60_000,
             0,
             transport,
             signer,

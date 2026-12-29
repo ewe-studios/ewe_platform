@@ -181,6 +181,8 @@ pub struct Task {
     pub locked_by: Option<ActorPublicKey>,
     /// Lease expiration timestamp in Coordinated Universal Time (UTC) unix milliseconds.
     pub lock_expires_at: Option<u64>,
+    /// Verified public key of the actor that settled or cancelled this task, if any.
+    pub settled_by: Option<ActorPublicKey>,
 }
 
 /// Structured metadata describing a document attached to a [`Promise`].
@@ -925,6 +927,8 @@ pub struct Promise {
     pub metadata: BTreeMap<String, String>,
     /// Verified public key of the creator.
     pub requester_identity: ActorPublicKey,
+    /// Verified public key of the actor that settled or cancelled this promise, if any.
+    pub settled_by: Option<ActorPublicKey>,
     /// Nullable typed outcome payload for any terminal state.
     pub result: Option<PromisePayload>,
     /// Expiration timestamp in UTC unix milliseconds.
@@ -1086,6 +1090,10 @@ pub struct PromiseConfig {
     ///
     /// Defaults to 24 hours (`86_400` seconds), matching the Resonate TypeScript SDK.
     pub default_deadline: Duration,
+    /// Maximum deadline duration in milliseconds from creation time.
+    ///
+    /// Defaults to `86_400_000` milliseconds (24 hours).
+    pub max_deadline_duration_ms: u64,
     /// Default version for local taskless promises when omitted.
     ///
     /// Defaults to `"0.0.1"`.
@@ -1118,12 +1126,21 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `16_384` bytes (16 KiB).
     pub max_document_metadata_bytes: usize,
+    /// Records `Heartbeated` audit events on `renew_lease` when `true`.
+    ///
+    /// Defaults to `false` to avoid high-volume heartbeat noise in the audit log.
+    pub audit_heartbeats: bool,
+    /// Maximum number of audit events returned per `list_audit_events` page.
+    ///
+    /// Defaults to `100`, matching standard REST pagination bounds.
+    pub max_audit_page_size: usize,
 }
 
 impl Default for PromiseConfig {
     fn default() -> Self {
         Self {
             default_deadline: Duration::from_hours(24),
+            max_deadline_duration_ms: 86_400_000,
             default_taskless_version: String::from("0.0.1"),
             max_name_bytes: 1024,
             max_data_bytes: 1_048_576,
@@ -1132,6 +1149,8 @@ impl Default for PromiseConfig {
             max_lease_duration: Duration::from_hours(1),
             max_document_blob_bytes: 1_048_576,
             max_document_metadata_bytes: 16_384,
+            audit_heartbeats: false,
+            max_audit_page_size: 100,
         }
     }
 }
@@ -1141,6 +1160,13 @@ impl PromiseConfig {
     #[must_use]
     pub const fn with_default_deadline(mut self, duration: Duration) -> Self {
         self.default_deadline = duration;
+        self
+    }
+
+    /// Sets the maximum deadline duration in milliseconds.
+    #[must_use]
+    pub const fn with_max_deadline_duration_ms(mut self, ms: u64) -> Self {
+        self.max_deadline_duration_ms = ms;
         self
     }
 
@@ -1199,6 +1225,186 @@ impl PromiseConfig {
         self.max_document_metadata_bytes = bytes;
         self
     }
+
+    /// Enables or disables `Heartbeated` audit event recording on `renew_lease`.
+    #[must_use]
+    pub const fn with_audit_heartbeats(mut self, enabled: bool) -> Self {
+        self.audit_heartbeats = enabled;
+        self
+    }
+
+    /// Sets the maximum number of audit events returned per page.
+    #[must_use]
+    pub const fn with_max_audit_page_size(mut self, max_page_size: usize) -> Self {
+        self.max_audit_page_size = max_page_size;
+        self
+    }
+}
+
+/// Kind of real state transition recorded in the append-only promise audit log.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AuditEventType {
+    /// New promise or linked task was created.
+    Created,
+    /// Worker acquired an exclusive task lease.
+    Locked,
+    /// Owning worker renewed an active task lease while `audit_heartbeats` is `true`.
+    Heartbeated,
+    /// Owning worker released its active task lease voluntarily.
+    Unlocked,
+    /// Server clock expired an active task lease.
+    LeaseExpired,
+    /// Authorized actor updated or cleared the attached promise document.
+    DocumentUpdated,
+    /// Non-detached child creation expanded an ancestor promise deadline.
+    DeadlineExpanded,
+    /// Promise settled into `Resolved` or `RejectedFailed`.
+    Settled,
+    /// Promise transitioned to `RejectedCancelled`.
+    Cancelled,
+    /// Server clock expired a pending promise into `RejectedTimeout`.
+    Expired,
+}
+
+impl AuditEventType {
+    /// Returns the canonical lowercase snake-case string name for this event type.
+    #[must_use]
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Created => "created",
+            Self::Locked => "locked",
+            Self::Heartbeated => "heartbeated",
+            Self::Unlocked => "unlocked",
+            Self::LeaseExpired => "lease_expired",
+            Self::DocumentUpdated => "document_updated",
+            Self::DeadlineExpanded => "deadline_expanded",
+            Self::Settled => "settled",
+            Self::Cancelled => "cancelled",
+            Self::Expired => "expired",
+        }
+    }
+
+    /// Parses a canonical lowercase snake-case audit event type name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::Storage`] when `name` is not a recognized event type.
+    pub fn from_str_name(name: &str) -> Result<Self, PromiseStoreError> {
+        match name {
+            "created" => Ok(Self::Created),
+            "locked" => Ok(Self::Locked),
+            "heartbeated" => Ok(Self::Heartbeated),
+            "unlocked" => Ok(Self::Unlocked),
+            "lease_expired" => Ok(Self::LeaseExpired),
+            "document_updated" => Ok(Self::DocumentUpdated),
+            "deadline_expanded" => Ok(Self::DeadlineExpanded),
+            "settled" => Ok(Self::Settled),
+            "cancelled" => Ok(Self::Cancelled),
+            "expired" => Ok(Self::Expired),
+            other => Err(PromiseStoreError::Storage(format!(
+                "unknown audit event type: {other}"
+            ))),
+        }
+    }
+}
+
+/// Immutable append-only audit record for one real promise or task state transition.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PromiseAuditEvent {
+    /// Strictly increasing store-wide sequence number starting at `1`.
+    pub seq: u64,
+    /// Deterministic version eight universally unique identifier (`UUIDv8`) for this event.
+    pub event_id: UuidV8,
+    /// Identifier of the promise that transitioned.
+    pub promise_id: PromiseId,
+    /// Normalized lowercase root workflow scope.
+    pub root_scope: String,
+    /// Linked task identifier when the promise has a task.
+    pub task_id: Option<TaskId>,
+    /// Transition kind.
+    pub event_type: AuditEventType,
+    /// Verified actor public key, or `None` for system clock expiries.
+    pub actor_identity: Option<ActorPublicKey>,
+    /// Post-transition task fence token, or `None` for taskless promises.
+    pub fence: Option<u64>,
+    /// Prior status string, or `None` on `Created`.
+    pub from_status: Option<String>,
+    /// Resulting status string after the transition.
+    pub to_status: String,
+    /// Event timestamp in Coordinated Universal Time (UTC) unix milliseconds from the injected clock.
+    pub occurred_at: u64,
+    /// Structured JavaScript Object Notation (JSON) object carrying transition-specific details.
+    pub details: JsonValue,
+}
+
+impl PromiseAuditEvent {
+    /// Derives a deterministic version eight universally unique identifier (`UUIDv8`)
+    /// from `(promise_id, seq, event_type)` using BLAKE3 with no global randomness.
+    #[must_use]
+    pub fn derive_event_id(promise_id: PromiseId, seq: u64, event_type: AuditEventType) -> UuidV8 {
+        let mut seed = Vec::with_capacity(64);
+        push_str(&mut seed, "durable_promise_audit:v1");
+        seed.extend_from_slice(promise_id.as_uuid().as_uuid().as_bytes());
+        seed.extend_from_slice(&seq.to_be_bytes());
+        push_str(&mut seed, event_type.as_str());
+        UuidV8::from_blake3_seed(&seed)
+    }
+}
+
+/// Filter and cursor pagination parameters for `list_audit_events`.
+///
+/// Non-`None` filters combine with logical `AND`.
+/// [`AuditEventQuery::default`] scans all audit events in strict ascending `seq` order.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuditEventQuery {
+    /// Restricts results to events for one promise.
+    pub promise_id: Option<PromiseId>,
+    /// Restricts results to events matching this root scope (normalized to lowercase).
+    pub root_scope: Option<String>,
+    /// Returns only events with `seq > after_seq`.
+    pub after_seq: Option<u64>,
+    /// Maximum number of events to return, clamped by `PromiseConfig::max_audit_page_size`.
+    pub limit: Option<usize>,
+}
+
+impl AuditEventQuery {
+    /// Filters audit events to a single [`PromiseId`].
+    #[must_use]
+    pub const fn for_promise(mut self, promise_id: PromiseId) -> Self {
+        self.promise_id = Some(promise_id);
+        self
+    }
+
+    /// Filters audit events to a workflow root scope (matched case-insensitively).
+    #[must_use]
+    pub fn for_root_scope(mut self, root_scope: impl Into<String>) -> Self {
+        self.root_scope = Some(root_scope.into());
+        self
+    }
+
+    /// Sets the exclusive lower-bound sequence cursor (`seq > after_seq`).
+    #[must_use]
+    pub const fn after_seq(mut self, seq: u64) -> Self {
+        self.after_seq = Some(seq);
+        self
+    }
+
+    /// Sets the requested maximum number of events in this page.
+    #[must_use]
+    pub const fn with_limit(mut self, limit: usize) -> Self {
+        self.limit = Some(limit);
+        self
+    }
+}
+
+/// Page of ordered [`PromiseAuditEvent`] records returned by `list_audit_events`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuditEventPage {
+    /// Matching audit events in strict ascending `seq` order.
+    pub events: Vec<PromiseAuditEvent>,
+    /// Sequence cursor for the next page, or `None` when no further matching events exist.
+    pub next_after_seq: Option<u64>,
 }
 
 /// Deterministic canonical byte encoding for request signature generation and verification.

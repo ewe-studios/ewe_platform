@@ -4,6 +4,8 @@ pub(crate) mod valtron {
     pub use foundation_core::valtron::valtron_test as test;
 }
 
+pub mod audit;
+pub mod children;
 pub mod client;
 pub mod documents;
 pub mod lifecycle;

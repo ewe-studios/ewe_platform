@@ -150,6 +150,10 @@ required-features = ["valtron"]
 name = "valtron_traffic_light"
 required-features = ["valtron"]
 
+[[example]]
+name = "durable_promises_workflow"
+required-features = ["valtron"]
+
 [[test]]
 name = "promises"
 path = "tests/promises/main.rs"

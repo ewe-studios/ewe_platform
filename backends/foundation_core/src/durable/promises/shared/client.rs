@@ -9,10 +9,10 @@ use crate::durable::promises::shared::naming::{
 };
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument, PromiseHandle, PromiseId,
-    PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, TaskId, UpdateDocumentRequest,
+    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome,
+    CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument,
+    PromiseHandle, PromiseId, PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, UpdateDocumentRequest,
 };
 use crate::durable::promises::shared::worker::DurableTask;
 use core::future::Future;
@@ -119,6 +119,9 @@ pub trait PromiseTransport: Send + Sync {
 
     /// Waits until the promise identified by `id` reaches a terminal status.
     fn wait_settled(&self, id: PromiseId) -> PromiseFuture<'_, Promise>;
+
+    /// Lists append-only audit events matching `query` in strict ascending `seq` order.
+    fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage>;
 }
 
 /// Direct in-process [`PromiseTransport`] backed by an [`Arc`] of any [`PromiseStore`].
@@ -205,6 +208,10 @@ impl<S: PromiseStore> PromiseTransport for LocalStoreTransport<S> {
 
     fn wait_settled(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
         self.store.wait_settled(id)
+    }
+
+    fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage> {
+        self.store.list_audit_events(query)
     }
 }
 
@@ -547,6 +554,16 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
     /// Looks up a promise by its deterministic [`PromiseId`].
     pub fn get_by_id(&self, id: PromiseId) -> ClientFuture<'_, Option<Promise>> {
         Box::pin(async move { self.transport.get_by_id(id).await.map_err(map_store_err) })
+    }
+
+    /// Lists append-only audit events matching `query` in strict ascending `seq` order.
+    pub fn list_audit_events(&self, query: AuditEventQuery) -> ClientFuture<'_, AuditEventPage> {
+        Box::pin(async move {
+            self.transport
+                .list_audit_events(query)
+                .await
+                .map_err(map_store_err)
+        })
     }
 }
 

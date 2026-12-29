@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     data_hash          TEXT NOT NULL,
     metadata           JSONB NOT NULL,
     requester_identity TEXT NOT NULL,
+    settled_by         TEXT,
     result             JSONB,
     result_blob        BYTEA,
     deadline           BIGINT NOT NULL,
@@ -40,8 +41,30 @@ CREATE TABLE IF NOT EXISTS durable_tasks (
     fence           BIGINT NOT NULL DEFAULT 0,
     locked_by       TEXT,
     lock_expires_at BIGINT,
+    settled_by      TEXT,
     status          TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_durable_tasks_poll
     ON durable_tasks(status, action_name, version);
+
+CREATE TABLE IF NOT EXISTS durable_promise_audit_events (
+    seq            BIGINT PRIMARY KEY,
+    event_id       TEXT NOT NULL UNIQUE,
+    promise_id     TEXT NOT NULL REFERENCES durable_promises(id) ON DELETE RESTRICT,
+    root_scope     TEXT NOT NULL,
+    task_id        TEXT,
+    event_type     TEXT NOT NULL,
+    actor_identity TEXT,
+    fence          BIGINT,
+    from_status    TEXT,
+    to_status      TEXT NOT NULL,
+    occurred_at    BIGINT NOT NULL,
+    details        JSONB NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_promise_seq
+    ON durable_promise_audit_events(promise_id, seq);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_root_scope_seq
+    ON durable_promise_audit_events(root_scope, seq);
