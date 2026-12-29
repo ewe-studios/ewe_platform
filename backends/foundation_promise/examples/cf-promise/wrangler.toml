@@ -2,6 +2,9 @@ name = "cf-promise"
 main = "build/worker/shim.mjs"
 compatibility_date = "2025-05-01"
 
+[vars]
+PROMISE_WORKER_POOL_SIZE = "3"
+
 [[durable_objects.bindings]]
 name = "PROMISE_SERVER"
 class_name = "PromiseServerDo"

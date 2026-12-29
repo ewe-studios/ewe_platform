@@ -54,6 +54,7 @@ use futures::{stream, StreamExt};
 use js_sys::Uint8Array;
 use serde_json::json;
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use wasm_bindgen::{JsCast, JsError, JsValue};
 use wasm_bindgen_futures::{spawn_local, JsFuture};
@@ -1213,6 +1214,7 @@ pub struct PromiseEdgeRouter {
     server_binding: String,
     server_name: String,
     worker_binding: String,
+    workers: usize,
 }
 
 impl Default for PromiseEdgeRouter {
@@ -1230,6 +1232,7 @@ impl PromiseEdgeRouter {
             server_binding: String::from(DEFAULT_SERVER_BINDING),
             server_name: String::from(DEFAULT_SERVER_NAME),
             worker_binding: String::from(DEFAULT_WORKER_BINDING),
+            workers: 0,
         }
     }
 
@@ -1254,6 +1257,46 @@ impl PromiseEdgeRouter {
         self
     }
 
+    /// Sets the number of workers (`worker-1` through `worker-{count}`) to register once per isolate
+    /// on the first non-health, non-worker request.
+    #[must_use]
+    pub const fn with_workers(mut self, count: usize) -> Self {
+        self.workers = count;
+        self
+    }
+
+    /// Registers one worker Durable Object instance by `worker_id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`worker::Error`] if stub lookup, request dispatch, or registration fails.
+    pub async fn spawn_worker(&self, env: &worker::Env, worker_id: &str) -> worker::Result<()> {
+        let namespace = env.durable_object(&self.worker_binding)?;
+        let stub = namespace.id_from_name(worker_id)?.get_stub()?;
+        let req = worker::Request::new("http://worker/__worker/register", worker::Method::Post)?;
+        let resp = stub.fetch_with_request(req).await?;
+        let status = resp.status_code();
+        if !(200..300).contains(&status) {
+            return Err(worker::Error::RustError(format!(
+                "worker {worker_id} registration failed with status {status}"
+            )));
+        }
+        Ok(())
+    }
+
+    /// Registers `count` numbered worker Durable Object instances (`worker-1` through
+    /// `worker-{count}`).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`worker::Error`] if any worker registration fails.
+    pub async fn spawn_workers(&self, env: &worker::Env, count: usize) -> worker::Result<()> {
+        for i in 1..=count {
+            self.spawn_worker(env, &format!("worker-{i}")).await?;
+        }
+        Ok(())
+    }
+
     /// Routes one incoming Cloudflare Worker request to either [`PromiseServerDo`] or
     /// [`PromiseWorkerDo`].
     ///
@@ -1269,7 +1312,16 @@ impl PromiseEdgeRouter {
         env: &worker::Env,
         req: worker::Request,
     ) -> worker::Result<worker::Response> {
+        static WORKERS_SPAWNED: AtomicBool = AtomicBool::new(false);
         let path = req.path();
+        if self.workers > 0
+            && !WORKERS_SPAWNED.load(Ordering::Acquire)
+            && !path.starts_with("/workers/")
+            && !path.starts_with("/healthz")
+        {
+            self.spawn_workers(env, self.workers).await?;
+            WORKERS_SPAWNED.store(true, Ordering::Release);
+        }
         if path == "/healthz"
             || path.starts_with("/v1/")
             || path.starts_with("/ewe.promise.v1.PromiseService/")

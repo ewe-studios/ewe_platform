@@ -9,6 +9,8 @@ The full sandbox operator guide lives at [Deploy durable promise workers on Clou
 - `PromiseServerDo` delegates to `foundation_promise::PromiseServerDo` and stores promises, tasks, documents, and audit events in SQLite DO storage.
 - `PromiseWorkerDo` delegates to `foundation_promise::PromiseWorkerDo` and registers its `ActionRegistry` handlers (`process_order`, `validate_inventory`, and `charge_payment`) dynamically via `RegisterWorker`.
 - The Worker entry delegates to `foundation_promise::PromiseEdgeRouter`, which routes `/healthz`, `/v1/*`, and `/ewe.promise.v1.PromiseService/*` to `PromiseServerDo`, and routes `/workers/:worker_id/register`, `/workers/:worker_id/tick`, and `/workers/:worker_id/healthz` to `PromiseWorkerDo`.
+- `PromiseEdgeRouter::new().with_workers(3)` automatically registers `worker-1`, `worker-2`, and `worker-3` on the first request.
+- The `/workers/:worker_id/register` route remains available when you want to add extra workers dynamically.
 
 ## Prerequisites
 

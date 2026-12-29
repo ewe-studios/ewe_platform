@@ -1,36 +1,28 @@
 //! Thin Cloudflare Worker example for durable promises and tasks.
 //!
-//! This crate declares only the application's `#[valtron::durable_task]` handlers, registers them
+//! This crate declares the application `#[valtron::durable_task]` handlers, registers them
 //! in [`ActionRegistry`], and delegates Durable Object and edge routing logic to
-//! `foundation_promise::worker`.
+//! `foundation_promise`.
 
-use foundation_compact::crypto::{Ed25519ActorSigner, Ed25519SignatureVerifier};
+mod durable;
+
+pub use durable::{PromiseServerDo, PromiseWorkerDo};
+
 use foundation_core::durable::promises::shared::{
     ActionRegistry, DocumentMetadata, PromiseDocument, PromisePayload, TaskContext,
 };
 use foundation_core::valtron::{self, initialize_pool, PoolGuard};
-use foundation_promise::{
-    PromiseEdgeRouter, PromiseServerDo as GenericPromiseServerDo,
-    PromiseWorkerDo as GenericPromiseWorkerDo,
-};
+use foundation_promise::PromiseEdgeRouter;
 use serde_json::json;
 use std::collections::BTreeMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 use wasm_bindgen::prelude::*;
-use worker::{durable_object, DurableObject, Env, Request, Response, State};
-
-const DEFAULT_SIGNING_SECRET: &str = "cf-promise-example-secret-v1";
+use worker::{Env, Request};
 
 static POOL: OnceLock<PoolGuard> = OnceLock::new();
 
-fn ensure_pool() {
+pub(crate) fn ensure_pool() {
     POOL.get_or_init(|| initialize_pool(42, None));
-}
-
-fn signing_secret(env: &Env) -> String {
-    env.var("PROMISE_SIGNING_SECRET")
-        .map(|val| val.to_string())
-        .unwrap_or_else(|_| String::from(DEFAULT_SIGNING_SECRET))
 }
 
 fn payload_text(payload: &PromisePayload) -> &str {
@@ -128,7 +120,7 @@ async fn process_order(
     )))
 }
 
-fn action_registry() -> ActionRegistry {
+pub(crate) fn action_registry() -> ActionRegistry {
     let mut registry = ActionRegistry::new();
     let _ = registry.register::<process_order>();
     let _ = registry.register::<validate_inventory>();
@@ -136,67 +128,7 @@ fn action_registry() -> ActionRegistry {
     registry
 }
 
-/// Authoritative promise server Durable Object delegating to [`GenericPromiseServerDo`].
-#[durable_object]
-pub struct PromiseServerDo {
-    inner: GenericPromiseServerDo,
-}
-
-impl DurableObject for PromiseServerDo {
-    fn new(state: State, env: Env) -> Self {
-        ensure_pool();
-        let verifier = Arc::new(Ed25519SignatureVerifier::new());
-        let ctx = foundation_core::env::host();
-        Self {
-            inner: GenericPromiseServerDo::new(state, env, ctx, verifier),
-        }
-    }
-
-    async fn fetch(&self, req: Request) -> worker::Result<Response> {
-        self.inner.fetch(req).await
-    }
-}
-
-/// Worker pool Durable Object delegating to [`GenericPromiseWorkerDo`].
-#[durable_object]
-pub struct PromiseWorkerDo {
-    inner: GenericPromiseWorkerDo,
-}
-
-impl DurableObject for PromiseWorkerDo {
-    fn new(state: State, env: Env) -> Self {
-        ensure_pool();
-        let worker_id = state
-            .id()
-            .name()
-            .unwrap_or_else(|| String::from("worker-default"));
-        let signer = Arc::new(Ed25519ActorSigner::from_name_with_secret(
-            &worker_id,
-            signing_secret(&env).as_bytes(),
-        ));
-        let ctx = foundation_core::env::host();
-        Self {
-            inner: GenericPromiseWorkerDo::new(
-                state,
-                env,
-                ctx,
-                worker_id,
-                signer,
-                action_registry(),
-            ),
-        }
-    }
-
-    async fn fetch(&self, req: Request) -> worker::Result<Response> {
-        self.inner.fetch(req).await
-    }
-
-    async fn alarm(&self) -> worker::Result<Response> {
-        self.inner.alarm().await
-    }
-}
-
-/// Public Cloudflare Worker entry point delegating to [`PromiseEdgeRouter`].
+/// Public Cloudflare Worker entry point that delegates to [`PromiseEdgeRouter`].
 ///
 /// # Errors
 ///
@@ -207,6 +139,7 @@ pub async fn fetch(req: web_sys::Request, env: JsValue) -> Result<web_sys::Respo
     ensure_pool();
     let env = env.unchecked_ref::<Env>().clone();
     let response = PromiseEdgeRouter::new()
+        .with_workers(3)
         .fetch(&env, Request::from(req))
         .await
         .map_err(|err| JsValue::from_str(&format!("{err:?}")))?;
