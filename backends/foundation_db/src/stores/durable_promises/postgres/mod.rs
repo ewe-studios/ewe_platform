@@ -1,6 +1,9 @@
-//! PostgreSQL migrations and store binding for durable promises and tasks.
+//! PostgreSQL migrations, store implementation, and engine binding for durable promises.
 
 pub mod migrations;
+pub mod store;
+
+pub use store::PostgresPromiseStore;
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
 mod binding {
@@ -13,10 +16,7 @@ mod binding {
     };
 
     use crate::native::PostgresStore;
-    use crate::stores::durable_promises::shared::SqlPromiseStore;
-
-    /// Durable promise store backed by [`PostgresStore`].
-    pub type PostgresPromiseStore = SqlPromiseStore<PostgresStore>;
+    use crate::stores::durable_promises::postgres::PostgresPromiseStore;
 
     /// Returns the default [`NameLimits`] for PostgreSQL storage.
     #[must_use]
@@ -28,7 +28,7 @@ mod binding {
         }
     }
 
-    /// Builds a [`PostgresPromiseStore`] with the default PostgreSQL [`NameLimits`].
+    /// Builds a [`PostgresPromiseStore`] backed by [`PostgresStore`] with default PostgreSQL [`NameLimits`].
     ///
     /// # Errors
     ///
@@ -38,10 +38,16 @@ mod binding {
         ctx: Ctx,
         verifier: Arc<dyn SignatureVerifier>,
         config: PromiseConfig,
-    ) -> Result<PostgresPromiseStore, PromiseStoreError> {
-        SqlPromiseStore::with_name_limits(query_store, ctx, verifier, config, default_name_limits())
+    ) -> Result<PostgresPromiseStore<PostgresStore>, PromiseStoreError> {
+        PostgresPromiseStore::with_name_limits(
+            query_store,
+            ctx,
+            verifier,
+            config,
+            default_name_limits(),
+        )
     }
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
-pub use binding::{default_name_limits, new_postgres_promise_store, PostgresPromiseStore};
+pub use binding::{default_name_limits, new_postgres_promise_store};

@@ -1,4 +1,5 @@
-//! Shared driver-based integration specification for [`SqlPromiseStore`].
+//! Shared driver-based integration specification for [`SqlitePromiseStore`]
+//! and [`PostgresPromiseStore`].
 //!
 //! One specification runs against real Turso, Rusqlite, Libsql, and PostgreSQL
 //! engines through the [`PromiseStoreDriver`] trait.
@@ -35,7 +36,7 @@ use foundation_core::durable::promises::shared::{
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
-use foundation_db::{QueryStore, SqlPromiseStore};
+use foundation_db::{QueryStore, RunSummary, StorageResult};
 
 /// Initial simulated wall-clock time (2026-01-01T00:00:00Z in seconds).
 const INITIAL_WALL_SECS: u64 = 1_767_225_600;
@@ -205,11 +206,11 @@ impl IntentKey for SampleIntent {
 // =========================================================================
 
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
-type OpenFuture<Q, G> = BoxFuture<'static, Option<(SqlPromiseStore<Q>, G)>>;
+type OpenFuture<S, G> = BoxFuture<'static, Option<(S, G)>>;
 
 /// Holds one live engine instance and its test actors and clock.
 struct DriverContext<D: PromiseStoreDriver> {
-    store: Arc<SqlPromiseStore<D::Query>>,
+    store: Arc<D::Store>,
     ctx: Ctx,
     clock: Arc<SimulatedClock>,
     requester: TestActorSigner,
@@ -228,14 +229,30 @@ impl<D: PromiseStoreDriver> DriverContext<D> {
         self.clock.advance_wall(Duration::from_millis(delta_ms));
     }
 
+    async fn migrate(&self) -> StorageResult<RunSummary> {
+        D::migrate(self.store.as_ref()).await
+    }
+
+    fn query_store(&self) -> &Arc<D::Query> {
+        D::query_store(self.store.as_ref())
+    }
+
+    fn clone_with_name_limits(
+        &self,
+        name_limits: NameLimits,
+    ) -> Result<D::Store, PromiseStoreError> {
+        D::clone_with_name_limits(self.store.as_ref(), name_limits)
+    }
+
     async fn cleanup(self) {
-        D::cleanup(self.store.query_store(), self.guard).await;
+        D::cleanup(D::query_store(self.store.as_ref()), self.guard).await;
     }
 }
 
 /// Real database driver that runs the shared promise store specification.
 trait PromiseStoreDriver: Sized + Send + Sync + 'static {
     type Query: QueryStore + 'static;
+    type Store: PromiseStore + Send + Sync + 'static;
     type Guard: Send + 'static;
 
     /// Returns a short display name for this database engine.
@@ -248,7 +265,19 @@ trait PromiseStoreDriver: Sized + Send + Sync + 'static {
         ctx: Ctx,
         verifier: Arc<dyn SignatureVerifier>,
         config: PromiseConfig,
-    ) -> OpenFuture<Self::Query, Self::Guard>;
+    ) -> OpenFuture<Self::Store, Self::Guard>;
+
+    /// Applies durable promise schema migrations on `store`.
+    fn migrate(store: &Self::Store) -> BoxFuture<'_, StorageResult<RunSummary>>;
+
+    /// Returns the underlying [`QueryStore`] for schema-level assertions.
+    fn query_store(store: &Self::Store) -> &Arc<Self::Query>;
+
+    /// Clones `store` with custom [`NameLimits`] over the same database.
+    fn clone_with_name_limits(
+        store: &Self::Store,
+        name_limits: NameLimits,
+    ) -> Result<Self::Store, PromiseStoreError>;
 
     /// Releases any external resources such as a temporary PostgreSQL schema.
     fn cleanup(_query_store: &Arc<Self::Query>, _guard: Self::Guard) -> BoxFuture<'static, ()> {
@@ -282,8 +311,7 @@ async fn setup_driver_with_config<D: PromiseStoreDriver>(
     let (store, guard) = D::open_unmigrated(ctx.fork(), verifier, config).await?;
 
     if migrate {
-        store
-            .migrate()
+        D::migrate(&store)
             .await
             .unwrap_or_else(|err| panic!("{} initial migrate failed: {err}", D::name()));
     }
@@ -733,14 +761,14 @@ async fn spec_migrations_idempotency<D: PromiseStoreDriver>() {
         return;
     };
 
-    let first = fx.store.migrate().await.expect("first migrate");
+    let first = fx.migrate().await.expect("first migrate");
     assert_eq!(first.applied.len(), 1, "first run must apply 1 migration");
     assert!(
         first.unknown_groups.is_empty(),
         "first run must report 0 unknown groups"
     );
 
-    let second = fx.store.migrate().await.expect("second migrate");
+    let second = fx.migrate().await.expect("second migrate");
     assert!(
         second.applied.is_empty(),
         "second run must apply 0 new migrations"
@@ -1311,7 +1339,6 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
         .into_promise();
 
     let tightened = fx
-        .store
         .clone_with_name_limits(NameLimits::new(16, 8, 2).expect("tight"))
         .expect("clone_with_name_limits");
     assert_eq!(tightened.name_limits().max_name_bytes, 16);
@@ -2233,7 +2260,6 @@ async fn spec_edge_case_7_unicode_and_naming_boundaries<D: PromiseStoreDriver>()
 
     // U+0130 expands from 2 bytes uppercase to 3 bytes lowercase.
     let two_byte_store = fx
-        .store
         .clone_with_name_limits(NameLimits::new(2, 2, 1).expect("2-byte limits"))
         .expect("clone_with_name_limits");
     assert_eq!(
@@ -2789,11 +2815,10 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
     );
 
     // 6. SQL CHECK (document_blob IS NULL OR document_metadata IS NOT NULL) rejects orphan blob.
-    let bad_sql = fx.store.query_store().dialect().rewrite_placeholders(
+    let bad_sql = fx.query_store().dialect().rewrite_placeholders(
         "UPDATE durable_promises SET document_blob = ?, document_metadata = NULL WHERE id = ?",
     );
     let check_res = fx
-        .store
         .query_store()
         .execute(
             &bad_sql,
@@ -2892,7 +2917,7 @@ async fn spec_payload_variants_round_trip<D: PromiseStoreDriver>() {
         ),
     ];
 
-    let query_store = fx.store.query_store();
+    let query_store = fx.query_store();
     let sql = query_store.dialect().rewrite_placeholders(
         "SELECT data, data_blob, result, result_blob FROM durable_promises WHERE id = ?",
     );
@@ -4490,6 +4515,7 @@ struct TursoPromiseDriver;
 #[cfg(all(not(target_arch = "wasm32"), feature = "turso"))]
 impl PromiseStoreDriver for TursoPromiseDriver {
     type Query = foundation_db::TursoStorage;
+    type Store = foundation_db::SqlitePromiseStore<foundation_db::TursoStorage>;
     type Guard = ();
 
     fn name() -> &'static str {
@@ -4500,7 +4526,7 @@ impl PromiseStoreDriver for TursoPromiseDriver {
         ctx: Ctx,
         verifier: Arc<dyn SignatureVerifier>,
         config: PromiseConfig,
-    ) -> OpenFuture<Self::Query, Self::Guard> {
+    ) -> OpenFuture<Self::Store, Self::Guard> {
         Box::pin(async move {
             let query_store = Arc::new(
                 foundation_db::TursoStorage::new(":memory:", ctx.fork())
@@ -4517,6 +4543,21 @@ impl PromiseStoreDriver for TursoPromiseDriver {
             Some((store, ()))
         })
     }
+
+    fn migrate(store: &Self::Store) -> BoxFuture<'_, StorageResult<RunSummary>> {
+        Box::pin(store.migrate())
+    }
+
+    fn query_store(store: &Self::Store) -> &Arc<Self::Query> {
+        store.query_store()
+    }
+
+    fn clone_with_name_limits(
+        store: &Self::Store,
+        name_limits: NameLimits,
+    ) -> Result<Self::Store, PromiseStoreError> {
+        store.clone_with_name_limits(name_limits)
+    }
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "turso"))]
@@ -4532,6 +4573,7 @@ struct RusqlitePromiseDriver;
 #[cfg(all(not(target_arch = "wasm32"), feature = "rusqlite"))]
 impl PromiseStoreDriver for RusqlitePromiseDriver {
     type Query = foundation_db::RusqliteStore;
+    type Store = foundation_db::SqlitePromiseStore<foundation_db::RusqliteStore>;
     type Guard = ();
 
     fn name() -> &'static str {
@@ -4542,7 +4584,7 @@ impl PromiseStoreDriver for RusqlitePromiseDriver {
         ctx: Ctx,
         verifier: Arc<dyn SignatureVerifier>,
         config: PromiseConfig,
-    ) -> OpenFuture<Self::Query, Self::Guard> {
+    ) -> OpenFuture<Self::Store, Self::Guard> {
         Box::pin(async move {
             let query_store = Arc::new(
                 foundation_db::RusqliteStore::open(
@@ -4562,6 +4604,21 @@ impl PromiseStoreDriver for RusqlitePromiseDriver {
             Some((store, ()))
         })
     }
+
+    fn migrate(store: &Self::Store) -> BoxFuture<'_, StorageResult<RunSummary>> {
+        Box::pin(store.migrate())
+    }
+
+    fn query_store(store: &Self::Store) -> &Arc<Self::Query> {
+        store.query_store()
+    }
+
+    fn clone_with_name_limits(
+        store: &Self::Store,
+        name_limits: NameLimits,
+    ) -> Result<Self::Store, PromiseStoreError> {
+        store.clone_with_name_limits(name_limits)
+    }
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "rusqlite"))]
@@ -4577,6 +4634,7 @@ struct LibsqlPromiseDriver;
 #[cfg(all(not(target_arch = "wasm32"), feature = "libsql-local"))]
 impl PromiseStoreDriver for LibsqlPromiseDriver {
     type Query = foundation_db::LibsqlStore;
+    type Store = foundation_db::SqlitePromiseStore<foundation_db::LibsqlStore>;
     type Guard = tempfile::TempDir;
 
     fn name() -> &'static str {
@@ -4587,7 +4645,7 @@ impl PromiseStoreDriver for LibsqlPromiseDriver {
         ctx: Ctx,
         verifier: Arc<dyn SignatureVerifier>,
         config: PromiseConfig,
-    ) -> OpenFuture<Self::Query, Self::Guard> {
+    ) -> OpenFuture<Self::Store, Self::Guard> {
         Box::pin(async move {
             let temp_dir = tempfile::TempDir::new().expect("create temp dir for LibsqlStore");
             let db_path = temp_dir.path().join("promises.db");
@@ -4607,6 +4665,21 @@ impl PromiseStoreDriver for LibsqlPromiseDriver {
             Some((store, temp_dir))
         })
     }
+
+    fn migrate(store: &Self::Store) -> BoxFuture<'_, StorageResult<RunSummary>> {
+        Box::pin(store.migrate())
+    }
+
+    fn query_store(store: &Self::Store) -> &Arc<Self::Query> {
+        store.query_store()
+    }
+
+    fn clone_with_name_limits(
+        store: &Self::Store,
+        name_limits: NameLimits,
+    ) -> Result<Self::Store, PromiseStoreError> {
+        store.clone_with_name_limits(name_limits)
+    }
 }
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "libsql-local"))]
@@ -4625,6 +4698,7 @@ struct PostgresPromiseDriver;
 #[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
 impl PromiseStoreDriver for PostgresPromiseDriver {
     type Query = foundation_db::PostgresStore;
+    type Store = foundation_db::PostgresPromiseStore<foundation_db::PostgresStore>;
     type Guard = String;
 
     fn name() -> &'static str {
@@ -4635,7 +4709,7 @@ impl PromiseStoreDriver for PostgresPromiseDriver {
         ctx: Ctx,
         verifier: Arc<dyn SignatureVerifier>,
         config: PromiseConfig,
-    ) -> OpenFuture<Self::Query, Self::Guard> {
+    ) -> OpenFuture<Self::Store, Self::Guard> {
         Box::pin(async move {
             let Ok(url) = std::env::var("POSTGRES_TEST_URL") else {
                 return None;
@@ -4661,6 +4735,21 @@ impl PromiseStoreDriver for PostgresPromiseDriver {
             .expect("build PostgresPromiseStore");
             Some((store, schema))
         })
+    }
+
+    fn migrate(store: &Self::Store) -> BoxFuture<'_, StorageResult<RunSummary>> {
+        Box::pin(store.migrate())
+    }
+
+    fn query_store(store: &Self::Store) -> &Arc<Self::Query> {
+        store.query_store()
+    }
+
+    fn clone_with_name_limits(
+        store: &Self::Store,
+        name_limits: NameLimits,
+    ) -> Result<Self::Store, PromiseStoreError> {
+        store.clone_with_name_limits(name_limits)
     }
 
     fn cleanup(query_store: &Arc<Self::Query>, schema: Self::Guard) -> BoxFuture<'static, ()> {

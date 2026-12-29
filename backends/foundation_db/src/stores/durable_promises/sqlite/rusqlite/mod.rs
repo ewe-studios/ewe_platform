@@ -7,10 +7,10 @@ use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{NameLimits, PromiseConfig, PromiseStoreError};
 
 use crate::native::RusqliteStore;
-use crate::stores::durable_promises::shared::SqlPromiseStore;
+use crate::stores::durable_promises::sqlite::SqlitePromiseStore;
 
 /// Durable promise store backed by [`RusqliteStore`].
-pub type RusqlitePromiseStore = SqlPromiseStore<RusqliteStore>;
+pub type RusqlitePromiseStore = SqlitePromiseStore<RusqliteStore>;
 
 /// Returns the default [`NameLimits`] for Rusqlite SQLite storage.
 #[must_use]
@@ -33,5 +33,5 @@ pub fn new_rusqlite_promise_store(
     verifier: Arc<dyn SignatureVerifier>,
     config: PromiseConfig,
 ) -> Result<RusqlitePromiseStore, PromiseStoreError> {
-    SqlPromiseStore::with_name_limits(query_store, ctx, verifier, config, default_name_limits())
+    SqlitePromiseStore::with_name_limits(query_store, ctx, verifier, config, default_name_limits())
 }

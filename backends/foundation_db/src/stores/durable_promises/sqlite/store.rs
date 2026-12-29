@@ -1,26 +1,20 @@
-//! Shared Structured Query Language (SQL) implementation of [`PromiseStore`].
+//! SQLite implementation of [`PromiseStore`].
 //!
-//! Uses a dialect-aware [`QueryStore`] so SQLite-family engines and PostgreSQL
-//! share the same lifecycle, fencing, lineage, and cancellation rules.
+//! Uses native SQLite `?` placeholders, `TEXT` JSON columns, and `BLOB` binary columns
+//! across Turso, Rusqlite, Libsql, Cloudflare D1, and Cloudflare Durable Objects.
 
-use core::future::Future;
-use core::pin::Pin;
-use core::sync::atomic::{AtomicU64, Ordering};
-use core::task::{Context, Poll, Waker};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
-use foundation_compact::time::unix_millis;
-use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    decode_stored_document, validate_and_normalize_document, AuditEventPage, AuditEventQuery,
-    AuditEventType, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
-    LockTaskRequest, NameLimits, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument,
-    PromiseFuture, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
-    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
+    validate_and_normalize_document, AuditEventPage, AuditEventQuery, AuditEventType,
+    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
+    NameLimits, Promise, PromiseAuditEvent, PromiseConfig, PromiseFuture, PromiseId, PromiseName,
+    PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
+    UpdateDocumentRequest,
 };
 use foundation_vfs::EmptyFs;
 use serde_json::json;
@@ -28,7 +22,18 @@ use tracing::{debug, info, warn};
 
 use crate::core::errors::{StorageError, StorageResult};
 use crate::core::schema::{MigrationConfig, MigrationRunner, RunSummary};
-use crate::core::storage_provider::{DataValue, QueryStore, SqlDialect, SqlRow};
+use crate::core::storage_provider::{DataValue, QueryStore};
+use crate::stores::durable_promises::shared::{
+    actor_param, authorize_document_update, build_initial_state, compute_lock_expiry,
+    decode_ancestor_deadline_row, decode_audit_event_row, decode_promise_id, decode_promise_row,
+    default_deadline_ms, document_content_hash_hex, encode_opt_payload_params, i64_to_u64,
+    map_storage_err, matches_idempotent_spec, now_ms, opt_actor_param, opt_blob_param,
+    opt_promise_id_param, opt_task_id_param, opt_text_param, opt_u64_param, promise_id_param,
+    promise_status_to_str, serialize_audit_details, serialize_metadata, task_id_param,
+    task_status_to_str, u64_to_i64, validate_create_limits, validate_result_limit,
+    AncestorDeadlineRow, CreateSpec, ExpandedAncestor, WaiterRegistry,
+};
+use crate::stores::durable_promises::sqlite::migrations::sqlite_promise_migrations;
 
 const SELECT_PROMISE_COLUMNS: &str = "\
 SELECT \
@@ -63,84 +68,20 @@ SELECT \
 FROM durable_promises p \
 LEFT JOIN durable_tasks t ON t.promise_id = p.id";
 
-struct ExpandedAncestor {
-    id: PromiseId,
-    root_scope: String,
-    status: PromiseStatus,
-    task_id: Option<TaskId>,
-    fence: Option<u64>,
-    old_deadline: u64,
-}
-
-struct AncestorDeadlineRow {
-    parent: Option<PromiseId>,
-    detached: bool,
-    deadline: u64,
-    created_at: u64,
-    root_scope: String,
-    status: PromiseStatus,
-    task_id: Option<TaskId>,
-    fence: Option<u64>,
-}
-
-struct CreateSpec {
-    actor: ActorPublicKey,
-    unique_name: String,
-    root_scope: String,
-    parent: Option<PromiseId>,
-    parent_fence: Option<u64>,
-    detached: bool,
-    action_name: String,
-    version: String,
-    data: PromisePayload,
-    metadata: BTreeMap<String, String>,
-    deadline: Option<u64>,
-    document: PromiseDocument,
-    is_task: bool,
-}
-
-struct WaitForSeq {
-    waiters: Arc<std::sync::Mutex<HashMap<PromiseId, Vec<Waker>>>>,
-    notify_seq: Arc<AtomicU64>,
-    id: PromiseId,
-    seen_seq: u64,
-}
-
-impl Future for WaitForSeq {
-    type Output = Result<(), PromiseStoreError>;
-
-    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
-        let Ok(mut guard) = self.waiters.lock() else {
-            return Poll::Ready(Err(PromiseStoreError::Storage(String::from(
-                "promise waiter mutex poisoned",
-            ))));
-        };
-        if self.notify_seq.load(Ordering::SeqCst) != self.seen_seq {
-            return Poll::Ready(Ok(()));
-        }
-        let entry = guard.entry(self.id).or_default();
-        if !entry.iter().any(|existing| existing.will_wake(cx.waker())) {
-            entry.push(cx.waker().clone());
-        }
-        Poll::Pending
-    }
-}
-
-/// Durable promise and task store backed by any [`QueryStore`].
+/// Durable promise and task store backed by a SQLite-compatible [`QueryStore`].
 ///
 /// Uses the clock from [`Ctx`] for all deadline and lease checks.
-pub struct SqlPromiseStore<Q: QueryStore> {
+pub struct SqlitePromiseStore<Q: QueryStore> {
     query_store: Arc<Q>,
     ctx: Ctx,
     verifier: Arc<dyn SignatureVerifier>,
     config: PromiseConfig,
     name_limits: NameLimits,
     write_lock: Arc<async_lock::Mutex<()>>,
-    waiters: Arc<std::sync::Mutex<HashMap<PromiseId, Vec<Waker>>>>,
-    notify_seq: Arc<AtomicU64>,
+    waiters: WaiterRegistry,
 }
 
-impl<Q: QueryStore> Clone for SqlPromiseStore<Q> {
+impl<Q: QueryStore> Clone for SqlitePromiseStore<Q> {
     fn clone(&self) -> Self {
         Self {
             query_store: Arc::clone(&self.query_store),
@@ -149,14 +90,13 @@ impl<Q: QueryStore> Clone for SqlPromiseStore<Q> {
             config: self.config.clone(),
             name_limits: self.name_limits,
             write_lock: Arc::clone(&self.write_lock),
-            waiters: Arc::clone(&self.waiters),
-            notify_seq: Arc::clone(&self.notify_seq),
+            waiters: self.waiters.clone(),
         }
     }
 }
 
-impl<Q: QueryStore> SqlPromiseStore<Q> {
-    /// Builds a new [`SqlPromiseStore`] with default [`NameLimits`].
+impl<Q: QueryStore> SqlitePromiseStore<Q> {
+    /// Builds a new [`SqlitePromiseStore`] with default [`NameLimits`].
     #[must_use]
     pub fn new(
         query_store: Arc<Q>,
@@ -171,12 +111,11 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             config,
             name_limits: NameLimits::default(),
             write_lock: Arc::new(async_lock::Mutex::new(())),
-            waiters: Arc::new(std::sync::Mutex::new(HashMap::new())),
-            notify_seq: Arc::new(AtomicU64::new(0)),
+            waiters: WaiterRegistry::new(),
         }
     }
 
-    /// Builds a new [`SqlPromiseStore`] with custom [`NameLimits`].
+    /// Builds a new [`SqlitePromiseStore`] with custom [`NameLimits`].
     ///
     /// # Errors
     ///
@@ -196,8 +135,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             config,
             name_limits,
             write_lock: Arc::new(async_lock::Mutex::new(())),
-            waiters: Arc::new(std::sync::Mutex::new(HashMap::new())),
-            notify_seq: Arc::new(AtomicU64::new(0)),
+            waiters: WaiterRegistry::new(),
         })
     }
 
@@ -218,8 +156,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             config: self.config.clone(),
             name_limits,
             write_lock: Arc::clone(&self.write_lock),
-            waiters: Arc::clone(&self.waiters),
-            notify_seq: Arc::clone(&self.notify_seq),
+            waiters: self.waiters.clone(),
         })
     }
 
@@ -235,122 +172,25 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         &self.config
     }
 
-    /// Runs the dialect-specific durable promise migrations on the underlying store.
+    /// Runs the SQLite durable promise migrations on the underlying store.
     ///
     /// # Errors
     ///
     /// Returns [`StorageError`] when migration planning or execution fails.
     pub async fn migrate(&self) -> StorageResult<RunSummary> {
-        let set = match self.query_store.dialect() {
-            SqlDialect::Sqlite => &crate::stores::durable_promises::sqlite::migrations::MIGRATIONS,
-            SqlDialect::Postgres => {
-                &crate::stores::durable_promises::postgres::migrations::MIGRATIONS
-            }
-        };
         let config = MigrationConfig::default().with_clock(self.ctx.clock());
-        let runner = MigrationRunner::from_static(set).with_config(config);
+        let runner = MigrationRunner::from_static(sqlite_promise_migrations()).with_config(config);
         runner
             .run_async(&EmptyFs::new(), self.query_store.as_ref())
             .await
             .map_err(StorageError::from)
     }
 
-    fn now_ms(&self) -> u64 {
-        u64::try_from(unix_millis(self.ctx.clock().wall_now())).unwrap_or(0)
-    }
-
-    fn default_deadline_ms(&self) -> u64 {
-        u64::try_from(self.config.default_deadline.as_millis()).unwrap_or(u64::MAX)
-    }
-
-    fn max_lease_ms(&self) -> u64 {
-        u64::try_from(self.config.max_lease_duration.as_millis()).unwrap_or(u64::MAX)
-    }
-
-    fn rewrite(&self, sql: &str) -> String {
-        self.query_store.dialect().rewrite_placeholders(sql)
-    }
-
-    fn wake_ids(&self, ids: &[PromiseId]) {
-        if ids.is_empty() {
-            return;
-        }
-        let mut to_wake = Vec::new();
-        if let Ok(mut guard) = self.waiters.lock() {
-            self.notify_seq.fetch_add(1, Ordering::SeqCst);
-            for id in ids {
-                if let Some(wakers) = guard.remove(id) {
-                    to_wake.extend(wakers);
-                }
-            }
-        }
-        for waker in to_wake {
-            waker.wake();
-        }
-    }
-
-    fn validate_create_limits(&self, spec: &CreateSpec) -> Result<(), PromiseStoreError> {
-        let max_name = self.config.max_name_bytes;
-        if spec.unique_name.is_empty()
-            || spec.unique_name.len() > max_name
-            || spec.root_scope.is_empty()
-            || spec.root_scope.len() > max_name
-            || spec.action_name.is_empty()
-            || spec.action_name.len() > max_name
-            || spec.version.is_empty()
-            || spec.version.len() > max_name
-        {
-            return Err(PromiseStoreError::LimitExceeded);
-        }
-        if spec.root_scope.contains('.') {
-            return Err(PromiseStoreError::InvalidLineage);
-        }
-        if spec.data.encoded_byte_len() > self.config.max_data_bytes {
-            return Err(PromiseStoreError::LimitExceeded);
-        }
-        let metadata_bytes: usize = spec
-            .metadata
-            .iter()
-            .map(|(k, v)| k.len().saturating_add(v.len()))
-            .sum();
-        if metadata_bytes > self.config.max_metadata_bytes {
-            return Err(PromiseStoreError::LimitExceeded);
-        }
-        Ok(())
-    }
-
-    fn validate_result_limit(
-        &self,
-        result: Option<&PromisePayload>,
-    ) -> Result<(), PromiseStoreError> {
-        if let Some(payload) = result {
-            if payload.encoded_byte_len() > self.config.max_result_bytes {
-                return Err(PromiseStoreError::LimitExceeded);
-            }
-        }
-        Ok(())
-    }
-
-    fn compute_lock_expiry(
-        &self,
-        now: u64,
-        lease_duration_ms: i64,
-        deadline: u64,
-    ) -> Result<u64, PromiseStoreError> {
-        if lease_duration_ms <= 0 {
-            return Err(PromiseStoreError::InvalidLeaseDuration);
-        }
-        let requested_ms = u64::try_from(lease_duration_ms)
-            .map_err(|_| PromiseStoreError::InvalidLeaseDuration)?;
-        let effective_ms = requested_ms.min(self.max_lease_ms());
-        Ok(now.saturating_add(effective_ms).min(deadline))
-    }
-
     async fn fetch_promise_by_id(
         &self,
         id: PromiseId,
     ) -> Result<Option<Promise>, PromiseStoreError> {
-        let sql = self.rewrite(&format!("{SELECT_PROMISE_COLUMNS} WHERE p.id = ?"));
+        let sql = format!("{SELECT_PROMISE_COLUMNS} WHERE p.id = ?");
         let rows = self
             .query_store
             .query(&sql, &[promise_id_param(id)])
@@ -366,7 +206,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         &self,
         unique_name: &str,
     ) -> Result<Option<Promise>, PromiseStoreError> {
-        let sql = self.rewrite(&format!("{SELECT_PROMISE_COLUMNS} WHERE p.unique_name = ?"));
+        let sql = format!("{SELECT_PROMISE_COLUMNS} WHERE p.unique_name = ?");
         let rows = self
             .query_store
             .query(&sql, &[DataValue::Text(unique_name.to_owned())])
@@ -399,7 +239,6 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
 
     #[allow(clippy::too_many_arguments)]
     fn build_audit_insert_statement(
-        &self,
         next_seq: &mut u64,
         promise_id: PromiseId,
         root_scope: &str,
@@ -415,10 +254,8 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         let seq = *next_seq;
         *next_seq = next_seq.saturating_add(1);
         let event_id = PromiseAuditEvent::derive_event_id(promise_id, seq, event_type);
-        let details_json = serde_json::to_string(details).map_err(|err| {
-            PromiseStoreError::Storage(format!("audit details serialization failed: {err}"))
-        })?;
-        let sql = self.rewrite(
+        let details_json = serialize_audit_details(details)?;
+        let sql = String::from(
             "INSERT INTO durable_promise_audit_events (\
                 seq, event_id, promise_id, root_scope, task_id, event_type, \
                 actor_identity, fence, from_status, to_status, occurred_at, details\
@@ -447,55 +284,20 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         &self,
         id: PromiseId,
     ) -> Result<Option<AncestorDeadlineRow>, PromiseStoreError> {
-        let sql = self.rewrite(
-            "SELECT p.parent_id, p.detached, p.deadline, p.created_at, \
-                    p.root_scope, p.status, t.task_id, t.fence \
-             FROM durable_promises p \
-             LEFT JOIN durable_tasks t ON t.promise_id = p.id \
-             WHERE p.id = ?",
-        );
+        let sql = "SELECT p.parent_id, p.detached, p.deadline, p.created_at, \
+                          p.root_scope, p.status, t.task_id, t.fence \
+                   FROM durable_promises p \
+                   LEFT JOIN durable_tasks t ON t.promise_id = p.id \
+                   WHERE p.id = ?";
         let rows = self
             .query_store
-            .query(&sql, &[promise_id_param(id)])
+            .query(sql, &[promise_id_param(id)])
             .await
             .map_err(map_storage_err)?
             .collect_all()
             .await
             .map_err(map_storage_err)?;
-        let Some(row) = rows.first() else {
-            return Ok(None);
-        };
-        let parent = row
-            .get::<Option<String>>(0)
-            .map_err(map_storage_err)?
-            .as_deref()
-            .map(decode_promise_id)
-            .transpose()?;
-        let detached = row.get::<i64>(1).map_err(map_storage_err)? != 0;
-        let deadline = i64_to_u64(row.get::<i64>(2).map_err(map_storage_err)?);
-        let created_at = i64_to_u64(row.get::<i64>(3).map_err(map_storage_err)?);
-        let root_scope = row.get::<String>(4).map_err(map_storage_err)?;
-        let status = str_to_promise_status(&row.get::<String>(5).map_err(map_storage_err)?)?;
-        let task_id = row
-            .get::<Option<String>>(6)
-            .map_err(map_storage_err)?
-            .as_deref()
-            .map(decode_task_id)
-            .transpose()?;
-        let fence = row
-            .get::<Option<i64>>(7)
-            .map_err(map_storage_err)?
-            .map(i64_to_u64);
-        Ok(Some(AncestorDeadlineRow {
-            parent,
-            detached,
-            deadline,
-            created_at,
-            root_scope,
-            status,
-            task_id,
-            fence,
-        }))
+        rows.first().map(decode_ancestor_deadline_row).transpose()
     }
 
     async fn collect_ancestors_to_expand(
@@ -541,12 +343,11 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         &self,
         parent_id: PromiseId,
     ) -> Result<Vec<PromiseId>, PromiseStoreError> {
-        let sql = self.rewrite(
-            "SELECT id FROM durable_promises WHERE parent_id = ? ORDER BY created_at ASC, id ASC",
-        );
+        let sql =
+            "SELECT id FROM durable_promises WHERE parent_id = ? ORDER BY created_at ASC, id ASC";
         let rows = self
             .query_store
-            .query(&sql, &[promise_id_param(parent_id)])
+            .query(sql, &[promise_id_param(parent_id)])
             .await
             .map_err(map_storage_err)?
             .collect_all()
@@ -564,14 +365,12 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         &self,
         parent_id: PromiseId,
     ) -> Result<bool, PromiseStoreError> {
-        let sql = self.rewrite(
-            "SELECT COUNT(*) FROM durable_promises p \
-             INNER JOIN durable_tasks t ON t.promise_id = p.id \
-             WHERE p.parent_id = ? AND p.detached = 0 AND p.status = 'pending'",
-        );
+        let sql = "SELECT COUNT(*) FROM durable_promises p \
+                   INNER JOIN durable_tasks t ON t.promise_id = p.id \
+                   WHERE p.parent_id = ? AND p.detached = 0 AND p.status = 'pending'";
         let rows = self
             .query_store
-            .query(&sql, &[promise_id_param(parent_id)])
+            .query(sql, &[promise_id_param(parent_id)])
             .await
             .map_err(map_storage_err)?
             .collect_all()
@@ -591,14 +390,12 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         parent_id: PromiseId,
         excluding_id: PromiseId,
     ) -> Result<i64, PromiseStoreError> {
-        let sql = self.rewrite(
-            "SELECT COUNT(*) FROM durable_promises \
-             WHERE parent_id = ? AND detached = 0 AND status = 'pending' AND id <> ?",
-        );
+        let sql = "SELECT COUNT(*) FROM durable_promises \
+                   WHERE parent_id = ? AND detached = 0 AND status = 'pending' AND id <> ?";
         let rows = self
             .query_store
             .query(
-                &sql,
+                sql,
                 &[promise_id_param(parent_id), promise_id_param(excluding_id)],
             )
             .await
@@ -640,7 +437,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         let has_live_lock =
             task.locked_by.is_some() && task.lock_expires_at.is_some_and(|exp| now < exp);
         if has_live_lock {
-            let sql = self.rewrite("UPDATE durable_tasks SET status = ? WHERE promise_id = ?");
+            let sql = String::from("UPDATE durable_tasks SET status = ? WHERE promise_id = ?");
             let params = vec![
                 DataValue::Text(task_status_to_str(TaskStatus::Locked).to_owned()),
                 promise_id_param(parent_id),
@@ -648,7 +445,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             Ok(Some((sql, params)))
         } else {
             let next_fence = task.fence.saturating_add(1);
-            let sql = self.rewrite(
+            let sql = String::from(
                 "UPDATE durable_tasks \
                  SET status = ?, locked_by = NULL, lock_expires_at = NULL, fence = ? \
                  WHERE promise_id = ?",
@@ -677,12 +474,12 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
                 task.status = TaskStatus::Unlocked;
             }
             let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-            let update_sql = self.rewrite(
+            let update_sql = String::from(
                 "UPDATE durable_tasks \
                  SET status = ?, locked_by = NULL, lock_expires_at = NULL, fence = ? \
                  WHERE promise_id = ?",
             );
-            let audit_stmt = self.build_audit_insert_statement(
+            let audit_stmt = Self::build_audit_insert_statement(
                 &mut next_seq,
                 updated.id,
                 &updated.root_scope,
@@ -735,7 +532,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
         let mut statements = Vec::with_capacity(4);
-        let update_promise_sql = self.rewrite(
+        let update_promise_sql = String::from(
             "UPDATE durable_promises \
              SET status = ?, result = NULL, result_blob = NULL, settled_at = ? \
              WHERE id = ?",
@@ -754,7 +551,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             task.locked_by = None;
             task.lock_expires_at = None;
             task.fence = task.fence.saturating_add(1);
-            let update_task_sql = self.rewrite(
+            let update_task_sql = String::from(
                 "UPDATE durable_tasks \
                  SET status = ?, locked_by = NULL, lock_expires_at = NULL, fence = ? \
                  WHERE promise_id = ?",
@@ -780,7 +577,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             }
         }
 
-        statements.push(self.build_audit_insert_statement(
+        statements.push(Self::build_audit_insert_statement(
             &mut next_seq,
             updated.id,
             &updated.root_scope,
@@ -909,11 +706,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         let Some(existing) = self.fetch_promise_by_name(&spec.unique_name).await? else {
             return Ok(None);
         };
-        let matches = existing.action_name == spec.action_name
-            && existing.version == spec.version
-            && existing.task.is_some() == spec.is_task
-            && existing.data_hash == data_hash;
-        if matches {
+        if matches_idempotent_spec(&existing, spec, data_hash) {
             debug!(
                 promise_id = %existing.id,
                 unique_name = %existing.unique_name,
@@ -930,28 +723,25 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
     }
 
     async fn create_inner(&self, mut spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
-        // Step 2: parse and normalize unique_name against backend NameLimits.
+        // Parse and normalize unique_name against backend NameLimits.
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
         parsed.as_str().clone_into(&mut spec.unique_name);
         spec.root_scope = spec.root_scope.to_lowercase();
 
         let guard = self.write_lock.lock().await;
-        let now = self.now_ms();
+        let now = now_ms(&self.ctx);
         let data_hash = spec.data.compute_blake3_hash()?;
         let promise_id = parsed.promise_id();
 
-        // Step 3: verify lineage consistency.
         let root_id = self
             .validate_lineage_for_create(&spec, &parsed, promise_id)
             .await?;
 
-        // Step 4: idempotent lookup on canonical lowercase unique_name.
         if let Some(existing) = self.lookup_idempotent(&spec, data_hash).await? {
             return Ok(CreateOutcome::Existing(existing));
         }
 
-        // Step 5: enforce remaining limits, validate document, verify parent lock, check deadline, and persist.
-        self.validate_create_limits(&spec)?;
+        validate_create_limits(&self.config, &spec)?;
         let (document, doc_blob, doc_meta_json) =
             validate_and_normalize_document(std::mem::take(&mut spec.document), &self.config)?;
 
@@ -969,14 +759,14 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
                 .await
             {
                 drop(guard);
-                self.wake_ids(&woken);
+                self.waiters.wake_ids(&woken);
                 return Err(err);
             }
         }
 
         let deadline = spec
             .deadline
-            .unwrap_or_else(|| now.saturating_add(self.default_deadline_ms()));
+            .unwrap_or_else(|| now.saturating_add(default_deadline_ms(&self.config)));
         if deadline > now.saturating_add(self.config.max_deadline_duration_ms) {
             return Err(PromiseStoreError::InvalidDeadline);
         }
@@ -1010,7 +800,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let statements = self.build_create_statements(
+        let statements = Self::build_create_statements(
             &promise,
             doc_blob.as_deref(),
             doc_meta_json,
@@ -1035,7 +825,6 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
     }
 
     fn build_create_statements(
-        &self,
         promise: &Promise,
         doc_blob: Option<&[u8]>,
         doc_meta_json: Option<String>,
@@ -1043,9 +832,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         now: u64,
         next_seq: &mut u64,
     ) -> Result<Vec<(String, Vec<DataValue>)>, PromiseStoreError> {
-        let metadata_json = serde_json::to_string(&promise.metadata).map_err(|err| {
-            PromiseStoreError::Storage(format!("metadata serialization failed: {err}"))
-        })?;
+        let metadata_json = serialize_metadata(&promise.metadata)?;
         let settled_at = if promise.status.is_terminal() {
             DataValue::Integer(u64_to_i64(now))
         } else {
@@ -1057,7 +844,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             encode_opt_payload_params(promise.result.as_ref())?;
 
         let mut statements = Vec::with_capacity(3);
-        let insert_promise_sql = self.rewrite(
+        let insert_promise_sql = String::from(
             "INSERT INTO durable_promises (\
                 id, unique_name, root_scope, root_id, parent_id, detached, \
                 action_name, version, data, data_blob, data_hash, metadata, \
@@ -1095,7 +882,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         ));
 
         if let Some(task) = promise.task.as_ref() {
-            let insert_task_sql = self.rewrite(
+            let insert_task_sql = String::from(
                 "INSERT INTO durable_tasks (\
                     promise_id, task_id, task_name, action_name, version, \
                     fence, locked_by, lock_expires_at, settled_by, status\
@@ -1120,7 +907,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
 
         if let Some(parent_id) = promise.parent {
             if promise.status == PromiseStatus::Pending && !promise.detached {
-                let block_parent_sql = self.rewrite(
+                let block_parent_sql = String::from(
                     "UPDATE durable_tasks SET status = ? WHERE promise_id = ? AND status = ?",
                 );
                 statements.push((
@@ -1134,7 +921,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             }
         }
 
-        self.push_create_expansion_and_audit_statements(
+        Self::push_create_expansion_and_audit_statements(
             promise,
             ancestors_to_expand,
             now,
@@ -1146,7 +933,6 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
     }
 
     fn push_create_expansion_and_audit_statements(
-        &self,
         promise: &Promise,
         ancestors_to_expand: &[ExpandedAncestor],
         now: u64,
@@ -1154,7 +940,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         statements: &mut Vec<(String, Vec<DataValue>)>,
     ) -> Result<(), PromiseStoreError> {
         if !ancestors_to_expand.is_empty() {
-            let expand_sql = self.rewrite("UPDATE durable_promises SET deadline = ? WHERE id = ?");
+            let expand_sql = String::from("UPDATE durable_promises SET deadline = ? WHERE id = ?");
             let child_id_str = promise.id.to_string();
             for anc in ancestors_to_expand {
                 statements.push((
@@ -1165,7 +951,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
                     ],
                 ));
                 let status_str = promise_status_to_str(anc.status);
-                statements.push(self.build_audit_insert_statement(
+                statements.push(Self::build_audit_insert_statement(
                     next_seq,
                     anc.id,
                     &anc.root_scope,
@@ -1185,7 +971,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             }
         }
 
-        statements.push(self.build_audit_insert_statement(
+        statements.push(Self::build_audit_insert_statement(
             next_seq,
             promise.id,
             &promise.root_scope,
@@ -1214,7 +1000,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         }
 
         let guard = self.write_lock.lock().await;
-        let now = self.now_ms();
+        let now = now_ms(&self.ctx);
         let id = req.payload.promise_id;
 
         let mut promise = self
@@ -1227,7 +1013,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             let mut woken = Vec::new();
             self.expire_deadline_db(&promise, now, &mut woken).await?;
             drop(guard);
-            self.wake_ids(&woken);
+            self.waiters.wake_ids(&woken);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.status == PromiseStatus::RejectedTimeout {
@@ -1274,8 +1060,12 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             }
         };
 
-        let lock_expires_at =
-            self.compute_lock_expiry(now, req.payload.lease_duration_ms, promise.deadline)?;
+        let lock_expires_at = compute_lock_expiry(
+            &self.config,
+            now,
+            req.payload.lease_duration_ms,
+            promise.deadline,
+        )?;
         self.persist_task_lock_and_audit(
             &mut promise,
             effective_status,
@@ -1308,12 +1098,12 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let update_sql = self.rewrite(
+        let update_sql = String::from(
             "UPDATE durable_tasks \
              SET status = ?, locked_by = ?, lock_expires_at = ?, fence = ? \
              WHERE promise_id = ?",
         );
-        let audit_stmt = self.build_audit_insert_statement(
+        let audit_stmt = Self::build_audit_insert_statement(
             &mut next_seq,
             id,
             &promise.root_scope,
@@ -1363,7 +1153,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         }
 
         let guard = self.write_lock.lock().await;
-        let now = self.now_ms();
+        let now = now_ms(&self.ctx);
         let id = req.payload.promise_id;
 
         let mut woken = Vec::new();
@@ -1381,13 +1171,17 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             Ok(promise) => promise,
             Err(err) => {
                 drop(guard);
-                self.wake_ids(&woken);
+                self.waiters.wake_ids(&woken);
                 return Err(err);
             }
         };
 
-        let new_exp =
-            self.compute_lock_expiry(now, req.payload.lease_duration_ms, promise.deadline)?;
+        let new_exp = compute_lock_expiry(
+            &self.config,
+            now,
+            req.payload.lease_duration_ms,
+            promise.deadline,
+        )?;
         let (task_id, task_status, fence) = {
             let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
             task.lock_expires_at = Some(new_exp);
@@ -1396,7 +1190,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
 
         let mut statements = Vec::with_capacity(2);
         let update_sql =
-            self.rewrite("UPDATE durable_tasks SET lock_expires_at = ? WHERE promise_id = ?");
+            String::from("UPDATE durable_tasks SET lock_expires_at = ? WHERE promise_id = ?");
         statements.push((
             update_sql,
             vec![
@@ -1407,7 +1201,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         if self.config.audit_heartbeats {
             let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
             let status_str = task_status_to_str(task_status);
-            statements.push(self.build_audit_insert_statement(
+            statements.push(Self::build_audit_insert_statement(
                 &mut next_seq,
                 id,
                 &promise.root_scope,
@@ -1441,7 +1235,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         req.verify(self.verifier.as_ref())?;
 
         let guard = self.write_lock.lock().await;
-        let now = self.now_ms();
+        let now = now_ms(&self.ctx);
         let id = req.payload.promise_id;
 
         let mut woken = Vec::new();
@@ -1459,7 +1253,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             Ok(promise) => promise,
             Err(err) => {
                 drop(guard);
-                self.wake_ids(&woken);
+                self.waiters.wake_ids(&woken);
                 return Err(err);
             }
         };
@@ -1477,12 +1271,12 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let update_sql = self.rewrite(
+        let update_sql = String::from(
             "UPDATE durable_tasks \
              SET status = ?, locked_by = NULL, lock_expires_at = NULL, fence = ? \
              WHERE promise_id = ?",
         );
-        let audit_stmt = self.build_audit_insert_statement(
+        let audit_stmt = Self::build_audit_insert_statement(
             &mut next_seq,
             id,
             &promise.root_scope,
@@ -1521,7 +1315,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
 
     async fn expire_lease_op(&self, id: PromiseId) -> Result<Promise, PromiseStoreError> {
         let guard = self.write_lock.lock().await;
-        let now = self.now_ms();
+        let now = now_ms(&self.ctx);
 
         let promise = self
             .fetch_promise_by_id(id)
@@ -1532,7 +1326,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             let mut woken = Vec::new();
             self.expire_deadline_db(&promise, now, &mut woken).await?;
             drop(guard);
-            self.wake_ids(&woken);
+            self.waiters.wake_ids(&woken);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.status.is_terminal() {
@@ -1553,10 +1347,10 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         req: SignedRequest<SettlePromiseRequest>,
     ) -> Result<Promise, PromiseStoreError> {
         req.verify(self.verifier.as_ref())?;
-        self.validate_result_limit(req.payload.result.as_ref())?;
+        validate_result_limit(&self.config, req.payload.result.as_ref())?;
 
         let guard = self.write_lock.lock().await;
-        let now = self.now_ms();
+        let now = now_ms(&self.ctx);
         let id = req.payload.promise_id;
 
         let mut promise = self
@@ -1571,7 +1365,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             let mut woken = Vec::new();
             self.expire_deadline_db(&promise, now, &mut woken).await?;
             drop(guard);
-            self.wake_ids(&woken);
+            self.waiters.wake_ids(&woken);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.task.is_some() {
@@ -1596,7 +1390,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
         let mut statements = Vec::with_capacity(3);
-        let update_sql = self.rewrite(
+        let update_sql = String::from(
             "UPDATE durable_promises \
              SET status = ?, result = ?, result_blob = ?, settled_at = ?, settled_by = ? \
              WHERE id = ?",
@@ -1624,7 +1418,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             }
         }
 
-        statements.push(self.build_audit_insert_statement(
+        statements.push(Self::build_audit_insert_statement(
             &mut next_seq,
             id,
             &promise.root_scope,
@@ -1643,7 +1437,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             .await
             .map_err(map_storage_err)?;
         drop(guard);
-        self.wake_ids(&[id]);
+        self.waiters.wake_ids(&[id]);
 
         info!(promise_id = %id, status = ?promise.status, "settled taskless promise");
         Ok(promise)
@@ -1654,10 +1448,10 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         req: SignedRequest<SettleTaskRequest>,
     ) -> Result<Promise, PromiseStoreError> {
         req.verify(self.verifier.as_ref())?;
-        self.validate_result_limit(req.payload.result.as_ref())?;
+        validate_result_limit(&self.config, req.payload.result.as_ref())?;
 
         let guard = self.write_lock.lock().await;
-        let now = self.now_ms();
+        let now = now_ms(&self.ctx);
         let id = req.payload.promise_id;
 
         let mut woken = Vec::new();
@@ -1675,7 +1469,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             Ok(promise) => promise,
             Err(err) => {
                 drop(guard);
-                self.wake_ids(&woken);
+                self.waiters.wake_ids(&woken);
                 return Err(err);
             }
         };
@@ -1707,7 +1501,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             .await
             .map_err(map_storage_err)?;
         drop(guard);
-        self.wake_ids(&[id]);
+        self.waiters.wake_ids(&[id]);
 
         info!(
             promise_id = %id,
@@ -1731,7 +1525,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
         let mut statements = Vec::with_capacity(4);
-        let update_promise_sql = self.rewrite(
+        let update_promise_sql = String::from(
             "UPDATE durable_promises \
              SET status = ?, result = ?, result_blob = ?, settled_at = ?, settled_by = ? \
              WHERE id = ?",
@@ -1747,7 +1541,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
                 promise_id_param(id),
             ],
         ));
-        let update_task_sql = self.rewrite(
+        let update_task_sql = String::from(
             "UPDATE durable_tasks \
              SET status = ?, locked_by = NULL, lock_expires_at = NULL, settled_by = ? \
              WHERE promise_id = ?",
@@ -1772,7 +1566,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             }
         }
 
-        statements.push(self.build_audit_insert_statement(
+        statements.push(Self::build_audit_insert_statement(
             &mut next_seq,
             id,
             &promise.root_scope,
@@ -1832,10 +1626,10 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         req: SignedRequest<CancelPromiseRequest>,
     ) -> Result<Promise, PromiseStoreError> {
         req.verify(self.verifier.as_ref())?;
-        self.validate_result_limit(req.payload.result.as_ref())?;
+        validate_result_limit(&self.config, req.payload.result.as_ref())?;
 
         let guard = self.write_lock.lock().await;
-        let now = self.now_ms();
+        let now = now_ms(&self.ctx);
         let id = req.payload.promise_id;
 
         let target = self
@@ -1850,7 +1644,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             let mut woken = Vec::new();
             self.expire_deadline_db(&target, now, &mut woken).await?;
             drop(guard);
-            self.wake_ids(&woken);
+            self.waiters.wake_ids(&woken);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
@@ -1879,7 +1673,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             node.status = PromiseStatus::RejectedCancelled;
             node.settled_by = Some(req.actor.clone());
             node.result.clone_from(&req.payload.result);
-            self.push_cancel_node_statements(
+            Self::push_cancel_node_statements(
                 &mut node,
                 &req.actor,
                 &cancel_result_text,
@@ -1910,7 +1704,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             .await
             .map_err(map_storage_err)?;
         drop(guard);
-        self.wake_ids(&woken);
+        self.waiters.wake_ids(&woken);
 
         info!(promise_id = %id, "cancelled promise and pending descendants");
         Ok(cancelled_target)
@@ -1918,7 +1712,6 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
 
     #[allow(clippy::too_many_arguments)]
     fn push_cancel_node_statements(
-        &self,
         node: &mut Promise,
         settled_by: &ActorPublicKey,
         result_text: &DataValue,
@@ -1927,7 +1720,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         next_seq: &mut u64,
         statements: &mut Vec<(String, Vec<DataValue>)>,
     ) -> Result<(), PromiseStoreError> {
-        let update_promise_sql = self.rewrite(
+        let update_promise_sql = String::from(
             "UPDATE durable_promises \
              SET status = ?, result = ?, result_blob = ?, settled_at = ?, settled_by = ? \
              WHERE id = ?",
@@ -1949,7 +1742,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             task.lock_expires_at = None;
             task.settled_by = Some(settled_by.clone());
             task.fence = task.fence.saturating_add(1);
-            let update_task_sql = self.rewrite(
+            let update_task_sql = String::from(
                 "UPDATE durable_tasks \
                  SET status = ?, locked_by = NULL, lock_expires_at = NULL, fence = ?, settled_by = ? \
                  WHERE promise_id = ?",
@@ -1964,7 +1757,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
                 ],
             ));
         }
-        statements.push(self.build_audit_insert_statement(
+        statements.push(Self::build_audit_insert_statement(
             next_seq,
             node.id,
             &node.root_scope,
@@ -1982,7 +1775,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
 
     async fn expire_deadline_op(&self, id: PromiseId) -> Result<Promise, PromiseStoreError> {
         let guard = self.write_lock.lock().await;
-        let now = self.now_ms();
+        let now = now_ms(&self.ctx);
 
         let promise = self
             .fetch_promise_by_id(id)
@@ -2000,7 +1793,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             promise
         };
         drop(guard);
-        self.wake_ids(&woken);
+        self.waiters.wake_ids(&woken);
         Ok(result)
     }
 
@@ -2008,38 +1801,32 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
         &self,
         req: SignedRequest<UpdateDocumentRequest>,
     ) -> Result<Promise, PromiseStoreError> {
-        // Step 1: verify actor signature before any database access.
         req.verify(self.verifier.as_ref())?;
 
         let guard = self.write_lock.lock().await;
-        let now = self.now_ms();
+        let now = now_ms(&self.ctx);
         let id = req.payload.promise_id;
 
-        // Step 2: load promise by identifier.
         let mut promise = self
             .fetch_promise_by_id(id)
             .await?
             .ok_or(PromiseStoreError::NotFound)?;
 
-        // Step 3: return AlreadySettled before checking deadline.
         if promise.status.is_terminal() {
             return Err(PromiseStoreError::AlreadySettled(Box::new(promise)));
         }
 
-        // Step 4: verify actor authority and expected_fence presence before lazy expiry.
         let expected_task_fence =
             authorize_document_update(&promise, &req.actor, req.payload.expected_fence)?;
 
-        // Step 5: check deadline and expire if overdue.
         if now >= promise.deadline {
             let mut woken = Vec::new();
             self.expire_deadline_db(&promise, now, &mut woken).await?;
             drop(guard);
-            self.wake_ids(&woken);
+            self.waiters.wake_ids(&woken);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
-        // Step 6: for task-backed promises, check lease expiry and fence equality.
         if let Some(task) = promise.task.as_ref() {
             if task.lock_expires_at.is_some_and(|exp| now >= exp) {
                 self.expire_lease_db(&promise, now).await?;
@@ -2050,7 +1837,6 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             }
         }
 
-        // Step 7: check optimistic document_version.
         if promise.document_version != req.payload.expected_document_version {
             return Err(PromiseStoreError::DocumentVersionConflict {
                 expected: req.payload.expected_document_version,
@@ -2058,20 +1844,18 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             });
         }
 
-        // Step 8: validate and normalize the incoming document.
         let (normalized_doc, doc_blob, doc_meta_json) =
             validate_and_normalize_document(req.payload.document, &self.config)?;
 
-        // Step 9: persist the document and audit row atomically under write_lock.
         let next_version = promise.document_version.saturating_add(1);
         let content_hash = document_content_hash_hex(&normalized_doc);
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let update_sql = self.rewrite(
+        let update_sql = String::from(
             "UPDATE durable_promises \
              SET document_blob = ?, document_metadata = ?, document_version = ? \
              WHERE id = ? AND status = 'pending' AND document_version = ?",
         );
-        let audit_stmt = self.build_audit_insert_statement(
+        let audit_stmt = Self::build_audit_insert_statement(
             &mut next_seq,
             id,
             &promise.root_scope,
@@ -2162,10 +1946,9 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
             i64::try_from(fetch_limit).unwrap_or(i64::MAX),
         ));
 
-        let rewritten = self.rewrite(&sql);
         let rows = self
             .query_store
-            .query(&rewritten, &params)
+            .query(&sql, &params)
             .await
             .map_err(map_storage_err)?
             .collect_all()
@@ -2193,7 +1976,7 @@ impl<Q: QueryStore> SqlPromiseStore<Q> {
     }
 }
 
-impl<Q: QueryStore + 'static> PromiseStore for SqlPromiseStore<Q> {
+impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
     fn name_limits(&self) -> NameLimits {
         self.name_limits
     }
@@ -2255,20 +2038,14 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlPromiseStore<Q> {
     fn wait_settled(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
         Box::pin(async move {
             loop {
-                let seq_before = self.notify_seq.load(Ordering::SeqCst);
+                let seq_before = self.waiters.current_seq();
                 let Some(promise) = self.fetch_promise_by_id(id).await? else {
                     return Err(PromiseStoreError::NotFound);
                 };
                 if promise.status.is_terminal() {
                     return Ok(promise);
                 }
-                WaitForSeq {
-                    waiters: Arc::clone(&self.waiters),
-                    notify_seq: Arc::clone(&self.notify_seq),
-                    id,
-                    seen_seq: seq_before,
-                }
-                .await?;
+                self.waiters.wait_for_change(id, seq_before).await?;
             }
         })
     }
@@ -2339,7 +2116,7 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlPromiseStore<Q> {
             if capabilities.is_empty() {
                 return Ok(None);
             }
-            let now = self.now_ms();
+            let now = now_ms(&self.ctx);
             let mut params = Vec::with_capacity(1 + capabilities.len().saturating_mul(2));
             params.push(DataValue::Integer(u64_to_i64(now)));
             let mut cap_clauses = Vec::with_capacity(capabilities.len());
@@ -2348,7 +2125,7 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlPromiseStore<Q> {
                 params.push(DataValue::Text(action_name));
                 params.push(DataValue::Text(version));
             }
-            let raw_sql = format!(
+            let sql = format!(
                 "{SELECT_PROMISE_COLUMNS} \
                  WHERE p.status = 'pending' \
                    AND t.status IN ('pending', 'unlocked') \
@@ -2358,7 +2135,6 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlPromiseStore<Q> {
                  LIMIT 1",
                 cap_clauses.join(" OR ")
             );
-            let sql = self.rewrite(&raw_sql);
             let rows = self
                 .query_store
                 .query(&sql, &params)
@@ -2370,403 +2146,4 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlPromiseStore<Q> {
             rows.first().map(decode_promise_row).transpose()
         })
     }
-}
-
-fn authorize_document_update(
-    promise: &Promise,
-    actor: &ActorPublicKey,
-    expected_fence: Option<u64>,
-) -> Result<Option<u64>, PromiseStoreError> {
-    match promise.task.as_ref() {
-        None => {
-            if promise.requester_identity != *actor {
-                return Err(PromiseStoreError::NotOwner);
-            }
-            if expected_fence.is_some() {
-                return Err(PromiseStoreError::FenceMismatch);
-            }
-            Ok(None)
-        }
-        Some(task) => {
-            if task.locked_by.as_ref() != Some(actor) {
-                return Err(PromiseStoreError::NotOwner);
-            }
-            let Some(fence) = expected_fence else {
-                return Err(PromiseStoreError::FenceMismatch);
-            };
-            Ok(Some(fence))
-        }
-    }
-}
-
-fn build_initial_state(
-    spec: &CreateSpec,
-    deadline: u64,
-    now: u64,
-) -> Result<(PromiseStatus, Option<Task>), PromiseStoreError> {
-    if spec.is_task {
-        if deadline <= now {
-            warn!(
-                unique_name = %spec.unique_name,
-                deadline,
-                now,
-                "rejecting new task with past deadline"
-            );
-            return Err(PromiseStoreError::PastDeadline);
-        }
-        let task = Task {
-            id: TaskId::from_promise_name(&spec.unique_name),
-            task_name: TaskId::task_name_for(&spec.unique_name),
-            status: TaskStatus::Pending,
-            fence: 0,
-            locked_by: None,
-            lock_expires_at: None,
-            settled_by: None,
-        };
-        Ok((PromiseStatus::Pending, Some(task)))
-    } else if deadline <= now {
-        Ok((PromiseStatus::Resolved, None))
-    } else {
-        Ok((PromiseStatus::Pending, None))
-    }
-}
-
-#[allow(clippy::needless_pass_by_value)]
-fn map_storage_err(err: StorageError) -> PromiseStoreError {
-    PromiseStoreError::Storage(err.to_string())
-}
-
-fn u64_to_i64(value: u64) -> i64 {
-    i64::try_from(value).unwrap_or(i64::MAX)
-}
-
-fn i64_to_u64(value: i64) -> u64 {
-    u64::try_from(value).unwrap_or(0)
-}
-
-fn promise_id_param(id: PromiseId) -> DataValue {
-    DataValue::Text(id.as_uuid().to_string())
-}
-
-fn opt_promise_id_param(id: Option<PromiseId>) -> DataValue {
-    match id {
-        Some(value) => promise_id_param(value),
-        None => DataValue::Null,
-    }
-}
-
-fn task_id_param(id: TaskId) -> DataValue {
-    DataValue::Text(id.as_uuid().to_string())
-}
-
-fn opt_task_id_param(id: Option<TaskId>) -> DataValue {
-    match id {
-        Some(value) => task_id_param(value),
-        None => DataValue::Null,
-    }
-}
-
-fn document_content_hash_hex(doc: &PromiseDocument) -> Option<String> {
-    let hash = match doc {
-        PromiseDocument::None => None,
-        PromiseDocument::External(meta) | PromiseDocument::Inline { metadata: meta, .. } => {
-            meta.content_hash.as_ref()
-        }
-    }?;
-    Some(hex::encode(hash))
-}
-
-fn actor_param(actor: &ActorPublicKey) -> DataValue {
-    DataValue::Text(hex::encode(actor.as_bytes()))
-}
-
-fn opt_actor_param(actor: Option<&ActorPublicKey>) -> DataValue {
-    match actor {
-        Some(key) => actor_param(key),
-        None => DataValue::Null,
-    }
-}
-
-fn opt_blob_param(bytes: Option<&[u8]>) -> DataValue {
-    match bytes {
-        Some(data) => DataValue::Blob(data.to_vec()),
-        None => DataValue::Null,
-    }
-}
-
-fn opt_text_param(value: Option<String>) -> DataValue {
-    match value {
-        Some(text) => DataValue::Text(text),
-        None => DataValue::Null,
-    }
-}
-
-fn encode_opt_payload_params(
-    payload: Option<&PromisePayload>,
-) -> Result<(DataValue, DataValue), PromiseStoreError> {
-    match payload {
-        Some(value) => {
-            let (text, blob) = value.encode_for_storage()?;
-            Ok((DataValue::Text(text), opt_blob_param(blob.as_deref())))
-        }
-        None => Ok((DataValue::Null, DataValue::Null)),
-    }
-}
-
-fn opt_u64_param(value: Option<u64>) -> DataValue {
-    match value {
-        Some(num) => DataValue::Integer(u64_to_i64(num)),
-        None => DataValue::Null,
-    }
-}
-
-fn decode_uuid_v8(raw: &str) -> Result<UuidV8, PromiseStoreError> {
-    raw.parse::<UuidV8>()
-        .map_err(|err| PromiseStoreError::Storage(format!("invalid UUID v8 column '{raw}': {err}")))
-}
-
-fn decode_promise_id(raw: &str) -> Result<PromiseId, PromiseStoreError> {
-    decode_uuid_v8(raw).map(PromiseId::from_uuid)
-}
-
-fn decode_task_id(raw: &str) -> Result<TaskId, PromiseStoreError> {
-    decode_uuid_v8(raw).map(TaskId::from_uuid)
-}
-
-fn decode_data_hash(raw: &str) -> Result<[u8; 32], PromiseStoreError> {
-    let bytes = hex::decode(raw).map_err(|err| {
-        PromiseStoreError::Storage(format!("invalid hex in data_hash column: {err}"))
-    })?;
-    bytes.try_into().map_err(|bad: Vec<u8>| {
-        PromiseStoreError::Storage(format!(
-            "expected 32-byte data_hash column, got {} bytes",
-            bad.len()
-        ))
-    })
-}
-
-fn decode_actor_key(raw: &str) -> Result<ActorPublicKey, PromiseStoreError> {
-    let bytes = hex::decode(raw).map_err(|err| {
-        PromiseStoreError::Storage(format!("invalid hex in actor key column: {err}"))
-    })?;
-    Ok(ActorPublicKey::new(bytes))
-}
-
-const fn promise_status_to_str(status: PromiseStatus) -> &'static str {
-    match status {
-        PromiseStatus::Pending => "pending",
-        PromiseStatus::Resolved => "resolved",
-        PromiseStatus::RejectedFailed => "rejected_failed",
-        PromiseStatus::RejectedTimeout => "rejected_timeout",
-        PromiseStatus::RejectedCancelled => "rejected_cancelled",
-    }
-}
-
-fn str_to_promise_status(raw: &str) -> Result<PromiseStatus, PromiseStoreError> {
-    match raw {
-        "pending" => Ok(PromiseStatus::Pending),
-        "resolved" => Ok(PromiseStatus::Resolved),
-        "rejected_failed" => Ok(PromiseStatus::RejectedFailed),
-        "rejected_timeout" => Ok(PromiseStatus::RejectedTimeout),
-        "rejected_cancelled" => Ok(PromiseStatus::RejectedCancelled),
-        other => Err(PromiseStoreError::Storage(format!(
-            "unknown promise status: {other}"
-        ))),
-    }
-}
-
-const fn task_status_to_str(status: TaskStatus) -> &'static str {
-    match status {
-        TaskStatus::Pending => "pending",
-        TaskStatus::Locked => "locked",
-        TaskStatus::Unlocked => "unlocked",
-        TaskStatus::Blocked => "blocked",
-        TaskStatus::Fulfilled => "fulfilled",
-        TaskStatus::Failed => "failed",
-        TaskStatus::Expired => "expired",
-        TaskStatus::Cancelled => "cancelled",
-    }
-}
-
-fn str_to_task_status(raw: &str) -> Result<TaskStatus, PromiseStoreError> {
-    match raw {
-        "pending" => Ok(TaskStatus::Pending),
-        "locked" => Ok(TaskStatus::Locked),
-        "unlocked" => Ok(TaskStatus::Unlocked),
-        "blocked" => Ok(TaskStatus::Blocked),
-        "fulfilled" => Ok(TaskStatus::Fulfilled),
-        "failed" => Ok(TaskStatus::Failed),
-        "expired" => Ok(TaskStatus::Expired),
-        "cancelled" => Ok(TaskStatus::Cancelled),
-        other => Err(PromiseStoreError::Storage(format!(
-            "unknown task status: {other}"
-        ))),
-    }
-}
-
-fn decode_optional_task(row: &SqlRow) -> Result<Option<Task>, PromiseStoreError> {
-    let Some(task_id_raw) = row.get::<Option<String>>(21).map_err(map_storage_err)? else {
-        return Ok(None);
-    };
-    let task_id = decode_task_id(&task_id_raw)?;
-    let task_name = row
-        .get::<Option<String>>(22)
-        .map_err(map_storage_err)?
-        .ok_or_else(|| PromiseStoreError::Storage(String::from("missing task_name")))?;
-    let task_status_raw = row
-        .get::<Option<String>>(23)
-        .map_err(map_storage_err)?
-        .ok_or_else(|| PromiseStoreError::Storage(String::from("missing task_status")))?;
-    let task_status = str_to_task_status(&task_status_raw)?;
-    let fence = i64_to_u64(
-        row.get::<Option<i64>>(24)
-            .map_err(map_storage_err)?
-            .unwrap_or(0),
-    );
-    let locked_by = row
-        .get::<Option<String>>(25)
-        .map_err(map_storage_err)?
-        .as_deref()
-        .map(decode_actor_key)
-        .transpose()?;
-    let lock_expires_at = row
-        .get::<Option<i64>>(26)
-        .map_err(map_storage_err)?
-        .map(i64_to_u64);
-    let settled_by = row
-        .get::<Option<String>>(27)
-        .map_err(map_storage_err)?
-        .as_deref()
-        .map(decode_actor_key)
-        .transpose()?;
-    Ok(Some(Task {
-        id: task_id,
-        task_name,
-        status: task_status,
-        fence,
-        locked_by,
-        lock_expires_at,
-        settled_by,
-    }))
-}
-
-fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
-    let id = decode_promise_id(&row.get::<String>(0).map_err(map_storage_err)?)?;
-    let unique_name = row.get::<String>(1).map_err(map_storage_err)?;
-    let root_scope = row.get::<String>(2).map_err(map_storage_err)?;
-    let root = row
-        .get::<Option<String>>(3)
-        .map_err(map_storage_err)?
-        .as_deref()
-        .map(decode_promise_id)
-        .transpose()?;
-    let parent = row
-        .get::<Option<String>>(4)
-        .map_err(map_storage_err)?
-        .as_deref()
-        .map(decode_promise_id)
-        .transpose()?;
-    let detached = row.get::<i64>(5).map_err(map_storage_err)? != 0;
-    let action_name = row.get::<String>(6).map_err(map_storage_err)?;
-    let version = row.get::<String>(7).map_err(map_storage_err)?;
-    let data_text = row.get::<String>(8).map_err(map_storage_err)?;
-    let data_blob = row.get::<Option<Vec<u8>>>(9).map_err(map_storage_err)?;
-    let data = PromisePayload::decode_from_storage(&data_text, data_blob)?;
-    let data_hash = decode_data_hash(&row.get::<String>(10).map_err(map_storage_err)?)?;
-    let metadata_json = row.get::<String>(11).map_err(map_storage_err)?;
-    let metadata: BTreeMap<String, String> = serde_json::from_str(&metadata_json)
-        .map_err(|err| PromiseStoreError::Storage(format!("invalid metadata JSON: {err}")))?;
-    let requester_identity = decode_actor_key(&row.get::<String>(12).map_err(map_storage_err)?)?;
-    let result_text = row.get::<Option<String>>(13).map_err(map_storage_err)?;
-    let result_blob = row.get::<Option<Vec<u8>>>(14).map_err(map_storage_err)?;
-    let result = match (result_text, result_blob) {
-        (None, None) => None,
-        (Some(text), blob) => Some(PromisePayload::decode_from_storage(&text, blob)?),
-        (None, Some(_)) => {
-            return Err(PromiseStoreError::InvalidPayload(String::from(
-                "result_blob is present without result descriptor",
-            )));
-        }
-    };
-    let deadline = i64_to_u64(row.get::<i64>(15).map_err(map_storage_err)?);
-    let status = str_to_promise_status(&row.get::<String>(16).map_err(map_storage_err)?)?;
-    let document_blob = row.get::<Option<Vec<u8>>>(17).map_err(map_storage_err)?;
-    let document_metadata = row.get::<Option<String>>(18).map_err(map_storage_err)?;
-    let document_version = i64_to_u64(row.get::<i64>(19).map_err(map_storage_err)?);
-    let settled_by = row
-        .get::<Option<String>>(20)
-        .map_err(map_storage_err)?
-        .as_deref()
-        .map(decode_actor_key)
-        .transpose()?;
-    let document = decode_stored_document(document_blob, document_metadata)?;
-    let task = decode_optional_task(row)?;
-
-    Ok(Promise {
-        id,
-        unique_name,
-        root_scope,
-        root,
-        parent,
-        detached,
-        action_name,
-        version,
-        data,
-        data_hash,
-        metadata,
-        requester_identity,
-        settled_by,
-        result,
-        deadline,
-        status,
-        task,
-        document,
-        document_version,
-    })
-}
-
-fn decode_audit_event_row(row: &SqlRow) -> Result<PromiseAuditEvent, PromiseStoreError> {
-    let seq = i64_to_u64(row.get::<i64>(0).map_err(map_storage_err)?);
-    let event_id = decode_uuid_v8(&row.get::<String>(1).map_err(map_storage_err)?)?;
-    let promise_id = decode_promise_id(&row.get::<String>(2).map_err(map_storage_err)?)?;
-    let root_scope = row.get::<String>(3).map_err(map_storage_err)?;
-    let task_id = row
-        .get::<Option<String>>(4)
-        .map_err(map_storage_err)?
-        .as_deref()
-        .map(decode_task_id)
-        .transpose()?;
-    let event_type =
-        AuditEventType::from_str_name(&row.get::<String>(5).map_err(map_storage_err)?)?;
-    let actor_identity = row
-        .get::<Option<String>>(6)
-        .map_err(map_storage_err)?
-        .as_deref()
-        .map(decode_actor_key)
-        .transpose()?;
-    let fence = row
-        .get::<Option<i64>>(7)
-        .map_err(map_storage_err)?
-        .map(i64_to_u64);
-    let from_status = row.get::<Option<String>>(8).map_err(map_storage_err)?;
-    let to_status = row.get::<String>(9).map_err(map_storage_err)?;
-    let occurred_at = i64_to_u64(row.get::<i64>(10).map_err(map_storage_err)?);
-    let details_json = row.get::<String>(11).map_err(map_storage_err)?;
-    let details = serde_json::from_str(&details_json)
-        .map_err(|err| PromiseStoreError::Storage(format!("invalid audit details JSON: {err}")))?;
-
-    Ok(PromiseAuditEvent {
-        seq,
-        event_id,
-        promise_id,
-        root_scope,
-        task_id,
-        event_type,
-        actor_identity,
-        fence,
-        from_status,
-        to_status,
-        occurred_at,
-        details,
-    })
 }

@@ -1,5 +1,5 @@
-//! Shared Structured Query Language (SQL) promise store implementation.
+//! Pure shared domain helpers, row decoders, and parameter encoders for durable promises.
 
-pub mod store;
+pub mod helpers;
 
-pub use store::SqlPromiseStore;
+pub use helpers::*;
