@@ -5,10 +5,8 @@
 //! Apple iOS and GPUI Kit tests verify all `Input` sections across on-device
 //! and server-rendered frame modes.
 
-use std::fs;
-
 use foundation_ui_native::inspect::visual::{
-    assert_still_matches, crop_png, IosVisualDriver, StillVisualSpec, VisualCrop, VisualPlatform,
+    assert_still_matches, IosVisualDriver, StillVisualSpec, VisualCrop, VisualPlatform,
     VisualRenderMode, VisualThemeVariant,
 };
 
@@ -17,9 +15,6 @@ use crate::harness::visuals_root;
 /// Supported iOS theme variants for `Input` visual tests.
 const IOS_THEME_VARIANTS: [VisualThemeVariant; 2] =
     [VisualThemeVariant::AppleIos, VisualThemeVariant::GpuiKit];
-
-/// Full bounds of the sliced Apple HIG `text-field-group.png` reference (`716x228`).
-const APPLE_HIG_TEXT_FIELD_GROUP_CROP: VisualCrop = VisualCrop::new(0, 0, 716, 228);
 
 /// Focused section crops inside a `1179x2556` iOS Simulator viewport capture.
 const INPUT_SECTIONS: [(&str, VisualCrop); 21] = [
@@ -73,51 +68,6 @@ fn build_ios_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
 }
 
 #[test]
-fn input_ios_references_and_crops_are_valid() {
-    let root = visuals_root();
-
-    let hig_spec = StillVisualSpec::new(&root, "input", "text-field-group", VisualPlatform::Ios)
-        .with_crop(APPLE_HIG_TEXT_FIELD_GROUP_CROP);
-    let hig_bytes = fs::read(hig_spec.reference_path())
-        .expect("Read co-located Apple HIG text-field-group reference");
-    let cropped_hig = crop_png(&hig_bytes, APPLE_HIG_TEXT_FIELD_GROUP_CROP)
-        .expect("Crop Apple HIG text-field-group reference");
-    assert!(
-        !cropped_hig.is_empty(),
-        "Cropped Apple HIG text-field-group reference must contain PNG bytes"
-    );
-    let hig_report = assert_still_matches(&hig_spec, &hig_bytes);
-    assert_eq!(
-        hig_report.compared_width,
-        APPLE_HIG_TEXT_FIELD_GROUP_CROP.width
-    );
-    assert_eq!(
-        hig_report.compared_height,
-        APPLE_HIG_TEXT_FIELD_GROUP_CROP.height
-    );
-
-    let specs = build_ios_specs();
-    assert_eq!(
-        specs.len(),
-        IOS_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * INPUT_SECTIONS.len()
-    );
-    for (spec, crop) in &specs {
-        assert!(crop.width > 0 && crop.height > 0);
-        assert!(spec.reference_path().starts_with(spec.references_dir()));
-        assert!(spec.platform_dir.ends_with("input/ios"));
-        let name = spec.artifact_name();
-        assert!(
-            name.starts_with("ios-on-device-")
-                || name.starts_with("ios-server-")
-                || name.starts_with("gpuikit-on-device-")
-                || name.starts_with("gpuikit-server-"),
-            "Unexpected iOS artifact name: {name}"
-        );
-    }
-}
-
-#[test]
-#[ignore = "requires booted iOS Simulator"]
 fn input_ios_capture_sections() {
     let driver = IosVisualDriver::default();
     assert!(

@@ -279,6 +279,15 @@ function activeAnchoredPopovers(doc) {
   ).filter(node => node.isConnected && !node.closest("[hidden]"));
 }
 
+function activeDismissiblePopovers(doc) {
+  if (!doc?.querySelectorAll) return [];
+  return Array.from(
+    doc.querySelectorAll(
+      '.picker-popover[class*="popup-anchor-"], #color-picker-popup[class*="popup-anchor-"], .popup-dropdown[class*="popup-anchor-"]',
+    ),
+  ).filter(node => node.isConnected && !node.closest("[hidden]"));
+}
+
 function positionAnchoredPopover(doc, popup) {
   const anchorId = popupAnchorId(popup);
   if (!anchorId) return;
@@ -345,7 +354,11 @@ function syncAnchoredPopovers(doc) {
 function dismissAnchoredPopover(doc, popup) {
   const anchorId = popupAnchorId(popup);
   const anchor = anchorId ? doc.getElementById(anchorId) : null;
-  if (popup.classList.contains("dismiss-on-trigger") && anchor && !anchor.disabled) {
+  if (
+    (popup.classList.contains("dismiss-on-trigger") || popup.classList.contains("popup-dropdown")) &&
+    anchor &&
+    !anchor.disabled
+  ) {
     anchor.click();
     return true;
   }
@@ -364,8 +377,10 @@ function installAnchoredPopoverWiring(doc) {
   doc.addEventListener("scroll", reposition, true);
   win.addEventListener?.("resize", reposition);
   doc.addEventListener("click", event => {
-    const popovers = activeAnchoredPopovers(doc);
+    const popovers = activeDismissiblePopovers(doc);
     if (popovers.length === 0) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('[primal\\:onclick], button, a, input, select, textarea')) return;
     for (const popup of popovers) {
       if (popup.contains(event.target)) continue;
       const anchorId = popupAnchorId(popup);
@@ -376,7 +391,7 @@ function installAnchoredPopoverWiring(doc) {
   });
   doc.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
-    const popovers = activeAnchoredPopovers(doc);
+    const popovers = activeDismissiblePopovers(doc);
     const top = popovers.at(-1);
     if (top && dismissAnchoredPopover(doc, top)) {
       event.preventDefault();

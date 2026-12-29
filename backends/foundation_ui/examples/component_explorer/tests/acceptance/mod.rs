@@ -4,6 +4,9 @@
 #[path = "controls/accordion/live.rs"]
 mod accordion;
 #[cfg(feature = "android-acceptance")]
+#[path = "controls/alert_dialog/live.rs"]
+mod alert_dialog_live;
+#[cfg(feature = "android-acceptance")]
 mod android;
 #[cfg(feature = "server")]
 mod browser;
@@ -30,7 +33,13 @@ mod date_picker;
 #[path = "controls/dialog/live.rs"]
 mod dialog;
 #[cfg(feature = "server")]
+#[path = "controls/dropdown_button/live.rs"]
+mod dropdown_button;
+#[cfg(feature = "server")]
 mod focus_fixture;
+#[cfg(feature = "server")]
+#[path = "controls/form/live.rs"]
+mod form;
 #[cfg(feature = "server")]
 mod order;
 #[cfg(feature = "server")]

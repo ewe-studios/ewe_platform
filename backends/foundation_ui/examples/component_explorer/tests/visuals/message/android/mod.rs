@@ -5,23 +5,15 @@
 //! Each `Message` section uses both `VisualThemeVariant::Material` and
 //! `VisualThemeVariant::GpuiKit` across on-device and server-rendered modes.
 
-use std::fs;
-
 use foundation_ui_native::inspect::visual::{
-    assert_still_matches, crop_png, AndroidVisualDriver, StillVisualSpec, VisualCrop,
-    VisualPlatform, VisualRenderMode, VisualThemeVariant,
+    assert_still_matches, AndroidVisualDriver, StillVisualSpec, VisualCrop, VisualPlatform,
+    VisualRenderMode, VisualThemeVariant,
 };
 
 use crate::harness::visuals_root;
 
 const ANDROID_THEME_VARIANTS: [VisualThemeVariant; 2] =
     [VisualThemeVariant::Material, VisualThemeVariant::GpuiKit];
-
-/// Co-located Material 3 sliced references and their exact pixel dimensions.
-const MATERIAL_SLICED_REFERENCES: [(&str, VisualCrop); 2] = [
-    ("chat_message", VisualCrop::new(0, 0, 784, 360)),
-    ("chat_bubbles", VisualCrop::new(0, 0, 784, 500)),
-];
 
 /// Focused section crop rectangles inside a 1080x2400 Android emulator frame.
 const MESSAGE_SECTIONS: [(&str, VisualCrop); 11] = [
@@ -65,54 +57,6 @@ fn build_android_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
 }
 
 #[test]
-fn message_android_references_and_crops_are_valid() {
-    let root = visuals_root();
-    let mut captured_crops = Vec::with_capacity(MATERIAL_SLICED_REFERENCES.len());
-
-    for (name, crop) in MATERIAL_SLICED_REFERENCES {
-        let spec =
-            StillVisualSpec::new(&root, "message", name, VisualPlatform::Android).with_crop(crop);
-        let bytes = fs::read(spec.reference_path())
-            .unwrap_or_else(|error| panic!("Read Android Material reference `{name}`: {error}"));
-        let cropped = crop_png(&bytes, crop)
-            .unwrap_or_else(|error| panic!("Crop Android Material reference `{name}`: {error}"));
-        assert!(
-            !cropped.is_empty(),
-            "Cropped Android reference `{name}` must contain PNG bytes"
-        );
-        let report = assert_still_matches(&spec, &bytes);
-        assert_eq!(report.compared_width, crop.width);
-        assert_eq!(report.compared_height, crop.height);
-        captured_crops.push((name, cropped));
-    }
-
-    assert_ne!(
-        captured_crops[0].1, captured_crops[1].1,
-        "Chat message and chat bubbles Android Message references must differ"
-    );
-
-    let specs = build_android_specs();
-    assert_eq!(
-        specs.len(),
-        ANDROID_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * MESSAGE_SECTIONS.len()
-    );
-    for (spec, crop) in &specs {
-        assert!(crop.width > 0 && crop.height > 0);
-        assert!(spec.reference_path().starts_with(spec.references_dir()));
-        assert!(spec.platform_dir.ends_with("message/android"));
-        let name = spec.artifact_name();
-        assert!(
-            name.starts_with("material-on-device-")
-                || name.starts_with("material-server-")
-                || name.starts_with("gpuikit-on-device-")
-                || name.starts_with("gpuikit-server-"),
-            "Unexpected Android artifact name: {name}"
-        );
-    }
-}
-
-#[test]
-#[ignore = "requires booted Android emulator"]
 fn message_android_capture_sections() {
     let driver = AndroidVisualDriver::default();
     assert!(

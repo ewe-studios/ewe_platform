@@ -1017,7 +1017,7 @@ fn handle_input<const SERVER: bool, T>(
         }
         return Ok(());
     }
-    if event.event_name == "change" {
+    if matches!(event.event_name.as_str(), "input" | "change" | "submit") {
         let field = ["form-name", "form-email", "form-bio"]
             .into_iter()
             .find(|id| site.owns(document, id, event));

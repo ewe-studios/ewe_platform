@@ -2864,6 +2864,7 @@ dependencies = [
  "foundation_ui_wire",
  "foundation_wasm_jsruntime",
  "gpui",
+ "image",
  "num-traits",
  "serde",
  "serde_json",

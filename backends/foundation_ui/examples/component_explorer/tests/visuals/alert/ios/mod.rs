@@ -67,7 +67,6 @@ fn alert_ios_visual_specs_cover_themes_modes_and_sections() {
 }
 
 #[test]
-#[ignore = "requires booted iOS Simulator"]
 fn alert_ios_capture_sections() {
     let driver = IosVisualDriver::default();
     assert!(

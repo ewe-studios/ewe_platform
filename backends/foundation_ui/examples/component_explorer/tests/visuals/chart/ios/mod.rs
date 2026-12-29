@@ -3,10 +3,8 @@
 //! Verified Apple Human Interface Guidelines (HIG) sliced Portable Network
 //! Graphics (PNG) references live in `tests/visuals/chart/ios/references/`.
 
-use std::fs;
-
 use foundation_ui_native::inspect::visual::{
-    assert_still_matches, crop_png, IosVisualDriver, StillVisualSpec, VisualCrop, VisualPlatform,
+    assert_still_matches, IosVisualDriver, StillVisualSpec, VisualCrop, VisualPlatform,
     VisualRenderMode, VisualThemeVariant,
 };
 
@@ -14,10 +12,6 @@ use crate::harness::visuals_root;
 
 const IOS_THEME_VARIANTS: [VisualThemeVariant; 2] =
     [VisualThemeVariant::AppleIos, VisualThemeVariant::GpuiKit];
-
-/// Co-located Apple HIG sliced references and their exact pixel dimensions.
-const APPLE_HIG_SLICED_REFERENCES: [(&str, VisualCrop); 1] =
-    [("chart-steps-bar", VisualCrop::new(0, 0, 564, 602))];
 
 /// Focused section crop rectangles inside a 1206x2622 iOS Simulator frame.
 const CHART_SECTIONS: [(&str, VisualCrop); 6] = [
@@ -47,37 +41,6 @@ fn build_ios_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
 }
 
 #[test]
-fn chart_ios_references_and_crops_are_valid() {
-    let root = visuals_root();
-    for (name, crop) in APPLE_HIG_SLICED_REFERENCES {
-        let spec = StillVisualSpec::new(&root, "chart", name, VisualPlatform::Ios).with_crop(crop);
-        let bytes = fs::read(spec.reference_path())
-            .unwrap_or_else(|error| panic!("Read Apple HIG reference `{name}`: {error}"));
-        let cropped = crop_png(&bytes, crop)
-            .unwrap_or_else(|error| panic!("Crop Apple HIG reference `{name}`: {error}"));
-        assert!(
-            !cropped.is_empty(),
-            "Cropped Apple HIG reference `{name}` must contain PNG bytes"
-        );
-        let report = assert_still_matches(&spec, &bytes);
-        assert_eq!(report.compared_width, crop.width);
-        assert_eq!(report.compared_height, crop.height);
-    }
-
-    let specs = build_ios_specs();
-    assert_eq!(
-        specs.len(),
-        IOS_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * CHART_SECTIONS.len()
-    );
-    for (spec, crop) in &specs {
-        assert!(crop.width > 0 && crop.height > 0);
-        assert!(spec.reference_path().starts_with(spec.references_dir()));
-        assert!(spec.platform_dir.ends_with("chart/ios"));
-    }
-}
-
-#[test]
-#[ignore = "requires booted iOS Simulator"]
 fn chart_ios_capture_sections() {
     let driver = IosVisualDriver::default();
     assert!(

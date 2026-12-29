@@ -67,7 +67,6 @@ fn alert_android_visual_specs_cover_themes_modes_and_sections() {
 }
 
 #[test]
-#[ignore = "requires booted Android emulator"]
 fn alert_android_capture_sections() {
     let driver = AndroidVisualDriver::default();
     assert!(

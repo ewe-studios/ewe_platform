@@ -33,6 +33,7 @@ fn capture_section_light_and_dark(section_key: &str, selector: &str) {
         );
 
         page.set_theme("dark");
+        std::thread::sleep(std::time::Duration::from_millis(250));
         page.assert_no_errors(&format!("form-web-{section_key}-dark"));
         let dark_png = page
             .capture_element(selector)
@@ -92,6 +93,10 @@ fn form_web_future_events_field_section() {
 }
 
 #[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "Single session walks every layout combination sequentially to verify cross-layout visual differences"
+)]
 fn form_web_options_menu_and_layouts() {
     let config = VisualCaptureConfig::default();
     with_web_session(config, |page| {
@@ -304,14 +309,14 @@ fn form_web_birthday_picker_interaction() {
         page.click_id("form-birthday-open");
         page.wait_for_condition(
             "birthday calendar dropdown visible",
-            "Boolean(document.getElementById('form-birthday-month-label') && document.getElementById('form-birthday-year-label'))",
+            "Boolean(document.getElementById('form-birthday-popup') && document.getElementById('form-birthday-month-label') && document.getElementById('form-birthday-year-label'))",
         );
         page.settle_reactive();
         page.assert_no_errors("form-web-birthday-open-light");
 
         let open_light = page
-            .capture_element("#form-birthday-field")
-            .expect("Capture open Birthday picker in Light theme");
+            .capture_element("#form-birthday-popup")
+            .expect("Capture open Birthday picker popup in Light theme");
         assert_still_matches(&server_spec("birthday-open-light"), &open_light);
         assert_ne!(
             closed_light, open_light,
@@ -321,8 +326,8 @@ fn form_web_birthday_picker_interaction() {
         page.set_theme("dark");
         page.assert_no_errors("form-web-birthday-open-dark");
         let open_dark = page
-            .capture_element("#form-birthday-field")
-            .expect("Capture open Birthday picker in Dark theme");
+            .capture_element("#form-birthday-popup")
+            .expect("Capture open Birthday picker popup in Dark theme");
         assert_still_matches(&server_spec("birthday-open-dark"), &open_dark);
         assert_ne!(
             open_light, open_dark,
@@ -436,7 +441,13 @@ fn form_web_linked_newsletter_and_future_events() {
             .expect("Capture initial Future events checkbox field");
 
         page.click_id("form-newsletter");
+        page.wait_for_condition(
+            "newsletter and future events checked",
+            "Boolean(document.getElementById('form-newsletter')?.checked && document.getElementById('form-future-events')?.checked)",
+        );
         page.settle_reactive();
+        // Wait for any CSS switch transition to finish so the checked still is deterministic.
+        std::thread::sleep(std::time::Duration::from_millis(250));
         page.assert_no_errors("form-web-newsletter-checked-light");
 
         let checked_switch = page
@@ -461,6 +472,7 @@ fn form_web_linked_newsletter_and_future_events() {
         );
 
         page.set_theme("dark");
+        std::thread::sleep(std::time::Duration::from_millis(250));
         page.assert_no_errors("form-web-newsletter-checked-dark");
         let checked_switch_dark = page
             .capture_element("#form-newsletter-field")

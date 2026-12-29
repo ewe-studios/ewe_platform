@@ -69,6 +69,47 @@ fn android_bounds_parse_and_geometry() {
 }
 
 #[test]
+fn android_bounds_overlaps_checks_positive_area_intersection() {
+    let top_bar = AndroidBounds {
+        left: 0,
+        top: 63,
+        right: 1080,
+        bottom: 231,
+    };
+    let overlapping = AndroidBounds {
+        left: 200,
+        top: 100,
+        right: 880,
+        bottom: 200,
+    };
+    let touching_below = AndroidBounds {
+        left: 48,
+        top: 231,
+        right: 1032,
+        bottom: 360,
+    };
+    let separated_below = AndroidBounds {
+        left: 48,
+        top: 252,
+        right: 1032,
+        bottom: 380,
+    };
+    let empty = AndroidBounds {
+        left: 200,
+        top: 100,
+        right: 200,
+        bottom: 100,
+    };
+
+    assert!(top_bar.overlaps(&overlapping));
+    assert!(overlapping.overlaps(&top_bar));
+    assert!(!top_bar.overlaps(&touching_below));
+    assert!(!top_bar.overlaps(&separated_below));
+    assert!(!top_bar.overlaps(&empty));
+    assert!(!empty.overlaps(&top_bar));
+}
+
+#[test]
 fn android_hierarchy_parses_compose_nodes_entities_and_descendant_text() {
     let xml = r#"<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">

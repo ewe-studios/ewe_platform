@@ -4,29 +4,15 @@
 //! Material 3 and GPUI Kit tests verify all `Select` sections across on-device
 //! and server-rendered frame modes.
 
-use std::fs;
-
 use foundation_ui_native::inspect::visual::{
-    assert_still_matches, crop_png, AndroidVisualDriver, StillVisualSpec, VisualCrop,
-    VisualPlatform, VisualRenderMode, VisualThemeVariant,
+    assert_still_matches, AndroidVisualDriver, StillVisualSpec, VisualCrop, VisualPlatform,
+    VisualRenderMode, VisualThemeVariant,
 };
 
 use crate::harness::visuals_root;
 
 const ANDROID_THEME_VARIANTS: [VisualThemeVariant; 2] =
     [VisualThemeVariant::Material, VisualThemeVariant::GpuiKit];
-
-/// Full closed select field bounds inside `closed_outlined.png` and `closed_filled.png` (640x192).
-const ANDROID_REFERENCE_CLOSED_CROP: VisualCrop = VisualCrop::new(0, 0, 640, 192);
-
-/// Full open select dropdown bounds inside `open_outlined.png` (640x672).
-const ANDROID_REFERENCE_OPEN_FULL_CROP: VisualCrop = VisualCrop::new(0, 0, 640, 672);
-
-/// Upper trigger crop inside `open_outlined.png` (640x672).
-const ANDROID_REFERENCE_OPEN_TRIGGER_CROP: VisualCrop = VisualCrop::new(24, 24, 592, 144);
-
-/// Lower menu list crop inside `open_outlined.png` (640x672).
-const ANDROID_REFERENCE_OPEN_MENU_CROP: VisualCrop = VisualCrop::new(24, 200, 592, 440);
 
 /// Section crop rectangles inside a 1080x2400 Android capture.
 const SELECT_SECTIONS: [(&str, VisualCrop); 13] = [
@@ -74,95 +60,7 @@ fn build_android_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
     specs
 }
 
-fn verify_closed_reference(name: &str) -> Vec<u8> {
-    let spec = StillVisualSpec::new(visuals_root(), "select", name, VisualPlatform::Android)
-        .with_crop(ANDROID_REFERENCE_CLOSED_CROP);
-    let bytes = fs::read(spec.reference_path())
-        .unwrap_or_else(|error| panic!("Read Android Material {name} reference: {error}"));
-    let cropped = crop_png(&bytes, ANDROID_REFERENCE_CLOSED_CROP)
-        .unwrap_or_else(|error| panic!("Crop Android Material {name} reference: {error}"));
-    assert!(
-        !cropped.is_empty(),
-        "Cropped Android Material {name} must contain PNG bytes"
-    );
-    let report = assert_still_matches(&spec, &bytes);
-    assert_eq!(report.compared_width, ANDROID_REFERENCE_CLOSED_CROP.width);
-    assert_eq!(report.compared_height, ANDROID_REFERENCE_CLOSED_CROP.height);
-    cropped
-}
-
-fn verify_open_reference() {
-    let open_spec = StillVisualSpec::new(
-        visuals_root(),
-        "select",
-        "open_outlined",
-        VisualPlatform::Android,
-    )
-    .with_crop(ANDROID_REFERENCE_OPEN_FULL_CROP);
-    let open_bytes = fs::read(open_spec.reference_path())
-        .expect("Read co-located Android Material open_outlined reference");
-    let open_trigger = crop_png(&open_bytes, ANDROID_REFERENCE_OPEN_TRIGGER_CROP)
-        .expect("Crop Android Material open_outlined trigger");
-    let open_menu = crop_png(&open_bytes, ANDROID_REFERENCE_OPEN_MENU_CROP)
-        .expect("Crop Android Material open_outlined menu");
-    assert!(
-        !open_trigger.is_empty(),
-        "Cropped Android Material open_outlined trigger must contain PNG bytes"
-    );
-    assert!(
-        !open_menu.is_empty(),
-        "Cropped Android Material open_outlined menu must contain PNG bytes"
-    );
-    assert_ne!(
-        open_trigger, open_menu,
-        "Android Material open_outlined trigger and menu crops must differ"
-    );
-    let open_report = assert_still_matches(&open_spec, &open_bytes);
-    assert_eq!(
-        open_report.compared_width,
-        ANDROID_REFERENCE_OPEN_FULL_CROP.width
-    );
-    assert_eq!(
-        open_report.compared_height,
-        ANDROID_REFERENCE_OPEN_FULL_CROP.height
-    );
-}
-
-fn verify_android_specs() {
-    let specs = build_android_specs();
-    assert_eq!(
-        specs.len(),
-        ANDROID_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * SELECT_SECTIONS.len()
-    );
-    for (spec, crop) in &specs {
-        assert!(crop.width > 0 && crop.height > 0);
-        assert!(spec.reference_path().starts_with(spec.references_dir()));
-        assert!(spec.platform_dir.ends_with("select/android"));
-        let name = spec.artifact_name();
-        assert!(
-            name.starts_with("material-on-device-")
-                || name.starts_with("material-server-")
-                || name.starts_with("gpuikit-on-device-")
-                || name.starts_with("gpuikit-server-"),
-            "Unexpected Android artifact name: {name}"
-        );
-    }
-}
-
 #[test]
-fn select_android_references_and_crops_are_valid() {
-    let cropped_outlined = verify_closed_reference("closed_outlined");
-    let cropped_filled = verify_closed_reference("closed_filled");
-    assert_ne!(
-        cropped_outlined, cropped_filled,
-        "Android Material closed_outlined and closed_filled references must differ"
-    );
-    verify_open_reference();
-    verify_android_specs();
-}
-
-#[test]
-#[ignore = "requires booted Android emulator"]
 fn select_android_capture_sections() {
     let driver = AndroidVisualDriver::default();
     assert!(

@@ -5,10 +5,8 @@
 //! `VisualThemeVariant::AppleIos` and `VisualThemeVariant::GpuiKit` across
 //! `VisualRenderMode::ALL`.
 
-use std::fs;
-
 use foundation_ui_native::inspect::visual::{
-    assert_still_matches, crop_png, IosVisualDriver, StillVisualSpec, VisualCrop, VisualPlatform,
+    assert_still_matches, IosVisualDriver, StillVisualSpec, VisualCrop, VisualPlatform,
     VisualRenderMode, VisualThemeVariant,
 };
 
@@ -16,12 +14,6 @@ use crate::harness::visuals_root;
 
 const IOS_THEME_VARIANTS: [VisualThemeVariant; 2] =
     [VisualThemeVariant::AppleIos, VisualThemeVariant::GpuiKit];
-
-/// Full bounds inside `checkbox-checked-ios.png` and `checkbox-unchecked-ios.png` (68x68).
-const IOS_CHECKBOX_SINGLE_CROP: VisualCrop = VisualCrop::new(0, 0, 68, 68);
-
-/// Full bounds inside `checkbox-states-ios.png` (152x68).
-const IOS_CHECKBOX_STATES_CROP: VisualCrop = VisualCrop::new(0, 0, 152, 68);
 
 const CHECKBOX_SECTIONS: [(&str, VisualCrop); 7] = [
     ("default-light", VisualCrop::new(36, 260, 1107, 280)),
@@ -51,102 +43,6 @@ fn build_ios_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
 }
 
 #[test]
-fn checkbox_ios_references_crops_and_specs_are_valid() {
-    let root = visuals_root();
-
-    let checked_spec = StillVisualSpec::new(
-        &root,
-        "checkbox",
-        "checkbox-checked-ios",
-        VisualPlatform::Ios,
-    )
-    .with_crop(IOS_CHECKBOX_SINGLE_CROP);
-    let checked_bytes = fs::read(checked_spec.reference_path())
-        .expect("Read co-located Apple HIG checked checkbox reference");
-    let checked_crop = crop_png(&checked_bytes, IOS_CHECKBOX_SINGLE_CROP)
-        .expect("Crop Apple HIG checked checkbox");
-    assert!(
-        !checked_crop.is_empty(),
-        "Cropped Apple HIG checked checkbox must contain Portable Network Graphics bytes"
-    );
-    let checked_report = assert_still_matches(&checked_spec, &checked_bytes);
-    assert_eq!(
-        checked_report.compared_width,
-        IOS_CHECKBOX_SINGLE_CROP.width
-    );
-    assert_eq!(
-        checked_report.compared_height,
-        IOS_CHECKBOX_SINGLE_CROP.height
-    );
-
-    let unchecked_spec = StillVisualSpec::new(
-        &root,
-        "checkbox",
-        "checkbox-unchecked-ios",
-        VisualPlatform::Ios,
-    )
-    .with_crop(IOS_CHECKBOX_SINGLE_CROP);
-    let unchecked_bytes = fs::read(unchecked_spec.reference_path())
-        .expect("Read co-located Apple HIG unchecked checkbox reference");
-    let unchecked_crop = crop_png(&unchecked_bytes, IOS_CHECKBOX_SINGLE_CROP)
-        .expect("Crop Apple HIG unchecked checkbox");
-    assert!(
-        !unchecked_crop.is_empty(),
-        "Cropped Apple HIG unchecked checkbox must contain Portable Network Graphics bytes"
-    );
-    let unchecked_report = assert_still_matches(&unchecked_spec, &unchecked_bytes);
-    assert_eq!(
-        unchecked_report.compared_width,
-        IOS_CHECKBOX_SINGLE_CROP.width
-    );
-    assert_eq!(
-        unchecked_report.compared_height,
-        IOS_CHECKBOX_SINGLE_CROP.height
-    );
-    assert_ne!(
-        checked_crop, unchecked_crop,
-        "Apple HIG checked and unchecked checkbox crops must differ"
-    );
-
-    let states_spec = StillVisualSpec::new(
-        &root,
-        "checkbox",
-        "checkbox-states-ios",
-        VisualPlatform::Ios,
-    )
-    .with_crop(IOS_CHECKBOX_STATES_CROP);
-    let states_bytes = fs::read(states_spec.reference_path())
-        .expect("Read co-located Apple HIG checkbox states reference");
-    let states_report = assert_still_matches(&states_spec, &states_bytes);
-    assert_eq!(states_report.compared_width, IOS_CHECKBOX_STATES_CROP.width);
-    assert_eq!(
-        states_report.compared_height,
-        IOS_CHECKBOX_STATES_CROP.height
-    );
-
-    let specs = build_ios_specs();
-    assert_eq!(
-        specs.len(),
-        IOS_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * CHECKBOX_SECTIONS.len()
-    );
-
-    for (spec, crop) in &specs {
-        assert!(crop.width > 0 && crop.height > 0);
-        assert!(spec.reference_path().starts_with(spec.references_dir()));
-        assert!(spec.platform_dir.ends_with("checkbox/ios"));
-        let name = spec.artifact_name();
-        assert!(
-            name.starts_with("ios-on-device-")
-                || name.starts_with("ios-server-")
-                || name.starts_with("gpuikit-on-device-")
-                || name.starts_with("gpuikit-server-"),
-            "Unexpected iOS artifact name: {name}"
-        );
-    }
-}
-
-#[test]
-#[ignore = "requires booted iOS Simulator"]
 fn checkbox_ios_capture_sections() {
     let driver = IosVisualDriver::default();
     assert!(

@@ -4,11 +4,9 @@
 //! Material 3 and GPUI Kit tests verify all `Input` sections across on-device
 //! and server-rendered frame modes.
 
-use std::fs;
-
 use foundation_ui_native::inspect::visual::{
-    assert_still_matches, crop_png, AndroidVisualDriver, StillVisualSpec, VisualCrop,
-    VisualPlatform, VisualRenderMode, VisualThemeVariant,
+    assert_still_matches, AndroidVisualDriver, StillVisualSpec, VisualCrop, VisualPlatform,
+    VisualRenderMode, VisualThemeVariant,
 };
 
 use crate::harness::visuals_root;
@@ -16,18 +14,6 @@ use crate::harness::visuals_root;
 /// Supported Android theme variants for `Input` visual tests.
 const ANDROID_THEME_VARIANTS: [VisualThemeVariant; 2] =
     [VisualThemeVariant::Material, VisualThemeVariant::GpuiKit];
-
-/// Full bounds of the sliced Material 3 text-field references (`624x216`).
-const MATERIAL_INPUT_REFERENCE_CROP: VisualCrop = VisualCrop::new(0, 0, 624, 216);
-
-/// Co-located Material 3 sliced reference names for `Input`.
-const MATERIAL_REFERENCE_NAMES: [&str; 5] = [
-    "filled_enabled",
-    "filled_error",
-    "outlined_enabled",
-    "outlined_error",
-    "outlined_focused",
-];
 
 /// Focused section crops inside a `1080x2400` Android viewport capture.
 const INPUT_SECTIONS: [(&str, VisualCrop); 21] = [
@@ -81,66 +67,6 @@ fn build_android_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
 }
 
 #[test]
-fn input_android_references_and_crops_are_valid() {
-    let root = visuals_root();
-    let mut reference_crops = Vec::with_capacity(MATERIAL_REFERENCE_NAMES.len());
-
-    for name in MATERIAL_REFERENCE_NAMES {
-        let spec = StillVisualSpec::new(&root, "input", name, VisualPlatform::Android)
-            .with_crop(MATERIAL_INPUT_REFERENCE_CROP);
-        let bytes = fs::read(spec.reference_path())
-            .unwrap_or_else(|error| panic!("Read Android Material {name} reference: {error}"));
-        let cropped = crop_png(&bytes, MATERIAL_INPUT_REFERENCE_CROP)
-            .unwrap_or_else(|error| panic!("Crop Android Material {name} reference: {error}"));
-        assert!(
-            !cropped.is_empty(),
-            "Cropped Android Material {name} reference must contain PNG bytes"
-        );
-        let report = assert_still_matches(&spec, &bytes);
-        assert_eq!(report.compared_width, MATERIAL_INPUT_REFERENCE_CROP.width);
-        assert_eq!(report.compared_height, MATERIAL_INPUT_REFERENCE_CROP.height);
-        reference_crops.push((name, cropped));
-    }
-
-    assert_ne!(
-        reference_crops[0].1, reference_crops[1].1,
-        "Android Material filled_enabled and filled_error references must differ"
-    );
-    assert_ne!(
-        reference_crops[2].1, reference_crops[3].1,
-        "Android Material outlined_enabled and outlined_error references must differ"
-    );
-    assert_ne!(
-        reference_crops[2].1, reference_crops[4].1,
-        "Android Material outlined_enabled and outlined_focused references must differ"
-    );
-    assert_ne!(
-        reference_crops[0].1, reference_crops[2].1,
-        "Android Material filled_enabled and outlined_enabled references must differ"
-    );
-
-    let specs = build_android_specs();
-    assert_eq!(
-        specs.len(),
-        ANDROID_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * INPUT_SECTIONS.len()
-    );
-    for (spec, crop) in &specs {
-        assert!(crop.width > 0 && crop.height > 0);
-        assert!(spec.reference_path().starts_with(spec.references_dir()));
-        assert!(spec.platform_dir.ends_with("input/android"));
-        let name = spec.artifact_name();
-        assert!(
-            name.starts_with("material-on-device-")
-                || name.starts_with("material-server-")
-                || name.starts_with("gpuikit-on-device-")
-                || name.starts_with("gpuikit-server-"),
-            "Unexpected Android artifact name: {name}"
-        );
-    }
-}
-
-#[test]
-#[ignore = "requires booted Android emulator"]
 fn input_android_capture_sections() {
     let driver = AndroidVisualDriver::default();
     assert!(

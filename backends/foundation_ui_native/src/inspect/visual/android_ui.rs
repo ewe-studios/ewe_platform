@@ -226,6 +226,17 @@ impl AndroidBounds {
         self.left < self.right && self.top < self.bottom
     }
 
+    /// Return true when both bounding boxes are visible and intersect with positive area.
+    #[must_use]
+    pub const fn overlaps(&self, other: &Self) -> bool {
+        self.is_visible()
+            && other.is_visible()
+            && self.left < other.right
+            && other.left < self.right
+            && self.top < other.bottom
+            && other.top < self.bottom
+    }
+
     /// Return the integer center coordinate `(x, y)` of this bounding box.
     #[must_use]
     pub const fn center(self) -> (i32, i32) {
