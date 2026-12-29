@@ -12,14 +12,16 @@ use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     validate_and_normalize_document, AuditEventPage, AuditEventQuery, AuditEventType,
-    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest, NameLimits,
-    OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
-    PromiseDocument, PromiseFuture, PromiseId, PromiseName, PromiseStatus, PromiseStore,
-    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule,
-    ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport,
-    UpdateDocumentRequest,
+    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
+    LockTaskRequest, NameLimits, NoopQuarantineAlertSink, OverlapPolicy, PauseScheduleRequest,
+    Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseFuture, PromiseId,
+    PromiseName, PromiseStatus, PromiseStore, PromiseStoreError, QuarantineAlert,
+    QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
+    QuarantinePolicy, QuarantineRecord, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
+    TickSchedulesReport, UpdateDocumentRequest,
 };
 use foundation_vfs::EmptyFs;
 use serde_json::json;
@@ -31,14 +33,17 @@ use crate::core::storage_provider::{DataValue, QueryStore};
 use crate::stores::durable_promises::postgres::migrations::postgres_promise_migrations;
 use crate::stores::durable_promises::shared::{
     actor_param, authorize_document_update, build_initial_state, compute_lock_expiry,
-    decode_ancestor_deadline_row, decode_audit_event_row, decode_promise_id, decode_promise_row,
+    compute_quarantine_settlement, compute_retry_delay_ms, decode_ancestor_deadline_row,
+    decode_audit_event_row, decode_promise_id, decode_promise_row, decode_quarantine_row,
     decode_schedule_row, default_deadline_ms, document_content_hash_hex, encode_opt_payload_params,
-    i64_to_u64, map_storage_err, matches_idempotent_schedule, matches_idempotent_spec, now_ms,
-    opt_actor_param, opt_blob_param, opt_promise_id_param, opt_task_id_param, opt_text_param,
+    evaluate_quarantine_gate, i64_to_u64, map_storage_err, matches_idempotent_schedule,
+    matches_idempotent_spec, now_ms, opt_actor_param, opt_blob_param, opt_promise_id_param,
+    opt_quarantine_policy_param, opt_retry_policy_param, opt_task_id_param, opt_text_param,
     opt_u64_param, promise_id_param, promise_status_to_str, schedule_id_param,
     select_misfire_slots, serialize_audit_details, serialize_metadata, serialize_misfire_policy,
-    task_id_param, task_status_to_str, u64_to_i64, validate_create_limits, validate_result_limit,
-    validate_schedule_request, AncestorDeadlineRow, CreateSpec, ExpandedAncestor, WaiterRegistry,
+    serialize_quarantine_policy, task_id_param, task_status_to_str, u64_to_i64,
+    validate_create_limits, validate_result_limit, validate_schedule_request, AncestorDeadlineRow,
+    CreateSpec, ExpandedAncestor, QuarantineGateOutcome, WaiterRegistry,
 };
 
 const SELECT_PROMISE_COLUMNS: &str = "\
@@ -71,7 +76,13 @@ SELECT \
     t.locked_by, \
     t.lock_expires_at, \
     t.settled_by AS task_settled_by, \
-    p.start_at \
+    p.start_at, \
+    p.quarantine_policy, \
+    t.attempt, \
+    t.max_attempts, \
+    t.retry_policy, \
+    t.last_error, \
+    t.last_error_blob \
 FROM durable_promises p \
 LEFT JOIN durable_tasks t ON t.promise_id = p.id";
 
@@ -96,8 +107,28 @@ SELECT \
     last_promise_id, \
     requester_identity, \
     created_at, \
-    updated_at \
+    updated_at, \
+    retry_policy, \
+    quarantine_policy \
 FROM durable_schedules";
+
+const SELECT_QUARANTINE_COLUMNS: &str = "\
+SELECT \
+    action_name, \
+    version, \
+    scope_key, \
+    status, \
+    policy, \
+    consecutive_failures, \
+    quarantine_level, \
+    requests_since_probe, \
+    requests_rejected, \
+    probe_in_flight, \
+    probe_promise_id, \
+    last_failure_at, \
+    quarantined_at, \
+    updated_at \
+FROM durable_quarantines";
 
 /// Durable promise and task store backed by a PostgreSQL [`QueryStore`].
 ///
@@ -110,6 +141,7 @@ pub struct PostgresPromiseStore<Q: QueryStore> {
     name_limits: NameLimits,
     write_lock: Arc<async_lock::Mutex<()>>,
     waiters: WaiterRegistry,
+    alert_sink: Arc<dyn QuarantineAlertSink>,
 }
 
 impl<Q: QueryStore> Clone for PostgresPromiseStore<Q> {
@@ -122,6 +154,7 @@ impl<Q: QueryStore> Clone for PostgresPromiseStore<Q> {
             name_limits: self.name_limits,
             write_lock: Arc::clone(&self.write_lock),
             waiters: self.waiters.clone(),
+            alert_sink: Arc::clone(&self.alert_sink),
         }
     }
 }
@@ -143,6 +176,26 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             name_limits: NameLimits::default(),
             write_lock: Arc::new(async_lock::Mutex::new(())),
             waiters: WaiterRegistry::new(),
+            alert_sink: Arc::new(NoopQuarantineAlertSink),
+        }
+    }
+
+    /// Attaches a custom [`QuarantineAlertSink`] to receive quarantine notifications.
+    #[must_use]
+    pub fn with_quarantine_alert_sink(mut self, sink: Arc<dyn QuarantineAlertSink>) -> Self {
+        self.alert_sink = sink;
+        self
+    }
+
+    /// Borrows the configured [`QuarantineAlertSink`].
+    #[must_use]
+    pub fn quarantine_alert_sink(&self) -> &Arc<dyn QuarantineAlertSink> {
+        &self.alert_sink
+    }
+
+    fn emit_alerts(&self, alerts: Vec<QuarantineAlert>) {
+        for alert in alerts {
+            self.alert_sink.on_alert(alert);
         }
     }
 
@@ -167,6 +220,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             name_limits,
             write_lock: Arc::new(async_lock::Mutex::new(())),
             waiters: WaiterRegistry::new(),
+            alert_sink: Arc::new(NoopQuarantineAlertSink),
         })
     }
 
@@ -188,6 +242,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             name_limits,
             write_lock: Arc::clone(&self.write_lock),
             waiters: self.waiters.clone(),
+            alert_sink: Arc::clone(&self.alert_sink),
         })
     }
 
@@ -549,11 +604,135 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         Ok(updated)
     }
 
+    async fn fetch_quarantine(
+        &self,
+        action_name: &str,
+        version: &str,
+        scope_key: &str,
+    ) -> Result<Option<QuarantineRecord>, PromiseStoreError> {
+        let sql = format!(
+            "{SELECT_QUARANTINE_COLUMNS} WHERE action_name = $1 AND version = $2 AND scope_key = $3"
+        );
+        let rows = self
+            .query_store
+            .query(
+                &sql,
+                &[
+                    DataValue::Text(action_name.to_owned()),
+                    DataValue::Text(version.to_owned()),
+                    DataValue::Text(scope_key.to_lowercase()),
+                ],
+            )
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        rows.first().map(decode_quarantine_row).transpose()
+    }
+
+    fn build_upsert_quarantine_statement(
+        record: &QuarantineRecord,
+    ) -> Result<(String, Vec<DataValue>), PromiseStoreError> {
+        let policy_json = serialize_quarantine_policy(record.policy)?;
+        let sql = String::from(
+            "INSERT INTO durable_quarantines (\
+                action_name, version, scope_key, status, policy, \
+                consecutive_failures, quarantine_level, requests_since_probe, \
+                requests_rejected, probe_in_flight, probe_promise_id, \
+                last_failure_at, quarantined_at, updated_at\
+            ) VALUES (\
+                $1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13, $14\
+            ) \
+            ON CONFLICT(action_name, version, scope_key) DO UPDATE SET \
+                status = EXCLUDED.status, \
+                policy = EXCLUDED.policy, \
+                consecutive_failures = EXCLUDED.consecutive_failures, \
+                quarantine_level = EXCLUDED.quarantine_level, \
+                requests_since_probe = EXCLUDED.requests_since_probe, \
+                requests_rejected = EXCLUDED.requests_rejected, \
+                probe_in_flight = EXCLUDED.probe_in_flight, \
+                probe_promise_id = EXCLUDED.probe_promise_id, \
+                last_failure_at = EXCLUDED.last_failure_at, \
+                quarantined_at = EXCLUDED.quarantined_at, \
+                updated_at = EXCLUDED.updated_at",
+        );
+        Ok((
+            sql,
+            vec![
+                DataValue::Text(record.action_name.clone()),
+                DataValue::Text(record.version.clone()),
+                DataValue::Text(record.scope_key.to_lowercase()),
+                DataValue::Text(record.status.as_str().to_owned()),
+                DataValue::Text(policy_json),
+                DataValue::Integer(i64::from(record.consecutive_failures)),
+                DataValue::Integer(i64::from(record.quarantine_level)),
+                DataValue::Integer(i64::from(record.requests_since_probe)),
+                DataValue::Integer(u64_to_i64(record.requests_rejected)),
+                DataValue::Integer(i64::from(record.probe_in_flight)),
+                opt_promise_id_param(record.probe_promise_id),
+                opt_u64_param(record.last_failure_at),
+                opt_u64_param(record.quarantined_at),
+                DataValue::Integer(u64_to_i64(record.updated_at)),
+            ],
+        ))
+    }
+
+    async fn push_quarantine_settlement_statements(
+        &self,
+        promise: &Promise,
+        status: PromiseStatus,
+        now: u64,
+        next_seq: &mut u64,
+        statements: &mut Vec<(String, Vec<DataValue>)>,
+        alerts: &mut Vec<QuarantineAlert>,
+    ) -> Result<(), PromiseStoreError> {
+        let existing = self
+            .fetch_quarantine(&promise.action_name, &promise.version, &promise.root_scope)
+            .await?;
+        let effective_policy = promise
+            .quarantine_policy
+            .or(self.config.default_quarantine_policy);
+        let Some(outcome) = compute_quarantine_settlement(
+            existing,
+            promise.id,
+            &promise.action_name,
+            &promise.version,
+            &promise.root_scope,
+            status,
+            effective_policy,
+            now,
+        ) else {
+            return Ok(());
+        };
+        statements.push(Self::build_upsert_quarantine_statement(&outcome.updated)?);
+        if let Some((event_type, from_status, to_status, details)) = outcome.audit {
+            statements.push(Self::build_audit_insert_statement(
+                next_seq,
+                promise.id,
+                &promise.root_scope,
+                promise.task.as_ref().map(|t| t.id),
+                event_type,
+                None,
+                promise.task.as_ref().map(|t| t.fence),
+                Some(from_status),
+                to_status,
+                now,
+                &details,
+            )?);
+        }
+        if let Some(alert) = outcome.alert {
+            alerts.push(alert);
+        }
+        Ok(())
+    }
+
     async fn expire_deadline_db(
         &self,
         promise: &Promise,
         now: u64,
         woken: &mut Vec<PromiseId>,
+        alerts: &mut Vec<QuarantineAlert>,
     ) -> Result<Promise, PromiseStoreError> {
         if promise.status.is_terminal() {
             return Ok(promise.clone());
@@ -563,7 +742,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         updated.result = None;
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let mut statements = Vec::with_capacity(4);
+        let mut statements = Vec::with_capacity(6);
         let update_promise_sql = String::from(
             "UPDATE durable_promises \
              SET status = $1, result = NULL, result_blob = NULL, settled_at = $2 \
@@ -623,6 +802,16 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             &json!({}),
         )?);
 
+        self.push_quarantine_settlement_statements(
+            &updated,
+            PromiseStatus::RejectedTimeout,
+            now,
+            &mut next_seq,
+            &mut statements,
+            alerts,
+        )
+        .await?;
+
         self.query_store
             .execute_batch_statements(&statements)
             .await
@@ -679,6 +868,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         Ok(Some(parent.root.unwrap_or(parent.id)))
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn validate_active_worker_lock(
         &self,
         id: PromiseId,
@@ -687,6 +877,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         allow_blocked: bool,
         now: u64,
         woken: &mut Vec<PromiseId>,
+        alerts: &mut Vec<QuarantineAlert>,
     ) -> Result<Promise, PromiseStoreError> {
         let promise = self
             .fetch_promise_by_id(id)
@@ -694,7 +885,8 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             .ok_or(PromiseStoreError::NotFound)?;
 
         if promise.status == PromiseStatus::Pending && now >= promise.deadline {
-            self.expire_deadline_db(&promise, now, woken).await?;
+            self.expire_deadline_db(&promise, now, woken, alerts)
+                .await?;
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.status == PromiseStatus::RejectedTimeout {
@@ -741,11 +933,12 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         &self,
         spec: &CreateSpec,
         data_hash: [u8; 32],
+        effective_quarantine_policy: Option<QuarantinePolicy>,
     ) -> Result<Option<Promise>, PromiseStoreError> {
         let Some(existing) = self.fetch_promise_by_name(&spec.unique_name).await? else {
             return Ok(None);
         };
-        if matches_idempotent_spec(&existing, spec, data_hash) {
+        if matches_idempotent_spec(&existing, spec, data_hash, effective_quarantine_policy) {
             debug!(
                 promise_id = %existing.id,
                 unique_name = %existing.unique_name,
@@ -761,7 +954,18 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         Err(PromiseStoreError::ParameterConflict)
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn create_inner(&self, mut spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
+        if let Some(policy) = spec.retry_policy {
+            policy.validate(self.config.max_retry_attempts)?;
+        }
+        let effective_quarantine_policy = spec
+            .quarantine_policy
+            .or(self.config.default_quarantine_policy);
+        if let Some(policy) = effective_quarantine_policy {
+            policy.validate()?;
+        }
+
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
         parsed.as_str().clone_into(&mut spec.unique_name);
         spec.root_scope = spec.root_scope.to_lowercase();
@@ -775,7 +979,10 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             .validate_lineage_for_create(&spec, &parsed, promise_id)
             .await?;
 
-        if let Some(existing) = self.lookup_idempotent(&spec, data_hash).await? {
+        if let Some(existing) = self
+            .lookup_idempotent(&spec, data_hash, effective_quarantine_policy)
+            .await?
+        {
             return Ok(CreateOutcome::Existing(existing));
         }
 
@@ -785,6 +992,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
 
         if let Some(parent_id) = spec.parent {
             let mut woken = Vec::new();
+            let mut alerts = Vec::new();
             if let Err(err) = self
                 .validate_active_worker_lock(
                     parent_id,
@@ -793,11 +1001,13 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                     true,
                     now,
                     &mut woken,
+                    &mut alerts,
                 )
                 .await
             {
                 drop(guard);
                 self.waiters.wake_ids(&woken);
+                self.emit_alerts(alerts);
                 return Err(err);
             }
         }
@@ -818,6 +1028,33 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             .await?;
 
         let (status, task) = build_initial_state(&spec, deadline, now)?;
+
+        let mut probe_update_stmt = None;
+        if let Some(existing_q) = self
+            .fetch_quarantine(&spec.action_name, &spec.version, &spec.root_scope)
+            .await?
+        {
+            match evaluate_quarantine_gate(&existing_q, promise_id, now) {
+                QuarantineGateOutcome::AllowNormal => {}
+                QuarantineGateOutcome::AllowProbe(updated_q) => {
+                    probe_update_stmt = Some(Self::build_upsert_quarantine_statement(&updated_q)?);
+                }
+                QuarantineGateOutcome::Reject {
+                    updated,
+                    alert,
+                    error,
+                } => {
+                    let stmt = Self::build_upsert_quarantine_statement(&updated)?;
+                    self.query_store
+                        .execute_batch_statements(&[stmt])
+                        .await
+                        .map_err(map_storage_err)?;
+                    drop(guard);
+                    self.alert_sink.on_alert(alert);
+                    return Err(error);
+                }
+            }
+        }
 
         let promise = Promise {
             id: promise_id,
@@ -840,11 +1077,11 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             task,
             document,
             document_version: 0,
-            quarantine_policy: None,
+            quarantine_policy: effective_quarantine_policy,
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let statements = Self::build_create_statements(
+        let mut statements = Self::build_create_statements(
             &promise,
             doc_blob.as_deref(),
             doc_meta_json,
@@ -852,6 +1089,9 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             now,
             &mut next_seq,
         )?;
+        if let Some(stmt) = probe_update_stmt {
+            statements.push(stmt);
+        }
         self.query_store
             .execute_batch_statements(&statements)
             .await
@@ -868,6 +1108,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         Ok(CreateOutcome::Created(promise))
     }
 
+    #[allow(clippy::too_many_lines)]
     fn build_create_statements(
         promise: &Promise,
         doc_blob: Option<&[u8]>,
@@ -886,17 +1127,19 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         let (data_text, data_blob) = promise.data.encode_for_storage()?;
         let (result_text_param, result_blob_param) =
             encode_opt_payload_params(promise.result.as_ref())?;
+        let quarantine_policy_param = opt_quarantine_policy_param(promise.quarantine_policy)?;
 
-        let mut statements = Vec::with_capacity(3);
+        let mut statements = Vec::with_capacity(4);
         let insert_promise_sql = String::from(
             "INSERT INTO durable_promises (\
                 id, unique_name, root_scope, root_id, parent_id, detached, \
                 action_name, version, data, data_blob, data_hash, metadata, \
                 requester_identity, settled_by, result, result_blob, start_at, deadline, status, \
-                created_at, settled_at, document_blob, document_metadata, document_version\
+                created_at, settled_at, document_blob, document_metadata, document_version, \
+                quarantine_policy\
             ) VALUES (\
                 $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, \
-                $13, $14, $15::jsonb, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24\
+                $13, $14, $15::jsonb, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24, $25::jsonb\
             )",
         );
         statements.push((
@@ -926,15 +1169,22 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 opt_blob_param(doc_blob),
                 opt_text_param(doc_meta_json),
                 DataValue::Integer(u64_to_i64(promise.document_version)),
+                quarantine_policy_param,
             ],
         ));
 
         if let Some(task) = promise.task.as_ref() {
+            let retry_policy_param = opt_retry_policy_param(task.retry_policy)?;
+            let (last_error_text, last_error_blob) =
+                encode_opt_payload_params(task.last_error.as_ref())?;
             let insert_task_sql = String::from(
                 "INSERT INTO durable_tasks (\
                     promise_id, task_id, task_name, action_name, version, \
-                    fence, locked_by, lock_expires_at, settled_by, status\
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+                    fence, locked_by, lock_expires_at, settled_by, status, \
+                    attempt, max_attempts, retry_policy, last_error, last_error_blob\
+                ) VALUES (\
+                    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb, $15\
+                )",
             );
             statements.push((
                 insert_task_sql,
@@ -949,6 +1199,11 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                     opt_u64_param(task.lock_expires_at),
                     opt_actor_param(task.settled_by.as_ref()),
                     DataValue::Text(task_status_to_str(task.status).to_owned()),
+                    DataValue::Integer(i64::from(task.attempt)),
+                    DataValue::Integer(i64::from(task.max_attempts)),
+                    retry_policy_param,
+                    last_error_text,
+                    last_error_blob,
                 ],
             ));
         }
@@ -1060,9 +1315,12 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
 
         if promise.status == PromiseStatus::Pending && now >= promise.deadline {
             let mut woken = Vec::new();
-            self.expire_deadline_db(&promise, now, &mut woken).await?;
+            let mut alerts = Vec::new();
+            self.expire_deadline_db(&promise, now, &mut woken, &mut alerts)
+                .await?;
             drop(guard);
             self.waiters.wake_ids(&woken);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.status == PromiseStatus::RejectedTimeout {
@@ -1213,6 +1471,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         let id = req.payload.promise_id;
 
         let mut woken = Vec::new();
+        let mut alerts = Vec::new();
         let mut promise = match self
             .validate_active_worker_lock(
                 id,
@@ -1221,6 +1480,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 true,
                 now,
                 &mut woken,
+                &mut alerts,
             )
             .await
         {
@@ -1228,6 +1488,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             Err(err) => {
                 drop(guard);
                 self.waiters.wake_ids(&woken);
+                self.emit_alerts(alerts);
                 return Err(err);
             }
         };
@@ -1295,6 +1556,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         let id = req.payload.promise_id;
 
         let mut woken = Vec::new();
+        let mut alerts = Vec::new();
         let mut promise = match self
             .validate_active_worker_lock(
                 id,
@@ -1303,6 +1565,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 true,
                 now,
                 &mut woken,
+                &mut alerts,
             )
             .await
         {
@@ -1310,6 +1573,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             Err(err) => {
                 drop(guard);
                 self.waiters.wake_ids(&woken);
+                self.emit_alerts(alerts);
                 return Err(err);
             }
         };
@@ -1380,9 +1644,12 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
 
         if promise.status == PromiseStatus::Pending && now >= promise.deadline {
             let mut woken = Vec::new();
-            self.expire_deadline_db(&promise, now, &mut woken).await?;
+            let mut alerts = Vec::new();
+            self.expire_deadline_db(&promise, now, &mut woken, &mut alerts)
+                .await?;
             drop(guard);
             self.waiters.wake_ids(&woken);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.status.is_terminal() {
@@ -1405,6 +1672,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         Ok(promise)
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn settle_promise_inner(
         &self,
         req: SignedRequest<SettlePromiseRequest>,
@@ -1433,9 +1701,12 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         }
         if now >= promise.deadline {
             let mut woken = Vec::new();
-            self.expire_deadline_db(&promise, now, &mut woken).await?;
+            let mut alerts = Vec::new();
+            self.expire_deadline_db(&promise, now, &mut woken, &mut alerts)
+                .await?;
             drop(guard);
             self.waiters.wake_ids(&woken);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.task.is_some() {
@@ -1459,7 +1730,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             encode_opt_payload_params(promise.result.as_ref())?;
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let mut statements = Vec::with_capacity(3);
+        let mut statements = Vec::with_capacity(5);
         let update_sql = String::from(
             "UPDATE durable_promises \
              SET status = $1, result = $2::jsonb, result_blob = $3, settled_at = $4, settled_by = $5 \
@@ -1502,17 +1773,30 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             &json!({}),
         )?);
 
+        let mut alerts = Vec::new();
+        self.push_quarantine_settlement_statements(
+            &promise,
+            promise.status,
+            now,
+            &mut next_seq,
+            &mut statements,
+            &mut alerts,
+        )
+        .await?;
+
         self.query_store
             .execute_batch_statements(&statements)
             .await
             .map_err(map_storage_err)?;
         drop(guard);
         self.waiters.wake_ids(&[id]);
+        self.emit_alerts(alerts);
 
         info!(promise_id = %id, status = ?promise.status, "settled taskless promise");
         Ok(promise)
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn settle_task_inner(
         &self,
         req: SignedRequest<SettleTaskRequest>,
@@ -1525,6 +1809,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         let id = req.payload.promise_id;
 
         let mut woken = Vec::new();
+        let mut alerts = Vec::new();
         let mut promise = match self
             .validate_active_worker_lock(
                 id,
@@ -1533,6 +1818,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 false,
                 now,
                 &mut woken,
+                &mut alerts,
             )
             .await
         {
@@ -1540,6 +1826,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             Err(err) => {
                 drop(guard);
                 self.waiters.wake_ids(&woken);
+                self.emit_alerts(alerts);
                 return Err(err);
             }
         };
@@ -1553,6 +1840,99 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             return Err(PromiseStoreError::VersionMismatch);
         }
 
+        // Reschedule retryable failures within attempt budget and deadline.
+        if req.payload.status == TaskStatus::Failed && req.payload.retryable {
+            let retry_candidate = promise.task.as_ref().and_then(|task| {
+                if task.attempt < task.max_attempts {
+                    task.retry_policy
+                        .map(|policy| (task.attempt, task.max_attempts, policy))
+                } else {
+                    None
+                }
+            });
+            if let Some((attempt, max_attempts, policy)) = retry_candidate {
+                let delay_ms = compute_retry_delay_ms(&self.ctx, policy, attempt)?;
+                let next_attempt_at = now.saturating_add(delay_ms);
+                if next_attempt_at < promise.deadline {
+                    let (task_id, new_fence, new_attempt) = {
+                        let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
+                        task.status = TaskStatus::Unlocked;
+                        task.locked_by = None;
+                        task.lock_expires_at = None;
+                        task.fence = task.fence.saturating_add(1);
+                        task.attempt = task.attempt.saturating_add(1);
+                        task.last_error = req.payload.result;
+                        (task.id, task.fence, task.attempt)
+                    };
+                    promise.start_at = Some(next_attempt_at);
+                    let (last_error_text, last_error_blob) = encode_opt_payload_params(
+                        promise.task.as_ref().and_then(|t| t.last_error.as_ref()),
+                    )?;
+                    let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
+                    let statements = vec![
+                        (
+                            String::from("UPDATE durable_promises SET start_at = $1 WHERE id = $2"),
+                            vec![
+                                DataValue::Integer(u64_to_i64(next_attempt_at)),
+                                promise_id_param(id),
+                            ],
+                        ),
+                        (
+                            String::from(
+                                "UPDATE durable_tasks \
+                                 SET status = $1, locked_by = NULL, lock_expires_at = NULL, \
+                                     fence = $2, attempt = $3, last_error = $4::jsonb, \
+                                     last_error_blob = $5 \
+                                 WHERE promise_id = $6",
+                            ),
+                            vec![
+                                DataValue::Text(
+                                    task_status_to_str(TaskStatus::Unlocked).to_owned(),
+                                ),
+                                DataValue::Integer(u64_to_i64(new_fence)),
+                                DataValue::Integer(i64::from(new_attempt)),
+                                last_error_text,
+                                last_error_blob,
+                                promise_id_param(id),
+                            ],
+                        ),
+                        Self::build_audit_insert_statement(
+                            &mut next_seq,
+                            id,
+                            &promise.root_scope,
+                            Some(task_id),
+                            AuditEventType::RetryScheduled,
+                            Some(&req.actor),
+                            Some(new_fence),
+                            Some("locked"),
+                            "unlocked",
+                            now,
+                            &json!({
+                                "attempt": new_attempt,
+                                "max_attempts": max_attempts,
+                                "next_attempt_at": next_attempt_at,
+                                "delay_ms": delay_ms,
+                            }),
+                        )?,
+                    ];
+                    self.query_store
+                        .execute_batch_statements(&statements)
+                        .await
+                        .map_err(map_storage_err)?;
+                    drop(guard);
+                    info!(
+                        promise_id = %id,
+                        attempt = new_attempt,
+                        max_attempts,
+                        next_attempt_at,
+                        delay_ms,
+                        "scheduled retry for task"
+                    );
+                    return Ok(promise);
+                }
+            }
+        }
+
         let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
         task.status = task_status;
         task.locked_by = None;
@@ -1563,7 +1943,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         promise.result = req.payload.result;
 
         let statements = self
-            .build_settle_task_statements(&promise, promise_status, task_status, now)
+            .build_settle_task_statements(&promise, promise_status, task_status, now, &mut alerts)
             .await?;
 
         self.query_store
@@ -1572,6 +1952,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             .map_err(map_storage_err)?;
         drop(guard);
         self.waiters.wake_ids(&[id]);
+        self.emit_alerts(alerts);
 
         info!(
             promise_id = %id,
@@ -1588,13 +1969,14 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         promise_status: PromiseStatus,
         task_status: TaskStatus,
         now: u64,
+        alerts: &mut Vec<QuarantineAlert>,
     ) -> Result<Vec<(String, Vec<DataValue>)>, PromiseStoreError> {
         let id = promise.id;
         let (result_text_param, result_blob_param) =
             encode_opt_payload_params(promise.result.as_ref())?;
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let mut statements = Vec::with_capacity(4);
+        let mut statements = Vec::with_capacity(6);
         let update_promise_sql = String::from(
             "UPDATE durable_promises \
              SET status = $1, result = $2::jsonb, result_blob = $3, settled_at = $4, settled_by = $5 \
@@ -1649,6 +2031,17 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             now,
             &json!({}),
         )?);
+
+        self.push_quarantine_settlement_statements(
+            promise,
+            promise_status,
+            now,
+            &mut next_seq,
+            &mut statements,
+            alerts,
+        )
+        .await?;
+
         Ok(statements)
     }
 
@@ -1712,9 +2105,12 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         }
         if now >= target.deadline {
             let mut woken = Vec::new();
-            self.expire_deadline_db(&target, now, &mut woken).await?;
+            let mut alerts = Vec::new();
+            self.expire_deadline_db(&target, now, &mut woken, &mut alerts)
+                .await?;
             drop(guard);
             self.waiters.wake_ids(&woken);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
@@ -1842,6 +2238,20 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             now,
             details,
         )?);
+        statements.push((
+            String::from(
+                "UPDATE durable_quarantines \
+                 SET probe_in_flight = 0, probe_promise_id = NULL, updated_at = $1 \
+                 WHERE action_name = $2 AND version = $3 AND scope_key = $4 AND probe_promise_id = $5",
+            ),
+            vec![
+                DataValue::Integer(u64_to_i64(now)),
+                DataValue::Text(node.action_name.clone()),
+                DataValue::Text(node.version.clone()),
+                DataValue::Text(node.root_scope.to_lowercase()),
+                promise_id_param(node.id),
+            ],
+        ));
         Ok(())
     }
 
@@ -1866,13 +2276,16 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         }
 
         let mut woken = Vec::new();
+        let mut alerts = Vec::new();
         let result = if now >= promise.deadline {
-            self.expire_deadline_db(&promise, now, &mut woken).await?
+            self.expire_deadline_db(&promise, now, &mut woken, &mut alerts)
+                .await?
         } else {
             promise
         };
         drop(guard);
         self.waiters.wake_ids(&woken);
+        self.emit_alerts(alerts);
         Ok(result)
     }
 
@@ -1907,9 +2320,12 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
 
         if now >= promise.deadline {
             let mut woken = Vec::new();
-            self.expire_deadline_db(&promise, now, &mut woken).await?;
+            let mut alerts = Vec::new();
+            self.expire_deadline_db(&promise, now, &mut woken, &mut alerts)
+                .await?;
             drop(guard);
             self.waiters.wake_ids(&woken);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
@@ -2143,24 +2559,27 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             requester_identity: req.actor,
             created_at: now,
             updated_at: now,
-            retry_policy: None,
-            quarantine_policy: None,
+            retry_policy: req.payload.retry_policy,
+            quarantine_policy: req.payload.quarantine_policy,
         };
 
         let (data_text, data_blob) = schedule.data.encode_for_storage()?;
         let metadata_json = serialize_metadata(&schedule.metadata)?;
         let misfire_json = serialize_misfire_policy(schedule.misfire_policy)?;
+        let retry_policy_param = opt_retry_policy_param(schedule.retry_policy)?;
+        let quarantine_policy_param = opt_quarantine_policy_param(schedule.quarantine_policy)?;
         let insert_sql = String::from(
             "INSERT INTO durable_schedules (\
                 id, unique_name, cron, timezone, action_name, version, \
                 data, data_blob, data_hash, metadata, promise_timeout_ms, \
                 overlap_policy, misfire_policy, status, next_run_at, \
-                last_run_at, last_promise_id, requester_identity, created_at, updated_at\
+                last_run_at, last_promise_id, requester_identity, created_at, updated_at, \
+                retry_policy, quarantine_policy\
             ) VALUES (\
                 $1, $2, $3, $4, $5, $6, \
                 $7::jsonb, $8, $9, $10::jsonb, $11, \
                 $12, $13::jsonb, $14, $15, \
-                $16, $17, $18, $19, $20\
+                $16, $17, $18, $19, $20, $21::jsonb, $22::jsonb\
             )",
         );
         let statements = vec![(
@@ -2186,6 +2605,8 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 actor_param(&schedule.requester_identity),
                 DataValue::Integer(u64_to_i64(schedule.created_at)),
                 DataValue::Integer(u64_to_i64(schedule.updated_at)),
+                retry_policy_param,
+                quarantine_policy_param,
             ],
         )];
         self.query_store
@@ -2469,6 +2890,9 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         }
 
         let deadline = fire_ts.saturating_add(schedule.promise_timeout_ms);
+        let max_attempts = schedule
+            .retry_policy
+            .map_or(1, |policy| policy.max_attempts);
         let task = Task {
             id: TaskId::from_promise_name(&unique_name),
             task_name: TaskId::task_name_for(&unique_name),
@@ -2478,8 +2902,8 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             lock_expires_at: None,
             settled_by: None,
             attempt: 1,
-            max_attempts: 1,
-            retry_policy: None,
+            max_attempts,
+            retry_policy: schedule.retry_policy,
             last_error: None,
         };
         let promise = Promise {
@@ -2503,7 +2927,9 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             task: Some(task),
             document: PromiseDocument::None,
             document_version: 0,
-            quarantine_policy: None,
+            quarantine_policy: schedule
+                .quarantine_policy
+                .or(self.config.default_quarantine_policy),
         };
 
         let metadata_json = serialize_metadata(&promise.metadata)?;
@@ -2538,6 +2964,8 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         next_seq: &mut u64,
     ) -> Result<Vec<(String, Vec<DataValue>)>, PromiseStoreError> {
         let task_ref = promise.task.as_ref().ok_or(PromiseStoreError::NotFound)?;
+        let quarantine_policy_param = opt_quarantine_policy_param(promise.quarantine_policy)?;
+        let retry_policy_param = opt_retry_policy_param(task_ref.retry_policy)?;
         Ok(vec![
             (
                 String::from(
@@ -2545,10 +2973,11 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                         id, unique_name, root_scope, root_id, parent_id, detached, \
                         action_name, version, data, data_blob, data_hash, metadata, \
                         requester_identity, settled_by, result, result_blob, start_at, deadline, status, \
-                        created_at, settled_at, document_blob, document_metadata, document_version\
+                        created_at, settled_at, document_blob, document_metadata, document_version, \
+                        quarantine_policy\
                     ) VALUES (\
                         $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, \
-                        $13, $14, $15::jsonb, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24\
+                        $13, $14, $15::jsonb, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24, $25::jsonb\
                     )",
                 ),
                 vec![
@@ -2576,14 +3005,18 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                     DataValue::Null,
                     DataValue::Null,
                     DataValue::Integer(0),
+                    quarantine_policy_param,
                 ],
             ),
             (
                 String::from(
                     "INSERT INTO durable_tasks (\
                         promise_id, task_id, task_name, action_name, version, \
-                        fence, locked_by, lock_expires_at, settled_by, status\
-                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+                        fence, locked_by, lock_expires_at, settled_by, status, \
+                        attempt, max_attempts, retry_policy, last_error, last_error_blob\
+                    ) VALUES (\
+                        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14::jsonb, $15\
+                    )",
                 ),
                 vec![
                     promise_id_param(promise.id),
@@ -2596,6 +3029,11 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                     DataValue::Null,
                     DataValue::Null,
                     DataValue::Text(task_status_to_str(TaskStatus::Pending).to_owned()),
+                    DataValue::Integer(i64::from(task_ref.attempt)),
+                    DataValue::Integer(i64::from(task_ref.max_attempts)),
+                    retry_policy_param,
+                    DataValue::Null,
+                    DataValue::Null,
                 ],
             ),
             Self::build_audit_insert_statement(
@@ -2643,8 +3081,9 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             .map(decode_schedule_row)
             .collect::<Result<Vec<_>, _>>()?;
 
+        let mut alerts = Vec::new();
         for sched in due_schedules {
-            self.process_due_schedule_db(sched, now, &mut report, &mut woken)
+            self.process_due_schedule_db(sched, now, &mut report, &mut woken, &mut alerts)
                 .await?;
         }
 
@@ -2653,6 +3092,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
 
         drop(guard);
         self.waiters.wake_ids(&woken);
+        self.emit_alerts(alerts);
         Ok(report)
     }
 
@@ -2662,6 +3102,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         now: u64,
         report: &mut TickSchedulesReport,
         woken: &mut Vec<PromiseId>,
+        alerts: &mut Vec<QuarantineAlert>,
     ) -> Result<(), PromiseStoreError> {
         let Some(first_due) = sched.next_run_at else {
             return Ok(());
@@ -2687,7 +3128,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
 
         for fire_ts in slots {
             if !self
-                .apply_overlap_db(&sched, fire_ts, now, report, woken)
+                .apply_overlap_db(&sched, fire_ts, now, report, woken, alerts)
                 .await?
             {
                 break;
@@ -2730,6 +3171,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         now: u64,
         report: &mut TickSchedulesReport,
         woken: &mut Vec<PromiseId>,
+        alerts: &mut Vec<QuarantineAlert>,
     ) -> Result<bool, PromiseStoreError> {
         let Some(last_id) = sched.last_promise_id else {
             return Ok(true);
@@ -2741,7 +3183,8 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             return Ok(true);
         }
         if now >= last_promise.deadline {
-            self.expire_deadline_db(&last_promise, now, woken).await?;
+            self.expire_deadline_db(&last_promise, now, woken, alerts)
+                .await?;
             return Ok(true);
         }
         match sched.overlap_policy {
@@ -2882,6 +3325,8 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
                 start_at: req.payload.start_at,
                 deadline: req.payload.deadline,
                 document: req.payload.document,
+                retry_policy: None,
+                quarantine_policy: req.payload.quarantine_policy,
                 is_task: false,
             })
             .await
@@ -2908,6 +3353,8 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
                 start_at: req.payload.start_at,
                 deadline: req.payload.deadline,
                 document: req.payload.document,
+                retry_policy: req.payload.retry_policy,
+                quarantine_policy: req.payload.quarantine_policy,
                 is_task: true,
             })
             .await
@@ -3086,24 +3533,115 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
 
     fn get_quarantine<'a>(
         &'a self,
-        _action_name: &'a str,
-        _version: &'a str,
-        _scope_key: &'a str,
-    ) -> PromiseFuture<'a, Option<foundation_core::durable::promises::QuarantineRecord>> {
-        Box::pin(async move { todo!("Story 9 Step 2") })
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>> {
+        Box::pin(async move { self.fetch_quarantine(action_name, version, scope_key).await })
     }
 
-    fn list_quarantines(
-        &self,
-        _query: foundation_core::durable::promises::QuarantineListQuery,
-    ) -> PromiseFuture<'_, foundation_core::durable::promises::QuarantinePage> {
-        Box::pin(async move { todo!("Story 9 Step 2") })
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
+        Box::pin(async move {
+            let effective_limit = query
+                .limit
+                .unwrap_or(self.config.max_quarantine_page_size)
+                .min(self.config.max_quarantine_page_size);
+            if effective_limit == 0 {
+                return Ok(QuarantinePage {
+                    records: Vec::new(),
+                });
+            }
+
+            let mut sql = String::from(SELECT_QUARANTINE_COLUMNS);
+            let mut clauses = Vec::new();
+            let mut params = Vec::new();
+
+            if let Some(status) = query.status {
+                params.push(DataValue::Text(status.as_str().to_owned()));
+                clauses.push(format!("status = ${}", params.len()));
+            }
+            if let Some(action_name) = query.action_name {
+                params.push(DataValue::Text(action_name));
+                clauses.push(format!("action_name = ${}", params.len()));
+            }
+            if let Some(scope_key) = query.scope_key {
+                params.push(DataValue::Text(scope_key.to_lowercase()));
+                clauses.push(format!("scope_key = ${}", params.len()));
+            }
+            if !clauses.is_empty() {
+                sql.push_str(" WHERE ");
+                sql.push_str(&clauses.join(" AND "));
+            }
+            params.push(DataValue::Integer(
+                i64::try_from(effective_limit).unwrap_or(i64::MAX),
+            ));
+            let _ = write!(
+                sql,
+                " ORDER BY action_name ASC, version ASC, scope_key ASC LIMIT ${}",
+                params.len()
+            );
+
+            let rows = self
+                .query_store
+                .query(&sql, &params)
+                .await
+                .map_err(map_storage_err)?
+                .collect_all()
+                .await
+                .map_err(map_storage_err)?;
+            let records = rows
+                .iter()
+                .map(decode_quarantine_row)
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(QuarantinePage { records })
+        })
     }
 
     fn clear_quarantine(
         &self,
-        _req: SignedRequest<foundation_core::durable::promises::ClearQuarantineRequest>,
-    ) -> PromiseFuture<'_, Option<foundation_core::durable::promises::QuarantineRecord>> {
-        Box::pin(async move { todo!("Story 9 Step 2") })
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>> {
+        Box::pin(async move {
+            req.verify(self.verifier.as_ref())?;
+            let guard = self.write_lock.lock().await;
+            let now = now_ms(&self.ctx);
+            let Some(mut record) = self
+                .fetch_quarantine(
+                    &req.payload.action_name,
+                    &req.payload.version,
+                    &req.payload.scope_key,
+                )
+                .await?
+            else {
+                return Ok(None);
+            };
+            record.status = QuarantineStatus::Active;
+            record.quarantine_level = 0;
+            record.consecutive_failures = 0;
+            record.requests_since_probe = 0;
+            record.probe_in_flight = false;
+            record.probe_promise_id = None;
+            record.quarantined_at = None;
+            record.updated_at = now;
+
+            let stmt = Self::build_upsert_quarantine_statement(&record)?;
+            self.query_store
+                .execute_batch_statements(&[stmt])
+                .await
+                .map_err(map_storage_err)?;
+            let alert = QuarantineAlert {
+                kind: QuarantineAlertKind::Cleared,
+                action_name: record.action_name.clone(),
+                version: record.version.clone(),
+                scope_key: record.scope_key.clone(),
+                quarantine_level: 0,
+                consecutive_failures: 0,
+                requests_rejected: record.requests_rejected,
+                occurred_at: now,
+            };
+            drop(guard);
+            self.alert_sink.on_alert(alert);
+            Ok(Some(record))
+        })
     }
 }

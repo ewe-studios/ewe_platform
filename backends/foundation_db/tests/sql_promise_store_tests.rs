@@ -25,16 +25,17 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType, CancelPromiseRequest,
-    ClientConfig, ClientError, CompactId, CreatePromiseRequest, CreateScheduleRequest,
-    CreateTaskRequest, DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask,
-    DurableTaskClient, DurableWorker, IntentKey, LocalStoreTransport, LockTaskRequest,
-    MisfirePolicy, NameLimits, NameSegment, OverlapPolicy, PauseScheduleRequest, Promise,
-    PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload,
-    PromiseStatus, PromiseStore, PromiseStoreError, PromiseTransport, ReleaseLockRequest,
-    RenewLeaseRequest, ResumeScheduleRequest, ScheduleListQuery, ScheduleStatus,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext, TaskRunFuture, TaskStatus,
-    UpdateDocumentRequest, WorkerConfig, WorkerError,
+    ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType, BackoffStrategy,
+    CancelPromiseRequest, ClearQuarantineRequest, ClientConfig, ClientError, CompactId,
+    CreateOutcome, CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask, DurableTaskClient,
+    DurableWorker, IntentKey, LocalStoreTransport, LockTaskRequest, MisfirePolicy, NameLimits,
+    NameSegment, OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
+    PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
+    PromiseStoreError, PromiseTransport, QuarantineListQuery, QuarantinePolicy, QuarantineStatus,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, ScheduleListQuery,
+    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext,
+    TaskRunFuture, TaskStatus, UpdateDocumentRequest, WorkerConfig, WorkerError,
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
@@ -5052,8 +5053,687 @@ macro_rules! define_driver_suite {
             async fn schedules_and_delayed_promises() {
                 spec_schedules_and_delayed_promises::<$driver>().await;
             }
+
+            #[valtron_test]
+            async fn retries_and_quarantine() {
+                spec_retries_and_quarantine::<$driver>().await;
+            }
         }
     };
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let deadline = fx.now_ms() + 120_000;
+
+    // 1. Permanent failure settles immediately on attempt 1 with zero retries.
+    let perm_req = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "rq_perm_fail".to_owned(),
+            root_scope: "rq_perm_fail".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "charge".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: PromisePayload::text("perm"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            retry_policy: Some(RetryPolicy {
+                max_attempts: 3,
+                backoff: BackoffStrategy::Fixed { delay_ms: 1_000 },
+                jitter_bps: 0,
+            }),
+            quarantine_policy: None,
+        },
+    )
+    .expect("sign perm task");
+    let perm_created = fx
+        .store
+        .create_task(perm_req)
+        .await
+        .expect("create perm task")
+        .into_promise();
+    let perm_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, perm_created.id, 10_000))
+        .await
+        .expect("lock perm task");
+    let perm_settled = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: perm_created.id,
+                    fence: perm_locked.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("fatal")),
+                    retryable: false,
+                },
+            )
+            .expect("sign perm settle"),
+        )
+        .await
+        .expect("settle perm task");
+    assert_eq!(perm_settled.status, PromiseStatus::RejectedFailed);
+    assert_eq!(perm_settled.task.as_ref().expect("task").attempt, 1);
+    let perm_audit = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(perm_created.id))
+        .await
+        .expect("list perm audit");
+    assert!(!perm_audit
+        .events
+        .iter()
+        .any(|e| e.event_type == AuditEventType::RetryScheduled));
+
+    // 2. Exponential backoff + NotReadyYet + retry exhaustion + last_error persistence.
+    let exp_req = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "rq_exp_retry".to_owned(),
+            root_scope: "rq_exp_retry".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "charge".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: PromisePayload::text("exp"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            retry_policy: Some(RetryPolicy {
+                max_attempts: 3,
+                backoff: BackoffStrategy::Exponential {
+                    initial_delay_ms: 1_000,
+                    multiplier_bps: 20_000,
+                    max_delay_ms: 5_000,
+                },
+                jitter_bps: 0,
+            }),
+            quarantine_policy: None,
+        },
+    )
+    .expect("sign exp task");
+    let exp_created = fx
+        .store
+        .create_task(exp_req)
+        .await
+        .expect("create exp task")
+        .into_promise();
+
+    // Attempt 1 -> RetryScheduled with 1_000 ms delay.
+    let exp_locked_1 = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, exp_created.id, 10_000))
+        .await
+        .expect("lock exp 1");
+    let before_1 = fx.now_ms();
+    let exp_retry_1 = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: exp_created.id,
+                    fence: exp_locked_1.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("transient 1")),
+                    retryable: true,
+                },
+            )
+            .expect("sign retry 1"),
+        )
+        .await
+        .expect("settle retry 1");
+    assert_eq!(exp_retry_1.status, PromiseStatus::Pending);
+    assert_eq!(exp_retry_1.start_at, Some(before_1 + 1_000));
+    let t1 = exp_retry_1.task.as_ref().expect("task");
+    assert_eq!(t1.status, TaskStatus::Unlocked);
+    assert_eq!(t1.attempt, 2);
+    assert_eq!(t1.last_error, Some(PromisePayload::text("transient 1")));
+
+    // Lock before start_at fails with NotReadyYet.
+    assert_eq!(
+        fx.store
+            .lock_task(sign_lock(&fx.worker_a, exp_created.id, 10_000))
+            .await
+            .expect_err("early lock must fail"),
+        PromiseStoreError::NotReadyYet {
+            start_at: before_1 + 1_000
+        }
+    );
+
+    // Advance 1_000 ms -> Attempt 2 -> RetryScheduled with 2_000 ms delay.
+    fx.advance_ms(1_000);
+    let exp_locked_2 = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, exp_created.id, 10_000))
+        .await
+        .expect("lock exp 2");
+    let before_2 = fx.now_ms();
+    let exp_retry_2 = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: exp_created.id,
+                    fence: exp_locked_2.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("transient 2")),
+                    retryable: true,
+                },
+            )
+            .expect("sign retry 2"),
+        )
+        .await
+        .expect("settle retry 2");
+    assert_eq!(exp_retry_2.status, PromiseStatus::Pending);
+    assert_eq!(exp_retry_2.start_at, Some(before_2 + 2_000));
+    assert_eq!(exp_retry_2.task.as_ref().expect("task").attempt, 3);
+
+    // Advance 2_000 ms -> Attempt 3 exhausts retries -> RejectedFailed.
+    fx.advance_ms(2_000);
+    let exp_locked_3 = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, exp_created.id, 10_000))
+        .await
+        .expect("lock exp 3");
+    let exp_final = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: exp_created.id,
+                    fence: exp_locked_3.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("exhausted")),
+                    retryable: true,
+                },
+            )
+            .expect("sign retry 3"),
+        )
+        .await
+        .expect("settle retry 3");
+    assert_eq!(exp_final.status, PromiseStatus::RejectedFailed);
+    assert_eq!(exp_final.task.as_ref().expect("task").attempt, 3);
+
+    // 3. expire_lease preserves attempt at 1.
+    let lease_req = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "rq_lease_keep".to_owned(),
+            root_scope: "rq_lease_keep".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "charge".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: PromisePayload::text("lease"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(fx.now_ms() + 60_000),
+            document: PromiseDocument::None,
+            retry_policy: Some(RetryPolicy {
+                max_attempts: 2,
+                backoff: BackoffStrategy::Fixed { delay_ms: 500 },
+                jitter_bps: 0,
+            }),
+            quarantine_policy: None,
+        },
+    )
+    .expect("sign lease task");
+    let lease_created = fx
+        .store
+        .create_task(lease_req)
+        .await
+        .expect("create lease task")
+        .into_promise();
+    let _ = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, lease_created.id, 2_000))
+        .await
+        .expect("lock lease task");
+    fx.advance_ms(2_000);
+    let lease_expired = fx
+        .store
+        .expire_lease(lease_created.id)
+        .await
+        .expect("expire lease");
+    assert_eq!(
+        lease_expired.task.as_ref().expect("task").status,
+        TaskStatus::Unlocked
+    );
+    assert_eq!(lease_expired.task.as_ref().expect("task").attempt, 1);
+
+    // 4. Quarantine: scope isolation, idempotent Existing, 1-in-N probe, relapse, recovery, clear.
+    let q_policy = QuarantinePolicy {
+        failure_threshold: 2,
+        probe_every_n: 5,
+        recovery_successes: 3,
+        window_ms: None,
+    };
+
+    // Create locked root parents for scope_a and scope_b so child tasks share each root_scope.
+    let alpha_root = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "rq_scope_a",
+            b"root-a",
+            Some(fx.now_ms() + 300_000),
+        ))
+        .await
+        .expect("create root_a")
+        .into_promise();
+    let alpha_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, alpha_root.id, 120_000))
+        .await
+        .expect("lock root_a");
+    let alpha_fence = alpha_locked.task.as_ref().expect("task").fence;
+
+    let beta_root = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "rq_scope_b",
+            b"root-b",
+            Some(fx.now_ms() + 300_000),
+        ))
+        .await
+        .expect("create root_b")
+        .into_promise();
+    let beta_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, beta_root.id, 120_000))
+        .await
+        .expect("lock root_b");
+    let beta_fence = beta_locked.task.as_ref().expect("task").fence;
+
+    // Trigger 2 terminal failures in rq_scope_a to enter quarantine.
+    let mut first_fail_name = String::new();
+    for idx in 1..=2u32 {
+        let name = format!("rq_scope_a.fail_{idx}");
+        if idx == 1 {
+            first_fail_name.clone_from(&name);
+        }
+        let child = fx
+            .store
+            .create_task(
+                SignedRequest::sign(
+                    &fx.worker_a,
+                    CreateTaskRequest {
+                        unique_name: name,
+                        root_scope: "rq_scope_a".to_owned(),
+                        parent: Some(alpha_root.id),
+                        parent_fence: Some(alpha_fence),
+                        detached: true,
+                        action_name: "charge".to_owned(),
+                        version: "1.0.0".to_owned(),
+                        data: PromisePayload::text("pay"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(fx.now_ms() + 60_000),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: Some(q_policy),
+                    },
+                )
+                .expect("sign fail child"),
+            )
+            .await
+            .expect("create fail child")
+            .into_promise();
+        let locked = fx
+            .store
+            .lock_task(sign_lock(&fx.worker_b, child.id, 10_000))
+            .await
+            .expect("lock fail child");
+        fx.store
+            .settle_task(
+                SignedRequest::sign(
+                    &fx.worker_b,
+                    SettleTaskRequest {
+                        promise_id: child.id,
+                        fence: locked.task.as_ref().expect("task").fence,
+                        version: "1.0.0".to_owned(),
+                        status: TaskStatus::Failed,
+                        result: Some(PromisePayload::text("boom")),
+                        retryable: false,
+                    },
+                )
+                .expect("sign fail settle"),
+            )
+            .await
+            .expect("settle fail child");
+    }
+
+    let q_rec = fx
+        .store
+        .get_quarantine("charge", "1.0.0", "rq_scope_a")
+        .await
+        .expect("get_quarantine")
+        .expect("quarantine record exists");
+    assert_eq!(q_rec.status, QuarantineStatus::Quarantined);
+    assert_eq!(q_rec.quarantine_level, 3);
+
+    // Scope B is completely unaffected.
+    let scope_b_child = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                CreateTaskRequest {
+                    unique_name: "rq_scope_b.ok_1".to_owned(),
+                    root_scope: "rq_scope_b".to_owned(),
+                    parent: Some(beta_root.id),
+                    parent_fence: Some(beta_fence),
+                    detached: true,
+                    action_name: "charge".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("pay"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: Some(q_policy),
+                },
+            )
+            .expect("sign scope_b child"),
+        )
+        .await
+        .expect("scope_b must not be quarantined");
+    assert!(matches!(scope_b_child, CreateOutcome::Created(_)));
+
+    // Idempotent replay of existing name in quarantined scope still returns Existing.
+    let replay = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                CreateTaskRequest {
+                    unique_name: first_fail_name,
+                    root_scope: "rq_scope_a".to_owned(),
+                    parent: Some(alpha_root.id),
+                    parent_fence: Some(alpha_fence),
+                    detached: true,
+                    action_name: "charge".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("pay"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: Some(q_policy),
+                },
+            )
+            .expect("sign replay"),
+        )
+        .await
+        .expect("idempotent replay must return Existing even while quarantined");
+    assert!(matches!(replay, CreateOutcome::Existing(_)));
+
+    // 4 requests rejected, 5th admitted as probe, probe fails -> relapses to level 3.
+    for idx in 1..=4u32 {
+        let err = fx
+            .store
+            .create_task(
+                SignedRequest::sign(
+                    &fx.worker_a,
+                    CreateTaskRequest {
+                        unique_name: format!("rq_scope_a.rej_{idx}"),
+                        root_scope: "rq_scope_a".to_owned(),
+                        parent: Some(alpha_root.id),
+                        parent_fence: Some(alpha_fence),
+                        detached: true,
+                        action_name: "charge".to_owned(),
+                        version: "1.0.0".to_owned(),
+                        data: PromisePayload::text("pay"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(fx.now_ms() + 60_000),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: Some(q_policy),
+                    },
+                )
+                .expect("sign rej"),
+            )
+            .await
+            .expect_err("non-probe must be quarantined");
+        assert!(matches!(err, PromiseStoreError::Quarantined { .. }));
+    }
+
+    let probe_fail = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                CreateTaskRequest {
+                    unique_name: "rq_scope_a.probe_fail".to_owned(),
+                    root_scope: "rq_scope_a".to_owned(),
+                    parent: Some(alpha_root.id),
+                    parent_fence: Some(alpha_fence),
+                    detached: true,
+                    action_name: "charge".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("pay"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: Some(q_policy),
+                },
+            )
+            .expect("sign probe_fail"),
+        )
+        .await
+        .expect("5th request admitted as probe")
+        .into_promise();
+    let probe_fail_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_b, probe_fail.id, 10_000))
+        .await
+        .expect("lock probe_fail");
+    fx.store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_b,
+                SettleTaskRequest {
+                    promise_id: probe_fail.id,
+                    fence: probe_fail_locked.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("relapse")),
+                    retryable: false,
+                },
+            )
+            .expect("sign probe_fail settle"),
+        )
+        .await
+        .expect("settle probe_fail");
+
+    let after_relapse = fx
+        .store
+        .get_quarantine("charge", "1.0.0", "rq_scope_a")
+        .await
+        .expect("get after relapse")
+        .expect("record exists");
+    assert_eq!(after_relapse.quarantine_level, 3);
+    assert!(!after_relapse.probe_in_flight);
+
+    // Gradual recovery across 3 probe successes: effective steps [5, 4, 2].
+    let mut steps = Vec::new();
+    let mut seq = 0u32;
+    for step in 0..3u32 {
+        let mut count = 0u32;
+        let probe = loop {
+            count += 1;
+            seq += 1;
+            let req = SignedRequest::sign(
+                &fx.worker_a,
+                CreateTaskRequest {
+                    unique_name: format!("rq_scope_a.rec_{step}_{seq}"),
+                    root_scope: "rq_scope_a".to_owned(),
+                    parent: Some(alpha_root.id),
+                    parent_fence: Some(alpha_fence),
+                    detached: true,
+                    action_name: "charge".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("pay"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: Some(q_policy),
+                },
+            )
+            .expect("sign rec");
+            if let Ok(outcome) = fx.store.create_task(req).await {
+                break outcome.into_promise();
+            }
+        };
+        steps.push(count);
+        let locked = fx
+            .store
+            .lock_task(sign_lock(&fx.worker_b, probe.id, 10_000))
+            .await
+            .expect("lock probe");
+        fx.store
+            .settle_task(
+                SignedRequest::sign(
+                    &fx.worker_b,
+                    SettleTaskRequest {
+                        promise_id: probe.id,
+                        fence: locked.task.as_ref().expect("task").fence,
+                        version: "1.0.0".to_owned(),
+                        status: TaskStatus::Fulfilled,
+                        result: Some(PromisePayload::text("ok")),
+                        retryable: false,
+                    },
+                )
+                .expect("sign probe ok"),
+            )
+            .await
+            .expect("settle probe ok");
+    }
+    assert_eq!(steps, vec![5, 4, 2]);
+
+    let recovered = fx
+        .store
+        .get_quarantine("charge", "1.0.0", "rq_scope_a")
+        .await
+        .expect("get recovered")
+        .expect("record exists");
+    assert_eq!(recovered.status, QuarantineStatus::Active);
+    assert_eq!(recovered.quarantine_level, 0);
+
+    // Re-enter quarantine on scope_a, verify list_quarantines and signed clear_quarantine.
+    for idx in 1..=2u32 {
+        let child = fx
+            .store
+            .create_task(
+                SignedRequest::sign(
+                    &fx.worker_a,
+                    CreateTaskRequest {
+                        unique_name: format!("rq_scope_a.reenter_{idx}"),
+                        root_scope: "rq_scope_a".to_owned(),
+                        parent: Some(alpha_root.id),
+                        parent_fence: Some(alpha_fence),
+                        detached: true,
+                        action_name: "charge".to_owned(),
+                        version: "1.0.0".to_owned(),
+                        data: PromisePayload::text("pay"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(fx.now_ms() + 60_000),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: Some(q_policy),
+                    },
+                )
+                .expect("sign reenter"),
+            )
+            .await
+            .expect("create reenter")
+            .into_promise();
+        let locked = fx
+            .store
+            .lock_task(sign_lock(&fx.worker_b, child.id, 10_000))
+            .await
+            .expect("lock reenter");
+        fx.store
+            .settle_task(
+                SignedRequest::sign(
+                    &fx.worker_b,
+                    SettleTaskRequest {
+                        promise_id: child.id,
+                        fence: locked.task.as_ref().expect("task").fence,
+                        version: "1.0.0".to_owned(),
+                        status: TaskStatus::Failed,
+                        result: Some(PromisePayload::text("boom2")),
+                        retryable: false,
+                    },
+                )
+                .expect("sign reenter settle"),
+            )
+            .await
+            .expect("settle reenter");
+    }
+
+    let page = fx
+        .store
+        .list_quarantines(
+            QuarantineListQuery::default()
+                .with_status(QuarantineStatus::Quarantined)
+                .with_action_name("charge")
+                .with_scope_key("rq_scope_a"),
+        )
+        .await
+        .expect("list_quarantines");
+    assert_eq!(page.records.len(), 1);
+    assert_eq!(page.records[0].status, QuarantineStatus::Quarantined);
+
+    let cleared = fx
+        .store
+        .clear_quarantine(
+            SignedRequest::sign(
+                &fx.requester,
+                ClearQuarantineRequest {
+                    action_name: "charge".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    scope_key: "rq_scope_a".to_owned(),
+                },
+            )
+            .expect("sign clear_quarantine"),
+        )
+        .await
+        .expect("clear_quarantine")
+        .expect("record cleared");
+    assert_eq!(cleared.status, QuarantineStatus::Active);
+    assert_eq!(cleared.quarantine_level, 0);
+    assert!(!cleared.probe_in_flight);
+
+    fx.cleanup().await;
 }
 
 // =========================================================================

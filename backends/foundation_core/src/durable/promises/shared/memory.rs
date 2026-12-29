@@ -9,10 +9,11 @@ use crate::durable::promises::shared::types::{
     CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
     LockTaskRequest, MisfirePolicy, NoopQuarantineAlertSink, OverlapPolicy, PauseScheduleRequest,
     Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromisePayload,
-    PromiseStatus, QuarantineAlertSink, QuarantineListQuery, QuarantinePage, QuarantineRecord,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId,
-    ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport, UpdateDocumentRequest,
+    PromiseStatus, QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery,
+    QuarantinePage, QuarantinePolicy, QuarantineRecord, QuarantineStatus, ReleaseLockRequest,
+    RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, Schedule, ScheduleId, ScheduleListQuery,
+    SchedulePage, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task,
+    TaskId, TaskStatus, TickSchedulesReport, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -38,6 +39,7 @@ struct MemoryState {
     next_audit_seq: u64,
     schedules_by_id: BTreeMap<ScheduleId, Schedule>,
     schedule_ids_by_name: BTreeMap<String, ScheduleId>,
+    quarantines: BTreeMap<(String, String, String), QuarantineRecord>,
 }
 
 impl Default for MemoryState {
@@ -52,6 +54,7 @@ impl Default for MemoryState {
             next_audit_seq: 1,
             schedules_by_id: BTreeMap::new(),
             schedule_ids_by_name: BTreeMap::new(),
+            quarantines: BTreeMap::new(),
         }
     }
 }
@@ -183,6 +186,8 @@ struct CreateSpec {
     start_at: Option<u64>,
     deadline: Option<u64>,
     document: PromiseDocument,
+    retry_policy: Option<RetryPolicy>,
+    quarantine_policy: Option<QuarantinePolicy>,
     is_task: bool,
 }
 
@@ -223,6 +228,12 @@ impl MemoryPromiseStore {
     #[must_use]
     pub fn quarantine_alert_sink(&self) -> &Arc<dyn QuarantineAlertSink> {
         &self.alert_sink
+    }
+
+    fn emit_alerts(&self, alerts: Vec<QuarantineAlert>) {
+        for alert in alerts {
+            self.alert_sink.on_alert(alert);
+        }
     }
 
     /// Builds a new empty in-memory promise store with custom [`NameLimits`].
@@ -373,7 +384,19 @@ impl MemoryPromiseStore {
         Ok(deadline)
     }
 
+    #[allow(clippy::too_many_lines)]
     fn create_inner(&self, mut spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
+        // Step 1: validate retry and quarantine policies before accessing state.
+        if let Some(policy) = spec.retry_policy {
+            policy.validate(self.config.max_retry_attempts)?;
+        }
+        let effective_quarantine_policy = spec
+            .quarantine_policy
+            .or(self.config.default_quarantine_policy);
+        if let Some(policy) = effective_quarantine_policy {
+            policy.validate()?;
+        }
+
         // Step 2: parse and normalize unique_name against backend NameLimits.
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
         parsed.as_str().clone_into(&mut spec.unique_name);
@@ -388,7 +411,9 @@ impl MemoryPromiseStore {
         let root_id = validate_lineage_for_create(&state, &spec, &parsed, promise_id)?;
 
         // Step 4: idempotent lookup on canonical lowercase unique_name.
-        if let Some(existing) = lookup_idempotent(&state, &spec, data_hash)? {
+        if let Some(existing) =
+            lookup_idempotent(&state, &spec, data_hash, effective_quarantine_policy)?
+        {
             return Ok(CreateOutcome::Existing(existing));
         }
 
@@ -399,6 +424,7 @@ impl MemoryPromiseStore {
 
         if let Some(parent_id) = spec.parent {
             let mut wakers = Vec::new();
+            let mut alerts = Vec::new();
             if let Err(err) = validate_active_worker_lock(
                 &mut state,
                 parent_id,
@@ -406,10 +432,13 @@ impl MemoryPromiseStore {
                 spec.parent_fence,
                 true,
                 now,
+                self.config.default_quarantine_policy,
                 &mut wakers,
+                &mut alerts,
             ) {
                 drop(state);
                 wake_all(wakers);
+                self.emit_alerts(alerts);
                 return Err(err);
             }
         }
@@ -426,6 +455,50 @@ impl MemoryPromiseStore {
         )?;
 
         let (status, task) = build_initial_state(&spec, deadline, now)?;
+
+        // Step 6: enforce quarantine gating for new promises and tasks.
+        let q_key = (
+            spec.action_name.clone(),
+            spec.version.clone(),
+            spec.root_scope.clone(),
+        );
+        if let Some(record) = state.quarantines.get_mut(&q_key) {
+            if record.status == QuarantineStatus::Quarantined && record.quarantine_level > 0 {
+                let effective_every = record.policy.effective_probe_every(record.quarantine_level);
+                if !record.probe_in_flight
+                    && record.requests_since_probe.saturating_add(1) >= effective_every
+                {
+                    record.probe_in_flight = true;
+                    record.probe_promise_id = Some(promise_id);
+                    record.requests_since_probe = 0;
+                    record.updated_at = now;
+                } else {
+                    record.requests_since_probe = record.requests_since_probe.saturating_add(1);
+                    record.requests_rejected = record.requests_rejected.saturating_add(1);
+                    record.updated_at = now;
+                    let alert = QuarantineAlert {
+                        kind: QuarantineAlertKind::Rejected,
+                        action_name: record.action_name.clone(),
+                        version: record.version.clone(),
+                        scope_key: record.scope_key.clone(),
+                        quarantine_level: record.quarantine_level,
+                        consecutive_failures: record.consecutive_failures,
+                        requests_rejected: record.requests_rejected,
+                        occurred_at: now,
+                    };
+                    let err = PromiseStoreError::Quarantined {
+                        action_name: record.action_name.clone(),
+                        version: record.version.clone(),
+                        scope_key: record.scope_key.clone(),
+                        quarantine_level: record.quarantine_level,
+                        requests_rejected: record.requests_rejected,
+                    };
+                    drop(state);
+                    self.alert_sink.on_alert(alert);
+                    return Err(err);
+                }
+            }
+        }
 
         let promise = Promise {
             id: promise_id,
@@ -448,7 +521,7 @@ impl MemoryPromiseStore {
             task,
             document,
             document_version: 0,
-            quarantine_policy: None,
+            quarantine_policy: effective_quarantine_policy,
         };
 
         expand_ancestors_and_audit(
@@ -486,6 +559,7 @@ impl MemoryPromiseStore {
         Ok(CreateOutcome::Created(promise))
     }
 
+    #[allow(clippy::too_many_lines)]
     fn lock_task_inner(
         &self,
         req: SignedRequest<LockTaskRequest>,
@@ -520,9 +594,18 @@ impl MemoryPromiseStore {
         // L7: deadline expiry takes precedence over all mutations.
         if promise_status == PromiseStatus::Pending && now >= deadline {
             let mut wakers = Vec::new();
-            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            let mut alerts = Vec::new();
+            expire_deadline_inner(
+                &mut state,
+                id,
+                now,
+                self.config.default_quarantine_policy,
+                &mut wakers,
+                &mut alerts,
+            );
             drop(state);
             wake_all(wakers);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise_status == PromiseStatus::RejectedTimeout {
@@ -611,6 +694,7 @@ impl MemoryPromiseStore {
         let id = req.payload.promise_id;
 
         let mut wakers = Vec::new();
+        let mut alerts = Vec::new();
         if let Err(err) = validate_active_worker_lock(
             &mut state,
             id,
@@ -618,10 +702,13 @@ impl MemoryPromiseStore {
             Some(req.payload.fence),
             true,
             now,
+            self.config.default_quarantine_policy,
             &mut wakers,
+            &mut alerts,
         ) {
             drop(state);
             wake_all(wakers);
+            self.emit_alerts(alerts);
             return Err(err);
         }
 
@@ -685,6 +772,7 @@ impl MemoryPromiseStore {
         let id = req.payload.promise_id;
 
         let mut wakers = Vec::new();
+        let mut alerts = Vec::new();
         if let Err(err) = validate_active_worker_lock(
             &mut state,
             id,
@@ -692,10 +780,13 @@ impl MemoryPromiseStore {
             Some(req.payload.fence),
             true,
             now,
+            self.config.default_quarantine_policy,
             &mut wakers,
+            &mut alerts,
         ) {
             drop(state);
             wake_all(wakers);
+            self.emit_alerts(alerts);
             return Err(err);
         }
 
@@ -762,9 +853,18 @@ impl MemoryPromiseStore {
 
         if promise_status == PromiseStatus::Pending && now >= deadline {
             let mut wakers = Vec::new();
-            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            let mut alerts = Vec::new();
+            expire_deadline_inner(
+                &mut state,
+                id,
+                now,
+                self.config.default_quarantine_policy,
+                &mut wakers,
+                &mut alerts,
+            );
             drop(state);
             wake_all(wakers);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise_status.is_terminal() {
@@ -787,6 +887,7 @@ impl MemoryPromiseStore {
             .ok_or(PromiseStoreError::NotFound)
     }
 
+    #[allow(clippy::too_many_lines)]
     fn settle_promise_inner(
         &self,
         req: SignedRequest<SettlePromiseRequest>,
@@ -824,9 +925,18 @@ impl MemoryPromiseStore {
         // L7: overdue promises time out on any mutation.
         if now >= deadline {
             let mut wakers = Vec::new();
-            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            let mut alerts = Vec::new();
+            expire_deadline_inner(
+                &mut state,
+                id,
+                now,
+                self.config.default_quarantine_policy,
+                &mut wakers,
+                &mut alerts,
+            );
             drop(state);
             wake_all(wakers);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
@@ -877,10 +987,28 @@ impl MemoryPromiseStore {
             }
         }
 
+        let mut alerts = Vec::new();
+        apply_quarantine_settlement_in_state(
+            &mut state,
+            id,
+            &updated.action_name,
+            &updated.version,
+            &updated.root_scope,
+            None,
+            None,
+            updated.status,
+            updated
+                .quarantine_policy
+                .or(self.config.default_quarantine_policy),
+            now,
+            &mut alerts,
+        );
+
         let mut wakers = Vec::new();
         state.drain_waiters(id, &mut wakers);
         drop(state);
         wake_all(wakers);
+        self.emit_alerts(alerts);
 
         info!(
             promise_id = %id,
@@ -890,6 +1018,7 @@ impl MemoryPromiseStore {
         Ok(updated)
     }
 
+    #[allow(clippy::too_many_lines)]
     fn settle_task_inner(
         &self,
         req: SignedRequest<SettleTaskRequest>,
@@ -902,6 +1031,7 @@ impl MemoryPromiseStore {
         let id = req.payload.promise_id;
 
         let mut wakers = Vec::new();
+        let mut alerts = Vec::new();
         if let Err(err) = validate_active_worker_lock(
             &mut state,
             id,
@@ -909,10 +1039,13 @@ impl MemoryPromiseStore {
             Some(req.payload.fence),
             false,
             now,
+            self.config.default_quarantine_policy,
             &mut wakers,
+            &mut alerts,
         ) {
             drop(state);
             wake_all(wakers);
+            self.emit_alerts(alerts);
             return Err(err);
         }
 
@@ -922,14 +1055,87 @@ impl MemoryPromiseStore {
             _ => return Err(PromiseStoreError::InvalidSettlementStatus),
         };
 
-        let stored_version = state
-            .promises_by_id
-            .get(&id)
-            .ok_or(PromiseStoreError::NotFound)?
-            .version
-            .clone();
+        let (stored_version, deadline, attempt, max_attempts, retry_policy) = {
+            let promise = state
+                .promises_by_id
+                .get(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            let task = promise.task.as_ref().ok_or(PromiseStoreError::NotLocked)?;
+            (
+                promise.version.clone(),
+                promise.deadline,
+                task.attempt,
+                task.max_attempts,
+                task.retry_policy,
+            )
+        };
         if stored_version != req.payload.version {
             return Err(PromiseStoreError::VersionMismatch);
+        }
+
+        // Reschedule retryable failures within attempt budget and deadline.
+        if req.payload.status == TaskStatus::Failed
+            && req.payload.retryable
+            && attempt < max_attempts
+        {
+            if let Some(policy) = retry_policy {
+                let delay_ms = {
+                    let rng = self.ctx.rng();
+                    let mut guard = rng.lock().map_err(|_| {
+                        PromiseStoreError::Storage(String::from("context rng lock poisoned"))
+                    })?;
+                    policy.compute_delay_ms(attempt, &mut *guard)
+                };
+                let next_attempt_at = now.saturating_add(delay_ms);
+                if next_attempt_at < deadline {
+                    let (updated, task_id, new_fence, new_attempt) = {
+                        let promise = state
+                            .promises_by_id
+                            .get_mut(&id)
+                            .ok_or(PromiseStoreError::NotFound)?;
+                        let (task_id, new_fence, new_attempt) = {
+                            let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
+                            task.status = TaskStatus::Unlocked;
+                            task.locked_by = None;
+                            task.lock_expires_at = None;
+                            task.fence = task.fence.saturating_add(1);
+                            task.attempt = task.attempt.saturating_add(1);
+                            task.last_error = req.payload.result;
+                            (task.id, task.fence, task.attempt)
+                        };
+                        promise.start_at = Some(next_attempt_at);
+                        (promise.clone(), task_id, new_fence, new_attempt)
+                    };
+
+                    state.record_audit_event(
+                        id,
+                        updated.root_scope.clone(),
+                        Some(task_id),
+                        AuditEventType::RetryScheduled,
+                        Some(req.actor),
+                        Some(new_fence),
+                        Some("locked"),
+                        "unlocked",
+                        now,
+                        json!({
+                            "attempt": new_attempt,
+                            "max_attempts": max_attempts,
+                            "next_attempt_at": next_attempt_at,
+                            "delay_ms": delay_ms,
+                        }),
+                    );
+
+                    info!(
+                        promise_id = %id,
+                        attempt = new_attempt,
+                        max_attempts,
+                        next_attempt_at,
+                        delay_ms,
+                        "scheduled retry for task"
+                    );
+                    return Ok(updated);
+                }
+            }
         }
 
         let (updated, parent_id, detached) = {
@@ -967,9 +1173,26 @@ impl MemoryPromiseStore {
             }
         }
 
+        apply_quarantine_settlement_in_state(
+            &mut state,
+            id,
+            &updated.action_name,
+            &updated.version,
+            &updated.root_scope,
+            updated.task.as_ref().map(|t| t.id),
+            updated.task.as_ref().map(|t| t.fence),
+            updated.status,
+            updated
+                .quarantine_policy
+                .or(self.config.default_quarantine_policy),
+            now,
+            &mut alerts,
+        );
+
         state.drain_waiters(id, &mut wakers);
         drop(state);
         wake_all(wakers);
+        self.emit_alerts(alerts);
 
         info!(
             promise_id = %id,
@@ -980,6 +1203,7 @@ impl MemoryPromiseStore {
         Ok(updated)
     }
 
+    #[allow(clippy::too_many_lines)]
     fn cancel_inner(
         &self,
         req: &SignedRequest<CancelPromiseRequest>,
@@ -1017,9 +1241,18 @@ impl MemoryPromiseStore {
         // L7: overdue promises time out on any mutation.
         if now >= deadline {
             let mut wakers = Vec::new();
-            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            let mut alerts = Vec::new();
+            expire_deadline_inner(
+                &mut state,
+                id,
+                now,
+                self.config.default_quarantine_policy,
+                &mut wakers,
+                &mut alerts,
+            );
             drop(state);
             wake_all(wakers);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
@@ -1115,8 +1348,16 @@ impl MemoryPromiseStore {
         }
 
         let mut wakers = Vec::new();
+        let mut alerts = Vec::new();
         if now >= deadline {
-            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            expire_deadline_inner(
+                &mut state,
+                id,
+                now,
+                self.config.default_quarantine_policy,
+                &mut wakers,
+                &mut alerts,
+            );
         }
 
         let result = state
@@ -1126,9 +1367,11 @@ impl MemoryPromiseStore {
             .ok_or(PromiseStoreError::NotFound);
         drop(state);
         wake_all(wakers);
+        self.emit_alerts(alerts);
         result
     }
 
+    #[allow(clippy::too_many_lines)]
     fn update_document_inner(
         &self,
         req: SignedRequest<UpdateDocumentRequest>,
@@ -1189,9 +1432,18 @@ impl MemoryPromiseStore {
         // Step 5: check deadline and expire if overdue.
         if now >= deadline {
             let mut wakers = Vec::new();
-            expire_deadline_inner(&mut state, id, now, &mut wakers);
+            let mut alerts = Vec::new();
+            expire_deadline_inner(
+                &mut state,
+                id,
+                now,
+                self.config.default_quarantine_policy,
+                &mut wakers,
+                &mut alerts,
+            );
             drop(state);
             wake_all(wakers);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
@@ -1359,6 +1611,12 @@ impl MemoryPromiseStore {
                 ),
             });
         }
+        if let Some(policy) = req.retry_policy {
+            policy.validate(self.config.max_retry_attempts)?;
+        }
+        if let Some(policy) = req.quarantine_policy {
+            policy.validate()?;
+        }
         let cron = CronSchedule::parse(&req.cron, &req.timezone).map_err(|err| {
             PromiseStoreError::InvalidSchedule {
                 reason: err.to_string(),
@@ -1390,7 +1648,9 @@ impl MemoryPromiseStore {
                     && existing.data_hash == data_hash
                     && existing.promise_timeout_ms == req.payload.promise_timeout_ms
                     && existing.overlap_policy == req.payload.overlap_policy
-                    && existing.misfire_policy == req.payload.misfire_policy;
+                    && existing.misfire_policy == req.payload.misfire_policy
+                    && existing.retry_policy == req.payload.retry_policy
+                    && existing.quarantine_policy == req.payload.quarantine_policy;
                 if matches {
                     return Ok(CreateScheduleOutcome::Existing(existing.clone()));
                 }
@@ -1424,8 +1684,8 @@ impl MemoryPromiseStore {
             requester_identity: req.actor,
             created_at: now,
             updated_at: now,
-            retry_policy: None,
-            quarantine_policy: None,
+            retry_policy: req.payload.retry_policy,
+            quarantine_policy: req.payload.quarantine_policy,
         };
 
         state
@@ -1582,6 +1842,7 @@ impl MemoryPromiseStore {
         let now = self.now_ms();
         let mut report = TickSchedulesReport::default();
         let mut wakers = Vec::new();
+        let mut alerts = Vec::new();
 
         let mut due_ids: Vec<(u64, ScheduleId)> = state
             .schedules_by_id
@@ -1608,15 +1869,18 @@ impl MemoryPromiseStore {
                 now,
                 &mut report,
                 &mut wakers,
+                &mut alerts,
             )?;
         }
 
         populate_ready_and_next_wake(&state, now, &mut report);
         drop(state);
         wake_all(wakers);
+        self.emit_alerts(alerts);
         Ok(report)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn process_due_schedule_in_state(
         &self,
         state: &mut MemoryState,
@@ -1625,6 +1889,7 @@ impl MemoryPromiseStore {
         now: u64,
         report: &mut TickSchedulesReport,
         wakers: &mut Vec<Waker>,
+        alerts: &mut Vec<QuarantineAlert>,
     ) -> Result<(), PromiseStoreError> {
         let Some(mut sched) = state.schedules_by_id.get(&sched_id).cloned() else {
             return Ok(());
@@ -1649,11 +1914,26 @@ impl MemoryPromiseStore {
         )?;
 
         for fire_ts in slots {
-            if !apply_overlap_in_state(state, &sched, fire_ts, now, report, wakers) {
+            if !apply_overlap_in_state(
+                state,
+                &sched,
+                fire_ts,
+                now,
+                self.config.default_quarantine_policy,
+                report,
+                wakers,
+                alerts,
+            ) {
                 break;
             }
-            let (promise_id, created) =
-                spawn_scheduled_task_in_state(state, &sched, fire_ts, now, self.name_limits)?;
+            let (promise_id, created) = spawn_scheduled_task_in_state(
+                state,
+                &sched,
+                fire_ts,
+                now,
+                self.name_limits,
+                self.config.default_quarantine_policy,
+            )?;
             if created {
                 report.fired_promise_ids.push(promise_id);
             }
@@ -1668,13 +1948,16 @@ impl MemoryPromiseStore {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn apply_overlap_in_state(
     state: &mut MemoryState,
     sched: &Schedule,
     fire_ts: u64,
     now: u64,
+    default_quarantine_policy: Option<QuarantinePolicy>,
     report: &mut TickSchedulesReport,
     wakers: &mut Vec<Waker>,
+    alerts: &mut Vec<QuarantineAlert>,
 ) -> bool {
     let Some(last_id) = sched.last_promise_id else {
         return true;
@@ -1687,7 +1970,14 @@ fn apply_overlap_in_state(
         return true;
     };
     if now >= last_deadline {
-        expire_deadline_inner(state, last_id, now, wakers);
+        expire_deadline_inner(
+            state,
+            last_id,
+            now,
+            default_quarantine_policy,
+            wakers,
+            alerts,
+        );
         return true;
     }
     match sched.overlap_policy {
@@ -1810,6 +2100,7 @@ fn spawn_scheduled_task_in_state(
     fire_ts: u64,
     now: u64,
     name_limits: NameLimits,
+    default_quarantine_policy: Option<QuarantinePolicy>,
 ) -> Result<(PromiseId, bool), PromiseStoreError> {
     let raw_name = format!("sched-{}-{fire_ts}", schedule.unique_name);
     let parsed = PromiseName::parse(&raw_name, name_limits)?;
@@ -1821,6 +2112,9 @@ fn spawn_scheduled_task_in_state(
     }
 
     let deadline = fire_ts.saturating_add(schedule.promise_timeout_ms);
+    let max_attempts = schedule
+        .retry_policy
+        .map_or(1, |policy| policy.max_attempts);
     let task = Task {
         id: TaskId::from_promise_name(&unique_name),
         task_name: TaskId::task_name_for(&unique_name),
@@ -1830,8 +2124,8 @@ fn spawn_scheduled_task_in_state(
         lock_expires_at: None,
         settled_by: None,
         attempt: 1,
-        max_attempts: 1,
-        retry_policy: None,
+        max_attempts,
+        retry_policy: schedule.retry_policy,
         last_error: None,
     };
 
@@ -1856,7 +2150,7 @@ fn spawn_scheduled_task_in_state(
         task: Some(task),
         document: PromiseDocument::None,
         document_version: 0,
-        quarantine_policy: None,
+        quarantine_policy: schedule.quarantine_policy.or(default_quarantine_policy),
     };
 
     state.ids_by_name.insert(unique_name, promise_id);
@@ -2000,6 +2294,7 @@ fn lookup_idempotent(
     state: &MemoryState,
     spec: &CreateSpec,
     data_hash: [u8; 32],
+    effective_quarantine_policy: Option<QuarantinePolicy>,
 ) -> Result<Option<Promise>, PromiseStoreError> {
     // L1: lookup by unique_name runs first.
     if let Some(&existing_id) = state.ids_by_name.get(&spec.unique_name) {
@@ -2008,7 +2303,9 @@ fn lookup_idempotent(
                 && existing.version == spec.version
                 && existing.task.is_some() == spec.is_task
                 && existing.data_hash == data_hash
-                && existing.start_at == spec.start_at;
+                && existing.start_at == spec.start_at
+                && existing.task.as_ref().and_then(|t| t.retry_policy) == spec.retry_policy
+                && existing.quarantine_policy == effective_quarantine_policy;
             if matches {
                 debug!(
                     promise_id = %existing.id,
@@ -2122,6 +2419,7 @@ fn build_initial_state(
             );
             return Err(PromiseStoreError::PastDeadline);
         }
+        let max_attempts = spec.retry_policy.map_or(1, |policy| policy.max_attempts);
         let task = Task {
             id: TaskId::from_promise_name(&spec.unique_name),
             task_name: TaskId::task_name_for(&spec.unique_name),
@@ -2131,8 +2429,8 @@ fn build_initial_state(
             lock_expires_at: None,
             settled_by: None,
             attempt: 1,
-            max_attempts: 1,
-            retry_policy: None,
+            max_attempts,
+            retry_policy: spec.retry_policy,
             last_error: None,
         };
         Ok((PromiseStatus::Pending, Some(task)))
@@ -2173,6 +2471,7 @@ fn link_child_and_maybe_block_parent(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn validate_active_worker_lock(
     state: &mut MemoryState,
     id: PromiseId,
@@ -2180,7 +2479,9 @@ fn validate_active_worker_lock(
     expected_fence: Option<u64>,
     allow_blocked: bool,
     now: u64,
+    default_quarantine_policy: Option<QuarantinePolicy>,
     wakers: &mut Vec<Waker>,
+    alerts: &mut Vec<QuarantineAlert>,
 ) -> Result<(), PromiseStoreError> {
     let (promise_status, deadline, task_snapshot) = {
         let promise = state
@@ -2200,7 +2501,7 @@ fn validate_active_worker_lock(
 
     // L7: deadline expiry precedes all worker writes.
     if promise_status == PromiseStatus::Pending && now >= deadline {
-        expire_deadline_inner(state, id, now, wakers);
+        expire_deadline_inner(state, id, now, default_quarantine_policy, wakers, alerts);
         return Err(PromiseStoreError::DeadlineExpired);
     }
     if promise_status == PromiseStatus::RejectedTimeout {
@@ -2279,6 +2580,8 @@ fn cascade_cancel_subtree(
                     task.fence = task.fence.saturating_add(1);
                 }
                 Some((
+                    current.action_name.clone(),
+                    current.version.clone(),
                     current.root_scope.clone(),
                     current.task.as_ref().map(|t| t.id),
                     current.task.as_ref().map(|t| t.fence),
@@ -2289,10 +2592,10 @@ fn cascade_cancel_subtree(
         } else {
             None
         };
-        if let Some((root_scope, task_id, fence)) = cancelled_meta {
+        if let Some((action_name, version, root_scope, task_id, fence)) = cancelled_meta {
             state.record_audit_event(
                 current_id,
-                root_scope,
+                root_scope.clone(),
                 task_id,
                 AuditEventType::Cancelled,
                 Some(settled_by.clone()),
@@ -2301,6 +2604,14 @@ fn cascade_cancel_subtree(
                 "rejected_cancelled",
                 now,
                 details.clone(),
+            );
+            apply_quarantine_cancel_in_state(
+                state,
+                current_id,
+                &action_name,
+                &version,
+                &root_scope,
+                now,
             );
             state.drain_waiters(current_id, wakers);
         }
@@ -2356,9 +2667,11 @@ fn expire_deadline_inner(
     state: &mut MemoryState,
     id: PromiseId,
     now: u64,
+    default_quarantine_policy: Option<QuarantinePolicy>,
     wakers: &mut Vec<Waker>,
+    alerts: &mut Vec<QuarantineAlert>,
 ) {
-    let (parent_id, detached, root_scope, task_id, fence) = {
+    let (parent_id, detached, action_name, version, root_scope, task_id, fence, quarantine_policy) = {
         let Some(promise) = state.promises_by_id.get_mut(&id) else {
             return;
         };
@@ -2380,15 +2693,18 @@ fn expire_deadline_inner(
         (
             promise.parent,
             promise.detached,
+            promise.action_name.clone(),
+            promise.version.clone(),
             promise.root_scope.clone(),
             promise.task.as_ref().map(|t| t.id),
             promise.task.as_ref().map(|t| t.fence),
+            promise.quarantine_policy,
         )
     };
 
     state.record_audit_event(
         id,
-        root_scope,
+        root_scope.clone(),
         task_id,
         AuditEventType::Expired,
         None,
@@ -2398,12 +2714,268 @@ fn expire_deadline_inner(
         now,
         json!({}),
     );
+
+    apply_quarantine_settlement_in_state(
+        state,
+        id,
+        &action_name,
+        &version,
+        &root_scope,
+        task_id,
+        fence,
+        PromiseStatus::RejectedTimeout,
+        quarantine_policy.or(default_quarantine_policy),
+        now,
+        alerts,
+    );
+
     state.drain_waiters(id, wakers);
 
     if !detached {
         if let Some(pid) = parent_id {
             unblock_parent_if_ready(state, pid, now);
         }
+    }
+}
+
+fn apply_quarantine_cancel_in_state(
+    state: &mut MemoryState,
+    promise_id: PromiseId,
+    action_name: &str,
+    version: &str,
+    scope_key: &str,
+    now: u64,
+) {
+    let key = (
+        action_name.to_owned(),
+        version.to_owned(),
+        scope_key.to_lowercase(),
+    );
+    if let Some(record) = state.quarantines.get_mut(&key) {
+        if record.probe_promise_id == Some(promise_id) {
+            record.probe_in_flight = false;
+            record.probe_promise_id = None;
+            record.updated_at = now;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+fn apply_quarantine_settlement_in_state(
+    state: &mut MemoryState,
+    promise_id: PromiseId,
+    action_name: &str,
+    version: &str,
+    scope_key: &str,
+    task_id: Option<TaskId>,
+    fence: Option<u64>,
+    status: PromiseStatus,
+    effective_policy: Option<QuarantinePolicy>,
+    now: u64,
+    alerts: &mut Vec<QuarantineAlert>,
+) {
+    let normalized_scope = scope_key.to_lowercase();
+    let key = (
+        action_name.to_owned(),
+        version.to_owned(),
+        normalized_scope.clone(),
+    );
+
+    match status {
+        PromiseStatus::RejectedCancelled => {
+            apply_quarantine_cancel_in_state(
+                state,
+                promise_id,
+                action_name,
+                version,
+                scope_key,
+                now,
+            );
+        }
+        PromiseStatus::RejectedFailed | PromiseStatus::RejectedTimeout => {
+            if !state.quarantines.contains_key(&key) {
+                let Some(policy) = effective_policy else {
+                    return;
+                };
+                state.quarantines.insert(
+                    key.clone(),
+                    QuarantineRecord {
+                        action_name: action_name.to_owned(),
+                        version: version.to_owned(),
+                        scope_key: normalized_scope.clone(),
+                        status: QuarantineStatus::Active,
+                        policy,
+                        consecutive_failures: 0,
+                        quarantine_level: 0,
+                        requests_since_probe: 0,
+                        requests_rejected: 0,
+                        probe_in_flight: false,
+                        probe_promise_id: None,
+                        last_failure_at: None,
+                        quarantined_at: None,
+                        updated_at: now,
+                    },
+                );
+            }
+
+            let audit_action = {
+                let Some(record) = state.quarantines.get_mut(&key) else {
+                    return;
+                };
+                if record.status == QuarantineStatus::Active {
+                    if let Some(policy) = effective_policy {
+                        record.policy = policy;
+                    }
+                }
+                if let Some(window_ms) = record.policy.window_ms {
+                    if record
+                        .last_failure_at
+                        .is_some_and(|last| now.saturating_sub(last) > window_ms)
+                    {
+                        record.consecutive_failures = 0;
+                    }
+                }
+                record.consecutive_failures = record.consecutive_failures.saturating_add(1);
+                record.last_failure_at = Some(now);
+                record.updated_at = now;
+
+                if record.status == QuarantineStatus::Quarantined {
+                    if record.probe_promise_id == Some(promise_id) {
+                        record.probe_in_flight = false;
+                        record.probe_promise_id = None;
+                    }
+                    record.quarantine_level = record.policy.recovery_successes;
+                    record.requests_since_probe = 0;
+                    alerts.push(QuarantineAlert {
+                        kind: QuarantineAlertKind::Relapsed,
+                        action_name: record.action_name.clone(),
+                        version: record.version.clone(),
+                        scope_key: record.scope_key.clone(),
+                        quarantine_level: record.quarantine_level,
+                        consecutive_failures: record.consecutive_failures,
+                        requests_rejected: record.requests_rejected,
+                        occurred_at: now,
+                    });
+                    Some((
+                        AuditEventType::QuarantineRelapsed,
+                        "quarantined",
+                        "quarantined",
+                        record.quarantine_level,
+                        record.consecutive_failures,
+                    ))
+                } else if record.consecutive_failures >= record.policy.failure_threshold {
+                    record.status = QuarantineStatus::Quarantined;
+                    record.quarantine_level = record.policy.recovery_successes;
+                    record.requests_since_probe = 0;
+                    record.requests_rejected = 0;
+                    record.probe_in_flight = false;
+                    record.probe_promise_id = None;
+                    record.quarantined_at = Some(now);
+                    alerts.push(QuarantineAlert {
+                        kind: QuarantineAlertKind::Entered,
+                        action_name: record.action_name.clone(),
+                        version: record.version.clone(),
+                        scope_key: record.scope_key.clone(),
+                        quarantine_level: record.quarantine_level,
+                        consecutive_failures: record.consecutive_failures,
+                        requests_rejected: record.requests_rejected,
+                        occurred_at: now,
+                    });
+                    Some((
+                        AuditEventType::QuarantineEntered,
+                        "active",
+                        "quarantined",
+                        record.quarantine_level,
+                        record.consecutive_failures,
+                    ))
+                } else {
+                    None
+                }
+            };
+
+            if let Some((
+                event_type,
+                from_status,
+                to_status,
+                quarantine_level,
+                consecutive_failures,
+            )) = audit_action
+            {
+                state.record_audit_event(
+                    promise_id,
+                    normalized_scope,
+                    task_id,
+                    event_type,
+                    None,
+                    fence,
+                    Some(from_status),
+                    to_status,
+                    now,
+                    json!({
+                        "action_name": action_name,
+                        "version": version,
+                        "quarantine_level": quarantine_level,
+                        "consecutive_failures": consecutive_failures,
+                    }),
+                );
+            }
+        }
+        PromiseStatus::Resolved => {
+            let cleared = {
+                let Some(record) = state.quarantines.get_mut(&key) else {
+                    return;
+                };
+                if record.probe_promise_id == Some(promise_id) {
+                    record.probe_in_flight = false;
+                    record.probe_promise_id = None;
+                }
+                record.consecutive_failures = 0;
+                record.updated_at = now;
+
+                if record.status == QuarantineStatus::Quarantined {
+                    record.quarantine_level = record.quarantine_level.saturating_sub(1);
+                    if record.quarantine_level == 0 {
+                        record.status = QuarantineStatus::Active;
+                        record.quarantined_at = None;
+                        record.requests_since_probe = 0;
+                        alerts.push(QuarantineAlert {
+                            kind: QuarantineAlertKind::Cleared,
+                            action_name: record.action_name.clone(),
+                            version: record.version.clone(),
+                            scope_key: record.scope_key.clone(),
+                            quarantine_level: 0,
+                            consecutive_failures: 0,
+                            requests_rejected: record.requests_rejected,
+                            occurred_at: now,
+                        });
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            };
+
+            if cleared {
+                state.record_audit_event(
+                    promise_id,
+                    normalized_scope,
+                    task_id,
+                    AuditEventType::QuarantineCleared,
+                    None,
+                    fence,
+                    Some("quarantined"),
+                    "active",
+                    now,
+                    json!({
+                        "action_name": action_name,
+                        "version": version,
+                    }),
+                );
+            }
+        }
+        PromiseStatus::Pending => {}
     }
 }
 
@@ -2501,6 +3073,8 @@ impl PromiseStore for MemoryPromiseStore {
                 start_at: req.payload.start_at,
                 deadline: req.payload.deadline,
                 document: req.payload.document,
+                retry_policy: None,
+                quarantine_policy: req.payload.quarantine_policy,
                 is_task: false,
             })
         })
@@ -2526,6 +3100,8 @@ impl PromiseStore for MemoryPromiseStore {
                 start_at: req.payload.start_at,
                 deadline: req.payload.deadline,
                 document: req.payload.document,
+                retry_policy: req.payload.retry_policy,
+                quarantine_policy: req.payload.quarantine_policy,
                 is_task: true,
             })
         })
@@ -2712,21 +3288,100 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn get_quarantine<'a>(
         &'a self,
-        _action_name: &'a str,
-        _version: &'a str,
-        _scope_key: &'a str,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
     ) -> PromiseFuture<'a, Option<QuarantineRecord>> {
-        Box::pin(async move { todo!("Story 9 Step 2") })
+        Box::pin(async move {
+            let key = (
+                action_name.to_owned(),
+                version.to_owned(),
+                scope_key.to_lowercase(),
+            );
+            let state = self.lock_state()?;
+            Ok(state.quarantines.get(&key).cloned())
+        })
     }
 
-    fn list_quarantines(&self, _query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
-        Box::pin(async move { todo!("Story 9 Step 2") })
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
+        Box::pin(async move {
+            let effective_limit = query
+                .limit
+                .unwrap_or(self.config.max_quarantine_page_size)
+                .min(self.config.max_quarantine_page_size);
+            if effective_limit == 0 {
+                return Ok(QuarantinePage {
+                    records: Vec::new(),
+                });
+            }
+            let normalized_scope = query.scope_key.map(|scope| scope.to_lowercase());
+            let state = self.lock_state()?;
+            let records = state
+                .quarantines
+                .values()
+                .filter(|record| {
+                    if let Some(status) = query.status {
+                        if record.status != status {
+                            return false;
+                        }
+                    }
+                    if let Some(ref action) = query.action_name {
+                        if record.action_name != *action {
+                            return false;
+                        }
+                    }
+                    if let Some(ref scope) = normalized_scope {
+                        if record.scope_key != *scope {
+                            return false;
+                        }
+                    }
+                    true
+                })
+                .take(effective_limit)
+                .cloned()
+                .collect();
+            Ok(QuarantinePage { records })
+        })
     }
 
     fn clear_quarantine(
         &self,
-        _req: SignedRequest<ClearQuarantineRequest>,
+        req: SignedRequest<ClearQuarantineRequest>,
     ) -> PromiseFuture<'_, Option<QuarantineRecord>> {
-        Box::pin(async move { todo!("Story 9 Step 2") })
+        Box::pin(async move {
+            req.verify(self.verifier.as_ref())?;
+            let key = (
+                req.payload.action_name,
+                req.payload.version,
+                req.payload.scope_key.to_lowercase(),
+            );
+            let mut state = self.lock_state()?;
+            let now = self.now_ms();
+            let Some(record) = state.quarantines.get_mut(&key) else {
+                return Ok(None);
+            };
+            record.status = QuarantineStatus::Active;
+            record.quarantine_level = 0;
+            record.consecutive_failures = 0;
+            record.requests_since_probe = 0;
+            record.probe_in_flight = false;
+            record.probe_promise_id = None;
+            record.quarantined_at = None;
+            record.updated_at = now;
+            let updated = record.clone();
+            let alert = QuarantineAlert {
+                kind: QuarantineAlertKind::Cleared,
+                action_name: updated.action_name.clone(),
+                version: updated.version.clone(),
+                scope_key: updated.scope_key.clone(),
+                quarantine_level: 0,
+                consecutive_failures: 0,
+                requests_rejected: updated.requests_rejected,
+                occurred_at: now,
+            };
+            drop(state);
+            self.alert_sink.on_alert(alert);
+            Ok(Some(updated))
+        })
     }
 }

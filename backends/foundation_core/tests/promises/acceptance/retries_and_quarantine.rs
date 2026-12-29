@@ -22,7 +22,7 @@ use foundation_core::durable::promises::shared::{
     CancelPromiseRequest, CanonicalSigningPayload, ClearQuarantineRequest, ClientConfig,
     CreateOutcome, CreateTaskRequest, DurableTaskClient, DurableWorker, LocalStoreTransport,
     LockTaskRequest, MemoryPromiseStore, Promise, PromiseConfig, PromiseDocument, PromiseId,
-    PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError, PromiseTransport,
+    PromiseName, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError, PromiseTransport,
     QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
     QuarantinePolicy, QuarantineRecord, QuarantineStatus, RetryPolicy, SettleTaskRequest,
     SignedRequest, TaskContext, TaskFailure, TaskStatus, WorkerConfig,
@@ -39,6 +39,7 @@ use std::time::Duration;
 static ALIAS_GENERATOR: AliasGenerator<SysRng> = AliasGenerator::with_rng(SysRng);
 
 const DEFAULT_LEASE_MS: i64 = 10_000;
+const SCOPE_ROOT_LEASE_MS: i64 = 60_000;
 const DEFAULT_DEADLINE_MS: u64 = 60_000;
 const DEFAULT_ACTION: &str = "charge";
 const DEFAULT_VERSION: &str = "1.0.0";
@@ -439,14 +440,55 @@ impl RetriesAndQuarantineProtocol for MemoryRetriesAndQuarantineDriver {
                 .await
                 .map_err(|err| format!("second macro dispatch failed: {err}"))?;
 
+            // Create and lock one root parent task so child macro tasks share the root scope.
+            let scope_root_handle = client
+                .create_remote("scope_root", DEFAULT_VERSION, PromisePayload::empty())
+                .with_root_id(&quarantine_scope_prefix)
+                .with_deadline_ms(DEFAULT_DEADLINE_MS)
+                .schedule()
+                .await
+                .map_err(|err| format!("schedule scope root failed: {err}"))?;
+            let locked_root = self
+                .lock_task(
+                    ActorRole::WorkerA,
+                    LockTaskRequest {
+                        promise_id: scope_root_handle.id(),
+                        lease_duration_ms: SCOPE_ROOT_LEASE_MS,
+                    },
+                )
+                .await
+                .map_err(|err| format!("lock scope root failed: {err}"))?;
+            let root_fence = locked_root
+                .task
+                .as_ref()
+                .ok_or_else(|| String::from("locked scope root missing task"))?
+                .fence;
+            let parsed_root_name =
+                PromiseName::parse(&locked_root.unique_name, transport.name_limits())
+                    .map_err(|err| format!("parse scope root name failed: {err}"))?;
+            let parent_ctx = TaskContext::new(
+                self.ctx.fork(),
+                locked_root.id,
+                parsed_root_name,
+                locked_root.root_scope,
+                locked_root.action_name,
+                locked_root.version,
+                root_fence,
+                locked_root.deadline,
+                locked_root.document_version,
+                transport,
+                Arc::new(self.worker_a.clone()),
+            );
+
             // Trigger 2 permanent failures under one root scope to verify macro quarantine wiring.
             for idx in 1..=2u32 {
-                let fail_handle = client
+                let fail_handle = parent_ctx
                     .task::<macro_retry_quarantine_job>(PromisePayload::json(
                         json!({ "mode": "always_fail_permanent", "idx": idx }),
                     ))
-                    .with_root_id(&quarantine_scope_prefix)
+                    .with_child_id(format!("fail_{idx}"))
                     .with_deadline_ms(DEFAULT_DEADLINE_MS)
+                    .detached()
                     .schedule()
                     .await
                     .map_err(|err| format!("schedule permanent fail #{idx} failed: {err}"))?;
@@ -473,6 +515,7 @@ struct RetriesAndQuarantineDsl<'a, P: RetriesAndQuarantineProtocol> {
     protocol: &'a mut P,
     aliases: CachedAlias<SysRng>,
     promises_by_alias: BTreeMap<String, Promise>,
+    scope_roots: BTreeMap<String, (PromiseId, u64)>,
     last_lock_error: Option<PromiseStoreError>,
     last_settle_outcome: Option<Result<Promise, PromiseStoreError>>,
     observed_delays: Vec<u64>,
@@ -491,6 +534,7 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
             protocol,
             aliases: CachedAlias::with_generator(ALIAS_GENERATOR.clone()),
             promises_by_alias: BTreeMap::new(),
+            scope_roots: BTreeMap::new(),
             last_lock_error: None,
             last_settle_outcome: None,
             observed_delays: Vec::new(),
@@ -546,11 +590,77 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
     }
 
     fn given_default_store(&mut self) {
+        self.scope_roots.clear();
         self.protocol.configure(PromiseConfig::default(), 42);
     }
 
     fn given_store_with_config_and_seed(&mut self, config: PromiseConfig, seed: u64) {
+        self.scope_roots.clear();
         self.protocol.configure(config, seed);
+    }
+
+    async fn ensure_scope_root(&mut self, scope: &str) -> (PromiseId, u64) {
+        if let Some(&cached) = self.scope_roots.get(scope) {
+            return cached;
+        }
+        let deadline = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
+        let req = Self::build_task_request(
+            scope.to_owned(),
+            scope.to_owned(),
+            "scope_root",
+            deadline,
+            None,
+            None,
+        );
+        let created = self
+            .protocol
+            .create_task(ActorRole::Requester, req)
+            .await
+            .expect("create scope root task")
+            .into_promise();
+        let locked = self
+            .protocol
+            .lock_task(
+                ActorRole::WorkerA,
+                LockTaskRequest {
+                    promise_id: created.id,
+                    lease_duration_ms: SCOPE_ROOT_LEASE_MS,
+                },
+            )
+            .await
+            .expect("lock scope root task");
+        let fence = locked.task.as_ref().expect("scope root task").fence;
+        let entry = (locked.id, fence);
+        self.scope_roots.insert(scope.to_owned(), entry);
+        entry
+    }
+
+    async fn create_scoped_child_task(
+        &mut self,
+        scope: &str,
+        child_segment: &str,
+        deadline: u64,
+        retry_policy: Option<RetryPolicy>,
+        quarantine_policy: Option<QuarantinePolicy>,
+    ) -> Result<CreateOutcome, PromiseStoreError> {
+        let (root_id, root_fence) = self.ensure_scope_root(scope).await;
+        let req = CreateTaskRequest {
+            unique_name: format!("{scope}.{child_segment}"),
+            root_scope: scope.to_owned(),
+            parent: Some(root_id),
+            parent_fence: Some(root_fence),
+            detached: true,
+            action_name: DEFAULT_ACTION.to_owned(),
+            version: DEFAULT_VERSION.to_owned(),
+            data: PromisePayload::json(json!({ "op": DEFAULT_ACTION })),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            retry_policy,
+            quarantine_policy,
+        };
+        self.protocol.create_task(ActorRole::WorkerA, req).await
     }
 
     async fn given_task_with_retry_policy(
@@ -651,19 +761,15 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
     ) {
         let scope = self.alias(scope_alias);
         for idx in 1..=failures_to_trigger {
-            let unique_name = format!("{scope}.fail_{idx}");
             let deadline = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
-            let req = Self::build_task_request(
-                unique_name,
-                scope.clone(),
-                DEFAULT_ACTION,
-                deadline,
-                None,
-                Some(policy),
-            );
             let created = self
-                .protocol
-                .create_task(ActorRole::Requester, req)
+                .create_scoped_child_task(
+                    &scope,
+                    &format!("fail_{idx}"),
+                    deadline,
+                    None,
+                    Some(policy),
+                )
                 .await
                 .expect("create failing task")
                 .into_promise();
@@ -859,10 +965,10 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
                 )
                 .await
                 .expect("settle exp task");
-            if let Some(start_at) = updated.start_at {
-                let delay = start_at.saturating_sub(before_ms);
-                self.observed_delays.push(delay);
-                if updated.status == PromiseStatus::Pending {
+            if updated.status == PromiseStatus::Pending {
+                if let Some(start_at) = updated.start_at {
+                    let delay = start_at.saturating_sub(before_ms);
+                    self.observed_delays.push(delay);
                     self.protocol.advance_ms(delay);
                 }
             }
@@ -1105,17 +1211,14 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
 
         for idx in 1..=2u32 {
             let deadline = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
-            let req = Self::build_task_request(
-                format!("{failing_scope}.retry_ok_{idx}"),
-                failing_scope.clone(),
-                DEFAULT_ACTION,
-                deadline,
-                Some(retry_policy),
-                Some(policy),
-            );
             let created = self
-                .protocol
-                .create_task(ActorRole::Requester, req)
+                .create_scoped_child_task(
+                    &failing_scope,
+                    &format!("retry_ok_{idx}"),
+                    deadline,
+                    Some(retry_policy),
+                    Some(policy),
+                )
                 .await
                 .expect("create retrying task")
                 .into_promise();
@@ -1160,17 +1263,8 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
             .expect("get_quarantine after threshold");
 
         let deadline_b = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
-        let req_b = Self::build_task_request(
-            format!("{healthy_scope}.ok_1"),
-            healthy_scope,
-            DEFAULT_ACTION,
-            deadline_b,
-            None,
-            Some(policy),
-        );
         let outcome_b = self
-            .protocol
-            .create_task(ActorRole::Requester, req_b)
+            .create_scoped_child_task(&healthy_scope, "ok_1", deadline_b, None, Some(policy))
             .await
             .expect("healthy_scope must not be quarantined");
         self.promises_by_alias
@@ -1188,34 +1282,22 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
 
         for idx in 1..=4u32 {
             let deadline = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
-            let req = Self::build_task_request(
-                format!("{scope}.gated_{idx}"),
-                scope.clone(),
-                DEFAULT_ACTION,
-                deadline,
-                None,
-                Some(policy),
-            );
             let err = self
-                .protocol
-                .create_task(ActorRole::Requester, req)
+                .create_scoped_child_task(
+                    &scope,
+                    &format!("gated_{idx}"),
+                    deadline,
+                    None,
+                    Some(policy),
+                )
                 .await
                 .expect_err("non-probe request must be rejected");
             self.probe_rejections.push(err);
         }
 
         let probe1_deadline = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
-        let probe1_req = Self::build_task_request(
-            format!("{scope}.probe_fail"),
-            scope.clone(),
-            DEFAULT_ACTION,
-            probe1_deadline,
-            None,
-            Some(policy),
-        );
         let probe1 = self
-            .protocol
-            .create_task(ActorRole::Requester, probe1_req)
+            .create_scoped_child_task(&scope, "probe_fail", probe1_deadline, None, Some(policy))
             .await
             .expect("5th request should be admitted as probe")
             .into_promise();
@@ -1231,33 +1313,21 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
 
         for idx in 5..=8u32 {
             let deadline = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
-            let req = Self::build_task_request(
-                format!("{scope}.gated_{idx}"),
-                scope.clone(),
-                DEFAULT_ACTION,
-                deadline,
-                None,
-                Some(policy),
-            );
             let _ = self
-                .protocol
-                .create_task(ActorRole::Requester, req)
+                .create_scoped_child_task(
+                    &scope,
+                    &format!("gated_{idx}"),
+                    deadline,
+                    None,
+                    Some(policy),
+                )
                 .await
                 .expect_err("non-probe after relapse must be rejected");
         }
 
         let probe2_deadline = self.protocol.now_ms().saturating_add(5_000);
-        let probe2_req = Self::build_task_request(
-            format!("{scope}.probe_timeout"),
-            scope.clone(),
-            DEFAULT_ACTION,
-            probe2_deadline,
-            None,
-            Some(policy),
-        );
         let probe2 = self
-            .protocol
-            .create_task(ActorRole::Requester, probe2_req)
+            .create_scoped_child_task(&scope, "probe_timeout", probe2_deadline, None, Some(policy))
             .await
             .expect("probe 2 should be admitted")
             .into_promise();
@@ -1288,15 +1358,16 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
         let cancelled_probe = loop {
             req_counter += 1;
             let deadline = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
-            let req = Self::build_task_request(
-                format!("{scope}.cancel_probe_{req_counter}"),
-                scope.clone(),
-                DEFAULT_ACTION,
-                deadline,
-                None,
-                Some(policy),
-            );
-            if let Ok(outcome) = self.protocol.create_task(ActorRole::Requester, req).await {
+            if let Ok(outcome) = self
+                .create_scoped_child_task(
+                    &scope,
+                    &format!("cancel_probe_{req_counter}"),
+                    deadline,
+                    None,
+                    Some(policy),
+                )
+                .await
+            {
                 break outcome.into_promise();
             }
         };
@@ -1327,15 +1398,16 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
                 attempts_until_probe += 1;
                 req_counter += 1;
                 let deadline = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
-                let req = Self::build_task_request(
-                    format!("{scope}.recover_{step}_{req_counter}"),
-                    scope.clone(),
-                    DEFAULT_ACTION,
-                    deadline,
-                    None,
-                    Some(policy),
-                );
-                if let Ok(outcome) = self.protocol.create_task(ActorRole::Requester, req).await {
+                if let Ok(outcome) = self
+                    .create_scoped_child_task(
+                        &scope,
+                        &format!("recover_{step}_{req_counter}"),
+                        deadline,
+                        None,
+                        Some(policy),
+                    )
+                    .await
+                {
                     break outcome.into_promise();
                 }
             };
@@ -1356,17 +1428,8 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
             .expect("get_quarantine after full recovery");
 
         let deadline = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
-        let post_req = Self::build_task_request(
-            format!("{scope}.post_recovery"),
-            scope,
-            DEFAULT_ACTION,
-            deadline,
-            None,
-            Some(policy),
-        );
         let outcome = self
-            .protocol
-            .create_task(ActorRole::Requester, post_req)
+            .create_scoped_child_task(&scope, "post_recovery", deadline, None, Some(policy))
             .await
             .expect("post-recovery task must succeed immediately");
         self.promises_by_alias.insert(

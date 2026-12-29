@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     document_blob      BYTEA,
     document_metadata  JSONB,
     document_version   BIGINT NOT NULL DEFAULT 0,
+    quarantine_policy  JSONB,
     CHECK (result_blob IS NULL OR result IS NOT NULL),
     CHECK (document_blob IS NULL OR document_metadata IS NOT NULL)
 );
@@ -56,7 +57,9 @@ CREATE TABLE IF NOT EXISTS durable_schedules (
     last_promise_id    TEXT,
     requester_identity TEXT NOT NULL,
     created_at         BIGINT NOT NULL,
-    updated_at         BIGINT NOT NULL
+    updated_at         BIGINT NOT NULL,
+    retry_policy       JSONB,
+    quarantine_policy  JSONB
 );
 
 CREATE INDEX IF NOT EXISTS idx_durable_schedules_due
@@ -72,7 +75,13 @@ CREATE TABLE IF NOT EXISTS durable_tasks (
     locked_by       TEXT,
     lock_expires_at BIGINT,
     settled_by      TEXT,
-    status          TEXT NOT NULL
+    status          TEXT NOT NULL,
+    attempt         INTEGER NOT NULL DEFAULT 1,
+    max_attempts    INTEGER NOT NULL DEFAULT 1,
+    retry_policy    JSONB,
+    last_error      JSONB,
+    last_error_blob BYTEA,
+    CHECK (last_error_blob IS NULL OR last_error IS NOT NULL)
 );
 
 CREATE INDEX IF NOT EXISTS idx_durable_tasks_poll
@@ -98,3 +107,24 @@ CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_promise_seq
 
 CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_root_scope_seq
     ON durable_promise_audit_events(root_scope, seq);
+
+CREATE TABLE IF NOT EXISTS durable_quarantines (
+    action_name          TEXT NOT NULL,
+    version              TEXT NOT NULL,
+    scope_key            TEXT NOT NULL,
+    status               TEXT NOT NULL,
+    policy               JSONB NOT NULL,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    quarantine_level     INTEGER NOT NULL DEFAULT 0,
+    requests_since_probe INTEGER NOT NULL DEFAULT 0,
+    requests_rejected    BIGINT NOT NULL DEFAULT 0,
+    probe_in_flight      INTEGER NOT NULL DEFAULT 0,
+    probe_promise_id     TEXT,
+    last_failure_at      BIGINT,
+    quarantined_at       BIGINT,
+    updated_at           BIGINT NOT NULL,
+    PRIMARY KEY (action_name, version, scope_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_durable_quarantines_status
+    ON durable_quarantines(status, action_name, scope_key);
