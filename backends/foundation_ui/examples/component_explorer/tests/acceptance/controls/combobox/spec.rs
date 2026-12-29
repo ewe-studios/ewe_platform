@@ -128,6 +128,85 @@ pub(super) const GROUPS_AND_DISABLED: &[Step] = &[
     },
 ];
 
+pub(super) const DISABLED_ITEMS_REJECT_SELECTION: &[Step] = &[
+    Step {
+        input: Input::Open(Picker::Disabled),
+        checks: &[
+            Check::PopupOpen(Picker::Disabled),
+            Check::RowDisabled(Picker::Disabled, 1),
+            Check::RowEnabled(Picker::Disabled, 2),
+            Check::RowDisabled(Picker::Disabled, 4),
+        ],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Disabled, 2),
+        checks: &[
+            Check::PopupClosed(Picker::Disabled),
+            Check::TriggerLabel(Picker::Disabled, "Cherries"),
+        ],
+    },
+];
+
+pub(super) const ICONS_IN_OPTIONS_AND_TRIGGER: &[Step] = &[
+    Step {
+        input: Input::Open(Picker::Icons),
+        checks: &[
+            Check::PopupOpen(Picker::Icons),
+            Check::ElementPresent(Picker::Icons, "row-0-icon", true),
+            Check::ElementPresent(Picker::Icons, "row-1-icon", true),
+        ],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Icons, 1),
+        checks: &[
+            Check::PopupClosed(Picker::Icons),
+            Check::TriggerLabel(Picker::Icons, "Healthcare"),
+            Check::ElementPresent(Picker::Icons, "icon", true),
+        ],
+    },
+];
+
+pub(super) const CHECK_ICON_CUSTOM_MARK: &[Step] = &[
+    Step {
+        input: Input::Open(Picker::Check),
+        checks: &[Check::PopupOpen(Picker::Check)],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Check, 3),
+        checks: &[
+            Check::PopupClosed(Picker::Check),
+            Check::TriggerLabel(Picker::Check, "Remix"),
+        ],
+    },
+    Step {
+        input: Input::Open(Picker::Check),
+        checks: &[
+            Check::PopupOpen(Picker::Check),
+            Check::RowChecked(Picker::Check, 3, true),
+            Check::RowChecked(Picker::Check, 0, false),
+        ],
+    },
+];
+
+pub(super) const CUSTOM_TRIGGER_AND_PILL: &[Step] = &[
+    Step {
+        input: Input::Open(Picker::Custom),
+        checks: &[
+            Check::PopupOpen(Picker::Custom),
+            Check::ElementPresent(Picker::Custom, "icon", true),
+            Check::Rows(Picker::Custom, ALL_FRAMEWORKS),
+        ],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Custom, 3),
+        checks: &[
+            Check::PopupClosed(Picker::Custom),
+            Check::TriggerLabel(Picker::Custom, "Remix"),
+            Check::ElementPresent(Picker::Custom, "icon", true),
+        ],
+    },
+];
+
 pub(super) const REMOVE_BADGE: &[Step] = &[Step {
     input: Input::RemoveFirstBadge,
     checks: &[
@@ -151,5 +230,136 @@ pub(super) const FOOTER_ADD_UNIVERSITY: &[Step] = &[
     Step {
         input: Input::ClickFooter(Picker::Footer, "add"),
         checks: &[Check::Rows(Picker::Footer, FILTERED_OXFORD)],
+    },
+];
+
+pub(super) const MAXIMUM_SELECTIONS_LIMIT: &[Step] = &[
+    Step {
+        input: Input::Open(Picker::Maximum),
+        checks: &[Check::PopupOpen(Picker::Maximum)],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Maximum, 0),
+        checks: &[
+            Check::PopupOpen(Picker::Maximum),
+            Check::TriggerLabel(Picker::Maximum, "React"),
+        ],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Maximum, 2),
+        checks: &[
+            Check::PopupOpen(Picker::Maximum),
+            Check::TriggerLabel(Picker::Maximum, "React, Angular"),
+            Check::RowDisabled(Picker::Maximum, 5),
+        ],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Maximum, 2),
+        checks: &[
+            Check::PopupOpen(Picker::Maximum),
+            Check::TriggerLabel(Picker::Maximum, "React"),
+            Check::RowEnabled(Picker::Maximum, 5),
+        ],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Maximum, 5),
+        checks: &[
+            Check::PopupOpen(Picker::Maximum),
+            Check::TriggerLabel(Picker::Maximum, "React, Astro"),
+        ],
+    },
+];
+
+pub(super) const PINNED_ITEMS_STAY_CHECKED: &[Step] = &[
+    Step {
+        input: Input::Open(Picker::Pinned),
+        checks: &[
+            Check::PopupOpen(Picker::Pinned),
+            Check::RowChecked(Picker::Pinned, 0, true),
+            Check::RowChecked(Picker::Pinned, 1, true),
+            Check::RowDisabled(Picker::Pinned, 0),
+            Check::RowDisabled(Picker::Pinned, 1),
+        ],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Pinned, 2),
+        checks: &[
+            Check::PopupClosed(Picker::Pinned),
+            Check::TriggerLabel(Picker::Pinned, "Nuxt.js"),
+        ],
+    },
+    Step {
+        input: Input::Open(Picker::Pinned),
+        checks: &[
+            Check::PopupOpen(Picker::Pinned),
+            Check::RowChecked(Picker::Pinned, 0, true),
+            Check::RowChecked(Picker::Pinned, 1, true),
+            Check::RowChecked(Picker::Pinned, 2, true),
+        ],
+    },
+];
+
+pub(super) const RICH_ITEMS_FEATURED_BADGE: &[Step] = &[
+    Step {
+        input: Input::Open(Picker::Rich),
+        checks: &[
+            Check::PopupOpen(Picker::Rich),
+            Check::RowBadge(Picker::Rich, 0, Some("Featured")),
+            Check::RowBadge(Picker::Rich, 1, None),
+        ],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Rich, 0),
+        checks: &[
+            Check::PopupClosed(Picker::Rich),
+            Check::TriggerLabel(Picker::Rich, "Next.js"),
+        ],
+    },
+];
+
+pub(super) const OVERFLOW_CHIPS_COLLAPSE_AND_PROMOTE: &[Step] = &[
+    Step {
+        input: Input::Open(Picker::Overflow),
+        checks: &[
+            Check::PopupOpen(Picker::Overflow),
+            Check::ElementText(Picker::Overflow, "first", "React"),
+            Check::ElementText(Picker::Overflow, "second", "Angular"),
+            Check::ElementText(Picker::Overflow, "more", "+3 more"),
+        ],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Overflow, 0),
+        checks: &[
+            Check::PopupOpen(Picker::Overflow),
+            Check::ElementText(Picker::Overflow, "first", "Angular"),
+            Check::ElementText(Picker::Overflow, "second", "Astro"),
+            Check::ElementText(Picker::Overflow, "more", "+2 more"),
+        ],
+    },
+];
+
+pub(super) const COUNT_BADGE_AND_REPORT: &[Step] = &[
+    Step {
+        input: Input::Open(Picker::Count),
+        checks: &[
+            Check::PopupOpen(Picker::Count),
+            Check::ElementText(Picker::Count, "number", "6"),
+            Check::ElementText(Picker::Count, "label", "frameworks selected"),
+            Check::ReportValue(
+                Report::Count,
+                "multi_count: [\"React\", \"Nextjs\", \"Angular\", \"VueJS\", \"Django\", \"Astro\"]",
+            ),
+        ],
+    },
+    Step {
+        input: Input::SelectRow(Picker::Count, 5),
+        checks: &[
+            Check::PopupOpen(Picker::Count),
+            Check::ElementText(Picker::Count, "number", "5"),
+            Check::ReportValue(
+                Report::Count,
+                "multi_count: [\"React\", \"Nextjs\", \"Angular\", \"VueJS\", \"Django\"]",
+            ),
+        ],
     },
 ];

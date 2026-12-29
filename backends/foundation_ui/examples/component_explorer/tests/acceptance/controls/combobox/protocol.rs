@@ -8,8 +8,17 @@ pub(super) enum Picker {
     Default,
     Multiple,
     Groups,
+    Disabled,
+    Icons,
+    Check,
     Footer,
+    Custom,
     Badges,
+    Maximum,
+    Pinned,
+    Rich,
+    Overflow,
+    Count,
 }
 
 impl Picker {
@@ -19,8 +28,17 @@ impl Picker {
             Self::Default => "combobox-default",
             Self::Multiple => "combobox-multiple",
             Self::Groups => "combobox-groups",
+            Self::Disabled => "combobox-disabled",
+            Self::Icons => "combobox-icons",
+            Self::Check => "combobox-check",
             Self::Footer => "combobox-footer",
+            Self::Custom => "combobox-custom",
             Self::Badges => "combobox-badges",
+            Self::Maximum => "combobox-maximum",
+            Self::Pinned => "combobox-pinned",
+            Self::Rich => "combobox-rich",
+            Self::Overflow => "combobox-overflow",
+            Self::Count => "combobox-count",
         }
     }
 }
@@ -31,6 +49,7 @@ pub(super) enum Report {
     Basic,
     Grouped,
     Badges,
+    Count,
 }
 
 impl Report {
@@ -40,6 +59,7 @@ impl Report {
             Self::Basic => ("combobox-values-basic", "basic"),
             Self::Grouped => ("combobox-values-grouped", "grouped"),
             Self::Badges => ("combobox-values-multi_badges", "multi_badges"),
+            Self::Count => ("combobox-values-multi_count", "multi_count"),
         }
     }
 }
@@ -66,6 +86,11 @@ pub(super) enum Check {
     TriggerLabel(Picker, &'static str),
     ReportValue(Report, &'static str),
     RowDisabled(Picker, usize),
+    RowEnabled(Picker, usize),
+    RowChecked(Picker, usize, bool),
+    RowBadge(Picker, usize, Option<&'static str>),
+    ElementPresent(Picker, &'static str, bool),
+    ElementText(Picker, &'static str, &'static str),
 }
 
 /// Drive a mounted Combobox panel on one host.
