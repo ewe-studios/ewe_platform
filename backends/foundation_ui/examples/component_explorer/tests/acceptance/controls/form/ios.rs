@@ -11,6 +11,8 @@ use super::{
 };
 use crate::support::ios::IosExplorerDriver;
 
+const MAX_SCROLL_STEPS: usize = 8;
+
 fn size_id(option: FormSizeOption) -> &'static str {
     match option {
         FormSizeOption::XSmall => "form-size-xsmall",
@@ -22,11 +24,60 @@ fn size_id(option: FormSizeOption) -> &'static str {
 
 struct IosForm<'a> {
     driver: &'a mut IosExplorerDriver,
-    dark: bool,
 }
 
 impl IosForm<'_> {
+    fn is_visible_element(
+        state: &foundation_ui_native::infrastructure::testing::ios::IosElementState,
+    ) -> bool {
+        state.exists
+            && state.hittable
+            && state
+                .frame
+                .is_some_and(|frame| frame.y >= 0.0 && frame.width > 0.0 && frame.height > 0.0)
+    }
+
+    async fn scroll_to_element(&mut self, id: &str) -> bool {
+        if let Ok(state) = self.driver.read_element(id).await {
+            if Self::is_visible_element(&state) {
+                return true;
+            }
+        }
+        for _ in 0..MAX_SCROLL_STEPS {
+            let direction = match self.driver.read_element(id).await {
+                Ok(state) if Self::is_visible_element(&state) => return true,
+                Ok(state) if state.exists && state.frame.is_some_and(|frame| frame.y < 0.0) => {
+                    "down"
+                }
+                _ => "up",
+            };
+            let _ = self.driver.scroll(direction, None).await;
+            let _ = self.driver.wait_settled().await;
+            if let Ok(state) = self.driver.read_element(id).await {
+                if Self::is_visible_element(&state) {
+                    return true;
+                }
+            }
+        }
+        for _ in 0..MAX_SCROLL_STEPS {
+            let _ = self.driver.scroll("down", None).await;
+            let _ = self.driver.wait_settled().await;
+            if let Ok(state) = self.driver.read_element(id).await {
+                if Self::is_visible_element(&state) {
+                    return true;
+                }
+            }
+        }
+        self.driver
+            .read_element(id)
+            .await
+            .is_ok_and(|state| state.exists)
+    }
+
     async fn tap_id(&mut self, id: &str) -> bool {
+        if !self.scroll_to_element(id).await {
+            return false;
+        }
         if self.driver.tap(id).await.is_err() {
             return false;
         }
@@ -40,8 +91,8 @@ impl FormPanel for IosForm<'_> {
         match input {
             Input::OpenForm => self.driver.open_panel("Form").await.is_ok(),
             Input::ToggleTheme => {
-                if self.tap_id("catalog-theme").await {
-                    self.dark = !self.dark;
+                if self.driver.tap("ewe-appearance-toggle").await.is_ok() {
+                    let _ = self.driver.wait_settled().await;
                     true
                 } else {
                     false
@@ -55,12 +106,18 @@ impl FormPanel for IosForm<'_> {
             Input::OpenTitleSelect => self.tap_id("form-title-select-trigger").await,
             Input::SelectTitle(title) => self.tap_id(&format!("form-title-select-{title}")).await,
             Input::TypeInto(id, text) => {
+                if !self.scroll_to_element(id).await {
+                    return false;
+                }
                 let _ = self.driver.clear_text(id).await;
                 let ok = self.driver.type_text(id, text).await.is_ok();
                 let _ = self.driver.wait_settled().await;
                 ok
             }
             Input::AppendInto(id, suffix) => {
+                if !self.scroll_to_element(id).await {
+                    return false;
+                }
                 let ok = self.driver.type_text(id, suffix).await.is_ok();
                 let _ = self.driver.wait_settled().await;
                 ok
@@ -78,6 +135,7 @@ impl FormPanel for IosForm<'_> {
     }
 
     async fn text(&mut self, name: &str) -> Option<String> {
+        let _ = self.scroll_to_element(name).await;
         let state = self.driver.read_element(name).await.ok()?;
         if !state.exists {
             return None;
@@ -91,6 +149,7 @@ impl FormPanel for IosForm<'_> {
     }
 
     async fn draft(&mut self, name: &str) -> Option<String> {
+        let _ = self.scroll_to_element(name).await;
         let state = self.driver.read_element(name).await.ok()?;
         if !state.exists {
             return None;
@@ -99,6 +158,7 @@ impl FormPanel for IosForm<'_> {
     }
 
     async fn placeholder(&mut self, name: &str) -> Option<String> {
+        let _ = self.scroll_to_element(name).await;
         let state = self.driver.read_element(name).await.ok()?;
         if !state.exists {
             return None;
@@ -107,6 +167,7 @@ impl FormPanel for IosForm<'_> {
     }
 
     async fn bounds(&mut self, name: &str) -> Option<Rect> {
+        let _ = self.scroll_to_element(name).await;
         let state = self.driver.read_element(name).await.ok()?;
         if !state.exists {
             return None;
@@ -132,6 +193,7 @@ impl FormPanel for IosForm<'_> {
     }
 
     async fn is_checked(&mut self, name: &str) -> Option<bool> {
+        let _ = self.scroll_to_element(name).await;
         let state = self.driver.read_element(name).await.ok()?;
         if !state.exists {
             return None;
@@ -145,8 +207,11 @@ impl FormPanel for IosForm<'_> {
         }
     }
 
-    fn is_dark(&mut self) -> impl Future<Output = bool> {
-        ready(self.dark)
+    async fn is_dark(&mut self) -> bool {
+        self.driver
+            .read_element("ewe-appearance-toggle")
+            .await
+            .is_ok_and(|state| state.exists && state.label.to_ascii_lowercase().contains("light"))
     }
 
     fn fill_color(&mut self, _name: &str) -> impl Future<Output = Option<[f32; 4]>> {
@@ -169,7 +234,6 @@ impl FormPanel for IosForm<'_> {
 macro_rules! register_ios_case {
     ($mode:expr, $scenario:ident) => {
         #[valtron_test]
-        #[ignore = "Requires a booted iOS Simulator with Component Explorer installed"]
         fn $scenario() {
             block_on_future_scoped(async {
                 let mut driver = IosExplorerDriver::start($mode)
@@ -177,7 +241,6 @@ macro_rules! register_ios_case {
                     .unwrap_or_else(|error| panic!("Start iOS Explorer ({:?}): {error}", $mode));
                 let mut panel = IosForm {
                     driver: &mut driver,
-                    dark: false,
                 };
                 FormSpec::new(&mut panel).$scenario().await;
                 driver.finish().await.expect("Finish iOS Explorer session");

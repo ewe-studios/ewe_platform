@@ -3,5 +3,6 @@ mod alert_dialog_notification;
 mod chart;
 mod diff;
 mod editor;
+mod form;
 mod sheet;
 mod theme_contrast;

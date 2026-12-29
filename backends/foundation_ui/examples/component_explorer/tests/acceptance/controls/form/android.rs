@@ -22,17 +22,13 @@ fn size_id(option: FormSizeOption) -> &'static str {
 
 struct AndroidForm {
     driver: AndroidExplorerDriver,
-    dark: bool,
 }
 
 impl AndroidForm {
     fn launch(mode: VisualRenderMode) -> Self {
         let driver = AndroidExplorerDriver::launch(mode)
             .unwrap_or_else(|error| panic!("Launch Android explorer ({}): {error}", mode.slug()));
-        Self {
-            driver,
-            dark: false,
-        }
+        Self { driver }
     }
 
     fn tap_id(&self, id: &str) -> bool {
@@ -52,8 +48,8 @@ impl FormPanel for AndroidForm {
         let ok = match input {
             Input::OpenForm => self.driver.open_component("Form").is_ok(),
             Input::ToggleTheme => {
-                if self.tap_id("catalog-theme") {
-                    self.dark = !self.dark;
+                if self.driver.tap("mobile-theme-toggle").is_ok() {
+                    let _ = self.driver.wait_for_settled();
                     true
                 } else {
                     false
@@ -137,7 +133,13 @@ impl FormPanel for AndroidForm {
     }
 
     fn is_dark(&mut self) -> impl Future<Output = bool> {
-        ready(self.dark)
+        let dark = self
+            .driver
+            .text("mobile-theme-toggle")
+            .ok()
+            .flatten()
+            .is_some_and(|label| label.trim() == "Light");
+        ready(dark)
     }
 
     fn fill_color(&mut self, _name: &str) -> impl Future<Output = Option<[f32; 4]>> {
@@ -160,7 +162,6 @@ impl FormPanel for AndroidForm {
 macro_rules! register_android_case {
     ($mode:expr, $scenario:ident) => {
         #[valtron_test]
-        #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
         fn $scenario() {
             block_on_future_scoped(async {
                 let mut panel = AndroidForm::launch($mode);
