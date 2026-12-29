@@ -427,15 +427,11 @@ private fun RenderContent(
         "badge-icon" in classes ||
         "avatar" in classes ||
         "avatar-fallback" in classes ||
-        "att-frame" in classes ||
-        "explorer-detail-sample" in classes ||
         "bubble-pill" in classes ||
         classes.any {
             it.startsWith("kit-carousel-") ||
-                it.startsWith("bubble-") ||
-                it.startsWith("color-fill-") ||
-                it.startsWith("msg-att-") ||
-                it.startsWith("msg-custom-")
+                (it.startsWith("bubble-") && it != "bubble-muted" && it != "bubble-outline") ||
+                it.startsWith("color-fill-")
         }
     val fixedSizeButton = "calendar-month-day" in classes ||
         classes.any { it.startsWith("kit-carousel-") } ||
@@ -703,10 +699,20 @@ private fun RenderContent(
             else MaterialTheme.colorScheme.surfaceContainerLow
         record.kind == NodeKind.STACK && !isButtonWithContentStack &&
             appearance.background != null && appearance.background.alpha > 0f &&
-            appearance.background.isNeutral() ->
-            if (appearance.border != null) MaterialTheme.colorScheme.surfaceContainerLow
-            else if ("explorer-shell" in classes) MaterialTheme.colorScheme.surface
-            else MaterialTheme.colorScheme.surfaceContainerLowest
+            appearance.background.isNeutral() -> when {
+                "explorer-shell" in classes || "gallery-shell" in classes || "explorer-detail-body" in classes ->
+                    if (dark) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+                "explorer-detail-sample" in classes || "explorer-card" in classes || "gallery-card" in classes ->
+                    if (dark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest
+                "bubble-muted" in classes || "msg-custom-surface" in classes ->
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                "example-frame" in classes || "kit-alert-frame" in classes || "att-frame" in classes ||
+                    "att-file" in classes || "ms-chat-card" in classes || "ms-preview-box" in classes ||
+                    "explorer-chart-case" in classes || "gallery-preview" in classes ->
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                appearance.border != null -> MaterialTheme.colorScheme.surfaceContainerHigh
+                else -> if (dark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest
+            }
         else -> appearance.background
     }
     val resolvedBorderSpec: BorderSpec? = when {

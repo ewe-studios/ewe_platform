@@ -1030,7 +1030,7 @@ internal fun ControlText(
         "keep-button-palette" in classes ||
         classes.any {
             it.startsWith("badge-") ||
-                it.startsWith("bubble-") ||
+                (it.startsWith("bubble-") && it != "bubble-muted" && it != "bubble-outline") ||
                 it.startsWith("calendar-") ||
                 it.startsWith("kit-carousel-")
         }
@@ -1039,7 +1039,6 @@ internal fun ControlText(
         val lum = (appearance.foreground.red + appearance.foreground.green + appearance.foreground.blue) / 3f
         val isMuted = lum in 0.28f..0.72f
         if (isMuted) MaterialTheme.colorScheme.onSurfaceVariant
-        else if (lum > 0.85f || lum < 0.15f) appearance.foreground
         else MaterialTheme.colorScheme.onSurface
     } else {
         appearance.foreground ?: LocalContentColor.current

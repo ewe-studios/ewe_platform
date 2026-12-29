@@ -71,13 +71,13 @@ body {
 }
 
 .explorer-shell {
-  --gallery-ink: #17243b;
-  --gallery-muted: #495975;
+  --gallery-ink: #18181B;
+  --gallery-muted: #52525B;
   --gallery-accent: #2457c5;
-  --gallery-surface: #fff;
-  --gallery-border: #d9e0eb;
-  --gallery-tint: #f1f5fc;
-  --gallery-on-accent: #fff;
+  --gallery-surface: #FFFFFF;
+  --gallery-border: #D4D4D8;
+  --gallery-tint: #F4F4F5;
+  --gallery-on-accent: #FFFFFF;
   box-sizing: border-box;
   background: transparent;
   border-top: 0;
@@ -93,7 +93,7 @@ body:has(.explorer-shell) {
   margin: 0;
   padding: 0;
   border-block-start: 0.5rem solid #2457c5;
-  background: #f7f6f2;
+  background: #F4F4F5;
 }
 
 .explorer-shell #catalog-title {
@@ -464,25 +464,25 @@ body:has(.explorer-shell) {
   .explorer-shell .ewe-stack.explorer-controls { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) body:has(.explorer-shell) { background: #151b26; }
+  :root:not([data-theme="light"]) body:has(.explorer-shell) { background: #09090B; }
   :root:not([data-theme="light"]) .explorer-shell {
-    --gallery-ink: #f1f4fb;
-    --gallery-muted: #c6d0e4;
+    --gallery-ink: #F4F4F5;
+    --gallery-muted: #A1A1AA;
     --gallery-accent: #9ab6ff;
-    --gallery-surface: #212939;
-    --gallery-border: #46546c;
-    --gallery-tint: #2b354a;
+    --gallery-surface: #18181B;
+    --gallery-border: #3F3F46;
+    --gallery-tint: #242429;
     --gallery-on-accent: #15213a;
   }
 }
-:root[data-theme="dark"] body:has(.explorer-shell) { background: #151b26; }
+:root[data-theme="dark"] body:has(.explorer-shell) { background: #09090B; }
 :root[data-theme="dark"] .explorer-shell {
-  --gallery-ink: #f1f4fb;
-  --gallery-muted: #c6d0e4;
+  --gallery-ink: #F4F4F5;
+  --gallery-muted: #A1A1AA;
   --gallery-accent: #9ab6ff;
-  --gallery-surface: #212939;
-  --gallery-border: #46546c;
-  --gallery-tint: #2b354a;
+  --gallery-surface: #18181B;
+  --gallery-border: #3F3F46;
+  --gallery-tint: #242429;
   --gallery-on-accent: #15213a;
 }
 
@@ -498,40 +498,40 @@ html, body:has(.gallery-shell), body:has(.gallery-shell) #application {
 
 body:has(.gallery-shell) {
   overflow: hidden;
-  background: #ffffff;
-  color: #20222c;
+  background: #F4F4F5;
+  color: #18181B;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) body:has(.gallery-shell:not(.gallery-opposite)) {
-    background: #0d0d0d;
-    color: #fafafa;
+    background: #09090B;
+    color: #F4F4F5;
   }
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) body:has(.gallery-shell.gallery-opposite) {
-    background: #0d0d0d;
-    color: #fafafa;
+    background: #09090B;
+    color: #F4F4F5;
   }
 }
 
 :root[data-theme="dark"] body:has(.gallery-shell:not(.gallery-opposite)),
 :root[data-theme="light"] body:has(.gallery-shell.gallery-opposite) {
-  background: #0d0d0d;
-  color: #fafafa;
+  background: #09090B;
+  color: #F4F4F5;
 }
 
 .gallery-shell {
-  --gallery-ink: #20222c;
-  --gallery-muted: #636779;
+  --gallery-ink: #18181B;
+  --gallery-muted: #52525B;
   --gallery-accent: #5844cc;
-  --gallery-surface: #ffffff;
-  --gallery-border: #e2e4eb;
-  --gallery-tint: #f7f8fc;
-  --gallery-on-accent: #ffffff;
+  --gallery-surface: #FFFFFF;
+  --gallery-border: #D4D4D8;
+  --gallery-tint: #F4F4F5;
+  --gallery-on-accent: #FFFFFF;
   --gallery-rail-active: #eceef4;
-  --gallery-tab-ink: #52525b;
+  --gallery-tab-ink: #52525B;
   --gallery-tab-active: #09090b;
   --gallery-tab-active-on: #fafafa;
   --gallery-icon-filter: none;
@@ -554,15 +554,15 @@ body:has(.gallery-shell) {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) {
-    --gallery-ink: #f0f1f6;
-    --gallery-muted: #b1b4c5;
+    --gallery-ink: #F4F4F5;
+    --gallery-muted: #A1A1AA;
     --gallery-accent: #b7aaff;
-    --gallery-surface: #18181b;
-    --gallery-border: #27272a;
-    --gallery-tint: #141416;
+    --gallery-surface: #18181B;
+    --gallery-border: #3F3F46;
+    --gallery-tint: #242429;
     --gallery-on-accent: #09090b;
     --gallery-rail-active: #27272a;
-    --gallery-tab-ink: #a1a1aa;
+    --gallery-tab-ink: #A1A1AA;
     --gallery-tab-active: #fafafa;
     --gallery-tab-active-on: #09090b;
     --gallery-icon-filter: invert(1) brightness(0.85);
@@ -580,15 +580,15 @@ body:has(.gallery-shell) {
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite {
-    --gallery-ink: #f0f1f6;
-    --gallery-muted: #b1b4c5;
+    --gallery-ink: #F4F4F5;
+    --gallery-muted: #A1A1AA;
     --gallery-accent: #b7aaff;
-    --gallery-surface: #18181b;
-    --gallery-border: #27272a;
-    --gallery-tint: #141416;
+    --gallery-surface: #18181B;
+    --gallery-border: #3F3F46;
+    --gallery-tint: #242429;
     --gallery-on-accent: #09090b;
     --gallery-rail-active: #27272a;
-    --gallery-tab-ink: #a1a1aa;
+    --gallery-tab-ink: #A1A1AA;
     --gallery-tab-active: #fafafa;
     --gallery-tab-active-on: #09090b;
     --gallery-icon-filter: invert(1) brightness(0.85);
@@ -606,15 +606,15 @@ body:has(.gallery-shell) {
 
 :root[data-theme="dark"] .gallery-shell:not(.gallery-opposite),
 :root[data-theme="light"] .gallery-shell.gallery-opposite {
-  --gallery-ink: #f0f1f6;
-  --gallery-muted: #b1b4c5;
+  --gallery-ink: #F4F4F5;
+  --gallery-muted: #A1A1AA;
   --gallery-accent: #b7aaff;
-  --gallery-surface: #18181b;
-  --gallery-border: #27272a;
-  --gallery-tint: #141416;
+  --gallery-surface: #18181B;
+  --gallery-border: #3F3F46;
+  --gallery-tint: #242429;
   --gallery-on-accent: #09090b;
   --gallery-rail-active: #27272a;
-  --gallery-tab-ink: #a1a1aa;
+  --gallery-tab-ink: #A1A1AA;
   --gallery-tab-active: #fafafa;
   --gallery-tab-active-on: #09090b;
   --gallery-icon-filter: invert(1) brightness(0.85);
@@ -3075,4 +3075,101 @@ dialog.ewe-modal.sheet .sheet-body {
   border: 1px solid var(--ewe-editor-border);
   border-radius: 6px;
   overflow: hidden;
+}
+
+/* Message alignment and platform bubble variants (override alphabetical .bubble-surface) */
+.gallery-shell .msg-group {
+  inline-size: 100%;
+  min-width: 0;
+}
+
+.gallery-shell .msg-row.msg-out,
+.gallery-shell .msg-row.msg-out > .msg-col,
+.gallery-shell .msg-row.msg-out .msg-bubbles {
+  align-items: flex-end;
+}
+
+.gallery-shell .msg-row.msg-out .msg-body-row {
+  justify-content: flex-end;
+}
+
+.gallery-shell .bubble-surface.bubble-out {
+  align-self: flex-end;
+}
+
+.gallery-shell .bubble-surface.bubble-imessage-in {
+  padding-inline: 14px;
+  padding-block: 8px;
+  border-radius: 18px 18px 18px 4px;
+}
+
+.gallery-shell .bubble-surface.bubble-imessage-out {
+  padding-inline: 14px;
+  padding-block: 8px;
+  border-radius: 18px 18px 4px 18px;
+}
+
+.gallery-shell .bubble-surface.bubble-imessage-in-single,
+.gallery-shell .bubble-surface.bubble-imessage-in-first {
+  border-radius: 18px 18px 18px 4px;
+}
+
+.gallery-shell .bubble-surface.bubble-imessage-in-middle {
+  border-radius: 4px 18px 18px 4px;
+}
+
+.gallery-shell .bubble-surface.bubble-imessage-in-last {
+  border-radius: 4px 18px 18px 18px;
+}
+
+.gallery-shell .bubble-surface.bubble-imessage-out-single,
+.gallery-shell .bubble-surface.bubble-imessage-out-first {
+  border-radius: 18px 18px 4px 18px;
+}
+
+.gallery-shell .bubble-surface.bubble-imessage-out-middle {
+  border-radius: 18px 4px 4px 18px;
+}
+
+.gallery-shell .bubble-surface.bubble-imessage-out-last {
+  border-radius: 18px 4px 18px 18px;
+}
+
+.gallery-shell .bubble-surface.bubble-m3-in,
+.gallery-shell .bubble-surface.bubble-m3-out {
+  padding-inline: 16px;
+  padding-block: 10px;
+  border-radius: 20px;
+}
+
+.gallery-shell .bubble-surface.bubble-m3-in-single {
+  border-radius: 20px;
+}
+
+.gallery-shell .bubble-surface.bubble-m3-in-first {
+  border-radius: 20px 20px 20px 4px;
+}
+
+.gallery-shell .bubble-surface.bubble-m3-in-middle {
+  border-radius: 4px 20px 20px 4px;
+}
+
+.gallery-shell .bubble-surface.bubble-m3-in-last {
+  border-radius: 4px 20px 20px 20px;
+}
+
+.gallery-shell .bubble-surface.bubble-m3-out-single {
+  border-radius: 20px;
+}
+
+.gallery-shell .bubble-surface.bubble-m3-out-first {
+  border-radius: 20px 20px 4px 20px;
+}
+
+.gallery-shell .bubble-surface.bubble-m3-out-middle {
+  border-radius: 20px 4px 4px 20px;
+}
+
+.gallery-shell .bubble-surface.bubble-m3-out-last {
+  border-radius: 20px 4px 20px 20px;
 }

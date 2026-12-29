@@ -141,6 +141,9 @@
             Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
           } else if let background = style.background {
             background.ignoresSafeArea()
+          } else {
+            let canvasHex = colorScheme == .dark ? "#09090B" : "#F4F4F5"
+            (EweTheme.color(canvasHex) ?? Color(uiColor: .systemGroupedBackground)).ignoresSafeArea()
           }
           let pageSpacing =
             horizontalSizeClass == .compact && !hasList

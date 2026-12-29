@@ -1008,7 +1008,7 @@ struct EweNodeStyle: ViewModifier {
         style.borderWidth = 0
         style.borderRadius = ThemeCornerRadii()
         #if os(iOS)
-        style.color = Color(uiColor: .tertiaryLabel)
+        style.color = Color(uiColor: .secondaryLabel)
         #endif
       } else if classTokens.contains("explorer-card-title") {
         style.fontSize = 16
@@ -1110,7 +1110,7 @@ struct EweNodeStyle: ViewModifier {
       if hasExact("explorer-card") || hasExact("explorer-card-details") {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
         style.color = Color(uiColor: .label)
-        style.borderColor = Color(uiColor: .separator).opacity(0.35)
+        style.borderColor = Color(uiColor: .separator)
         style.borderWidth = 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
@@ -1119,7 +1119,7 @@ struct EweNodeStyle: ViewModifier {
       if hasExact("explorer-category-trigger") {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
         style.color = Color(uiColor: .label)
-        style.borderColor = Color(uiColor: .separator).opacity(0.4)
+        style.borderColor = Color(uiColor: .separator)
         style.borderWidth = 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
@@ -1225,7 +1225,7 @@ struct EweNodeStyle: ViewModifier {
       } else if isSecondary {
         style.background = Color(uiColor: .tertiarySystemFill)
         style.color = hasClass("outline") || hasClass("secondary") ? Color.accentColor : Color(uiColor: .label)
-        style.borderColor = isJoined ? Color(uiColor: .separator).opacity(0.45) : nil
+        style.borderColor = isJoined ? Color(uiColor: .separator) : nil
         style.borderWidth = isJoined ? 0.5 : 0
         style.minHeight = max(style.minHeight ?? 0, 36)
         style.borderRadius = ThemeCornerRadii(
@@ -1252,7 +1252,7 @@ struct EweNodeStyle: ViewModifier {
       } else if hasExact("kit-combo-trigger") {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
         style.color = Color(uiColor: .label)
-        style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        style.borderColor = Color(uiColor: .separator)
         style.borderWidth = 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
@@ -1279,7 +1279,7 @@ struct EweNodeStyle: ViewModifier {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
         style.color = Color(uiColor: .label)
         if !isError {
-          style.borderColor = Color(uiColor: .separator).opacity(0.55)
+          style.borderColor = Color(uiColor: .separator)
         }
         style.borderWidth = isError ? 1 : 0.5
         style.borderRadius = ThemeCornerRadii(
@@ -1295,14 +1295,20 @@ struct EweNodeStyle: ViewModifier {
 
     if node.kind == .stack {
       let isPage = hasExact("explorer-page") || hasExact("explorer-detail-body")
-        || hasExact("catalog-page")
+        || hasExact("catalog-page") || hasExact("explorer-shell") || hasExact("gallery-shell")
       let isNotificationBanner =
         hasExact("notification-card") || hasExact("kit-confirm-toast") || hasExact("att-toast")
       let isInputGroup = hasExact("input-group")
       let isSegmentedTrack =
         hasExact("kit-tabs-segmented") || hasExact("tabs-segmented")
+      let isLevel2Surface = hasExact("example-frame") || hasExact("kit-alert-frame")
+        || hasExact("att-frame") || hasExact("att-file")
+        || hasExact("ms-chat-card") || hasExact("ms-preview-box")
+        || hasExact("explorer-chart-case") || hasExact("gallery-preview")
+      let isElevatedMessageSurface = hasExact("bubble-muted") || hasExact("msg-custom-surface")
       let isCardSurface = hasExact("explorer-detail-sample") || hasExact("explorer-card")
-        || hasExact("example-frame") || hasExact("kit-confirm-frame")
+        || hasExact("gallery-card") || hasExact("gallery-control-sample")
+        || hasExact("kit-confirm-frame")
         || hasExact("accordion-group")
         || hasExact("popover")
       if isPage {
@@ -1312,14 +1318,14 @@ struct EweNodeStyle: ViewModifier {
         let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
         if !isError {
-          style.borderColor = Color(uiColor: .separator).opacity(0.55)
+          style.borderColor = Color(uiColor: .separator)
         }
         style.borderWidth = isError ? 1 : 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
       } else if hasExact("kit-combo-popup") {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
-        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.borderColor = Color(uiColor: .separator)
         style.borderWidth = 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
@@ -1328,7 +1334,7 @@ struct EweNodeStyle: ViewModifier {
       } else if hasExact("kit-combo-search-bar") {
         style.height = nil
         style.minHeight = max(style.minHeight ?? 0, 44)
-        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.borderColor = Color(uiColor: .separator)
         style.padding = ThemeEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
         style.hasPadding = true
       } else if isSegmentedTrack {
@@ -1339,14 +1345,24 @@ struct EweNodeStyle: ViewModifier {
         style.hasPadding = true
       } else if isNotificationBanner {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
-        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.borderColor = Color(uiColor: .separator)
         style.borderWidth = 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 24, topTrailing: 24, bottomTrailing: 24, bottomLeading: 24)
         style.shadow = .medium
+      } else if isElevatedMessageSurface {
+        style.background = EweTheme.color(dark ? "#3A3A3C" : "#E5E5EA")
+        style.borderColor = Color(uiColor: .separator)
+        style.borderWidth = 0.5
+      } else if isLevel2Surface {
+        style.background = Color(uiColor: .tertiarySystemGroupedBackground)
+        style.borderColor = Color(uiColor: .separator)
+        style.borderWidth = 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
       } else if isCardSurface {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
-        style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        style.borderColor = Color(uiColor: .separator)
         style.borderWidth = 0.5
         let radius: CGFloat = hasExact("explorer-detail-sample") || hasExact("explorer-card") ? 14 : 12
         style.borderRadius = ThemeCornerRadii(

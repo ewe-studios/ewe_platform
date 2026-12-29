@@ -4,3 +4,4 @@ mod chart;
 mod diff;
 mod editor;
 mod sheet;
+mod theme_contrast;

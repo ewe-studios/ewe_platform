@@ -15,8 +15,7 @@ fn theme_manifest_parser_matches_serde_json() {
     let custom = theme_css::parse_theme_manifest(NATIVE_THEME_JSON)
         .expect("Parse NATIVE_THEME_JSON with theme_css");
     let reference: BTreeMap<String, BTreeMap<String, [String; 2]>> =
-        serde_json::from_str(NATIVE_THEME_JSON)
-            .expect("Parse NATIVE_THEME_JSON with serde_json");
+        serde_json::from_str(NATIVE_THEME_JSON).expect("Parse NATIVE_THEME_JSON with serde_json");
     assert_eq!(custom, reference);
 }
 
@@ -32,8 +31,8 @@ fn explorer_css_matches_native_theme_generator() {
 
 #[test]
 fn generated_css_includes_kit_classes_and_theme_modes() {
-    let manifest = theme_css::parse_theme_manifest(NATIVE_THEME_JSON)
-        .expect("Parse NATIVE_THEME_JSON");
+    let manifest =
+        theme_css::parse_theme_manifest(NATIVE_THEME_JSON).expect("Parse NATIVE_THEME_JSON");
     let generated = theme_css::generate_explorer_css(NATIVE_THEME_JSON, SHELL_CSS)
         .expect("Generate explorer.css");
 
@@ -50,7 +49,9 @@ fn generated_css_includes_kit_classes_and_theme_modes() {
         "Generated CSS must include media-query dark mode rules"
     );
     assert!(
-        generated.contains(":where(:root:not([data-theme=\"light\"])) body:where(:not(:has(.gallery-opposite)))"),
+        generated.contains(
+            ":where(:root:not([data-theme=\"light\"])) body:where(:not(:has(.gallery-opposite)))"
+        ),
         "OS dark mode rules must yield when .gallery-opposite toggles Light mode"
     );
     assert!(
@@ -222,7 +223,9 @@ mod browser_visual {
         let selector = format!("#{element_id}");
         let locator = page.locator(&selector);
         block_on_future_scoped(page.wait_for_observation(expected, TIMEOUT, POLL, || {
-            locator.text().map(|actual| (actual == expected).then_some(()))
+            locator
+                .text()
+                .map(|actual| (actual == expected).then_some(()))
         }))
         .unwrap_or_else(|error| {
             panic!(
@@ -257,7 +260,9 @@ mod browser_visual {
     fn open_panel(page: &Page<'_>, panel_key: &str) {
         let selector = format!("#{panel_key}");
         let control = page.locator(&selector);
-        control.scroll_into_view().expect("Scroll panel card into view");
+        control
+            .scroll_into_view()
+            .expect("Scroll panel card into view");
         control.click().expect("Click panel card");
         wait_for_text(page, "panel-title", panel_key);
         page.wait_for_reactive(50, 2000)
@@ -266,7 +271,8 @@ mod browser_visual {
 
     fn close_panel(page: &Page<'_>) {
         let back = page.locator("#panel-back");
-        back.scroll_into_view().expect("Scroll back button into view");
+        back.scroll_into_view()
+            .expect("Scroll back button into view");
         back.click().expect("Click back button");
         block_on_future_scoped(page.wait_for_observation(
             "component panel closes",
@@ -398,7 +404,8 @@ mod browser_visual {
         )
         .expect("Install console error hook");
 
-        page.goto(&url).expect("Navigate to explorer loopback server");
+        page.goto(&url)
+            .expect("Navigate to explorer loopback server");
         wait_until_ready(&page);
 
         let stylesheets = page
@@ -507,7 +514,8 @@ mod browser_visual {
         )
         .expect("Install console error hook");
 
-        page.goto(&url).expect("Navigate to explorer loopback server");
+        page.goto(&url)
+            .expect("Navigate to explorer loopback server");
         wait_until_ready(&page);
 
         // Verify navigation to Stories and opening an interactive Dialog story.
@@ -520,19 +528,21 @@ mod browser_visual {
         wait_for_text(&page, "interrupt-status", "Task in progress");
         click_id(&page, "interrupt-open");
         let dialog = page.locator("#interrupt-dialog");
-        block_on_future_scoped(
-            page.wait_for_observation("interrupt dialog opens", TIMEOUT, POLL, || {
-                dialog.is_visible().map(|visible| visible.then_some(()))
-            }),
-        )
+        block_on_future_scoped(page.wait_for_observation(
+            "interrupt dialog opens",
+            TIMEOUT,
+            POLL,
+            || dialog.is_visible().map(|visible| visible.then_some(())),
+        ))
         .expect("Open interrupt dialog");
         capture_light_and_dark(&page, &out_dir, "interactive-dialog-open");
         click_id(&page, "interrupt-dismiss");
-        block_on_future_scoped(
-            page.wait_for_observation("interrupt dialog closes", TIMEOUT, POLL, || {
-                dialog.is_visible().map(|visible| (!visible).then_some(()))
-            }),
-        )
+        block_on_future_scoped(page.wait_for_observation(
+            "interrupt dialog closes",
+            TIMEOUT,
+            POLL,
+            || dialog.is_visible().map(|visible| (!visible).then_some(())),
+        ))
         .expect("Close interrupt dialog");
         assert_no_console_or_page_errors(&page, "interactive-dialog-closed");
 
@@ -555,22 +565,28 @@ mod browser_visual {
         open_panel(&page, "Dialog");
         click_id(&page, "dialog-open");
         let panel_dialog = page.locator("#dialog-modal");
-        block_on_future_scoped(
-            page.wait_for_observation("component dialog opens", TIMEOUT, POLL, || {
+        block_on_future_scoped(page.wait_for_observation(
+            "component dialog opens",
+            TIMEOUT,
+            POLL,
+            || {
                 panel_dialog
                     .is_visible()
                     .map(|visible| visible.then_some(()))
-            }),
-        )
+            },
+        ))
         .expect("Open Dialog component panel modal");
         click_id(&page, "dialog-close");
-        block_on_future_scoped(
-            page.wait_for_observation("component dialog closes", TIMEOUT, POLL, || {
+        block_on_future_scoped(page.wait_for_observation(
+            "component dialog closes",
+            TIMEOUT,
+            POLL,
+            || {
                 panel_dialog
                     .is_visible()
                     .map(|visible| (!visible).then_some(()))
-            }),
-        )
+            },
+        ))
         .expect("Close Dialog component panel modal");
         close_panel(&page);
         assert_no_console_or_page_errors(&page, "interactive-dialog-panel-closed");
@@ -588,7 +604,7 @@ mod browser_visual {
             .expect("Read dark shell background");
         assert_eq!(
             dark_shell_bg.as_str(),
-            Some("rgb(13, 13, 13)"),
+            Some("rgb(9, 9, 11)"),
             "Dark mode must render dark shell background before toggle"
         );
         click_id(page, "catalog-theme");
@@ -599,8 +615,8 @@ mod browser_visual {
             || {
                 page.eval(
                     "document.getElementById('component-catalog')?.classList.contains('gallery-opposite') \
-                     && getComputedStyle(document.getElementById('component-catalog')).backgroundColor === 'rgb(255, 255, 255)' \
-                     && getComputedStyle(document.body).backgroundColor === 'rgb(255, 255, 255)'",
+                     && getComputedStyle(document.getElementById('component-catalog')).backgroundColor === 'rgb(244, 244, 245)' \
+                     && getComputedStyle(document.body).backgroundColor === 'rgb(244, 244, 245)'",
                 )
                 .map(|switched| (switched.as_bool() == Some(true)).then_some(()))
             },
@@ -617,7 +633,7 @@ mod browser_visual {
             || {
                 page.eval(
                     "!document.getElementById('component-catalog')?.classList.contains('gallery-opposite') \
-                     && getComputedStyle(document.getElementById('component-catalog')).backgroundColor === 'rgb(13, 13, 13)'",
+                     && getComputedStyle(document.getElementById('component-catalog')).backgroundColor === 'rgb(9, 9, 11)'",
                 )
                 .map(|returned| (returned.as_bool() == Some(true)).then_some(()))
             },

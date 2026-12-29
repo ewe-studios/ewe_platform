@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -311,10 +312,11 @@ private fun MobileExplorerHost(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategoryId by rememberSaveable { mutableStateOf("category-all") }
 
+    val canvasColor = explorerCanvasColor(designStyle, darkTheme)
     if (!inCatalog) {
         Scaffold(
             modifier = Modifier.semantics { testTagsAsResourceId = true },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = canvasColor,
             topBar = {
                 TopAppBar(
                     title = { Text("Component Explorer", fontWeight = FontWeight.SemiBold) },
@@ -323,8 +325,8 @@ private fun MobileExplorerHost(
                         ThemeToggleAction(darkTheme, onToggleTheme)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = canvasColor,
+                        scrolledContainerColor = canvasColor,
                     ),
                 )
             },
@@ -357,7 +359,7 @@ private fun MobileExplorerHost(
         }
         Scaffold(
             modifier = Modifier.semantics { testTagsAsResourceId = true },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = canvasColor,
             topBar = {
                 TopAppBar(
                     title = {
@@ -386,8 +388,8 @@ private fun MobileExplorerHost(
                         ThemeToggleAction(darkTheme, onToggleTheme)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = canvasColor,
+                        scrolledContainerColor = canvasColor,
                     ),
                 )
             },
@@ -452,7 +454,7 @@ private fun MobileExplorerHost(
 
     Scaffold(
         modifier = Modifier.semantics { testTagsAsResourceId = true },
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = canvasColor,
         topBar = {
             TopAppBar(
                 title = {
@@ -467,8 +469,8 @@ private fun MobileExplorerHost(
                     ThemeToggleAction(darkTheme, onToggleTheme)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = canvasColor,
+                    scrolledContainerColor = canvasColor,
                 ),
             )
         },
@@ -512,6 +514,7 @@ private fun MobileExplorerHost(
                 onQueryChange = { searchQuery = it },
                 placeholder = if (showingStories) "Search stories" else "Search components",
                 designStyle = designStyle,
+                darkTheme = darkTheme,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -560,6 +563,7 @@ private fun MobileExplorerHost(
                                 description = entry.description,
                                 tag = "mobile-item-${entry.key}",
                                 designStyle = designStyle,
+                                darkTheme = darkTheme,
                                 onClick = {
                                     activeDetailTitle = entry.title
                                     bridge.send(EventId.TAP, entry.openNodeId, entry.openValue)
@@ -592,6 +596,7 @@ private fun MobileExplorerHost(
                                 description = story.group,
                                 tag = "mobile-story-${story.nodeId}",
                                 designStyle = designStyle,
+                                darkTheme = darkTheme,
                                 onClick = {
                                     activeDetailTitle = story.title
                                     bridge.send(EventId.TAP, story.nodeId, story.value)
@@ -605,6 +610,30 @@ private fun MobileExplorerHost(
     }
 }
 
+@Composable
+private fun explorerCanvasColor(designStyle: EweDesignStyle, darkTheme: Boolean): Color =
+    if (designStyle == EweDesignStyle.GPUIKIT) {
+        if (darkTheme) Color(0xFF09090B) else Color(0xFFF4F4F5)
+    } else {
+        if (darkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+    }
+
+@Composable
+private fun explorerCardColor(designStyle: EweDesignStyle, darkTheme: Boolean): Color =
+    if (designStyle == EweDesignStyle.GPUIKIT) {
+        if (darkTheme) Color(0xFF18181B) else Color(0xFFFFFFFF)
+    } else {
+        if (darkTheme) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest
+    }
+
+@Composable
+private fun explorerCardBorderColor(designStyle: EweDesignStyle, darkTheme: Boolean): Color =
+    if (designStyle == EweDesignStyle.GPUIKIT) {
+        if (darkTheme) Color(0xFF3F3F46) else Color(0xFFD4D4D8)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MobileCatalogSearchBar(
@@ -612,19 +641,20 @@ private fun MobileCatalogSearchBar(
     onQueryChange: (String) -> Unit,
     placeholder: String,
     designStyle: EweDesignStyle,
+    darkTheme: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val isMaterial = designStyle == EweDesignStyle.MATERIAL
     val containerColor = if (isMaterial) {
         SearchBarDefaults.colors().containerColor
     } else {
-        MaterialTheme.colorScheme.surface
+        explorerCardColor(designStyle, darkTheme)
     }
     val shape = if (isMaterial) CircleShape else RoundedCornerShape(8.dp)
     val border = if (isMaterial) {
         null
     } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        BorderStroke(1.dp, explorerCardBorderColor(designStyle, darkTheme))
     }
     val minHeight = if (isMaterial) 56.dp else 44.dp
     val textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -750,6 +780,7 @@ private fun MobileCatalogRow(
     description: String,
     tag: String,
     designStyle: EweDesignStyle = EweDesignStyle.MATERIAL,
+    darkTheme: Boolean = false,
     onClick: () -> Unit,
 ) {
     val isMaterial = designStyle == EweDesignStyle.MATERIAL
@@ -760,12 +791,8 @@ private fun MobileCatalogRow(
             .testTag(tag)
             .clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(if (isMaterial) 16.dp else 8.dp),
-        color = if (isMaterial) {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = explorerCardColor(designStyle, darkTheme),
+        border = BorderStroke(1.dp, explorerCardBorderColor(designStyle, darkTheme)),
     ) {
         Row(
             modifier = Modifier
