@@ -222,6 +222,9 @@ fn actor_signer_and_verifier_round_trip() {
         signer.public_key().clone().into_bytes(),
         vec![0x11, 0x22, 0x33, 0x44]
     );
+    assert_eq!(signer.public_key().to_string(), "11223344");
+    assert_eq!(ActorPublicKey::new(vec![0x00, 0xaf]).to_string(), "00af");
+    assert_eq!(ActorPublicKey::new(Vec::new()).to_string(), "");
     assert_eq!(signature.clone().into_bytes().len(), message.len() + 4);
     assert_eq!(
         SigningError::InvalidSignature.to_string(),

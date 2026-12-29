@@ -17,7 +17,7 @@ use std::result::Result;
 use std::sync::Arc;
 
 use derive_more::{Debug, Display, Error};
-use foundation_compact::crypto::{ActorPublicKey, Ed25519ActorSigner, Ed25519SignatureVerifier};
+use foundation_compact::crypto::{Ed25519ActorSigner, Ed25519SignatureVerifier};
 use foundation_context::Ctx;
 use foundation_core::durable;
 use foundation_core::durable::promises::shared::{
@@ -37,15 +37,6 @@ enum WorkflowError {
 }
 
 type WorkflowResult<T> = Result<T, ErrorTrace<WorkflowError>>;
-
-fn format_key_prefix(key: &ActorPublicKey) -> String {
-    use std::fmt::Write as _;
-    let mut hex = String::with_capacity(16);
-    for byte in key.as_bytes().iter().take(8) {
-        let _ = write!(&mut hex, "{byte:02x}");
-    }
-    format!("{hex}...")
-}
 
 fn payload_text(payload: &PromisePayload) -> &str {
     match payload {
@@ -139,8 +130,7 @@ async fn process_order(
 async fn run() -> WorkflowResult<()> {
     let ctx = Ctx::host();
     let requester = Arc::new(Ed25519ActorSigner::from_seed([1_u8; 32]));
-    let order_worker_signer = Arc::new(Ed25519ActorSigner::from_seed([2_u8; 32]));
-    let payment_worker_signer = Arc::new(Ed25519ActorSigner::from_seed([3_u8; 32]));
+    let worker_signer = Arc::new(Ed25519ActorSigner::from_seed([2_u8; 32]));
     let verifier = Arc::new(Ed25519SignatureVerifier::new());
 
     let store = Arc::new(MemoryPromiseStore::new(
@@ -157,38 +147,20 @@ async fn run() -> WorkflowResult<()> {
         ClientConfig::default(),
     );
 
-    let mut order_registry = ActionRegistry::new();
-    order_registry
+    let mut registry = ActionRegistry::new();
+    registry
         .register::<process_order>()
         .map_err(|err| err.change_context(WorkflowError::Worker))?;
-
-    let mut payment_registry = ActionRegistry::new();
-    payment_registry
+    registry
         .register::<charge_payment>()
         .map_err(|err| err.change_context(WorkflowError::Worker))?;
 
     let worker_transport: Arc<dyn PromiseTransport> = transport;
-    let order_worker = DurableWorker::builder(
-        Arc::clone(&worker_transport),
-        order_worker_signer,
-        ctx.fork(),
-        order_registry,
-    )
-    .with_config(WorkerConfig::default())
-    .build()
-    .start()
-    .map_err(|err| err.change_context(WorkflowError::Worker))?;
-
-    let payment_worker = DurableWorker::builder(
-        worker_transport,
-        payment_worker_signer,
-        ctx.fork(),
-        payment_registry,
-    )
-    .with_config(WorkerConfig::default())
-    .build()
-    .start()
-    .map_err(|err| err.change_context(WorkflowError::Worker))?;
+    let worker = DurableWorker::builder(worker_transport, worker_signer, ctx.fork(), registry)
+        .with_config(WorkerConfig::default())
+        .build()
+        .start()
+        .map_err(|err| err.change_context(WorkflowError::Worker))?;
 
     let settled = client
         .task::<process_order>(PromisePayload::text("order-100"))
@@ -200,22 +172,16 @@ async fn run() -> WorkflowResult<()> {
         .await
         .map_err(|err| err.change_context(WorkflowError::Client))?;
 
-    order_worker.stop();
-    payment_worker.stop();
-
-    let settled_by_display = settled
-        .settled_by
-        .as_ref()
-        .map_or_else(|| String::from("none"), format_key_prefix);
+    worker.stop();
 
     println!("=== Durable Promise Workflow Summary ===");
     println!("unique_name:        {}", settled.unique_name);
     println!("status:             {:?}", settled.status);
-    println!(
-        "requester_identity: {}",
-        format_key_prefix(&settled.requester_identity)
-    );
-    println!("settled_by:         {settled_by_display}");
+    println!("requester_identity: {}", settled.requester_identity);
+    match &settled.settled_by {
+        Some(settled_by) => println!("settled_by:         {settled_by}"),
+        None => println!("settled_by:         none"),
+    }
     println!("document_version:   {}", settled.document_version);
     println!("result:             {:?}", settled.result);
     Ok(())
