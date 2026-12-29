@@ -2,7 +2,7 @@
 
 ## Active unit
 
-Story 6 (`06-audit-log-and-history`) — Complete and verified across macOS, Kiri PostgreSQL 16, WebAssembly (WASM), and lockfiles.
+Story 7 (`07-foundation-promise-server`) on branch `feat/story-07-foundation-promise-server` — Core server, transports, Cloudflare Workers example, and `foundation_sandbox` Durable Object (DO) migration forwarding are complete. Live Cloudflare Edge deployment remains pending host registration and interactive approval.
 
 ## Pull Request Status
 
@@ -12,14 +12,17 @@ Story 6 (`06-audit-log-and-history`) — Complete and verified across macOS, Kir
 4. **Story 4**: `feat/story-04-task-authoring-and-workers` — Complete.
 5. **Story 5**: `feat/story-05-child-steps-and-handles` — Complete (`ChildExecutionBuilder`, `ChildScheduleBuilder`, `ChildHandle`, non-detached ancestor deadline expansion, `max_deadline_duration_ms` 24-hour default with `effective_start`, taskless-child crash resurrection via `lock_task`, `settled_by` audit field, `child_steps_and_replay` Structured Query Language (SQL) driver suite, and `durable_promises_workflow` example).
 6. **Story 6**: `feat/story-06-audit-log-and-history` — Complete. This unit adds the append-only `durable_promise_audit_events` table with `seq BIGINT PRIMARY KEY`, deterministic `event_id`, and `ON DELETE RESTRICT`. It defaults `audit_heartbeats` to `false` and `max_audit_page_size` to `100`. It adds `root_scope` and `promise_id` queries with cursor pagination. It executes mutations and audit inserts atomically through `execute_batch_statements` across SQLite, Turso, Libsql, and PostgreSQL.
+7. **Story 7**: `feat/story-07-foundation-promise-server` — Implementation and local verification complete; live Cloudflare Edge proof pending. This unit adds `foundation_promise` (authoritative server, Connect Remote Procedure Call (ConnectRPC) and Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) routers, Cloudflare Workers `PromiseServerDo`, `PromiseWorkerDo`, `PromiseEdgeRouter`, and `examples/cf-promise`), forwards `wrangler.toml` DO bindings and `new_sqlite_classes` migrations in `foundation_sandbox`, and adds the Cloudflare deployment guide.
 
-## Completed Verification (Story 6)
+## Completed Verification (Story 7)
 
-- Live Kiri PostgreSQL 16 (`postgres:16-alpine`): `16/16` tests in `sql_promise_store_tests` (`postgres_driver_tests`, including `audit_log_and_history`) pass in `2.79s`.
-- `foundation_core` WebAssembly (`wasm32-unknown-unknown`): `2/2` targets pass (`--no-default-features --features std` and `--features valtron`).
-- `foundation_db` WebAssembly (`wasm32-unknown-unknown`): `4/4` targets pass (`--no-default-features`, `do-sql`, `d1`, and `d1,do-sql`).
-- Lockfile verification: `cargo run --locked -p foundation_ci -- check-lockfiles` passes across all `45` checked manifests.
+- Lockfile verification: `cargo run --offline --locked -p foundation_ci -- check-lockfiles` passes across all `46` checked manifests (including `backends/foundation_promise/examples/cf-promise/Cargo.toml`).
+- `ewe_sandbox` operator build: `cargo build --offline -p foundation_sandbox --features deploy-cloudflare-cli --bin ewe_sandbox` passes cleanly on Apple Silicon macOS.
+- `worker-build` `0.8.7` release build: `worker-build --release -- --offline` builds `backends/foundation_promise/examples/cf-promise` cleanly into `build/index.js` (`34 KB`), `build/index_bg.wasm` (`5.8 MB`), and `build/worker/shim.mjs` after adding `js-sys = "0.3"` to `cf-promise/Cargo.toml`.
+- `foundation_sandbox` DO forwarding test: `project_snapshot_forwards_durable_object_bindings_and_migrations` confirms `wrangler.toml` DO bindings and `new_sqlite_classes` migrations forward into `PreparedWorkloadModules` and pass `DeploymentPlan` validation.
 
-## Next
+## Remaining / Blockers (Story 7)
 
-1. **Story 7**: Authoritative Promise Server in the new `foundation_promise` crate. This server supports Hypertext Transfer Protocol (HTTP) 1.1, HTTP/2, HTTP/3, Connect Remote Procedure Call (ConnectRPC), Cloudflare Workers, and Cloudflare Durable Objects.
+1. **No registered Cloudflare control plane on this Mac**: `ewe_sandbox hosts` lists only `dark-tower` (`https://192.168.128.24:7070`, HTTPS bearer). Registering or provisioning a personal Cloudflare control plane requires the owner's email and authorization.
+2. **Wrangler not installed locally**: `wrangler` is not present on this Mac (`which wrangler` returns not found), so Pathway 2 (`FROM Cloudflare/wrangler:<version>`) cannot run here.
+3. **Interactive approval needed for live Cloudflare publish**: A direct `FoundationCloudflareDeployer` live proof run timed out waiting for unsandboxed command approval. Re-run with interactive approval or a registered Cloudflare `--host` alias to record live Edge output.

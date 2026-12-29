@@ -65,7 +65,10 @@ impl HostsArgs {
         match &self.command {
             // Host addition validates inputs before opening the registry directory.
             Some(HostsCommand::Add { .. }) => None,
-            Some(_) => Some(TaskOperation::Register),
+            #[cfg(all(unix, feature = "native-wireguard"))]
+            Some(HostsCommand::Invite { .. } | HostsCommand::Revoke { .. }) => {
+                Some(TaskOperation::Register)
+            }
             None => Some(TaskOperation::List),
         }
     }

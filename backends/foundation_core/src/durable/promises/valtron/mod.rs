@@ -5,16 +5,19 @@
 
 use crate::durable::promises::shared::{
     CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, DurableWorker,
-    DurableWorkerBuilder, LockTaskRequest, NameLimits, Promise, PromiseHandle, PromiseId,
-    PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskExecutor, TaskId,
-    UpdateDocumentRequest, WorkerError, WorkerFuture,
+    DurableWorkerBuilder, LockTaskRequest, NameLimits, Promise, PromiseFuture, PromiseHandle,
+    PromiseId, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
+    RenewLeaseRequest, RunningWorker, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task,
+    TaskExecutor, TaskId, UpdateDocumentRequest, WorkerError, WorkerFuture, WorkerResult,
 };
-use crate::valtron::{Ctx, TaskIterator};
+use crate::valtron::{Ctx, FutureTask, TaskIterator, TaskStatus};
 use core::future::Future;
 use core::pin::Pin;
+use core::time::Duration;
 use foundation_errstacks::ErrorTrace;
-use std::sync::Arc;
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// Store-bound create outcome returned by [`DurablePromises`].
 ///
@@ -406,11 +409,173 @@ impl DurableWorkerBuilder {
     }
 }
 
+/// Drops an in-flight promise identifier from the worker tracking set on completion or abort.
+struct InFlightGuard {
+    in_flight: Arc<Mutex<BTreeSet<PromiseId>>>,
+    promise_id: PromiseId,
+}
+
+impl Drop for InFlightGuard {
+    fn drop(&mut self) {
+        let mut guard = self
+            .in_flight
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        guard.remove(&self.promise_id);
+    }
+}
+
+enum WorkerPollState {
+    Idle,
+    Polling(FutureTask<PromiseFuture<'static, Option<Promise>>>),
+}
+
+/// Valtron [`TaskIterator`] state machine that polls for pending tasks and dispatches them.
+///
+/// Valtron drives each poll transition and manages idle delays via [`TaskStatus::Delayed`].
+pub struct DurableWorkerTask {
+    worker: DurableWorker,
+    capabilities: Vec<(String, String)>,
+    stop: Arc<AtomicBool>,
+    in_flight: Arc<Mutex<BTreeSet<PromiseId>>>,
+    state: WorkerPollState,
+}
+
+impl DurableWorkerTask {
+    /// Creates a new [`DurableWorkerTask`] for `worker`.
+    #[must_use]
+    fn new(worker: DurableWorker, stop: Arc<AtomicBool>) -> Self {
+        let capabilities = worker.registry().capabilities();
+        Self {
+            worker,
+            capabilities,
+            stop,
+            in_flight: Arc::new(Mutex::new(BTreeSet::new())),
+            state: WorkerPollState::Idle,
+        }
+    }
+
+    /// Returns the idle status used between poll attempts.
+    #[must_use]
+    fn idle_delay_status(&self) -> TaskStatus<(), ()> {
+        let poll_ms = self.worker.config().poll_interval_ms;
+        if poll_ms == 0 {
+            TaskStatus::Ignore
+        } else {
+            TaskStatus::Delayed(Duration::from_millis(poll_ms))
+        }
+    }
+}
+
+impl TaskIterator for DurableWorkerTask {
+    type Ready = ();
+    type Pending = ();
+
+    fn next_status(&mut self, ctx: Ctx) -> Option<TaskStatus<Self::Ready, Self::Pending>> {
+        if self.stop.load(Ordering::Acquire) {
+            return None;
+        }
+
+        if matches!(self.state, WorkerPollState::Idle) {
+            let at_capacity = {
+                let guard = self
+                    .in_flight
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                guard.len() >= self.worker.config().max_concurrent_tasks
+            };
+            if at_capacity {
+                return Some(self.idle_delay_status());
+            }
+
+            let transport = Arc::clone(self.worker.transport());
+            let capabilities = self.capabilities.clone();
+            let poll_fut: PromiseFuture<'static, Option<Promise>> =
+                Box::pin(async move { transport.poll_pending_task(&capabilities).await });
+            self.state = WorkerPollState::Polling(crate::valtron::from_future(poll_fut));
+        }
+
+        let WorkerPollState::Polling(poll_task) = &mut self.state else {
+            return Some(self.idle_delay_status());
+        };
+
+        match poll_task.next_status(ctx) {
+            Some(TaskStatus::Ready(Ok(Some(promise)))) => {
+                self.state = WorkerPollState::Idle;
+                let inserted = {
+                    let mut guard = self
+                        .in_flight
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    guard.insert(promise.id)
+                };
+                if !inserted {
+                    return Some(self.idle_delay_status());
+                }
+
+                let worker = self.worker.clone();
+                let promise_id = promise.id;
+                let in_flight = Arc::clone(&self.in_flight);
+                let dispatch_task = crate::valtron::from_future(async move {
+                    let _guard = InFlightGuard {
+                        in_flight,
+                        promise_id,
+                    };
+                    let _ = worker.dispatch_promise_owned(promise_id).await;
+                });
+
+                if crate::valtron::send(dispatch_task).is_err() {
+                    let mut guard = self
+                        .in_flight
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    guard.remove(&promise_id);
+                    return Some(self.idle_delay_status());
+                }
+
+                Some(TaskStatus::Ignore)
+            }
+            Some(TaskStatus::Ready(Ok(None) | Err(_))) | None => {
+                self.state = WorkerPollState::Idle;
+                Some(self.idle_delay_status())
+            }
+            Some(TaskStatus::Depends(readiness)) => Some(TaskStatus::Depends(readiness)),
+            Some(TaskStatus::Delayed(duration)) => Some(TaskStatus::Delayed(duration)),
+            Some(TaskStatus::Pending(())) => Some(TaskStatus::Pending(())),
+            Some(TaskStatus::Ignore | TaskStatus::Spread(_)) => Some(TaskStatus::Ignore),
+            Some(TaskStatus::Wait) => Some(TaskStatus::Wait),
+            Some(TaskStatus::Init) => Some(TaskStatus::Init),
+            Some(TaskStatus::Spawn(action)) => Some(TaskStatus::Spawn(action)),
+        }
+    }
+}
+
 impl DurableWorker {
     /// Returns a worker handle that runs tasks through [`ValtronTaskExecutor`].
     #[must_use]
     pub fn with_valtron_executor(self) -> Self {
         self.with_executor(Arc::new(ValtronTaskExecutor::new()))
+    }
+
+    /// Registers this worker on the active Valtron runtime and returns a [`RunningWorker`] handle.
+    ///
+    /// Valtron drives the worker's [`DurableWorkerTask`] state machine and runs claimed tasks
+    /// concurrently up to [`WorkerConfig::max_concurrent_tasks`](crate::durable::promises::shared::WorkerConfig::max_concurrent_tasks).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WorkerError::InvalidConfig`] when the worker configuration is invalid.
+    /// Returns [`WorkerError::Store`] when Valtron cannot schedule the worker task.
+    pub fn start(self) -> WorkerResult<RunningWorker> {
+        self.validate_start_config()?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let task = DurableWorkerTask::new(self, Arc::clone(&stop));
+        crate::valtron::send(task).map_err(|err| {
+            ErrorTrace::new(WorkerError::Store(PromiseStoreError::Storage(format!(
+                "valtron worker start failed: {err}"
+            ))))
+        })?;
+        Ok(RunningWorker::new(stop))
     }
 
     /// Wraps [`DurableWorker::dispatch_promise_owned`] in a Valtron [`TaskIterator`].

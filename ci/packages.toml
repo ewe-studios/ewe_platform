@@ -112,6 +112,7 @@ manifests = [
   "backends/foundation_auth/examples/cf-login-app/Cargo.toml",
   "backends/foundation_sandbox/examples/cf-sandbox-demo/Cargo.toml",
   "backends/foundation_core/examples/cf-valtron-counter/Cargo.toml",
+  "backends/foundation_promise/examples/cf-promise/Cargo.toml",
 ]
 recipe = "example-applications"
 build-members = ["answerme-agent"]
@@ -969,6 +970,18 @@ windows-runs = ["", "testing", "cli testing", "operator-cli testing", "installer
 wasm = "enforce"
 # The crate carries no clippy warnings in its default and test trees.
 clippy-deny-warnings = true
+
+[packages.foundation_promise]
+fmt = "enforce"
+runs = ["", "h3", "testing,h3"]
+clippy-runs = ["", "h3", "testing,h3"]
+clippy-deny-warnings = true
+wasm = "enforce"
+wasm-runs = [
+  "--no-default-features --features wasm-client",
+  "--no-default-features --features worker",
+]
+wasm-deny-warnings = true
 
 # ---------------------------------------------------------------------------
 # Gates: checks outside the Cargo package matrix.

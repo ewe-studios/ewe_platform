@@ -1,13 +1,14 @@
-//! Structured Query Language (SQL) backend for durable promises and tasks.
+//! Database backends for durable promises and tasks.
 
 pub mod postgres;
 pub mod shared;
 pub mod sqlite;
 
-pub use shared::SqlPromiseStore;
+pub use postgres::PostgresPromiseStore;
+pub use sqlite::SqlitePromiseStore;
 
 #[cfg(all(not(target_arch = "wasm32"), feature = "postgres"))]
-pub use postgres::{new_postgres_promise_store, PostgresPromiseStore};
+pub use postgres::new_postgres_promise_store;
 
 #[cfg(feature = "do-sql")]
 pub use sqlite::cf_do::{new_cf_do_promise_store, CfDoPromiseStore};

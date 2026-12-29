@@ -7,10 +7,10 @@ use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{NameLimits, PromiseConfig, PromiseStoreError};
 
 use crate::core::do_sql::DoSqlStore;
-use crate::stores::durable_promises::shared::SqlPromiseStore;
+use crate::stores::durable_promises::sqlite::SqlitePromiseStore;
 
 /// Durable promise store backed by [`DoSqlStore`].
-pub type CfDoPromiseStore = SqlPromiseStore<DoSqlStore>;
+pub type CfDoPromiseStore = SqlitePromiseStore<DoSqlStore>;
 
 /// Returns the default [`NameLimits`] for Cloudflare Durable Object SQLite storage.
 #[must_use]
@@ -33,5 +33,5 @@ pub fn new_cf_do_promise_store(
     verifier: Arc<dyn SignatureVerifier>,
     config: PromiseConfig,
 ) -> Result<CfDoPromiseStore, PromiseStoreError> {
-    SqlPromiseStore::with_name_limits(query_store, ctx, verifier, config, default_name_limits())
+    SqlitePromiseStore::with_name_limits(query_store, ctx, verifier, config, default_name_limits())
 }

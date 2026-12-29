@@ -221,6 +221,53 @@ async fn valtron_driven_job(
     Ok(PromisePayload::text(format!("valtron-ok:{text}")))
 }
 
+#[allow(clippy::unused_async)]
+#[valtron_rt::durable_task(name = "bg_validate_step", version = "1.0.0")]
+async fn bg_validate_step(
+    _ctx: TaskContext,
+    payload: PromisePayload,
+) -> Result<PromisePayload, PromisePayload> {
+    let text = payload_text(&payload);
+    Ok(PromisePayload::text(format!("validated:{text}")))
+}
+
+#[allow(clippy::unused_async)]
+#[valtron_rt::durable_task(name = "bg_remote_child", version = "1.0.0")]
+async fn bg_remote_child(
+    _ctx: TaskContext,
+    payload: PromisePayload,
+) -> Result<PromisePayload, PromisePayload> {
+    let text = payload_text(&payload);
+    Ok(PromisePayload::text(format!("remote:{text}")))
+}
+
+#[valtron_rt::durable_task(name = "bg_parent_workflow", version = "1.0.0")]
+async fn bg_parent_workflow(
+    ctx: TaskContext,
+    payload: PromisePayload,
+) -> Result<PromisePayload, PromisePayload> {
+    let local = ctx
+        .task::<bg_validate_step>(payload.clone())
+        .with_child_id("local_validate")
+        .execute()
+        .await
+        .map_err(|err| PromisePayload::text(format!("local step failed: {err}")))?;
+    let local_text = local.result.as_ref().map_or("none", payload_text);
+
+    let remote = ctx
+        .task::<bg_remote_child>(payload)
+        .with_child_id("remote_step")
+        .schedule()
+        .await
+        .map_err(|err| PromisePayload::text(format!("remote schedule failed: {err}")))?
+        .wait()
+        .await
+        .map_err(|err| PromisePayload::text(format!("remote wait failed: {err}")))?;
+    let remote_text = remote.result.as_ref().map_or("none", payload_text);
+
+    Ok(PromisePayload::text(format!("{local_text}+{remote_text}")))
+}
+
 /// Snapshot of [`TaskContext`] fields observed inside a running handler.
 #[derive(Debug, Clone)]
 struct ObservedContext {
@@ -450,6 +497,15 @@ impl<'a> PromiseWorkerDsl<'a> {
         self.registry
             .register::<valtron_driven_job>()
             .expect("register valtron_driven_job");
+    }
+
+    fn given_background_parent_and_child_tasks(&mut self) {
+        self.registry
+            .register::<bg_parent_workflow>()
+            .expect("register bg_parent_workflow");
+        self.registry
+            .register::<bg_remote_child>()
+            .expect("register bg_remote_child");
     }
 
     // -------------------------------------------------------------------------
@@ -786,6 +842,61 @@ impl<'a> PromiseWorkerDsl<'a> {
             .insert("exec_custom".to_owned(), settled_custom);
     }
 
+    async fn when_starting_background_workers_and_scheduling_parent_workflow(&mut self) {
+        let mut parent_registry = ActionRegistry::new();
+        parent_registry
+            .register::<bg_parent_workflow>()
+            .expect("register parent task");
+        let mut child_registry = ActionRegistry::new();
+        child_registry
+            .register::<bg_remote_child>()
+            .expect("register child task");
+
+        let transport: Arc<dyn PromiseTransport> = self.env.transport.clone();
+        let parent_worker = DurableWorker::builder(
+            transport.clone(),
+            Arc::new(self.env.fixture.worker_a.clone()),
+            self.env.fixture.ctx.fork(),
+            parent_registry,
+        )
+        .with_config(WorkerConfig::default().with_poll_interval_ms(5))
+        .build()
+        .start()
+        .expect("start parent background worker");
+
+        let child_worker = DurableWorker::builder(
+            transport,
+            Arc::new(self.env.fixture.worker_b.clone()),
+            self.env.fixture.ctx.fork(),
+            child_registry,
+        )
+        .with_config(WorkerConfig::default().with_poll_interval_ms(5))
+        .build()
+        .start()
+        .expect("start child background worker");
+
+        let root = self.env.root_alias("background_start_workflow");
+        let settled = self
+            .env
+            .client
+            .task::<bg_parent_workflow>(PromisePayload::text("order-77"))
+            .with_root_id(&root)
+            .schedule()
+            .await
+            .expect("schedule background parent workflow")
+            .wait()
+            .await
+            .expect("background workers must settle parent and child workflow");
+
+        parent_worker.stop();
+        child_worker.stop();
+        assert!(parent_worker.is_stopped());
+        assert!(child_worker.is_stopped());
+
+        self.promises
+            .insert("background_parent".to_owned(), settled);
+    }
+
     // -------------------------------------------------------------------------
     // Then steps
     // -------------------------------------------------------------------------
@@ -1080,6 +1191,46 @@ impl<'a> PromiseWorkerDsl<'a> {
             Some(PromisePayload::text("valtron-ok:via-custom"))
         );
     }
+
+    async fn then_background_workers_settled_parent_and_child_tasks(&self) {
+        let settled = self
+            .promises
+            .get("background_parent")
+            .expect("background_parent settled promise");
+        assert_eq!(settled.status, PromiseStatus::Resolved);
+        assert_eq!(
+            settled.result,
+            Some(PromisePayload::text("validated:order-77+remote:order-77"))
+        );
+
+        let local_name = format!("{}.local_validate", settled.unique_name);
+        let local_child = self
+            .env
+            .client
+            .get_by_name(&local_name)
+            .await
+            .expect("lookup local child")
+            .expect("local child must exist");
+        assert_eq!(local_child.status, PromiseStatus::Resolved);
+        assert_eq!(
+            local_child.result,
+            Some(PromisePayload::text("validated:order-77"))
+        );
+
+        let remote_name = format!("{}.remote_step", settled.unique_name);
+        let remote_child = self
+            .env
+            .client
+            .get_by_name(&remote_name)
+            .await
+            .expect("lookup remote child")
+            .expect("remote child must exist");
+        assert_eq!(remote_child.status, PromiseStatus::Resolved);
+        assert_eq!(
+            remote_child.result,
+            Some(PromisePayload::text("remote:order-77"))
+        );
+    }
 }
 
 /// Async fixture owning one durable worker driver instance.
@@ -1298,6 +1449,18 @@ impl<'a> PromiseWorkerSpec<'a> {
         self.when_dispatching_via_valtron_and_custom_executors()
             .await;
         self.then_valtron_and_custom_executors_both_resolved_tasks();
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn durable_worker_start_automatically_claims_and_settles_parent_and_remote_child_tasks(
+        &mut self,
+    ) {
+        self.given_background_parent_and_child_tasks();
+        self.when_starting_background_workers_and_scheduling_parent_workflow()
+            .await;
+        self.then_background_workers_settled_parent_and_child_tasks()
+            .await;
     }
 }
 

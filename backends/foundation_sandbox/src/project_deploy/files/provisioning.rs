@@ -270,16 +270,38 @@ impl ProvisioningJournal {
     ) -> Result<Option<DeploymentOutcome>, DeployError> {
         let state = self.record.lock().await;
         if let Some(saved) = &state.last_verified {
-            if saved.fingerprint != fingerprint {
-                return Err(DeployError::Conflict {
-                    message:
-                        "a verified deployment already exists for different provisioning input"
-                            .into(),
-                });
+            if saved.fingerprint == fingerprint {
+                return Ok(Some(saved.outcome()));
             }
-            return Ok(Some(saved.outcome()));
         }
         Ok(None)
+    }
+
+    pub(crate) async fn clear_confirmed_undeployed_worker(&self) -> Result<(), RegistryError> {
+        let mut state = self.record.lock().await;
+        let Some(attempt) = &state.attempt else {
+            return Ok(());
+        };
+        let only_pending_worker = attempt.candidate.is_none()
+            && attempt.provider.worker.is_none()
+            && attempt.provider.containers.is_empty()
+            && attempt.provider.rollouts.is_empty()
+            && attempt.provider.routes.is_empty()
+            && attempt.provider.promotion.is_none()
+            && attempt.provider.address.is_none()
+            && attempt.provider.container_prewrite_recoveries.is_empty()
+            && matches!(
+                attempt.provider.pending,
+                None | Some(DeploymentPending::Worker)
+            );
+        if !only_pending_worker {
+            return Ok(());
+        }
+        let mut next = state.clone();
+        next.attempt = None;
+        self.write(&next).await?;
+        *state = next;
+        Ok(())
     }
 
     pub(crate) async fn begin(
@@ -288,16 +310,27 @@ impl ProvisioningJournal {
     ) -> Result<DeploymentResume, DeployError> {
         let mut state = self.record.lock().await;
         if let Some(attempt) = &state.attempt {
-            if attempt.fingerprint != fingerprint {
+            if attempt.fingerprint == fingerprint {
+                return Ok(DeploymentResume::new(
+                    attempt.provider.clone(),
+                    self.clone(),
+                ));
+            }
+            let has_provider_progress = attempt.candidate.is_some()
+                || attempt.provider.worker.is_some()
+                || !attempt.provider.containers.is_empty()
+                || !attempt.provider.rollouts.is_empty()
+                || !attempt.provider.routes.is_empty()
+                || attempt.provider.promotion.is_some()
+                || attempt.provider.address.is_some()
+                || attempt.provider.pending.is_some()
+                || !attempt.provider.container_prewrite_recoveries.is_empty();
+            if has_provider_progress {
                 return Err(DeployError::Conflict {
                     message: "the unfinished provisioning attempt requires its original input"
                         .into(),
                 });
             }
-            return Ok(DeploymentResume::new(
-                attempt.provider.clone(),
-                self.clone(),
-            ));
         }
         let mut next = state.clone();
         let provider = match &next.last_verified {

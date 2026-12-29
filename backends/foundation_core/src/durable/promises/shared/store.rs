@@ -75,4 +75,10 @@ pub trait PromiseStore: Send + Sync {
 
     /// Lists append-only audit events matching `query` in strict ascending `seq` order.
     fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage>;
+
+    /// Returns the oldest claimable pending or unlocked task matching one of `capabilities`.
+    fn poll_pending_task(
+        &self,
+        capabilities: &[(String, String)],
+    ) -> PromiseFuture<'_, Option<Promise>>;
 }

@@ -1,0 +1,448 @@
+syntax = "proto3";
+
+package ewe.promise.v1;
+
+// Signed request envelope carrying the caller public key and signature bytes.
+message SignedEnvelope {
+  bytes actor_public_key = 1;
+  bytes signature = 2;
+}
+
+enum PromiseStatus {
+  PROMISE_STATUS_UNSPECIFIED = 0;
+  PROMISE_STATUS_PENDING = 1;
+  PROMISE_STATUS_RESOLVED = 2;
+  PROMISE_STATUS_REJECTED_FAILED = 3;
+  PROMISE_STATUS_REJECTED_TIMEOUT = 4;
+  PROMISE_STATUS_REJECTED_CANCELLED = 5;
+}
+
+enum TaskStatus {
+  TASK_STATUS_UNSPECIFIED = 0;
+  TASK_STATUS_PENDING = 1;
+  TASK_STATUS_LOCKED = 2;
+  TASK_STATUS_UNLOCKED = 3;
+  TASK_STATUS_BLOCKED = 4;
+  TASK_STATUS_FULFILLED = 5;
+  TASK_STATUS_FAILED = 6;
+  TASK_STATUS_EXPIRED = 7;
+  TASK_STATUS_CANCELLED = 8;
+}
+
+enum AuditEventType {
+  AUDIT_EVENT_TYPE_UNSPECIFIED = 0;
+  AUDIT_EVENT_TYPE_CREATED = 1;
+  AUDIT_EVENT_TYPE_LOCKED = 2;
+  AUDIT_EVENT_TYPE_HEARTBEATED = 3;
+  AUDIT_EVENT_TYPE_UNLOCKED = 4;
+  AUDIT_EVENT_TYPE_LEASE_EXPIRED = 5;
+  AUDIT_EVENT_TYPE_DOCUMENT_UPDATED = 6;
+  AUDIT_EVENT_TYPE_DEADLINE_EXPANDED = 7;
+  AUDIT_EVENT_TYPE_SETTLED = 8;
+  AUDIT_EVENT_TYPE_CANCELLED = 9;
+  AUDIT_EVENT_TYPE_EXPIRED = 10;
+}
+
+enum PromiseErrorKind {
+  PROMISE_ERROR_KIND_UNSPECIFIED = 0;
+  PROMISE_ERROR_KIND_PARAMETER_CONFLICT = 1;
+  PROMISE_ERROR_KIND_PAST_DEADLINE = 2;
+  PROMISE_ERROR_KIND_INVALID_DEADLINE = 3;
+  PROMISE_ERROR_KIND_INVALID_LEASE_DURATION = 4;
+  PROMISE_ERROR_KIND_NOT_FOUND = 5;
+  PROMISE_ERROR_KIND_NOT_LOCKED = 6;
+  PROMISE_ERROR_KIND_NOT_OWNER = 7;
+  PROMISE_ERROR_KIND_FENCE_MISMATCH = 8;
+  PROMISE_ERROR_KIND_LEASE_EXPIRED = 9;
+  PROMISE_ERROR_KIND_DEADLINE_EXPIRED = 10;
+  PROMISE_ERROR_KIND_BLOCKED_BY_PENDING_CHILDREN = 11;
+  PROMISE_ERROR_KIND_VERSION_MISMATCH = 12;
+  PROMISE_ERROR_KIND_DIRECT_TASKLESS_SETTLE_FORBIDDEN = 13;
+  PROMISE_ERROR_KIND_ALREADY_SETTLED = 14;
+  PROMISE_ERROR_KIND_UNAUTHORIZED_CANCEL = 15;
+  PROMISE_ERROR_KIND_INVALID_SIGNATURE = 16;
+  PROMISE_ERROR_KIND_INVALID_LINEAGE = 17;
+  PROMISE_ERROR_KIND_INVALID_NAME_LIMITS = 18;
+  PROMISE_ERROR_KIND_RESERVED_TASK_PREFIX = 19;
+  PROMISE_ERROR_KIND_INVALID_PROMISE_NAME = 20;
+  PROMISE_ERROR_KIND_INVALID_SEGMENT = 21;
+  PROMISE_ERROR_KIND_SEGMENT_TOO_LONG = 22;
+  PROMISE_ERROR_KIND_NAME_TOO_LONG = 23;
+  PROMISE_ERROR_KIND_NESTING_DEPTH_EXCEEDED = 24;
+  PROMISE_ERROR_KIND_INVALID_COMPACT_ID_LENGTH = 25;
+  PROMISE_ERROR_KIND_INVALID_SETTLEMENT_STATUS = 26;
+  PROMISE_ERROR_KIND_LIMIT_EXCEEDED = 27;
+  PROMISE_ERROR_KIND_INVALID_PAYLOAD = 28;
+  PROMISE_ERROR_KIND_INVALID_DOCUMENT = 29;
+  PROMISE_ERROR_KIND_DOCUMENT_VERSION_CONFLICT = 30;
+  PROMISE_ERROR_KIND_MISSING_CONTEXT = 31;
+  PROMISE_ERROR_KIND_STORAGE = 32;
+  PROMISE_ERROR_KIND_UNREGISTERED_ACTION = 33;
+  PROMISE_ERROR_KIND_WORKER_LIMIT_EXCEEDED = 34;
+}
+
+// Raw canonical JSON string preserves bit-for-bit signature verification.
+message JsonPayload {
+  string raw_json = 1;
+  map<string, string> metadata = 2;
+}
+
+message TextPayload {
+  string value = 1;
+  optional string content_type = 2;
+  map<string, string> metadata = 3;
+}
+
+message BinaryPayload {
+  bytes data = 1;
+  optional string content_type = 2;
+  map<string, string> metadata = 3;
+}
+
+message ProtobufPayload {
+  string schema = 1;
+  bytes data = 2;
+  map<string, string> metadata = 3;
+}
+
+message FlatbuffersPayload {
+  string schema = 1;
+  bytes data = 2;
+  map<string, string> metadata = 3;
+}
+
+message ArrowPayload {
+  optional string schema = 1;
+  bytes data = 2;
+  map<string, string> metadata = 3;
+}
+
+message PromisePayload {
+  oneof kind {
+    JsonPayload json = 1;
+    TextPayload text = 2;
+    BinaryPayload binary = 3;
+    ProtobufPayload protobuf = 4;
+    FlatbuffersPayload flatbuffers = 5;
+    ArrowPayload arrow = 6;
+  }
+}
+
+message DocumentMetadata {
+  string content_type = 1;
+  uint64 byte_length = 2;
+  optional bytes content_hash = 3;
+  optional string storage_uri = 4;
+  map<string, string> attributes = 5;
+}
+
+message EmptyDocument {}
+
+message InlineDocument {
+  bytes blob = 1;
+  DocumentMetadata metadata = 2;
+}
+
+message PromiseDocument {
+  oneof kind {
+    EmptyDocument none = 1;
+    DocumentMetadata external = 2;
+    InlineDocument inline = 3;
+  }
+}
+
+message Task {
+  string id = 1;
+  string task_name = 2;
+  TaskStatus status = 3;
+  uint64 fence = 4;
+  optional bytes locked_by = 5;
+  optional uint64 lock_expires_at = 6;
+  optional bytes settled_by = 7;
+}
+
+message Promise {
+  string id = 1;
+  string unique_name = 2;
+  string root_scope = 3;
+  optional string root = 4;
+  optional string parent = 5;
+  bool detached = 6;
+  string action_name = 7;
+  string version = 8;
+  PromisePayload data = 9;
+  bytes data_hash = 10;
+  map<string, string> metadata = 11;
+  bytes requester_identity = 12;
+  optional bytes settled_by = 13;
+  PromisePayload result = 14;
+  uint64 deadline = 15;
+  PromiseStatus status = 16;
+  Task task = 17;
+  PromiseDocument document = 18;
+  uint64 document_version = 19;
+}
+
+// Lossless typed error detail attached to ConnectRPC error responses.
+message PromiseErrorDetail {
+  PromiseErrorKind kind = 1;
+  string message = 2;
+  Promise settled_promise = 3;
+  optional uint64 expected_document_version = 4;
+  optional uint64 actual_document_version = 5;
+}
+
+message CreatePromiseRequest {
+  SignedEnvelope envelope = 1;
+  string unique_name = 2;
+  string root_scope = 3;
+  optional string parent = 4;
+  optional uint64 parent_fence = 5;
+  bool detached = 6;
+  string action_name = 7;
+  optional string version = 8;
+  PromisePayload data = 9;
+  map<string, string> metadata = 10;
+  optional uint64 deadline = 11;
+  PromiseDocument document = 12;
+}
+
+message CreatePromiseResponse {
+  bool created = 1;
+  Promise promise = 2;
+}
+
+message CreateTaskRequest {
+  SignedEnvelope envelope = 1;
+  string unique_name = 2;
+  string root_scope = 3;
+  optional string parent = 4;
+  optional uint64 parent_fence = 5;
+  bool detached = 6;
+  string action_name = 7;
+  string version = 8;
+  PromisePayload data = 9;
+  map<string, string> metadata = 10;
+  optional uint64 deadline = 11;
+  PromiseDocument document = 12;
+}
+
+message CreateTaskResponse {
+  bool created = 1;
+  Promise promise = 2;
+}
+
+message GetByIdRequest {
+  string promise_id = 1;
+}
+
+message GetByIdResponse {
+  Promise promise = 1;
+}
+
+message GetByNameRequest {
+  string unique_name = 1;
+}
+
+message GetByNameResponse {
+  Promise promise = 1;
+}
+
+message LockTaskRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  int64 lease_duration_ms = 3;
+}
+
+message LockTaskResponse {
+  Promise promise = 1;
+}
+
+message HeartbeatTaskRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  uint64 fence = 3;
+  int64 lease_duration_ms = 4;
+}
+
+message HeartbeatTaskResponse {
+  Promise promise = 1;
+}
+
+message UnlockTaskRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  uint64 fence = 3;
+}
+
+message UnlockTaskResponse {
+  Promise promise = 1;
+}
+
+message ExpireLeaseRequest {
+  string promise_id = 1;
+}
+
+message ExpireLeaseResponse {
+  Promise promise = 1;
+}
+
+message SettlePromiseRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  string version = 3;
+  PromiseStatus status = 4;
+  PromisePayload result = 5;
+}
+
+message SettlePromiseResponse {
+  Promise promise = 1;
+}
+
+message SettleTaskRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  uint64 fence = 3;
+  string version = 4;
+  TaskStatus status = 5;
+  PromisePayload result = 6;
+}
+
+message SettleTaskResponse {
+  Promise promise = 1;
+}
+
+message CancelPromiseRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  optional uint64 fence = 3;
+  PromisePayload result = 4;
+}
+
+message CancelPromiseResponse {
+  Promise promise = 1;
+}
+
+message ExpireDeadlineRequest {
+  string promise_id = 1;
+}
+
+message ExpireDeadlineResponse {
+  Promise promise = 1;
+}
+
+message UpdateDocumentRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  optional uint64 expected_fence = 3;
+  uint64 expected_document_version = 4;
+  PromiseDocument document = 5;
+}
+
+message UpdateDocumentResponse {
+  Promise promise = 1;
+}
+
+message AuditEvent {
+  uint64 seq = 1;
+  string event_id = 2;
+  string promise_id = 3;
+  string root_scope = 4;
+  optional string task_id = 5;
+  AuditEventType event_type = 6;
+  optional bytes actor_identity = 7;
+  optional uint64 fence = 8;
+  optional string from_status = 9;
+  string to_status = 10;
+  uint64 occurred_at = 11;
+  string details_json = 12;
+}
+
+message ListAuditEventsRequest {
+  optional string promise_id = 1;
+  optional string root_scope = 2;
+  optional uint64 after_seq = 3;
+  optional uint64 limit = 4;
+}
+
+message ListAuditEventsResponse {
+  repeated AuditEvent events = 1;
+  optional uint64 next_after_seq = 2;
+}
+
+message WorkerCapability {
+  string action_name = 1;
+  string version = 2;
+}
+
+message WorkerRegistration {
+  string worker_id = 1;
+  bytes actor_public_key = 2;
+  repeated WorkerCapability capabilities = 3;
+  uint64 registered_at_ms = 4;
+  uint64 expires_at_ms = 5;
+  optional string notify_endpoint = 6;
+}
+
+message RegisterWorkerRequest {
+  SignedEnvelope envelope = 1;
+  string worker_id = 2;
+  repeated WorkerCapability capabilities = 3;
+  optional uint64 ttl_ms = 4;
+  optional string notify_endpoint = 5;
+}
+
+message RegisterWorkerResponse {
+  WorkerRegistration registration = 1;
+}
+
+message ListWorkerCapabilitiesRequest {}
+
+message ListWorkerCapabilitiesResponse {
+  repeated WorkerRegistration workers = 1;
+}
+
+message PollPendingTaskRequest {
+  repeated WorkerCapability capabilities = 1;
+}
+
+message PollPendingTaskResponse {
+  Promise promise = 1;
+}
+
+message WatchPromiseRequest {
+  string promise_id = 1;
+}
+
+message WatchPromiseEvent {
+  Promise promise = 1;
+}
+
+service PromiseService {
+  rpc CreatePromise(CreatePromiseRequest) returns (CreatePromiseResponse);
+  rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);
+  rpc GetById(GetByIdRequest) returns (GetByIdResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetByName(GetByNameRequest) returns (GetByNameResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc LockTask(LockTaskRequest) returns (LockTaskResponse);
+  rpc HeartbeatTask(HeartbeatTaskRequest) returns (HeartbeatTaskResponse);
+  rpc UnlockTask(UnlockTaskRequest) returns (UnlockTaskResponse);
+  rpc ExpireLease(ExpireLeaseRequest) returns (ExpireLeaseResponse);
+  rpc SettlePromise(SettlePromiseRequest) returns (SettlePromiseResponse);
+  rpc SettleTask(SettleTaskRequest) returns (SettleTaskResponse);
+  rpc CancelPromise(CancelPromiseRequest) returns (CancelPromiseResponse);
+  rpc ExpireDeadline(ExpireDeadlineRequest) returns (ExpireDeadlineResponse);
+  rpc UpdateDocument(UpdateDocumentRequest) returns (UpdateDocumentResponse);
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RegisterWorker(RegisterWorkerRequest) returns (RegisterWorkerResponse);
+  rpc ListWorkerCapabilities(ListWorkerCapabilitiesRequest) returns (ListWorkerCapabilitiesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc PollPendingTask(PollPendingTaskRequest) returns (PollPendingTaskResponse);
+  rpc WatchPromise(WatchPromiseRequest) returns (stream WatchPromiseEvent);
+}

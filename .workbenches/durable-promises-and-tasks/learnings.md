@@ -17,6 +17,7 @@
 | L11 | Story 5 child builders, ChildHandle, ancestor deadline expansion, replay resurrection, and settled_by | Story 5 | 2026-12-28 |
 | L12 | Roadmap for Story 6 audit log and Story 7 foundation_promise server | Roadmap | 2026-12-28 |
 | L13 | Story 6 append-only audit log, cursor pagination, and atomic SQL batch writes | Story 6 | 2026-12-28 |
+| L14 | Story 7 foundation_promise server, worker-build js-sys requirement, and Cloudflare DO forwarding | Story 7 | 2026-12-29 |
 
 ## L1
 
@@ -147,3 +148,13 @@ Story 6 (`06-audit-log-and-history`) settles and verifies these rules:
 - `SqlPromiseStore` writes state mutations and audit events atomically through `execute_batch_statements` across SQLite, Turso, Libsql, and PostgreSQL.
 - Live Kiri PostgreSQL 16 (`16/16` tests in `sql_promise_store_tests`), `6/6` WebAssembly checks, and `45/45` lockfile checks pass.
 - **Next**: Story 7 builds the Authoritative Promise Server in the new `foundation_promise` crate across HTTP/1.1, HTTP/2, HTTP/3, ConnectRPC, Cloudflare Workers, and Cloudflare Durable Objects.
+
+## L14
+
+Story 7 (`07-foundation-promise-server`) settles and verifies these implementation lessons:
+
+- `worker-build` (`0.8.7`) invokes `cargo build` with `WASM_BINDGEN_USE_JS_SYS="1"`. Any Cloudflare Worker crate that uses `#[wasm_bindgen]` must declare `js-sys` as a direct dependency in `Cargo.toml`, even when `cargo check --target wasm32-unknown-unknown` succeeds without it.
+- `worker-build` (`0.8.7`) emits `build/index.js` as the direct module entry, `build/index_bg.wasm` as the WebAssembly binary, and `build/worker/shim.mjs` as a backward-compatible re-export.
+- Building `ewe_sandbox` with Cloudflare deployment subcommands (`deploy`, `hosts`, `cloudflare`) requires `--features deploy-cloudflare-cli` (or `operator-cli`), not just `--features cli`.
+- `foundation_sandbox` forwards `wrangler.toml` `[[durable_objects.bindings]]` and `[[migrations]]` (`new_sqlite_classes`) through `PreparedWorkloadModules` into `DeploymentPlan`, enabling `FROM ewe/Cloudflare:0.5.0` deployments for Durable Object Workers.
+- Running `ewe_sandbox deploy --host <alias>` for Cloudflare requires a registered personal Cloudflare control plane (`ewe_sandbox hosts`), which cannot be created without the owner's email and authorization.

@@ -48,9 +48,9 @@ mod personal_access;
 mod personal_grant;
 mod rollouts;
 mod tracked;
-pub use tracked::WorkerContentDigest;
 #[cfg(feature = "cloudflare_access")]
 pub use personal_access::{PersonalAccessApplication, PersonalWorkerReservation};
+pub use tracked::WorkerContentDigest;
 
 /// The generated calls of the Cloudflare API.
 #[derive(Clone)]
@@ -694,6 +694,13 @@ impl GeneratedCloudflareApi {
         body: &MultipartBody,
         tracked: bool,
     ) -> Result<StagedWorker, DeployError> {
+        let classify = |failure| {
+            if tracked {
+                tracked::classify_client_rejection(failure)
+            } else {
+                failure
+            }
+        };
         let response = worker_script_upload_worker_module_request(
             self.http.clone(),
             &WorkerScriptUploadWorkerModuleArgs {
@@ -707,15 +714,7 @@ impl GeneratedCloudflareApi {
         )
         .await
         .map_err(|error| {
-            if tracked {
-                tracked::classify_mutation_error(self.operation_error(
-                    "create Worker script",
-                    script_name,
-                    &error,
-                ))
-            } else {
-                self.operation_error("create Worker script", script_name, &error)
-            }
+            classify(self.operation_error("create Worker script", script_name, &error))
         })?;
         self.check_response(
             "create Worker script",
@@ -723,7 +722,8 @@ impl GeneratedCloudflareApi {
             response.status,
             response.body.success,
             &response.body.errors,
-        )?;
+        )
+        .map_err(classify)?;
         #[cfg(feature = "cloudflare_access")]
         if let Some(expected) = self.personal_worker.as_deref() {
             if response.body.result.tag.as_deref() != Some(expected)

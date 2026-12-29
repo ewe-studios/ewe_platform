@@ -6791,6 +6791,7 @@ dependencies = [
  "blake3",
  "cfg-if",
  "chacha20poly1305 0.10.1",
+ "ed25519-compact",
  "foldhash 0.2.0",
  "forkguard",
  "fstr",
@@ -7854,6 +7855,41 @@ dependencies = [
  "tauri-build",
  "tracing",
  "wat",
+]
+
+[[package]]
+name = "foundation_promise"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "buffa",
+ "buffa-build",
+ "derive_more",
+ "ewe_specs",
+ "foundation_compact",
+ "foundation_connectrpc",
+ "foundation_connectrpc_codegen",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_errstacks",
+ "foundation_http",
+ "foundation_netio",
+ "foundation_nostd",
+ "futures",
+ "futures-lite",
+ "futures-util",
+ "js-sys",
+ "prost 0.14.1",
+ "prost-types",
+ "serde",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "worker",
 ]
 
 [[package]]

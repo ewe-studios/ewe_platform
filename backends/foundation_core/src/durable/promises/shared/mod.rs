@@ -28,7 +28,8 @@ pub use types::{
     SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
 };
 pub use worker::{
-    ActionRegistry, ChildExecutionBuilder, ChildHandle, ChildScheduleBuilder, DurableTask,
-    DurableWorker, DurableWorkerBuilder, InlineTaskExecutor, TaskContext, TaskExecutor,
-    TaskRunFuture, WorkerConfig, WorkerError, WorkerFuture,
+    ActionRegistry, ChildExecutionBuilder, ChildHandle, ChildScheduleBuilder, ChildTaskBuilder,
+    DurableTask, DurableWorker, DurableWorkerBuilder, InlineTaskExecutor, RunningWorker,
+    TaskContext, TaskExecutor, TaskRunFuture, WorkerConfig, WorkerError, WorkerFuture,
+    WorkerResult,
 };

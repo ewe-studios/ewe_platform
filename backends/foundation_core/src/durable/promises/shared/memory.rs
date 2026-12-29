@@ -1967,4 +1967,51 @@ impl PromiseStore for MemoryPromiseStore {
     fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage> {
         Box::pin(async move { self.list_audit_events_inner(query) })
     }
+
+    fn poll_pending_task(
+        &self,
+        capabilities: &[(String, String)],
+    ) -> PromiseFuture<'_, Option<Promise>> {
+        let capabilities = capabilities.to_vec();
+        Box::pin(async move {
+            if capabilities.is_empty() {
+                return Ok(None);
+            }
+            let state = self.lock_state()?;
+            let now = self.now_ms();
+            let mut best: Option<(u64, PromiseId, &Promise)> = None;
+            for promise in state.promises_by_id.values() {
+                if promise.status != PromiseStatus::Pending || promise.deadline <= now {
+                    continue;
+                }
+                let Some(task) = promise.task.as_ref() else {
+                    continue;
+                };
+                if !matches!(task.status, TaskStatus::Pending | TaskStatus::Unlocked) {
+                    continue;
+                }
+                let matches_capability = capabilities.iter().any(|(action, version)| {
+                    action == &promise.action_name && version == &promise.version
+                });
+                if !matches_capability {
+                    continue;
+                }
+                let created_at = state
+                    .created_at_by_id
+                    .get(&promise.id)
+                    .copied()
+                    .unwrap_or(0);
+                let replace = match best {
+                    None => true,
+                    Some((best_created, best_id, _)) => {
+                        (created_at, promise.id) < (best_created, best_id)
+                    }
+                };
+                if replace {
+                    best = Some((created_at, promise.id, promise));
+                }
+            }
+            Ok(best.map(|(_, _, promise)| promise.clone()))
+        })
+    }
 }

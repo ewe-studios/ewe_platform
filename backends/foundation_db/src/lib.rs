@@ -92,7 +92,7 @@ pub use core::storage_provider::{
     DocumentStore, FromDataValue, KeyValueStore, PromotableDocument, QueryStore, RateLimiterStore,
     SqlDialect, SqlRow,
 };
-pub use stores::durable_promises::SqlPromiseStore;
+pub use stores::durable_promises::{PostgresPromiseStore, SqlitePromiseStore};
 
 // Native and WASI re-exports
 #[cfg(json_file_backend)]

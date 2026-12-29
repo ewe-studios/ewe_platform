@@ -66,6 +66,59 @@ pub enum WorkerBase {
     Wrangler(String),
 }
 
+/// The storage kind of a Durable Object (DO) migration directive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum MigrationKind {
+    /// Durable Object classes that use Structured Query Language (SQL) storage.
+    Sqlite,
+    /// Classic Durable Object classes.
+    Class,
+}
+
+/// One Durable Object binding declared in a `Sandboxfile`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DurableObjectBind {
+    /// The binding name exposed to the Worker.
+    pub name: String,
+    /// The exported Durable Object class name.
+    pub class_name: String,
+    /// The optional external Worker script name.
+    pub script_name: Option<String>,
+}
+
+/// One Durable Object migration declared in a `Sandboxfile`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DurableObjectMigrate {
+    /// The migration tag, for example `v1`.
+    pub tag: String,
+    /// The Durable Object storage kind.
+    pub kind: MigrationKind,
+    /// One or more Durable Object class names.
+    pub classes: Vec<String>,
+}
+
+/// The Cloudflare configuration declared in an `ewe/Cloudflare` `Sandboxfile`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EweCloudflareConfig {
+    /// A configuration file path inside the build context (`CONFIG <path>`).
+    ConfigFile(PathBuf),
+    /// Inline directives declared directly in the `Sandboxfile`.
+    Inline(EweCloudflareInlineConfig),
+}
+
+/// Inline `ewe/Cloudflare` directives extracted from a `Sandboxfile`.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct EweCloudflareInlineConfig {
+    /// The declared compatibility date (`YYYY-MM-DD`).
+    pub compatibility_date: Option<String>,
+    /// The relative Worker entry path inside the build context.
+    pub main: Option<PathBuf>,
+    /// All `BIND DO` directives in file order.
+    pub bindings: Vec<DurableObjectBind>,
+    /// All `MIGRATE` directives in file order.
+    pub migrations: Vec<DurableObjectMigrate>,
+}
+
 /// One instruction of a build file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StepKind {
@@ -116,6 +169,16 @@ pub enum StepKind {
     Cmd(Vec<String>),
     /// A service port that deployment can publish.
     Expose(NonZeroU16),
+    /// The Cloudflare Worker compatibility date (`YYYY-MM-DD`).
+    CompatibilityDate(String),
+    /// The relative path of the Worker entry module inside the build context.
+    Main(String),
+    /// One Durable Object binding for an `ewe/Cloudflare` Worker.
+    BindDo(DurableObjectBind),
+    /// One Durable Object migration for an `ewe/Cloudflare` Worker.
+    Migrate(DurableObjectMigrate),
+    /// The relative path of a Cloudflare configuration file inside the build context.
+    Config(String),
 }
 
 /// The default shell of a `RUN` step.
@@ -157,60 +220,101 @@ impl Sandboxfile {
             ));
         }
         let lines = logical_lines(text)?;
-        let mut steps = Vec::new();
-        let mut seen_from = false;
-        let mut worker_build = false;
-        let mut seen_cmd = false;
-        let mut seen_kernel = false;
-        for line in lines {
-            if steps.len() >= limits.max_steps {
-                return Err(invalid(
-                    line.number,
-                    format!("the build file has more than {} steps", limits.max_steps),
-                ));
-            }
-            let step = parse_line(&line, worker_build)?;
-            match &step.kind {
-                StepKind::From(base) => {
-                    if seen_from {
-                        return Err(invalid(
-                            line.number,
-                            "the build file has more than one FROM",
-                        ));
-                    }
-                    if !steps.is_empty() {
-                        return Err(invalid(line.number, "FROM must be the first instruction"));
-                    }
-                    seen_from = true;
-                    worker_build = matches!(base, BaseRef::Worker(_));
-                }
-                StepKind::Cmd(_) => {
-                    if seen_cmd {
-                        return Err(invalid(line.number, "the build file has more than one CMD"));
-                    }
-                    seen_cmd = true;
-                }
-                StepKind::Kernel(_) => {
-                    if seen_kernel {
-                        return Err(invalid(
-                            line.number,
-                            "the build file has more than one KERNEL",
-                        ));
-                    }
-                    seen_kernel = true;
-                }
-                _ => {
-                    if !seen_from {
-                        return Err(invalid(line.number, "the first instruction must be FROM"));
-                    }
-                }
-            }
-            steps.push(step);
-        }
-        if !seen_from {
+        let Some((first, rest)) = lines.split_first() else {
             return Err(invalid(1, "the first instruction must be FROM"));
+        };
+        if limits.max_steps == 0 {
+            return Err(invalid(
+                first.number,
+                format!("the build file has more than {} steps", limits.max_steps),
+            ));
         }
+        let base = parse_from_line(first)?;
+        let mut steps = vec![Step {
+            line: first.number,
+            kind: StepKind::From(base.clone()),
+        }];
+        let remaining = match &base {
+            BaseRef::Worker(WorkerBase::Ewe(_)) => parse_ewe_cloudflare_recipe(rest, limits)?,
+            BaseRef::Worker(WorkerBase::Wrangler(_)) => parse_wrangler_recipe(rest, limits)?,
+            BaseRef::Preset(_) => parse_program_recipe(rest, limits)?,
+            BaseRef::Alpine(_)
+            | BaseRef::Image(_)
+            | BaseRef::Docker(_)
+            | BaseRef::Oci(_)
+            | BaseRef::Tar(_) => parse_container_recipe(rest, limits)?,
+        };
+        steps.extend(remaining);
         Ok(Self { steps })
+    }
+
+    /// Returns the base image declared by the `FROM` instruction.
+    #[must_use]
+    pub fn base(&self) -> Option<&BaseRef> {
+        match self.steps.first().map(|step| &step.kind) {
+            Some(StepKind::From(base)) => Some(base),
+            _ => None,
+        }
+    }
+
+    /// Returns the Worker build tool when `FROM` selects a Worker base.
+    #[must_use]
+    pub fn worker_tool(&self) -> Option<&WorkerBase> {
+        match self.base() {
+            Some(BaseRef::Worker(tool)) => Some(tool),
+            _ => None,
+        }
+    }
+
+    /// Returns all `ADD` copy operations declared in the build file.
+    #[must_use]
+    pub fn copies(&self) -> Vec<(&str, &str, Option<u32>)> {
+        self.steps
+            .iter()
+            .filter_map(|step| match &step.kind {
+                StepKind::Add {
+                    source,
+                    destination,
+                    mode,
+                } => Some((source.as_str(), destination.as_str(), *mode)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Extracts the `ewe/Cloudflare` configuration when the recipe declares one.
+    #[must_use]
+    pub fn ewe_cloudflare_config(&self) -> Option<EweCloudflareConfig> {
+        if !matches!(self.worker_tool(), Some(WorkerBase::Ewe(_))) {
+            return None;
+        }
+        let mut inline = EweCloudflareInlineConfig::default();
+        let mut has_inline = false;
+        for step in &self.steps {
+            match &step.kind {
+                StepKind::Config(path) => {
+                    return Some(EweCloudflareConfig::ConfigFile(PathBuf::from(path)));
+                }
+                StepKind::CompatibilityDate(date) => {
+                    inline.compatibility_date = Some(date.clone());
+                    has_inline = true;
+                }
+                StepKind::Main(path) => {
+                    inline.main = Some(PathBuf::from(path));
+                    has_inline = true;
+                }
+                StepKind::BindDo(bind) => {
+                    inline.bindings.push(bind.clone());
+                    has_inline = true;
+                }
+                StepKind::Migrate(migration) => {
+                    inline.migrations.push(migration.clone());
+                    has_inline = true;
+                }
+                _ => {}
+            }
+        }
+        has_inline.then_some(EweCloudflareConfig::Inline(inline))
     }
 
     /// The canonical text of this build file.
@@ -272,6 +376,35 @@ fn print_step(step: &Step) -> String {
             format!("CMD {json}\n")
         }
         StepKind::Expose(port) => format!("EXPOSE {port}\n"),
+        StepKind::CompatibilityDate(date) => format!("COMPATIBILITY_DATE {date}\n"),
+        StepKind::Main(path) => format!("MAIN {}\n", quote_token(path)),
+        StepKind::BindDo(bind) => match &bind.script_name {
+            Some(script) => format!(
+                "BIND DO {} {} {}\n",
+                quote_token(&bind.name),
+                quote_token(&bind.class_name),
+                quote_token(script)
+            ),
+            None => format!(
+                "BIND DO {} {}\n",
+                quote_token(&bind.name),
+                quote_token(&bind.class_name)
+            ),
+        },
+        StepKind::Migrate(migration) => {
+            let kind = match migration.kind {
+                MigrationKind::Sqlite => "sqlite",
+                MigrationKind::Class => "class",
+            };
+            let classes = migration
+                .classes
+                .iter()
+                .map(|class_name| quote_token(class_name))
+                .collect::<Vec<_>>()
+                .join(" ");
+            format!("MIGRATE {} {kind} {classes}\n", quote_token(&migration.tag))
+        }
+        StepKind::Config(path) => format!("CONFIG {}\n", quote_token(path)),
     }
 }
 
@@ -403,101 +536,510 @@ fn split_heredoc(text: &str) -> (String, Option<String>) {
     (before, Some(word.to_string()))
 }
 
-/// Parses one logical line into a step.
-fn parse_line(line: &LogicalLine, worker_build: bool) -> SandboxResult<Step> {
-    let text = line.text.as_str();
-    let (word, rest) = split_word(text);
+/// Parses the first logical line as a `FROM` instruction.
+fn parse_from_line(line: &LogicalLine) -> SandboxResult<BaseRef> {
+    let (word, rest) = split_word(line.text.as_str());
     if word.is_empty() {
         return Err(invalid(line.number, "the line has no instruction"));
     }
-    let kind = parse_instruction(word, rest, line, worker_build)?;
-    Ok(Step {
-        line: line.number,
-        kind,
-    })
+    if !word.eq_ignore_ascii_case("FROM") {
+        return Err(invalid(line.number, "the first instruction must be FROM"));
+    }
+    let value = rest.trim();
+    if value.is_empty() {
+        return Err(invalid(line.number, "FROM needs a base"));
+    }
+    parse_base(value, line.number)
 }
 
-/// Parses one instruction word and its arguments.
-fn parse_instruction(
-    word: &str,
-    rest: &str,
-    line: &LogicalLine,
-    worker_build: bool,
-) -> SandboxResult<StepKind> {
-    let upper = word.to_ascii_uppercase();
-    match upper.as_str() {
-        "FROM" => {
-            let value = rest.trim();
-            if value.is_empty() {
-                return Err(invalid(line.number, "FROM needs a base"));
-            }
-            Ok(StepKind::From(parse_base(value, line.number)?))
+/// Checks the step count limit before adding another instruction.
+fn check_step_limit(parsed_count: usize, line: u32, limits: &BuildLimits) -> SandboxResult<()> {
+    if 1 + parsed_count >= limits.max_steps {
+        return Err(invalid(
+            line,
+            format!("the build file has more than {} steps", limits.max_steps),
+        ));
+    }
+    Ok(())
+}
+
+/// Tracks mutually exclusive mode while parsing an `ewe/Cloudflare` recipe.
+#[derive(Default)]
+enum EweCloudflareMode {
+    #[default]
+    Unset,
+    Config,
+    Inline {
+        seen_compatibility_date: bool,
+        seen_main: bool,
+    },
+}
+
+impl EweCloudflareMode {
+    fn parse_step(&mut self, line: &LogicalLine) -> SandboxResult<StepKind> {
+        let (word, rest) = split_word(line.text.as_str());
+        if word.is_empty() {
+            return Err(invalid(line.number, "the line has no instruction"));
         }
-        "KERNEL" => {
-            let value = rest.trim();
-            if value.is_empty() {
-                return Err(invalid(line.number, "KERNEL needs a name"));
+        let upper = word.to_ascii_uppercase();
+        match upper.as_str() {
+            "FROM" => Err(invalid(
+                line.number,
+                "the build file has more than one FROM",
+            )),
+            "EXPOSE" => Err(invalid(
+                line.number,
+                "a Worker receives requests on its declared route",
+            )),
+            "CONFIG" => self.parse_config_step(rest, line.number),
+            "COMPATIBILITY_DATE" => self.parse_compatibility_date_step(rest, line.number),
+            "MAIN" => self.parse_main_step(rest, line.number),
+            "BIND" => {
+                self.enter_inline("BIND", line.number)?;
+                parse_bind(rest, line.number)
             }
-            if value.split_whitespace().count() != 1 {
-                return Err(invalid(line.number, "KERNEL takes one name"));
+            "MIGRATE" => {
+                self.enter_inline("MIGRATE", line.number)?;
+                parse_migrate(rest, line.number)
             }
-            Ok(StepKind::Kernel(value.to_string()))
+            "ADD" => parse_add(rest, line.number, true),
+            "ENV" => parse_env(rest, line.number),
+            "RUN" => parse_run(rest, line, line.number),
+            other => Err(invalid(line.number, format!("unknown instruction {other}"))),
         }
-        "ENV" => parse_env(rest, line.number),
-        "WORKDIR" => {
-            let value = rest.trim();
-            if value.is_empty() {
-                return Err(invalid(line.number, "WORKDIR needs a path"));
+    }
+
+    fn enter_inline(&mut self, directive: &str, line: u32) -> SandboxResult<()> {
+        match self {
+            Self::Config => Err(invalid(
+                line,
+                format!("{directive} cannot be combined with CONFIG"),
+            )),
+            Self::Unset => {
+                *self = Self::Inline {
+                    seen_compatibility_date: false,
+                    seen_main: false,
+                };
+                Ok(())
             }
-            if !Path::new(value).is_absolute() {
-                return Err(invalid(line.number, "the WORKDIR path is not absolute"));
-            }
-            Ok(StepKind::Workdir(value.to_string()))
+            Self::Inline { .. } => Ok(()),
         }
-        "USER" => {
-            let value = rest.trim();
-            if value.is_empty() {
-                return Err(invalid(line.number, "USER needs a user"));
+    }
+
+    fn parse_config_step(&mut self, rest: &str, line: u32) -> SandboxResult<StepKind> {
+        match self {
+            Self::Config => Err(invalid(line, "the build file has more than one CONFIG")),
+            Self::Inline { .. } => Err(invalid(
+                line,
+                "CONFIG cannot be combined with inline Cloudflare directives",
+            )),
+            Self::Unset => {
+                *self = Self::Config;
+                parse_config(rest, line)
             }
-            if value.split_whitespace().count() != 1 {
-                return Err(invalid(line.number, "USER takes one user"));
-            }
-            Ok(StepKind::User(value.to_string()))
         }
-        "ADD" => parse_add(rest, line.number, worker_build),
-        "FETCH" => parse_fetch(rest, line.number),
-        "RUN" => parse_run(rest, line, line.number),
-        "EXPOSE" => {
-            if worker_build {
+    }
+
+    fn parse_compatibility_date_step(&mut self, rest: &str, line: u32) -> SandboxResult<StepKind> {
+        self.enter_inline("COMPATIBILITY_DATE", line)?;
+        if let Self::Inline {
+            seen_compatibility_date,
+            ..
+        } = self
+        {
+            if *seen_compatibility_date {
+                return Err(invalid(
+                    line,
+                    "the build file has more than one COMPATIBILITY_DATE",
+                ));
+            }
+            *seen_compatibility_date = true;
+        }
+        parse_compatibility_date(rest, line)
+    }
+
+    fn parse_main_step(&mut self, rest: &str, line: u32) -> SandboxResult<StepKind> {
+        self.enter_inline("MAIN", line)?;
+        if let Self::Inline { seen_main, .. } = self {
+            if *seen_main {
+                return Err(invalid(line, "the build file has more than one MAIN"));
+            }
+            *seen_main = true;
+        }
+        parse_main(rest, line)
+    }
+}
+
+/// Parses instructions for a `FROM ewe/Cloudflare:<version>` recipe.
+fn parse_ewe_cloudflare_recipe(
+    lines: &[LogicalLine],
+    limits: &BuildLimits,
+) -> SandboxResult<Vec<Step>> {
+    let mut mode = EweCloudflareMode::default();
+    let mut steps = Vec::with_capacity(lines.len());
+    for line in lines {
+        check_step_limit(steps.len(), line.number, limits)?;
+        let kind = mode.parse_step(line)?;
+        steps.push(Step {
+            line: line.number,
+            kind,
+        });
+    }
+    Ok(steps)
+}
+
+/// Parses instructions for a `FROM Cloudflare/wrangler:<version>` recipe.
+fn parse_wrangler_recipe(lines: &[LogicalLine], limits: &BuildLimits) -> SandboxResult<Vec<Step>> {
+    let mut steps = Vec::with_capacity(lines.len());
+    for line in lines {
+        check_step_limit(steps.len(), line.number, limits)?;
+        let (word, rest) = split_word(line.text.as_str());
+        if word.is_empty() {
+            return Err(invalid(line.number, "the line has no instruction"));
+        }
+        let upper = word.to_ascii_uppercase();
+        let kind = match upper.as_str() {
+            "FROM" => {
+                return Err(invalid(
+                    line.number,
+                    "the build file has more than one FROM",
+                ));
+            }
+            "EXPOSE" => {
                 return Err(invalid(
                     line.number,
                     "a Worker receives requests on its declared route",
                 ));
             }
-            let value = rest.trim();
-            let value = value.strip_suffix("/tcp").unwrap_or(value);
-            let port = value
-                .parse()
-                .map_err(|_| invalid(line.number, "EXPOSE needs one TCP port from 1 to 65535"))?;
-            Ok(StepKind::Expose(port))
-        }
-        "CMD" => {
-            let value = rest.trim();
-            if value.is_empty() {
-                return Err(invalid(line.number, "CMD needs a JSON array of strings"));
-            }
-            let argv: Vec<String> = serde_json::from_str(value)
-                .map_err(|_| invalid(line.number, "CMD needs a JSON array of strings"))?;
-            if argv.is_empty() {
+            "CONFIG" | "COMPATIBILITY_DATE" | "MAIN" | "BIND" | "MIGRATE" => {
                 return Err(invalid(
                     line.number,
-                    "CMD needs a JSON array with at least one element",
+                    format!("{upper} is only valid with FROM ewe/Cloudflare:<version>"),
                 ));
             }
-            Ok(StepKind::Cmd(argv))
-        }
-        other => Err(invalid(line.number, format!("unknown instruction {other}"))),
+            "ADD" => parse_add(rest, line.number, true)?,
+            "ENV" => parse_env(rest, line.number)?,
+            "RUN" => parse_run(rest, line, line.number)?,
+            other => {
+                return Err(invalid(line.number, format!("unknown instruction {other}")));
+            }
+        };
+        steps.push(Step {
+            line: line.number,
+            kind,
+        });
     }
+    Ok(steps)
+}
+
+/// Parses instructions for a container base (`alpine`, `image`, `docker`, `oci`, `tar`).
+fn parse_container_recipe(lines: &[LogicalLine], limits: &BuildLimits) -> SandboxResult<Vec<Step>> {
+    parse_image_or_program_recipe(lines, limits)
+}
+
+/// Parses instructions for a versioned program preset (`FROM ewe/<program>:<version>`).
+fn parse_program_recipe(lines: &[LogicalLine], limits: &BuildLimits) -> SandboxResult<Vec<Step>> {
+    parse_image_or_program_recipe(lines, limits)
+}
+
+/// Parses instructions shared by container and program recipes.
+fn parse_image_or_program_recipe(
+    lines: &[LogicalLine],
+    limits: &BuildLimits,
+) -> SandboxResult<Vec<Step>> {
+    let mut steps = Vec::with_capacity(lines.len());
+    let mut seen_cmd = false;
+    let mut seen_kernel = false;
+    for line in lines {
+        check_step_limit(steps.len(), line.number, limits)?;
+        let (word, rest) = split_word(line.text.as_str());
+        if word.is_empty() {
+            return Err(invalid(line.number, "the line has no instruction"));
+        }
+        let upper = word.to_ascii_uppercase();
+        let kind = match upper.as_str() {
+            "FROM" => {
+                return Err(invalid(
+                    line.number,
+                    "the build file has more than one FROM",
+                ));
+            }
+            "CONFIG" | "COMPATIBILITY_DATE" | "MAIN" | "BIND" | "MIGRATE" => {
+                return Err(invalid(
+                    line.number,
+                    format!("{upper} is only valid with FROM ewe/Cloudflare:<version>"),
+                ));
+            }
+            "KERNEL" => {
+                if seen_kernel {
+                    return Err(invalid(
+                        line.number,
+                        "the build file has more than one KERNEL",
+                    ));
+                }
+                seen_kernel = true;
+                parse_kernel(rest, line.number)?
+            }
+            "ENV" => parse_env(rest, line.number)?,
+            "WORKDIR" => parse_workdir(rest, line.number)?,
+            "USER" => parse_user(rest, line.number)?,
+            "ADD" => parse_add(rest, line.number, false)?,
+            "FETCH" => parse_fetch(rest, line.number)?,
+            "RUN" => parse_run(rest, line, line.number)?,
+            "EXPOSE" => parse_expose(rest, line.number)?,
+            "CMD" => {
+                if seen_cmd {
+                    return Err(invalid(line.number, "the build file has more than one CMD"));
+                }
+                seen_cmd = true;
+                parse_cmd(rest, line.number)?
+            }
+            other => {
+                return Err(invalid(line.number, format!("unknown instruction {other}")));
+            }
+        };
+        steps.push(Step {
+            line: line.number,
+            kind,
+        });
+    }
+    Ok(steps)
+}
+
+/// Parses a `KERNEL` instruction.
+fn parse_kernel(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let value = rest.trim();
+    if value.is_empty() {
+        return Err(invalid(line, "KERNEL needs a name"));
+    }
+    if value.split_whitespace().count() != 1 {
+        return Err(invalid(line, "KERNEL takes one name"));
+    }
+    Ok(StepKind::Kernel(value.to_string()))
+}
+
+/// Parses a `WORKDIR` instruction.
+fn parse_workdir(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let value = rest.trim();
+    if value.is_empty() {
+        return Err(invalid(line, "WORKDIR needs a path"));
+    }
+    if !Path::new(value).is_absolute() {
+        return Err(invalid(line, "the WORKDIR path is not absolute"));
+    }
+    Ok(StepKind::Workdir(value.to_string()))
+}
+
+/// Parses a `USER` instruction.
+fn parse_user(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let value = rest.trim();
+    if value.is_empty() {
+        return Err(invalid(line, "USER needs a user"));
+    }
+    if value.split_whitespace().count() != 1 {
+        return Err(invalid(line, "USER takes one user"));
+    }
+    Ok(StepKind::User(value.to_string()))
+}
+
+/// Parses an `EXPOSE` instruction.
+fn parse_expose(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let value = rest.trim();
+    let value = value.strip_suffix("/tcp").unwrap_or(value);
+    let port = value
+        .parse()
+        .map_err(|_| invalid(line, "EXPOSE needs one TCP port from 1 to 65535"))?;
+    Ok(StepKind::Expose(port))
+}
+
+/// Parses a `CMD` instruction.
+fn parse_cmd(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let value = rest.trim();
+    if value.is_empty() {
+        return Err(invalid(line, "CMD needs a JSON array of strings"));
+    }
+    let argv: Vec<String> = serde_json::from_str(value)
+        .map_err(|_| invalid(line, "CMD needs a JSON array of strings"))?;
+    if argv.is_empty() {
+        return Err(invalid(
+            line,
+            "CMD needs a JSON array with at least one element",
+        ));
+    }
+    Ok(StepKind::Cmd(argv))
+}
+
+/// Parses a `COMPATIBILITY_DATE <YYYY-MM-DD>` instruction.
+fn parse_compatibility_date(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let mut words = Words::new(rest);
+    let Some(date) = words.next() else {
+        return Err(invalid(line, "COMPATIBILITY_DATE needs a YYYY-MM-DD date"));
+    };
+    if words.next().is_some() {
+        return Err(invalid(
+            line,
+            "COMPATIBILITY_DATE takes one YYYY-MM-DD date",
+        ));
+    }
+    if !is_valid_iso_date(&date) {
+        return Err(invalid(
+            line,
+            "COMPATIBILITY_DATE must use YYYY-MM-DD format",
+        ));
+    }
+    Ok(StepKind::CompatibilityDate(date))
+}
+
+/// Checks that `value` matches `YYYY-MM-DD` with valid month and day ranges.
+fn is_valid_iso_date(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return false;
+    }
+    let year = &value[0..4];
+    let month = &value[5..7];
+    let day = &value[8..10];
+    if !year.bytes().all(|b| b.is_ascii_digit())
+        || !month.bytes().all(|b| b.is_ascii_digit())
+        || !day.bytes().all(|b| b.is_ascii_digit())
+    {
+        return false;
+    }
+    let Ok(month) = month.parse::<u8>() else {
+        return false;
+    };
+    let Ok(day) = day.parse::<u8>() else {
+        return false;
+    };
+    (1..=12).contains(&month) && (1..=31).contains(&day)
+}
+
+/// Parses a `MAIN <relative-path>` instruction.
+fn parse_main(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let mut words = Words::new(rest);
+    let Some(path) = words.next() else {
+        return Err(invalid(line, "MAIN needs a relative path"));
+    };
+    if words.next().is_some() {
+        return Err(invalid(line, "MAIN takes one relative path"));
+    }
+    if Path::new(&path).is_absolute() || !is_build_path(&path) {
+        return Err(invalid(
+            line,
+            "the MAIN path must stay relative to the build context",
+        ));
+    }
+    Ok(StepKind::Main(path))
+}
+
+/// Parses a `CONFIG <relative-path>` instruction.
+fn parse_config(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let mut words = Words::new(rest);
+    let Some(path) = words.next() else {
+        return Err(invalid(line, "CONFIG needs a relative path"));
+    };
+    if words.next().is_some() {
+        return Err(invalid(line, "CONFIG takes one relative path"));
+    }
+    if Path::new(&path).is_absolute() || !is_build_path(&path) {
+        return Err(invalid(
+            line,
+            "the CONFIG path must stay relative to the build context",
+        ));
+    }
+    Ok(StepKind::Config(path))
+}
+
+/// Parses a `BIND DO <binding_name> <class_name> [script_name]` instruction.
+fn parse_bind(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let mut words = Words::new(rest);
+    let Some(kind) = words.next() else {
+        return Err(invalid(
+            line,
+            "BIND needs DO <binding_name> <class_name> [script_name]",
+        ));
+    };
+    if !kind.eq_ignore_ascii_case("DO") {
+        return Err(invalid(
+            line,
+            "BIND only supports DO <binding_name> <class_name> [script_name]",
+        ));
+    }
+    let Some(name) = words.next() else {
+        return Err(invalid(
+            line,
+            "BIND DO needs <binding_name> <class_name> [script_name]",
+        ));
+    };
+    let Some(class_name) = words.next() else {
+        return Err(invalid(
+            line,
+            "BIND DO needs <binding_name> <class_name> [script_name]",
+        ));
+    };
+    let script_name = words.next();
+    if words.next().is_some() {
+        return Err(invalid(
+            line,
+            "BIND DO takes <binding_name> <class_name> [script_name]",
+        ));
+    }
+    if name.is_empty() || class_name.is_empty() {
+        return Err(invalid(
+            line,
+            "BIND DO requires non-empty binding and class names",
+        ));
+    }
+    if script_name.as_deref().is_some_and(str::is_empty) {
+        return Err(invalid(line, "the BIND DO script name is empty"));
+    }
+    Ok(StepKind::BindDo(DurableObjectBind {
+        name,
+        class_name,
+        script_name,
+    }))
+}
+
+/// Parses a `MIGRATE <tag> <sqlite|class> <class_name> [class_name ...]` instruction.
+fn parse_migrate(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let mut words = Words::new(rest);
+    let Some(tag) = words.next() else {
+        return Err(invalid(
+            line,
+            "MIGRATE needs <tag> <sqlite|class> <class_name> [class_name ...]",
+        ));
+    };
+    let Some(kind_word) = words.next() else {
+        return Err(invalid(
+            line,
+            "MIGRATE needs <tag> <sqlite|class> <class_name> [class_name ...]",
+        ));
+    };
+    let kind = match kind_word.to_ascii_lowercase().as_str() {
+        "sqlite" => MigrationKind::Sqlite,
+        "class" => MigrationKind::Class,
+        _ => {
+            return Err(invalid(line, "MIGRATE kind must be sqlite or class"));
+        }
+    };
+    let mut classes = Vec::new();
+    while let Some(class_name) = words.next() {
+        if class_name.is_empty() {
+            return Err(invalid(line, "the MIGRATE class name is empty"));
+        }
+        classes.push(class_name);
+    }
+    if tag.is_empty() || classes.is_empty() {
+        return Err(invalid(
+            line,
+            "MIGRATE needs a tag and at least one class name",
+        ));
+    }
+    Ok(StepKind::Migrate(DurableObjectMigrate {
+        tag,
+        kind,
+        classes,
+    }))
 }
 
 /// Parses a `FROM` base.
