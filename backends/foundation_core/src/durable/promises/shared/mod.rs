@@ -22,10 +22,13 @@ pub use store::{PromiseFuture, PromiseStore};
 pub use types::{
     decode_stored_document, validate_and_normalize_document, AuditEventPage, AuditEventQuery,
     AuditEventType, CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome,
-    CreatePromiseRequest, CreateTaskRequest, DocumentMetadata, LockTaskRequest, NormalizedDocument,
-    Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseHandle, PromiseId,
-    PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, DocumentMetadata, LockTaskRequest, MisfirePolicy, NormalizedDocument,
+    OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
+    PromiseDocument, PromiseHandle, PromiseId, PromisePayload, PromiseStatus, ReleaseLockRequest,
+    RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery,
+    SchedulePage, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task,
+    TaskId, TaskStatus, TickSchedulesReport, UpdateDocumentRequest,
 };
 pub use worker::{
     ActionRegistry, ChildExecutionBuilder, ChildHandle, ChildScheduleBuilder, ChildTaskBuilder,

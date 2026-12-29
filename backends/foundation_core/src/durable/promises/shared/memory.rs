@@ -5,10 +5,12 @@ use crate::durable::promises::shared::naming::{NameLimits, PromiseName};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     validate_and_normalize_document, AuditEventPage, AuditEventQuery, AuditEventType,
-    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromisePayload,
-    PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
+    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
+    PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
+    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -402,6 +404,7 @@ impl MemoryPromiseStore {
             requester_identity: spec.actor,
             settled_by: None,
             result: None,
+            start_at: None,
             deadline,
             status,
             task,
@@ -2013,5 +2016,52 @@ impl PromiseStore for MemoryPromiseStore {
             }
             Ok(best.map(|(_, _, promise)| promise.clone()))
         })
+    }
+
+    fn create_schedule(
+        &self,
+        _req: SignedRequest<CreateScheduleRequest>,
+    ) -> PromiseFuture<'_, CreateScheduleOutcome> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn get_schedule_by_id(&self, _id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn get_schedule_by_name<'a>(
+        &'a self,
+        _unique_name: &'a str,
+    ) -> PromiseFuture<'a, Option<Schedule>> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn pause_schedule(
+        &self,
+        _req: SignedRequest<PauseScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn resume_schedule(
+        &self,
+        _req: SignedRequest<ResumeScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn delete_schedule(
+        &self,
+        _req: SignedRequest<DeleteScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn list_schedules(&self, _query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
+        todo!("Story 8 Step 2")
     }
 }

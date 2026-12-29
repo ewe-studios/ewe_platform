@@ -344,6 +344,7 @@ impl<'a> PromiseClientDsl<'a> {
                 version: Some("1.0.0".to_owned()),
                 data: payload,
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(self.env.now_ms() + 60_000),
                 document: PromiseDocument::None,
             }))

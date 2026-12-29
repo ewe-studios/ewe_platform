@@ -10,11 +10,13 @@ use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     validate_and_normalize_document, AuditEventPage, AuditEventQuery, AuditEventType,
-    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    NameLimits, Promise, PromiseAuditEvent, PromiseConfig, PromiseFuture, PromiseId, PromiseName,
-    PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
-    UpdateDocumentRequest,
+    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest, NameLimits,
+    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseFuture, PromiseId,
+    PromiseName, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
+    RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery,
+    SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
+    TickSchedulesReport, UpdateDocumentRequest,
 };
 use foundation_vfs::EmptyFs;
 use serde_json::json;
@@ -792,6 +794,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             requester_identity: spec.actor,
             settled_by: None,
             result: None,
+            start_at: None,
             deadline,
             status,
             task,
@@ -2145,5 +2148,52 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
                 .map_err(map_storage_err)?;
             rows.first().map(decode_promise_row).transpose()
         })
+    }
+
+    fn create_schedule(
+        &self,
+        _req: SignedRequest<CreateScheduleRequest>,
+    ) -> PromiseFuture<'_, CreateScheduleOutcome> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn get_schedule_by_id(&self, _id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn get_schedule_by_name<'a>(
+        &'a self,
+        _unique_name: &'a str,
+    ) -> PromiseFuture<'a, Option<Schedule>> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn pause_schedule(
+        &self,
+        _req: SignedRequest<PauseScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn resume_schedule(
+        &self,
+        _req: SignedRequest<ResumeScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn delete_schedule(
+        &self,
+        _req: SignedRequest<DeleteScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn list_schedules(&self, _query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
+        todo!("Story 8 Step 2")
     }
 }

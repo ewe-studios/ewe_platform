@@ -379,6 +379,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             version: Some(DEFAULT_VERSION.to_owned()),
             data: PromisePayload::binary(b"payload"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline,
             document,
         }
@@ -399,6 +400,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             version: DEFAULT_VERSION.to_owned(),
             data: PromisePayload::binary(b"payload"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline,
             document,
         }
@@ -522,6 +524,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
                     version: Some(DEFAULT_VERSION.to_owned()),
                     data: PromisePayload::binary(b"child"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
                 },

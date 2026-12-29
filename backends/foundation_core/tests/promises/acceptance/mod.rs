@@ -10,4 +10,5 @@ pub mod client;
 pub mod documents;
 pub mod lifecycle;
 pub mod naming;
+pub mod schedules;
 pub mod worker;

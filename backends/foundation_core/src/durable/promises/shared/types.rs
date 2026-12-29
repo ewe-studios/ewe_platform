@@ -931,6 +931,10 @@ pub struct Promise {
     pub settled_by: Option<ActorPublicKey>,
     /// Nullable typed outcome payload for any terminal state.
     pub result: Option<PromisePayload>,
+    /// Optional scheduled start timestamp in UTC unix milliseconds.
+    ///
+    /// When `Some(ts)` with `ts > now`, a linked task cannot be claimed until `now >= ts`.
+    pub start_at: Option<u64>,
     /// Expiration timestamp in UTC unix milliseconds.
     pub deadline: u64,
     /// Current lifecycle status.
@@ -962,6 +966,8 @@ pub struct PromiseHandle {
     pub version: String,
     /// When `true`, this child never blocks its parent task.
     pub detached: bool,
+    /// Optional scheduled start timestamp in UTC unix milliseconds.
+    pub start_at: Option<u64>,
     /// Expiration timestamp in UTC unix milliseconds.
     pub deadline: u64,
     /// Current promise lifecycle status.
@@ -985,6 +991,7 @@ impl PromiseHandle {
             action_name: promise.action_name.clone(),
             version: promise.version.clone(),
             detached: promise.detached,
+            start_at: promise.start_at,
             deadline: promise.deadline,
             status: promise.status,
             task_id: promise.task.as_ref().map(|task| task.id),
@@ -1134,6 +1141,14 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `100`, matching standard REST pagination bounds.
     pub max_audit_page_size: usize,
+    /// Maximum number of missed slots fired per schedule in one `tick_schedules` call.
+    ///
+    /// Defaults to `10`, bounding catch-up bursts per tick.
+    pub max_schedule_catch_up_runs: u32,
+    /// Maximum number of schedules returned per `list_schedules` page.
+    ///
+    /// Defaults to `100`, matching standard REST pagination bounds.
+    pub max_schedule_page_size: usize,
 }
 
 impl Default for PromiseConfig {
@@ -1151,6 +1166,8 @@ impl Default for PromiseConfig {
             max_document_metadata_bytes: 16_384,
             audit_heartbeats: false,
             max_audit_page_size: 100,
+            max_schedule_catch_up_runs: 10,
+            max_schedule_page_size: 100,
         }
     }
 }
@@ -1237,6 +1254,20 @@ impl PromiseConfig {
     #[must_use]
     pub const fn with_max_audit_page_size(mut self, max_page_size: usize) -> Self {
         self.max_audit_page_size = max_page_size;
+        self
+    }
+
+    /// Sets the maximum number of missed runs fired per schedule in one `tick_schedules` call.
+    #[must_use]
+    pub const fn with_max_schedule_catch_up_runs(mut self, max_runs: u32) -> Self {
+        self.max_schedule_catch_up_runs = max_runs;
+        self
+    }
+
+    /// Sets the maximum number of schedules returned per `list_schedules` page.
+    #[must_use]
+    pub const fn with_max_schedule_page_size(mut self, max_page_size: usize) -> Self {
+        self.max_schedule_page_size = max_page_size;
         self
     }
 }
@@ -1474,6 +1505,8 @@ pub struct CreatePromiseRequest {
     pub data: PromisePayload,
     /// Structured opaque metadata.
     pub metadata: BTreeMap<String, String>,
+    /// Optional scheduled start instant in UTC unix milliseconds.
+    pub start_at: Option<u64>,
     /// Optional expiration instant in UTC unix milliseconds.
     pub deadline: Option<u64>,
     /// Initial document attached to the promise.
@@ -1501,6 +1534,8 @@ pub struct CreateTaskRequest {
     pub data: PromisePayload,
     /// Structured opaque metadata.
     pub metadata: BTreeMap<String, String>,
+    /// Optional scheduled start instant in UTC unix milliseconds.
+    pub start_at: Option<u64>,
     /// Optional expiration instant in UTC unix milliseconds.
     pub deadline: Option<u64>,
     /// Initial document attached to the promise.
@@ -1697,6 +1732,7 @@ impl CanonicalSigningPayload for CreatePromiseRequest {
         push_opt_str(&mut out, self.version.as_deref());
         push_payload(&mut out, &self.data);
         push_metadata(&mut out, &self.metadata);
+        push_opt_u64(&mut out, self.start_at);
         push_opt_u64(&mut out, self.deadline);
         push_promise_document(&mut out, &self.document);
         out
@@ -1716,6 +1752,7 @@ impl CanonicalSigningPayload for CreateTaskRequest {
         push_str(&mut out, &self.version);
         push_payload(&mut out, &self.data);
         push_metadata(&mut out, &self.metadata);
+        push_opt_u64(&mut out, self.start_at);
         push_opt_u64(&mut out, self.deadline);
         push_promise_document(&mut out, &self.document);
         out
@@ -1797,6 +1834,390 @@ impl CanonicalSigningPayload for CancelPromiseRequest {
         out.extend_from_slice(self.promise_id.as_uuid().as_uuid().as_bytes());
         push_opt_u64(&mut out, self.fence);
         push_opt_payload(&mut out, self.result.as_ref());
+        out
+    }
+}
+
+/// Deterministic version eight universally unique identifier (UUID) for a [`Schedule`].
+///
+/// Seeded from domain tag `"durable_schedule:v1"` and the normalized lowercase `unique_name`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct ScheduleId(UuidV8);
+
+impl ScheduleId {
+    /// Derives a deterministic schedule identifier from `unique_name` via BLAKE3.
+    #[must_use]
+    pub fn from_unique_name(unique_name: &str) -> Self {
+        let normalized = unique_name.to_ascii_lowercase();
+        let mut seed = Vec::with_capacity(32 + normalized.len());
+        push_str(&mut seed, "durable_schedule:v1");
+        push_str(&mut seed, &normalized);
+        Self(UuidV8::from_blake3_seed(&seed))
+    }
+
+    /// Wraps an existing version eight UUID.
+    #[must_use]
+    pub const fn from_uuid(uuid: UuidV8) -> Self {
+        Self(uuid)
+    }
+
+    /// Borrows the inner version eight UUID.
+    #[must_use]
+    pub const fn as_uuid(&self) -> &UuidV8 {
+        &self.0
+    }
+}
+
+impl fmt::Display for ScheduleId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+/// Lifecycle state of a recurring [`Schedule`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScheduleStatus {
+    /// Schedule is active and fires when `next_run_at <= now`.
+    Active,
+    /// Schedule is paused with `next_run_at == None`.
+    Paused,
+    /// Schedule is soft-deleted with `next_run_at == None`.
+    Deleted,
+}
+
+impl ScheduleStatus {
+    /// Returns the canonical lowercase snake-case string name for this status.
+    #[must_use]
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Paused => "paused",
+            Self::Deleted => "deleted",
+        }
+    }
+
+    /// Parses a canonical lowercase snake-case schedule status name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::Storage`] when `name` is not recognized.
+    pub fn from_str_name(name: &str) -> Result<Self, PromiseStoreError> {
+        match name {
+            "active" => Ok(Self::Active),
+            "paused" => Ok(Self::Paused),
+            "deleted" => Ok(Self::Deleted),
+            other => Err(PromiseStoreError::Storage(format!(
+                "unknown schedule status: {other}"
+            ))),
+        }
+    }
+}
+
+/// Policy controlling behavior when a schedule fires while its previous run is still `Pending`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OverlapPolicy {
+    /// Skip spawning a new task when `last_promise_id` is still `Pending`.
+    #[default]
+    Skip,
+    /// Spawn a new task concurrently even when `last_promise_id` is still `Pending`.
+    Allow,
+    /// Cancel the still-`Pending` previous promise before spawning the new task.
+    CancelPrevious,
+}
+
+impl OverlapPolicy {
+    /// Returns the canonical lowercase snake-case string name for this policy.
+    #[must_use]
+    pub const fn as_str(&self) -> &'static str {
+        match self {
+            Self::Skip => "skip",
+            Self::Allow => "allow",
+            Self::CancelPrevious => "cancel_previous",
+        }
+    }
+
+    /// Parses a canonical lowercase snake-case overlap policy name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::Storage`] when `name` is not recognized.
+    pub fn from_str_name(name: &str) -> Result<Self, PromiseStoreError> {
+        match name {
+            "skip" => Ok(Self::Skip),
+            "allow" => Ok(Self::Allow),
+            "cancel_previous" => Ok(Self::CancelPrevious),
+            other => Err(PromiseStoreError::Storage(format!(
+                "unknown overlap policy: {other}"
+            ))),
+        }
+    }
+
+    #[must_use]
+    const fn tag_byte(self) -> u8 {
+        match self {
+            Self::Skip => 0,
+            Self::Allow => 1,
+            Self::CancelPrevious => 2,
+        }
+    }
+}
+
+/// Policy controlling how missed fire slots execute when `tick_schedules` runs late.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MisfirePolicy {
+    /// Fire once for the latest missed slot, then advance `next_run_at` past `now`.
+    #[default]
+    FireOnce,
+    /// Skip all missed slots and advance `next_run_at` past `now`.
+    SkipMissed,
+    /// Fire up to `min(max_runs, config.max_schedule_catch_up_runs)` missed slots in order.
+    CatchUp {
+        /// Caller-requested upper bound on catch-up runs per tick.
+        max_runs: u32,
+    },
+}
+
+fn push_misfire_policy(out: &mut Vec<u8>, policy: MisfirePolicy) {
+    match policy {
+        MisfirePolicy::FireOnce => out.push(0),
+        MisfirePolicy::SkipMissed => out.push(1),
+        MisfirePolicy::CatchUp { max_runs } => {
+            out.push(2);
+            out.extend_from_slice(&max_runs.to_be_bytes());
+        }
+    }
+}
+
+/// Durable recurring cron schedule record.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Schedule {
+    /// Deterministic identifier seeded from lowercase `unique_name`.
+    pub id: ScheduleId,
+    /// Normalized lowercase schedule name.
+    pub unique_name: String,
+    /// Cron expression (5-field, 6-field, or macro).
+    pub cron: String,
+    /// Timezone string (`"UTC"`, `±HH:MM`, or IANA name).
+    pub timezone: String,
+    /// Action name for spawned tasks.
+    pub action_name: String,
+    /// Action version for spawned tasks.
+    pub version: String,
+    /// Typed input payload for spawned tasks.
+    pub data: PromisePayload,
+    /// Server-computed BLAKE3 digest of `data`.
+    pub data_hash: [u8; 32],
+    /// Structured opaque metadata copied onto spawned tasks.
+    pub metadata: BTreeMap<String, String>,
+    /// Execution deadline window in milliseconds from each `fire_ts`.
+    pub promise_timeout_ms: u64,
+    /// Overlap policy when `last_promise_id` is still `Pending`.
+    pub overlap_policy: OverlapPolicy,
+    /// Misfire policy when multiple slots pass before `tick_schedules`.
+    pub misfire_policy: MisfirePolicy,
+    /// Current lifecycle status.
+    pub status: ScheduleStatus,
+    /// Next scheduled fire timestamp in UTC unix milliseconds, or `None` when paused or deleted.
+    pub next_run_at: Option<u64>,
+    /// Most recent fired slot timestamp in UTC unix milliseconds, if any.
+    pub last_run_at: Option<u64>,
+    /// Most recent spawned promise identifier, if any.
+    pub last_promise_id: Option<PromiseId>,
+    /// Verified public key of the creator authorized to pause, resume, or delete this schedule.
+    pub requester_identity: ActorPublicKey,
+    /// Creation timestamp in UTC unix milliseconds.
+    pub created_at: u64,
+    /// Last modification timestamp in UTC unix milliseconds.
+    pub updated_at: u64,
+}
+
+/// Result of `create_schedule` distinguishing new creation from idempotent replay.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CreateScheduleOutcome {
+    /// Store persisted a new schedule record.
+    Created(Schedule),
+    /// Store returned an existing matching schedule record unchanged.
+    Existing(Schedule),
+}
+
+impl CreateScheduleOutcome {
+    /// Returns `true` when this outcome created a new record.
+    #[must_use]
+    pub const fn is_created(&self) -> bool {
+        matches!(self, Self::Created(_))
+    }
+
+    /// Returns `true` when this outcome matched an existing record.
+    #[must_use]
+    pub const fn is_existing(&self) -> bool {
+        matches!(self, Self::Existing(_))
+    }
+
+    /// Borrows the inner [`Schedule`].
+    #[must_use]
+    pub const fn schedule(&self) -> &Schedule {
+        match self {
+            Self::Created(schedule) | Self::Existing(schedule) => schedule,
+        }
+    }
+
+    /// Consumes this outcome and returns the inner [`Schedule`].
+    #[must_use]
+    pub fn into_schedule(self) -> Schedule {
+        match self {
+            Self::Created(schedule) | Self::Existing(schedule) => schedule,
+        }
+    }
+}
+
+/// Request payload for `create_schedule`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreateScheduleRequest {
+    /// Unique schedule name.
+    pub unique_name: String,
+    /// Cron expression (5-field, 6-field, or macro).
+    pub cron: String,
+    /// Timezone string (`"UTC"`, `±HH:MM`, or IANA name).
+    pub timezone: String,
+    /// Action name for spawned tasks.
+    pub action_name: String,
+    /// Action version for spawned tasks.
+    pub version: String,
+    /// Typed input payload for spawned tasks.
+    pub data: PromisePayload,
+    /// Structured opaque metadata copied onto spawned tasks.
+    pub metadata: BTreeMap<String, String>,
+    /// Execution deadline window in milliseconds from each `fire_ts`.
+    pub promise_timeout_ms: u64,
+    /// Overlap policy when `last_promise_id` is still `Pending`.
+    pub overlap_policy: OverlapPolicy,
+    /// Misfire policy when multiple slots pass before `tick_schedules`.
+    pub misfire_policy: MisfirePolicy,
+}
+
+/// Request payload for `pause_schedule`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PauseScheduleRequest {
+    /// Identifier of the schedule to pause.
+    pub schedule_id: ScheduleId,
+}
+
+/// Request payload for `resume_schedule`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResumeScheduleRequest {
+    /// Identifier of the schedule to resume.
+    pub schedule_id: ScheduleId,
+}
+
+/// Request payload for `delete_schedule`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeleteScheduleRequest {
+    /// Identifier of the schedule to soft-delete.
+    pub schedule_id: ScheduleId,
+}
+
+/// Filter and cursor pagination parameters for `list_schedules`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduleListQuery {
+    /// Optional status filter.
+    pub status: Option<ScheduleStatus>,
+    /// Exclusive lower-bound cursor on lowercase `unique_name`.
+    pub after_name: Option<String>,
+    /// Maximum number of schedules to return, clamped by `PromiseConfig::max_schedule_page_size`.
+    pub limit: Option<usize>,
+}
+
+impl ScheduleListQuery {
+    /// Filters schedules to one [`ScheduleStatus`].
+    #[must_use]
+    pub const fn with_status(mut self, status: ScheduleStatus) -> Self {
+        self.status = Some(status);
+        self
+    }
+
+    /// Sets the exclusive lower-bound `unique_name` cursor.
+    #[must_use]
+    pub fn after_name(mut self, name: impl Into<String>) -> Self {
+        self.after_name = Some(name.into());
+        self
+    }
+
+    /// Sets the requested maximum number of schedules in this page.
+    #[must_use]
+    pub const fn with_limit(mut self, limit: usize) -> Self {
+        self.limit = Some(limit);
+        self
+    }
+}
+
+/// Page of ordered [`Schedule`] records returned by `list_schedules`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SchedulePage {
+    /// Matching schedules ordered by `unique_name ASC`.
+    pub schedules: Vec<Schedule>,
+    /// Cursor for the next page, or `None` when no further matching schedules exist.
+    pub next_after_name: Option<String>,
+}
+
+/// Summary returned by `tick_schedules`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TickSchedulesReport {
+    /// Newly spawned promise identifiers created during this tick.
+    pub fired_promise_ids: Vec<PromiseId>,
+    /// Schedule identifiers skipped by `OverlapPolicy::Skip` during this tick.
+    pub skipped_schedule_ids: Vec<ScheduleId>,
+    /// Previous promise identifiers cancelled by `OverlapPolicy::CancelPrevious` during this tick.
+    pub cancelled_promise_ids: Vec<PromiseId>,
+    /// Pending delayed task promise identifiers whose `start_at <= now` during this tick.
+    pub ready_delayed_promises: Vec<PromiseId>,
+    /// Earliest upcoming active schedule `next_run_at` or pending future delayed task `start_at`.
+    pub next_wake_at: Option<u64>,
+}
+
+impl CanonicalSigningPayload for CreateScheduleRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "create_schedule:v1");
+        push_str(&mut out, &self.unique_name);
+        push_str(&mut out, &self.cron);
+        push_str(&mut out, &self.timezone);
+        push_str(&mut out, &self.action_name);
+        push_str(&mut out, &self.version);
+        push_payload(&mut out, &self.data);
+        push_metadata(&mut out, &self.metadata);
+        out.extend_from_slice(&self.promise_timeout_ms.to_be_bytes());
+        out.push(self.overlap_policy.tag_byte());
+        push_misfire_policy(&mut out, self.misfire_policy);
+        out
+    }
+}
+
+impl CanonicalSigningPayload for PauseScheduleRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "pause_schedule:v1");
+        out.extend_from_slice(self.schedule_id.as_uuid().as_uuid().as_bytes());
+        out
+    }
+}
+
+impl CanonicalSigningPayload for ResumeScheduleRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "resume_schedule:v1");
+        out.extend_from_slice(self.schedule_id.as_uuid().as_uuid().as_bytes());
+        out
+    }
+}
+
+impl CanonicalSigningPayload for DeleteScheduleRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "delete_schedule:v1");
+        out.extend_from_slice(self.schedule_id.as_uuid().as_uuid().as_bytes());
         out
     }
 }

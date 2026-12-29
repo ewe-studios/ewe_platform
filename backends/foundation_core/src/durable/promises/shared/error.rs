@@ -1,6 +1,6 @@
 //! Typed errors for durable promise and task store operations.
 
-use crate::durable::promises::shared::types::Promise;
+use crate::durable::promises::shared::types::{Promise, ScheduleId};
 use derive_more::{Debug, Display, Error};
 
 /// Errors returned by [`crate::durable::promises::shared::PromiseStore`] operations.
@@ -133,6 +133,28 @@ pub enum PromiseStoreError {
         /// Current version stored on the promise.
         actual: u64,
     },
+
+    /// Task cannot be locked before its scheduled `start_at` timestamp.
+    #[display("task is not ready until {start_at}")]
+    NotReadyYet {
+        /// Scheduled Coordinated Universal Time (UTC) unix millisecond timestamp when the task becomes claimable.
+        start_at: u64,
+    },
+
+    /// Schedule definition or lifecycle transition is invalid.
+    #[display("invalid schedule: {reason}")]
+    InvalidSchedule {
+        /// Explanation of the validation failure.
+        reason: String,
+    },
+
+    /// Requested schedule identifier does not exist.
+    #[display("schedule not found: {_0}")]
+    ScheduleNotFound(#[error(ignore)] ScheduleId),
+
+    /// Caller is not the schedule requester authorized to mutate this schedule.
+    #[display("caller is not authorized to modify schedule")]
+    UnauthorizedScheduleAction,
 
     /// Required context capability is missing.
     #[display("required context is missing")]

@@ -491,6 +491,7 @@ pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> 
         requester_identity: ActorPublicKey::new(wire.requester_identity),
         settled_by: wire.settled_by.map(ActorPublicKey::new),
         result: wire.result.into_option().map(decode_payload).transpose()?,
+        start_at: None,
         deadline: wire.deadline,
         status: decode_promise_status(wire.status)?,
         task: wire.task.into_option().map(decode_task).transpose()?,
@@ -782,6 +783,7 @@ pub fn decode_create_promise_req(
             version: wire.version,
             data,
             metadata: hash_to_btree(wire.metadata),
+            start_at: None,
             deadline: wire.deadline,
             document,
         },
@@ -847,6 +849,7 @@ pub fn decode_create_task_req(
             version: wire.version,
             data,
             metadata: hash_to_btree(wire.metadata),
+            start_at: None,
             deadline: wire.deadline,
             document,
         },
@@ -1305,6 +1308,25 @@ fn encode_error_parts(err: &PromiseServerError) -> (Code, v1::PromiseErrorDetail
                 (
                     Code::FailedPrecondition,
                     v1::PromiseErrorKind::DocumentVersionConflict,
+                )
+            }
+            PromiseStoreError::NotReadyYet { start_at } => {
+                detail.message = format!("task is not ready until {start_at}");
+                (Code::FailedPrecondition, v1::PromiseErrorKind::Storage)
+            }
+            PromiseStoreError::InvalidSchedule { reason } => {
+                detail.message.clone_from(reason);
+                (Code::InvalidArgument, v1::PromiseErrorKind::Storage)
+            }
+            PromiseStoreError::ScheduleNotFound(id) => {
+                detail.message = format!("schedule not found: {id}");
+                (Code::NotFound, v1::PromiseErrorKind::NotFound)
+            }
+            PromiseStoreError::UnauthorizedScheduleAction => {
+                detail.message = String::from("caller is not authorized to modify schedule");
+                (
+                    Code::PermissionDenied,
+                    v1::PromiseErrorKind::UnauthorizedCancel,
                 )
             }
             PromiseStoreError::MissingContext => {

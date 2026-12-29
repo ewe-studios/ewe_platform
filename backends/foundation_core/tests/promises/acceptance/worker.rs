@@ -625,6 +625,7 @@ impl<'a> PromiseWorkerDsl<'a> {
                 version: Some("1.0.0".to_owned()),
                 data: PromisePayload::text("data"),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(self.env.fixture.now_ms() + 60_000),
                 document: PromiseDocument::None,
             }))

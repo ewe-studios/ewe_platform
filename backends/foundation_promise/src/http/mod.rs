@@ -101,6 +101,17 @@ impl HttpJsonResponse {
                     "document_version_conflict",
                     json!({ "expected": expected, "actual": actual }),
                 ),
+                PromiseStoreError::NotReadyYet { start_at } => {
+                    (412, "not_ready_yet", json!({ "start_at": start_at }))
+                }
+                PromiseStoreError::ScheduleNotFound(id) => (
+                    404,
+                    "schedule_not_found",
+                    json!({ "schedule_id": id.to_string() }),
+                ),
+                PromiseStoreError::UnauthorizedScheduleAction => {
+                    (403, "unauthorized_schedule_action", serde_json::Value::Null)
+                }
                 PromiseStoreError::NotLocked
                 | PromiseStoreError::FenceMismatch
                 | PromiseStoreError::LeaseExpired
@@ -130,7 +141,8 @@ impl HttpJsonResponse {
                 | PromiseStoreError::InvalidCompactIdLength
                 | PromiseStoreError::InvalidSettlementStatus
                 | PromiseStoreError::InvalidPayload(_)
-                | PromiseStoreError::InvalidDocument { .. } => {
+                | PromiseStoreError::InvalidDocument { .. }
+                | PromiseStoreError::InvalidSchedule { .. } => {
                     (400, "invalid_argument", serde_json::Value::Null)
                 }
             },

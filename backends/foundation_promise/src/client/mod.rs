@@ -24,9 +24,12 @@ use foundation_connectrpc::{ClientOptions, Request, RpcCtx, Transport};
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, NameLimits, Promise, PromiseFuture, PromiseId,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
+    LockTaskRequest, NameLimits, PauseScheduleRequest, Promise, PromiseFuture, PromiseId,
     PromiseStoreError, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
+    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
+    UpdateDocumentRequest,
 };
 #[cfg(not(target_family = "wasm"))]
 use foundation_core::durable::promises::shared::{ClientConfig, DurableTaskClient};
@@ -565,5 +568,52 @@ impl PromiseTransport for RemotePromiseTransport {
                 .transpose()
                 .map_err(server_error_to_store)
         }))
+    }
+
+    fn create_schedule(
+        &self,
+        _req: SignedRequest<CreateScheduleRequest>,
+    ) -> PromiseFuture<'_, CreateScheduleOutcome> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn get_schedule_by_id(&self, _id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn get_schedule_by_name<'a>(
+        &'a self,
+        _unique_name: &'a str,
+    ) -> PromiseFuture<'a, Option<Schedule>> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn pause_schedule(
+        &self,
+        _req: SignedRequest<PauseScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn resume_schedule(
+        &self,
+        _req: SignedRequest<ResumeScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn delete_schedule(
+        &self,
+        _req: SignedRequest<DeleteScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn list_schedules(&self, _query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
+        todo!("Story 8 Step 2")
+    }
+
+    fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
+        todo!("Story 8 Step 2")
     }
 }

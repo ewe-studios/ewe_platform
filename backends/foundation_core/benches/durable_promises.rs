@@ -187,6 +187,7 @@ fn bench_memory_store_task_cycle(c: &mut Criterion) {
             version: "1.0.0".to_owned(),
             data: PromisePayload::text(unique_name),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
         },

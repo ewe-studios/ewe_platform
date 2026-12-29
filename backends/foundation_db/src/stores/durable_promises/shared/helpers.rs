@@ -703,6 +703,7 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         requester_identity,
         settled_by,
         result,
+        start_at: None,
         deadline,
         status,
         task,

@@ -344,6 +344,13 @@ enum ChildNameSpec {
 }
 
 #[derive(Clone, Copy)]
+enum ChildStartAtSpec {
+    Immediate,
+    AbsoluteMs(u64),
+    DelayMs(u64),
+}
+
+#[derive(Clone, Copy)]
 enum ChildDeadlineSpec {
     InheritParent,
     RelativeMs(u64),
@@ -353,6 +360,7 @@ enum ChildDeadlineSpec {
 struct ChildBuilderOptions {
     payload: PromisePayload,
     child_name: ChildNameSpec,
+    start_at: ChildStartAtSpec,
     deadline: ChildDeadlineSpec,
     metadata: BTreeMap<String, String>,
     document: PromiseDocument,
@@ -364,6 +372,7 @@ impl ChildBuilderOptions {
         Self {
             payload,
             child_name: ChildNameSpec::Auto,
+            start_at: ChildStartAtSpec::Immediate,
             deadline: ChildDeadlineSpec::InheritParent,
             metadata: BTreeMap::new(),
             document: PromiseDocument::None,
@@ -397,9 +406,31 @@ fn resolve_child_name(
     parent_name.child(segment, limits).map_err(map_store_err)
 }
 
+/// Resolves an optional delayed start timestamp for a child promise in UTC unix milliseconds.
+fn resolve_child_start_at(
+    spec: ChildStartAtSpec,
+    ctx: &Ctx,
+) -> Result<Option<u64>, ErrorTrace<WorkerError>> {
+    match spec {
+        ChildStartAtSpec::Immediate => Ok(None),
+        ChildStartAtSpec::AbsoluteMs(epoch_ms) => Ok(Some(epoch_ms)),
+        ChildStartAtSpec::DelayMs(delay_ms) => {
+            let wall_now = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
+            wall_now.checked_add(delay_ms).map(Some).ok_or_else(|| {
+                ErrorTrace::new(WorkerError::InvalidConfig(String::from(
+                    "start_at timestamp overflow",
+                )))
+            })
+        }
+    }
+}
+
 /// Resolves a child deadline into UTC unix milliseconds.
+///
+/// Relative deadlines measure from `effective_start = start_at.unwrap_or(wall_now)`.
 fn resolve_child_deadline(
     spec: ChildDeadlineSpec,
+    start_at: Option<u64>,
     parent_deadline: u64,
     ctx: &Ctx,
 ) -> Result<u64, ErrorTrace<WorkerError>> {
@@ -412,8 +443,9 @@ fn resolve_child_deadline(
                     "relative deadline duration must be greater than zero",
                 ))));
             }
-            let wall_now = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
-            wall_now.checked_add(duration_ms).ok_or_else(|| {
+            let effective_start = start_at
+                .unwrap_or_else(|| u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0));
+            effective_start.checked_add(duration_ms).ok_or_else(|| {
                 ErrorTrace::new(WorkerError::InvalidConfig(String::from(
                     "deadline timestamp overflow",
                 )))
@@ -448,6 +480,22 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
             label: label.into(),
             compact_id: key.compact_id(self.action.version()),
         };
+        self
+    }
+
+    /// Sets an absolute scheduled start timestamp in UTC unix milliseconds
+    /// (last call wins with [`Self::with_delay_ms`]).
+    #[must_use]
+    pub const fn with_start_at(mut self, start_at_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::AbsoluteMs(start_at_ms);
+        self
+    }
+
+    /// Sets a relative start delay in milliseconds from the injected clock
+    /// (last call wins with [`Self::with_start_at`]).
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::DelayMs(delay_ms);
         self
     }
 
@@ -495,6 +543,7 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 ChildBuilderOptions {
                     payload,
                     child_name,
+                    start_at,
                     deadline,
                     metadata,
                     document,
@@ -513,7 +562,9 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 &payload,
                 limits,
             )?;
-            let resolved_deadline = resolve_child_deadline(deadline, parent.deadline, &parent.ctx)?;
+            let resolved_start_at = resolve_child_start_at(start_at, &parent.ctx)?;
+            let resolved_deadline =
+                resolve_child_deadline(deadline, resolved_start_at, parent.deadline, &parent.ctx)?;
 
             let req = CreatePromiseRequest {
                 unique_name: promise_name.as_str().to_owned(),
@@ -525,6 +576,7 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 version: Some(version.clone()),
                 data: payload.clone(),
                 metadata,
+                start_at: resolved_start_at,
                 deadline: Some(resolved_deadline),
                 document,
             };
@@ -623,6 +675,22 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
         self
     }
 
+    /// Sets an absolute scheduled start timestamp in UTC unix milliseconds
+    /// (last call wins with [`Self::with_delay_ms`]).
+    #[must_use]
+    pub const fn with_start_at(mut self, start_at_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::AbsoluteMs(start_at_ms);
+        self
+    }
+
+    /// Sets a relative start delay in milliseconds from the injected clock
+    /// (last call wins with [`Self::with_start_at`]).
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::DelayMs(delay_ms);
+        self
+    }
+
     /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
     #[must_use]
     pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
@@ -667,6 +735,7 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 ChildBuilderOptions {
                     payload,
                     child_name,
+                    start_at,
                     deadline,
                     metadata,
                     document,
@@ -685,7 +754,9 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 &payload,
                 limits,
             )?;
-            let resolved_deadline = resolve_child_deadline(deadline, parent.deadline, &parent.ctx)?;
+            let resolved_start_at = resolve_child_start_at(start_at, &parent.ctx)?;
+            let resolved_deadline =
+                resolve_child_deadline(deadline, resolved_start_at, parent.deadline, &parent.ctx)?;
 
             let req = CreatePromiseRequest {
                 unique_name: promise_name.as_str().to_owned(),
@@ -697,6 +768,7 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 version: Some(version.clone()),
                 data: payload.clone(),
                 metadata,
+                start_at: resolved_start_at,
                 deadline: Some(resolved_deadline),
                 document,
             };
@@ -818,6 +890,22 @@ impl<'a> ChildScheduleBuilder<'a> {
         self
     }
 
+    /// Sets an absolute scheduled start timestamp in UTC unix milliseconds
+    /// (last call wins with [`Self::with_delay_ms`]).
+    #[must_use]
+    pub const fn with_start_at(mut self, start_at_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::AbsoluteMs(start_at_ms);
+        self
+    }
+
+    /// Sets a relative start delay in milliseconds from the injected clock
+    /// (last call wins with [`Self::with_start_at`]).
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::DelayMs(delay_ms);
+        self
+    }
+
     /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
     #[must_use]
     pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
@@ -863,6 +951,7 @@ impl<'a> ChildScheduleBuilder<'a> {
                 ChildBuilderOptions {
                     payload,
                     child_name,
+                    start_at,
                     deadline,
                     metadata,
                     document,
@@ -879,7 +968,9 @@ impl<'a> ChildScheduleBuilder<'a> {
                 &payload,
                 limits,
             )?;
-            let resolved_deadline = resolve_child_deadline(deadline, parent.deadline, &parent.ctx)?;
+            let resolved_start_at = resolve_child_start_at(start_at, &parent.ctx)?;
+            let resolved_deadline =
+                resolve_child_deadline(deadline, resolved_start_at, parent.deadline, &parent.ctx)?;
 
             let req = CreateTaskRequest {
                 unique_name: promise_name.as_str().to_owned(),
@@ -891,6 +982,7 @@ impl<'a> ChildScheduleBuilder<'a> {
                 version,
                 data: payload,
                 metadata,
+                start_at: resolved_start_at,
                 deadline: Some(resolved_deadline),
                 document,
             };
