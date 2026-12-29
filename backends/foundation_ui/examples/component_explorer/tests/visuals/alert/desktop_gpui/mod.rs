@@ -14,7 +14,10 @@ const ALERT_SECTIONS: [(&str, VisualCrop); 7] = [
     ("variants-light", VisualCrop::new(280, 500, 960, 540)),
     ("banner-light", VisualCrop::new(280, 220, 960, 480)),
     ("custom-icon-light", VisualCrop::new(280, 720, 960, 260)),
-    ("banner-dismissed-light", VisualCrop::new(280, 220, 960, 400)),
+    (
+        "banner-dismissed-light",
+        VisualCrop::new(280, 220, 960, 400),
+    ),
     ("size-menu-light", VisualCrop::new(1040, 180, 200, 220)),
     ("density-large-light", VisualCrop::new(280, 220, 960, 320)),
 ];
@@ -24,11 +27,10 @@ fn build_desktop_gpui_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
     let mut specs = Vec::new();
     for mode in VisualRenderMode::ALL {
         for (section, crop) in ALERT_SECTIONS {
-            let spec =
-                StillVisualSpec::new(&root, "alert", section, VisualPlatform::DesktopGpui)
-                    .with_theme_variant(VisualThemeVariant::GpuiKit)
-                    .with_render_mode(mode)
-                    .with_actual_crop(crop);
+            let spec = StillVisualSpec::new(&root, "alert", section, VisualPlatform::DesktopGpui)
+                .with_theme_variant(VisualThemeVariant::GpuiKit)
+                .with_render_mode(mode)
+                .with_actual_crop(crop);
             specs.push((spec, crop));
         }
     }

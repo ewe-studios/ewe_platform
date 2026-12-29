@@ -329,6 +329,9 @@ class EweThemeTest {
               "kit-menu-checkable": {
                 "menu-checked-symbol": ["✓", "✓"]
               },
+              "select-option": {
+                "radio-checked-symbol": ["✓", "✓"]
+              },
               "kit-form-prefix-trigger": {
                 "padding-horizontal": ["0", "0"]
               },
@@ -349,6 +352,11 @@ class EweThemeTest {
             props[PropId.UTILITY_CLASSES] = Property.Text("kit-menu-checkable")
         }
         assertEquals("✓", NodeAppearance(menuItem, style(theme), dark = false).menuCheckedSymbol)
+
+        val selectOption = NodeRecord(33u, NodeKind.BUTTON).apply {
+            props[PropId.UTILITY_CLASSES] = Property.Text("select-option")
+        }
+        assertEquals("✓", NodeAppearance(selectOption, style(theme), dark = false).menuCheckedSymbol)
 
         val prefixTrigger = NodeRecord(32u, NodeKind.BUTTON).apply {
             props[PropId.UTILITY_CLASSES] = Property.Text("kit-form-prefix-trigger select-size-md")

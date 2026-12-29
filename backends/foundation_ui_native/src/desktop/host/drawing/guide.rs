@@ -470,13 +470,7 @@ pub(super) fn bar_tooltip_row(
 }
 
 /// Format a bar series tooltip with an 8-pixel rounded-square swatch and right-aligned value.
-fn bar_series_panel(
-    panel: Div,
-    datum: &Datum,
-    dark: bool,
-    surface: &Surface,
-    plot: &str,
-) -> Div {
+fn bar_series_panel(panel: Div, datum: &Datum, dark: bool, surface: &Surface, plot: &str) -> Div {
     #[cfg(not(feature = "desktop-headless-tests"))]
     let _ = (surface, plot);
     let mut lines = datum.label.lines();

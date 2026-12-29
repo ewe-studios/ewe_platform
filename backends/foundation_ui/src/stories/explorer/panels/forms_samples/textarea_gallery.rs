@@ -2,7 +2,9 @@
 
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
-    action::{ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
     view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
@@ -277,29 +279,32 @@ impl Gallery {
             action,
         )
         .render(true);
-        let menu = self.size_open.then(|| {
-            let items = SizeChoice::ALL
-                .into_iter()
-                .map(|choice| {
-                    make_button::<SERVER>(
-                        &format!("textarea-size-{}", choice.key()),
-                        choice.label(),
-                        &format!("size:{}", choice.key()),
-                        "picker-option menu-item",
-                        action,
-                    )
-                    .with_selected(choice == self.size)
-                    .render(true)
+        let menu = self
+            .size_open
+            .then(|| {
+                let items = SizeChoice::ALL
+                    .into_iter()
+                    .map(|choice| {
+                        make_button::<SERVER>(
+                            &format!("textarea-size-{}", choice.key()),
+                            choice.label(),
+                            &format!("size:{}", choice.key()),
+                            "picker-option menu-item",
+                            action,
+                        )
+                        .with_selected(choice == self.size)
+                        .render(true)
+                    })
+                    .collect::<Vec<_>>();
+                let mut popup = Popover::new("textarea-size-menu", "Select size")
+                    .with_anchor("textarea-size")
+                    .with_utility_classes("kit-textarea-size-menu");
+                popup.open();
+                popup.render(foundation_ui_runtime::html! {
+                    <Stack width="126" spacing="2">{items}</Stack>
                 })
-                .collect::<Vec<_>>();
-            let mut popup = Popover::new("textarea-size-menu", "Select size")
-                .with_anchor("textarea-size")
-                .with_utility_classes("kit-textarea-size-menu");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="126" spacing="2">{items}</Stack>
             })
-        }).flatten();
+            .flatten();
         foundation_ui_runtime::html! {
             <Stack class="kit-textarea-toolbar" align="end">
                 <Stack>{trigger}{menu}</Stack>
@@ -412,22 +417,24 @@ impl Gallery {
             action,
         )
         .render(true);
-        let menu = (self.spell_menu_open && self.spell_check.starts_with("Teh")).then(|| {
-            let suggestion = make_button::<SERVER>(
-                "textarea-spell-suggestion-0",
-                "the",
-                "spell:fix:the",
-                "menu-item",
-                action,
-            )
-            .render(true);
-            let mut popup = Popover::new("textarea-spell-menu", "Spelling suggestions")
-                .with_anchor("textarea-spell-check");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="120" spacing="2">{suggestion}</Stack>
+        let menu = (self.spell_menu_open && self.spell_check.starts_with("Teh"))
+            .then(|| {
+                let suggestion = make_button::<SERVER>(
+                    "textarea-spell-suggestion-0",
+                    "the",
+                    "spell:fix:the",
+                    "menu-item",
+                    action,
+                )
+                .render(true);
+                let mut popup = Popover::new("textarea-spell-menu", "Spelling suggestions")
+                    .with_anchor("textarea-spell-check");
+                popup.open();
+                popup.render(foundation_ui_runtime::html! {
+                    <Stack width="120" spacing="2">{suggestion}</Stack>
+                })
             })
-        }).flatten();
+            .flatten();
         section(
             "textarea-spell-check",
             "Spell Check",
@@ -625,7 +632,11 @@ impl Gallery {
             ("cmd", InlineTokenKind::Command, "textarea-tokens-cmd"),
             ("img", InlineTokenKind::Image, "textarea-tokens-img"),
             ("skill", InlineTokenKind::Skill, "textarea-tokens-skill"),
-            ("mention", InlineTokenKind::Mention, "textarea-tokens-mention"),
+            (
+                "mention",
+                InlineTokenKind::Mention,
+                "textarea-tokens-mention",
+            ),
         ];
         let token_buttons = toolbar_specs
             .into_iter()
@@ -644,7 +655,10 @@ impl Gallery {
                     "kit-textarea-token-icon-btn",
                     action,
                 )
-                .render_with_content(icon, !self.tokens.is_disabled() && !self.tokens.is_readonly());
+                .render_with_content(
+                    icon,
+                    !self.tokens.is_disabled() && !self.tokens.is_readonly(),
+                );
                 Tooltip::new(format!("{id}-tip"), kind.action_label())
                     .with_placement(TooltipPlacement::TopCenter)
                     .with_desktop_trigger()
@@ -694,14 +708,11 @@ impl Gallery {
         )
         .render(self.tokens.can_restore());
 
-        let mut readonly_box = Checkbox::new(
-            "textarea-tokens-readonly",
-            "Readonly",
-            action.to_owned(),
-        )
-        .with_size(CheckboxSize::Small)
-        .with_visible_label()
-        .with_utility_classes("kit-textarea-checkbox");
+        let mut readonly_box =
+            Checkbox::new("textarea-tokens-readonly", "Readonly", action.to_owned())
+                .with_size(CheckboxSize::Small)
+                .with_visible_label()
+                .with_utility_classes("kit-textarea-checkbox");
         if SERVER {
             readonly_box = readonly_box.with_action_state();
         }
@@ -714,14 +725,11 @@ impl Gallery {
             !self.tokens.is_disabled(),
         );
 
-        let mut disabled_box = Checkbox::new(
-            "textarea-tokens-disabled",
-            "Disabled",
-            action.to_owned(),
-        )
-        .with_size(CheckboxSize::Small)
-        .with_visible_label()
-        .with_utility_classes("kit-textarea-checkbox");
+        let mut disabled_box =
+            Checkbox::new("textarea-tokens-disabled", "Disabled", action.to_owned())
+                .with_size(CheckboxSize::Small)
+                .with_visible_label()
+                .with_utility_classes("kit-textarea-checkbox");
         if SERVER {
             disabled_box = disabled_box.with_action_state();
         }
@@ -756,7 +764,14 @@ impl Gallery {
         let raw_text = self.tokens.text().to_owned();
         let refs_text = refs
             .iter()
-            .map(|item| format!("{} {}..{}", item.kind.id(), item.range.start, item.range.end))
+            .map(|item| {
+                format!(
+                    "{} {}..{}",
+                    item.kind.id(),
+                    item.range.start,
+                    item.range.end
+                )
+            })
             .collect::<Vec<_>>()
             .join(", ");
 
@@ -950,7 +965,7 @@ fn handle<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Textarea")?;
-        if event.event_name == "tap" {
+        if matches!(event.event_name.as_str(), "tap" | "click") {
             let update = document
                 .panel_state
                 .forms_samples

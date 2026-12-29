@@ -1,4 +1,4 @@
-//! Verify Calendar behavior across both simulated delivery modes.
+//! Verify Calendar behavior on the simulated desktop host.
 
 mod desktop;
 mod driver;

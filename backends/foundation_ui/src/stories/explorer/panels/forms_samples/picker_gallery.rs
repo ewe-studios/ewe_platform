@@ -1,9 +1,9 @@
 //! Render the Picker showcase with native operating system dialogs, panels, dropdown, and notifications.
 
-use super::{ActionResult, Document, Html, Site, action};
+use super::{action, ActionResult, Document, Html, Site};
 use crate::components::{
-    Button, NativePicker, NativePickerKind, PickerPresentation, Picture,
     pickers::{Select, SelectActions, SelectOption, SelectState},
+    Button, NativePicker, NativePickerKind, PickerPresentation, Picture,
 };
 use foundation_ui_runtime::action::{Context, Interaction};
 

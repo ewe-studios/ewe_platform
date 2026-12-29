@@ -246,6 +246,7 @@ pub static WEB_EVENTS: &[(EventId, &str)] = &[
 pub const CORE_CSS: &str = "\
 [primal-id][hidden]{display:none!important}
 .ewe-stack{display:flex;flex-direction:column}
+.ewe-stack.carousel-vertical{padding-block:64px}
 .ewe-list{display:flex;flex-direction:column}
 .ewe-scroll{overflow:auto}
 .ewe-scroll[data-ewe-viewport]{display:flex;flex-direction:column;gap:0;max-height:var(--ewe-viewport-height);overflow-anchor:none}

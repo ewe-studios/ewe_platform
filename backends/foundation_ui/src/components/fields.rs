@@ -16,13 +16,13 @@ pub use month::{
     CalendarMonth, CalendarMonthSection, CalendarMonthStyle, CalendarNavigation, CalendarView,
 };
 pub use questionnaire::{
-    ChoiceOutcome, ConfirmOutcome, QUESTIONNAIRE_CAN_CONFIRM_CLASS, QUESTIONNAIRE_CHECK_ICON,
-    QUESTIONNAIRE_CHOICE_CLASS, QUESTIONNAIRE_CONFIRM_BTN_CLASS, QUESTIONNAIRE_FOCUS_CLASS,
-    QUESTIONNAIRE_FREEFORM_CLASS, QUESTIONNAIRE_GROUP_CLASS, QUESTIONNAIRE_HAS_ANSWER_CLASS,
-    QUESTIONNAIRE_PREV_BTN_CLASS, QUESTIONNAIRE_RADIO_CHOICE_CLASS, QUESTIONNAIRE_SHORTCUT_PREFIX,
-    Question, QuestionChoice, QuestionKind, QuestionRule, QuestionStatus, Questionnaire,
-    QuestionnaireActionLabels, QuestionnaireAnswer, QuestionnaireNavigationState,
-    QuestionnaireRenderOptions, QuestionnaireSize,
+    ChoiceOutcome, ConfirmOutcome, Question, QuestionChoice, QuestionKind, QuestionRule,
+    QuestionStatus, Questionnaire, QuestionnaireActionLabels, QuestionnaireAnswer,
+    QuestionnaireNavigationState, QuestionnaireRenderOptions, QuestionnaireSize,
+    QUESTIONNAIRE_CAN_CONFIRM_CLASS, QUESTIONNAIRE_CHECK_ICON, QUESTIONNAIRE_CHOICE_CLASS,
+    QUESTIONNAIRE_CONFIRM_BTN_CLASS, QUESTIONNAIRE_FOCUS_CLASS, QUESTIONNAIRE_FREEFORM_CLASS,
+    QUESTIONNAIRE_GROUP_CLASS, QUESTIONNAIRE_HAS_ANSWER_CLASS, QUESTIONNAIRE_PREV_BTN_CLASS,
+    QUESTIONNAIRE_RADIO_CHOICE_CLASS, QUESTIONNAIRE_SHORTCUT_PREFIX,
 };
 
 use alloc::{
@@ -40,10 +40,10 @@ use foundation_ui_traits::{Html, HtmlText};
 use crate::shared::slider::SliderRange;
 
 use super::{
-    Button, Slider, TextInput,
     collections::{named, text},
     pickers::{DropdownMode, PickerPresentation},
     visuals::Icon,
+    Button, Slider, TextInput,
 };
 
 /// A validated date in the Gregorian calendar.
@@ -257,6 +257,13 @@ impl Calendar {
         self
     }
 
+    /// Attach the signed view state token to each rendered day button.
+    #[must_use]
+    pub const fn with_action_state(mut self) -> Self {
+        self.attach_state = true;
+        self
+    }
+
     /// Select an enabled date and advance an active range selection.
     pub fn select(&mut self, date: CalendarDate) -> bool {
         if !self.allowed.accepts(date) {
@@ -323,11 +330,15 @@ impl Calendar {
         calendar
             .children
             .extend(days.into_iter().map(|(date, label)| {
-                Button::new(format!("{}-{date}", self.name), label, self.action.clone())
-                    .with_value(date.to_string())
-                    .with_utility_classes(CALENDAR_DAY_CLASS)
-                    .with_selected(self.is_selected(date))
-                    .render(self.allowed.accepts(date))
+                let mut button =
+                    Button::new(format!("{}-{date}", self.name), label, self.action.clone())
+                        .with_value(date.to_string())
+                        .with_utility_classes(CALENDAR_DAY_CLASS)
+                        .with_selected(self.is_selected(date));
+                if self.attach_state {
+                    button = button.with_action_state();
+                }
+                button.render(self.allowed.accepts(date))
             }));
         calendar
     }

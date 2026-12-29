@@ -18,7 +18,10 @@ const ALERT_SECTIONS: [(&str, VisualCrop); 7] = [
     ("variants-light", VisualCrop::new(32, 620, 1016, 980)),
     ("banner-light", VisualCrop::new(32, 240, 1016, 860)),
     ("custom-icon-light", VisualCrop::new(32, 1120, 1016, 420)),
-    ("banner-dismissed-light", VisualCrop::new(32, 240, 1016, 720)),
+    (
+        "banner-dismissed-light",
+        VisualCrop::new(32, 240, 1016, 720),
+    ),
     ("size-menu-light", VisualCrop::new(620, 180, 420, 360)),
     ("density-large-light", VisualCrop::new(32, 240, 1016, 440)),
 ];
@@ -64,7 +67,6 @@ fn alert_android_visual_specs_cover_themes_modes_and_sections() {
 }
 
 #[test]
-#[ignore = "requires booted Android emulator"]
 fn alert_android_capture_sections() {
     let driver = AndroidVisualDriver::default();
     assert!(
@@ -76,14 +78,10 @@ fn alert_android_capture_sections() {
         let cropped_png = driver
             .capture_cropped_png(crop)
             .unwrap_or_else(|error| panic!("Capture Android {}: {error}", spec.artifact_name()));
-        let spec_without_double_crop = StillVisualSpec::new(
-            visuals_root(),
-            "alert",
-            spec.name,
-            VisualPlatform::Android,
-        )
-        .with_theme_variant(spec.theme_variant.expect("Android theme variant"))
-        .with_render_mode(spec.render_mode.expect("Android render mode"));
+        let spec_without_double_crop =
+            StillVisualSpec::new(visuals_root(), "alert", spec.name, VisualPlatform::Android)
+                .with_theme_variant(spec.theme_variant.expect("Android theme variant"))
+                .with_render_mode(spec.render_mode.expect("Android render mode"));
         assert_still_matches(&spec_without_double_crop, &cropped_png);
     }
 }

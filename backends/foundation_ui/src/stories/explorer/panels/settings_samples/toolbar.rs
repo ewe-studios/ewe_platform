@@ -182,7 +182,11 @@ impl Gallery {
             .with_popup_classes("button-demo-menu toolbar-menu")
             .with_popup_spacing("0")
             .render(self.size_menu_open);
-        rename_id(&mut rendered, "toolbar-size-divider-0", "toolbar-size-divider");
+        rename_id(
+            &mut rendered,
+            "toolbar-size-divider-0",
+            "toolbar-size-divider",
+        );
         rendered
     }
 
@@ -209,11 +213,23 @@ impl Gallery {
         };
 
         let document = ToolbarGroup::new("toolbar-group-document", "Document")
-            .with_toolbar_button(cmd("toolbar-new", "New", "/explorer-media/plus.svg", "New"), enabled)
-            .with_toolbar_button(cmd("toolbar-save", "Save", "/explorer-media/save.svg", "Save"), enabled);
+            .with_toolbar_button(
+                cmd("toolbar-new", "New", "/explorer-media/plus.svg", "New"),
+                enabled,
+            )
+            .with_toolbar_button(
+                cmd("toolbar-save", "Save", "/explorer-media/save.svg", "Save"),
+                enabled,
+            );
         let history = ToolbarGroup::new("toolbar-group-history", "History")
-            .with_toolbar_button(icon_cmd("toolbar-undo", "Undo", "/explorer-media/undo-2.svg"), enabled)
-            .with_toolbar_button(icon_cmd("toolbar-redo", "Redo", "/explorer-media/redo-2.svg"), enabled);
+            .with_toolbar_button(
+                icon_cmd("toolbar-undo", "Undo", "/explorer-media/undo-2.svg"),
+                enabled,
+            )
+            .with_toolbar_button(
+                icon_cmd("toolbar-redo", "Redo", "/explorer-media/redo-2.svg"),
+                enabled,
+            );
         let formatting = ToolbarGroup::new("toolbar-group-formatting", "Formatting")
             .with_toolbar_toggle(
                 toggle("toolbar-bold", "Bold", "B"),
@@ -230,11 +246,17 @@ impl Gallery {
                 self.formatting.is_pressed("toolbar-underline"),
                 enabled,
             );
-        let font = ToolbarSelect::new("toolbar-font", "Font", "Font", action, sample_options(&FONTS))
-            .with_width_class("toolbar-w-40")
-            .with_size(self.size)
-            .with_action_state(SERVER)
-            .render(self.font.selected(), self.font.is_open(), enabled);
+        let font = ToolbarSelect::new(
+            "toolbar-font",
+            "Font",
+            "Font",
+            action,
+            sample_options(&FONTS),
+        )
+        .with_width_class("toolbar-w-40")
+        .with_size(self.size)
+        .with_action_state(SERVER)
+        .render(self.font.selected(), self.font.is_open(), enabled);
 
         Toolbar::new("toolbar-default", "Default toolbar")
             .with_size(self.size)
@@ -353,7 +375,7 @@ fn change_pickers<const SERVER: bool, T>(
     let name = event.event_name.as_str();
     let input = event.input_value.as_str();
 
-    if name == "tap" && site.owns(document, "toolbar-font-trigger", event) {
+    if matches!(name, "tap" | "click") && site.owns(document, "toolbar-font-trigger", event) {
         let open = match input {
             "open" => true,
             "close" => false,
@@ -365,7 +387,7 @@ fn change_pickers<const SERVER: bool, T>(
         return Some(site.replace::<SERVER>(ctx, document, "Toolbar"));
     }
     for &(key, _) in &FONTS {
-        if matches!(name, "tap" | "change")
+        if matches!(name, "tap" | "click" | "change")
             && site.owns(document, &format!("toolbar-font-{key}"), event)
         {
             let state = &mut document.panel_state.settings_samples.toolbar;
@@ -377,7 +399,7 @@ fn change_pickers<const SERVER: bool, T>(
         }
     }
 
-    if name == "tap" && site.owns(document, "toolbar-market-trigger", event) {
+    if matches!(name, "tap" | "click") && site.owns(document, "toolbar-market-trigger", event) {
         let open = match input {
             "open" => true,
             "close" => false,
@@ -389,7 +411,7 @@ fn change_pickers<const SERVER: bool, T>(
         return Some(site.replace::<SERVER>(ctx, document, "Toolbar"));
     }
     for &(key, _) in &MARKETS {
-        if matches!(name, "tap" | "change")
+        if matches!(name, "tap" | "click" | "change")
             && site.owns(document, &format!("toolbar-market-{key}"), event)
         {
             let state = &mut document.panel_state.settings_samples.toolbar;
@@ -413,7 +435,8 @@ fn change_order_status<const SERVER: bool, T>(
     let name = event.event_name.as_str();
     let input = event.input_value.as_str();
 
-    if name == "tap" && site.owns(document, "toolbar-order-status-trigger", event) {
+    if matches!(name, "tap" | "click") && site.owns(document, "toolbar-order-status-trigger", event)
+    {
         let open = match input {
             "open" => true,
             "close" => false,
@@ -449,7 +472,7 @@ fn change_order_status<const SERVER: bool, T>(
         return Some(site.replace::<SERVER>(ctx, document, "Toolbar"));
     }
     for &(key, _) in &ORDER_STATUSES {
-        if matches!(name, "tap" | "change")
+        if matches!(name, "tap" | "click" | "change")
             && site.owns(document, &format!("toolbar-order-status-{key}"), event)
         {
             let state = &mut document.panel_state.settings_samples.toolbar;
@@ -497,7 +520,7 @@ pub(super) fn change<const SERVER: bool, T>(
     let name = event.event_name.as_str();
     let input = event.input_value.as_str();
 
-    if name == "tap"
+    if matches!(name, "tap" | "click")
         && NOOP_COMMANDS
             .iter()
             .any(|&id| site.owns(document, id, event))

@@ -15,8 +15,13 @@ desktop = ["dep:foundation_core", "dep:foundation_netio", "dep:foundation_resour
 tasks = ["dep:foundation_core", "dep:foundation_tasks", "dep:foundation_ui_project", "foundation_ui_native/tasks"]
 
 android-acceptance = ["server", "tasks"]
+ios-acceptance = ["server", "tasks", "foundation_ui_native/test-infrastructure"]
 desktop-acceptance = ["desktop", "server", "foundation_ui_native/desktop-test-control", "foundation_ui_native/test-infrastructure"]
 desktop-headless-acceptance = ["desktop", "server", "foundation_ui_native/desktop-headless-tests"]
+
+android-visuals = ["server"]
+ios-visuals = ["server", "ios-acceptance"]
+desktop-visuals = ["desktop", "server"]
 
 overlap-acceptance = ["server", "foundation_ui_native/test-infrastructure"]
 
@@ -51,6 +56,7 @@ foundation_core.workspace = true
 foundation_netio.workspace = true
 foundation_ui_native = { workspace = true, features = ["visual-inspect"] }
 foundation_ui_wire = { workspace = true, features = ["reference"] }
+image = { workspace = true, features = ["png"] }
 num-traits = "0.2.19"
 
 [[bin]]

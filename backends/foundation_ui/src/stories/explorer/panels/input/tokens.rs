@@ -102,12 +102,12 @@ pub(super) fn apply<const SERVER: bool, T>(
             state.draft.text.clone_from(&event.input_value);
             return Some(site.refresh::<SERVER>(ctx, doc, "Input", &[EDITOR, REFS]));
         }
-        (SAVE, "tap") if !state.disabled => state.saved = Some(state.draft.clone()),
-        (RESTORE, "tap") if !state.locked && !state.disabled => {
+        (SAVE, "tap" | "click") if !state.disabled => state.saved = Some(state.draft.clone()),
+        (RESTORE, "tap" | "click") if !state.locked && !state.disabled => {
             state.draft = state.saved.clone()?;
         }
-        (LOCK, "tap") if !state.disabled => state.locked = !state.locked,
-        (DISABLE, "tap") => state.disabled = !state.disabled,
+        (LOCK, "tap" | "click") if !state.disabled => state.locked = !state.locked,
+        (DISABLE, "tap" | "click") => state.disabled = !state.disabled,
         _ => return Some(Err(input_error("Use an available reference action"))),
     }
     Some(replace_sample_target::<SERVER>(

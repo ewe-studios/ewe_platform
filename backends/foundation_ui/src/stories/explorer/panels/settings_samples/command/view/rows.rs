@@ -4,7 +4,10 @@ use crate::components::pickers::{CommandGroup, CommandItem, CommandQuote};
 
 pub(super) fn groups(key: &str) -> Vec<CommandGroup> {
     match key {
-        "inline" | "dialog" => vec![CommandGroup::new("Suggestions"), CommandGroup::new("Settings")],
+        "inline" | "dialog" => vec![
+            CommandGroup::new("Suggestions"),
+            CommandGroup::new("Settings"),
+        ],
         "scrollable" => vec![
             CommandGroup::new("Navigation"),
             CommandGroup::new("Actions"),

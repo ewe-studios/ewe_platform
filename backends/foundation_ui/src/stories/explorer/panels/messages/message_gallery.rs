@@ -1,7 +1,9 @@
-//! Render the nine Kit Message sections using `foundation_ui::components::messages`.
+//! Render the Kit Message sections using `foundation_ui::components::messages`.
 
 use crate::components::{
-    messages::{Bubble, BubbleAlignment, BubbleReactionEdge, Message},
+    messages::{
+        Bubble, BubbleAlignment, BubbleGroupPosition, BubbleReactionEdge, Message, MessageStyle,
+    },
     overlays::Tooltip,
     visuals::{Avatar, AvatarSize, Icon},
     Button, Picture,
@@ -72,6 +74,20 @@ pub(super) fn render() -> Html {
             "Typed ghost bubbles automatically remove metadata insets.",
             "0",
             ghost_surface(),
+        ),
+        section(
+            10,
+            "iMessage",
+            "Cross-platform iMessage bubbles with grouped tail corners and delivery footers.",
+            "12",
+            imessage(),
+        ),
+        section(
+            11,
+            "Android Messages",
+            "Cross-platform Material 3 bubbles with grouped inner corners and tonal surfaces.",
+            "12",
+            android_messages(),
         ),
     ];
     foundation_ui_runtime::html! {
@@ -536,4 +552,185 @@ fn ghost_surface() -> Vec<Html> {
         ))
         .render();
     vec![ghost]
+}
+
+fn imessage() -> Vec<Html> {
+    let incoming_first = Message::new("msg-imsg-in-1", "Alice")
+        .with_alignment(BubbleAlignment::Incoming)
+        .with_style(MessageStyle::IMessage)
+        .with_empty_avatar("msg-imsg-in-1-spacer", "msg-avatar-spacer")
+        .with_header(header_pair(
+            "msg-imsg-in-1-header",
+            "msg-imsg-in-1-sender",
+            "Alice",
+            "msg-imsg-in-1-time",
+            "10:30 AM",
+            "msg-meta-inset msg-meta-offset-start",
+            None,
+        ))
+        .with_bubble(
+            Bubble::new("msg-imsg-in-1-bubble", "Are we still on for the design review?")
+                .with_alignment(BubbleAlignment::Incoming)
+                .with_style(MessageStyle::IMessage)
+                .with_group_position(BubbleGroupPosition::First)
+                .render(),
+        )
+        .render();
+
+    let incoming_middle = Message::new("msg-imsg-in-2", "")
+        .with_alignment(BubbleAlignment::Incoming)
+        .with_style(MessageStyle::IMessage)
+        .with_empty_avatar("msg-imsg-in-2-spacer", "msg-avatar-spacer")
+        .without_header()
+        .with_bubble(
+            Bubble::new("msg-imsg-in-2-bubble", "I updated the light and dark tokens.")
+                .with_alignment(BubbleAlignment::Incoming)
+                .with_style(MessageStyle::IMessage)
+                .with_group_position(BubbleGroupPosition::Middle)
+                .render(),
+        )
+        .render();
+
+    let incoming_last = Message::new("msg-imsg-in-3", "")
+        .with_alignment(BubbleAlignment::Incoming)
+        .with_style(MessageStyle::IMessage)
+        .with_avatar(avatar_initials(
+            "msg-imsg-in-3-avatar",
+            "Alice",
+            "AL",
+            "msg-avatar-al",
+        ))
+        .without_header()
+        .with_bubble(
+            Bubble::new("msg-imsg-in-3-bubble", "Let me know once you see the build.")
+                .with_alignment(BubbleAlignment::Incoming)
+                .with_style(MessageStyle::IMessage)
+                .with_group_position(BubbleGroupPosition::Last)
+                .render(),
+        )
+        .render();
+
+    let incoming_group = Message::group(
+        "msg-imsg-in-group",
+        "4",
+        [incoming_first, incoming_middle, incoming_last],
+    );
+
+    let outgoing_first = Message::new("msg-imsg-out-1", "You")
+        .with_alignment(BubbleAlignment::Outgoing)
+        .with_style(MessageStyle::IMessage)
+        .without_header()
+        .with_bubble(
+            Bubble::new("msg-imsg-out-1-bubble", "Yes, joining in two minutes.")
+                .with_alignment(BubbleAlignment::Outgoing)
+                .with_style(MessageStyle::IMessage)
+                .with_group_position(BubbleGroupPosition::First)
+                .render(),
+        )
+        .render();
+
+    let outgoing_last = Message::new("msg-imsg-out-2", "")
+        .with_alignment(BubbleAlignment::Outgoing)
+        .with_style(MessageStyle::IMessage)
+        .without_header()
+        .with_bubble(
+            Bubble::new("msg-imsg-out-2-bubble", "The new color sheet looks great.")
+                .with_alignment(BubbleAlignment::Outgoing)
+                .with_style(MessageStyle::IMessage)
+                .with_group_position(BubbleGroupPosition::Last)
+                .render(),
+        )
+        .with_footer(footer_text(
+            "msg-imsg-out-footer",
+            "Read 10:32 AM",
+            "msg-meta-muted msg-meta-inset",
+        ))
+        .render();
+
+    let outgoing_group = Message::group("msg-imsg-out-group", "4", [outgoing_first, outgoing_last]);
+
+    vec![incoming_group, outgoing_group]
+}
+
+fn android_messages() -> Vec<Html> {
+    let incoming_first = Message::new("msg-m3-in-1", "Jordan")
+        .with_alignment(BubbleAlignment::Incoming)
+        .with_style(MessageStyle::AndroidMessages)
+        .with_empty_avatar("msg-m3-in-1-spacer", "msg-avatar-spacer")
+        .with_header(header_pair(
+            "msg-m3-in-1-header",
+            "msg-m3-in-1-sender",
+            "Jordan",
+            "msg-m3-in-1-time",
+            "11:04 AM",
+            "msg-meta-inset msg-meta-offset-start",
+            Some("·"),
+        ))
+        .with_bubble(
+            Bubble::new("msg-m3-in-1-bubble", "Android build passed all parity checks.")
+                .with_alignment(BubbleAlignment::Incoming)
+                .with_style(MessageStyle::AndroidMessages)
+                .with_group_position(BubbleGroupPosition::First)
+                .render(),
+        )
+        .render();
+
+    let incoming_middle = Message::new("msg-m3-in-2", "")
+        .with_alignment(BubbleAlignment::Incoming)
+        .with_style(MessageStyle::AndroidMessages)
+        .with_empty_avatar("msg-m3-in-2-spacer", "msg-avatar-spacer")
+        .without_header()
+        .with_bubble(
+            Bubble::new("msg-m3-in-2-bubble", "Grouped bubbles keep 4px inner corners.")
+                .with_alignment(BubbleAlignment::Incoming)
+                .with_style(MessageStyle::AndroidMessages)
+                .with_group_position(BubbleGroupPosition::Middle)
+                .render(),
+        )
+        .render();
+
+    let incoming_last = Message::new("msg-m3-in-3", "")
+        .with_alignment(BubbleAlignment::Incoming)
+        .with_style(MessageStyle::AndroidMessages)
+        .with_avatar(avatar_initials(
+            "msg-m3-in-3-avatar",
+            "Jordan",
+            "JP",
+            "msg-avatar-jp",
+        ))
+        .without_header()
+        .with_bubble(
+            Bubble::new("msg-m3-in-3-bubble", "Ready for final sign-off.")
+                .with_alignment(BubbleAlignment::Incoming)
+                .with_style(MessageStyle::AndroidMessages)
+                .with_group_position(BubbleGroupPosition::Last)
+                .render(),
+        )
+        .render();
+
+    let incoming_group = Message::group(
+        "msg-m3-in-group",
+        "4",
+        [incoming_first, incoming_middle, incoming_last],
+    );
+
+    let outgoing_single = Message::new("msg-m3-out-1", "You")
+        .with_alignment(BubbleAlignment::Outgoing)
+        .with_style(MessageStyle::AndroidMessages)
+        .without_header()
+        .with_bubble(
+            Bubble::new("msg-m3-out-1-bubble", "Confirmed on desktop, web, iOS, and Android.")
+                .with_alignment(BubbleAlignment::Outgoing)
+                .with_style(MessageStyle::AndroidMessages)
+                .with_group_position(BubbleGroupPosition::Single)
+                .render(),
+        )
+        .with_footer(footer_text(
+            "msg-m3-out-footer",
+            "RCS · Delivered",
+            "msg-meta-muted msg-meta-inset",
+        ))
+        .render();
+
+    vec![incoming_group, outgoing_single]
 }

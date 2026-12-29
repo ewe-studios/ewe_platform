@@ -1,7 +1,7 @@
 //! Keep the menu, current choice and reports in one gallery state.
 use super::{
-    ActionResult, Context, Document, Html, Interaction, Site, change_action, countries::COUNTRIES,
-    input_error, replace_sample_target,
+    change_action, countries::COUNTRIES, input_error, replace_sample_target, ActionResult, Context,
+    Document, Html, Interaction, Site,
 };
 
 fn select_section(prefix: &str, title: &str, description: &str, body: Html) -> Html {
@@ -619,7 +619,8 @@ pub(super) fn change<const SERVER: bool, T>(
             continue;
         }
         let open = current.states[index].is_open();
-        if event.event_name == "tap" && owns(&format!("{name}-trigger")) {
+        if matches!(event.event_name.as_str(), "tap" | "click") && owns(&format!("{name}-trigger"))
+        {
             let state = &mut document.panel_state.settings_samples.select;
             state.close_all();
             if !open {
@@ -640,7 +641,8 @@ pub(super) fn change<const SERVER: bool, T>(
                 &format!("{name}-results"),
             );
         }
-        if matches!(event.event_name.as_str(), "tap" | "change") && owns(&format!("{name}-{input}"))
+        if matches!(event.event_name.as_str(), "tap" | "click" | "change")
+            && owns(&format!("{name}-{input}"))
         {
             let query = current.states[index].query();
             let select = build_select::<SERVER>(index, current.size, current.native_mode);
@@ -662,7 +664,8 @@ pub(super) fn change<const SERVER: bool, T>(
             continue;
         }
         let open = current.variable_states[index].is_open();
-        if event.event_name == "tap" && owns(&format!("{name}-trigger")) {
+        if matches!(event.event_name.as_str(), "tap" | "click") && owns(&format!("{name}-trigger"))
+        {
             let state = &mut document.panel_state.settings_samples.select;
             state.close_all();
             if !open {
@@ -673,7 +676,8 @@ pub(super) fn change<const SERVER: bool, T>(
         if !open {
             continue;
         }
-        if matches!(event.event_name.as_str(), "tap" | "change") && owns(&format!("{name}-{input}"))
+        if matches!(event.event_name.as_str(), "tap" | "click" | "change")
+            && owns(&format!("{name}-{input}"))
         {
             let &(key, _, _) = rows
                 .iter()
@@ -684,7 +688,7 @@ pub(super) fn change<const SERVER: bool, T>(
             return site.replace::<SERVER>(ctx, document, "Select");
         }
     }
-    if event.event_name == "tap"
+    if matches!(event.event_name.as_str(), "tap" | "click")
         && owns(input)
         && document.panel_state.settings_samples.select.activate(input)
     {

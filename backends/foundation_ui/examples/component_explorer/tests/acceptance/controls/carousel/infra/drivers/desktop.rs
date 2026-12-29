@@ -512,8 +512,8 @@ impl Desktop {
                 self.0.advance_animation(Duration::from_millis(1));
                 self.0.redraw();
                 let tip = self.area(ProjectTip);
-                let above_and_centered = tip.bottom() <= trigger.y
-                    && (tip.center_x() - trigger.center_x()).abs() <= 1.;
+                let above_and_centered =
+                    tip.bottom() <= trigger.y && (tip.center_x() - trigger.center_x()).abs() <= 1.;
                 return Effect::Hint {
                     tip: self.text(ProjectTip),
                     label: self.text(item),

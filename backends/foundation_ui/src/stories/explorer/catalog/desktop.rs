@@ -416,9 +416,12 @@ impl<const SERVER: bool> RenderPlatform for ToggleTheme<SERVER> {
                 <Stack id="component-catalog" class={class}/>
             };
             let render = super::render_context(ctx, state);
-            state
-                .mounted_view()?
-                .refresh(&render, ctx.receiver(), &view, &["component-catalog"])?;
+            state.mounted_view()?.refresh(
+                &render,
+                ctx.receiver(),
+                &view,
+                &["component-catalog"],
+            )?;
             super::app_menu_bar::refresh::<SERVER>(ctx, state)
         })?
     }

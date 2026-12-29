@@ -658,6 +658,7 @@ fn apply_prop<E: Styled>(
         KnownProp::PaddingNarrow | KnownProp::FontSizeNarrow if viewport.width >= MEDIUM_WIDTH => {
             element
         }
+        KnownProp::BorderRadius => apply_border_radius(element, value, eval_ctx),
         _ => match value_to_points(value, eval_ctx) {
             Some(size) => apply_points(element, node, theme, viewport, property, size),
             None => element,
@@ -721,6 +722,46 @@ fn length(value: &LengthT) -> Length {
         LengthUnit::Point => px(value.value).into(),
         LengthUnit::Percent => relative(value.value / 100.0).into(),
         _ => Length::Auto,
+    }
+}
+
+/// Apply one, two, or four corner radii from a compiled `border-radius` value.
+fn apply_border_radius<E: Styled>(
+    element: E,
+    value: &StyleValue,
+    eval_ctx: &ThemeEvalContext,
+) -> E {
+    if let Some(size) = value_to_points(value, eval_ctx) {
+        return element.rounded(size);
+    }
+    let Some(raw) = value.as_text() else {
+        return element;
+    };
+    let mut radii = [px(0.0); 4];
+    let mut count = 0usize;
+    for token in raw.split_whitespace() {
+        let Some(size) = parse_points(token) else {
+            return element;
+        };
+        if count == 4 {
+            return element;
+        }
+        radii[count] = size;
+        count += 1;
+    }
+    match count {
+        1 => element.rounded(radii[0]),
+        2 => element
+            .rounded_tl(radii[0])
+            .rounded_tr(radii[1])
+            .rounded_br(radii[0])
+            .rounded_bl(radii[1]),
+        4 => element
+            .rounded_tl(radii[0])
+            .rounded_tr(radii[1])
+            .rounded_br(radii[2])
+            .rounded_bl(radii[3]),
+        _ => element,
     }
 }
 

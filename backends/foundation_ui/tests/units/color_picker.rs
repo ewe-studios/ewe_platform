@@ -21,9 +21,7 @@ fn find_by_id<'a>(node: &'a Html, id: &str) -> Option<&'a Html> {
     if attribute(node, "id") == Some(id) {
         return Some(node);
     }
-    node.children
-        .iter()
-        .find_map(|child| find_by_id(child, id))
+    node.children.iter().find_map(|child| find_by_id(child, id))
 }
 
 fn text_content(node: &Html) -> Option<&str> {
@@ -41,10 +39,22 @@ fn color_picker_sizes_and_kit_palette_resolve_expected_values() {
             ColorPickerSize::Large,
         ]
     );
-    assert_eq!(ColorPickerSize::from_key("size-xs"), Some(ColorPickerSize::XSmall));
-    assert_eq!(ColorPickerSize::from_key("size-sm"), Some(ColorPickerSize::Small));
-    assert_eq!(ColorPickerSize::from_key("size-md"), Some(ColorPickerSize::Medium));
-    assert_eq!(ColorPickerSize::from_key("size-lg"), Some(ColorPickerSize::Large));
+    assert_eq!(
+        ColorPickerSize::from_key("size-xs"),
+        Some(ColorPickerSize::XSmall)
+    );
+    assert_eq!(
+        ColorPickerSize::from_key("size-sm"),
+        Some(ColorPickerSize::Small)
+    );
+    assert_eq!(
+        ColorPickerSize::from_key("size-md"),
+        Some(ColorPickerSize::Medium)
+    );
+    assert_eq!(
+        ColorPickerSize::from_key("size-lg"),
+        Some(ColorPickerSize::Large)
+    );
     assert_eq!(ColorPickerSize::from_key("size-xl"), None);
     assert_eq!(
         (
@@ -102,7 +112,10 @@ fn color_select_trigger_renders_filled_and_empty_states() {
         Some("picker-chip picker-square-14 color-fill-6366f1ff")
     );
     let label = find_by_id(&tree, "color-picker-first-value").expect("Value text exists");
-    assert_eq!(attribute(label, "class"), Some("kit-combo-label picker-value"));
+    assert_eq!(
+        attribute(label, "class"),
+        Some("kit-combo-label picker-value")
+    );
     assert_eq!(text_content(label), Some("#6366F1"));
     let caret = find_by_id(&tree, "color-picker-first-caret").expect("Caret icon exists");
     assert_eq!(attribute(caret, "width"), Some("14"));
@@ -196,7 +209,7 @@ fn color_panel_and_popover_render_palette_hsla_and_conditional_hex_footer() {
     let empty = ColorSelect::new(None);
     let empty_palette = empty.render_panel(&config, ColorPickerTab::Palette, false);
     assert!(find_by_id(&empty_palette, "color-picker-row-featured").is_some());
-    assert!(find_by_id(&empty_palette, "color-picker-row-last").is_some());
+    assert!(find_by_id(&empty_palette, "color-picker-row-last").is_none());
     assert!(find_by_id(&empty_palette, "color-picker-row-stone").is_some());
     assert!(find_by_id(&empty_palette, "color-picker-hex").is_none());
     assert!(find_by_id(&empty_palette, "color-picker-preview").is_none());

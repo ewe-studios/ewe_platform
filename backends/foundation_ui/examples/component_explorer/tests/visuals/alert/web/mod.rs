@@ -142,13 +142,9 @@ fn alert_web_banner_dismiss_interaction() {
         let dismissed_dark = page
             .capture_element("#alert-banner-frame")
             .expect("Capture Alert banner section after dismiss in Dark mode");
-        let dark_spec = StillVisualSpec::new(
-            &root,
-            "alert",
-            "banner-dismissed-dark",
-            VisualPlatform::Web,
-        )
-        .with_render_mode(VisualRenderMode::ServerRendered);
+        let dark_spec =
+            StillVisualSpec::new(&root, "alert", "banner-dismissed-dark", VisualPlatform::Web)
+                .with_render_mode(VisualRenderMode::ServerRendered);
         assert_still_matches(&dark_spec, &dismissed_dark);
 
         assert_ne!(
@@ -205,13 +201,9 @@ fn alert_web_density_menu_and_sizes() {
         let xsmall_png = page
             .capture_element("#alert-default-frame")
             .expect("Capture Alert default frame at XSmall density");
-        let xsmall_spec = StillVisualSpec::new(
-            &root,
-            "alert",
-            "density-xsmall-light",
-            VisualPlatform::Web,
-        )
-        .with_render_mode(VisualRenderMode::ServerRendered);
+        let xsmall_spec =
+            StillVisualSpec::new(&root, "alert", "density-xsmall-light", VisualPlatform::Web)
+                .with_render_mode(VisualRenderMode::ServerRendered);
         assert_still_matches(&xsmall_spec, &xsmall_png);
 
         page.click_id("alert-size");
@@ -226,13 +218,9 @@ fn alert_web_density_menu_and_sizes() {
         let small_png = page
             .capture_element("#alert-default-frame")
             .expect("Capture Alert default frame at Small density");
-        let small_spec = StillVisualSpec::new(
-            &root,
-            "alert",
-            "density-small-light",
-            VisualPlatform::Web,
-        )
-        .with_render_mode(VisualRenderMode::ServerRendered);
+        let small_spec =
+            StillVisualSpec::new(&root, "alert", "density-small-light", VisualPlatform::Web)
+                .with_render_mode(VisualRenderMode::ServerRendered);
         assert_still_matches(&small_spec, &small_png);
 
         page.click_id("alert-size");
@@ -247,17 +235,22 @@ fn alert_web_density_menu_and_sizes() {
         let large_png = page
             .capture_element("#alert-default-frame")
             .expect("Capture Alert default frame at Large density");
-        let large_spec = StillVisualSpec::new(
-            &root,
-            "alert",
-            "density-large-light",
-            VisualPlatform::Web,
-        )
-        .with_render_mode(VisualRenderMode::ServerRendered);
+        let large_spec =
+            StillVisualSpec::new(&root, "alert", "density-large-light", VisualPlatform::Web)
+                .with_render_mode(VisualRenderMode::ServerRendered);
         assert_still_matches(&large_spec, &large_png);
 
-        assert_ne!(xsmall_png, small_png, "XSmall and Small densities must differ");
-        assert_ne!(small_png, large_png, "Small and Large densities must differ");
-        assert_ne!(xsmall_png, large_png, "XSmall and Large densities must differ");
+        assert_ne!(
+            xsmall_png, small_png,
+            "XSmall and Small densities must differ"
+        );
+        assert_ne!(
+            small_png, large_png,
+            "Small and Large densities must differ"
+        );
+        assert_ne!(
+            xsmall_png, large_png,
+            "XSmall and Large densities must differ"
+        );
     });
 }

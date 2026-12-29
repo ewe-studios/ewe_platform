@@ -36,7 +36,7 @@ fn change<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Tooltip")?;
-        if event.event_name == "tap"
+        if matches!(event.event_name.as_str(), "tap" | "click")
             && event.input_value == "Hello, World!"
             && site.owns(document, "tooltip-copy", event)
         {

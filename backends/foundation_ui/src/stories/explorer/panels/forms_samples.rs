@@ -17,7 +17,6 @@ mod time_field_gallery;
 use std::{borrow::Cow, num::NonZeroUsize};
 
 use crate::components::{
-    Button, Dialog, NumberInput, Radio, Rating, Step, Stepper, TextInput,
     fields::{
         Calendar, CalendarDate, CalendarMonth, CalendarMonthSection, CalendarMonthStyle,
         CalendarNavigation, CalendarView, ColorPicker, DatePicker, DatePickerDropdownLabels,
@@ -25,6 +24,7 @@ use crate::components::{
         TimeFieldLabels,
     },
     menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
+    Button, Dialog, NumberInput, Radio, Rating, Step, Stepper, TextInput,
 };
 use foundation_context::Ctx;
 use foundation_ui_runtime::{
@@ -32,18 +32,17 @@ use foundation_ui_runtime::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
     view::{
-        RenderPlatform,
         template_types::{Html, HtmlText},
-        typed_action_reference,
+        typed_action_reference, RenderPlatform,
     },
 };
 use foundation_ui_wire::{MountSurface, NodeKind};
 
 use super::{
-    Category, Panel, Site,
     sample_actions::{self, Family, Update},
+    Category, Panel, Site,
 };
-use crate::stories::explorer::document::{Document, input_error, with_state};
+use crate::stories::explorer::document::{input_error, with_state, Document};
 
 #[derive(Debug, Default)]
 pub(super) struct State {
@@ -222,8 +221,15 @@ fn blocked_day() -> CalendarDate {
     date(2028, 3, 2)
 }
 
-fn calendar(example: CalendarExample, action: String, selected: Option<CalendarDate>) -> Calendar {
+fn calendar<const SERVER: bool>(
+    example: CalendarExample,
+    action: String,
+    selected: Option<CalendarDate>,
+) -> Calendar {
     let mut calendar = Calendar::new(example.name(), "Travel days", action);
+    if SERVER {
+        calendar = calendar.with_action_state();
+    }
     calendar = match example {
         CalendarExample::TwoMonths => calendar
             .with_bounds(DateRange::new(date(2028, 2, 1), date(2028, 3, 31)))
@@ -348,7 +354,7 @@ fn calendar_control<const SERVER: bool>(
             .next()
             .expect("Preview has one month")
             .with_day_range(first_day, Some(4));
-        return calendar(example, action, selected).render_month_grid_with(
+        return calendar::<SERVER>(example, action, selected).render_month_grid_with(
             &weekday_labels(ctx),
             &[section],
             &CalendarMonthStyle::preview(),
@@ -732,6 +738,10 @@ fn fields(key: &str) -> &'static [&'static str] {
             "color-picker-accent-value",
             "color-picker-accent-blue",
             "color-picker-accent-red",
+            "color-sheet-inline-alpha",
+            "color-sheet-popup-alpha",
+            "color-sheet-inline-wheel",
+            "color-sheet-popup-wheel",
         ],
         "NumberInput" => numbers::FIELDS,
         "Rating" => &[
@@ -777,7 +787,7 @@ fn locate<T>(
                 .find(|name| site.owns(document, name, event));
             let owns_day = |prefix| {
                 let source = match event.event_name.as_str() {
-                    "tap" => event.input_value.as_str(),
+                    "tap" | "click" => event.input_value.as_str(),
                     "calendar-focus" if matches!(site, Site::Detail) => {
                         let Some((source, _)) = event.input_value.split_once('/') else {
                             return false;
@@ -857,7 +867,7 @@ fn change_date<const SERVER: bool>(
             let chosen: CalendarDate = value
                 .parse()
                 .map_err(|_| input_error("Choose a calendar day"))?;
-            if !calendar(example, action::<SERVER>(), None).select(chosen) {
+            if !calendar::<SERVER>(example, action::<SERVER>(), None).select(chosen) {
                 return Err(input_error("Choose an available calendar day"));
             }
             state.calendar[example as usize] = Some(chosen);

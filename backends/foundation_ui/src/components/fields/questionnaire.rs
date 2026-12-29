@@ -718,8 +718,8 @@ impl Questionnaire {
         let has_next = pos + 1 < enabled.len();
         let submit = !has_next;
         let skip = !current_question.required;
-        let can_confirm = !current_question.required
-            || !self.answer_for(&current_question.key).is_empty();
+        let can_confirm =
+            !current_question.required || !self.answer_for(&current_question.key).is_empty();
         QuestionnaireNavigationState {
             previous,
             next: has_next,
@@ -797,8 +797,7 @@ impl Questionnaire {
                     .is_some_and(|ans| ans.choices.as_slice() == [choice_key]);
                 let entry = self.step_answers.entry(key.clone()).or_default();
                 entry.choices = vec![String::from(choice_key)];
-                self.answers
-                    .insert(key.clone(), String::from(choice_key));
+                self.answers.insert(key.clone(), String::from(choice_key));
                 if already_selected || immediate_single {
                     self.cancel_hold();
                     self.push_event(format!("Selected {choice_key} on {key}"));
@@ -850,11 +849,17 @@ impl Questionnaire {
     /// Validate the active question and advance to the next enabled item or submit.
     pub fn confirm_current(&mut self) -> ConfirmOutcome {
         self.cancel_hold();
-        let Some(question) = self.questions.get(self.current).filter(|q| q.enabled).cloned() else {
+        let Some(question) = self
+            .questions
+            .get(self.current)
+            .filter(|q| q.enabled)
+            .cloned()
+        else {
             return ConfirmOutcome::Invalid(String::from("No active question"));
         };
         if let Some(error) = self.validate_question(&question) {
-            self.errors.insert(question.key.clone(), error.clone().into());
+            self.errors
+                .insert(question.key.clone(), error.clone().into());
             self.push_event(format!("Validation failed on {}", question.key));
             return ConfirmOutcome::Invalid(error);
         }
@@ -1041,17 +1046,16 @@ impl Questionnaire {
                         .render(value.cloned().unwrap_or_default()),
                 );
             } else {
-                item.children
-                    .extend(question.choices.iter().map(|choice| {
-                        Button::new(
-                            format!("{name}-{}", choice.key),
-                            choice.label.clone(),
-                            self.action.clone(),
-                        )
-                        .with_value(choice.key.clone())
-                        .with_selected(value == Some(&choice.key))
-                        .render(!choice.disabled)
-                    }));
+                item.children.extend(question.choices.iter().map(|choice| {
+                    Button::new(
+                        format!("{name}-{}", choice.key),
+                        choice.label.clone(),
+                        self.action.clone(),
+                    )
+                    .with_value(choice.key.clone())
+                    .with_selected(value == Some(&choice.key))
+                    .render(!choice.disabled)
+                }));
             }
             if let Some(message) = self.errors.get(&question.key) {
                 let mut message = text(message.clone());
@@ -1069,7 +1073,10 @@ impl Questionnaire {
     #[must_use]
     pub fn render_step(&self, attach_state: bool, options: &QuestionnaireRenderOptions) -> Html {
         let enabled = self.enabled_indices();
-        let pos = enabled.iter().position(|&idx| idx == self.current).unwrap_or(0);
+        let pos = enabled
+            .iter()
+            .position(|&idx| idx == self.current)
+            .unwrap_or(0);
         let total = enabled.len().max(1);
         let Some(question) = self.questions.get(self.current) else {
             return named("Stack", self.name.clone(), Some(self.label.clone()));
@@ -1176,7 +1183,10 @@ impl Questionnaire {
             "Stack",
             vec![
                 ("id".into(), format!("{}-choices", self.name).into()),
-                ("class".into(), format!("q-choices q-gap-{size_suffix}").into()),
+                (
+                    "class".into(),
+                    format!("q-choices q-gap-{size_suffix}").into(),
+                ),
                 ("spacing".into(), self.size.choice_gap().to_string().into()),
             ],
             false,
@@ -1283,7 +1293,11 @@ impl Questionnaire {
             ));
         }
 
-        let face_spacing = if options.custom_choice_layout { "8" } else { "10" };
+        let face_spacing = if options.custom_choice_layout {
+            "8"
+        } else {
+            "10"
+        };
         let mut face = Html::view_element(
             "Stack",
             vec![
@@ -1444,13 +1458,10 @@ impl Questionnaire {
 
         let mut right_children = Vec::new();
         if let Some((cancel_id, cancel_label, cancel_value)) = &options.cancel_button {
-            let mut cancel = Button::cancel(
-                cancel_id.clone(),
-                cancel_label.clone(),
-                self.action.clone(),
-            )
-            .with_value(cancel_value.clone())
-            .with_utility_classes("q-btn-outline");
+            let mut cancel =
+                Button::cancel(cancel_id.clone(), cancel_label.clone(), self.action.clone())
+                    .with_value(cancel_value.clone())
+                    .with_utility_classes("q-btn-outline");
             if attach_state {
                 cancel = cancel.with_action_state();
             }
@@ -1475,13 +1486,12 @@ impl Questionnaire {
             } else {
                 self.action_labels.next.clone()
             };
-            let mut confirm = Button::new(
-                format!("{}-confirm", self.name),
-                label,
-                self.action.clone(),
-            )
-            .with_value(format!("{prefix}confirm"))
-            .with_utility_classes(format!("q-btn-primary {QUESTIONNAIRE_CONFIRM_BTN_CLASS}"));
+            let mut confirm =
+                Button::new(format!("{}-confirm", self.name), label, self.action.clone())
+                    .with_value(format!("{prefix}confirm"))
+                    .with_utility_classes(format!(
+                        "q-btn-primary {QUESTIONNAIRE_CONFIRM_BTN_CLASS}"
+                    ));
             if attach_state {
                 confirm = confirm.with_action_state();
             }

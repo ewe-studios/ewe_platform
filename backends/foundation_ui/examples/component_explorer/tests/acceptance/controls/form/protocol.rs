@@ -50,4 +50,12 @@ pub(super) trait FormPanel {
     fn is_dark(&mut self) -> impl Future<Output = bool>;
     fn fill_color(&mut self, name: &str) -> impl Future<Output = Option<[f32; 4]>>;
     fn border_color(&mut self, name: &str) -> impl Future<Output = Option<[f32; 4]>>;
+
+    fn enforces_desktop_px(&self) -> bool {
+        true
+    }
+
+    fn supports_paint_inspection(&self) -> bool {
+        true
+    }
 }

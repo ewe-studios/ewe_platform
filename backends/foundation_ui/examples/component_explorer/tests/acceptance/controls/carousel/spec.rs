@@ -232,6 +232,20 @@ impl<D: Gallery> Steps<D> {
         self.then_i_see_slide(Vertical, 2);
     }
 
+    pub(super) fn vertical_next(&mut self) {
+        self.given_i_see_slide(Vertical, 1);
+        self.when_i_choose(Vertical, Next);
+        self.then_i_see_slide(Vertical, 2);
+    }
+
+    pub(super) fn vertical_previous(&mut self) {
+        self.given_i_see_slide(Vertical, 1);
+        self.when_i_choose(Vertical, Next);
+        self.then_i_see_slide(Vertical, 2);
+        self.when_i_choose(Vertical, Previous);
+        self.then_i_see_slide(Vertical, 1);
+    }
+
     pub(super) fn up(&mut self) {
         self.given_i_see_slide(Vertical, 1);
         self.when_i_press(Vertical, Down);

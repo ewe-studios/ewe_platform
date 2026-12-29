@@ -34,6 +34,8 @@ cases!(
     row_next,
     down,
     up,
+    vertical_next,
+    vertical_previous,
     wrap_next,
     wrap_previous,
     last,

@@ -300,13 +300,13 @@ impl IosVisualDriver {
     }
 }
 
-struct CommandResult {
-    success: bool,
-    stdout: Vec<u8>,
-    stderr: Vec<u8>,
+pub(super) struct CommandResult {
+    pub(super) success: bool,
+    pub(super) stdout: Vec<u8>,
+    pub(super) stderr: Vec<u8>,
 }
 
-fn run_command_with_timeout(
+pub(super) fn run_command_with_timeout(
     command: &mut Command,
     timeout: Duration,
 ) -> Result<CommandResult, String> {

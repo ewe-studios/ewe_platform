@@ -1062,6 +1062,7 @@ struct EweNodeStyle: ViewModifier {
       }
       let isClose = style.buttonSymbol == "×" || hasClass("kit-dismiss")
         || hasClass("kit-confirm-cross") || hasClass("kit-dialog-close")
+        || hasClass("kit-sheet-close-button")
       if isClose {
         style.background = nil
         style.borderColor = nil
@@ -1080,6 +1081,8 @@ struct EweNodeStyle: ViewModifier {
           $0.hasPrefix("kit-dt-") || $0.hasPrefix("kit-dp-") || $0.hasPrefix("co-")
             || $0.hasPrefix("picker-") || $0.hasPrefix("kit-form-")
             || $0.hasPrefix("dropdown-") || $0.hasPrefix("kit-dock-")
+            || $0.hasPrefix("kit-tabs-") || $0.hasPrefix("kit-menu-")
+            || $0.hasPrefix("input-gallery-")
         })
       let preservePalette =
         style.keepButtonPalette
@@ -1092,7 +1095,8 @@ struct EweNodeStyle: ViewModifier {
         || hasExact("kit-carousel-button")
         || hasExact("breadcrumb-route")
         || hasExact("external-link")
-      let isMenuItem = hasClass("menu-item") || hasClass("accordion-option")
+      let isMenuItem =
+        hasClass("menu-item") || hasClass("accordion-option") || hasExact("kit-combo-row")
       let isAccordionHeader = hasClass("accordion-header")
       let isDangerOutline = hasClass("danger-outline")
       let isDanger = !isDangerOutline && (hasClass("danger") || hasClass("destructive"))
@@ -1106,6 +1110,26 @@ struct EweNodeStyle: ViewModifier {
           || hasClass("accordion-tool") || hasClass("outline") || hasClass("secondary"))
       let isJoined = classTokens.contains(where: { $0.hasPrefix("joined-") })
       let buttonRadius: CGFloat = isJoined ? 10 : 999
+      if hasExact("calendar-month-day") || hasExact("kit-dp-day") {
+        let isSelectedDay =
+          node.props[.checked] == .bool(true)
+          || hasExact("selected-face") || hasClass("day-selected")
+        if isSelectedDay {
+          style.background = Color.accentColor.opacity(dark ? 0.30 : 0.16)
+          style.color = Color.accentColor
+          style.borderColor = nil
+          style.borderWidth = 0
+          style.borderRadius = ThemeCornerRadii(
+            topLeading: 999, topTrailing: 999, bottomTrailing: 999, bottomLeading: 999)
+        }
+        return
+      }
+      if hasExact("kit-menu-danger") || hasClass("danger") || hasClass("destructive") {
+        if isMenuItem || hasExact("kit-menu-row") {
+          style.color = Color(uiColor: .systemRed)
+          return
+        }
+      }
       if isPrimary {
         style.background = Color.accentColor
         style.color = Color.white
@@ -1143,10 +1167,63 @@ struct EweNodeStyle: ViewModifier {
           topLeading: buttonRadius, topTrailing: buttonRadius,
           bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
       } else if isMenuItem {
-        if hasClass("selected") {
+        if hasExact("kit-combo-row") {
+          let isSelected = node.props[.checked] == .bool(true)
+          if isSelected {
+            style.background = Color.accentColor.opacity(dark ? 0.22 : 0.12)
+          } else if hasExact("kit-combo-highlight") {
+            style.background = Color(uiColor: .tertiarySystemFill)
+          } else {
+            style.background = Color.clear
+          }
+          style.borderRadius = ThemeCornerRadii(
+            topLeading: 8, topTrailing: 8, bottomTrailing: 8, bottomLeading: 8)
+          style.height = nil
+          style.minHeight = max(style.minHeight ?? 0, 40)
+        } else if hasClass("selected") {
           style.background = Color.accentColor.opacity(dark ? 0.24 : 0.14)
         }
         style.color = Color(uiColor: .label)
+      } else if hasExact("kit-combo-trigger") {
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.color = Color(uiColor: .label)
+        style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        style.borderWidth = 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+        style.height = nil
+        style.minHeight = max(style.minHeight ?? 0, 40)
+      }
+      return
+    }
+
+    if node.kind == .combobox {
+      style.height = nil
+      return
+    }
+    if node.kind == .textInput || node.kind == .searchInput {
+      let isBorderlessControl =
+        hasExact("input-group-control") || hasExact("picker-hex")
+        || hasExact("kit-combo-search") || hasExact("select-search-input")
+      if hasExact("kit-combo-search") || hasExact("select-search-input") {
+        style.height = nil
+        style.minHeight = max(style.minHeight ?? 0, 38)
+        style.color = Color(uiColor: .label)
+      } else if !isBorderlessControl {
+        let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.color = Color(uiColor: .label)
+        if !isError {
+          style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        }
+        style.borderWidth = isError ? 1 : 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+        style.minHeight = max(style.minHeight ?? 0, 36)
+        if !style.hasPadding {
+          style.padding = ThemeEdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12)
+          style.hasPadding = true
+        }
       }
       return
     }
@@ -1156,13 +1233,45 @@ struct EweNodeStyle: ViewModifier {
         || hasExact("catalog-page")
       let isNotificationBanner =
         hasExact("notification-card") || hasExact("kit-confirm-toast") || hasExact("att-toast")
+      let isInputGroup = hasExact("input-group")
+      let isSegmentedTrack =
+        hasExact("kit-tabs-segmented") || hasExact("tabs-segmented")
       let isCardSurface = hasExact("explorer-detail-sample") || hasExact("explorer-card")
         || hasExact("example-frame") || hasExact("kit-confirm-frame")
-        || hasExact("accordion-group") || hasExact("menu-entries")
-        || hasExact("kit-menu-popup") || hasExact("popover")
+        || hasExact("accordion-group")
+        || hasExact("popover")
       if isPage {
         style.background = Color(uiColor: .systemGroupedBackground)
         style.borderColor = nil
+      } else if isInputGroup {
+        let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        if !isError {
+          style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        }
+        style.borderWidth = isError ? 1 : 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
+      } else if hasExact("kit-combo-popup") {
+        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.borderWidth = 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
+        style.padding = ThemeEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
+        style.hasPadding = true
+      } else if hasExact("kit-combo-search-bar") {
+        style.height = nil
+        style.minHeight = max(style.minHeight ?? 0, 44)
+        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.padding = ThemeEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+        style.hasPadding = true
+      } else if isSegmentedTrack {
+        style.background = Color(uiColor: .tertiarySystemFill)
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 999, topTrailing: 999, bottomTrailing: 999, bottomLeading: 999)
+        style.padding = ThemeEdgeInsets(top: 3, leading: 3, bottom: 3, trailing: 3)
+        style.hasPadding = true
       } else if isNotificationBanner {
         style.background = Color(uiColor: .secondarySystemGroupedBackground)
         style.borderColor = Color(uiColor: .separator).opacity(0.45)

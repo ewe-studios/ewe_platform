@@ -100,26 +100,23 @@ impl Gallery {
                 || is_match("confirm")
                 || is_match("freeform")
                 || is_match("hold-step")
-                || val
-                    .split_once(':')
-                    .is_some_and(|(_, tail)| {
-                        tail.strip_prefix("choice:")
-                            .is_some_and(|key| {
-                                let q = match prefix {
-                                    "questionnaire-flow" => &self.flow,
-                                    "questionnaire-internal" => &self.internal,
-                                    "questionnaire-external" => &self.external,
-                                    "questionnaire-letters" => &self.letters,
-                                    "questionnaire-numbers" => &self.numbers,
-                                    "questionnaire-controlled" => &self.controlled,
-                                    "questionnaire-card" => &self.card,
-                                    "questionnaire-dialog-flow" => &self.dialog,
-                                    _ => &self.custom,
-                                };
-                                q.current_key()
-                                    .is_some_and(|cur| owns(&format!("{prefix}-{cur}-{key}")))
-                            })
+                || val.split_once(':').is_some_and(|(_, tail)| {
+                    tail.strip_prefix("choice:").is_some_and(|key| {
+                        let q = match prefix {
+                            "questionnaire-flow" => &self.flow,
+                            "questionnaire-internal" => &self.internal,
+                            "questionnaire-external" => &self.external,
+                            "questionnaire-letters" => &self.letters,
+                            "questionnaire-numbers" => &self.numbers,
+                            "questionnaire-controlled" => &self.controlled,
+                            "questionnaire-card" => &self.card,
+                            "questionnaire-dialog-flow" => &self.dialog,
+                            _ => &self.custom,
+                        };
+                        q.current_key()
+                            .is_some_and(|cur| owns(&format!("{prefix}-{cur}-{key}")))
                     })
+                })
         })
     }
 
@@ -215,17 +212,12 @@ impl Gallery {
                 MenuEntry::Command(entry)
             })
             .collect();
-        let size_menu = Menu::new(
-            "questionnaire-size-menu",
-            "Size",
-            size_trigger,
-            entries,
-        )
-        .with_popup_id("questionnaire-size-choices")
-        .with_popup_anchor("questionnaire-size")
-        .with_popup_placement(MenuPopupPlacement::Dropdown)
-        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
-        .render(self.size_menu);
+        let size_menu = Menu::new("questionnaire-size-menu", "Size", size_trigger, entries)
+            .with_popup_id("questionnaire-size-choices")
+            .with_popup_anchor("questionnaire-size")
+            .with_popup_placement(MenuPopupPlacement::Dropdown)
+            .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+            .render(self.size_menu);
         foundation_ui_runtime::html! {
             <Stack class="example-toolbar" axis="horizontal">
                 {size_menu}
@@ -294,10 +286,10 @@ impl Gallery {
             .render(true),
             "q-btn-primary",
         );
-        let ext_status = self
-            .external
-            .error_for("workspace")
-            .map_or_else(|| String::from("External error: none"), |err| format!("External error: {err}"));
+        let ext_status = self.external.error_for("workspace").map_or_else(
+            || String::from("External error: none"),
+            |err| format!("External error: {err}"),
+        );
         let ext_submitted = self.external_submitted.as_deref().map(|ws| {
             let text = format!("Submitted workspace: {ws}");
             foundation_ui_runtime::html! { <Text id="questionnaire-external-submitted" class="q-muted-center">{text}</Text> }
@@ -574,7 +566,10 @@ fn allow_full_column_input(node: &mut Html) {
         .iter_mut()
         .find(|(key, _)| key.name() == Some("class"))
     {
-        if classes.split_ascii_whitespace().any(|class| class == "q-input") {
+        if classes
+            .split_ascii_whitespace()
+            .any(|class| class == "q-input")
+        {
             *classes = format!("{classes} kit-textarea-col").into();
         }
     }
@@ -660,7 +655,12 @@ fn build_flow(action: String) -> Questionnaire {
         .with_description("Enable advanced options")
         .with_enabled(false);
 
-    let mut q = Questionnaire::new("questionnaire-flow", "Complete flow", [q1, q2, q3, q4], action);
+    let mut q = Questionnaire::new(
+        "questionnaire-flow",
+        "Complete flow",
+        [q1, q2, q3, q4],
+        action,
+    );
     q.seed_answer("direction", [String::from("delegation")], None);
     q.seed_answer("tools", Vec::new(), Some("Terminal"));
     q
@@ -874,7 +874,10 @@ fn apply_hit<const SERVER: bool, T>(
     gallery: &mut Gallery,
     hit: QuestionnaireHit,
     event: &Interaction<T>,
-) -> Result<QuestionnaireEffect, foundation_errstacks::ErrorTrace<foundation_ui_runtime::action::ActionError>> {
+) -> Result<
+    QuestionnaireEffect,
+    foundation_errstacks::ErrorTrace<foundation_ui_runtime::action::ActionError>,
+> {
     match hit {
         QuestionnaireHit::ToggleSize => {
             gallery.size_menu = !gallery.size_menu;

@@ -244,6 +244,9 @@ pub(super) fn place(
     if has_class(node, "carousel-clip") {
         view = view.overflow_hidden();
     }
+    if has_class(node, "carousel-vertical") {
+        view = view.py(px(64.));
+    }
     if has_class(node, "carousel-controls-x") || has_class(node, "carousel-controls-y") {
         return view.relative().items_center();
     }

@@ -1966,7 +1966,7 @@ pub(super) fn field<const SERVER: bool, T>(
             return site.replace::<SERVER>(ctx, document, "Diff");
         }
     }
-    if event.event_name == "tap" && site.owns(document, COPY_ID, event) {
+    if matches!(event.event_name.as_str(), "tap" | "click") && site.owns(document, COPY_ID, event) {
         return Ok(());
     }
     Err(input_error("Use a named diff control"))

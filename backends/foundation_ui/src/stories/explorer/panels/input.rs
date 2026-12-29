@@ -1391,7 +1391,7 @@ fn submit<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Input")?;
-        if event.event_name == "tap" {
+        if matches!(event.event_name.as_str(), "tap" | "click") {
             if site.owns(document, "input-context-copy", event) {
                 document.panel_state.input.context_open = false;
                 return site.replace::<SERVER>(ctx, document, "Input");

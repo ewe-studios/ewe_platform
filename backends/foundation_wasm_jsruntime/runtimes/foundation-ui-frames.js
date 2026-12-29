@@ -1,6 +1,7 @@
 // Apply EWF1 message frames to the browser node registry.
 import { ViewRecovery } from "./foundation-ui-recovery.js";
 import { bindLiveMounts } from "./foundation-ui-live.js";
+import { bindChartSurface, isChartCanvas, subscribeThemeChanges } from "./foundation-ui-charts.js";
 import * as wire from "./foundation-ui-wire.js";
 import * as vocab from "./foundation-ui-vocab.js";
 import * as registryBehaviours from "./foundation-ui-behaviours.js";
@@ -240,9 +241,247 @@ function applyClasses(node, classes) {
   utilityClasses.set(node, applied);
 }
 
-// Track optional <label class="ewe-checkbox-label" | "ewe-radio-label"> wrappers around void inputs.
+// Track optional <label class="ewe-checkbox-label" | "ewe-radio-label" | "ewe-toggle-label"> wrappers around void inputs.
 const labeledInputWrappers = new WeakMap();
+const wiredRadioGroups = new WeakSet();
+const wiredTimeFields = new WeakSet();
 const mountedNode = node => labeledInputWrappers.get(node)?.label ?? node;
+
+function syncToggleLabel(doc, node) {
+  if (node.classList.contains("switch-bare") || node.id === "gallery-switch-enabled") {
+    syncLabeledInput(doc, node, "", "ewe-toggle-label");
+    return;
+  }
+  const text = node.getAttribute("data-ewe-toggle-text") || node.getAttribute("aria-label") || "";
+  syncLabeledInput(doc, node, text, "ewe-toggle-label");
+}
+
+function syncCheckboxLabel(doc, node) {
+  if (!node.classList.contains("checkbox-show-label")) return;
+  const text = node.getAttribute("data-ewe-checkbox-text") || node.getAttribute("aria-label") || "";
+  syncLabeledInput(doc, node, text, "ewe-checkbox-label");
+}
+
+function popupAnchorId(popup) {
+  for (const cls of popup.classList) {
+    if (cls.startsWith("popup-anchor-")) {
+      const id = cls.slice("popup-anchor-".length);
+      if (id && popup.id !== id) return id;
+    }
+  }
+  return null;
+}
+
+function activeAnchoredPopovers(doc) {
+  if (!doc?.querySelectorAll) return [];
+  return Array.from(
+    doc.querySelectorAll('.picker-popover[class*="popup-anchor-"], #color-picker-popup[class*="popup-anchor-"]'),
+  ).filter(node => node.isConnected && !node.closest("[hidden]"));
+}
+
+function activeDismissiblePopovers(doc) {
+  if (!doc?.querySelectorAll) return [];
+  return Array.from(
+    doc.querySelectorAll(
+      '.picker-popover[class*="popup-anchor-"], #color-picker-popup[class*="popup-anchor-"], .popup-dropdown[class*="popup-anchor-"]',
+    ),
+  ).filter(node => node.isConnected && !node.closest("[hidden]"));
+}
+
+function positionAnchoredPopover(doc, popup) {
+  const anchorId = popupAnchorId(popup);
+  if (!anchorId) return;
+  const anchor = doc.getElementById(anchorId);
+  if (!anchor) return;
+  const win = doc.defaultView ?? globalThis;
+  const vw = win.innerWidth || doc.documentElement?.clientWidth || 1280;
+  const vh = win.innerHeight || doc.documentElement?.clientHeight || 900;
+  const pad = 8;
+  let gap = 8;
+  for (const cls of popup.classList) {
+    if (cls.startsWith("popup-gap-")) {
+      const parsed = Number(cls.slice("popup-gap-".length));
+      if (Number.isFinite(parsed) && parsed >= 0) gap = parsed;
+    }
+  }
+
+  popup.style.position = "fixed";
+  popup.style.zIndex = "70";
+  popup.style.margin = "0";
+  popup.style.right = "auto";
+  popup.style.bottom = "auto";
+
+  const ar = anchor.getBoundingClientRect();
+  const pr = popup.getBoundingClientRect();
+  if (!pr.width && !pr.height) return;
+
+  let left;
+  let top;
+  if (popup.classList.contains("popup-dropdown")) {
+    left = popup.classList.contains("popup-top-right") ? ar.right - pr.width : ar.left;
+    const belowTop = ar.bottom + gap;
+    const aboveTop = ar.top - pr.height - gap;
+    top = belowTop + pr.height <= vh - pad || belowTop <= vh - ar.top ? belowTop : aboveTop;
+  } else {
+    const rightSpace = vw - pad - (ar.right + gap);
+    const leftSpace = ar.left - gap - pad;
+    if (rightSpace >= pr.width) {
+      left = ar.right + gap;
+      top = ar.top;
+    } else if (leftSpace >= pr.width) {
+      left = ar.left - pr.width - gap;
+      top = ar.top;
+    } else {
+      left = ar.left;
+      const belowTop = ar.bottom + gap;
+      const aboveTop = ar.top - pr.height - gap;
+      top = belowTop + pr.height <= vh - pad || ar.top < vh - ar.bottom ? belowTop : aboveTop;
+    }
+  }
+
+  left = Math.max(pad, Math.min(left, vw - pr.width - pad));
+  top = Math.max(pad, Math.min(top, vh - pr.height - pad));
+  popup.style.left = Math.round(left) + "px";
+  popup.style.top = Math.round(top) + "px";
+}
+
+function syncAnchoredPopovers(doc) {
+  for (const popup of activeAnchoredPopovers(doc)) {
+    positionAnchoredPopover(doc, popup);
+  }
+}
+
+function dismissAnchoredPopover(doc, popup) {
+  const anchorId = popupAnchorId(popup);
+  const anchor = anchorId ? doc.getElementById(anchorId) : null;
+  if (
+    (popup.classList.contains("dismiss-on-trigger") || popup.classList.contains("popup-dropdown")) &&
+    anchor &&
+    !anchor.disabled
+  ) {
+    anchor.click();
+    return true;
+  }
+  if (popup.matches?.(":popover-open")) {
+    popup.hidePopover();
+    return true;
+  }
+  return false;
+}
+
+function installAnchoredPopoverWiring(doc) {
+  if (!doc?.addEventListener || doc.__eweAnchoredPopoverWiring) return;
+  doc.__eweAnchoredPopoverWiring = true;
+  const win = doc.defaultView ?? globalThis;
+  const reposition = () => syncAnchoredPopovers(doc);
+  doc.addEventListener("scroll", reposition, true);
+  win.addEventListener?.("resize", reposition);
+  doc.addEventListener("click", event => {
+    const popovers = activeDismissiblePopovers(doc);
+    if (popovers.length === 0) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('[primal\\:onclick], button, a, input, select, textarea')) return;
+    for (const popup of popovers) {
+      if (popup.contains(event.target)) continue;
+      const anchorId = popupAnchorId(popup);
+      const anchor = anchorId ? doc.getElementById(anchorId) : null;
+      if (anchor && anchor.contains(event.target)) continue;
+      dismissAnchoredPopover(doc, popup);
+    }
+  });
+  doc.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    const popovers = activeDismissiblePopovers(doc);
+    const top = popovers.at(-1);
+    if (top && dismissAnchoredPopover(doc, top)) {
+      event.preventDefault();
+    }
+  });
+}
+
+function syncRadioGroups(doc) {
+  for (const group of doc.querySelectorAll(".ewe-radio-group")) {
+    if (!group.getAttribute("role")) group.setAttribute("role", "radiogroup");
+    const inputs = Array.from(group.querySelectorAll('input[type="radio"]'));
+    if (inputs.length === 0) continue;
+    const groupName = group.id || group.getAttribute("data-radio-group") || "ewe-radio-group";
+    const enabled = inputs.filter(input => !input.disabled && input.getAttribute("aria-disabled") !== "true");
+    const active = enabled.find(input => input.checked) ?? enabled[0] ?? null;
+    for (const input of inputs) {
+      if (input.name !== groupName) input.name = groupName;
+      input.tabIndex = input === active ? 0 : -1;
+    }
+    if (!wiredRadioGroups.has(group)) {
+      wiredRadioGroups.add(group);
+      group.addEventListener("keydown", event => {
+        if (!["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].includes(event.key)) return;
+        const target = event.target;
+        if (!(target?.tagName === "INPUT" && target.type === "radio" && group.contains(target))) return;
+        const currentInputs = Array.from(group.querySelectorAll('input[type="radio"]'));
+        const currentEnabled = currentInputs.filter(
+          input => !input.disabled && input.getAttribute("aria-disabled") !== "true",
+        );
+        const index = currentEnabled.indexOf(target);
+        if (index < 0 || currentEnabled.length === 0) return;
+        event.preventDefault();
+        const delta = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+        const next = currentEnabled[(index + delta + currentEnabled.length) % currentEnabled.length];
+        for (const input of currentInputs) input.tabIndex = input === next ? 0 : -1;
+        next.focus({ preventScroll: true });
+        next.click();
+      });
+    }
+  }
+}
+
+function syncTimeFields(doc) {
+  for (const group of doc.querySelectorAll(".time-segments")) {
+    if (wiredTimeFields.has(group)) continue;
+    wiredTimeFields.add(group);
+    group.addEventListener("keydown", event => {
+      const target = event.target;
+      if (!(target && target.classList?.contains("time-segment") && group.contains(target))) return;
+      if (target.disabled || target.getAttribute("aria-disabled") === "true") return;
+      const segments = Array.from(group.querySelectorAll(".time-segment")).filter(
+        el => !el.disabled && el.getAttribute("aria-disabled") !== "true",
+      );
+      const index = segments.indexOf(target);
+      if (index < 0) return;
+
+      const dispatchSegmentValue = nextValue => {
+        const previous = target.value;
+        target.value = nextValue;
+        try {
+          target.click();
+        } finally {
+          target.value = previous;
+        }
+      };
+
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        const dir = event.key === "ArrowUp" ? "up" : "down";
+        const base = (target.value || "").split(":")[0];
+        if (base) dispatchSegmentValue(`${base}:${dir}`);
+        return;
+      }
+
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        const delta = event.key === "ArrowRight" ? 1 : -1;
+        const next = segments[index + delta];
+        if (next) next.focus({ preventScroll: true });
+        return;
+      }
+
+      if (target.classList.contains("time-period-segment") && /^[aApP]$/.test(event.key)) {
+        event.preventDefault();
+        const period = event.key.toLowerCase() === "a" ? "am" : "pm";
+        dispatchSegmentValue(`period:${period}`);
+      }
+    });
+  }
+}
 
 function syncLabeledInput(doc, input, text, labelClass) {
   const existing = labeledInputWrappers.get(input);
@@ -265,13 +504,290 @@ function syncLabeledInput(doc, input, text, labelClass) {
   if (input.hasAttribute("hidden")) label.setAttribute("hidden", "");
   const span = doc.createElement("span");
   span.textContent = text;
+  const extraChildren = Array.from(input.childNodes);
   if (input.parentNode) input.parentNode.insertBefore(label, input);
   label.appendChild(input);
   label.appendChild(span);
+  for (const child of extraChildren) label.appendChild(child);
   labeledInputWrappers.set(input, { label, span, labelClass });
 }
 
 // Portable marks use unit coordinates and straight red, green, blue and alpha bytes.
+const DEFAULT_COLOR_WHEEL_CONFIG = Object.freeze({
+  radiusFraction: 0.48,
+  indicatorRadiusFraction: 0.056,
+  dragThrottleMs: 40,
+});
+
+function hsvToRgbBytes(hueDeg, sat, val) {
+  const h = ((hueDeg % 360) + 360) % 360;
+  const c = val * sat;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = val - c;
+  let r1 = 0, g1 = 0, b1 = 0;
+  if (h < 60) [r1, g1, b1] = [c, x, 0];
+  else if (h < 120) [r1, g1, b1] = [x, c, 0];
+  else if (h < 180) [r1, g1, b1] = [0, c, x];
+  else if (h < 240) [r1, g1, b1] = [0, x, c];
+  else if (h < 300) [r1, g1, b1] = [x, 0, c];
+  else [r1, g1, b1] = [c, 0, x];
+  return [
+    Math.round(Math.max(0, Math.min(1, r1 + m)) * 255),
+    Math.round(Math.max(0, Math.min(1, g1 + m)) * 255),
+    Math.round(Math.max(0, Math.min(1, b1 + m)) * 255),
+  ];
+}
+
+const wheelBackdropCache = new Map();
+function colorWheelBackdrop(doc, w, h, radiusFraction) {
+  const key = w + "x" + h;
+  const cached = wheelBackdropCache.get(key);
+  if (cached) return cached;
+  const off = doc.createElement("canvas");
+  off.width = w;
+  off.height = h;
+  const ctx = off.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  const data = img.data;
+  const cx = w / 2;
+  const cy = h / 2;
+  const radius = Math.min(w, h) * radiusFraction;
+  for (let py = 0; py < h; py++) {
+    const dy = py + 0.5 - cy;
+    for (let px = 0; px < w; px++) {
+      const dx = px + 0.5 - cx;
+      const dist = Math.hypot(dx, dy);
+      const edgeAlpha = Math.max(0, Math.min(1, radius + 0.75 - dist));
+      if (edgeAlpha <= 0) continue;
+      const sat = Math.min(1, dist / Math.max(1, radius));
+      const hue = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
+      const [r, g, b] = hsvToRgbBytes(hue, sat, 1);
+      const idx = (py * w + px) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = Math.round(edgeAlpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  if (wheelBackdropCache.size > 16) wheelBackdropCache.clear();
+  wheelBackdropCache.set(key, off);
+  return off;
+}
+
+function readWheelStateFromDrawing(canvas, drawing, config) {
+  const raw = typeof canvas.value === "string" ? canvas.value : "";
+  const parts = raw.split(",");
+  if (parts.length === 2) {
+    const hue = Number(parts[0]);
+    const sat = Number(parts[1]);
+    if (Number.isFinite(hue) && Number.isFinite(sat)) {
+      const clampedHue = ((hue % 360) + 360) % 360;
+      const clampedSat = Math.max(0, Math.min(100, sat));
+      const angle = (clampedHue * Math.PI) / 180 - Math.PI / 2;
+      const radius = (clampedSat / 100) * config.radiusFraction;
+      return {
+        hue: clampedHue,
+        sat: clampedSat,
+        nx: 0.5 + radius * Math.cos(angle),
+        ny: 0.5 + radius * Math.sin(angle),
+      };
+    }
+  }
+  const fill = drawing.marks.find(m => m.name === "wheel-indicator-fill");
+  if (fill && fill.commands.length > 0) {
+    let minX = 1, maxX = 0, minY = 1, maxY = 0;
+    for (const c of fill.commands) {
+      if (c.verb === wire.DrawingVerb.Close) continue;
+      if (c.x < minX) minX = c.x;
+      if (c.x > maxX) maxX = c.x;
+      if (c.y < minY) minY = c.y;
+      if (c.y > maxY) maxY = c.y;
+    }
+    const nx = (minX + maxX) / 2;
+    const ny = (minY + maxY) / 2;
+    const dx = nx - 0.5;
+    const dy = ny - 0.5;
+    const hue = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
+    const sat = Math.min(100, (Math.hypot(dx, dy) / config.radiusFraction) * 100);
+    return { hue, sat, nx, ny };
+  }
+  return { hue: 0, sat: 0, nx: 0.5, ny: 0.5 };
+}
+
+function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CONFIG) {
+  const host = canvas.ownerDocument.defaultView ?? globalThis;
+  const doc = canvas.ownerDocument;
+  canvas.style.cursor = "crosshair";
+  canvas.style.touchAction = "none";
+
+  let state = readWheelStateFromDrawing(canvas, drawing, config);
+  const fillMark = drawing.marks.find(m => m.name === "wheel-indicator-fill");
+  let fillColor = fillMark ? ("#" + fillMark.color.toString(16).padStart(8, "0")) : null;
+  let dragging = false;
+  let activePointer = null;
+  let lastDispatched = "";
+  let lastDispatchAt = 0;
+  let throttleTimer = null;
+  let rafId = 0;
+
+  const syncDataset = () => {
+    canvas.setAttribute("data-wheel-x", state.nx.toFixed(4));
+    canvas.setAttribute("data-wheel-y", state.ny.toFixed(4));
+  };
+  syncDataset();
+
+  const paintWheel = () => {
+    rafId = 0;
+    if (!canvas.isConnected) return;
+    const { width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const scale = host.devicePixelRatio || 1;
+    const w = Math.round(width * scale);
+    const h = Math.round(height * scale);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+
+    const backdrop = colorWheelBackdrop(doc, w, h, config.radiusFraction);
+    ctx.drawImage(backdrop, 0, 0);
+
+    const side = Math.min(w, h);
+    const tx = state.nx * w;
+    const ty = state.ny * h;
+    const thumbRadius = Math.max(4 * scale, side * config.indicatorRadiusFraction);
+    const [r, g, b] = hsvToRgbBytes(state.hue, state.sat / 100, 1);
+    const innerFill = dragging || !fillColor ? `rgb(${r}, ${g}, ${b})` : fillColor;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(tx, ty, thumbRadius, 0, Math.PI * 2);
+    ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+    ctx.shadowBlur = 4 * scale;
+    ctx.shadowOffsetY = 1 * scale;
+    ctx.fillStyle = innerFill;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(tx, ty, thumbRadius, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(2, 2.5 * scale);
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(tx, ty, thumbRadius + Math.max(1, 1.25 * scale), 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(0.75, 0.9 * scale);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.28)";
+    ctx.stroke();
+  };
+
+  const schedulePaint = () => {
+    if (rafId) return;
+    if (host.requestAnimationFrame) rafId = host.requestAnimationFrame(paintWheel);
+    else { rafId = 1; queueMicrotask(paintWheel); }
+  };
+
+  const emitChange = (immediate) => {
+    const payload = `${Math.round(state.hue)},${Math.round(state.sat)}`;
+    if (payload === lastDispatched) return;
+    const fire = () => {
+      throttleTimer = null;
+      lastDispatchAt = Date.now();
+      lastDispatched = payload;
+      const target = (canvas.isConnected ? canvas : doc.getElementById(canvas.id)) ?? canvas;
+      target.value = payload;
+      const EventType = host.Event ?? globalThis.Event;
+      target.dispatchEvent(new EventType("change", { bubbles: true }));
+    };
+    if (immediate) {
+      if (throttleTimer !== null) { host.clearTimeout(throttleTimer); throttleTimer = null; }
+      fire();
+      return;
+    }
+    const elapsed = Date.now() - lastDispatchAt;
+    if (elapsed >= config.dragThrottleMs) {
+      fire();
+    } else if (throttleTimer === null) {
+      throttleTimer = host.setTimeout(fire, config.dragThrottleMs - elapsed);
+    }
+  };
+
+  const updateFromEvent = (event, shouldEmit, immediate) => {
+    const target = (canvas.isConnected ? canvas : doc.getElementById(canvas.id)) ?? canvas;
+    const rect = target.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const rawDx = (event.clientX - rect.left) / rect.width - 0.5;
+    const rawDy = (event.clientY - rect.top) / rect.height - 0.5;
+    const maxR = config.radiusFraction;
+    const dist = Math.hypot(rawDx, rawDy);
+    const clampedDist = Math.min(dist, maxR);
+    const scaleBack = dist > 1e-6 ? clampedDist / dist : 0;
+    const dx = rawDx * scaleBack;
+    const dy = rawDy * scaleBack;
+    const hue = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
+    const sat = Math.max(0, Math.min(100, (clampedDist / maxR) * 100));
+    state = { hue, sat, nx: 0.5 + dx, ny: 0.5 + dy };
+    fillColor = null;
+    syncDataset();
+    paintWheel();
+    if (shouldEmit) emitChange(immediate);
+  };
+
+  const onPointerDown = (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    event.preventDefault();
+    dragging = true;
+    activePointer = event.pointerId ?? null;
+    lastDispatchAt = Date.now();
+    try {
+      if (activePointer !== null && canvas.setPointerCapture) canvas.setPointerCapture(activePointer);
+    } catch (_) {}
+    updateFromEvent(event, false, false);
+  };
+
+  const onPointerMove = (event) => {
+    if (!dragging) return;
+    if (activePointer !== null && event.pointerId !== undefined && event.pointerId !== activePointer) return;
+    updateFromEvent(event, true, false);
+  };
+
+  const finishDrag = (event) => {
+    if (!dragging) return;
+    if (activePointer !== null && event.pointerId !== undefined && event.pointerId !== activePointer) return;
+    updateFromEvent(event, true, true);
+    dragging = false;
+    try {
+      if (activePointer !== null && canvas.releasePointerCapture) canvas.releasePointerCapture(activePointer);
+    } catch (_) {}
+    activePointer = null;
+  };
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", finishDrag);
+  canvas.addEventListener("pointercancel", finishDrag);
+
+  const observer = new host.ResizeObserver(schedulePaint);
+  const unsubTheme = subscribeThemeChanges(doc, schedulePaint);
+  observer.observe(canvas);
+  queueMicrotask(paintWheel);
+
+  return {
+    disconnect() {
+      if (rafId && host.cancelAnimationFrame) host.cancelAnimationFrame(rafId);
+      if (throttleTimer !== null) host.clearTimeout(throttleTimer);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", finishDrag);
+      canvas.removeEventListener("pointercancel", finishDrag);
+      observer.disconnect();
+      unsubTheme();
+    },
+  };
+}
+
 const portableDrawings = new WeakMap();
 function bindPortableDrawing(canvas, drawing) {
   const names = new Set();
@@ -294,8 +810,29 @@ function bindPortableDrawing(canvas, drawing) {
     }
     if (!segment) throw problem("BadFrame");
   }
+  portableDrawings.get(canvas)?.disconnect();
+  if (canvas.classList?.contains("color-sheet-wheel") || drawing.marks.some(m => m.name === "wheel-indicator-ring")) {
+    portableDrawings.set(canvas, bindColorWheelSurface(canvas, drawing, DEFAULT_COLOR_WHEEL_CONFIG));
+    return;
+  }
   const host = canvas.ownerDocument.defaultView ?? globalThis;
-  const paint = () => {
+  // Delegate interactive charts to the shared chart engine; keep plain icons lightweight.
+  if (isChartCanvas(canvas)) {
+    portableDrawings.set(canvas, bindChartSurface(canvas, drawing, wire));
+    return;
+  }
+  let delegated = null;
+  let rafId = 0;
+  const paintIcon = () => {
+    rafId = 0;
+    if (!canvas.isConnected) return;
+    if (isChartCanvas(canvas)) {
+      observer.disconnect();
+      unsubTheme();
+      delegated = bindChartSurface(canvas, drawing, wire);
+      portableDrawings.set(canvas, delegated);
+      return;
+    }
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
     const scale = host.devicePixelRatio || 1;
@@ -331,22 +868,23 @@ function bindPortableDrawing(canvas, drawing) {
       }
     }
   };
-  portableDrawings.get(canvas)?.disconnect();
-  const observer = new host.ResizeObserver(paint);
-  let themeObserver = null;
-  if (host.MutationObserver && canvas.ownerDocument?.documentElement) {
-    themeObserver = new host.MutationObserver(paint);
-    themeObserver.observe(canvas.ownerDocument.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
-    const shell = canvas.closest?.(".gallery-shell");
-    if (shell) themeObserver.observe(shell, { attributes: true, attributeFilter: ["class"] });
-  }
+  const schedule = () => {
+    if (rafId) return;
+    if (host.requestAnimationFrame) rafId = host.requestAnimationFrame(paintIcon);
+    else { rafId = 1; queueMicrotask(paintIcon); }
+  };
+  const observer = new host.ResizeObserver(schedule);
+  const unsubTheme = subscribeThemeChanges(canvas.ownerDocument, schedule);
   portableDrawings.set(canvas, {
     disconnect() {
+      if (rafId && host.cancelAnimationFrame) host.cancelAnimationFrame(rafId);
       observer.disconnect();
-      themeObserver?.disconnect();
+      unsubTheme();
+      delegated?.disconnect();
     },
   });
   observer.observe(canvas);
+  queueMicrotask(paintIcon);
 }
 
 // The virtual list sends a zero-based row range with an exclusive end.
@@ -521,6 +1059,7 @@ export class FrameApplicator {
     this.deps = deps;
     this.document = deps.document;
     installNamedFormWiring(this.document);
+    installAnchoredPopoverWiring(this.document);
     this.registry = deps.registry;
     this.elementListeners = new WeakMap();
     this.bindings = [];
@@ -548,6 +1087,8 @@ export class FrameApplicator {
     this.drawingTargets = [];
     this.drawingJobs = new Map();
     this.pendingFocus = [];
+    this.rangeSliders = new Set();
+    this.modalOpenerStack = [];
   }
   bindDrawing(canvas, nodeId) {
     const graphics = this.deps.graphics;
@@ -680,6 +1221,7 @@ export class FrameApplicator {
       if (this.origin?.active && !this.origin.active()) { this.origin = previousOrigin; continue; }
       const previousRegistry = this.registry;
       this.registry = this.viewState(this.origin?.viewMount).registry;
+      const activeBeforeFlush = this.document.activeElement?.id || null;
       this.stats.frames++;
       for (let i = 0; i < msg.messagesLength(); i++) {
         try {
@@ -697,19 +1239,118 @@ export class FrameApplicator {
           if (!applied) this.report("UnknownBehaviour", {unitIndex:index,node:id,name:String(name)});
         } catch (error) { this.report("BadFrame",{unitIndex:index,node:id,detail:error.message}); }
       }
+      let newlyOpenedDialog = null;
+      const openDialogIds = new Set();
       for (const layer of this.layers) {
         if (!layer.isConnected) continue;
         const hidden = layer.closest("[hidden]") !== null;
         if (layer.tagName === "DIALOG") {
           if (hidden && layer.open) layer.close();
-          else if (!hidden && !layer.open) layer.showModal();
+          else if (!hidden) {
+            if (layer.id) openDialogIds.add(layer.id);
+            if (!layer.open) {
+              if (layer.id && !this.modalOpenerStack.some(entry => entry.dialogId === layer.id)) {
+                const activeNode = activeBeforeFlush ? this.document.getElementById(activeBeforeFlush) : null;
+                if (activeBeforeFlush && (!activeNode || !layer.contains(activeNode))) {
+                  this.modalOpenerStack.push({ dialogId: layer.id, openerId: activeBeforeFlush });
+                }
+              }
+              for (const skipped of layer.querySelectorAll(".skip-tab")) {
+                if (!skipped.hasAttribute("tabindex")) skipped.setAttribute("tabindex", "-1");
+              }
+              for (const scroller of layer.querySelectorAll(".kit-scrollbar-scroll")) {
+                if (!scroller.hasAttribute("tabindex")) scroller.setAttribute("tabindex", "0");
+                if (!scroller.__eweScrollKeys) {
+                  scroller.__eweScrollKeys = true;
+                  scroller.addEventListener("keydown", event => {
+                    if (event.key === "Home") {
+                      event.preventDefault();
+                      scroller.scrollTop = 0;
+                    } else if (event.key === "End") {
+                      event.preventDefault();
+                      scroller.scrollTop = scroller.scrollHeight;
+                    }
+                  });
+                }
+              }
+              for (const selectable of layer.querySelectorAll(".selectable-document [id]")) {
+                if (!selectable.hasAttribute("tabindex")) selectable.setAttribute("tabindex", "0");
+                if (!selectable.__eweSelectableWired) {
+                  selectable.__eweSelectableWired = true;
+                  selectable.addEventListener("mousedown", () => selectable.focus({ preventScroll: true }));
+                  selectable.addEventListener("keydown", event => {
+                    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
+                      event.preventDefault();
+                      const range = this.document.createRange();
+                      range.selectNodeContents(selectable);
+                      const selection = this.document.defaultView?.getSelection?.();
+                      if (selection) {
+                        selection.removeAllRanges();
+                        selection.addRange(range);
+                      }
+                    }
+                  });
+                }
+              }
+              layer.showModal();
+              newlyOpenedDialog = layer;
+            }
+          }
         } else {
           const open = layer.matches(":popover-open");
           if (hidden && open) layer.hidePopover();
           else if (!hidden && !open) layer.showPopover();
         }
       }
+      let restoreOpenerId = null;
+      while (this.modalOpenerStack.length > 0) {
+        const top = this.modalOpenerStack[this.modalOpenerStack.length - 1];
+        if (openDialogIds.has(top.dialogId)) break;
+        this.modalOpenerStack.pop();
+        restoreOpenerId = top.openerId;
+      }
+      if (restoreOpenerId) {
+        const opener = this.document.getElementById(restoreOpenerId);
+        if (opener && !opener.disabled && !opener.closest("[hidden], [inert]")) {
+          opener.focus({ preventScroll: true });
+        }
+      } else if (newlyOpenedDialog && newlyOpenedDialog.isConnected && newlyOpenedDialog.open) {
+        const candidate = Array.from(
+          newlyOpenedDialog.querySelectorAll(
+            "input:not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled):not(.skip-tab), [tabindex='0']"
+          )
+        ).find(node =>
+          node.closest("dialog") === newlyOpenedDialog && !node.closest("[hidden], [inert]")
+        );
+        if (candidate && this.document.activeElement !== candidate) {
+          candidate.focus({ preventScroll: true });
+        }
+      }
       for (const [canvas, nodeId] of this.drawingTargets.splice(0)) this.bindDrawing(canvas, nodeId);
+      for (const group of this.rangeSliders) {
+        if (!group.isConnected) continue;
+        const inputs = Array.from(group.children).filter(child => child.tagName === "INPUT" && child.type === "range");
+        if (inputs.length !== 2) continue;
+        const [lower, upper] = inputs;
+        const groupMin = Number(group.getAttribute("min") ?? 0);
+        const groupMax = Number(group.getAttribute("max") ?? 100);
+        const span = Math.max(1, groupMax - groupMin);
+        const lowVal = Number(lower.value);
+        const highVal = Number(upper.value);
+        const lowPct = Math.max(0, Math.min(100, ((lowVal - groupMin) / span) * 100));
+        const highPct = Math.max(0, Math.min(100, ((highVal - groupMin) / span) * 100));
+        group.style.setProperty("--ewe-range-low", lowPct + "%");
+        group.style.setProperty("--ewe-range-high", highPct + "%");
+        const lowMax = Number(lower.getAttribute("max") ?? groupMax);
+        const upMin = Number(upper.getAttribute("min") ?? groupMin);
+        lower.style.left = "0%";
+        lower.style.width = Math.max(0, Math.min(100, ((lowMax - groupMin) / span) * 100)) + "%";
+        upper.style.left = Math.max(0, Math.min(100, ((upMin - groupMin) / span) * 100)) + "%";
+        upper.style.width = Math.max(0, Math.min(100, ((groupMax - upMin) / span) * 100)) + "%";
+      }
+      syncRadioGroups(this.document);
+      syncTimeFields(this.document);
+      syncAnchoredPopovers(this.document);
       for (const target of this.pendingFocus.splice(0)) {
         if (!target.isConnected || target.closest("[hidden], [inert]")) continue;
         const focusable = target.matches("input, textarea, select, button, [tabindex]")
@@ -780,6 +1421,7 @@ export class FrameApplicator {
     return true;
   }
   discard(node) {
+    this.rangeSliders.delete(node);
     labeledInputWrappers.delete(node);
     portableDrawings.get(node)?.disconnect();
     portableDrawings.delete(node);
@@ -1059,6 +1701,7 @@ export class FrameApplicator {
         this.sharedKinds.set(el, wire.NodeKind[m.kind]);
         el.className = kind?.cls ?? "ewe-unknown";
         if (m.kind === wire.NodeKind.DRAWING_SURFACE) this.drawingTargets.push([el, m.nodeId]);
+        if (m.kind === wire.NodeKind.RANGE_SLIDER) this.rangeSliders.add(el);
         for (const [attr, value] of kind?.attrs ?? []) el.setAttribute(attr, value);
         el.setAttribute("primal-id", String(m.nodeId));
         if (m.kind === wire.NodeKind.OVERLAY && el.showPopover) {
@@ -1072,25 +1715,34 @@ export class FrameApplicator {
           const options = { signal: controller.signal };
           if (m.kind !== wire.NodeKind.BOTTOM_SHEET) {
             this.layers.add(el);
-            el.addEventListener("cancel", event => {
-              event.preventDefault();
+            const triggerCancel = () => {
               const cancel = Array.from(el.querySelectorAll('.ewe-cancel-button'))
                 .find(node => node.closest("dialog") === el && !node.disabled && !node.closest("[hidden]")
                   && node.hasAttribute("primal:onclick"));
               cancel?.click();
+              return Boolean(cancel);
+            };
+            el.addEventListener("cancel", event => {
+              event.preventDefault();
+              triggerCancel();
+            }, options);
+            el.addEventListener("keydown", event => {
+              if (event.key !== "Escape") return;
+              if (event.target?.closest?.("dialog") !== el) return;
+              event.preventDefault();
+              event.stopPropagation();
+              triggerCancel();
             }, options);
             if (m.kind === wire.NodeKind.MODAL) {
               el.addEventListener("click", event => {
                 if (event.target !== el || el.classList.contains("sheet-overlay-locked")) return;
                 const rect = el.getBoundingClientRect();
-                const outside = event.clientX < rect.left || event.clientX > rect.right
+                const syntheticZero = !event.isTrusted && event.clientX === 0 && event.clientY === 0;
+                const outside = syntheticZero
+                  || event.clientX < rect.left || event.clientX > rect.right
                   || event.clientY < rect.top || event.clientY > rect.bottom;
                 if (!outside) return;
-                const cancel = Array.from(el.querySelectorAll('.ewe-cancel-button'))
-                  .find(node => node.closest("dialog") === el && !node.disabled && !node.closest("[hidden]")
-                    && node.hasAttribute("primal:onclick"));
-                if (cancel) cancel.click();
-                else if (el.open) el.close();
+                if (!triggerCancel() && el.open) el.close();
               }, options);
             }
           } else {
@@ -1109,7 +1761,19 @@ export class FrameApplicator {
         const node = this.node(m.nodeId);
         const kind = this.sharedKinds.get(node);
         if (kind === "CHECKBOX" || kind === "RADIO") {
-          syncLabeledInput(d, node, m.text ?? "", kind === "RADIO" ? "ewe-radio-label" : "ewe-checkbox-label");
+          const text = m.text ?? "";
+          if (kind === "CHECKBOX") {
+            if (text) node.setAttribute("data-ewe-checkbox-text", text);
+            else node.removeAttribute("data-ewe-checkbox-text");
+          }
+          syncLabeledInput(d, node, text, kind === "RADIO" ? "ewe-radio-label" : "ewe-checkbox-label");
+          break;
+        }
+        if (kind === "TOGGLE") {
+          const text = m.text ?? "";
+          if (text) node.setAttribute("data-ewe-toggle-text", text);
+          else node.removeAttribute("data-ewe-toggle-text");
+          syncToggleLabel(d, node);
           break;
         }
         for (const child of Array.from(node.childNodes)) this.discard(child);
@@ -1121,16 +1785,30 @@ export class FrameApplicator {
         if (m.prop === wire.PropId.A11Y_LABEL && this.sharedKinds.get(node) === "RADIO") {
           syncLabeledInput(d, node, m.value?.v ?? "", "ewe-radio-label");
         }
+        if (this.sharedKinds.get(node) === "CHECKBOX" &&
+            (m.prop === wire.PropId.A11Y_LABEL || m.prop === wire.PropId.UTILITY_CLASSES)) {
+          syncCheckboxLabel(d, node);
+        }
+        if (this.sharedKinds.get(node) === "TOGGLE" &&
+            (m.prop === wire.PropId.A11Y_LABEL || m.prop === wire.PropId.UTILITY_CLASSES || m.prop === wire.PropId.ID)) {
+          syncToggleLabel(d, node);
+        }
         if (m.prop === wire.PropId.UTILITY_CLASSES && node.classList.contains("focus-on-update")) {
           this.pendingFocus.push(node);
         }
         break;
       }
-      case "AppendChild": this.node(m.parentId).appendChild(mountedNode(this.node(m.childId, true))); break;
+      case "AppendChild": {
+        const parent = this.node(m.parentId);
+        const container = labeledInputWrappers.get(parent)?.label ?? parent;
+        container.appendChild(mountedNode(this.node(m.childId, true)));
+        break;
+      }
       case "InsertBefore": {
         const parent = this.node(m.parentId);
+        const container = labeledInputWrappers.get(parent)?.label ?? parent;
         const before = mountedNode(this.node(m.beforeId));
-        parent.insertBefore(mountedNode(this.node(m.childId, true)), before);
+        container.insertBefore(mountedNode(this.node(m.childId, true)), before);
         break;
       }
       case "Remove": {
