@@ -101,6 +101,7 @@ const PROMISE_PROCEDURES: &[&str] = &[
     procedure::GET_QUARANTINE,
     procedure::LIST_QUARANTINES,
     procedure::CLEAR_QUARANTINE,
+    procedure::GET_ANCESTRY_LATEST,
 ];
 
 /// Configurable request and response limits for [`PromiseWorkerHost`].

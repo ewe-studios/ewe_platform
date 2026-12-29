@@ -2,7 +2,7 @@
 
 ## Active unit
 
-Story 9 (`09-retries-and-quarantine`) on branch `feat/story-09-retries-and-quarantine` is complete. All core, macro, Structured Query Language (SQL), server, transport, Cloudflare Durable Object (DO) alarm, and lockfile checks pass.
+Story 10 (`10-ancestry-group-id`) on branch `feat/story-10-ancestry-group-id` is complete. All core, Structured Query Language (SQL), server, Connect Remote Procedure Call (ConnectRPC), Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON), WebAssembly (WASM), Cloudflare Worker, and lockfile checks pass.
 
 ## Pull Request Status
 
@@ -15,6 +15,17 @@ Story 9 (`09-retries-and-quarantine`) on branch `feat/story-09-retries-and-quara
 7. **Story 7**: `feat/story-07-foundation-promise-server` — Implementation and local verification complete; live Cloudflare Edge proof pending. This unit adds `foundation_promise` (authoritative server, Connect Remote Procedure Call (ConnectRPC) and Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) routers, Cloudflare Workers `PromiseServerDo`, `PromiseWorkerDo`, `PromiseEdgeRouter`, and `examples/cf-promise`), forwards `wrangler.toml` DO bindings and `new_sqlite_classes` migrations in `foundation_sandbox`, and adds the Cloudflare deployment guide.
 8. **Story 8**: `feat/story-08-delayed-promises-and-schedules` — Complete. This unit adds delayed promises (`start_at`), recurring cron schedules, `tick_schedules`, lossless wire errors, native Valtron scheduling (`PromiseSchedulerTask`), and Cloudflare DO `alarm()` wakeups.
 9. **Story 9**: `feat/story-09-retries-and-quarantine` — Complete. This unit adds `ErrorTrace` retryability, `RetryPolicy` deterministic backoff, per-`(action_name, version, root_scope)` quarantine across in-memory and SQL stores, Protocol Buffers (Protobuf) and ConnectRPC wire bindings, plain HTTP/JSON `/v1/quarantines` routes, `RemotePromiseTransport` quarantine methods, and DO alarm sync on `SettleTask`.
+10. **Story 10**: `feat/story-10-ancestry-group-id` — Complete. This unit adds flat `ancestry_group_id`, `AncestrySnapshot`, `get_ancestry_latest`, `TaskContext::ancestry_latest`, SQLite and PostgreSQL partial indexes, Protobuf and ConnectRPC wire bindings, plain HTTP/JSON `/v1/ancestry/:group_id` and create-time `"ancestry"` responses, and `RemotePromiseTransport::get_ancestry_latest`.
+
+## Completed Verification (Story 10 Step 3)
+
+- Formatting: `cargo fmt -p foundation_promise -- --check` passes cleanly.
+- Linting: `cargo clippy --offline -p foundation_promise --features h3,testing --all-targets -- -D warnings` passes with zero warnings.
+- Server acceptance suite: `cargo test --offline -p foundation_promise --features h3,testing --test promise_server` passes `29/29` scenarios across in-process ConnectRPC, HTTP/1.1, HTTP/2, HTTP/3, and plain HTTP/JSON.
+- WebAssembly (WASM) client check: `cargo check --offline -p foundation_promise --target wasm32-unknown-unknown --no-default-features --features wasm-client` passes cleanly.
+- WASM worker check: `cargo check --offline -p foundation_promise --target wasm32-unknown-unknown --no-default-features --features worker` passes cleanly.
+- Cloudflare Worker release build: `worker-build --release -- --offline` builds `backends/foundation_promise/examples/cf-promise` cleanly.
+- Lockfile verification: `cargo run --offline --locked -p foundation_ci -- check-lockfiles` passes across all `47` checked manifests.
 
 ## Completed Verification (Story 9 Step 3)
 

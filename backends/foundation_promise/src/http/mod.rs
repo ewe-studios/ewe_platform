@@ -6,9 +6,10 @@ use crate::core::server::PromiseServer;
 use foundation_core::durable::promises::shared::{
     AuditEventQuery, CancelPromiseRequest, ClearQuarantineRequest, CreatePromiseRequest,
     CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
-    PauseScheduleRequest, PromiseStore, PromiseStoreError, QuarantineListQuery, QuarantineStatus,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, ScheduleListQuery,
-    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
+    PauseScheduleRequest, PromiseId, PromiseStore, PromiseStoreError, QuarantineListQuery,
+    QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
+    ScheduleListQuery, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    UpdateDocumentRequest,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -46,6 +47,7 @@ pub const HTTP_JSON_ROUTES: &[&str] = &[
     "/v1/quarantines",
     "/v1/quarantines/clear",
     "/v1/quarantines/:action_name/:version/:scope_key",
+    "/v1/ancestry/:group_id",
 ];
 
 /// Structured response returned by [`PromiseJsonRouter::handle_request`].
@@ -306,6 +308,21 @@ fn parse_quarantine_list_query(
     Ok(parsed)
 }
 
+fn parse_ancestry_exclude_query(
+    query: Option<&str>,
+) -> Result<Option<PromiseId>, PromiseServerError> {
+    let Some(raw_query) = query else {
+        return Ok(None);
+    };
+    for pair in raw_query.split('&').filter(|s| !s.is_empty()) {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if key == "exclude_promise_id" && !value.is_empty() {
+            return Ok(Some(parse_promise_id(value)?));
+        }
+    }
+    Ok(None)
+}
+
 /// Representational State Transfer (REST) JSON router backed by [`PromiseServer`].
 pub struct PromiseJsonRouter<S: PromiseStore + 'static> {
     server: Arc<PromiseServer<S>>,
@@ -359,10 +376,15 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                     Err(err) => return HttpJsonResponse::from_server_error(&err),
                 };
                 match self.server.create_promise(req).await {
-                    Ok(outcome) => HttpJsonResponse::ok_json(&json!({
-                        "created": outcome.is_created(),
-                        "promise": outcome.into_promise(),
-                    })),
+                    Ok(outcome) => {
+                        let created = outcome.is_created();
+                        let (promise, ancestry) = outcome.into_parts();
+                        HttpJsonResponse::ok_json(&json!({
+                            "created": created,
+                            "promise": promise,
+                            "ancestry": ancestry,
+                        }))
+                    }
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }
@@ -474,10 +496,15 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                     Err(err) => return HttpJsonResponse::from_server_error(&err),
                 };
                 match self.server.create_task(req).await {
-                    Ok(outcome) => HttpJsonResponse::ok_json(&json!({
-                        "created": outcome.is_created(),
-                        "promise": outcome.into_promise(),
-                    })),
+                    Ok(outcome) => {
+                        let created = outcome.is_created();
+                        let (promise, ancestry) = outcome.into_parts();
+                        HttpJsonResponse::ok_json(&json!({
+                            "created": created,
+                            "promise": promise,
+                            "ancestry": ancestry,
+                        }))
+                    }
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }
@@ -777,6 +804,21 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                     Ok(None) => HttpJsonResponse::from_server_error(&PromiseServerError::Store(
                         PromiseStoreError::NotFound,
                     )),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "ancestry", group_id]) => {
+                let exclude_promise_id = match parse_ancestry_exclude_query(query) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self
+                    .server
+                    .get_ancestry_latest(group_id, exclude_promise_id)
+                    .await
+                {
+                    Ok(snapshot) => HttpJsonResponse::ok_json(&snapshot),
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }

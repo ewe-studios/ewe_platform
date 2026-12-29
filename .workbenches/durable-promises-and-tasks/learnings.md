@@ -20,6 +20,7 @@
 | L14 | Story 7 foundation_promise server, worker-build js-sys requirement, and Cloudflare DO forwarding | Story 7 | 2026-12-29 |
 | L15 | Story 8 delayed promises, cron schedules, Valtron PromiseSchedulerTask, and Durable Object alarms | Story 8 | 2026-12-29 |
 | L16 | Story 9 wire retry and quarantine codecs, HTTP/JSON routes, and DO alarm sync on SettleTask | Story 9 | 2026-12-29 |
+| L17 | Story 10 verbatim ancestry codec, create-time AncestrySnapshot wire responses, and GetAncestryLatest | Story 10 | 2026-12-29 |
 
 ## L1
 
@@ -181,3 +182,12 @@ Story 9 (`09-retries-and-quarantine`) settles and verifies these server and wire
 - `PromiseServerDo::should_sync_alarm` must include `procedure::SETTLE_TASK` and `POST /v1/tasks/:id/settle` so Cloudflare Durable Object (DO) alarms arm immediately when a retryable failure reschedules a task with a future `start_at`.
 - Multi-task quarantine tests under one `root_scope` must lock a root parent task and attach detached child tasks with `parent_fence` to satisfy lineage rules.
 - Attaching a `QuarantineAlertSink` to the underlying `PromiseStore` delivers `Entered`, `Rejected`, `Relapsed`, and `Cleared` alerts across both ConnectRPC and plain Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) routes.
+
+## L17
+
+Story 10 (`10-ancestry-group-id`) settles and verifies these server and wire lessons:
+
+- `core/codec.rs` encodes and decodes `ancestry_group_id` verbatim without trimming or lowercasing. This preserves client-signed bytes for server signature verification before store normalization.
+- `CreatePromiseResponse` and `CreateTaskResponse` carry `AncestrySnapshot` over Protocol Buffers (Protobuf) and Connect Remote Procedure Call (ConnectRPC). Plain Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) `POST /v1/promises` and `POST /v1/tasks` unpack `outcome.into_parts()` and include `"ancestry"` in the response body.
+- `PromiseErrorKind::InvalidAncestryGroupId` (`42`) maps `PromiseStoreError::InvalidAncestryGroupId` losslessly over ConnectRPC and maps to HTTP `400` (`invalid_argument`) over plain HTTP/JSON.
+- `GetAncestryLatest` (`NO_SIDE_EFFECTS`) and `GET /v1/ancestry/:group_id` (with optional `?exclude_promise_id=<uuid>`) expose read-only `AncestrySnapshot` queries across native and Cloudflare Worker hosts.

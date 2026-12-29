@@ -6,8 +6,9 @@ use crate::core::codec::{
     decode_delete_schedule_req, decode_heartbeat_task_req, decode_lock_task_req,
     decode_pause_schedule_req, decode_quarantine_list_query, decode_register_worker_req,
     decode_resume_schedule_req, decode_schedule_list_query, decode_settle_promise_req,
-    decode_settle_task_req, decode_unlock_task_req, decode_update_document_req, encode_audit_page,
-    encode_create_outcome, encode_create_schedule_outcome, encode_promise, encode_quarantine_page,
+    decode_settle_task_req, decode_unlock_task_req, decode_update_document_req,
+    encode_ancestry_snapshot, encode_audit_page, encode_create_outcome,
+    encode_create_schedule_outcome, encode_promise, encode_quarantine_page,
     encode_quarantine_record, encode_schedule, encode_schedule_page, encode_tick_schedules_report,
     encode_worker_registration, parse_promise_id, parse_schedule_id, server_error_to_rpc,
 };
@@ -55,10 +56,11 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
     ) -> ConnectResult<Response<v1::CreatePromiseResponse>> {
         let req = decode_create_promise_req(request.msg).map_err(rpc_err)?;
         let outcome = self.server.create_promise(req).await.map_err(rpc_err)?;
-        let (created, promise) = encode_create_outcome(&outcome).map_err(rpc_err)?;
+        let (created, promise, ancestry) = encode_create_outcome(&outcome).map_err(rpc_err)?;
         Ok(Response::new(v1::CreatePromiseResponse {
             created,
             promise: MessageField::some(promise),
+            ancestry: ancestry.map_or_else(MessageField::none, MessageField::some),
             ..Default::default()
         }))
     }
@@ -70,10 +72,11 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
     ) -> ConnectResult<Response<v1::CreateTaskResponse>> {
         let req = decode_create_task_req(request.msg).map_err(rpc_err)?;
         let outcome = self.server.create_task(req).await.map_err(rpc_err)?;
-        let (created, promise) = encode_create_outcome(&outcome).map_err(rpc_err)?;
+        let (created, promise, ancestry) = encode_create_outcome(&outcome).map_err(rpc_err)?;
         Ok(Response::new(v1::CreateTaskResponse {
             created,
             promise: MessageField::some(promise),
+            ancestry: ancestry.map_or_else(MessageField::none, MessageField::some),
             ..Default::default()
         }))
     }
@@ -507,6 +510,30 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
             .map_or_else(MessageField::none, MessageField::some);
         Ok(Response::new(v1::ClearQuarantineResponse {
             record,
+            ..Default::default()
+        }))
+    }
+
+    async fn get_ancestry_latest(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::GetAncestryLatestRequest>,
+    ) -> ConnectResult<Response<v1::GetAncestryLatestResponse>> {
+        let exclude_promise_id = request
+            .msg
+            .exclude_promise_id
+            .as_deref()
+            .map(parse_promise_id)
+            .transpose()
+            .map_err(rpc_err)?;
+        let snapshot = self
+            .server
+            .get_ancestry_latest(&request.msg.ancestry_group_id, exclude_promise_id)
+            .await
+            .map_err(rpc_err)?;
+        let encoded = encode_ancestry_snapshot(&snapshot).map_err(rpc_err)?;
+        Ok(Response::new(v1::GetAncestryLatestResponse {
+            snapshot: MessageField::some(encoded),
             ..Default::default()
         }))
     }

@@ -6,13 +6,13 @@ use crate::core::config::{
 use foundation_compact::crypto::SignatureVerifier;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
-    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
-    DeleteScheduleRequest, LockTaskRequest, PauseScheduleRequest, Promise, PromiseId, PromiseStore,
-    PromiseStoreError, QuarantineListQuery, QuarantinePage, QuarantineRecord, ReleaseLockRequest,
-    RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery,
-    SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
-    UpdateDocumentRequest,
+    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
+    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    PauseScheduleRequest, Promise, PromiseId, PromiseStore, PromiseStoreError, QuarantineListQuery,
+    QuarantinePage, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
+    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TickSchedulesReport, UpdateDocumentRequest,
 };
 use futures::future::BoxFuture;
 use std::collections::BTreeMap;
@@ -641,6 +641,23 @@ impl<S: PromiseStore> PromiseServer<S> {
     ) -> Result<Option<QuarantineRecord>, PromiseServerError> {
         self.store
             .clear_quarantine(req)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id`, optionally excluding
+    /// `exclude_promise_id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when validation or storage fails.
+    pub async fn get_ancestry_latest(
+        &self,
+        ancestry_group_id: &str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> Result<AncestrySnapshot, PromiseServerError> {
+        self.store
+            .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
             .await
             .map_err(PromiseServerError::from)
     }

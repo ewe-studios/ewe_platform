@@ -14,14 +14,14 @@ use foundation_connectrpc::H3Transport;
 use foundation_connectrpc::{H1Transport, H2Transport, Transport};
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CanonicalSigningPayload,
-    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
-    MemoryPromiseStore, PauseScheduleRequest, Promise, PromiseConfig, PromiseId, PromiseTransport,
-    QuarantineAlert, QuarantineAlertSink, QuarantineListQuery, QuarantinePage, QuarantineRecord,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId,
-    ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    TickSchedulesReport, UpdateDocumentRequest,
+    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
+    CanonicalSigningPayload, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
+    LockTaskRequest, MemoryPromiseStore, PauseScheduleRequest, Promise, PromiseConfig, PromiseId,
+    PromiseTransport, QuarantineAlert, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
+    QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule,
+    ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TickSchedulesReport, UpdateDocumentRequest,
 };
 use foundation_core::valtron::SimulatedClock;
 use foundation_netio::http::NativeHttpClient;
@@ -730,6 +730,23 @@ pub trait PromiseTransportDriver: Send + Sync {
     > {
         let transport = self.remote_transport();
         Box::pin(async move { transport.clear_quarantine(req).await })
+    }
+
+    /// Executes `get_ancestry_latest` through this driver.
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> DriverFuture<
+        'a,
+        Result<AncestrySnapshot, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move {
+            transport
+                .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
+                .await
+        })
     }
 }
 

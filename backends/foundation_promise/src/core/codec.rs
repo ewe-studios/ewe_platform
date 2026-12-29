@@ -7,10 +7,10 @@ use foundation_compact::crypto::{ActorPublicKey, RequestSignature};
 use foundation_compact::uuid::UuidV8;
 use foundation_connectrpc::{Code, ConnectError, ErrorDetail};
 use foundation_core::durable::promises::shared::{
-    AuditEventPage, AuditEventQuery, AuditEventType, BackoffStrategy, CancelPromiseRequest,
-    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, DocumentMetadata,
-    LockTaskRequest, MisfirePolicy, OverlapPolicy, PauseScheduleRequest, Promise,
+    AncestrySnapshot, AuditEventPage, AuditEventQuery, AuditEventType, BackoffStrategy,
+    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
+    DocumentMetadata, LockTaskRequest, MisfirePolicy, OverlapPolicy, PauseScheduleRequest, Promise,
     PromiseAuditEvent, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
     PromiseStoreError, QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord,
     QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy,
@@ -795,6 +795,7 @@ pub fn encode_promise(promise: &Promise) -> Result<v1::Promise, PromiseServerErr
         document_version: promise.document_version,
         start_at: promise.start_at,
         quarantine_policy,
+        ancestry_group_id: promise.ancestry_group_id.clone(),
         ..Default::default()
     })
 }
@@ -841,22 +842,77 @@ pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> 
         document,
         document_version: wire.document_version,
         quarantine_policy,
-        ancestry_group_id: None,
+        ancestry_group_id: wire.ancestry_group_id,
     })
 }
 
-/// Encodes [`CreateOutcome`] into `(created, v1::Promise)`.
+/// Encodes [`AncestrySnapshot`] into [`v1::AncestrySnapshot`].
 ///
 /// # Errors
 ///
 /// Returns [`PromiseServerError::InvalidRequest`] if promise encoding fails.
-pub fn encode_create_outcome(
-    outcome: &CreateOutcome,
-) -> Result<(bool, v1::Promise), PromiseServerError> {
-    Ok((outcome.is_created(), encode_promise(outcome.promise())?))
+pub fn encode_ancestry_snapshot(
+    snapshot: &AncestrySnapshot,
+) -> Result<v1::AncestrySnapshot, PromiseServerError> {
+    let latest = snapshot
+        .latest
+        .as_ref()
+        .map(encode_promise)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    let latest_resolved = snapshot
+        .latest_resolved
+        .as_ref()
+        .map(encode_promise)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    Ok(v1::AncestrySnapshot {
+        latest,
+        latest_resolved,
+        ..Default::default()
+    })
 }
 
-/// Decodes `(created, Option<v1::Promise>)` into [`CreateOutcome`].
+/// Decodes [`v1::AncestrySnapshot`] into [`AncestrySnapshot`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if any contained promise is malformed.
+pub fn decode_ancestry_snapshot(
+    wire: v1::AncestrySnapshot,
+) -> Result<AncestrySnapshot, PromiseServerError> {
+    let latest = wire.latest.into_option().map(decode_promise).transpose()?;
+    let latest_resolved = wire
+        .latest_resolved
+        .into_option()
+        .map(decode_promise)
+        .transpose()?;
+    Ok(AncestrySnapshot {
+        latest,
+        latest_resolved,
+    })
+}
+
+/// Encodes [`CreateOutcome`] into `(created, v1::Promise, Option<v1::AncestrySnapshot>)`.
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if promise or ancestry encoding fails.
+pub fn encode_create_outcome(
+    outcome: &CreateOutcome,
+) -> Result<(bool, v1::Promise, Option<v1::AncestrySnapshot>), PromiseServerError> {
+    let ancestry = outcome
+        .ancestry()
+        .map(encode_ancestry_snapshot)
+        .transpose()?;
+    Ok((
+        outcome.is_created(),
+        encode_promise(outcome.promise())?,
+        ancestry,
+    ))
+}
+
+/// Decodes `(created, Option<v1::Promise>, Option<v1::AncestrySnapshot>)` into [`CreateOutcome`].
 ///
 /// # Errors
 ///
@@ -864,15 +920,17 @@ pub fn encode_create_outcome(
 pub fn decode_create_outcome(
     created: bool,
     promise: Option<v1::Promise>,
+    ancestry: Option<v1::AncestrySnapshot>,
 ) -> Result<CreateOutcome, PromiseServerError> {
     let wire = promise.ok_or_else(|| {
         PromiseServerError::InvalidRequest(String::from("create response missing promise"))
     })?;
     let domain = decode_promise(wire)?;
+    let decoded_ancestry = ancestry.map(decode_ancestry_snapshot).transpose()?;
     Ok(if created {
-        CreateOutcome::created(domain, None)
+        CreateOutcome::created(domain, decoded_ancestry)
     } else {
-        CreateOutcome::existing(domain, None)
+        CreateOutcome::existing(domain, decoded_ancestry)
     })
 }
 
@@ -1096,6 +1154,7 @@ pub fn encode_create_promise_req(
             .quarantine_policy
             .map(encode_quarantine_policy)
             .map_or_else(MessageField::none, MessageField::some),
+        ancestry_group_id: req.payload.ancestry_group_id.clone(),
         ..Default::default()
     })
 }
@@ -1143,7 +1202,7 @@ pub fn decode_create_promise_req(
             deadline: wire.deadline,
             document,
             quarantine_policy,
-            ancestry_group_id: None,
+            ancestry_group_id: wire.ancestry_group_id,
         },
     })
 }
@@ -1180,6 +1239,7 @@ pub fn encode_create_task_req(
             .quarantine_policy
             .map(encode_quarantine_policy)
             .map_or_else(MessageField::none, MessageField::some),
+        ancestry_group_id: req.payload.ancestry_group_id.clone(),
         ..Default::default()
     })
 }
@@ -1233,7 +1293,7 @@ pub fn decode_create_task_req(
             document,
             retry_policy,
             quarantine_policy,
-            ancestry_group_id: None,
+            ancestry_group_id: wire.ancestry_group_id,
         },
     })
 }
@@ -1701,6 +1761,7 @@ pub fn encode_schedule(schedule: &Schedule) -> Result<v1::Schedule, PromiseServe
             .quarantine_policy
             .map(encode_quarantine_policy)
             .map_or_else(MessageField::none, MessageField::some),
+        ancestry_group_id: schedule.ancestry_group_id.clone(),
         ..Default::default()
     })
 }
@@ -1753,7 +1814,7 @@ pub fn decode_schedule(wire: v1::Schedule) -> Result<Schedule, PromiseServerErro
         updated_at: wire.updated_at,
         retry_policy,
         quarantine_policy,
-        ancestry_group_id: None,
+        ancestry_group_id: wire.ancestry_group_id,
     })
 }
 
@@ -1820,6 +1881,7 @@ pub fn encode_create_schedule_req(
             .quarantine_policy
             .map(encode_quarantine_policy)
             .map_or_else(MessageField::none, MessageField::some),
+        ancestry_group_id: req.payload.ancestry_group_id.clone(),
         ..Default::default()
     })
 }
@@ -1871,7 +1933,7 @@ pub fn decode_create_schedule_req(
             misfire_policy,
             retry_policy,
             quarantine_policy,
-            ancestry_group_id: None,
+            ancestry_group_id: wire.ancestry_group_id,
         },
     })
 }
@@ -2260,7 +2322,10 @@ fn encode_error_parts(err: &PromiseServerError) -> (Code, v1::PromiseErrorDetail
             }
             PromiseStoreError::InvalidAncestryGroupId { reason } => {
                 detail.message.clone_from(reason);
-                (Code::InvalidArgument, v1::PromiseErrorKind::Unspecified)
+                (
+                    Code::InvalidArgument,
+                    v1::PromiseErrorKind::InvalidAncestryGroupId,
+                )
             }
             PromiseStoreError::Quarantined {
                 action_name,
@@ -2485,6 +2550,11 @@ fn decode_error_detail(detail: v1::PromiseErrorDetail) -> PromiseServerError {
         }
         Some(v1::PromiseErrorKind::InvalidQuarantinePolicy) => {
             PromiseServerError::Store(PromiseStoreError::InvalidQuarantinePolicy {
+                reason: detail.message,
+            })
+        }
+        Some(v1::PromiseErrorKind::InvalidAncestryGroupId) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidAncestryGroupId {
                 reason: detail.message,
             })
         }

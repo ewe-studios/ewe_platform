@@ -90,6 +90,7 @@ enum PromiseErrorKind {
   PROMISE_ERROR_KIND_INVALID_RETRY_POLICY = 39;
   PROMISE_ERROR_KIND_INVALID_QUARANTINE_POLICY = 40;
   PROMISE_ERROR_KIND_QUARANTINED = 41;
+  PROMISE_ERROR_KIND_INVALID_ANCESTRY_GROUP_ID = 42;
 }
 
 enum ScheduleStatus {
@@ -281,6 +282,12 @@ message Promise {
   uint64 document_version = 19;
   optional uint64 start_at = 20;
   QuarantinePolicy quarantine_policy = 21;
+  optional string ancestry_group_id = 22;
+}
+
+message AncestrySnapshot {
+  Promise latest = 1;
+  Promise latest_resolved = 2;
 }
 
 message PromiseHandle {
@@ -297,6 +304,7 @@ message PromiseHandle {
   PromiseStatus status = 11;
   optional string task_id = 12;
   optional TaskStatus task_status = 13;
+  optional string ancestry_group_id = 14;
 }
 
 // Lossless typed error detail attached to ConnectRPC error responses.
@@ -330,11 +338,13 @@ message CreatePromiseRequest {
   PromiseDocument document = 12;
   optional uint64 start_at = 13;
   QuarantinePolicy quarantine_policy = 14;
+  optional string ancestry_group_id = 15;
 }
 
 message CreatePromiseResponse {
   bool created = 1;
   Promise promise = 2;
+  AncestrySnapshot ancestry = 3;
 }
 
 message CreateTaskRequest {
@@ -353,11 +363,13 @@ message CreateTaskRequest {
   optional uint64 start_at = 13;
   RetryPolicy retry_policy = 14;
   QuarantinePolicy quarantine_policy = 15;
+  optional string ancestry_group_id = 16;
 }
 
 message CreateTaskResponse {
   bool created = 1;
   Promise promise = 2;
+  AncestrySnapshot ancestry = 3;
 }
 
 message GetByIdRequest {
@@ -569,6 +581,7 @@ message Schedule {
   uint64 updated_at = 19;
   RetryPolicy retry_policy = 20;
   QuarantinePolicy quarantine_policy = 21;
+  optional string ancestry_group_id = 22;
 }
 
 message CreateScheduleRequest {
@@ -585,6 +598,7 @@ message CreateScheduleRequest {
   MisfirePolicy misfire_policy = 11;
   RetryPolicy retry_policy = 12;
   QuarantinePolicy quarantine_policy = 13;
+  optional string ancestry_group_id = 14;
 }
 
 message CreateScheduleResponse {
@@ -676,6 +690,15 @@ message ClearQuarantineResponse {
   QuarantineRecord record = 1;
 }
 
+message GetAncestryLatestRequest {
+  string ancestry_group_id = 1;
+  optional string exclude_promise_id = 2;
+}
+
+message GetAncestryLatestResponse {
+  AncestrySnapshot snapshot = 1;
+}
+
 service PromiseService {
   rpc CreatePromise(CreatePromiseRequest) returns (CreatePromiseResponse);
   rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);
@@ -724,4 +747,7 @@ service PromiseService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   rpc ClearQuarantine(ClearQuarantineRequest) returns (ClearQuarantineResponse);
+  rpc GetAncestryLatest(GetAncestryLatestRequest) returns (GetAncestryLatestResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
