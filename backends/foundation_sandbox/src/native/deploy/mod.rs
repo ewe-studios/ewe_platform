@@ -239,6 +239,8 @@ pub async fn cloudflare(
             request.identity.owner().to_owned(),
         ),
         ("EWE_SANDBOX_HOST_NAME", request.identity.name().to_owned()),
+        ("AGENT_RPC_LOCAL_PRINCIPAL", worker.clone()),
+        ("AGENT_RPC_PUBLIC_URL", expected_url.to_owned()),
     ] {
         plan.bindings.push(Binding::PlainText {
             name: name.to_owned(),

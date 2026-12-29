@@ -92,8 +92,10 @@ ewe_sandbox stop --host cf-promises --name cf-promise
 
 ## Verification status
 
-- Verified on Apple Silicon macOS: `foundation_promise` (`worker` and `wasm-client` features) and `cf-promise` compile cleanly for `wasm32-unknown-unknown`.
-- Verified on Apple Silicon macOS: `worker-build` `0.8.7` builds the release bundle (`build/index.js`, `build/index_bg.wasm`, and `build/worker/shim.mjs`) cleanly in offline mode.
+- Verified on Apple Silicon macOS (29 December 2026): `foundation_promise` (`worker` and `wasm-client` features) and `cf-promise` compile cleanly for `wasm32-unknown-unknown`.
+- Verified on Apple Silicon macOS (29 December 2026): `ewe_sandbox` (`--features deploy-cloudflare-cli,native-lan`) deploys a personal Cloudflare control plane (`example-cf`) and registers the local alias `promise-demo`.
+- Verified live on Cloudflare Edge (29 December 2026): `ewe_sandbox deploy --host promise-demo --name cf-promise backends/foundation_promise/examples/cf-promise` builds the 4.7 MB WebAssembly bundle via `FROM ewe/Cloudflare:0.5.0`, publishes `PromiseServerDo` and `PromiseWorkerDo` with SQLite migration `v1`, and returns the live `workers.dev` endpoint.
+- Verified live on Cloudflare Edge (29 December 2026): `GET /healthz` returns Hypertext Transfer Protocol (HTTP) 200 with `{"status":"ok"}`.
+- Verified live on Cloudflare Edge (29 December 2026): the native `cf-promise` client (`cargo run --offline --manifest-path backends/foundation_promise/examples/cf-promise/Cargo.toml --bin client -- --url <live-url> --order-id order-100`) executes `process_order` across three distinct worker Durable Objects (`worker-1`, `worker-2`, `worker-3`), settles to `Resolved` with `order_settled:order-100(inventory_ok:order-100,charged:order-100)` and `document_version=1`, and returns a 10-event SQLite audit trail.
+- Verified live on Cloudflare Edge (29 December 2026): `GET /v1/workers` lists all three automatically registered worker Durable Objects (`worker-1`, `worker-2`, `worker-3`) with distinct Edwards-curve Digital Signature Algorithm (Ed25519) public keys and capabilities (`charge_payment`, `process_order`, `validate_inventory`).
 - Verified on Apple Silicon macOS: `foundation_sandbox` test `project_snapshot_forwards_durable_object_bindings_and_migrations` confirms `wrangler.toml` Durable Object bindings and `new_sqlite_classes` migrations forward into `PreparedWorkloadModules` and pass `DeploymentPlan` validation.
-- Verified on Apple Silicon macOS: `ewe_sandbox` compiles with `--features deploy-cloudflare-cli` and `foundation_ci check-lockfiles` passes across all 46 tracked manifests.
-- Pending live hosted verification: this Mac has no registered personal Cloudflare control plane (`ewe_sandbox hosts` lists only `dark-tower`), `wrangler` is not installed locally, and the unsandboxed live Cloudflare publish prompt timed out waiting for approval.

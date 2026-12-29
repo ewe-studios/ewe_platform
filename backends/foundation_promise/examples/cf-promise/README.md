@@ -68,6 +68,25 @@ ewe_sandbox deploy fetch --host cf-promises --name cf-promise /workers/worker-1/
 ewe_sandbox deploy fetch --host cf-promises --name cf-promise /v1/audit
 ```
 
+## Run the Native Client
+
+Run the native client against the live Cloudflare Worker address:
+
+```sh
+cargo run --manifest-path backends/foundation_promise/examples/cf-promise/Cargo.toml \
+  --bin client -- --url https://<your-worker>.workers.dev --order-id order-100
+```
+
+The first request triggers automatic registration of `worker-1`, `worker-2`, and `worker-3`.
+The client creates `order-100`, waits for settlement across the worker Durable Objects, and prints the SQLite audit trail.
+
+## Live Verification Status
+
+- Verified live on Cloudflare Edge (29 December 2026) from Apple Silicon macOS using `ewe_sandbox deploy --host promise-demo --name cf-promise backends/foundation_promise/examples/cf-promise` (`FROM ewe/Cloudflare:0.5.0`).
+- `GET /healthz` returns Hypertext Transfer Protocol (HTTP) 200 with `{"status":"ok"}`.
+- `GET /v1/workers` lists `worker-1`, `worker-2`, and `worker-3` with distinct Edwards-curve Digital Signature Algorithm (Ed25519) public keys and capabilities (`charge_payment`, `process_order`, `validate_inventory`).
+- The native client settles `order-100` to `Resolved` (`order_settled:order-100(inventory_ok:order-100,charged:order-100)`, `document_version=1`) across all three worker Durable Objects and reads all 10 SQLite audit events.
+
 ## Cleanup
 
 Remove the deployed Worker and its Durable Object bindings:

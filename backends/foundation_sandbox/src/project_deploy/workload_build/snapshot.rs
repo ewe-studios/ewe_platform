@@ -174,6 +174,8 @@ pub async fn build_project_worker(
     };
     let prepared = match &target.tool {
         WorkerBase::Ewe(version) => {
+            resolve_relative_cargo_paths(&files, project, &snapshot, limits.max_message_bytes)
+                .await?;
             prepare_ewe_project(
                 ctx,
                 &*commands,
@@ -201,7 +203,9 @@ pub async fn build_project_worker(
     let described = prepared
         .describe(&files, target, source_sha256, &recipe, build_limits)
         .await?;
-    let bytes = prepared.bytes(&files, build_limits.read_chunk_bytes);
+    let chunk = std::num::NonZeroUsize::new(limits.chunk_bytes)
+        .unwrap_or(build_limits.read_chunk_bytes);
+    let bytes = prepared.bytes(&files, chunk);
     drop(custody);
     Ok(PreparedWorkerUpload {
         manifest: described.manifest,
@@ -297,6 +301,89 @@ async fn copy_project(
         }
     }
     Ok(format!("{:x}", hash.finalize()))
+}
+
+async fn resolve_relative_cargo_paths(
+    files: &NativeFs,
+    project: &Path,
+    snapshot: &Path,
+    limit: usize,
+) -> Result<(), DeployError> {
+    let manifest_path = snapshot.join("Cargo.toml");
+    let Ok(bytes) = read_small(files, manifest_path.clone(), limit).await else {
+        return Ok(());
+    };
+    let Ok(text) = std::str::from_utf8(&bytes) else {
+        return Ok(());
+    };
+    let Ok(mut doc) = toml::from_str::<toml::Value>(text) else {
+        return Ok(());
+    };
+    let mut changed = false;
+    let Some(root) = doc.as_table_mut() else {
+        return Ok(());
+    };
+    let project_root = files
+        .canonicalize_path_async(project.to_path_buf())
+        .await
+        .unwrap_or_else(|_| project.to_path_buf());
+    for section in ["dependencies", "dev-dependencies", "build-dependencies"] {
+        if let Some(table) = root.get_mut(section).and_then(toml::Value::as_table_mut) {
+            rewrite_dep_table(files, &project_root, table, &mut changed).await;
+        }
+    }
+    if let Some(targets) = root.get_mut("target").and_then(toml::Value::as_table_mut) {
+        for (_, target_cfg) in targets.iter_mut() {
+            if let Some(target_table) = target_cfg.as_table_mut() {
+                for section in ["dependencies", "dev-dependencies", "build-dependencies"] {
+                    if let Some(table) = target_table
+                        .get_mut(section)
+                        .and_then(toml::Value::as_table_mut)
+                    {
+                        rewrite_dep_table(files, &project_root, table, &mut changed).await;
+                    }
+                }
+            }
+        }
+    }
+    if changed {
+        let encoded = toml::to_string(&doc).map_err(|_| file_error())?;
+        files
+            .write_path_async(manifest_path, encoded.into_bytes())
+            .await
+            .map_err(|_| file_error())?;
+    }
+    Ok(())
+}
+
+async fn rewrite_dep_table(
+    files: &NativeFs,
+    project_root: &Path,
+    table: &mut toml::map::Map<String, toml::Value>,
+    changed: &mut bool,
+) {
+    for (_, spec) in table.iter_mut() {
+        let Some(entry) = spec.as_table_mut() else {
+            continue;
+        };
+        let Some(path_value) = entry.get_mut("path") else {
+            continue;
+        };
+        let Some(raw) = path_value.as_str() else {
+            continue;
+        };
+        let rel = Path::new(raw);
+        if !rel.is_relative() {
+            continue;
+        }
+        let candidate = project_root.join(rel);
+        if let Ok(resolved) = files.canonicalize_path_async(candidate).await {
+            if let Some(resolved_str) = resolved.to_str() {
+                *path_value = toml::Value::String(resolved_str.to_owned());
+                *changed = true;
+            }
+        }
+    }
 }
 
 fn invalid_configuration() -> DeployError {
