@@ -260,7 +260,8 @@ async fn ensure_visible(
         .get("panel-description")
         .and_then(|entry| entry.bounds)
         .map_or(140.0, |b| b.y + b.height + 4.0);
-    let bottom_limit = (height - 320.0).max(top_margin + 80.0);
+    // Reserve 400 pixels below the trigger so the 9 INTERFACES options (~345 pixels) fit inside Sway's 958-pixel Wayland window.
+    let bottom_limit = (height - 400.0).max(top_margin + 80.0);
     let mut previous_y = window
         .elements
         .get(&target_id)
