@@ -93,5 +93,7 @@ ewe_sandbox stop --host cf-promises --name cf-promise
 ## Verification status
 
 - Verified on Apple Silicon macOS: `foundation_promise` (`worker` and `wasm-client` features) and `cf-promise` compile cleanly for `wasm32-unknown-unknown`.
+- Verified on Apple Silicon macOS: `worker-build` `0.8.7` builds the release bundle (`build/index.js`, `build/index_bg.wasm`, and `build/worker/shim.mjs`) cleanly in offline mode.
 - Verified on Apple Silicon macOS: `foundation_sandbox` test `project_snapshot_forwards_durable_object_bindings_and_migrations` confirms `wrangler.toml` Durable Object bindings and `new_sqlite_classes` migrations forward into `PreparedWorkloadModules` and pass `DeploymentPlan` validation.
-- Pending live hosted verification: end-to-end Cloudflare Edge deployment and live worker execution with an active Cloudflare account token.
+- Verified on Apple Silicon macOS: `ewe_sandbox` compiles with `--features deploy-cloudflare-cli` and `foundation_ci check-lockfiles` passes across all 46 tracked manifests.
+- Pending live hosted verification: this Mac has no registered personal Cloudflare control plane (`ewe_sandbox hosts` lists only `dark-tower`), `wrangler` is not installed locally, and the unsandboxed live Cloudflare publish prompt timed out waiting for approval.

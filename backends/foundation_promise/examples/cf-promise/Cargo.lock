@@ -382,6 +382,7 @@ dependencies = [
  "foundation_core",
  "foundation_macros",
  "foundation_promise",
+ "js-sys",
  "serde",
  "serde_json",
  "wasm-bindgen",
