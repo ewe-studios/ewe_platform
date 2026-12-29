@@ -1432,22 +1432,22 @@ import SwiftUI
       return nil
     }
 
-    private static func collectChartReadings(store: NodeStore, canvasNode: Node) -> [String: String] {
-      var scope = canvasNode.parent.flatMap { store.node($0) }
+    private static func collectChartReadings(store: NodeStore, canvasNode: NodeRecord) -> [String: String] {
+      var scope = canvasNode.parent.flatMap { store.record($0) }
       var depth = 0
       while let current = scope, depth < 8 {
         let cls = current.props[.utilityClasses]?.description ?? ""
         if cls.contains("explorer-chart-case") { break }
         let hasReadings = current.children.contains { cid in
-          (store.node(cid)?.props[.utilityClasses]?.description ?? "").contains("chart-readings")
+          (store.record(cid)?.props[.utilityClasses]?.description ?? "").contains("chart-readings")
         }
         if hasReadings { break }
-        scope = current.parent.flatMap { store.node($0) }
+        scope = current.parent.flatMap { store.record($0) }
         depth += 1
       }
       guard let root = scope else { return [:] }
       var out: [String: String] = [:]
-      func walk(_ node: Node) {
+      func walk(_ node: NodeRecord) {
         if node.id != canvasNode.id && node.children.isEmpty {
           if let id = node.props[.id]?.description, !id.isEmpty,
              let text = node.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
@@ -1455,7 +1455,7 @@ import SwiftUI
           }
         }
         for cid in node.children {
-          if let child = store.node(cid) { walk(child) }
+          if let child = store.record(cid) { walk(child) }
         }
       }
       walk(root)
