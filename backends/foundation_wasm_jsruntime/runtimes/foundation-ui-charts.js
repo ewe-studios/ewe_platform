@@ -248,10 +248,23 @@ function collectLabels(canvas) {
   for (const el of nodes) {
     const id = el.getAttribute("id");
     if (!id || el === canvas) continue;
+    if (el.children && el.children.length > 0) continue;
     const text = (el.textContent ?? "").trim();
     if (text) labels.set(id, text);
   }
   return labels;
+}
+
+function unblockOverlaySiblings(canvas) {
+  const scope = canvas.closest?.(".round-plot, .solid-field, .round-label-plane, .radar-plot-232, .radar-plot-204, .acceptance-card, .explorer-chart-case")
+    ?? canvas.parentElement;
+  if (!scope) return;
+  const overlays = scope.querySelectorAll?.(
+    ".solid-overlay, .round-center, .round-slot, .radar-slot, .cash-overlay"
+  ) ?? [];
+  for (const overlay of overlays) {
+    if (overlay !== canvas) overlay.style.pointerEvents = "none";
+  }
 }
 
 function isGridMark(name) {
@@ -449,6 +462,7 @@ function buildGuides(canvas, drawing, style, wire) {
     if (!source && !tip) continue;
     const sector = tip && !radial ? readSector(mark.commands, wire) : null;
     const node = flow ? readFlowNode(mark, labels, wire) : null;
+    const ribbon = flow && isRibbonMark(mark, wire) ? mark.commands : null;
     const location = sector
       ? sectorMiddle(sector)
       : markCenter(mark.commands, wire, pointGuides);
@@ -459,6 +473,7 @@ function buildGuides(canvas, drawing, style, wire) {
       location,
       sector,
       node,
+      ribbon,
       band: readStackBand(mark, limit, wire),
       radialLimit: null,
       sessionPitch: null,
@@ -585,7 +600,7 @@ function hitTest(guides, bounds, px, py) {
     return null;
   }
   if (guides.axis === "nodes") {
-    return candidates.find(d => {
+    const nodeHit = candidates.find(d => {
       if (!d.node) return false;
       const r = d.node.painted ?? {
         x: bounds.x + d.node.start[0] * bounds.w,
@@ -593,8 +608,25 @@ function hitTest(guides, bounds, px, py) {
         w: (d.node.end[0] - d.node.start[0]) * bounds.w,
         h: (d.node.end[1] - d.node.start[1]) * bounds.h,
       };
-      return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
-    }) ?? null;
+      return px >= r.x - 8 && px <= r.x + r.w + 8 && py >= r.y - 4 && py <= r.y + r.h + 4;
+    });
+    if (nodeHit) return nodeHit;
+    const nx = (px - bounds.x) / Math.max(1, bounds.w);
+    const ny = (py - bounds.y) / Math.max(1, bounds.h);
+    const ribbonHit = candidates.find(d => {
+      if (!d.ribbon) return false;
+      const c = d.ribbon;
+      const x0 = Math.min(c[0].x, c[1].x);
+      const x1 = Math.max(c[0].x, c[1].x);
+      if (nx < x0 - 0.02 || nx > x1 + 0.02) return false;
+      const t = Math.max(0, Math.min(1, (nx - c[0].x) / Math.max(1e-4, c[1].x - c[0].x)));
+      const s = t * t * (3 - 2 * t);
+      const yTop = c[0].y + (c[1].y - c[0].y) * s;
+      const yBot = c[3].y + (c[2].y - c[3].y) * s;
+      return ny >= Math.min(yTop, yBot) - 0.03 && ny <= Math.max(yTop, yBot) + 0.03;
+    });
+    if (ribbonHit) return ribbonHit;
+    return null;
   }
   if (candidates[0].radialLimit !== null) {
     const cx = bounds.x + bounds.w / 2;
@@ -1450,6 +1482,7 @@ export function bindChartSurface(canvas, drawing, wire) {
   }
 
   function ensureGuides() {
+    unblockOverlaySiblings(canvas);
     if (!state.style) state.style = readChartStyle(canvas);
     state.guides = buildGuides(canvas, drawing, state.style, wire);
     if (state.guides.candidates.length > 0) {

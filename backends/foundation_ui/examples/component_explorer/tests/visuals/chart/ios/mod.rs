@@ -13,7 +13,6 @@ use crate::harness::visuals_root;
 const IOS_THEME_VARIANTS: [VisualThemeVariant; 2] =
     [VisualThemeVariant::AppleIos, VisualThemeVariant::GpuiKit];
 
-/// Focused section crop rectangles inside a 1206x2622 iOS Simulator frame.
 const CHART_SECTIONS: [(&str, VisualCrop); 6] = [
     ("area-light", VisualCrop::new(36, 260, 1134, 500)),
     ("bar-light", VisualCrop::new(36, 780, 1134, 500)),

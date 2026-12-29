@@ -19,6 +19,9 @@ mod carousel;
 #[cfg(feature = "server")]
 mod catalog;
 #[cfg(feature = "server")]
+#[path = "controls/chart/live.rs"]
+mod chart;
+#[cfg(feature = "server")]
 mod collection;
 #[cfg(feature = "server")]
 #[path = "controls/color_picker_sheet/mod.rs"]
@@ -33,8 +36,17 @@ mod date_picker;
 #[path = "controls/dialog/live.rs"]
 mod dialog;
 #[cfg(feature = "server")]
+#[path = "controls/diff/live.rs"]
+mod diff;
+#[cfg(feature = "server")]
 #[path = "controls/dropdown_button/live.rs"]
 mod dropdown_button;
+#[cfg(feature = "server")]
+#[path = "controls/editor/live.rs"]
+mod editor;
+#[cfg(feature = "server")]
+#[path = "controls/editor_diff/live.rs"]
+mod editor_diff;
 #[cfg(feature = "server")]
 mod focus_fixture;
 #[cfg(feature = "server")]
@@ -47,6 +59,9 @@ mod order;
 mod radio;
 #[cfg(feature = "server")]
 mod settings;
+#[cfg(feature = "server")]
+#[path = "controls/sheet/live.rs"]
+mod sheet;
 #[cfg(feature = "server")]
 pub(crate) mod support;
 #[cfg(feature = "server")]

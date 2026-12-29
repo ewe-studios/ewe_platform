@@ -500,6 +500,10 @@ internal fun TextAreaControl(
     enabled: Boolean,
     modifier: Modifier,
 ) {
+    if ("editor-code-surface" in classes) {
+        CodeEditorControl(record, bridge, formInputs, appearance, classes, enabled, modifier)
+        return
+    }
     val name = record.props[PropId.ID]?.label
     val serverValue = record.props[PropId.VALUE]?.label.orEmpty()
     val placeholderText = record.props[PropId.PLACEHOLDER]?.label.orEmpty()
@@ -1040,7 +1044,8 @@ internal fun ControlText(
     } else {
         appearance.foreground ?: LocalContentColor.current
     }
-    val isCodeLine = "editor-diff-code" in classes
+    val isCodeLine = "editor-diff-code" in classes || "diff-line" in classes
+    val isDarkTheme = androidx.compose.foundation.isSystemInDarkTheme()
     val inheritedStyle = LocalTextStyle.current
     val resolvedStyle = appearance.font ?: inheritedStyle.takeIf {
         it.fontSize != TextUnit.Unspecified || it.lineHeight != TextUnit.Unspecified || it.fontWeight != null
@@ -1050,22 +1055,41 @@ internal fun ControlText(
         "avatar-fallback" in classes ||
         "avatar" in classes
     val textContent: @Composable (Modifier) -> Unit = { textMod ->
-        Text(
-            node.text.orEmpty(),
-            textMod,
-            color = resolvedColor,
-            fontSize = appearance.fontSize?.sp ?: TextUnit.Unspecified,
-            fontWeight = appearance.fontWeight,
-            fontFamily = appearance.fontFamily,
-            letterSpacing = appearance.letterSpacing?.sp ?: TextUnit.Unspecified,
-            lineHeight = appearance.lineHeight?.sp ?: TextUnit.Unspecified,
-            textAlign = appearance.textAlign ?: if (centerInBox) TextAlign.Center else null,
-            textDecoration = resolvedDecoration,
-            softWrap = !isCodeLine,
-            overflow = appearance.textOverflow ?: TextOverflow.Clip,
-            maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis || isCodeLine) 1 else Int.MAX_VALUE,
-            style = resolvedStyle,
-        )
+        if (isCodeLine) {
+            Text(
+                text = highlightRustCode(node.text.orEmpty(), isDarkTheme),
+                modifier = textMod,
+                color = resolvedColor,
+                fontSize = appearance.fontSize?.sp ?: 13.sp,
+                fontWeight = appearance.fontWeight,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                letterSpacing = appearance.letterSpacing?.sp ?: TextUnit.Unspecified,
+                lineHeight = appearance.lineHeight?.sp ?: 20.sp,
+                textAlign = appearance.textAlign ?: if (centerInBox) TextAlign.Center else null,
+                textDecoration = resolvedDecoration,
+                softWrap = false,
+                overflow = appearance.textOverflow ?: TextOverflow.Clip,
+                maxLines = 1,
+                style = resolvedStyle,
+            )
+        } else {
+            Text(
+                node.text.orEmpty(),
+                textMod,
+                color = resolvedColor,
+                fontSize = appearance.fontSize?.sp ?: TextUnit.Unspecified,
+                fontWeight = appearance.fontWeight,
+                fontFamily = appearance.fontFamily,
+                letterSpacing = appearance.letterSpacing?.sp ?: TextUnit.Unspecified,
+                lineHeight = appearance.lineHeight?.sp ?: TextUnit.Unspecified,
+                textAlign = appearance.textAlign ?: if (centerInBox) TextAlign.Center else null,
+                textDecoration = resolvedDecoration,
+                softWrap = true,
+                overflow = appearance.textOverflow ?: TextOverflow.Clip,
+                maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis) 1 else Int.MAX_VALUE,
+                style = resolvedStyle,
+            )
+        }
     }
     if (centerInBox) {
         Box(modifier, contentAlignment = Alignment.Center) {

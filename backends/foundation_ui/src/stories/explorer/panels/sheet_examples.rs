@@ -255,7 +255,12 @@ impl Examples {
 
     pub(super) fn render<const SERVER: bool>(&self, site: Site, ctx: &Ctx) -> Html {
         if matches!(site, Site::Preview) {
-            let right = button::<SERVER>("sheet-open-right", "open-right", "Right Sheet...", "kit-sheet-button");
+            let right = button::<SERVER>(
+                "sheet-open-right",
+                "open-right",
+                "Right Sheet...",
+                "kit-sheet-button",
+            );
             let modal = self.render_sheet::<SERVER>(ctx);
             return foundation_ui_runtime::html! { <Stack spacing="8">{right}{modal}</Stack> };
         }
@@ -332,14 +337,11 @@ impl Examples {
     }
 
     fn render_focus_back<const SERVER: bool>(&self) -> Html {
-        let mut input = TextInput::new(
-            "sheet-focus-input",
-            "For test focus back on dialog close.",
-        )
-        .with_placeholder("For test focus back on dialog close.")
-        .with_utility_classes("kit-sheet-focus-input")
-        .with_change(action_ref::<SERVER>())
-        .with_submit(action_ref::<SERVER>());
+        let mut input = TextInput::new("sheet-focus-input", "For test focus back on dialog close.")
+            .with_placeholder("For test focus back on dialog close.")
+            .with_utility_classes("kit-sheet-focus-input")
+            .with_change(action_ref::<SERVER>())
+            .with_submit(action_ref::<SERVER>());
         if SERVER {
             input = input.with_action_state();
         }
@@ -389,7 +391,9 @@ impl Examples {
                     .with_escape_dismiss(true)
                     .with_auto_focus(true)
                     .with_width("350")
-                    .with_utility_classes("kit-sheet-modal kit-sheet-scrollable-panel kit-sheet-edge-right")
+                    .with_utility_classes(
+                        "kit-sheet-modal kit-sheet-scrollable-panel kit-sheet-edge-right",
+                    )
                     .with_body_utility_classes("kit-sheet-scroll-body");
                 sheet.open();
                 let header = sheet_header::<SERVER>("Scrollable Sheet");
@@ -482,8 +486,9 @@ impl Examples {
     }
 
     fn render_dob_picker<const SERVER: bool>(&self) -> Html {
-        let mut picker = DatePicker::date("sheet-dob-picker", "Date of Birth", action_ref::<SERVER>())
-            .with_opener_classes("kit-sheet-dob-button");
+        let mut picker =
+            DatePicker::date("sheet-dob-picker", "Date of Birth", action_ref::<SERVER>())
+                .with_opener_classes("kit-sheet-dob-button");
         if self.dob_open {
             picker.open();
         }
@@ -638,13 +643,10 @@ impl Examples {
             "OK",
             "kit-confirm-button kit-confirm-primary",
         );
-        let escape_cancel = CancelButton::new(
-            "sheet-confirm-escape",
-            "Cancel",
-            action_ref::<SERVER>(),
-        )
-        .with_value("confirm-cancel")
-        .with_utility_classes("modal-escape-only");
+        let escape_cancel =
+            CancelButton::new("sheet-confirm-escape", "Cancel", action_ref::<SERVER>())
+                .with_value("confirm-cancel")
+                .with_utility_classes("modal-escape-only");
         let escape_cancel = if SERVER {
             escape_cancel.with_action_state()
         } else {
@@ -708,10 +710,30 @@ fn render_sheet_footer<const SERVER: bool>() -> Html {
 }
 
 fn render_placement<const SERVER: bool>() -> Html {
-    let left = button::<SERVER>("sheet-open-left", "open-left", "Left Sheet...", "kit-sheet-button");
-    let top = button::<SERVER>("sheet-open-top", "open-top", "Top Sheet...", "kit-sheet-button");
-    let right = button::<SERVER>("sheet-open-right", "open-right", "Right Sheet...", "kit-sheet-button");
-    let bottom = button::<SERVER>("sheet-open-bottom", "open-bottom", "Bottom Sheet...", "kit-sheet-button");
+    let left = button::<SERVER>(
+        "sheet-open-left",
+        "open-left",
+        "Left Sheet...",
+        "kit-sheet-button",
+    );
+    let top = button::<SERVER>(
+        "sheet-open-top",
+        "open-top",
+        "Top Sheet...",
+        "kit-sheet-button",
+    );
+    let right = button::<SERVER>(
+        "sheet-open-right",
+        "open-right",
+        "Right Sheet...",
+        "kit-sheet-button",
+    );
+    let bottom = button::<SERVER>(
+        "sheet-open-bottom",
+        "open-bottom",
+        "Bottom Sheet...",
+        "kit-sheet-button",
+    );
     let row = foundation_ui_runtime::html! {
         <Stack axis="horizontal" spacing="16" class="example-wrap kit-sheet-placement-row">
             {left}{top}{right}{bottom}
@@ -788,12 +810,7 @@ fn button<const SERVER: bool>(
     let btn = Button::new(id.to_owned(), label, action_ref::<SERVER>())
         .with_value(value.to_owned())
         .with_utility_classes(classes);
-    if SERVER {
-        btn.with_action_state()
-    } else {
-        btn
-    }
-    .render(true)
+    if SERVER { btn.with_action_state() } else { btn }.render(true)
 }
 
 fn make_option_command<const SERVER: bool>(
@@ -826,7 +843,7 @@ fn handle<const SERVER: bool, S>(
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Sheet")?;
 
-        if event.event_name == "change" || event.event_name == "submit" {
+        if matches!(event.event_name.as_str(), "input" | "change" | "submit") {
             if site.owns(document, "sheet-focus-input", event) {
                 document
                     .panel_state

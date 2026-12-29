@@ -177,6 +177,31 @@ struct ResolvedStyle: Equatable {
   var keepButtonPalette = false
   var accentColor: Color?
   var drawingColor: Color?
+  var drawingGridColor: Color?
+  var plotGridIntervals: Int = 0
+  var plotGridDashed: Bool = false
+  var plotGridTop: CGFloat = 0
+  var plotGridBottom: CGFloat = 0
+  var plotGridVertical: Bool = false
+  var plotGridAxis: Int? = nil
+  var plotGridColor: Color?
+  var plotGridAxisColor: Color?
+  var plotStrokeWidth: CGFloat?
+  var plotDotRadius: CGFloat?
+  var plotInsetLeft: CGFloat = 0
+  var plotInsetTop: CGFloat = 0
+  var plotInsetBottom: CGFloat = 0
+  var barCorners: String?
+  var barRadius: CGFloat = 0
+  var barGradient: String?
+  var barEndColor: Color?
+  var ribbonAlpha: Double?
+  var ribbonFadedAlpha: Double?
+  var stackBandLimit: CGFloat?
+  var flowTextColor: Color?
+  var flowMutedColor: Color?
+  var flowGrowthColor: Color?
+  var flowDeclineColor: Color?
   var placeholderColor: Color?
   var caretColor: Color?
 
@@ -341,6 +366,31 @@ public struct EweTheme {
     style.keepButtonPalette = raw["keep-button-palette"] == "true"
     style.accentColor = raw["accent-color"].flatMap(Self.color)
     style.drawingColor = raw["drawing-color"].flatMap(Self.color)
+    style.drawingGridColor = raw["drawing-grid-color"].flatMap(Self.color)
+    style.plotGridIntervals = raw["plot-grid-intervals"].flatMap(Self.length).map { Int($0) } ?? 0
+    style.plotGridDashed = raw["plot-grid-dashed"] == "true"
+    style.plotGridTop = raw["plot-grid-top"].flatMap(Self.length) ?? 0
+    style.plotGridBottom = raw["plot-grid-bottom"].flatMap(Self.length) ?? 0
+    style.plotGridVertical = raw["plot-grid-direction"] == "vertical"
+    style.plotGridAxis = raw["plot-grid-axis"].flatMap(Self.length).map { Int($0) }
+    style.plotGridColor = raw["plot-grid-color"].flatMap(Self.color)
+    style.plotGridAxisColor = raw["plot-grid-axis-color"].flatMap(Self.color) ?? style.plotGridColor
+    style.plotStrokeWidth = raw["plot-stroke-width"].flatMap(Self.length)
+    style.plotDotRadius = raw["plot-dot-radius"].flatMap(Self.length)
+    style.plotInsetLeft = raw["plot-inset-left"].flatMap(Self.length) ?? 0
+    style.plotInsetTop = raw["plot-inset-top"].flatMap(Self.length) ?? 0
+    style.plotInsetBottom = raw["plot-inset-bottom"].flatMap(Self.length) ?? 0
+    style.barCorners = raw["bar-corners"]
+    style.barRadius = raw["bar-radius"].flatMap(Self.length) ?? 0
+    style.barGradient = raw["bar-gradient"]
+    style.barEndColor = raw["bar-end-color"].flatMap(Self.color)
+    style.ribbonAlpha = raw["ribbon-alpha"].flatMap(Self.length).map { Double($0) }
+    style.ribbonFadedAlpha = raw["ribbon-faded-alpha"].flatMap(Self.length).map { Double($0) }
+    style.stackBandLimit = raw["stack-band-limit"].flatMap(Self.length)
+    style.flowTextColor = raw["flow-text-color"].flatMap(Self.color)
+    style.flowMutedColor = raw["flow-muted-color"].flatMap(Self.color)
+    style.flowGrowthColor = raw["flow-growth-color"].flatMap(Self.color)
+    style.flowDeclineColor = raw["flow-decline-color"].flatMap(Self.color)
     style.placeholderColor = raw["placeholder-color"].flatMap(Self.color)
     style.caretColor = raw["caret-color"].flatMap(Self.color)
 
@@ -466,9 +516,24 @@ public struct EweTheme {
   private static func supports(_ property: String, _ value: String) -> Bool {
     switch property {
     case "color", "background", "border-color", "accent-color", "drawing-color",
+      "drawing-grid-color", "plot-grid-color", "plot-grid-axis-color", "bar-end-color",
+      "flow-text-color", "flow-muted-color", "flow-growth-color", "flow-decline-color",
       "placeholder-color", "caret-color", "hover-background", "active-background",
       "top-rule-color":
       color(value) != nil
+    case "plot-grid-intervals", "plot-grid-top", "plot-grid-bottom", "plot-grid-axis",
+      "plot-stroke-width", "plot-dot-radius",
+      "plot-inset-left", "plot-inset-top", "plot-inset-bottom",
+      "bar-radius", "ribbon-alpha", "ribbon-faded-alpha", "stack-band-limit":
+      length(value) != nil
+    case "plot-grid-dashed":
+      value == "true" || value == "false"
+    case "plot-grid-direction":
+      value == "horizontal" || value == "vertical"
+    case "bar-corners":
+      value == "top" || value == "all"
+    case "bar-gradient":
+      value == "across" || value == "down" || value == "diagonal"
     case "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
       "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
       "gap", "border-width", "border-top-width", "border-right-width", "border-bottom-width",

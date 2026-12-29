@@ -37,6 +37,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -844,7 +845,18 @@ private fun RenderContent(
                             onSelect = { payload -> bridge.send(EventId.CHANGE, record.id, payload) },
                         )
                     } else if (drawing != null) {
-                        DrawingCanvas(drawing.spec, label, m, appearance.drawingColor)
+                        val readings = remember(record.id, store.nodes.size) {
+                            collectChartReadings(store, record)
+                        }
+                        DrawingCanvas(
+                            drawing = drawing.spec,
+                            contentDescription = label,
+                            modifier = m,
+                            overrideColor = appearance.drawingColor,
+                            appearance = appearance,
+                            classes = classes.toSet(),
+                            readings = readings,
+                        )
                     } else {
                         EweDrawingSurface(
                             record.props[PropId.ID]?.label ?: record.id.toString(),
@@ -2905,75 +2917,434 @@ private fun ColorWheelCanvas(
     }
 }
 
+private fun collectChartReadings(store: NodeStore, canvasNode: NodeRecord): Map<String, String> {
+    var scope: NodeRecord? = canvasNode.parent?.let(store::record)
+    var depth = 0
+    while (scope != null && depth < 8) {
+        val cls = scope.props[PropId.UTILITY_CLASSES]?.label.orEmpty()
+        if ("explorer-chart-case" in cls) break
+        if (scope.children.any { cid ->
+                store.record(cid)?.props?.get(PropId.UTILITY_CLASSES)?.label?.contains("chart-readings") == true
+            }
+        ) {
+            break
+        }
+        scope = scope.parent?.let(store::record)
+        depth++
+    }
+    val root = scope ?: return emptyMap()
+    val out = LinkedHashMap<String, String>()
+    fun walk(node: NodeRecord) {
+        if (node.id != canvasNode.id && node.children.isEmpty()) {
+            val id = node.props[PropId.ID]?.label
+            val txt = node.text?.trim()
+            if (!id.isNullOrEmpty() && !txt.isNullOrEmpty()) {
+                out[id] = txt
+            }
+        }
+        for (cid in node.children) {
+            store.record(cid)?.let(::walk)
+        }
+    }
+    walk(root)
+    return out
+}
+
 @Composable
 private fun DrawingCanvas(
     drawing: DrawingSpec,
     contentDescription: String?,
     modifier: Modifier,
     overrideColor: Color? = null,
+    appearance: NodeAppearance? = null,
+    classes: Set<String> = emptySet(),
+    readings: Map<String, String> = emptyMap(),
 ) {
-    val canvasMod = if (contentDescription != null) {
-        modifier.semantics { this.contentDescription = contentDescription }
-    } else {
-        modifier
+    val interactive = drawing.marks.size > 1 && "icon" !in classes && "decorative-icon" !in classes
+    var selectedMark by remember(drawing) { mutableStateOf<Triple<String, String, Offset>?>(null) }
+    val areaFade = "area-fade" in classes
+    val sharedX = "shared-x-guide" in classes
+    val rowGuide = "row-guide" in classes
+    val colGuide = "column-guide" in classes
+    val spokeGuide = "spoke-guide" in classes
+    val flowGuide = "flow-guide" in classes
+
+    fun resolveLabel(markName: String): String {
+        return readings["$markName-tooltip"] ?: readings[markName] ?: markName
     }
-    Canvas(canvasMod) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
+
+    fun markCenter(commands: List<DrawingStep>): Offset? {
+        var minX = 1f
+        var minY = 1f
+        var maxX = 0f
+        var maxY = 0f
+        var hasPt = false
+        for (cmd in commands) {
+            val pt = when (cmd) {
+                is DrawingStep.Move -> Offset(cmd.x, cmd.y)
+                is DrawingStep.Line -> Offset(cmd.x, cmd.y)
+                is DrawingStep.Cubic -> Offset(cmd.x, cmd.y)
+                DrawingStep.Close -> null
+            }
+            if (pt != null) {
+                hasPt = true
+                if (pt.x < minX) minX = pt.x
+                if (pt.y < minY) minY = pt.y
+                if (pt.x > maxX) maxX = pt.x
+                if (pt.y > maxY) maxY = pt.y
+            }
+        }
+        return if (hasPt) Offset((minX + maxX) / 2f, (minY + maxY) / 2f) else null
+    }
+
+    fun nearestMark(tap: Offset, width: Float, height: Float, density: Float): Triple<String, String, Offset>? {
+        if (width <= 0f || height <= 0f) return null
+        val il = ((appearance?.plotInsetLeft ?: 0f) * density).coerceAtMost(width)
+        val insetTop = ((appearance?.plotInsetTop ?: 0f) * density).coerceAtMost(height)
+        val ib = (appearance?.plotInsetBottom ?: 0f) * density
+        val aw = (width - il).coerceAtLeast(1f)
+        val ah = (height - insetTop - ib).coerceAtLeast(1f)
         val scaleX: Float
         val scaleY: Float
         val offsetX: Float
         val offsetY: Float
         if (drawing.fit == DrawingFit.Contain) {
-            val side = minOf(w, h)
+            val side = minOf(aw, ah)
             scaleX = side
             scaleY = side
-            offsetX = (w - side) / 2f
-            offsetY = (h - side) / 2f
+            offsetX = il + (aw - side) / 2f
+            offsetY = insetTop + (ah - side) / 2f
         } else {
-            scaleX = w
-            scaleY = h
-            offsetX = 0f
-            offsetY = 0f
+            scaleX = aw
+            scaleY = ah
+            offsetX = il
+            offsetY = insetTop
         }
-        val shorter = minOf(scaleX, scaleY)
+        val nx = (tap.x - offsetX) / scaleX.coerceAtLeast(1f)
+        val ny = (tap.y - offsetY) / scaleY.coerceAtLeast(1f)
+        val hasMatchingReading = drawing.marks.any { m ->
+            m.name in readings || "${m.name}-tooltip" in readings
+        }
+        var best: Triple<String, String, Offset>? = null
+        var bestDist = Float.POSITIVE_INFINITY
         for (mark in drawing.marks) {
-            if (mark.commands.isEmpty()) continue
-            val path = Path()
-            for (cmd in mark.commands) {
-                when (cmd) {
-                    is DrawingStep.Move -> path.moveTo(offsetX + cmd.x * scaleX, offsetY + cmd.y * scaleY)
-                    is DrawingStep.Line -> path.lineTo(offsetX + cmd.x * scaleX, offsetY + cmd.y * scaleY)
-                    is DrawingStep.Cubic -> path.cubicTo(
-                        offsetX + cmd.controlX * scaleX,
-                        offsetY + cmd.controlY * scaleY,
-                        offsetX + cmd.nextControlX * scaleX,
-                        offsetY + cmd.nextControlY * scaleY,
-                        offsetX + cmd.x * scaleX,
-                        offsetY + cmd.y * scaleY,
-                    )
-                    DrawingStep.Close -> path.close()
+            if ("-ring-" in mark.name || "-axis-" in mark.name || mark.name.endsWith("-stroke")) continue
+            if (hasMatchingReading && mark.name !in readings && "${mark.name}-tooltip" !in readings) continue
+            val center = markCenter(mark.commands) ?: continue
+            val dist = when {
+                spokeGuide -> {
+                    val a1 = kotlin.math.atan2((ny - 0.5f).toDouble(), (nx - 0.5f).toDouble())
+                    val a2 = kotlin.math.atan2((center.y - 0.5f).toDouble(), (center.x - 0.5f).toDouble())
+                    (1.0 - kotlin.math.cos(a1 - a2)).toFloat()
+                }
+                sharedX || colGuide -> kotlin.math.abs(nx - center.x)
+                rowGuide -> kotlin.math.abs(ny - center.y)
+                else -> {
+                    val dx = nx - center.x
+                    val dy = ny - center.y
+                    dx * dx + dy * dy
                 }
             }
-            val r = ((mark.colorRgba shr 24) and 0xFFu).toInt()
-            val g = ((mark.colorRgba shr 16) and 0xFFu).toInt()
-            val b = ((mark.colorRgba shr 8) and 0xFFu).toInt()
-            val a = (mark.colorRgba and 0xFFu).toInt()
-            val color = if (overrideColor != null) {
-                overrideColor.copy(alpha = (a / 255f) * overrideColor.alpha)
-            } else {
-                Color(r, g, b, a)
+            if (dist < bestDist) {
+                bestDist = dist
+                best = Triple(mark.name, resolveLabel(mark.name), center)
             }
-            if (mark.strokeWidth <= 0f) {
-                drawPath(path, color = color, style = Fill)
-            } else {
-                val strokePx = (mark.strokeWidth * shorter).coerceAtLeast(1f)
-                drawPath(
-                    path,
-                    color = color,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        }
+        return best
+    }
+
+    val semanticText = listOfNotNull(contentDescription, selectedMark?.second?.replace('\n', ' '))
+        .joinToString(" · ")
+        .ifEmpty { null }
+    val baseMod = if (semanticText != null) {
+        modifier.semantics { this.contentDescription = semanticText }
+    } else {
+        modifier
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val canvasMod = if (interactive) {
+        baseMod
+            .pointerInput(drawing, readings) {
+                detectTapGestures { tap ->
+                    selectedMark = nearestMark(tap, size.width.toFloat(), size.height.toFloat(), density)
+                }
+            }
+            .pointerInput(drawing, readings) {
+                detectHorizontalDragGestures(
+                    onDragStart = { start ->
+                        selectedMark = nearestMark(start, size.width.toFloat(), size.height.toFloat(), density)
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        selectedMark = nearestMark(change.position, size.width.toFloat(), size.height.toFloat(), density)
+                    },
                 )
+            }
+    } else {
+        baseMod
+    }
+    Box(canvasMod) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@Canvas
+            val il = ((appearance?.plotInsetLeft ?: 0f) * density).coerceAtMost(w)
+            val insetTop = ((appearance?.plotInsetTop ?: 0f) * density).coerceAtMost(h)
+            val ib = (appearance?.plotInsetBottom ?: 0f) * density
+            val aw = (w - il).coerceAtLeast(0f)
+            val ah = (h - insetTop - ib).coerceAtLeast(0f)
+            val scaleX: Float
+            val scaleY: Float
+            val offsetX: Float
+            val offsetY: Float
+            if (drawing.fit == DrawingFit.Contain) {
+                val side = minOf(aw, ah)
+                scaleX = side
+                scaleY = side
+                offsetX = il + (aw - side) / 2f
+                offsetY = insetTop + (ah - side) / 2f
+            } else {
+                scaleX = aw
+                scaleY = ah
+                offsetX = il
+                offsetY = insetTop
+            }
+
+            // 1. Paint background plot grid when configured in theme.
+            val gridIntervals = appearance?.plotGridIntervals ?: 0
+            val gridColor = appearance?.plotGridColor
+            if (gridIntervals > 0 && gridColor != null) {
+                val vertical = appearance.plotGridVertical
+                val extent = if (vertical) scaleX else scaleY
+                val gTop = appearance.plotGridTop * density
+                val gBottom = appearance.plotGridBottom * density
+                val spanLen = (extent - gTop - gBottom).coerceAtLeast(0f)
+                val axisIdx = (appearance.plotGridAxis ?: gridIntervals).coerceIn(0, gridIntervals)
+                val axisColor = appearance.plotGridAxisColor ?: gridColor
+                val dashEffect = if (appearance.plotGridDashed) {
+                    PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 2.dp.toPx()), 0f)
+                } else null
+                for (i in 0..gridIntervals) {
+                    if (i == gridIntervals && axisIdx in 1 until gridIntervals) continue
+                    val pos = (gTop + spanLen * (i.toFloat() / gridIntervals)).coerceAtMost((extent - 1f).coerceAtLeast(0f))
+                    val isAxis = i == axisIdx
+                    val strokeColor = if (isAxis) axisColor else gridColor
+                    val effect = if (!isAxis) dashEffect else null
+                    if (vertical) {
+                        drawLine(
+                            color = strokeColor,
+                            start = Offset(offsetX + pos, offsetY),
+                            end = Offset(offsetX + pos, offsetY + scaleY),
+                            strokeWidth = 1f,
+                            pathEffect = effect,
+                        )
+                    } else {
+                        drawLine(
+                            color = strokeColor,
+                            start = Offset(offsetX, offsetY + pos),
+                            end = Offset(offsetX + scaleX, offsetY + pos),
+                            strokeWidth = 1f,
+                            pathEffect = effect,
+                        )
+                    }
+                }
+            }
+
+            // 2. Paint marks with bar corners/gradients, area-fade, screen-space dots, and selection dimming.
+            val shorter = minOf(scaleX, scaleY)
+            val barCorners = appearance?.barCorners
+            val barGradient = appearance?.barGradient
+            val barRadiusPx = (appearance?.barRadius ?: 0f) * density
+            val dotRadiusPx = appearance?.plotDotRadius?.let { it * density }
+            val strokeOverridePx = appearance?.plotStrokeWidth?.let { it * density }
+            val drawingGridColor = appearance?.drawingGridColor
+            val selectedName = selectedMark?.first
+
+            for (mark in drawing.marks) {
+                if (mark.commands.isEmpty()) continue
+                val isGrid = "-ring-" in mark.name || "-axis-" in mark.name
+                val r = ((mark.colorRgba shr 24) and 0xFFu).toInt()
+                val g = ((mark.colorRgba shr 16) and 0xFFu).toInt()
+                val b = ((mark.colorRgba shr 8) and 0xFFu).toInt()
+                val a = (mark.colorRgba and 0xFFu).toInt()
+                var baseColor = when {
+                    isGrid && drawingGridColor != null -> drawingGridColor
+                    overrideColor != null -> overrideColor.copy(alpha = (a / 255f) * overrideColor.alpha)
+                    else -> Color(r, g, b, a)
+                }
+                if (selectedName != null && (colGuide || rowGuide) && mark.strokeWidth <= 0f && mark.name != selectedName) {
+                    baseColor = baseColor.copy(alpha = baseColor.alpha * 0.55f)
+                }
+
+                // Screen-space circular dot aspect.
+                if (dotRadiusPx != null && dotRadiusPx > 0f && mark.strokeWidth <= 0f && mark.commands.size == 13) {
+                    val center = markCenter(mark.commands)
+                    if (center != null) {
+                        drawCircle(
+                            color = baseColor,
+                            radius = dotRadiusPx,
+                            center = Offset(offsetX + center.x * scaleX, offsetY + center.y * scaleY),
+                        )
+                        continue
+                    }
+                }
+
+                // Rounded bar corners / capped 30dp bar gradients fast path.
+                if (mark.strokeWidth <= 0f && (barCorners != null || barGradient != null)) {
+                    var minX = Float.POSITIVE_INFINITY
+                    var minY = Float.POSITIVE_INFINITY
+                    var maxX = Float.NEGATIVE_INFINITY
+                    var maxY = Float.NEGATIVE_INFINITY
+                    for (cmd in mark.commands) {
+                        val pt = when (cmd) {
+                            is DrawingStep.Move -> Offset(offsetX + cmd.x * scaleX, offsetY + cmd.y * scaleY)
+                            is DrawingStep.Line -> Offset(offsetX + cmd.x * scaleX, offsetY + cmd.y * scaleY)
+                            is DrawingStep.Cubic -> Offset(offsetX + cmd.x * scaleX, offsetY + cmd.y * scaleY)
+                            DrawingStep.Close -> null
+                        }
+                        if (pt != null) {
+                            if (pt.x < minX) minX = pt.x
+                            if (pt.y < minY) minY = pt.y
+                            if (pt.x > maxX) maxX = pt.x
+                            if (pt.y > maxY) maxY = pt.y
+                        }
+                    }
+                    if (minX.isFinite() && maxX > minX && maxY > minY) {
+                        var bx = minX
+                        var by = minY
+                        var bw = maxX - minX
+                        var bh = maxY - minY
+                        if (barGradient != null) {
+                            val cap = 30.dp.toPx()
+                            if (barGradient == "down") {
+                                val c = bh.coerceAtMost(cap)
+                                by += (bh - c) / 2f
+                                bh = c
+                            } else {
+                                val c = bw.coerceAtMost(cap)
+                                bx += (bw - c) / 2f
+                                bw = c
+                            }
+                            val rad = barRadiusPx.coerceAtMost(minOf(bw, bh) / 2f)
+                            val brush = when (barGradient) {
+                                "across" -> Brush.horizontalGradient(
+                                    colors = listOf(baseColor, baseColor.copy(alpha = baseColor.alpha * 0.7f)),
+                                    startX = bx,
+                                    endX = bx + bw,
+                                )
+                                "down" -> Brush.verticalGradient(
+                                    colors = listOf(baseColor, baseColor.copy(alpha = baseColor.alpha * 0.7f)),
+                                    startY = by,
+                                    endY = by + bh,
+                                )
+                                else -> Brush.linearGradient(
+                                    colors = listOf(baseColor, appearance?.barEndColor ?: baseColor),
+                                    start = Offset(bx, by + bh),
+                                    end = Offset(bx + bw, by),
+                                )
+                            }
+                            drawRoundRect(
+                                brush = brush,
+                                topLeft = Offset(bx, by),
+                                size = androidx.compose.ui.geometry.Size(bw, bh),
+                                cornerRadius = CornerRadius(rad, rad),
+                            )
+                            continue
+                        } else {
+                            val rad = barRadiusPx.coerceAtMost(minOf(bw, bh) / 2f)
+                            drawRoundRect(
+                                color = baseColor,
+                                topLeft = Offset(bx, by),
+                                size = androidx.compose.ui.geometry.Size(bw, bh),
+                                cornerRadius = CornerRadius(rad, rad),
+                            )
+                            if (barCorners == "top" && rad > 0f && bh > rad) {
+                                drawRect(
+                                    color = baseColor,
+                                    topLeft = Offset(bx, by + bh - rad),
+                                    size = androidx.compose.ui.geometry.Size(bw, rad),
+                                )
+                            }
+                            continue
+                        }
+                    }
+                }
+
+                // General vector mark path.
+                val path = Path()
+                for (cmd in mark.commands) {
+                    when (cmd) {
+                        is DrawingStep.Move -> path.moveTo(offsetX + cmd.x * scaleX, offsetY + cmd.y * scaleY)
+                        is DrawingStep.Line -> path.lineTo(offsetX + cmd.x * scaleX, offsetY + cmd.y * scaleY)
+                        is DrawingStep.Cubic -> path.cubicTo(
+                            offsetX + cmd.controlX * scaleX,
+                            offsetY + cmd.controlY * scaleY,
+                            offsetX + cmd.nextControlX * scaleX,
+                            offsetY + cmd.nextControlY * scaleY,
+                            offsetX + cmd.x * scaleX,
+                            offsetY + cmd.y * scaleY,
+                        )
+                        DrawingStep.Close -> path.close()
+                    }
+                }
+                if (mark.strokeWidth <= 0f) {
+                    if (areaFade && baseColor.alpha > 0f) {
+                        drawPath(
+                            path = path,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(baseColor, baseColor.copy(alpha = 0f)),
+                                startY = offsetY,
+                                endY = offsetY + scaleY,
+                            ),
+                            style = Fill,
+                        )
+                    } else if (baseColor.alpha > 0f) {
+                        drawPath(path, color = baseColor, style = Fill)
+                    }
+                } else {
+                    val strokePx = strokeOverridePx ?: (mark.strokeWidth * shorter).coerceAtLeast(1f)
+                    drawPath(
+                        path,
+                        color = baseColor,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
+            }
+
+            // 3. Paint active selection guide (crosshair + marker halo).
+            selectedMark?.let { (_, _, norm) ->
+                val center = Offset(offsetX + norm.x * scaleX, offsetY + norm.y * scaleY)
+                if (!spokeGuide && !flowGuide) {
+                    drawLine(
+                        color = Color(0x66737373),
+                        start = Offset(center.x, offsetY),
+                        end = Offset(center.x, offsetY + scaleY),
+                        strokeWidth = 1f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 2.dp.toPx()), 0f),
+                    )
+                }
+                drawCircle(color = Color(0x382563EB), radius = 10.dp.toPx(), center = center)
+                drawCircle(color = Color(0xFF2563EB), radius = 4.dp.toPx(), center = center)
+            }
+        }
+        selectedMark?.let { (_, tooltipText, _) ->
+            Surface(
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                shape = RoundedCornerShape(6.dp),
+                shadowElevation = 3.dp,
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    val lines = tooltipText.lines().filter { it.isNotBlank() }
+                    lines.forEachIndexed { idx, line ->
+                        Text(
+                            text = line,
+                            style = if (idx == 0) {
+                                MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                            } else {
+                                MaterialTheme.typography.labelSmall
+                            },
+                        )
+                    }
+                }
             }
         }
     }

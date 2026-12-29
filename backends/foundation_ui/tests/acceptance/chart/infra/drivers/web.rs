@@ -6,6 +6,7 @@
 use std::{
     io::{Read, Write},
     net::{SocketAddr, TcpListener, TcpStream},
+    num::NonZeroU32,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -18,9 +19,10 @@ use foundation_browser::{supervisor::TestBrowserProfile, web, BrowserDriver, Lau
 use foundation_context::Ctx;
 use foundation_core::valtron::block_on_future_scoped;
 use foundation_ui::components::charts::{
-    BarFill, BarOrigin, CartesianChart, ChartCategory, ChartSeries,
+    BarFill, BarOrigin, Candle, CandlestickChart, CartesianChart, ChartCategory, ChartSeries,
+    LineShape, PieChart, PieSlice, SankeyChart, SankeyLink, SankeyNode,
 };
-use foundation_ui::components::visuals::{BarChart, BarValue};
+use foundation_ui::components::visuals::{BarChart, BarValue, RadarAxis, RadarChart, RadarSeries};
 use foundation_ui_runtime::{
     action::{encode_updates, Context},
     view::full_view,
@@ -28,7 +30,9 @@ use foundation_ui_runtime::{
 use foundation_ui_traits::Html;
 use foundation_ui_wire::writer::{ClientCaps, FrameHeader, WriterConfig};
 
-use crate::chart::protocol::{ChartInteractionState, ChartSurface, ChartVisualProbe};
+use crate::chart::protocol::{
+    ChartFamily, ChartFamilyAudit, ChartInteractionState, ChartSurface, ChartVisualProbe,
+};
 
 const EXPLORER_CSS: &str =
     include_str!("../../../../../examples/component_explorer/web/explorer.css");
@@ -44,6 +48,8 @@ const PAGE_HTML: &str = r#"<!doctype html>
     .acceptance-stage { display: flex; flex-direction: column; gap: 24px; max-width: 720px; }
     .acceptance-card { position: relative; padding: 16px; border: 1px solid #e5e5e5; border-radius: 12px; background: #ffffff; }
     canvas { display: block; width: 640px; height: 240px; }
+    .round-plot { position: relative; width: 220px; height: 220px; }
+    .round-plot canvas { width: 220px; height: 220px; }
   </style>
 </head>
 <body>
@@ -240,8 +246,40 @@ fn text_node(id: &str, text: &str) -> Html {
     node
 }
 
-fn build_stage_html(replay_cycle: Option<u64>) -> Html {
-    // 1. Bar chart with revenue-bars (grid + rounded corners) and hover/keyboard guides.
+fn push_readings(chart: &mut Html, items: &[(&str, &str)]) {
+    if let Some(readings) = chart.children.iter_mut().find(|child| {
+        child
+            .attributes
+            .iter()
+            .any(|(k, v)| k.name() == Some("class") && v.as_ref().contains("chart-readings"))
+    }) {
+        for (id, text) in items {
+            readings.children.push(text_node(id, text));
+        }
+    } else {
+        let mut readings = Html::view_element(
+            "Stack",
+            vec![("class".into(), "chart-readings".into())],
+            false,
+        );
+        for (id, text) in items {
+            readings.children.push(text_node(id, text));
+        }
+        chart.children.push(readings);
+    }
+}
+
+fn card(child: Html) -> Html {
+    let mut box_el = Html::view_element(
+        "Stack",
+        vec![("class".into(), "acceptance-card".into())],
+        false,
+    );
+    box_el.children = vec![child];
+    box_el
+}
+
+fn build_bar_chart(replay_cycle: Option<u64>) -> Html {
     let mut bar_chart = BarChart::new("cash-bar", "cash-bar-summary", "Net Cash Flow")
         .with_style(BarOrigin::Bottom, BarFill::Solid, false)
         .with_bar_palette(vec![0x3b82_f6ff])
@@ -258,25 +296,26 @@ fn build_stage_html(replay_cycle: Option<u64>) -> Html {
         None => "revenue-bars column-guide series-guide".to_owned(),
     };
     append_canvas_class(&mut bar_chart, &bar_classes);
-    // Attach explicit tooltip readings matching component_explorer conventions.
-    if let Some(readings) = bar_chart.children.iter_mut().find(|child| {
-        child
-            .attributes
-            .iter()
-            .any(|(k, v)| k.name() == Some("class") && v.as_ref().contains("chart-readings"))
-    }) {
-        readings
-            .children
-            .push(text_node("cash-bar-jan-tooltip", "January\nRevenue 9000"));
-        readings
-            .children
-            .push(text_node("cash-bar-jun-tooltip", "June\nRevenue 4500"));
-        readings
-            .children
-            .push(text_node("cash-bar-aug-tooltip", "August\nRevenue 6200"));
-    }
+    push_readings(
+        &mut bar_chart,
+        &[
+            ("cash-bar-jan-tooltip", "January\nRevenue 9000"),
+            ("cash-bar-jun-tooltip", "June\nRevenue 4500"),
+            ("cash-bar-aug-tooltip", "August\nRevenue 6200"),
+        ],
+    );
+    // Include realistic .solid-overlay label layer to catch pointer-blocking regressions.
+    let mut overlay = Html::view_element(
+        "Stack",
+        vec![("class".into(), "solid-overlay".into())],
+        false,
+    );
+    overlay.children = vec![text_node("cash-bar-overlay-label", "$10K")];
+    bar_chart.children.push(overlay);
+    bar_chart
+}
 
-    // 2. Area chart with area-fade + bar-grid + shared-x-guide.
+fn build_area_chart() -> Html {
     let categories = vec![
         ChartCategory::new("apr", "Apr"),
         ChartCategory::new("may", "May"),
@@ -301,25 +340,200 @@ fn build_stage_html(replay_cycle: Option<u64>) -> Html {
         &mut area_chart,
         "bar-grid area-fade shared-x-guide series-guide",
     );
+    area_chart
+}
 
-    let mut bar_card = Html::view_element(
+fn build_line_chart() -> Html {
+    let categories = vec![
+        ChartCategory::new("jan", "Jan"),
+        ChartCategory::new("feb", "Feb"),
+        ChartCategory::new("mar", "Mar"),
+        ChartCategory::new("apr", "Apr"),
+    ];
+    let mut line_chart = CartesianChart::new("mrr-line", "MRR", categories)
+        .with_smoothing()
+        .with_dots()
+        .line(
+            &[ChartSeries::new("mrr", "MRR", vec![39.0, 41.0, 44.0, 48.0])],
+            LineShape::Straight,
+        )
+        .expect("Render line chart");
+    append_canvas_class(
+        &mut line_chart,
+        "bar-grid shared-x-guide series-guide point-guides",
+    );
+    line_chart
+}
+
+fn build_pie_chart() -> Html {
+    let mut pie = PieChart::new("browser-pie", "Browser Share")
+        .render(&[
+            PieSlice::new("browser-pie-chrome", "Chrome", 63.0),
+            PieSlice::new("browser-pie-safari", "Safari", 22.0),
+            PieSlice::new("browser-pie-edge", "Edge", 15.0),
+        ])
+        .expect("Render pie chart");
+    push_readings(
+        &mut pie,
+        &[
+            ("browser-pie-chrome-tooltip", "Chrome 63%"),
+            ("browser-pie-safari-tooltip", "Safari 22%"),
+            ("browser-pie-edge-tooltip", "Edge 15%"),
+        ],
+    );
+    let mut wrapper =
+        Html::view_element("Stack", vec![("class".into(), "round-plot".into())], false);
+    wrapper.children = vec![pie];
+    wrapper
+}
+
+fn build_donut_chart() -> Html {
+    let mut donut = PieChart::new("share-donut", "Donut Share")
+        .with_inner_radius(0.58)
+        .expect("Valid inner radius")
+        .render(&[
+            PieSlice::new("share-donut-chrome", "Chrome", 63.0),
+            PieSlice::new("share-donut-safari", "Safari", 22.0),
+            PieSlice::new("share-donut-edge", "Edge", 15.0),
+        ])
+        .expect("Render donut chart");
+    push_readings(
+        &mut donut,
+        &[
+            ("share-donut-chrome-tooltip", "Chrome 63%"),
+            ("share-donut-safari-tooltip", "Safari 22%"),
+            ("share-donut-edge-tooltip", "Edge 15%"),
+        ],
+    );
+    // Include realistic .round-center overlay to catch pointer-blocking regressions.
+    let mut center = Html::view_element(
         "Stack",
-        vec![("class".into(), "acceptance-card".into())],
+        vec![("class".into(), "round-center".into())],
         false,
     );
-    bar_card.children = vec![bar_chart];
-    let mut area_card = Html::view_element(
-        "Stack",
-        vec![("class".into(), "acceptance-card".into())],
-        false,
+    center.children = vec![text_node("share-donut-center-value", "63%")];
+    let mut wrapper =
+        Html::view_element("Stack", vec![("class".into(), "round-plot".into())], false);
+    wrapper.children = vec![donut, center];
+    wrapper
+}
+
+fn build_radar_chart() -> Html {
+    let labels = [
+        "Performance",
+        "Reliability",
+        "Security",
+        "Usability",
+        "Docs",
+        "Support",
+    ];
+    let axes = labels
+        .into_iter()
+        .enumerate()
+        .map(|(i, label)| {
+            let angle = f64::from(u8::try_from(i).expect("spoke")) * std::f64::consts::FRAC_PI_3;
+            RadarAxis::new(
+                label.to_ascii_lowercase(),
+                label,
+                [angle.sin(), -angle.cos()],
+                NonZeroU32::new(100).expect("percent"),
+            )
+            .expect("axis")
+        })
+        .collect();
+    let mut radar = RadarChart::new("score-radar", axes).render(&[RadarSeries::new(
+        "alpha",
+        "Alpha",
+        vec![88, 81, 76, 92, 70, 64],
+    )]);
+    append_canvas_class(&mut radar, "spoke-guide series-guide");
+    let mut wrapper =
+        Html::view_element("Stack", vec![("class".into(), "round-plot".into())], false);
+    wrapper.children = vec![radar];
+    wrapper
+}
+
+fn build_candlestick_chart() -> Html {
+    let mut candles = CandlestickChart::new("price-candle", "Daily Price")
+        .render(&[
+            Candle::new("price-candle-d1", "Jun 1", 180.0, 190.0, 175.0, 186.0).expect("c1"),
+            Candle::new("price-candle-d2", "Jun 2", 186.0, 196.0, 182.0, 194.0).expect("c2"),
+            Candle::new("price-candle-d3", "Jun 3", 194.0, 202.0, 189.0, 191.0).expect("c3"),
+            Candle::new("price-candle-d4", "Jun 4", 191.0, 205.0, 188.0, 203.0).expect("c4"),
+        ])
+        .expect("Render candlestick chart");
+    append_canvas_class(&mut candles, "session-grid shared-x-guide series-guide");
+    candles
+}
+
+fn build_sankey_chart() -> Html {
+    let nodes = vec![
+        SankeyNode::new("income-sankey-auto", "Automotive").with_color(0x3b82_f6ff),
+        SankeyNode::new("income-sankey-energy", "Energy").with_color(0x2563_ebff),
+        SankeyNode::new("income-sankey-total", "Total Revenue").with_color(0x1d4e_d8ff),
+        SankeyNode::new("income-sankey-profit", "Gross Profit").with_color(0x16a3_4aff),
+        SankeyNode::new("income-sankey-cost", "Cost Of Revenue").with_color(0xf59e_0bff),
+    ];
+    let links = vec![
+        SankeyLink::new(
+            "income-sankey-l1",
+            "income-sankey-auto",
+            "income-sankey-total",
+            82.0,
+        ),
+        SankeyLink::new(
+            "income-sankey-l2",
+            "income-sankey-energy",
+            "income-sankey-total",
+            13.0,
+        ),
+        SankeyLink::new(
+            "income-sankey-l3",
+            "income-sankey-total",
+            "income-sankey-profit",
+            17.0,
+        ),
+        SankeyLink::new(
+            "income-sankey-l4",
+            "income-sankey-total",
+            "income-sankey-cost",
+            78.0,
+        ),
+    ];
+    let mut sankey = SankeyChart::new("income-sankey", "Income Statement")
+        .with_caption_layout(240.0, 3)
+        .render(&nodes, &links)
+        .expect("Render sankey chart");
+    append_canvas_class(&mut sankey, "flow-guide");
+    push_readings(
+        &mut sankey,
+        &[
+            ("income-sankey-auto-amount", "$82.0B"),
+            ("income-sankey-energy-amount", "$13.0B"),
+            ("income-sankey-total-amount", "$95.0B"),
+            ("income-sankey-profit-amount", "$17.0B"),
+            ("income-sankey-cost-amount", "$78.0B"),
+        ],
     );
-    area_card.children = vec![area_chart];
+    sankey
+}
+
+fn build_stage_html(replay_cycle: Option<u64>) -> Html {
     let mut stage = Html::view_element(
         "Stack",
         vec![("class".into(), "acceptance-stage".into())],
         false,
     );
-    stage.children = vec![bar_card, area_card];
+    stage.children = vec![
+        card(build_bar_chart(replay_cycle)),
+        card(build_area_chart()),
+        card(build_line_chart()),
+        card(build_pie_chart()),
+        card(build_donut_chart()),
+        card(build_radar_chart()),
+        card(build_candlestick_chart()),
+        card(build_sankey_chart()),
+    ];
     stage
 }
 
@@ -396,22 +610,24 @@ impl WebReport {
         action(&page)
     }
 
-    fn read_interaction_state(page: &foundation_browser::Page<'_>) -> ChartInteractionState {
-        let val = page
-            .eval(
-                r#"(() => {
-                    const canvas = document.getElementById('cash-bar-plot');
-                    const tooltip = document.querySelector('.ewe-chart-tooltip');
-                    const visible = Boolean(tooltip && !tooltip.hidden && getComputedStyle(tooltip).display !== 'none' && getComputedStyle(tooltip).visibility !== 'hidden' && tooltip.textContent.trim().length > 0);
-                    return {
-                        tooltip_visible: visible,
-                        tooltip_text: tooltip ? tooltip.textContent.trim() : '',
-                        aria_description: canvas ? (canvas.getAttribute('aria-description') || '') : '',
-                        tabindex: canvas ? canvas.getAttribute('tabindex') : null,
-                    };
-                })()"#,
-            )
-            .expect("Read chart interaction state");
+    fn read_interaction_state_for(
+        page: &foundation_browser::Page<'_>,
+        plot_id: &str,
+    ) -> ChartInteractionState {
+        let script = format!(
+            "(() => {{
+                const canvas = document.getElementById({plot_id:?});
+                const tooltip = document.querySelector('.ewe-chart-tooltip');
+                const visible = Boolean(tooltip && !tooltip.hidden && getComputedStyle(tooltip).display !== 'none' && getComputedStyle(tooltip).visibility !== 'hidden' && tooltip.textContent.trim().length > 0);
+                return {{
+                    tooltip_visible: visible,
+                    tooltip_text: tooltip ? tooltip.textContent.trim() : '',
+                    aria_description: canvas ? (canvas.getAttribute('aria-description') || '') : '',
+                    tabindex: canvas ? canvas.getAttribute('tabindex') : null,
+                }};
+            }})()"
+        );
+        let val = page.eval(&script).expect("Read chart interaction state");
         ChartInteractionState {
             tooltip_visible: val["tooltip_visible"].as_bool().unwrap_or(false),
             tooltip_text: val["tooltip_text"].as_str().unwrap_or_default().to_owned(),
@@ -420,7 +636,12 @@ impl WebReport {
                 .unwrap_or_default()
                 .to_owned(),
             tabindex: val["tabindex"].as_str().map(ToOwned::to_owned),
+            pointer_blocked_by: None,
         }
+    }
+
+    fn read_interaction_state(page: &foundation_browser::Page<'_>) -> ChartInteractionState {
+        Self::read_interaction_state_for(page, "cash-bar-plot")
     }
 }
 
@@ -440,9 +661,9 @@ impl ChartSurface for WebReport {
     fn hover_bar_datum(&mut self, index: usize) -> ChartInteractionState {
         assert!(self.mounted, "Mount charts before hovering");
         self.with_page(|page| {
-            let fraction = (index as f64 + 0.5) / 3.0;
+            let fraction = (f64::from(u32::try_from(index).unwrap_or(0)) + 0.5) / 3.0;
             let script = format!(
-                r#"(() => {{
+                "(() => {{
                     const canvas = document.getElementById('cash-bar-plot');
                     const r = canvas.getBoundingClientRect();
                     const x = r.left + 34 + (r.width - 34) * {fraction};
@@ -451,7 +672,7 @@ impl ChartSurface for WebReport {
                         bubbles: true, clientX: x, clientY: y, pointerType: 'mouse'
                     }}));
                     return true;
-                }})()"#
+                }})()"
             );
             page.eval(&script)
                 .expect("Dispatch pointermove on bar chart");
@@ -462,9 +683,8 @@ impl ChartSurface for WebReport {
 
     fn leave_bar_chart(&mut self) -> ChartInteractionState {
         self.with_page(|page| {
-            // Hover first, then leave on the same page to verify clearing.
             page.eval(
-                r#"(() => {
+                "(() => {
                     const canvas = document.getElementById('cash-bar-plot');
                     const r = canvas.getBoundingClientRect();
                     canvas.dispatchEvent(new PointerEvent('pointermove', {
@@ -472,7 +692,7 @@ impl ChartSurface for WebReport {
                     }));
                     canvas.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerType: 'mouse' }));
                     return true;
-                })()"#,
+                })()",
             )
             .expect("Dispatch pointerleave on bar chart");
             let _ = page.wait_for_reactive(60, 1000);
@@ -489,8 +709,6 @@ impl ChartSurface for WebReport {
     }
 
     fn press_bar_chart_key(&mut self, key: &str) -> ChartInteractionState {
-        // Note: each key press step in the keyboard scenario runs sequentially;
-        // replay the sequence up to `key` on a live page so state transitions are real.
         let sequence: &[&str] = match key {
             "Home" => &["Home"],
             "ArrowRight" => &["Home", "ArrowRight"],
@@ -500,12 +718,12 @@ impl ChartSurface for WebReport {
         self.with_page(|page| {
             for k in sequence {
                 let script = format!(
-                    r#"(() => {{
+                    "(() => {{
                         const canvas = document.getElementById('cash-bar-plot');
                         canvas.focus();
                         canvas.dispatchEvent(new KeyboardEvent('keydown', {{ key: {k:?}, bubbles: true, cancelable: true }}));
                         return true;
-                    }})()"#
+                    }})()"
                 );
                 page.eval(&script).expect("Dispatch keydown on bar chart");
                 let _ = page.wait_for_reactive(40, 1000);
@@ -518,35 +736,28 @@ impl ChartSurface for WebReport {
         self.with_page(|page| {
             let val = page
                 .eval(
-                    r#"(() => {
+                    "(() => {
                         const bar = document.getElementById('cash-bar-plot');
                         const area = document.getElementById('visitors-area-plot');
                         const barStyle = getComputedStyle(bar);
-                        const areaStyle = getComputedStyle(area);
 
-                        // Check background grid line pixel on bar chart (top grid line at plot inset top, far right gap between bars or top edge).
                         const bCtx = bar.getContext('2d');
                         const dpr = window.devicePixelRatio || 1;
                         const topY = Math.round(34 * dpr);
                         const insetLeft = Math.round(34 * dpr);
-                        // Sample along the top grid line across the plot width (skip bars by taking max alpha along topY).
                         const row = bCtx.getImageData(insetLeft, topY, Math.max(1, bar.width - insetLeft), 2).data;
                         let gridAlpha = 0;
                         for (let i = 3; i < row.length; i += 4) {
                             if (row[i] > gridAlpha) gridAlpha = row[i];
                         }
 
-                        // Sample area-fade vertical gradient at x = 50% width, near top of filled area vs near bottom.
                         const aCtx = area.getContext('2d');
                         const midX = Math.round(area.width * 0.5);
                         const col = aCtx.getImageData(midX, 0, 1, area.height).data;
-                        // Find first non-zero alpha inside the fill (below stroke) and near bottom (85% height).
-                        let topAlpha = 0;
-                        let bottomAlpha = 0;
                         const yHigh = Math.round(area.height * 0.35);
                         const yLow = Math.round(area.height * 0.90);
-                        topAlpha = col[yHigh * 4 + 3] || 0;
-                        bottomAlpha = col[yLow * 4 + 3] || 0;
+                        const topAlpha = col[yHigh * 4 + 3] || 0;
+                        const bottomAlpha = col[yLow * 4 + 3] || 0;
 
                         return {
                             plot_grid_intervals: barStyle.getPropertyValue('--ewe-plot-grid-intervals').trim(),
@@ -556,7 +767,7 @@ impl ChartSurface for WebReport {
                             area_top_alpha: topAlpha,
                             area_bottom_alpha: bottomAlpha,
                         };
-                    })()"#,
+                    })()",
                 )
                 .expect("Probe grid and area gradient");
             ChartVisualProbe {
@@ -566,9 +777,12 @@ impl ChartSurface for WebReport {
                     .to_owned(),
                 bar_corners: val["bar_corners"].as_str().unwrap_or_default().to_owned(),
                 bar_radius: val["bar_radius"].as_str().unwrap_or_default().to_owned(),
-                grid_line_alpha: val["grid_line_alpha"].as_u64().unwrap_or(0) as u8,
-                area_top_alpha: val["area_top_alpha"].as_u64().unwrap_or(0) as u8,
-                area_bottom_alpha: val["area_bottom_alpha"].as_u64().unwrap_or(0) as u8,
+                grid_line_alpha: u8::try_from(val["grid_line_alpha"].as_u64().unwrap_or(0))
+                    .unwrap_or(u8::MAX),
+                area_top_alpha: u8::try_from(val["area_top_alpha"].as_u64().unwrap_or(0))
+                    .unwrap_or(u8::MAX),
+                area_bottom_alpha: u8::try_from(val["area_bottom_alpha"].as_u64().unwrap_or(0))
+                    .unwrap_or(u8::MAX),
                 replay_settled_ink_pixels: 0,
             }
         })
@@ -578,12 +792,11 @@ impl ChartSurface for WebReport {
         self.with_page(|page| {
             page.eval("window.__applyFrameUrl('/replay.ewf1')")
                 .expect("Apply replay chart frame");
-            // Wait for 1s entrance animation to finish.
             thread::sleep(Duration::from_millis(1200));
             let _ = page.wait_for_reactive(60, 1000);
             let val = page
                 .eval(
-                    r#"(() => {
+                    "(() => {
                         const bar = document.getElementById('cash-bar-plot');
                         const ctx = bar.getContext('2d');
                         const data = ctx.getImageData(0, 0, bar.width, bar.height).data;
@@ -592,13 +805,125 @@ impl ChartSurface for WebReport {
                             if (data[i] > 20) ink++;
                         }
                         return ink;
-                    })()"#,
+                    })()",
                 )
                 .expect("Count settled ink pixels after replay");
             ChartVisualProbe {
-                replay_settled_ink_pixels: val.as_u64().unwrap_or(0) as u32,
+                replay_settled_ink_pixels: u32::try_from(val.as_u64().unwrap_or(0))
+                    .unwrap_or(u32::MAX),
                 ..ChartVisualProbe::default()
             }
+        })
+    }
+
+    fn audit_all_chart_families(&mut self) -> Vec<ChartFamilyAudit> {
+        assert!(self.mounted, "Mount charts before auditing");
+        self.with_page(|page| {
+            let mut audits = Vec::with_capacity(ChartFamily::ALL.len());
+            for family in ChartFamily::ALL {
+                let plot_id = family.plot_id();
+                // Two distinct normalized sample points appropriate for each geometry.
+                let (p1, p2): ((f64, f64), (f64, f64)) = match family {
+                    ChartFamily::Pie | ChartFamily::Donut => ((0.82, 0.50), (0.20, 0.30)),
+                    ChartFamily::Radar => ((0.50, 0.25), (0.72, 0.65)),
+                    ChartFamily::Sankey => ((0.24, 0.45), (0.72, 0.68)),
+                    _ => ((0.22, 0.50), (0.78, 0.50)),
+                };
+
+                // 1. Scroll into view and check real pointer hit-testing via elementFromPoint.
+                let blocker_script = format!(
+                    "(() => {{
+                        const c = document.getElementById({plot_id:?});
+                        if (!c) return 'MISSING_CANVAS';
+                        c.scrollIntoView({{ block: 'center' }});
+                        const r = c.getBoundingClientRect();
+                        const hit = document.elementFromPoint(r.left + r.width * {x1}, r.top + r.height * {y1});
+                        return hit && hit !== c ? (hit.tagName + '#' + hit.id + '.' + Array.from(hit.classList).join('.')) : null;
+                    }})()",
+                    x1 = p1.0,
+                    y1 = p1.1,
+                );
+                let pointer_blocked_by = page
+                    .eval(&blocker_script)
+                    .expect("Check elementFromPoint")
+                    .as_str()
+                    .map(ToOwned::to_owned);
+
+                // 2. Hover first point (dispatch on elementFromPoint target so overlays truly block!).
+                let hover_script = |px: f64, py: f64| {
+                    format!(
+                        "(() => {{
+                            const c = document.getElementById({plot_id:?});
+                            const r = c.getBoundingClientRect();
+                            const x = r.left + r.width * {px};
+                            const y = r.top + r.height * {py};
+                            const target = document.elementFromPoint(x, y) || c;
+                            target.dispatchEvent(new PointerEvent('pointermove', {{
+                                bubbles: true, clientX: x, clientY: y, pointerType: 'mouse'
+                            }}));
+                            return true;
+                        }})()"
+                    )
+                };
+                page.eval(&hover_script(p1.0, p1.1))
+                    .expect("Hover first datum");
+                let _ = page.wait_for_reactive(30, 500);
+                let hover_first = Self::read_interaction_state_for(page, plot_id);
+
+                page.eval(&hover_script(p2.0, p2.1))
+                    .expect("Hover second datum");
+                let _ = page.wait_for_reactive(30, 500);
+                let hover_second = Self::read_interaction_state_for(page, plot_id);
+
+                page.eval(&format!(
+                    "document.getElementById({plot_id:?})?.dispatchEvent(new PointerEvent('pointerleave', {{ bubbles: true, pointerType: 'mouse' }}))"
+                ))
+                .expect("Leave chart");
+                let _ = page.wait_for_reactive(30, 500);
+                let hover_leave = Self::read_interaction_state_for(page, plot_id);
+
+                // 3. Keyboard Home -> ArrowRight -> ArrowLeft -> Escape.
+                let press_key = |key: &str| {
+                    page.eval(&format!(
+                        "(() => {{
+                            const c = document.getElementById({plot_id:?});
+                            c.focus();
+                            c.dispatchEvent(new KeyboardEvent('keydown', {{ key: {key:?}, bubbles: true, cancelable: true }}));
+                            return true;
+                        }})()"
+                    ))
+                    .expect("Dispatch keydown");
+                    let _ = page.wait_for_reactive(25, 500);
+                    Self::read_interaction_state_for(page, plot_id)
+                };
+                let key_home = press_key("Home");
+                let key_right = press_key("ArrowRight");
+                let key_left = press_key("ArrowLeft");
+                let key_escape = press_key("Escape");
+
+                audits.push(ChartFamilyAudit {
+                    family: match family {
+                        ChartFamily::Area => "Area",
+                        ChartFamily::Bar => "Bar",
+                        ChartFamily::Line => "Line",
+                        ChartFamily::Pie => "Pie",
+                        ChartFamily::Donut => "Donut",
+                        ChartFamily::Radar => "Radar",
+                        ChartFamily::Candlestick => "Candlestick",
+                        ChartFamily::Sankey => "Sankey",
+                    },
+                    plot_id,
+                    pointer_blocked_by,
+                    hover_first,
+                    hover_second,
+                    hover_leave,
+                    key_home,
+                    key_right,
+                    key_left,
+                    key_escape,
+                });
+            }
+            audits
         })
     }
 }

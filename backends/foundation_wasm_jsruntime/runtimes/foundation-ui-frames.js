@@ -243,9 +243,364 @@ function applyClasses(node, classes) {
 
 // Track optional <label class="ewe-checkbox-label" | "ewe-radio-label" | "ewe-toggle-label"> wrappers around void inputs.
 const labeledInputWrappers = new WeakMap();
+const codeEditorWrappers = new WeakMap();
 const wiredRadioGroups = new WeakSet();
 const wiredTimeFields = new WeakSet();
-const mountedNode = node => labeledInputWrappers.get(node)?.label ?? node;
+const wiredCodeEditors = new WeakSet();
+const mountedNode = node =>
+  labeledInputWrappers.get(node)?.label ?? codeEditorWrappers.get(node)?.wrap ?? node;
+
+const RUST_KEYWORDS = new Set([
+  "as", "async", "await", "break", "const", "continue", "crate", "dyn",
+  "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in",
+  "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return",
+  "self", "Self", "static", "struct", "super", "trait", "true", "type",
+  "unsafe", "use", "where", "while",
+]);
+
+function tokenizeRust(source) {
+  const spans = [];
+  const len = source.length;
+  let i = 0;
+  while (i < len) {
+    const ch = source[i];
+    if (ch === "/" && source[i + 1] === "/") {
+      const nl = source.indexOf("\n", i);
+      const end = nl === -1 ? len : nl;
+      spans.push({ start: i, end, kind: "cmt" });
+      i = end;
+      continue;
+    }
+    if (ch === "/" && source[i + 1] === "*") {
+      let depth = 1;
+      let j = i + 2;
+      while (j + 1 < len && depth > 0) {
+        if (source[j] === "/" && source[j + 1] === "*") {
+          depth++;
+          j += 2;
+        } else if (source[j] === "*" && source[j + 1] === "/") {
+          depth--;
+          j += 2;
+        } else {
+          j++;
+        }
+      }
+      const end = depth === 0 ? j : len;
+      spans.push({ start: i, end, kind: "cmt" });
+      i = end;
+      continue;
+    }
+    if (ch === '"') {
+      let j = i + 1;
+      let esc = false;
+      while (j < len) {
+        const c = source[j];
+        if (esc) {
+          esc = false;
+        } else if (c === "\\") {
+          esc = true;
+        } else if (c === '"') {
+          j++;
+          break;
+        }
+        j++;
+      }
+      spans.push({ start: i, end: j, kind: "str" });
+      i = j;
+      continue;
+    }
+    if (ch >= "0" && ch <= "9") {
+      let j = i + 1;
+      while (j < len && /[0-9a-zA-Z._]/.test(source[j])) j++;
+      spans.push({ start: i, end: j, kind: "num" });
+      i = j;
+      continue;
+    }
+    if ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || ch === "_") {
+      let j = i + 1;
+      while (j < len && /[0-9a-zA-Z_]/.test(source[j])) j++;
+      const word = source.slice(i, j);
+      let kind = null;
+      if (RUST_KEYWORDS.has(word)) {
+        kind = "kw";
+      } else if (ch >= "A" && ch <= "Z") {
+        kind = "ty";
+      } else {
+        let k = j;
+        while (k < len && (source[k] === " " || source[k] === "\t")) k++;
+        if (source[k] === "(") kind = "fn";
+      }
+      if (kind) spans.push({ start: i, end: j, kind });
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return spans;
+}
+
+function parseEditorMarks(classList, prefix, textLen) {
+  const marks = [];
+  for (const cls of classList) {
+    if (!cls.startsWith(prefix)) continue;
+    const rest = cls.slice(prefix.length);
+    const parts = rest.split("-");
+    if (prefix === "editor-mark-" && parts.length >= 3) {
+      const end = Number.parseInt(parts[parts.length - 1], 10);
+      const start = Number.parseInt(parts[parts.length - 2], 10);
+      const role = parts.slice(0, -2).join("-");
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start && start < textLen) {
+        marks.push({ role, start, end: Math.min(end, textLen) });
+      }
+    } else if (prefix === "editor-match-" && parts.length === 2) {
+      const start = Number.parseInt(parts[0], 10);
+      const end = Number.parseInt(parts[1], 10);
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start && start < textLen) {
+        marks.push({ role: "match", start, end: Math.min(end, textLen) });
+      }
+    }
+  }
+  marks.sort((a, b) => a.start - b.start);
+  return marks;
+}
+
+function appendHighlightedText(doc, container, text, spans, withIndentGuides) {
+  let cursor = 0;
+  if (withIndentGuides) {
+    let lead = 0;
+    while (lead < text.length && text[lead] === " ") lead++;
+    const stops = Math.floor(lead / 4);
+    for (let s = 0; s < stops; s++) {
+      const guide = doc.createElement("span");
+      guide.className = "ewe-indent-guide";
+      guide.textContent = "    ";
+      container.appendChild(guide);
+      cursor += 4;
+    }
+  }
+  for (const span of spans) {
+    const s = Math.max(span.start, cursor);
+    const e = Math.min(span.end, text.length);
+    if (e <= s) continue;
+    if (s > cursor) {
+      container.appendChild(doc.createTextNode(text.slice(cursor, s)));
+    }
+    const el = doc.createElement("span");
+    el.className = span.cls;
+    el.textContent = text.slice(s, e);
+    container.appendChild(el);
+    cursor = e;
+  }
+  if (cursor < text.length) {
+    container.appendChild(doc.createTextNode(text.slice(cursor)));
+  }
+}
+
+function syncCodeEditorSurface(doc, ta) {
+  let state = codeEditorWrappers.get(ta);
+  if (!state) {
+    const wrap = doc.createElement("div");
+    wrap.className = "ewe-code-editor-wrap";
+    const gutter = doc.createElement("div");
+    gutter.className = "ewe-editor-gutter";
+    gutter.setAttribute("aria-hidden", "true");
+    const stage = doc.createElement("div");
+    stage.className = "ewe-editor-stage";
+    const backdrop = doc.createElement("div");
+    backdrop.className = "ewe-editor-backdrop";
+    backdrop.setAttribute("aria-hidden", "true");
+    if (ta.parentNode) {
+      ta.parentNode.insertBefore(wrap, ta);
+    }
+    stage.appendChild(backdrop);
+    stage.appendChild(ta);
+    wrap.appendChild(gutter);
+    wrap.appendChild(stage);
+    state = { wrap, gutter, stage, backdrop };
+    codeEditorWrappers.set(ta, state);
+  }
+  // Sync font size and family classes onto wrapper so gutter and backdrop match textarea metrics.
+  state.wrap.className = "ewe-code-editor-wrap";
+  for (const cls of ta.classList) {
+    if (cls.startsWith("editor-font-") || cls === "editor-code-view" || cls === "editor-decorated-view") {
+      state.wrap.classList.add(cls);
+    }
+  }
+
+  const text = ta.value ?? "";
+  const isRust = ta.classList.contains("editor-code-view");
+  const isDecorated = ta.classList.contains("editor-decorated-view");
+  const caretPos = typeof ta.selectionStart === "number" ? ta.selectionStart : 0;
+  const lines = text.split("\n");
+  const foldedLines = new Set();
+  for (const cls of ta.classList) {
+    if (cls.startsWith("editor-folded-line-")) {
+      const idx = Number.parseInt(cls.slice("editor-folded-line-".length), 10);
+      if (Number.isFinite(idx)) foldedLines.add(idx);
+    }
+  }
+  const allSpans = isRust
+    ? tokenizeRust(text).map(s => ({ start: s.start, end: s.end, cls: `ewe-syn-${s.kind}` }))
+    : isDecorated
+      ? parseEditorMarks(ta.classList, "editor-mark-", text.length).map(m => ({
+          start: m.start,
+          end: m.end,
+          role: m.role,
+          cls: `ewe-mark-${m.role}`,
+        }))
+      : [];
+
+  let activeLine = 0;
+  let acc = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const end = acc + lines[i].length;
+    if (caretPos >= acc && caretPos <= end) {
+      activeLine = i;
+      break;
+    }
+    acc = end + 1;
+  }
+
+  const gutterFrag = doc.createDocumentFragment();
+  const backdropFrag = doc.createDocumentFragment();
+  let offset = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const lineText = lines[i];
+    const start = offset;
+    const end = start + lineText.length;
+    offset = end + 1;
+    const isActive = i === activeLine;
+
+    const lineSpans = [];
+    let rowMark = null;
+    for (const sp of allSpans) {
+      if (sp.end <= start || sp.start >= end) continue;
+      if (sp.role === "plus" || sp.role === "minus" || sp.role === "star") {
+        rowMark = sp.role;
+      } else {
+        lineSpans.push({
+          start: Math.max(sp.start, start) - start,
+          end: Math.min(sp.end, end) - start,
+          cls: sp.cls,
+        });
+      }
+    }
+
+    const gRow = doc.createElement("div");
+    gRow.className = "ewe-editor-gutter-line" + (isActive ? " ewe-editor-gutter-active" : "");
+    if (rowMark === "plus" || rowMark === "minus" || rowMark === "star") {
+      const icon = doc.createElement("span");
+      icon.className = `ewe-editor-gutter-mark ewe-editor-gutter-${rowMark}`;
+      icon.textContent = rowMark === "plus" ? "+" : rowMark === "minus" ? "−" : "★";
+      gRow.appendChild(icon);
+    }
+    const numSpan = doc.createElement("span");
+    numSpan.className = "ewe-editor-gutter-num";
+    numSpan.textContent = String(i + 1);
+    gRow.appendChild(numSpan);
+    gutterFrag.appendChild(gRow);
+
+    const bRow = doc.createElement("div");
+    bRow.className = "ewe-editor-line"
+      + (isActive ? " ewe-editor-line-active" : "")
+      + (rowMark === "plus" ? " ewe-editor-line-added" : "")
+      + (rowMark === "minus" ? " ewe-editor-line-removed" : "");
+    if (lineText.length === 0) {
+      bRow.textContent = " ";
+    } else {
+      appendHighlightedText(doc, bRow, lineText, lineSpans, isRust);
+      if (foldedLines.has(i)) {
+        const foldBadge = doc.createElement("span");
+        foldBadge.className = "ewe-editor-fold-ellipsis";
+        foldBadge.textContent = "  ⋯";
+        bRow.appendChild(foldBadge);
+      }
+    }
+    backdropFrag.appendChild(bRow);
+  }
+  state.gutter.replaceChildren(gutterFrag);
+  state.backdrop.replaceChildren(backdropFrag);
+
+  // Size textarea height to fit lines cleanly when full editor panel is shown.
+  const lineH = ta.classList.contains("editor-font-20") ? 28 : 20;
+  const minH = Math.max(lines.length * lineH + 20, 220);
+  state.stage.style.minHeight = `${minH}px`;
+  ta.style.minHeight = `${minH}px`;
+
+  if (!wiredCodeEditors.has(ta)) {
+    wiredCodeEditors.add(ta);
+    const refresh = () => syncCodeEditorSurface(doc, ta);
+    ta.addEventListener("input", refresh);
+    ta.addEventListener("keyup", refresh);
+    ta.addEventListener("click", refresh);
+    ta.addEventListener("scroll", () => {
+      state.backdrop.scrollTop = ta.scrollTop;
+      state.backdrop.scrollLeft = ta.scrollLeft;
+      state.gutter.scrollTop = ta.scrollTop;
+    });
+  }
+}
+
+function syncCodeEditorsAndDiffs(doc) {
+  for (const ta of doc.querySelectorAll("textarea.editor-code-surface")) {
+    syncCodeEditorSurface(doc, ta);
+  }
+  // Syntax highlight read-only code lines in Diff and EditorDiff.
+  for (const el of doc.querySelectorAll(".editor-diff-code, .diff-line")) {
+    // If this is a horizontal container with inline-diff child segments, highlight leaf segments.
+    if (el.children.length > 0 && !el.dataset.eweSynText) {
+      const leaves = el.querySelectorAll(".editor-font-menlo");
+      for (const leaf of leaves) {
+        const raw = leaf.textContent ?? "";
+        if (leaf.dataset.eweSynText === raw && leaf.childElementCount > 0) continue;
+        const spans = tokenizeRust(raw).map(s => ({ start: s.start, end: s.end, cls: `ewe-syn-${s.kind}` }));
+        leaf.dataset.eweSynText = raw;
+        if (spans.length === 0) continue;
+        const frag = doc.createDocumentFragment();
+        appendHighlightedText(doc, frag, raw, spans, false);
+        leaf.replaceChildren(frag);
+      }
+      continue;
+    }
+    const raw = el.textContent ?? "";
+    if (el.dataset.eweSynText === raw) continue;
+    const spans = tokenizeRust(raw).map(s => ({ start: s.start, end: s.end, cls: `ewe-syn-${s.kind}` }));
+    const hasIndent = raw.startsWith("    ");
+    el.dataset.eweSynText = raw;
+    if (spans.length === 0 && !hasIndent) continue;
+    const frag = doc.createDocumentFragment();
+    appendHighlightedText(doc, frag, raw, spans, hasIndent);
+    el.replaceChildren(frag);
+  }
+  // Highlight completion match substrings on .editor-completion-match items.
+  for (const el of doc.querySelectorAll(".editor-completion-match")) {
+    const raw = el.textContent ?? "";
+    if (el.dataset.eweMatchText === raw) continue;
+    const marks = parseEditorMarks(el.classList, "editor-match-", raw.length)
+      .map(m => ({ start: m.start, end: m.end, cls: "ewe-syn-match" }));
+    if (marks.length === 0) continue;
+    el.dataset.eweMatchText = raw;
+    const frag = doc.createDocumentFragment();
+    appendHighlightedText(doc, frag, raw, marks, false);
+    el.replaceChildren(frag);
+  }
+  // Ensure EditorDiff minus/plus gutter markers render crisp signs with red/green tint.
+  for (const marker of doc.querySelectorAll(".editor-diff-marker")) {
+    const cell = marker.closest(".editor-diff-cell");
+    if (!cell) continue;
+    if (cell.classList.contains("editor-diff-removed")) {
+      marker.classList.add("ewe-diff-marker-removed");
+      if (marker.tagName !== "IMG" && !marker.textContent.trim()) {
+        marker.textContent = "−";
+      }
+    } else if (cell.classList.contains("editor-diff-added")) {
+      marker.classList.add("ewe-diff-marker-added");
+      if (marker.tagName !== "IMG" && !marker.textContent.trim()) {
+        marker.textContent = "+";
+      }
+    }
+  }
+}
 
 function syncToggleLabel(doc, node) {
   if (node.classList.contains("switch-bare") || node.id === "gallery-switch-enabled") {
@@ -1351,6 +1706,7 @@ export class FrameApplicator {
       syncRadioGroups(this.document);
       syncTimeFields(this.document);
       syncAnchoredPopovers(this.document);
+      syncCodeEditorsAndDiffs(this.document);
       for (const target of this.pendingFocus.splice(0)) {
         if (!target.isConnected || target.closest("[hidden], [inert]")) continue;
         const focusable = target.matches("input, textarea, select, button, [tabindex]")

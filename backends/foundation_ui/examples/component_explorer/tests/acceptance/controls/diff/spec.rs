@@ -29,8 +29,12 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
         self.diff.then_text("diff-mode-unified", "Unified").await;
         self.diff.then_text("diff-mode-split", "Split").await;
         self.diff.then_text("diff-options", "Options").await;
-        self.diff.then_text("diff-example-name", "Pull request").await;
-        self.diff.then_text("diff-file-0-path", "src/retry.rs").await;
+        self.diff
+            .then_text("diff-example-name", "Pull request")
+            .await;
+        self.diff
+            .then_text("diff-file-0-path", "src/retry.rs")
+            .await;
         self.diff.then_text("diff-file-0-added", "+3").await;
         self.diff.then_text("diff-file-0-removed", "−3").await;
         self.diff.then_selected("diff-mode-unified", true).await;
@@ -97,7 +101,9 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
         self.diff.when_i_activate("diff-next").await;
         self.diff.when_i_activate("diff-next").await;
         self.diff.when_i_activate("diff-next").await;
-        self.diff.then_has_class("diff-code-0-new-31", "diff-current", true).await;
+        self.diff
+            .then_has_class("diff-code-0-new-31", "diff-current", true)
+            .await;
         self.diff
             .then_text(
                 "diff-code-0-new-31",
@@ -108,19 +114,27 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
 
     pub(super) async fn search_prompt_returns_after_clear(&mut self) {
         self.diff.given_diff_is_open().await;
-        self.diff.then_placeholder("diff-search", "Find in the diff").await;
+        self.diff
+            .then_placeholder("diff-search", "Find in the diff")
+            .await;
         self.diff.when_i_search("max_attempts").await;
         self.diff.then_present("diff-line-1-match-0", true).await;
         self.diff.when_i_search("").await;
         self.diff.then_present("diff-line-1-match-0", false).await;
-        self.diff.then_placeholder("diff-search", "Find in the diff").await;
+        self.diff
+            .then_placeholder("diff-search", "Find in the diff")
+            .await;
     }
 
     pub(super) async fn empty_search_in_each_theme(&mut self) {
         self.diff.given_diff_is_open().await;
-        self.diff.then_placeholder("diff-search", "Find in the diff").await;
+        self.diff
+            .then_placeholder("diff-search", "Find in the diff")
+            .await;
         self.diff.when_i_toggle_theme().await;
-        self.diff.then_placeholder("diff-search", "Find in the diff").await;
+        self.diff
+            .then_placeholder("diff-search", "Find in the diff")
+            .await;
     }
 
     pub(super) async fn source_marker_colors(&mut self) {
@@ -146,9 +160,13 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
     pub(super) async fn next_selects_the_delay_change(&mut self) {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_activate("diff-next").await;
-        self.diff.then_has_class("diff-line-1", "diff-current", true).await;
+        self.diff
+            .then_has_class("diff-line-1", "diff-current", true)
+            .await;
         self.diff.when_i_activate("diff-next").await;
-        self.diff.then_has_class("diff-code-0-new-21", "diff-current", true).await;
+        self.diff
+            .then_has_class("diff-code-0-new-21", "diff-current", true)
+            .await;
         self.diff
             .then_text("diff-code-0-old-21", "        self.base_delay * attempt")
             .await;
@@ -165,16 +183,22 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
         self.diff.when_i_activate("diff-next").await;
         self.diff.when_i_activate("diff-next").await;
         self.diff.when_i_activate("diff-previous").await;
-        self.diff.then_has_class("diff-line-1", "diff-current", true).await;
+        self.diff
+            .then_has_class("diff-line-1", "diff-current", true)
+            .await;
     }
 
     pub(super) async fn navigation_wraps_at_scroll_limits(&mut self) {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_activate("diff-next").await;
         self.diff.when_i_activate("diff-previous").await;
-        self.diff.then_has_class("diff-code-2-old-1", "diff-current", true).await;
+        self.diff
+            .then_has_class("diff-code-2-old-1", "diff-current", true)
+            .await;
         self.diff.when_i_activate("diff-next").await;
-        self.diff.then_has_class("diff-line-1", "diff-current", true).await;
+        self.diff
+            .then_has_class("diff-line-1", "diff-current", true)
+            .await;
     }
 
     pub(super) async fn next_after_description_uses_the_scroll_limit(&mut self) {
@@ -182,7 +206,9 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
         for _ in 0..4 {
             self.diff.when_i_activate("diff-next").await;
         }
-        self.diff.then_has_class("diff-code-1-new-1", "diff-current", true).await;
+        self.diff
+            .then_has_class("diff-code-1-new-1", "diff-current", true)
+            .await;
     }
 
     pub(super) async fn split_keeps_the_current_change(&mut self) {
@@ -204,7 +230,9 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
 
     pub(super) async fn copying_selected_lines_omits_gutter_numbers(&mut self) {
         self.diff.given_diff_is_open().await;
-        self.diff.when_i_select_range("diff-code-0-new-13", "diff-code-0-new-13").await;
+        self.diff
+            .when_i_select_range("diff-code-0-new-13", "diff-code-0-new-13")
+            .await;
         self.diff
             .when_i_press(if cfg!(target_os = "macos") {
                 "cmd-c"
@@ -229,11 +257,15 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
     pub(super) async fn resolve_and_reopen(&mut self) {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_activate("diff-review-resolve").await;
-        self.diff.then_text("diff-review-0-status", "Resolved").await;
+        self.diff
+            .then_text("diff-review-0-status", "Resolved")
+            .await;
         self.diff.then_present("diff-review-0-body", false).await;
         self.diff.then_present("diff-review-reopen", true).await;
         self.diff.when_i_activate("diff-review-reopen").await;
-        self.diff.then_text("diff-review-0-status", "Review comment").await;
+        self.diff
+            .then_text("diff-review-0-status", "Review comment")
+            .await;
         self.diff.then_present("diff-review-0-body", true).await;
         self.diff.then_present("diff-review-resolve", true).await;
     }
@@ -271,14 +303,18 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_search("MAX_ATTEMPTS").await;
         self.diff.then_present("diff-line-1-match-0", true).await;
-        self.diff.then_present("diff-code-0-new-31-match-0", true).await;
+        self.diff
+            .then_present("diff-code-0-new-31-match-0", true)
+            .await;
         self.diff.when_i_search("zzzzzz").await;
         self.diff.then_present("diff-line-1-match-0", false).await;
         self.diff.then_present("diff-file-0-header", true).await;
         self.diff.then_present("diff-file-3-header", true).await;
         self.diff.when_i_search("").await;
         self.diff.then_present("diff-line-1-match-0", false).await;
-        self.diff.then_placeholder("diff-search", "Find in the diff").await;
+        self.diff
+            .then_placeholder("diff-search", "Find in the diff")
+            .await;
     }
 
     pub(super) async fn example_menu(&mut self) {
@@ -308,11 +344,21 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
     pub(super) async fn display_defaults(&mut self) {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_activate("diff-options").await;
-        self.diff.then_text("diff-sub-example-label", "Example").await;
-        self.diff.then_text("diff-sub-context-label", "Context").await;
-        self.diff.then_text("diff-sub-inline-label", "Inline changes").await;
-        self.diff.then_text("diff-sub-separator-label", "Hunk separator").await;
-        self.diff.then_text("diff-sub-indicator-label", "Change indicator").await;
+        self.diff
+            .then_text("diff-sub-example-label", "Example")
+            .await;
+        self.diff
+            .then_text("diff-sub-context-label", "Context")
+            .await;
+        self.diff
+            .then_text("diff-sub-inline-label", "Inline changes")
+            .await;
+        self.diff
+            .then_text("diff-sub-separator-label", "Hunk separator")
+            .await;
+        self.diff
+            .then_text("diff-sub-indicator-label", "Change indicator")
+            .await;
         self.diff.then_checked("diff-switch-tint", true).await;
         self.diff.then_checked("diff-switch-hover", false).await;
         self.diff.then_checked("diff-switch-wrap", false).await;
@@ -321,7 +367,9 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
     pub(super) async fn an_unchanged_file_disables_change_navigation(&mut self) {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_open_example(10).await;
-        self.diff.then_text("diff-example-name", "Source file").await;
+        self.diff
+            .then_text("diff-example-name", "Source file")
+            .await;
         self.diff.then_enabled("diff-previous", false).await;
         self.diff.then_enabled("diff-next", false).await;
         self.diff.then_present("diff-review-0", false).await;
@@ -334,7 +382,10 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
         self.diff.when_i_open_example(1).await;
         self.diff.when_i_activate("diff-mode-split").await;
         self.diff
-            .then_text("diff-code-0-new-1", "pub fn retry_delay(attempt: u32) -> u64 {")
+            .then_text(
+                "diff-code-0-new-1",
+                "pub fn retry_delay(attempt: u32) -> u64 {",
+            )
             .await;
         self.diff.when_i_open_example(2).await;
         self.diff
@@ -369,9 +420,15 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
 
     pub(super) async fn indicators_and_tint(&mut self) {
         self.diff.given_diff_is_open().await;
-        self.diff.when_i_open_option("diff-sub-indicator", "diff-ind-bars").await;
-        self.diff.when_i_open_option("diff-sub-indicator", "diff-ind-none").await;
-        self.diff.when_i_open_option("diff-sub-indicator", "diff-ind-signs").await;
+        self.diff
+            .when_i_open_option("diff-sub-indicator", "diff-ind-bars")
+            .await;
+        self.diff
+            .when_i_open_option("diff-sub-indicator", "diff-ind-none")
+            .await;
+        self.diff
+            .when_i_open_option("diff-sub-indicator", "diff-ind-signs")
+            .await;
         self.diff.when_i_activate("diff-options").await;
         self.diff.when_i_activate("diff-switch-tint").await;
         self.diff.then_fill("diff-row-0-0-3-old").await;
@@ -393,51 +450,86 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
 
     pub(super) async fn inline_emphasis(&mut self) {
         self.diff.given_diff_is_open().await;
-        self.diff.when_i_open_option("diff-sub-inline", "diff-inline-chars").await;
+        self.diff
+            .when_i_open_option("diff-sub-inline", "diff-inline-chars")
+            .await;
         self.diff.then_text("diff-line-1-inline", "3").await;
-        self.diff.when_i_open_option("diff-sub-inline", "diff-inline-whole").await;
+        self.diff
+            .when_i_open_option("diff-sub-inline", "diff-inline-whole")
+            .await;
         self.diff.then_present("diff-line-1-inline", false).await;
     }
 
     pub(super) async fn words_rebuilds_in_split(&mut self) {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_activate("diff-mode-split").await;
-        self.diff.when_i_open_option("diff-sub-inline", "diff-inline-whole").await;
-        self.diff.when_i_open_option("diff-sub-inline", "diff-inline-words").await;
+        self.diff
+            .when_i_open_option("diff-sub-inline", "diff-inline-whole")
+            .await;
+        self.diff
+            .when_i_open_option("diff-sub-inline", "diff-inline-words")
+            .await;
         self.diff.then_selected("diff-mode-split", true).await;
         self.diff.then_present("diff-line-1-inline", true).await;
     }
 
     pub(super) async fn separators(&mut self) {
         self.diff.given_diff_is_open().await;
-        self.diff.when_i_open_option("diff-sub-separator", "diff-sep-count").await;
-        self.diff.then_text("diff-sep-0-0-0", "8 lines not in patch").await;
-        self.diff.then_text("diff-sep-0-1-0", "2 lines not in patch").await;
-        self.diff.then_text("diff-sep-0-2-0", "4 lines not in patch").await;
-        self.diff.when_i_open_option("diff-sub-separator", "diff-sep-divider").await;
-        self.diff.when_i_open_option("diff-sub-separator", "diff-sep-header").await;
         self.diff
-            .then_text("diff-sep-0-0-0", "@@ -9,7 +9,7 @@ impl Default for RetryPolicy {")
+            .when_i_open_option("diff-sub-separator", "diff-sep-count")
+            .await;
+        self.diff
+            .then_text("diff-sep-0-0-0", "8 lines not in patch")
+            .await;
+        self.diff
+            .then_text("diff-sep-0-1-0", "2 lines not in patch")
+            .await;
+        self.diff
+            .then_text("diff-sep-0-2-0", "4 lines not in patch")
+            .await;
+        self.diff
+            .when_i_open_option("diff-sub-separator", "diff-sep-divider")
+            .await;
+        self.diff
+            .when_i_open_option("diff-sub-separator", "diff-sep-header")
+            .await;
+        self.diff
+            .then_text(
+                "diff-sep-0-0-0",
+                "@@ -9,7 +9,7 @@ impl Default for RetryPolicy {",
+            )
             .await;
     }
 
     pub(super) async fn large_file_context(&mut self) {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_open_example(5).await;
-        self.diff.then_text("diff-code-0-new-40", "entry_0040 = disabled").await;
-        self.diff.then_text("diff-code-0-new-2500", "entry_2500 = pending").await;
-        self.diff.then_text("diff-code-0-new-4960", "entry_4960 = disabled").await;
+        self.diff
+            .then_text("diff-code-0-new-40", "entry_0040 = disabled")
+            .await;
+        self.diff
+            .then_text("diff-code-0-new-2500", "entry_2500 = pending")
+            .await;
+        self.diff
+            .then_text("diff-code-0-new-4960", "entry_4960 = disabled")
+            .await;
         self.diff.then_present("diff-code-0-new-1", false).await;
-        self.diff.when_i_open_option("diff-sub-context", "diff-ctx-expand").await;
+        self.diff
+            .when_i_open_option("diff-sub-context", "diff-ctx-expand")
+            .await;
         self.diff.then_present("diff-code-0-new-1", true).await;
-        self.diff.when_i_open_option("diff-sub-context", "diff-ctx-collapse").await;
+        self.diff
+            .when_i_open_option("diff-sub-context", "diff-ctx-collapse")
+            .await;
         self.diff.then_present("diff-code-0-new-1", false).await;
     }
 
     pub(super) async fn keyboard_paging(&mut self) {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_open_example(5).await;
-        self.diff.when_i_open_option("diff-sub-context", "diff-ctx-all").await;
+        self.diff
+            .when_i_open_option("diff-sub-context", "diff-ctx-all")
+            .await;
         self.diff.when_i_focus("diff-scroll").await;
         self.diff.when_i_press("end").await;
         self.diff.when_i_press("home").await;
@@ -448,10 +540,18 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
 
     pub(super) async fn pull_request_files_and_disclosure(&mut self) {
         self.diff.given_diff_is_open().await;
-        self.diff.then_text("diff-file-0-path", "src/retry.rs").await;
-        self.diff.then_text("diff-file-1-path", "src/retry.rs").await;
-        self.diff.then_text("diff-file-2-path", "src/legacy_retry.rs").await;
-        self.diff.then_text("diff-file-3-path", "scripts/review.sh").await;
+        self.diff
+            .then_text("diff-file-0-path", "src/retry.rs")
+            .await;
+        self.diff
+            .then_text("diff-file-1-path", "src/retry.rs")
+            .await;
+        self.diff
+            .then_text("diff-file-2-path", "src/legacy_retry.rs")
+            .await;
+        self.diff
+            .then_text("diff-file-3-path", "scripts/review.sh")
+            .await;
         self.diff.when_i_activate("diff-file-0-toggle").await;
         self.diff.then_present("diff-line-1", false).await;
         self.diff.then_present("diff-code-1-new-1", false).await;
@@ -464,8 +564,12 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
     pub(super) async fn metadata_only(&mut self) {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_open_example(8).await;
-        self.diff.then_text("diff-file-0-meta-0", "old mode 100644").await;
-        self.diff.then_text("diff-file-0-meta-1", "new mode 100755").await;
+        self.diff
+            .then_text("diff-file-0-meta-0", "old mode 100644")
+            .await;
+        self.diff
+            .then_text("diff-file-0-meta-1", "new mode 100755")
+            .await;
         self.diff
             .then_text("diff-file-0-no-changes", "No text changes in this patch")
             .await;
@@ -493,19 +597,35 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
     pub(super) async fn conflict_choices(&mut self) {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_open_example(9).await;
-        self.diff.then_present("diff-conflict-current-bar", true).await;
+        self.diff
+            .then_present("diff-conflict-current-bar", true)
+            .await;
         self.diff.when_i_activate("diff-conflict-current").await;
-        self.diff.then_text("diff-conflict-status", "Accepted current change").await;
-        self.diff.then_text("diff-conflict-kept-1", "    max_attempts: 5,").await;
+        self.diff
+            .then_text("diff-conflict-status", "Accepted current change")
+            .await;
+        self.diff
+            .then_text("diff-conflict-kept-1", "    max_attempts: 5,")
+            .await;
         self.diff.when_i_activate("diff-conflict-undo").await;
         self.diff.when_i_activate("diff-conflict-incoming").await;
-        self.diff.then_text("diff-conflict-status", "Accepted incoming change").await;
-        self.diff.then_text("diff-conflict-kept-1", "    max_attempts: 3,").await;
+        self.diff
+            .then_text("diff-conflict-status", "Accepted incoming change")
+            .await;
+        self.diff
+            .then_text("diff-conflict-kept-1", "    max_attempts: 3,")
+            .await;
         self.diff.when_i_activate("diff-conflict-undo").await;
         self.diff.when_i_activate("diff-conflict-both").await;
-        self.diff.then_text("diff-conflict-status", "Accepted both changes").await;
-        self.diff.then_text("diff-conflict-kept-1", "    max_attempts: 5,").await;
-        self.diff.then_text("diff-conflict-kept-3", "    max_attempts: 3,").await;
+        self.diff
+            .then_text("diff-conflict-status", "Accepted both changes")
+            .await;
+        self.diff
+            .then_text("diff-conflict-kept-1", "    max_attempts: 5,")
+            .await;
+        self.diff
+            .then_text("diff-conflict-kept-3", "    max_attempts: 3,")
+            .await;
     }
 
     pub(super) async fn fold_edges(&mut self) {
@@ -528,7 +648,9 @@ impl<'a, D: DiffPanel> DiffSpec<'a, D> {
         self.diff.given_diff_is_open().await;
         self.diff.when_i_activate("diff-select-0-new-12").await;
         self.diff.when_i_activate("diff-copy").await;
-        self.diff.then_clipboard("            max_attempts: 5,").await;
+        self.diff
+            .then_clipboard("            max_attempts: 5,")
+            .await;
     }
 
     pub(super) async fn select_all_added_source(&mut self) {
