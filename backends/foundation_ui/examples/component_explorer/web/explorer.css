@@ -16830,8 +16830,15 @@ body:has(.gallery-shell) {
   background-color: var(--ewe-color-fill-dark) !important;
 }
 
-.gallery-shell .kit-combo-frame {
+.gallery-shell .kit-combo-frame,
+.gallery-shell .kit-dp-frame {
   overflow: visible;
+}
+
+.gallery-shell .kit-dp-popup.picker-popover.popup-dropdown {
+  inline-size: fit-content;
+  min-inline-size: 0;
+  max-inline-size: calc(100vw - 32px);
 }
 
 .gallery-shell .kit-combo-control {

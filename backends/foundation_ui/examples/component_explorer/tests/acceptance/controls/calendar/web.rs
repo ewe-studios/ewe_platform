@@ -313,6 +313,7 @@ macro_rules! case_name {
 macro_rules! define_groups {
     ($($group:ident { $($name:tt => $action:expr, $observations:expr,)+ })+) => {
         $(
+            #[allow(dead_code)]
             const $group: &[Step] = &[$(Step {
                 name: case_name!($name),
                 input: $action,

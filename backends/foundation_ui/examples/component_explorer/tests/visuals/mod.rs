@@ -11,6 +11,7 @@ mod carousel;
 mod checkbox;
 mod color_picker;
 mod combobox;
+mod date_picker;
 mod harness;
 mod input;
 mod menu;

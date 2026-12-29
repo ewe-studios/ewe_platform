@@ -244,6 +244,7 @@ function applyClasses(node, classes) {
 // Track optional <label class="ewe-checkbox-label" | "ewe-radio-label" | "ewe-toggle-label"> wrappers around void inputs.
 const labeledInputWrappers = new WeakMap();
 const wiredRadioGroups = new WeakSet();
+const wiredTimeFields = new WeakSet();
 const mountedNode = node => labeledInputWrappers.get(node)?.label ?? node;
 
 function syncToggleLabel(doc, node) {
@@ -415,6 +416,55 @@ function syncRadioGroups(doc) {
         next.click();
       });
     }
+  }
+}
+
+function syncTimeFields(doc) {
+  for (const group of doc.querySelectorAll(".time-segments")) {
+    if (wiredTimeFields.has(group)) continue;
+    wiredTimeFields.add(group);
+    group.addEventListener("keydown", event => {
+      const target = event.target;
+      if (!(target && target.classList?.contains("time-segment") && group.contains(target))) return;
+      if (target.disabled || target.getAttribute("aria-disabled") === "true") return;
+      const segments = Array.from(group.querySelectorAll(".time-segment")).filter(
+        el => !el.disabled && el.getAttribute("aria-disabled") !== "true",
+      );
+      const index = segments.indexOf(target);
+      if (index < 0) return;
+
+      const dispatchSegmentValue = nextValue => {
+        const previous = target.value;
+        target.value = nextValue;
+        try {
+          target.click();
+        } finally {
+          target.value = previous;
+        }
+      };
+
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        const dir = event.key === "ArrowUp" ? "up" : "down";
+        const base = (target.value || "").split(":")[0];
+        if (base) dispatchSegmentValue(`${base}:${dir}`);
+        return;
+      }
+
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        const delta = event.key === "ArrowRight" ? 1 : -1;
+        const next = segments[index + delta];
+        if (next) next.focus({ preventScroll: true });
+        return;
+      }
+
+      if (target.classList.contains("time-period-segment") && /^[aApP]$/.test(event.key)) {
+        event.preventDefault();
+        const period = event.key.toLowerCase() === "a" ? "am" : "pm";
+        dispatchSegmentValue(`period:${period}`);
+      }
+    });
   }
 }
 
@@ -1023,6 +1073,7 @@ export class FrameApplicator {
     this.drawingJobs = new Map();
     this.pendingFocus = [];
     this.rangeSliders = new Set();
+    this.modalOpenerStack = [];
   }
   bindDrawing(canvas, nodeId) {
     const graphics = this.deps.graphics;
@@ -1155,6 +1206,7 @@ export class FrameApplicator {
       if (this.origin?.active && !this.origin.active()) { this.origin = previousOrigin; continue; }
       const previousRegistry = this.registry;
       this.registry = this.viewState(this.origin?.viewMount).registry;
+      const activeBeforeFlush = this.document.activeElement?.id || null;
       this.stats.frames++;
       for (let i = 0; i < msg.messagesLength(); i++) {
         try {
@@ -1172,16 +1224,91 @@ export class FrameApplicator {
           if (!applied) this.report("UnknownBehaviour", {unitIndex:index,node:id,name:String(name)});
         } catch (error) { this.report("BadFrame",{unitIndex:index,node:id,detail:error.message}); }
       }
+      let newlyOpenedDialog = null;
+      const openDialogIds = new Set();
       for (const layer of this.layers) {
         if (!layer.isConnected) continue;
         const hidden = layer.closest("[hidden]") !== null;
         if (layer.tagName === "DIALOG") {
           if (hidden && layer.open) layer.close();
-          else if (!hidden && !layer.open) layer.showModal();
+          else if (!hidden) {
+            if (layer.id) openDialogIds.add(layer.id);
+            if (!layer.open) {
+              if (layer.id && !this.modalOpenerStack.some(entry => entry.dialogId === layer.id)) {
+                const activeNode = activeBeforeFlush ? this.document.getElementById(activeBeforeFlush) : null;
+                if (activeBeforeFlush && (!activeNode || !layer.contains(activeNode))) {
+                  this.modalOpenerStack.push({ dialogId: layer.id, openerId: activeBeforeFlush });
+                }
+              }
+              for (const skipped of layer.querySelectorAll(".skip-tab")) {
+                if (!skipped.hasAttribute("tabindex")) skipped.setAttribute("tabindex", "-1");
+              }
+              for (const scroller of layer.querySelectorAll(".kit-scrollbar-scroll")) {
+                if (!scroller.hasAttribute("tabindex")) scroller.setAttribute("tabindex", "0");
+                if (!scroller.__eweScrollKeys) {
+                  scroller.__eweScrollKeys = true;
+                  scroller.addEventListener("keydown", event => {
+                    if (event.key === "Home") {
+                      event.preventDefault();
+                      scroller.scrollTop = 0;
+                    } else if (event.key === "End") {
+                      event.preventDefault();
+                      scroller.scrollTop = scroller.scrollHeight;
+                    }
+                  });
+                }
+              }
+              for (const selectable of layer.querySelectorAll(".selectable-document [id]")) {
+                if (!selectable.hasAttribute("tabindex")) selectable.setAttribute("tabindex", "0");
+                if (!selectable.__eweSelectableWired) {
+                  selectable.__eweSelectableWired = true;
+                  selectable.addEventListener("mousedown", () => selectable.focus({ preventScroll: true }));
+                  selectable.addEventListener("keydown", event => {
+                    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
+                      event.preventDefault();
+                      const range = this.document.createRange();
+                      range.selectNodeContents(selectable);
+                      const selection = this.document.defaultView?.getSelection?.();
+                      if (selection) {
+                        selection.removeAllRanges();
+                        selection.addRange(range);
+                      }
+                    }
+                  });
+                }
+              }
+              layer.showModal();
+              newlyOpenedDialog = layer;
+            }
+          }
         } else {
           const open = layer.matches(":popover-open");
           if (hidden && open) layer.hidePopover();
           else if (!hidden && !open) layer.showPopover();
+        }
+      }
+      let restoreOpenerId = null;
+      while (this.modalOpenerStack.length > 0) {
+        const top = this.modalOpenerStack[this.modalOpenerStack.length - 1];
+        if (openDialogIds.has(top.dialogId)) break;
+        this.modalOpenerStack.pop();
+        restoreOpenerId = top.openerId;
+      }
+      if (restoreOpenerId) {
+        const opener = this.document.getElementById(restoreOpenerId);
+        if (opener && !opener.disabled && !opener.closest("[hidden], [inert]")) {
+          opener.focus({ preventScroll: true });
+        }
+      } else if (newlyOpenedDialog && newlyOpenedDialog.isConnected && newlyOpenedDialog.open) {
+        const candidate = Array.from(
+          newlyOpenedDialog.querySelectorAll(
+            "input:not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled):not(.skip-tab), [tabindex='0']"
+          )
+        ).find(node =>
+          node.closest("dialog") === newlyOpenedDialog && !node.closest("[hidden], [inert]")
+        );
+        if (candidate && this.document.activeElement !== candidate) {
+          candidate.focus({ preventScroll: true });
         }
       }
       for (const [canvas, nodeId] of this.drawingTargets.splice(0)) this.bindDrawing(canvas, nodeId);
@@ -1207,6 +1334,7 @@ export class FrameApplicator {
         upper.style.width = Math.max(0, Math.min(100, ((groupMax - upMin) / span) * 100)) + "%";
       }
       syncRadioGroups(this.document);
+      syncTimeFields(this.document);
       syncAnchoredPopovers(this.document);
       for (const target of this.pendingFocus.splice(0)) {
         if (!target.isConnected || target.closest("[hidden], [inert]")) continue;
@@ -1572,25 +1700,34 @@ export class FrameApplicator {
           const options = { signal: controller.signal };
           if (m.kind !== wire.NodeKind.BOTTOM_SHEET) {
             this.layers.add(el);
-            el.addEventListener("cancel", event => {
-              event.preventDefault();
+            const triggerCancel = () => {
               const cancel = Array.from(el.querySelectorAll('.ewe-cancel-button'))
                 .find(node => node.closest("dialog") === el && !node.disabled && !node.closest("[hidden]")
                   && node.hasAttribute("primal:onclick"));
               cancel?.click();
+              return Boolean(cancel);
+            };
+            el.addEventListener("cancel", event => {
+              event.preventDefault();
+              triggerCancel();
+            }, options);
+            el.addEventListener("keydown", event => {
+              if (event.key !== "Escape") return;
+              if (event.target?.closest?.("dialog") !== el) return;
+              event.preventDefault();
+              event.stopPropagation();
+              triggerCancel();
             }, options);
             if (m.kind === wire.NodeKind.MODAL) {
               el.addEventListener("click", event => {
                 if (event.target !== el || el.classList.contains("sheet-overlay-locked")) return;
                 const rect = el.getBoundingClientRect();
-                const outside = event.clientX < rect.left || event.clientX > rect.right
+                const syntheticZero = !event.isTrusted && event.clientX === 0 && event.clientY === 0;
+                const outside = syntheticZero
+                  || event.clientX < rect.left || event.clientX > rect.right
                   || event.clientY < rect.top || event.clientY > rect.bottom;
                 if (!outside) return;
-                const cancel = Array.from(el.querySelectorAll('.ewe-cancel-button'))
-                  .find(node => node.closest("dialog") === el && !node.disabled && !node.closest("[hidden]")
-                    && node.hasAttribute("primal:onclick"));
-                if (cancel) cancel.click();
-                else if (el.open) el.close();
+                if (!triggerCancel() && el.open) el.close();
               }, options);
             }
           } else {

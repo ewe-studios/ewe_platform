@@ -255,3 +255,38 @@ fn dialog_web_non_dismissible_modal_and_options_menu() {
         close_modal(page, "dialog-close");
     });
 }
+
+#[test]
+fn dialog_web_dismiss_interactions_light_and_dark() {
+    let config = VisualCaptureConfig::default();
+    with_web_session(config, |page| {
+        page.open_panel("Dialog");
+
+        // Header close button dismisses default/form dialog.
+        page.set_theme("light");
+        open_modal(page, "dialog-open");
+        assert_element_light_and_dark(page, config, "#dialog-modal", "modal-default");
+        page.set_theme("light");
+        close_modal(page, "dialog-header-close");
+
+        // Escape key dismisses default dialog.
+        open_modal(page, "dialog-open");
+        let _ = page.eval(
+            "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))",
+        );
+        page.wait_for_condition(
+            "dialog modal closed via Escape key",
+            "!document.getElementById('dialog-modal')",
+        );
+        page.settle_reactive();
+
+        // Outside/backdrop click dismisses default dialog.
+        open_modal(page, "dialog-open");
+        let _ = page.eval("document.getElementById('dialog-modal')?.click()");
+        page.wait_for_condition(
+            "dialog modal closed via outside backdrop click",
+            "!document.getElementById('dialog-modal')",
+        );
+        page.settle_reactive();
+    });
+}

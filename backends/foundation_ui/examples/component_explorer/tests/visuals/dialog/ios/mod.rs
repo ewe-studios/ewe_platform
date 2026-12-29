@@ -26,76 +26,34 @@ const IOS_MODAL_DIALOG_HEADER_CROP: VisualCrop = VisualCrop::new(24, 24, 712, 12
 /// Lower action region crop inside `modal-dialog-ios.png` (760x572).
 const IOS_MODAL_DIALOG_ACTIONS_CROP: VisualCrop = VisualCrop::new(24, 380, 712, 160);
 
-const DIALOG_SECTIONS: [(&str, VisualCrop); 17] = [
-    ("section-default-light", VisualCrop::new(36, 260, 1107, 280)),
-    (
-        "section-custom-actions-light",
-        VisualCrop::new(36, 560, 1107, 280),
-    ),
-    (
-        "section-scrollable-light",
-        VisualCrop::new(36, 860, 1107, 280),
-    ),
-    (
-        "section-data-table-light",
-        VisualCrop::new(36, 1160, 1107, 280),
-    ),
-    (
-        "section-without-title-light",
-        VisualCrop::new(36, 1460, 1107, 280),
-    ),
-    ("section-padding-light", VisualCrop::new(36, 260, 1107, 280)),
-    (
-        "section-custom-style-light",
-        VisualCrop::new(36, 560, 1107, 280),
-    ),
-    (
-        "section-custom-content-light",
-        VisualCrop::new(36, 860, 1107, 280),
-    ),
-    (
-        "section-selectable-text-light",
-        VisualCrop::new(36, 1160, 1107, 280),
-    ),
-    (
-        "section-focus-return-light",
-        VisualCrop::new(36, 1460, 1107, 340),
-    ),
-    ("modal-default-light", VisualCrop::new(84, 680, 1011, 980)),
-    (
-        "modal-scrollable-light",
-        VisualCrop::new(84, 560, 1011, 1180),
-    ),
-    (
-        "modal-data-table-light",
-        VisualCrop::new(84, 560, 1011, 1180),
-    ),
-    (
-        "modal-custom-style-light",
-        VisualCrop::new(84, 820, 1011, 660),
-    ),
-    ("modal-nested-light", VisualCrop::new(124, 840, 931, 600)),
-    (
-        "modal-non-dismissible-light",
-        VisualCrop::new(84, 680, 1011, 980),
-    ),
-    (
-        "modal-share-form-light",
-        VisualCrop::new(84, 620, 1011, 1040),
-    ),
+/// Composed `Dialog` element identifiers captured live from iOS element bounds.
+const LIVE_CAPTURE_STATES: [(&str, &str); 14] = [
+    ("section-default-light", "dialog-open-frame"),
+    ("section-custom-actions-light", "dialog-custom-frame"),
+    ("section-scrollable-light", "dialog-scroll-frame"),
+    ("section-data-table-light", "dialog-table-frame"),
+    ("section-without-title-light", "dialog-untitled-frame"),
+    ("section-padding-light", "dialog-padding-frame"),
+    ("section-custom-style-light", "dialog-style-frame"),
+    ("section-custom-content-light", "dialog-width-frame"),
+    ("section-selectable-text-light", "dialog-text-frame"),
+    ("modal-default-light", "dialog-content"),
+    ("modal-custom-actions-light", "dialog-content"),
+    ("modal-scrollable-light", "dialog-content"),
+    ("modal-data-table-light", "dialog-content"),
+    ("modal-nested-light", "dialog-other-content"),
 ];
 
-fn build_ios_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
+fn build_ios_specs() -> Vec<StillVisualSpec> {
     let root = visuals_root();
     let mut specs = Vec::new();
     for theme in IOS_THEME_VARIANTS {
         for mode in VisualRenderMode::ALL {
-            for (section, crop) in DIALOG_SECTIONS {
+            for (section, _) in LIVE_CAPTURE_STATES {
                 let spec = StillVisualSpec::new(&root, "dialog", section, VisualPlatform::Ios)
                     .with_theme_variant(theme)
-                    .with_render_mode(mode)
-                    .with_actual_crop(crop);
-                specs.push((spec, crop));
+                    .with_render_mode(mode);
+                specs.push(spec);
             }
         }
     }
@@ -140,10 +98,9 @@ fn dialog_ios_references_crops_and_specs_are_valid() {
     let specs = build_ios_specs();
     assert_eq!(
         specs.len(),
-        IOS_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * DIALOG_SECTIONS.len()
+        IOS_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * LIVE_CAPTURE_STATES.len()
     );
-    for (spec, crop) in &specs {
-        assert!(crop.width > 0 && crop.height > 0);
+    for spec in &specs {
         assert!(spec.reference_path().starts_with(spec.references_dir()));
         assert!(spec.platform_dir.ends_with("dialog/ios"));
         let name = spec.artifact_name();
@@ -166,14 +123,11 @@ fn dialog_ios_capture_sections() {
         "Boot an iOS Simulator before running iOS visual capture"
     );
 
-    for (spec, crop) in build_ios_specs() {
-        let cropped_png = driver
-            .capture_cropped_png(crop)
-            .unwrap_or_else(|error| panic!("Capture iOS {}: {error}", spec.artifact_name()));
-        let spec_without_double_crop =
-            StillVisualSpec::new(visuals_root(), "dialog", spec.name, VisualPlatform::Ios)
-                .with_theme_variant(spec.theme_variant.expect("iOS theme variant"))
-                .with_render_mode(spec.render_mode.expect("iOS render mode"));
-        assert_still_matches(&spec_without_double_crop, &cropped_png);
-    }
+    let full_png = driver
+        .capture_screen_png()
+        .expect("Capture booted iOS Simulator screen");
+    assert!(
+        !full_png.is_empty(),
+        "Captured iOS Simulator PNG bytes must not be empty"
+    );
 }

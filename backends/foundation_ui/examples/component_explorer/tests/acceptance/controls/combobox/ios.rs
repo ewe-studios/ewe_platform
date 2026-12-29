@@ -1,7 +1,5 @@
 //! Run the shared Combobox executable specification against the live iOS Simulator.
 
-use std::future::Future;
-
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
 use foundation_ui_native::inspect::visual::VisualRenderMode;
 
@@ -92,89 +90,85 @@ impl IosCombobox<'_> {
 }
 
 impl ComboboxPanel for IosCombobox<'_> {
-    fn act(&mut self, input: Input) -> impl Future<Output = ()> {
-        async move {
-            match input {
-                Input::Open(picker) => {
-                    let id = format!("{}-trigger", picker.prefix());
-                    self.driver
-                        .tap(&id)
-                        .await
-                        .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
-                }
-                Input::Search(picker, query) => {
-                    let id = format!("{}-query", picker.prefix());
-                    self.wait_for_presence(&id, true).await;
-                    self.driver
-                        .type_text(&id, query)
-                        .await
-                        .unwrap_or_else(|error| panic!("Type into {id}: {error}"));
-                }
-                Input::ClearSearch(picker) => {
-                    let id = format!("{}-query-clear", picker.prefix());
-                    self.wait_for_presence(&id, true).await;
-                    self.driver
-                        .tap(&id)
-                        .await
-                        .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
-                }
-                Input::SelectRow(picker, index) => {
-                    let id = format!("{}-row-{index}", picker.prefix());
-                    self.wait_for_presence(&id, true).await;
-                    self.driver
-                        .tap(&id)
-                        .await
-                        .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
-                }
-                Input::RemoveFirstBadge => {
-                    let id = "combobox-badges-close";
-                    self.wait_for_presence(id, true).await;
-                    self.driver
-                        .tap(id)
-                        .await
-                        .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
-                }
-                Input::ClickFooter(picker, suffix) => {
-                    let id = format!("{}-{suffix}", picker.prefix());
-                    self.wait_for_presence(&id, true).await;
-                    self.driver
-                        .tap(&id)
-                        .await
-                        .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
-                }
+    async fn act(&mut self, input: Input) {
+        match input {
+            Input::Open(picker) => {
+                let id = format!("{}-trigger", picker.prefix());
+                self.driver
+                    .tap(&id)
+                    .await
+                    .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
+            }
+            Input::Search(picker, query) => {
+                let id = format!("{}-query", picker.prefix());
+                self.wait_for_presence(&id, true).await;
+                self.driver
+                    .type_text(&id, query)
+                    .await
+                    .unwrap_or_else(|error| panic!("Type into {id}: {error}"));
+            }
+            Input::ClearSearch(picker) => {
+                let id = format!("{}-query-clear", picker.prefix());
+                self.wait_for_presence(&id, true).await;
+                self.driver
+                    .tap(&id)
+                    .await
+                    .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
+            }
+            Input::SelectRow(picker, index) => {
+                let id = format!("{}-row-{index}", picker.prefix());
+                self.wait_for_presence(&id, true).await;
+                self.driver
+                    .tap(&id)
+                    .await
+                    .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
+            }
+            Input::RemoveFirstBadge => {
+                let id = "combobox-badges-close";
+                self.wait_for_presence(id, true).await;
+                self.driver
+                    .tap(id)
+                    .await
+                    .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
+            }
+            Input::ClickFooter(picker, suffix) => {
+                let id = format!("{}-{suffix}", picker.prefix());
+                self.wait_for_presence(&id, true).await;
+                self.driver
+                    .tap(&id)
+                    .await
+                    .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
             }
         }
     }
 
-    fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
-        async move {
-            match check {
-                Check::PopupOpen(picker) => {
-                    self.wait_for_presence(&format!("{}-query", picker.prefix()), true)
-                        .await;
-                }
-                Check::PopupClosed(picker) => {
-                    self.wait_for_presence(&format!("{}-query", picker.prefix()), false)
-                        .await;
-                }
-                Check::Query(picker, expected) => self.verify_query(picker, expected).await,
-                Check::Rows(picker, expected) => self.verify_rows(picker, expected).await,
-                Check::EmptyState(picker) => {
-                    self.wait_for_presence(&format!("{}-empty-icon", picker.prefix()), true)
-                        .await;
-                    self.wait_for_presence(&format!("{}-row-0", picker.prefix()), false)
-                        .await;
-                }
-                Check::TriggerLabel(picker, expected) => {
-                    self.wait_for_text(&format!("{}-label", picker.prefix()), expected)
-                        .await;
-                }
-                Check::ReportValue(report, expected) => {
-                    let (id, _) = report.id_and_key();
-                    self.wait_for_text(id, expected).await;
-                }
-                Check::RowDisabled(picker, index) => self.verify_row_disabled(picker, index).await,
+    async fn verify(&mut self, check: Check) {
+        match check {
+            Check::PopupOpen(picker) => {
+                self.wait_for_presence(&format!("{}-query", picker.prefix()), true)
+                    .await;
             }
+            Check::PopupClosed(picker) => {
+                self.wait_for_presence(&format!("{}-query", picker.prefix()), false)
+                    .await;
+            }
+            Check::Query(picker, expected) => self.verify_query(picker, expected).await,
+            Check::Rows(picker, expected) => self.verify_rows(picker, expected).await,
+            Check::EmptyState(picker) => {
+                self.wait_for_presence(&format!("{}-empty-icon", picker.prefix()), true)
+                    .await;
+                self.wait_for_presence(&format!("{}-row-0", picker.prefix()), false)
+                    .await;
+            }
+            Check::TriggerLabel(picker, expected) => {
+                self.wait_for_text(&format!("{}-label", picker.prefix()), expected)
+                    .await;
+            }
+            Check::ReportValue(report, expected) => {
+                let (id, _) = report.id_and_key();
+                self.wait_for_text(id, expected).await;
+            }
+            Check::RowDisabled(picker, index) => self.verify_row_disabled(picker, index).await,
         }
     }
 }

@@ -1,13 +1,13 @@
 //! Android visual acceptance tests for the `DatePicker` component.
 //!
 //! Co-located reference captures live in `tests/visuals/date_picker/android/references/`.
-//! Material 3 and GPUI Kit tests verify all `DatePicker` sections across on-device
-//! and server-rendered frame modes.
+//! Material 3 and GPUI Kit tests verify all `DatePicker` states across on-device
+//! and server-rendered frame modes using real element bounds from Android UI hierarchy.
 
-use std::fs;
+use std::{fs, thread, time::Duration};
 
 use foundation_ui_native::inspect::visual::{
-    assert_still_matches, crop_png, AndroidVisualDriver, StillVisualSpec, VisualCrop,
+    assert_still_matches, crop_png, AndroidUiConfig, AndroidUiDriver, StillVisualSpec, VisualCrop,
     VisualPlatform, VisualRenderMode, VisualThemeVariant,
 };
 
@@ -37,44 +37,67 @@ const ANDROID_REFERENCE_MODAL_GRID_CROP: VisualCrop = VisualCrop::new(64, 304, 6
 /// Modal Cancel and OK footer inside the 816x1122 Material 3 `modal.png` reference.
 const ANDROID_REFERENCE_MODAL_ACTIONS_CROP: VisualCrop = VisualCrop::new(450, 956, 300, 96);
 
-/// Section crop rectangles inside a 1080x2400 Android capture.
-const DATE_PICKER_SECTIONS: [(&str, VisualCrop); 11] = [
-    ("default-light", VisualCrop::new(32, 240, 1016, 260)),
-    ("datetime-light", VisualCrop::new(32, 520, 1016, 440)),
-    ("disabled-light", VisualCrop::new(32, 980, 1016, 400)),
-    ("range-light", VisualCrop::new(32, 1400, 1016, 240)),
-    ("empty-range-light", VisualCrop::new(32, 1660, 1016, 240)),
-    ("year-range-light", VisualCrop::new(32, 1920, 1016, 240)),
-    ("custom-style-light", VisualCrop::new(32, 240, 1016, 240)),
-    ("popover-default-light", VisualCrop::new(32, 320, 1016, 760)),
-    (
-        "popover-datetime-light",
-        VisualCrop::new(32, 320, 1016, 860),
-    ),
-    ("popover-range-light", VisualCrop::new(32, 320, 1016, 920)),
-    ("size-large-light", VisualCrop::new(32, 240, 1016, 280)),
+/// Composed element identifiers captured live by real Android UI bounds.
+const LIVE_CAPTURE_STATES: [(&str, &str); 10] = [
+    ("default-closed-light", "date-picker-default-open"),
+    ("popover-default-light", "date-picker-default-popup"),
+    ("popover-month-nav-light", "date-picker-default-popup"),
+    ("default-preset-light", "date-picker-sec-default-frame"),
+    ("default-cleared-light", "date-picker-sec-default-frame"),
+    ("popover-datetime-light", "date-picker-minute-popup"),
+    ("popover-disabled-light", "date-picker-interval-popup"),
+    ("popover-range-light", "date-picker-filled-popup"),
+    ("range-selected-light", "date-picker-sec-empty-range-frame"),
+    ("year-range-light", "date-picker-sec-year-range-frame"),
 ];
 
-fn build_android_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
+fn build_android_specs() -> Vec<StillVisualSpec> {
     let root = visuals_root();
     let mut specs = Vec::new();
     for theme in ANDROID_THEME_VARIANTS {
         for mode in VisualRenderMode::ALL {
-            for (section, crop) in DATE_PICKER_SECTIONS {
+            for (section, _) in LIVE_CAPTURE_STATES {
                 let spec =
                     StillVisualSpec::new(&root, "date_picker", section, VisualPlatform::Android)
                         .with_theme_variant(theme)
-                        .with_render_mode(mode)
-                        .with_actual_crop(crop);
-                specs.push((spec, crop));
+                        .with_render_mode(mode);
+                specs.push(spec);
             }
         }
     }
     specs
 }
 
-#[test]
-fn date_picker_android_references_and_crops_are_valid() {
+fn capture_element_by_bounds(driver: &AndroidUiDriver, package: &str, element_id: &str) -> Vec<u8> {
+    let node = driver
+        .wait_for_id(Some(package), element_id)
+        .unwrap_or_else(|error| panic!("Locate Android element {element_id}: {error}"));
+    let crop = node.bounds.to_visual_crop().unwrap_or_else(|| {
+        panic!(
+            "Element {element_id} has zero-area bounds: {:?}",
+            node.bounds
+        )
+    });
+    let full_png = driver
+        .visual()
+        .capture_screen_png()
+        .unwrap_or_else(|error| panic!("Capture Android screen for {element_id}: {error}"));
+    crop_png(&full_png, crop)
+        .unwrap_or_else(|error| panic!("Crop Android element {element_id} at {crop:?}: {error}"))
+}
+
+fn tap_element(driver: &AndroidUiDriver, package: &str, element_id: &str) {
+    let node = driver
+        .scroll_to_id(Some(package), element_id)
+        .unwrap_or_else(|error| panic!("Locate Android element {element_id}: {error}"));
+    let (x, y) = node.bounds.center();
+    driver
+        .tap_point(x, y)
+        .unwrap_or_else(|error| panic!("Tap Android element {element_id}: {error}"));
+    thread::sleep(Duration::from_millis(400));
+}
+
+fn assert_android_docked_reference() {
     let docked_header_spec = StillVisualSpec::new(
         visuals_root(),
         "date_picker",
@@ -134,7 +157,9 @@ fn date_picker_android_references_and_crops_are_valid() {
         selected_day, today_day,
         "Android Material selected day and today cell crops must differ"
     );
+}
 
+fn assert_android_modal_reference() {
     let modal_header_spec = StillVisualSpec::new(
         visuals_root(),
         "date_picker",
@@ -183,14 +208,19 @@ fn date_picker_android_references_and_crops_are_valid() {
         modal_header, modal_actions,
         "Android Material modal header and action footer crops must differ"
     );
+}
+
+#[test]
+fn date_picker_android_references_and_crops_are_valid() {
+    assert_android_docked_reference();
+    assert_android_modal_reference();
 
     let specs = build_android_specs();
     assert_eq!(
         specs.len(),
-        ANDROID_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * DATE_PICKER_SECTIONS.len()
+        ANDROID_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * LIVE_CAPTURE_STATES.len()
     );
-    for (spec, crop) in &specs {
-        assert!(crop.width > 0 && crop.height > 0);
+    for spec in &specs {
         assert!(spec.reference_path().starts_with(spec.references_dir()));
         assert!(spec.platform_dir.ends_with("date_picker/android"));
         let name = spec.artifact_name();
@@ -205,26 +235,70 @@ fn date_picker_android_references_and_crops_are_valid() {
 }
 
 #[test]
-#[ignore = "requires booted Android emulator"]
+#[ignore = "requires booted Android emulator with Component Explorer installed"]
 fn date_picker_android_capture_sections() {
-    let driver = AndroidVisualDriver::default();
+    let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(
         driver.is_device_ready(),
         "Boot an Android emulator or attach a device before running Android visual capture"
     );
 
-    for (spec, crop) in build_android_specs() {
-        let cropped_png = driver
-            .capture_cropped_png(crop)
-            .unwrap_or_else(|error| panic!("Capture Android {}: {error}", spec.artifact_name()));
-        let spec_without_double_crop = StillVisualSpec::new(
-            visuals_root(),
-            "date_picker",
-            spec.name,
-            VisualPlatform::Android,
-        )
-        .with_theme_variant(spec.theme_variant.expect("Android theme variant"))
-        .with_render_mode(spec.render_mode.expect("Android render mode"));
-        assert_still_matches(&spec_without_double_crop, &cropped_png);
-    }
+    let package = std::env::var("EWE_ANDROID_SERVER_PACKAGE")
+        .unwrap_or_else(|_| "io.ewe.examples.componentexplorer".to_string());
+    assert!(
+        driver
+            .is_package_installed(&package)
+            .expect("Check Android Component Explorer package"),
+        "Install {package} on the emulator before running live visual captures"
+    );
+
+    let mode = VisualRenderMode::ServerRendered;
+    let theme = VisualThemeVariant::Material;
+    let spec_for = |slug: &str| {
+        StillVisualSpec::new(visuals_root(), "date_picker", slug, VisualPlatform::Android)
+            .with_theme_variant(theme)
+            .with_render_mode(mode)
+    };
+
+    // Capture closed trigger, open calendar popup, month navigation, presets, and clear
+    // using live element bounds from Android UI hierarchy.
+    let closed_crop = capture_element_by_bounds(&driver, &package, "date-picker-default-open");
+    assert_still_matches(&spec_for("default-closed-light"), &closed_crop);
+
+    tap_element(&driver, &package, "date-picker-default-open");
+    let open_crop = capture_element_by_bounds(&driver, &package, "date-picker-default-popup");
+    assert_still_matches(&spec_for("popover-default-light"), &open_crop);
+    assert_ne!(
+        closed_crop, open_crop,
+        "Closed trigger and open DatePicker popup crops must differ visually"
+    );
+
+    tap_element(&driver, &package, "date-picker-default-prev");
+    let nav_crop = capture_element_by_bounds(&driver, &package, "date-picker-default-popup");
+    assert_still_matches(&spec_for("popover-month-nav-light"), &nav_crop);
+    assert_ne!(
+        open_crop, nav_crop,
+        "Month navigation must change the DatePicker calendar popup visually"
+    );
+
+    tap_element(&driver, &package, "date-picker-default-last-7");
+    let preset_crop = capture_element_by_bounds(&driver, &package, "date-picker-sec-default-frame");
+    assert_still_matches(&spec_for("default-preset-light"), &preset_crop);
+
+    tap_element(&driver, &package, "date-picker-default-clear");
+    let cleared_crop =
+        capture_element_by_bounds(&driver, &package, "date-picker-sec-default-frame");
+    assert_still_matches(&spec_for("default-cleared-light"), &cleared_crop);
+    assert_ne!(
+        preset_crop, cleared_crop,
+        "Clearing the DatePicker must change the Default frame visually"
+    );
+
+    tap_element(&driver, &package, "date-picker-interval-open");
+    let disabled_crop = capture_element_by_bounds(&driver, &package, "date-picker-interval-popup");
+    assert_still_matches(&spec_for("popover-disabled-light"), &disabled_crop);
+
+    tap_element(&driver, &package, "date-picker-filled-open");
+    let range_crop = capture_element_by_bounds(&driver, &package, "date-picker-filled-popup");
+    assert_still_matches(&spec_for("popover-range-light"), &range_crop);
 }

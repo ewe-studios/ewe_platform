@@ -620,7 +620,7 @@ fn modal_footer<const SERVER: bool>(example: Example, keyboard: bool, ctx: &Ctx)
     } else {
         "kit-dialog-outline-btn center-face"
     };
-    let close = if keyboard {
+    let close = if keyboard && example != Example::Restart {
         styled_cancel::<SERVER>(CLOSE, close_label, close_style)
     } else {
         styled_button::<SERVER>(CLOSE, close_label, close_style)
@@ -978,7 +978,7 @@ fn change<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Dialog")?;
-        if matches!(event.event_name.as_str(), "change" | "submit") {
+        if matches!(event.event_name.as_str(), "input" | "change" | "submit") {
             let field = [DRAFT, FORM, BIRTH]
                 .into_iter()
                 .find(|name| site.owns(document, name, event))

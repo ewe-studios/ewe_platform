@@ -136,6 +136,23 @@ fn date_picker_web_interactive_default_popover_and_selection() {
         );
 
         page.set_theme("light");
+        page.click_id("date-picker-default-prev");
+        page.wait_for_condition(
+            "default date picker navigated to previous month",
+            "Boolean(document.getElementById('date-picker-default-popup') && document.getElementById('date-picker-default-month')?.textContent?.trim() === 'November')",
+        );
+        page.settle_reactive();
+        page.assert_no_errors("date-picker-web-popover-month-nav-light");
+
+        let nav_popup_light = page
+            .capture_element("#date-picker-default-popup")
+            .expect("Capture Default calendar popover after previous-month navigation");
+        assert_still_matches(&server_spec("popover-month-nav-light"), &nav_popup_light);
+        assert_ne!(
+            popup_light, nav_popup_light,
+            "Navigating to the previous month must change the calendar popover visually"
+        );
+
         page.click_id("date-picker-default-last-7");
         page.wait_for_condition(
             "date picker value updated from preset",
@@ -204,6 +221,11 @@ fn date_picker_web_interactive_datetime_and_range_popovers() {
         );
 
         page.set_theme("light");
+        page.click_id("date-picker-minute-open");
+        page.wait_for_condition(
+            "date and time popover closed",
+            "document.getElementById('date-picker-minute-popup') === null",
+        );
         page.click_id("date-picker-filled-open");
         page.wait_for_condition(
             "date range two-month popover visible",
@@ -226,6 +248,43 @@ fn date_picker_web_interactive_datetime_and_range_popovers() {
         assert_ne!(
             range_popup_light, range_popup_dark,
             "Date range popover Light and Dark crops must differ"
+        );
+
+        page.set_theme("light");
+        page.click_id("date-picker-filled-open");
+        page.wait_for_condition(
+            "date range two-month popover closed",
+            "document.getElementById('date-picker-filled-popup') === null",
+        );
+        let empty_range_before = page
+            .capture_element("#date-picker-sec-empty-range-frame")
+            .expect("Capture Empty range frame before selection");
+        page.click_id("date-picker-range-open");
+        page.wait_for_condition(
+            "empty range calendar popover visible",
+            "Boolean(document.getElementById('date-picker-range-popup'))",
+        );
+        page.click_id("date-picker-range-calendar-2026-12-10");
+        page.wait_for_condition(
+            "first range endpoint selected",
+            "document.getElementById('date-picker-range-calendar-2026-12-10')?.getAttribute('aria-pressed') === 'true'",
+        );
+        page.settle_reactive();
+        page.click_id("date-picker-range-calendar-2026-12-14");
+        page.wait_for_condition(
+            "empty range selection committed",
+            "Boolean(document.getElementById('date-picker-range-popup') === null && document.getElementById('date-picker-range-value')?.textContent?.includes(' - '))",
+        );
+        page.settle_reactive();
+        page.assert_no_errors("date-picker-web-range-selected-light");
+
+        let range_selected_light = page
+            .capture_element("#date-picker-sec-empty-range-frame")
+            .expect("Capture Empty range frame after selecting range");
+        assert_still_matches(&server_spec("range-selected-light"), &range_selected_light);
+        assert_ne!(
+            empty_range_before, range_selected_light,
+            "Selecting a date range must change the Empty range frame visually"
         );
     });
 }

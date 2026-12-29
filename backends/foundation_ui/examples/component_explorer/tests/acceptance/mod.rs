@@ -1,17 +1,17 @@
 //! Exercise the explorer through live host drivers.
 
 #[cfg(feature = "server")]
-#[path = "controls/accordion/mod.rs"]
+#[path = "controls/accordion/live.rs"]
 mod accordion;
 #[cfg(feature = "android-acceptance")]
 mod android;
 #[cfg(feature = "server")]
 mod browser;
 #[cfg(feature = "server")]
-#[path = "controls/calendar/mod.rs"]
+#[path = "controls/calendar/live.rs"]
 mod calendar;
 #[cfg(feature = "server")]
-#[path = "controls/carousel/mod.rs"]
+#[path = "controls/carousel/live.rs"]
 mod carousel;
 #[cfg(feature = "server")]
 mod catalog;
@@ -24,11 +24,17 @@ mod color_picker_sheet;
 #[path = "controls/combobox/mod.rs"]
 mod combobox;
 #[cfg(feature = "server")]
+#[path = "controls/date_picker/live.rs"]
+mod date_picker;
+#[cfg(feature = "server")]
+#[path = "controls/dialog/live.rs"]
+mod dialog;
+#[cfg(feature = "server")]
 mod focus_fixture;
 #[cfg(feature = "server")]
 mod order;
 #[cfg(feature = "server")]
-#[path = "controls/radio/mod.rs"]
+#[path = "controls/radio/live.rs"]
 mod radio;
 #[cfg(feature = "server")]
 mod settings;

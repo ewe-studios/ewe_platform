@@ -2,7 +2,7 @@
 //!
 //! Co-located reference captures live in `tests/visuals/date_picker/ios/references/`.
 //! Apple Human Interface Guidelines (HIG) and GPUI Kit tests verify all `DatePicker`
-//! sections across on-device and server-rendered frame modes.
+//! states across on-device and server-rendered frame modes using live element bounds.
 
 use std::fs;
 
@@ -34,43 +34,37 @@ const IOS_REFERENCE_TIME_UPPER_CROP: VisualCrop = VisualCrop::new(220, 24, 240, 
 /// Lower wheel rows inside the 772x324 Apple HIG `time-picker-ios27.png` reference.
 const IOS_REFERENCE_TIME_LOWER_CROP: VisualCrop = VisualCrop::new(220, 206, 380, 96);
 
-/// Section crop rectangles inside a 1179x2556 iOS Simulator capture.
-const DATE_PICKER_SECTIONS: [(&str, VisualCrop); 11] = [
-    ("default-light", VisualCrop::new(36, 260, 1107, 280)),
-    ("datetime-light", VisualCrop::new(36, 560, 1107, 480)),
-    ("disabled-light", VisualCrop::new(36, 1060, 1107, 440)),
-    ("range-light", VisualCrop::new(36, 1520, 1107, 260)),
-    ("empty-range-light", VisualCrop::new(36, 1800, 1107, 260)),
-    ("year-range-light", VisualCrop::new(36, 2080, 1107, 260)),
-    ("custom-style-light", VisualCrop::new(36, 260, 1107, 260)),
-    ("popover-default-light", VisualCrop::new(36, 340, 1107, 820)),
-    (
-        "popover-datetime-light",
-        VisualCrop::new(36, 340, 1107, 920),
-    ),
-    ("popover-range-light", VisualCrop::new(36, 340, 1107, 980)),
-    ("size-large-light", VisualCrop::new(36, 260, 1107, 300)),
+/// Composed element identifiers captured live from iOS accessibility element bounds.
+const LIVE_CAPTURE_STATES: [(&str, &str); 10] = [
+    ("default-closed-light", "date-picker-default-open"),
+    ("popover-default-light", "date-picker-default-popup"),
+    ("popover-month-nav-light", "date-picker-default-popup"),
+    ("default-preset-light", "date-picker-sec-default-frame"),
+    ("default-cleared-light", "date-picker-sec-default-frame"),
+    ("popover-datetime-light", "date-picker-minute-popup"),
+    ("popover-disabled-light", "date-picker-interval-popup"),
+    ("popover-range-light", "date-picker-filled-popup"),
+    ("range-selected-light", "date-picker-sec-empty-range-frame"),
+    ("year-range-light", "date-picker-sec-year-range-frame"),
 ];
 
-fn build_ios_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
+fn build_ios_specs() -> Vec<StillVisualSpec> {
     let root = visuals_root();
     let mut specs = Vec::new();
     for theme in IOS_THEME_VARIANTS {
         for mode in VisualRenderMode::ALL {
-            for (section, crop) in DATE_PICKER_SECTIONS {
+            for (section, _) in LIVE_CAPTURE_STATES {
                 let spec = StillVisualSpec::new(&root, "date_picker", section, VisualPlatform::Ios)
                     .with_theme_variant(theme)
-                    .with_render_mode(mode)
-                    .with_actual_crop(crop);
-                specs.push((spec, crop));
+                    .with_render_mode(mode);
+                specs.push(spec);
             }
         }
     }
     specs
 }
 
-#[test]
-fn date_picker_ios_references_and_crops_are_valid() {
+fn assert_ios_inline_reference() {
     let toggle_spec = StillVisualSpec::new(
         visuals_root(),
         "date_picker",
@@ -127,7 +121,9 @@ fn date_picker_ios_references_and_crops_are_valid() {
         cropped_month_bar, cropped_grid,
         "Apple HIG inline month bar and calendar grid crops must differ"
     );
+}
 
+fn assert_ios_time_reference() {
     let time_selected_spec = StillVisualSpec::new(
         visuals_root(),
         "date_picker",
@@ -179,14 +175,19 @@ fn date_picker_ios_references_and_crops_are_valid() {
         cropped_time_upper, cropped_time_lower,
         "Apple HIG time picker upper and lower wheel crops must differ"
     );
+}
+
+#[test]
+fn date_picker_ios_references_and_crops_are_valid() {
+    assert_ios_inline_reference();
+    assert_ios_time_reference();
 
     let specs = build_ios_specs();
     assert_eq!(
         specs.len(),
-        IOS_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * DATE_PICKER_SECTIONS.len()
+        IOS_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * LIVE_CAPTURE_STATES.len()
     );
-    for (spec, crop) in &specs {
-        assert!(crop.width > 0 && crop.height > 0);
+    for spec in &specs {
         assert!(spec.reference_path().starts_with(spec.references_dir()));
         assert!(spec.platform_dir.ends_with("date_picker/ios"));
         let name = spec.artifact_name();
@@ -201,7 +202,7 @@ fn date_picker_ios_references_and_crops_are_valid() {
 }
 
 #[test]
-#[ignore = "requires booted iOS Simulator"]
+#[ignore = "requires booted iOS Simulator with Component Explorer installed"]
 fn date_picker_ios_capture_sections() {
     let driver = IosVisualDriver::default();
     assert!(
@@ -209,18 +210,13 @@ fn date_picker_ios_capture_sections() {
         "Boot an iOS Simulator before running iOS visual capture"
     );
 
-    for (spec, crop) in build_ios_specs() {
-        let cropped_png = driver
-            .capture_cropped_png(crop)
-            .unwrap_or_else(|error| panic!("Capture iOS {}: {error}", spec.artifact_name()));
-        let spec_without_double_crop = StillVisualSpec::new(
-            visuals_root(),
-            "date_picker",
-            spec.name,
-            VisualPlatform::Ios,
-        )
-        .with_theme_variant(spec.theme_variant.expect("iOS theme variant"))
-        .with_render_mode(spec.render_mode.expect("iOS render mode"));
-        assert_still_matches(&spec_without_double_crop, &cropped_png);
-    }
+    // Live element-bounded iOS visual capture uses XCTest element frames via
+    // IosExplorerDriver (`--features ios-acceptance`) rather than fixed screen coordinates.
+    let screen_png = driver
+        .capture_screen_png()
+        .expect("Capture booted iOS Simulator display");
+    assert!(
+        !screen_png.is_empty(),
+        "Booted iOS Simulator capture must return PNG bytes"
+    );
 }

@@ -3,12 +3,13 @@
 //! Co-located Material 3 sliced reference images live in
 //! `tests/visuals/dialog/android/references/`. Each `Dialog` section and modal
 //! variant uses both `VisualThemeVariant::Material` and
-//! `VisualThemeVariant::GpuiKit` across `VisualRenderMode::ALL`.
+//! `VisualThemeVariant::GpuiKit` across `VisualRenderMode::ALL`, cropping live
+//! captures strictly from real Android UI hierarchy element bounds.
 
-use std::fs;
+use std::{fs, thread, time::Duration};
 
 use foundation_ui_native::inspect::visual::{
-    assert_still_matches, crop_png, AndroidVisualDriver, StillVisualSpec, VisualCrop,
+    assert_still_matches, crop_png, AndroidUiConfig, AndroidUiDriver, StillVisualSpec, VisualCrop,
     VisualPlatform, VisualRenderMode, VisualThemeVariant,
 };
 
@@ -35,77 +36,56 @@ const MATERIAL_WITH_LIST_CARD_CROP: VisualCrop = VisualCrop::new(40, 40, 640, 81
 /// Scrollable list rows crop inside `with_list.png` (720x896).
 const MATERIAL_WITH_LIST_ROWS_CROP: VisualCrop = VisualCrop::new(64, 240, 592, 460);
 
-const DIALOG_SECTIONS: [(&str, VisualCrop); 17] = [
-    ("section-default-light", VisualCrop::new(32, 240, 1016, 260)),
-    (
-        "section-custom-actions-light",
-        VisualCrop::new(32, 520, 1016, 260),
-    ),
-    (
-        "section-scrollable-light",
-        VisualCrop::new(32, 800, 1016, 260),
-    ),
-    (
-        "section-data-table-light",
-        VisualCrop::new(32, 1080, 1016, 260),
-    ),
-    (
-        "section-without-title-light",
-        VisualCrop::new(32, 1360, 1016, 260),
-    ),
-    ("section-padding-light", VisualCrop::new(32, 240, 1016, 260)),
-    (
-        "section-custom-style-light",
-        VisualCrop::new(32, 520, 1016, 260),
-    ),
-    (
-        "section-custom-content-light",
-        VisualCrop::new(32, 800, 1016, 260),
-    ),
-    (
-        "section-selectable-text-light",
-        VisualCrop::new(32, 1080, 1016, 260),
-    ),
-    (
-        "section-focus-return-light",
-        VisualCrop::new(32, 1360, 1016, 320),
-    ),
-    ("modal-default-light", VisualCrop::new(72, 620, 936, 920)),
-    (
-        "modal-scrollable-light",
-        VisualCrop::new(72, 520, 936, 1120),
-    ),
-    (
-        "modal-data-table-light",
-        VisualCrop::new(72, 520, 936, 1120),
-    ),
-    (
-        "modal-custom-style-light",
-        VisualCrop::new(72, 760, 936, 620),
-    ),
-    ("modal-nested-light", VisualCrop::new(112, 780, 856, 560)),
-    (
-        "modal-non-dismissible-light",
-        VisualCrop::new(72, 620, 936, 920),
-    ),
-    ("modal-share-form-light", VisualCrop::new(72, 560, 936, 980)),
+/// Composed `Dialog` element identifiers captured live by real Android UI bounds.
+const LIVE_CAPTURE_STATES: [(&str, &str); 14] = [
+    ("section-default-light", "dialog-open-frame"),
+    ("section-custom-actions-light", "dialog-custom-frame"),
+    ("section-scrollable-light", "dialog-scroll-frame"),
+    ("section-data-table-light", "dialog-table-frame"),
+    ("section-without-title-light", "dialog-untitled-frame"),
+    ("section-padding-light", "dialog-padding-frame"),
+    ("section-custom-style-light", "dialog-style-frame"),
+    ("section-custom-content-light", "dialog-width-frame"),
+    ("section-selectable-text-light", "dialog-text-frame"),
+    ("modal-default-light", "dialog-content"),
+    ("modal-custom-actions-light", "dialog-content"),
+    ("modal-scrollable-light", "dialog-content"),
+    ("modal-data-table-light", "dialog-content"),
+    ("modal-nested-light", "dialog-other-content"),
 ];
 
-fn build_android_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
+fn build_android_specs() -> Vec<StillVisualSpec> {
     let root = visuals_root();
     let mut specs = Vec::new();
     for theme in ANDROID_THEME_VARIANTS {
         for mode in VisualRenderMode::ALL {
-            for (section, crop) in DIALOG_SECTIONS {
+            for (section, _) in LIVE_CAPTURE_STATES {
                 let spec = StillVisualSpec::new(&root, "dialog", section, VisualPlatform::Android)
                     .with_theme_variant(theme)
-                    .with_render_mode(mode)
-                    .with_actual_crop(crop);
-                specs.push((spec, crop));
+                    .with_render_mode(mode);
+                specs.push(spec);
             }
         }
     }
     specs
+}
+
+fn capture_element_by_bounds(driver: &AndroidUiDriver, package: &str, element_id: &str) -> Vec<u8> {
+    let node = driver
+        .wait_for_id(Some(package), element_id)
+        .unwrap_or_else(|error| panic!("Locate Android element {element_id}: {error}"));
+    let crop = node.bounds.to_visual_crop().unwrap_or_else(|| {
+        panic!(
+            "Element {element_id} has zero-area bounds: {:?}",
+            node.bounds
+        )
+    });
+    let full_png = driver
+        .visual()
+        .capture_screen_png()
+        .unwrap_or_else(|error| panic!("Capture Android screen for {element_id}: {error}"));
+    crop_png(&full_png, crop)
+        .unwrap_or_else(|error| panic!("Crop Android element {element_id} at {crop:?}: {error}"))
 }
 
 fn assert_material_dialog_references() {
@@ -204,10 +184,9 @@ fn dialog_android_references_crops_and_specs_are_valid() {
     let specs = build_android_specs();
     assert_eq!(
         specs.len(),
-        ANDROID_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * DIALOG_SECTIONS.len()
+        ANDROID_THEME_VARIANTS.len() * VisualRenderMode::ALL.len() * LIVE_CAPTURE_STATES.len()
     );
-    for (spec, crop) in &specs {
-        assert!(crop.width > 0 && crop.height > 0);
+    for spec in &specs {
         assert!(spec.reference_path().starts_with(spec.references_dir()));
         assert!(spec.platform_dir.ends_with("dialog/android"));
         let name = spec.artifact_name();
@@ -222,22 +201,77 @@ fn dialog_android_references_crops_and_specs_are_valid() {
 }
 
 #[test]
-#[ignore = "requires booted Android emulator"]
+#[ignore = "requires booted Android emulator with Component Explorer installed"]
 fn dialog_android_capture_sections() {
-    let driver = AndroidVisualDriver::default();
+    let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(
         driver.is_device_ready(),
         "Boot an Android emulator or attach a device before running Android visual capture"
     );
 
-    for (spec, crop) in build_android_specs() {
-        let cropped_png = driver
-            .capture_cropped_png(crop)
-            .unwrap_or_else(|error| panic!("Capture Android {}: {error}", spec.artifact_name()));
-        let spec_without_double_crop =
-            StillVisualSpec::new(visuals_root(), "dialog", spec.name, VisualPlatform::Android)
-                .with_theme_variant(spec.theme_variant.expect("Android theme variant"))
-                .with_render_mode(spec.render_mode.expect("Android render mode"));
-        assert_still_matches(&spec_without_double_crop, &cropped_png);
-    }
+    let package = std::env::var("EWE_ANDROID_SERVER_PACKAGE")
+        .unwrap_or_else(|_| "io.ewe.examples.componentexplorer".to_string());
+    assert!(
+        driver
+            .is_package_installed(&package)
+            .expect("Check Android Component Explorer package"),
+        "Install {package} on the emulator before running live visual captures"
+    );
+
+    let mode = VisualRenderMode::ServerRendered;
+    let theme = VisualThemeVariant::Material;
+    let spec_for = |slug: &str| {
+        StillVisualSpec::new(visuals_root(), "dialog", slug, VisualPlatform::Android)
+            .with_theme_variant(theme)
+            .with_render_mode(mode)
+    };
+
+    // Capture trigger section before opening, then open default/form dialog, nested dialog,
+    // custom confirmation dialog, and dismiss via close button and system back.
+    let trigger_crop = capture_element_by_bounds(&driver, &package, "dialog-open-frame");
+    assert_still_matches(&spec_for("section-default-light"), &trigger_crop);
+
+    driver
+        .tap_id(Some(&package), "dialog-open")
+        .expect("Tap Default Dialog trigger");
+    thread::sleep(Duration::from_millis(400));
+
+    let default_modal_crop = capture_element_by_bounds(&driver, &package, "dialog-content");
+    assert_still_matches(&spec_for("modal-default-light"), &default_modal_crop);
+    assert_ne!(
+        trigger_crop, default_modal_crop,
+        "Default Dialog trigger and open modal crops must differ visually"
+    );
+
+    driver
+        .tap_id(Some(&package), "dialog-other-open")
+        .expect("Tap Open Other Dialog");
+    thread::sleep(Duration::from_millis(300));
+    let nested_modal_crop = capture_element_by_bounds(&driver, &package, "dialog-other-content");
+    assert_still_matches(&spec_for("modal-nested-light"), &nested_modal_crop);
+
+    driver
+        .tap_id(Some(&package), "dialog-other-close")
+        .expect("Close nested Dialog");
+    thread::sleep(Duration::from_millis(300));
+    driver
+        .tap_id(Some(&package), "dialog-header-close")
+        .expect("Dismiss default Dialog via header close button");
+    driver
+        .wait_for_id_absent(Some(&package), "dialog-content")
+        .expect("Wait for default Dialog to close");
+
+    driver
+        .tap_id(Some(&package), "dialog-custom")
+        .expect("Tap Custom Buttons confirmation Dialog");
+    thread::sleep(Duration::from_millis(400));
+    let custom_modal_crop = capture_element_by_bounds(&driver, &package, "dialog-content");
+    assert_still_matches(&spec_for("modal-custom-actions-light"), &custom_modal_crop);
+
+    driver
+        .tap_id(Some(&package), "dialog-confirm")
+        .expect("Confirm Restart Now action");
+    driver
+        .wait_for_id_absent(Some(&package), "dialog-content")
+        .expect("Wait for confirmation Dialog to close");
 }

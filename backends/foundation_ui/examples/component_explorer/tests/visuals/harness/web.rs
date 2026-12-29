@@ -43,6 +43,10 @@ pub(crate) fn with_web_session<R>(
     action: impl FnOnce(&WebVisualPage<'_>) -> R,
 ) -> R {
     let ctx = foundation_core::env::host();
+    ctx.store(component_explorer::CalendarToday(
+        foundation_ui::components::fields::CalendarDate::new(2026, 12, 16)
+            .expect("Valid deterministic visual test date"),
+    ));
     let app = component_explorer::server::app(ctx.clone()).expect("Build explorer HTTP app");
     let (_server, address) = serve_loopback(app);
     let url = format!("http://{address}");

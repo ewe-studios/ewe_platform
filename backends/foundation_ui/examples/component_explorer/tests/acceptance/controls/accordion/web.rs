@@ -20,7 +20,7 @@ struct WebAccordion<'a> {
     page: &'a Page<'a>,
 }
 
-impl<'a> WebAccordion<'a> {
+impl WebAccordion<'_> {
     fn settle(&self) {
         self.page
             .wait_for_reactive(SETTLE_MS, REACTIVE_TIMEOUT_MS)

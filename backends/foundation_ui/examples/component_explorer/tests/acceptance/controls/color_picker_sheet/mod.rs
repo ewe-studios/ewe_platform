@@ -3,5 +3,5 @@
 mod dsl;
 mod protocol;
 mod spec;
-#[cfg(all(feature = "server", not(feature = "desktop-headless-acceptance")))]
+#[cfg(feature = "server")]
 mod web;

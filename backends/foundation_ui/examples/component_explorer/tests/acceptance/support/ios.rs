@@ -48,12 +48,12 @@ impl IosExplorerDriver {
     pub(crate) fn default_config(render_mode: VisualRenderMode) -> IosDriverConfig {
         let udid = env::var("EWE_IOS_UDID").unwrap_or_else(|_| DEFAULT_IOS_UDID.to_owned());
         let developer_dir = env::var_os("DEVELOPER_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from(DEFAULT_DEVELOPER_DIR));
+            .map_or_else(|| PathBuf::from(DEFAULT_DEVELOPER_DIR), PathBuf::from);
         let workspace = workspace_root();
-        let derived_data = env::var_os("EWE_EXPLORER_IOS_DERIVED_DATA")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| workspace.join(".artefacts/component-explorer-ios"));
+        let derived_data = env::var_os("EWE_EXPLORER_IOS_DERIVED_DATA").map_or_else(
+            || workspace.join(".artefacts/component-explorer-ios"),
+            PathBuf::from,
+        );
         let result_bundles = workspace.join(".artefacts/component-explorer-ios/results");
         let local_bundle = env::var("EWE_EXPLORER_IOS_LOCAL_APP")
             .unwrap_or_else(|_| DEFAULT_LOCAL_BUNDLE_ID.to_owned());
@@ -95,6 +95,10 @@ impl IosExplorerDriver {
             VisualRenderMode::ServerRendered => {
                 let host_ctx = foundation_core::env::try_host()
                     .map_err(|error| TaskError::operation(format!("Host env failed: {error}")))?;
+                host_ctx.store(component_explorer::CalendarToday(
+                    foundation_ui::components::fields::CalendarDate::new(2026, 12, 16)
+                        .expect("Valid deterministic acceptance test date"),
+                ));
                 let app = component_explorer::server::app(host_ctx).map_err(|error| {
                     TaskError::operation(format!("Explorer app failed: {error}"))
                 })?;

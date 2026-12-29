@@ -159,6 +159,10 @@ impl AndroidExplorerDriver {
             VisualRenderMode::OnDevice => (None, Vec::new()),
             VisualRenderMode::ServerRendered => {
                 let ctx = foundation_core::env::host();
+                ctx.store(component_explorer::CalendarToday(
+                    foundation_ui::components::fields::CalendarDate::new(2026, 12, 16)
+                        .expect("Valid deterministic acceptance test date"),
+                ));
                 let app = component_explorer::server::app(ctx)
                     .map_err(|error| format!("Build component_explorer server app: {error}"))?;
                 let (loopback, address) = serve_loopback(app);
