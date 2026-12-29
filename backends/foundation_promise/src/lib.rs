@@ -12,6 +12,8 @@ pub mod native;
 #[cfg(all(feature = "worker", target_family = "wasm"))]
 pub mod worker;
 
+#[cfg(not(target_family = "wasm"))]
+pub use client::{PromiseClientBuilder, PromiseClientProtocol};
 pub use client::{RemotePromiseTransport, RemotePromiseTransportConfig};
 pub use core::{
     promise_router, PromiseRpcService, PromiseServer, PromiseServerConfig, PromiseServerError,

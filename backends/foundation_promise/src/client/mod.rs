@@ -10,14 +10,28 @@ use crate::core::codec::{
 use crate::core::config::{PromiseServerError, RegisterWorkerPayload, WorkerRegistration};
 use crate::proto::v1;
 use crate::proto::v1::promise_service::PromiseServiceClient;
+#[cfg(not(target_family = "wasm"))]
+use core::time::Duration;
+#[cfg(not(target_family = "wasm"))]
+use foundation_compact::crypto::ActorSigner;
 use foundation_compact::SendWrapper;
+#[cfg(not(target_family = "wasm"))]
+use foundation_connectrpc::H1Transport;
+#[cfg(all(feature = "multi", not(target_family = "wasm")))]
+use foundation_connectrpc::H2Transport;
 use foundation_connectrpc::{ClientOptions, Request, RpcCtx, Transport};
+#[cfg(not(target_family = "wasm"))]
+use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
     CreateTaskRequest, LockTaskRequest, NameLimits, Promise, PromiseFuture, PromiseId,
     PromiseStoreError, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
 };
+#[cfg(not(target_family = "wasm"))]
+use foundation_core::durable::promises::shared::{ClientConfig, DurableTaskClient};
+#[cfg(not(target_family = "wasm"))]
+use foundation_netio::HttpClientBuilder;
 use std::sync::Arc;
 
 /// Default base URL used for in-process or unconfigured [`RemotePromiseTransport`] instances.
@@ -64,6 +78,94 @@ impl RemotePromiseTransportConfig {
     pub fn with_client_options(mut self, client_options: ClientOptions) -> Self {
         self.client_options = client_options;
         self
+    }
+}
+
+/// Protocol selection for [`PromiseClientBuilder`].
+#[cfg(not(target_family = "wasm"))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PromiseClientProtocol {
+    /// `ConnectRPC` over HTTP/1.1 (`H1Transport`).
+    #[default]
+    Http1,
+    /// `ConnectRPC` over HTTP/2 (`H2Transport`).
+    #[cfg(all(feature = "multi", not(target_family = "wasm")))]
+    Http2,
+}
+
+/// Fluent builder for a remote [`DurableTaskClient`].
+#[cfg(not(target_family = "wasm"))]
+pub struct PromiseClientBuilder {
+    base_url: String,
+    signer: Arc<dyn ActorSigner>,
+    protocol: PromiseClientProtocol,
+    read_timeout: Option<Duration>,
+    client_config: ClientConfig,
+    ctx: Option<Ctx>,
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl PromiseClientBuilder {
+    /// Creates a builder targeting `base_url` with `signer`.
+    #[must_use]
+    pub fn new(base_url: impl Into<String>, signer: impl ActorSigner + 'static) -> Self {
+        Self {
+            base_url: base_url.into(),
+            signer: Arc::new(signer),
+            protocol: PromiseClientProtocol::default(),
+            read_timeout: None,
+            client_config: ClientConfig::default(),
+            ctx: None,
+        }
+    }
+
+    /// Sets the `ConnectRPC` transport protocol.
+    #[must_use]
+    pub const fn with_protocol(mut self, protocol: PromiseClientProtocol) -> Self {
+        self.protocol = protocol;
+        self
+    }
+
+    /// Sets the HTTP/1.1 read timeout.
+    #[must_use]
+    pub const fn with_read_timeout(mut self, timeout: Duration) -> Self {
+        self.read_timeout = Some(timeout);
+        self
+    }
+
+    /// Overrides the [`ClientConfig`] passed to [`DurableTaskClient`].
+    #[must_use]
+    pub const fn with_client_config(mut self, config: ClientConfig) -> Self {
+        self.client_config = config;
+        self
+    }
+
+    /// Overrides the runtime [`Ctx`] passed to [`DurableTaskClient`].
+    #[must_use]
+    pub fn with_ctx(mut self, ctx: Ctx) -> Self {
+        self.ctx = Some(ctx);
+        self
+    }
+
+    /// Builds the configured [`DurableTaskClient`] over [`RemotePromiseTransport`].
+    #[must_use]
+    pub fn build(self) -> DurableTaskClient<RemotePromiseTransport> {
+        let transport: Arc<dyn Transport> = match self.protocol {
+            PromiseClientProtocol::Http1 => {
+                let mut builder = HttpClientBuilder::new();
+                if let Some(timeout) = self.read_timeout {
+                    builder = builder.read_timeout(timeout);
+                }
+                Arc::new(H1Transport::new(builder.build()))
+            }
+            #[cfg(all(feature = "multi", not(target_family = "wasm")))]
+            PromiseClientProtocol::Http2 => Arc::new(H2Transport::new()),
+        };
+        let config = RemotePromiseTransportConfig::default()
+            .with_base_url(self.base_url.trim_end_matches('/'));
+        let remote = Arc::new(RemotePromiseTransport::new(transport, config));
+        let ctx = self.ctx.unwrap_or_else(foundation_core::env::host);
+        DurableTaskClient::new(remote, self.signer, ctx, self.client_config)
     }
 }
 

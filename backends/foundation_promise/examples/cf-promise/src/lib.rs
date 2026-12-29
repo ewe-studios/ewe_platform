@@ -4,6 +4,8 @@
 //! in [`ActionRegistry`], and delegates Durable Object and edge routing logic to
 //! `foundation_promise`.
 
+#![cfg(target_family = "wasm")]
+
 mod durable;
 
 pub use durable::{PromiseServerDo, PromiseWorkerDo};
