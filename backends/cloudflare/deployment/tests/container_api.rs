@@ -1192,3 +1192,88 @@ fn create_worker_only_sends_address_controls_when_supplied() {
         })
     );
 }
+
+/// A 4xx response on the first script upload clears the pending Worker step.
+#[test]
+fn first_worker_upload_4xx_clears_pending_worker_in_resume() {
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    use foundation_deployment_cloudflare::deploy::{
+        DeployError, DeployFuture, DeploymentPending, DeploymentProgress, DeploymentRecorder,
+        DeploymentResume,
+    };
+
+    #[derive(Default)]
+    struct Recorder {
+        pending_history: Mutex<Vec<Option<DeploymentPending>>>,
+    }
+
+    impl DeploymentRecorder for Recorder {
+        fn save<'a>(
+            &'a self,
+            progress: &'a DeploymentProgress,
+        ) -> DeployFuture<'a, Result<(), DeployError>> {
+            self.pending_history
+                .lock()
+                .expect("the recorder lock")
+                .push(progress.pending.clone());
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    let directory = std::env::temp_dir().join(format!(
+        "ewe-sandbox-first-upload-4xx-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&directory).expect("create a module directory");
+    let main = directory.join("index.js");
+    std::fs::write(&main, b"export default {}").expect("write the module");
+
+    let (address, server) =
+        mock_server(vec![(200, envelope("[]")), (400, failed_envelope("null"))]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "ewe-sandbox",
+        format!("http://{address}"),
+        Secret::new("api-secret-example"),
+    );
+    let mut plan = foundation_deployment_cloudflare::DeploymentPlan::sandbox_worker();
+    plan.worker.main = main;
+    let recorder = Arc::new(Recorder::default());
+    let ctx = Ctx::fixed(Arc::new(SimulatedClock::new(Duration::ZERO)));
+    ctx.store(DeploymentResume::new(
+        DeploymentProgress::default(),
+        recorder.clone(),
+    ));
+    let _pool = initialize_pool(29, Some(3));
+    let (error, pending_after) = block_on_future(async move {
+        let resume = ctx.get::<DeploymentResume>().expect("the resume handle");
+        let error = resume
+            .run_step(DeploymentPending::Worker, async {
+                api.stage_worker_in(&ctx, &plan, &[]).await
+            })
+            .await
+            .expect_err("the provider rejected the initial Worker upload");
+        let pending_after = resume.snapshot().pending;
+        (error, pending_after)
+    });
+    std::fs::remove_dir_all(directory).expect("remove the module directory");
+
+    assert!(matches!(
+        error,
+        DeployError::MutationRejected { source }
+            if matches!(*source, DeployError::Api { status: 400, .. })
+    ));
+    assert!(pending_after.is_none());
+    assert_eq!(
+        *recorder.pending_history.lock().expect("the recorder lock"),
+        vec![Some(DeploymentPending::Worker), None]
+    );
+
+    let requests = server.join().expect("join the API test server");
+    assert_eq!(requests.len(), 2);
+    assert!(requests[0].starts_with("GET /accounts/account/workers/scripts"));
+    assert!(requests[1].starts_with("PUT /accounts/account/workers/scripts/ewe-sandbox "));
+}
