@@ -528,7 +528,7 @@ fn apply_gesture<const SERVER: bool, S>(
                     "sidebar-create",
                 );
             }
-            if event.event_name == "tap" {
+            if matches!(event.event_name.as_str(), "tap" | "click") {
                 let (context, key) = event
                     .input_value
                     .strip_prefix("context:")

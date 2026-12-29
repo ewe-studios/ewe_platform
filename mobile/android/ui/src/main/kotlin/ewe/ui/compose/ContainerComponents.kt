@@ -1,8 +1,13 @@
 package ewe.ui.compose
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,21 +28,63 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Configurable layout and auto-dismiss timing for hoisted floating notifications. */
+data class FloatingNotificationConfig(
+    val topPaddingDp: Float = 12f,
+    val bottomPaddingDp: Float = 16f,
+    val horizontalMarginDp: Float = 16f,
+    val maxWidthDp: Float = 360f,
+    val autoDismissMs: Long = 4000L,
+)
+
+/** Active floating notification layout and timing configuration for the current screen. */
+val LocalFloatingNotificationConfig = staticCompositionLocalOf { FloatingNotificationConfig() }
+
 /** Each screen or modal owns its overlay entries and their drawing order. */
 private val LocalLayers = compositionLocalOf<MutableList<@Composable () -> Unit>?> { null }
+internal val LocalNotificationLayers = compositionLocalOf<MutableList<@Composable () -> Unit>?> { null }
 private val LocalSheetWindow = compositionLocalOf { false }
 private val LocalOverlayAlignment = compositionLocalOf<BoxScope?> { null }
 private val LocalDismissedModals = compositionLocalOf<MutableMap<String, Boolean>?> { null }
 private val LocalHostScope = compositionLocalOf<CoroutineScope?> { null }
 
+/**
+ * Host floating notification overlays inside the caller's content bounds.
+ *
+ * Place this inside a `Scaffold` content container (with `padding`) so floating notifications
+ * render strictly below the `TopAppBar`, stay pinned above scrolling content, and never block
+ * navigation bar touches.
+ */
+@Composable
+fun EweNotificationHost(
+    modifier: Modifier = Modifier,
+    config: FloatingNotificationConfig = LocalFloatingNotificationConfig.current,
+    content: @Composable () -> Unit,
+) {
+    val notificationLayers = remember { mutableStateListOf<@Composable () -> Unit>() }
+    CompositionLocalProvider(
+        LocalNotificationLayers provides notificationLayers,
+        LocalFloatingNotificationConfig provides config,
+    ) {
+        Box(modifier) {
+            content()
+            notificationLayers.forEach { entry ->
+                key(entry) { Box(Modifier.matchParentSize()) { entry() } }
+            }
+        }
+    }
+}
+
 /** Draw the supplied screen first. Overlay entries share the same bounds and input system. */
 @Composable
 internal fun LayerHost(modifier: Modifier = Modifier, children: @Composable () -> Unit) {
     val layers = remember { mutableStateListOf<@Composable () -> Unit>() }
+    val notificationLayers = LocalNotificationLayers.current ?: layers
     val dismissedModals = LocalDismissedModals.current ?: remember { mutableStateMapOf() }
     val hostScope = LocalHostScope.current ?: rememberCoroutineScope()
     CompositionLocalProvider(
         LocalLayers provides layers,
+        LocalNotificationLayers provides notificationLayers,
         LocalDismissedModals provides dismissedModals,
         LocalHostScope provides hostScope,
     ) {
@@ -71,6 +118,14 @@ internal object OverlayComponent {
     }
 }
 
+internal enum class SheetPlacement {
+    CENTER,
+    BOTTOM,
+    TOP,
+    LEFT,
+    RIGHT,
+}
+
 /** The native window owns background input, focus, and the system back action. */
 internal object ModalComponent {
     @Composable
@@ -85,6 +140,14 @@ internal object ModalComponent {
         val sheet = record.children.singleOrNull()?.let(store::record)
         val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
         val overlayLocked = "sheet-overlay-locked" in classes
+        val noOverlay = "sheet-no-overlay" in classes
+        val sheetPlacement = when {
+            sheet?.kind == NodeKind.BOTTOM_SHEET || "sheet-bottom" in classes -> SheetPlacement.BOTTOM
+            "sheet-top" in classes -> SheetPlacement.TOP
+            "sheet-left" in classes -> SheetPlacement.LEFT
+            "sheet-right" in classes -> SheetPlacement.RIGHT
+            else -> SheetPlacement.CENTER
+        }
         val flush = "kit-confirm-flush" in classes
         val cancel = findCancelAction(record, store::record)
             ?: if (!overlayLocked) findSingleActionFallback(record, store::record) else null
@@ -125,9 +188,11 @@ internal object ModalComponent {
         }
         Render(
             modifier = modifier,
-            bottomSheet = sheet?.kind == NodeKind.BOTTOM_SHEET,
+            bottomSheet = sheetPlacement == SheetPlacement.BOTTOM,
+            placement = sheetPlacement,
             dismiss = dismiss,
             overlayLocked = overlayLocked,
+            noOverlay = noOverlay,
             surfaceColor = when {
                 hasCustomStyle -> appearance?.background?.takeIf { it.alpha > 0f }
                 isMaterial -> MaterialTheme.colorScheme.surfaceContainerHigh
@@ -162,6 +227,8 @@ internal object ModalComponent {
         bottomSheet: Boolean,
         dismiss: (() -> Unit)?,
         overlayLocked: Boolean = false,
+        noOverlay: Boolean = false,
+        placement: SheetPlacement = if (bottomSheet) SheetPlacement.BOTTOM else SheetPlacement.CENTER,
         surfaceColor: Color? = null,
         contentColor: Color? = null,
         borderColor: Color? = null,
@@ -174,9 +241,23 @@ internal object ModalComponent {
         toastText: String? = null,
         children: @Composable () -> Unit,
     ) {
-        if (bottomSheet) {
+        val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
+        if (bottomSheet || placement == SheetPlacement.BOTTOM) {
+            val bottomShape = if (isMaterial) {
+                RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            } else {
+                RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+            }
             ModalBottomSheet(
                 onDismissRequest = { dismiss?.invoke() },
+                shape = bottomShape,
+                containerColor = surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerLow,
+                scrimColor = if (noOverlay) Color.Transparent else BottomSheetDefaults.ScrimColor,
+                dragHandle = if (isMaterial) {
+                    { BottomSheetDefaults.DragHandle() }
+                } else {
+                    null
+                },
                 sheetGesturesEnabled = dismiss != null && !overlayLocked,
                 properties = ModalBottomSheetProperties(
                     shouldDismissOnBackPress = dismiss != null,
@@ -184,7 +265,84 @@ internal object ModalComponent {
                 ),
             ) {
                 CompositionLocalProvider(LocalSheetWindow provides true) {
-                    LayerHost(modifier.fillMaxWidth(), children)
+                    LayerHost(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), children)
+                }
+            }
+        } else if (placement != SheetPlacement.CENTER) {
+            val edgeAlignment = when (placement) {
+                SheetPlacement.LEFT -> Alignment.CenterStart
+                SheetPlacement.RIGHT -> Alignment.CenterEnd
+                SheetPlacement.TOP -> Alignment.TopCenter
+                else -> Alignment.Center
+            }
+            val edgeShape = when (placement) {
+                SheetPlacement.LEFT -> if (isMaterial) RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp) else RoundedCornerShape(0.dp)
+                SheetPlacement.RIGHT -> if (isMaterial) RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp) else RoundedCornerShape(0.dp)
+                SheetPlacement.TOP -> if (isMaterial) RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp) else RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)
+                else -> dialogShape
+            }
+            val panelModifier = when (placement) {
+                SheetPlacement.LEFT, SheetPlacement.RIGHT -> Modifier.fillMaxHeight().fillMaxWidth(0.84f).widthIn(max = 340.dp)
+                SheetPlacement.TOP -> Modifier.fillMaxWidth()
+                else -> Modifier.fillMaxWidth()
+            }
+            Dialog(
+                onDismissRequest = { dismiss?.invoke() },
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    dismissOnBackPress = dismiss != null,
+                    dismissOnClickOutside = dismiss != null && !overlayLocked,
+                ),
+            ) {
+                val scrimInteraction = remember { MutableInteractionSource() }
+                val cardInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(if (noOverlay) Color.Transparent else Color.Black.copy(alpha = 0.24f))
+                        .clickable(
+                            enabled = dismiss != null && !overlayLocked,
+                            interactionSource = scrimInteraction,
+                            indication = null,
+                            onClick = { dismiss?.invoke() },
+                        ),
+                    contentAlignment = edgeAlignment,
+                ) {
+                    Surface(
+                        modifier = panelModifier
+                            .then(modifier)
+                            .clickable(
+                                interactionSource = cardInteraction,
+                                indication = null,
+                                onClick = {},
+                            ),
+                        shape = edgeShape,
+                        color = surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = contentColor ?: contentColorFor(surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerLow),
+                        tonalElevation = if (isMaterial) 6.dp else 0.dp,
+                        shadowElevation = if (isMaterial) 12.dp else 0.dp,
+                        border = if (showBorder) {
+                            BorderStroke(1.dp, borderColor ?: MaterialTheme.colorScheme.outlineVariant)
+                        } else {
+                            null
+                        },
+                    ) {
+                        LayerHost {
+                            val resolvedContentColor = contentColor ?: LocalContentColor.current
+                            CompositionLocalProvider(
+                                LocalContentColor provides resolvedContentColor,
+                                LocalInsideVerticalScroll provides true,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(contentPadding),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) { children() }
+                            }
+                        }
+                    }
                 }
             }
         } else {

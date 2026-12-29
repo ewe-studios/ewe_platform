@@ -16,12 +16,12 @@ use foundation_ui::{
 };
 use foundation_ui_runtime::action::ActionRef;
 use foundation_ui_wire::{
+    drawing::{unpack_drawing, Drawing},
+    vocab,
+    writer::columnar_rows,
     Alignment, Axis, EventId, LengthT, LengthUnit, LiveMountT, MobileOperation, NodeKind,
     Operation, OwnedFrame, Place, PlacementKind, PropId, PropValueT, SelectorKind, SetPropT,
     SetTextT, TargetSelector, UiOperation, UiOperationT, WebOperation, WireLimits,
-    drawing::{Drawing, unpack_drawing},
-    vocab,
-    writer::columnar_rows,
 };
 
 /// The validated root of a Foundation desktop view.
@@ -1478,12 +1478,17 @@ impl DesktopNode {
         if self.slider_value()? == value {
             return None;
         }
+        self.change_value_action(value.to_string())
+    }
+
+    #[must_use]
+    pub fn change_value_action(&self, value: String) -> Option<(&str, EventInput)> {
         Some((
             self.change_action()?,
             EventInput {
                 node_id: self.id,
                 event_name: "change".into(),
-                value: value.to_string(),
+                value,
                 checked: false,
                 parent_node: self.parent,
                 state: self.state.clone(),

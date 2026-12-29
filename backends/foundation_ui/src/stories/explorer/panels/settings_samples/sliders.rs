@@ -3,7 +3,6 @@
 use std::fmt::Write as _;
 use std::num::NonZeroU32;
 
-use foundation_context::Ctx;
 use crate::{
     components::{
         menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
@@ -12,6 +11,7 @@ use crate::{
     },
     shared::slider::{SliderRange, SliderScale, SliderSelection},
 };
+use foundation_context::Ctx;
 use foundation_ui_runtime::view::template_types::Html;
 
 use super::{change_action, sample_actions, Commands, Site};
@@ -220,20 +220,29 @@ impl Examples {
     fn color_picker<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
         let linear = SliderScale::Linear;
         let enabled = !self.disabled;
-        let channels=self.channels.iter().zip(["Hue","Saturation","Lightness","Alpha"]).map(|(track,label)|{
-            let value=if track.id=="slider-hue"{((track.value*360+50)/100).to_string()}else{track.value.to_string()};
-            let control=track.render::<SERVER>(label,linear,value.clone(),enabled,true);
-            let id=format!("{}-value",track.id);
-            foundation_ui_runtime::html!{
-                <Stack class="kit-slider-channel-col" align="center" spacing="12">
-                    {control}
-                    <Stack align="center" spacing="2">
-                        <Text class="kit-slider-channel-label">{label}</Text>
-                        <Text id={id} class="kit-slider-channel-value">{value}</Text>
+        let channels = self
+            .channels
+            .iter()
+            .zip(["Hue", "Saturation", "Lightness", "Alpha"])
+            .map(|(track, label)| {
+                let value = if track.id == "slider-hue" {
+                    ((track.value * 360 + 50) / 100).to_string()
+                } else {
+                    track.value.to_string()
+                };
+                let control = track.render::<SERVER>(label, linear, value.clone(), enabled, true);
+                let id = format!("{}-value", track.id);
+                foundation_ui_runtime::html! {
+                    <Stack class="kit-slider-channel-col" align="center" spacing="12">
+                        {control}
+                        <Stack align="center" spacing="2">
+                            <Text class="kit-slider-channel-label">{label}</Text>
+                            <Text id={id} class="kit-slider-channel-value">{value}</Text>
+                        </Stack>
                     </Stack>
-                </Stack>
-            }
-        }).collect::<Vec<_>>();
+                }
+            })
+            .collect::<Vec<_>>();
         let color = self.hex();
         let copy = Clipboard::new("slider-copy", "Copy color", change_action::<SERVER>())
             .render(color.clone());
@@ -300,12 +309,17 @@ impl Examples {
             )
             .with_utility_classes("kit-alert-choice"),
         );
-        let options_menu = Menu::new("slider-options-menu", "Options", trigger, vec![disabled_item])
-            .with_popup_id("slider-options-choices")
-            .with_popup_anchor("slider-options")
-            .with_popup_placement(MenuPopupPlacement::Dropdown)
-            .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
-            .render(self.options);
+        let options_menu = Menu::new(
+            "slider-options-menu",
+            "Options",
+            trigger,
+            vec![disabled_item],
+        )
+        .with_popup_id("slider-options-choices")
+        .with_popup_anchor("slider-options")
+        .with_popup_placement(MenuPopupPlacement::Dropdown)
+        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
+        .render(self.options);
         let linear = SliderScale::Linear;
         let volume_value = (i64::from(self.volume.value) - 255).to_string();
         let volume = self.volume.render::<SERVER>(

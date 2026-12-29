@@ -194,9 +194,10 @@ fn visual_render_mode_separates_on_device_and_server_artifacts() {
         .reference_path()
         .ends_with("tests/visuals/alert/android/references/material-server-dark.png"));
 
-    let ios_local_motion = MotionVisualSpec::new(root, "carousel", "next-slide", VisualPlatform::Ios)
-        .with_theme_variant(VisualThemeVariant::AppleIos)
-        .with_render_mode(VisualRenderMode::OnDevice);
+    let ios_local_motion =
+        MotionVisualSpec::new(root, "carousel", "next-slide", VisualPlatform::Ios)
+            .with_theme_variant(VisualThemeVariant::AppleIos)
+            .with_render_mode(VisualRenderMode::OnDevice);
     assert!(ios_local_motion
         .reference_dir()
         .ends_with("tests/visuals/carousel/ios/references/ios-on-device-next-slide"));

@@ -1,5 +1,97 @@
 import SwiftUI
 
+/// Configurable layout and auto-dismiss timing for hoisted floating notifications on Apple platforms.
+public struct EweFloatingNotificationConfig: Sendable, Equatable {
+  public var topPadding: CGFloat
+  public var horizontalMargin: CGFloat
+  public var maxWidth: CGFloat
+  public var autoDismissMs: UInt64
+
+  public init(
+    topPadding: CGFloat = 12,
+    horizontalMargin: CGFloat = 16,
+    maxWidth: CGFloat = 360,
+    autoDismissMs: UInt64 = 4000
+  ) {
+    self.topPadding = topPadding
+    self.horizontalMargin = horizontalMargin
+    self.maxWidth = maxWidth
+    self.autoDismissMs = autoDismissMs
+  }
+}
+
+/// Renders a hoisted floating notification banner with optional manual close and auto-dismiss.
+@MainActor struct EweFloatingNotificationBanner<Content: View>: View {
+  let contentSignature: String
+  let wrapAsToastCard: Bool
+  let autoDismissMs: UInt64?
+  let config: EweFloatingNotificationConfig
+  @ViewBuilder let content: () -> Content
+  @State private var dismissed = false
+
+  var body: some View {
+    if !dismissed {
+      VStack(spacing: 8) {
+        if wrapAsToastCard {
+          HStack(alignment: .center, spacing: 8) {
+            content()
+              .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+              dismissed = true
+            } label: {
+              Image(systemName: "xmark")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ewe-notification-dismiss")
+            .accessibilityLabel("Dismiss notification")
+          }
+          .padding(.leading, 14)
+          .padding(.trailing, 8)
+          .padding(.vertical, 10)
+          .frame(maxWidth: config.maxWidth)
+          #if os(iOS)
+            .background(
+              Color(uiColor: .secondarySystemGroupedBackground),
+              in: RoundedRectangle(cornerRadius: 12)
+            )
+          #else
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+          #endif
+          .overlay(
+            RoundedRectangle(cornerRadius: 12)
+              .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+          )
+          .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+          .padding(.top, config.topPadding)
+          .padding(.horizontal, config.horizontalMargin)
+          .accessibilityIdentifier("ewe-notification-card")
+        } else {
+          content()
+            .frame(maxWidth: config.maxWidth)
+            .padding(.top, config.topPadding)
+            .padding(.horizontal, config.horizontalMargin)
+        }
+        Spacer(minLength: 0)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .onChange(of: contentSignature) { _, _ in
+        dismissed = false
+      }
+      .task(id: contentSignature) {
+        guard let delayMs = autoDismissMs, delayMs > 0 else { return }
+        try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
+        if !Task.isCancelled {
+          dismissed = true
+        }
+      }
+    }
+  }
+}
+
 private struct InsideHorizontalScrollKey: EnvironmentKey {
   static let defaultValue = false
 }
@@ -58,6 +150,91 @@ struct EwePercentMaxWidthLayout: Layout {
     subview.place(
       at: CGPoint(x: x, y: bounds.minY),
       proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+  }
+}
+
+/// Interactive smooth circular HSV color wheel with a crisp ring indicator.
+@MainActor struct EweColorWheelCanvas: View {
+  let valueText: String?
+  let onSelect: (String) -> Void
+  @State private var dragHue: Double? = nil
+  @State private var dragSat: Double? = nil
+
+  private var parsed: (Double, Double) {
+    if let valueText {
+      let parts = valueText.split(separator: ",")
+      if parts.count == 2,
+         let h = Double(parts[0].trimmingCharacters(in: .whitespaces)),
+         let s = Double(parts[1].trimmingCharacters(in: .whitespaces)) {
+        return (((h.truncatingRemainder(dividingBy: 360)) + 360).truncatingRemainder(dividingBy: 360), min(100, max(0, s)))
+      }
+    }
+    return (0, 0)
+  }
+
+  private func update(location: CGPoint, size: CGSize) {
+    guard size.width > 0, size.height > 0 else { return }
+    let maxR = 0.48
+    let rawDx = Double(location.x / size.width) - 0.5
+    let rawDy = Double(location.y / size.height) - 0.5
+    let dist = hypot(rawDx, rawDy)
+    let clamped = min(dist, maxR)
+    let scale = dist > 1e-6 ? clamped / dist : 0.0
+    let dx = rawDx * scale
+    let dy = rawDy * scale
+    let deg = ((atan2(dy, dx) * 180.0 / .pi + 90.0).truncatingRemainder(dividingBy: 360.0) + 360.0)
+      .truncatingRemainder(dividingBy: 360.0)
+    let sat = min(100.0, max(0.0, (clamped / maxR) * 100.0))
+    dragHue = deg
+    dragSat = sat
+    onSelect("\(Int(deg.rounded())),\(Int(sat.rounded()))")
+  }
+
+  var body: some View {
+    let activeHue = dragHue ?? parsed.0
+    let activeSat = dragSat ?? parsed.1
+    GeometryReader { proxy in
+      let side = min(proxy.size.width, proxy.size.height)
+      let radius = side * 0.48
+      let angleRad = (activeHue - 90.0) * .pi / 180.0
+      let distPx = CGFloat(activeSat / 100.0) * radius
+      let thumbX = proxy.size.width / 2 + cos(angleRad) * distPx
+      let thumbY = proxy.size.height / 2 + sin(angleRad) * distPx
+      let thumbDiameter = max(12, side * 0.112)
+      let stops = (0...12).map { i in
+        Color(hue: Double(i) / 12.0, saturation: 1.0, brightness: 1.0)
+      }
+      ZStack {
+        Circle()
+          .fill(AngularGradient(gradient: Gradient(colors: stops), center: .center, startAngle: .degrees(-90), endAngle: .degrees(270)))
+          .overlay(
+            Circle().fill(
+              RadialGradient(
+                gradient: Gradient(colors: [.white, .white.opacity(0)]),
+                center: .center,
+                startRadius: 0,
+                endRadius: radius)))
+          .frame(width: radius * 2, height: radius * 2)
+        Circle()
+          .fill(Color(hue: activeHue / 360.0, saturation: activeSat / 100.0, brightness: 1.0))
+          .frame(width: thumbDiameter, height: thumbDiameter)
+          .overlay(Circle().stroke(Color.white, lineWidth: 2.5))
+          .overlay(Circle().stroke(Color.black.opacity(0.28), lineWidth: 1).padding(-1.25))
+          .shadow(color: .black.opacity(0.32), radius: 3, y: 1)
+          .position(x: thumbX, y: thumbY)
+      }
+      .frame(width: proxy.size.width, height: proxy.size.height)
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { value in update(location: value.location, size: proxy.size) }
+          .onEnded { value in
+            update(location: value.location, size: proxy.size)
+            dragHue = nil
+            dragSat = nil
+          }
+      )
+    }
   }
 }
 
@@ -482,25 +659,53 @@ extension View {
     }
   }
 
+  private var isMenuOrSelectPopover: Bool {
+    let classes = node.props[.utilityClasses]?.description ?? ""
+    let tokens = classes.split(whereSeparator: { $0.isWhitespace })
+    if tokens.contains("kit-menu-popup") || tokens.contains("menu-entries")
+      || tokens.contains("popup-dropdown") || tokens.contains("select-popup")
+      || tokens.contains("kit-select-popup")
+    {
+      return true
+    }
+    return screen.records(node).contains { child in
+      let childClasses = child.props[.utilityClasses]?.description ?? ""
+      return childClasses.contains("kit-menu-") || childClasses.contains("menu-item")
+        || childClasses.contains("select-option")
+    }
+  }
+
+  private var isDatePickerPopover: Bool {
+    let classes = node.props[.utilityClasses]?.description ?? ""
+    return classes.split(whereSeparator: { $0.isWhitespace }).contains("kit-dp-popup")
+  }
+
   @ViewBuilder private var card: some View {
     if designStyle == .appleIOS {
-      let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+      let radius: CGFloat =
+        isMenuOrSelectPopover ? 14 : (isDatePickerPopover ? 16 : 20)
+      let inset: CGFloat = isMenuOrSelectPopover ? 6 : 16
+      let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
       ViewThatFits(in: .vertical) {
-        panel.padding(16).fixedSize(horizontal: false, vertical: true)
-        ScrollView { panel.padding(16) }
+        panel.padding(inset).fixedSize(horizontal: false, vertical: true)
+        ScrollView { panel.padding(inset) }
       }
       #if os(iOS)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: shape)
+        .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.97), in: shape)
         .overlay(shape.stroke(Color(uiColor: .separator).opacity(0.45), lineWidth: 0.5))
       #else
         .background(.regularMaterial, in: shape)
       #endif
-      .shadow(color: Color.black.opacity(0.20), radius: 20, x: 0, y: 10)
+      .shadow(
+        color: Color.black.opacity(isMenuOrSelectPopover ? 0.16 : 0.20),
+        radius: isMenuOrSelectPopover ? 14 : 20, x: 0, y: isMenuOrSelectPopover ? 6 : 10)
     } else {
-      let shape = RoundedRectangle(cornerRadius: 8)
+      let radius: CGFloat = isMenuOrSelectPopover ? 6 : 8
+      let inset: CGFloat = isMenuOrSelectPopover ? 4 : 12
+      let shape = RoundedRectangle(cornerRadius: radius)
       ViewThatFits(in: .vertical) {
-        panel.padding(12).fixedSize(horizontal: false, vertical: true)
-        ScrollView { panel.padding(12) }
+        panel.padding(inset).fixedSize(horizontal: false, vertical: true)
+        ScrollView { panel.padding(inset) }
       }
       #if os(iOS)
         .background(Color(uiColor: .systemBackground), in: shape)
@@ -544,7 +749,7 @@ extension View {
 
   @ViewBuilder private var panel: some View {
     let bodyStack = VStack(alignment: .center, spacing: 8) {
-      if isPickerPopover {
+      if isPickerPopover || isDatePickerPopover {
         HStack {
           Spacer(minLength: 0)
           closeButton
@@ -588,8 +793,23 @@ extension View {
   private var bottomAligned: Bool { screen.records(node).contains { $0.kind == .bottomSheet } }
 
   private var isLocked: Bool {
-    let classes = node.props[.utilityClasses]?.description ?? ""
-    return classes.split(whereSeparator: { $0.isWhitespace }).contains("panel-locked")
+    Self.hasClassToken("panel-locked", in: node, children: screen.records(node))
+      || Self.hasClassToken("sheet-overlay-locked", in: node, children: screen.records(node))
+  }
+
+  private var hasNoOverlay: Bool {
+    Self.hasClassToken("sheet-no-overlay", in: node, children: screen.records(node))
+  }
+
+  static func hasClassToken(_ token: String, in node: NodeRecord, children: [NodeRecord]) -> Bool {
+    let nodeTokens = (node.props[.utilityClasses]?.description ?? "")
+      .split(whereSeparator: { $0.isWhitespace })
+    if nodeTokens.contains(where: { $0 == token }) { return true }
+    return children.contains { child in
+      let childTokens = (child.props[.utilityClasses]?.description ?? "")
+        .split(whereSeparator: { $0.isWhitespace })
+      return childTokens.contains(where: { $0 == token })
+    }
   }
 
   func cancelControl(in container: NodeRecord) -> NodeRecord? {
@@ -603,7 +823,7 @@ extension View {
         let classes = child.props[.utilityClasses]?.description ?? ""
         let id = child.props[.id]?.description ?? ""
         if classes.contains("kit-dismiss") || classes.contains("kit-dialog-close")
-          || classes.contains("kit-confirm-cross")
+          || classes.contains("kit-confirm-cross") || classes.contains("kit-sheet-close-button")
           || id.hasSuffix("-close") || id.hasSuffix("-cancel") || id.hasSuffix("-cross")
         {
           fallbackClose = child
@@ -658,14 +878,16 @@ extension View {
     }()
 
     return ZStack(alignment: bottomAligned ? .bottom : .center) {
-      Color.black.opacity(0.32)
-        .ignoresSafeArea(edges: .bottom)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: dismiss)
-        .accessibilityIdentifier("ewe-modal-backdrop")
-        .accessibilityHidden(false)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Dismiss dialog")
+      if !hasNoOverlay {
+        Color.black.opacity(0.32)
+          .ignoresSafeArea(edges: .bottom)
+          .contentShape(Rectangle())
+          .onTapGesture(perform: dismiss)
+          .accessibilityIdentifier("ewe-modal-backdrop")
+          .accessibilityHidden(false)
+          .accessibilityAddTraits(.isButton)
+          .accessibilityLabel("Dismiss dialog")
+      }
       if bottomAligned {
         panel
       } else if hasCustomSurface {
@@ -783,21 +1005,46 @@ extension EnvironmentValues {
 @MainActor struct EweBottomSheet<Content: View>: View {
   @ViewBuilder let content: () -> Content
   @State private var draft = SheetDraft()
+  @Environment(\.eweDesignStyle) private var designStyle
 
   var body: some View {
-    ViewThatFits(in: .vertical) {
-      panel.fixedSize(horizontal: false, vertical: true)
-      ScrollView { panel }
+    let topRadius: CGFloat = designStyle == .appleIOS ? 32 : 8
+    VStack(spacing: 0) {
+      if designStyle == .appleIOS {
+        Capsule()
+          .fill(Color.secondary.opacity(0.35))
+          .frame(width: 36, height: 5)
+          .padding(.top, 8)
+          .padding(.bottom, 4)
+          .accessibilityHidden(true)
+      }
+      ViewThatFits(in: .vertical) {
+        panel.fixedSize(horizontal: false, vertical: true)
+        ScrollView { panel }
+      }
     }
     .frame(maxWidth: .infinity)
     .background {
-      UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20)
-        #if os(iOS)
-        .fill(Color(uiColor: .secondarySystemGroupedBackground))
-        #else
-        .fill(.background)
-        #endif
-        .ignoresSafeArea(.container, edges: .bottom)
+      let shape = UnevenRoundedRectangle(
+        topLeadingRadius: topRadius, topTrailingRadius: topRadius, style: .continuous)
+      #if os(iOS)
+        shape
+          .fill(
+            designStyle == .appleIOS
+              ? Color(uiColor: .secondarySystemGroupedBackground)
+              : Color(uiColor: .systemBackground))
+          .overlay(
+            designStyle == .gpuiKit
+              ? shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1) : nil)
+          .shadow(
+            color: designStyle == .appleIOS ? Color.black.opacity(0.18) : .clear,
+            radius: 20, x: 0, y: -4)
+          .ignoresSafeArea(.container, edges: .bottom)
+      #else
+        shape
+          .fill(.background)
+          .ignoresSafeArea(.container, edges: .bottom)
+      #endif
     }
     .environment(\.eweSheetDraft, draft)
   }

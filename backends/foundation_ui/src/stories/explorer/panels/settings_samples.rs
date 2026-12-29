@@ -15,27 +15,27 @@ use std::{borrow::Cow, collections::BTreeMap, num::NonZeroU32};
 
 use crate::{
     components::{
+        menus::{DropdownButton, Menu, MenuCommand, MenuEntry, MenuPopupPlacement, NativeMenu},
         ChoiceActions, ChoiceGroup, ChoiceOption, ChoicePicker, Radio, RadioGroup, RadioSize,
         Switch, Toggle, ToggleSize, ToggleVariant,
-        menus::{DropdownButton, Menu, MenuCommand, MenuEntry, MenuPopupPlacement, NativeMenu},
     },
     shared::ui_base::SwitchState,
 };
 use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{RenderPlatform, template_types::Html, typed_action_reference},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 use foundation_ui_wire::MountSurface;
 
 use crate::stories::explorer::{
     catalog::replace_sample_target,
-    document::{Document, input_error, with_state},
+    document::{input_error, with_state, Document},
 };
 
 use super::{
-    Category, Panel, Site,
     sample_actions::{self, Family, Update},
+    Category, Panel, Site,
 };
 
 #[derive(Debug, Default)]
@@ -371,9 +371,17 @@ fn render_radio<const SERVER: bool>(state: &RadioSample, site: Site) -> Html {
         .with_option(option("radio-yearly", "Yearly", "yearly"), true)
         .with_option(option("radio-lifetime", "Lifetime", "lifetime"), true)
         .render(state.billing, false);
-    billing
+    if let Some((_, classes)) = billing
         .attributes
-        .push(("class".into(), "kit-radio-billing-row".into()));
+        .iter_mut()
+        .find(|(key, _)| key.name() == Some("class"))
+    {
+        *classes = format!("{classes} kit-radio-billing-row").into();
+    } else {
+        billing
+            .attributes
+            .push(("class".into(), "kit-radio-billing-row".into()));
+    }
 
     let current_size = RADIO_SIZES
         .iter()
@@ -426,12 +434,17 @@ fn render_radio<const SERVER: bool>(state: &RadioSample, site: Site) -> Html {
         },
     );
 
+    let reset = sample_actions::button::<SERVER, Commands>("Radio", "reset", "Reset example")
+        .with_utility_classes("kit-alert-trigger")
+        .render(true);
+
     foundation_ui_runtime::html! {
         <Stack class="kit-radio-page" spacing="12">
             <Stack class="example-toolbar" axis="horizontal">{size_menu}</Stack>
             <Stack class="kit-radio-page" spacing="36">
                 {delivery_sec}
                 {billing_sec}
+                {reset}
             </Stack>
         </Stack>
     }
@@ -729,6 +742,57 @@ fn render_legacy_settings<const SERVER: bool>(state: &State, action: String, res
     }
 }
 
+fn render_menu_detail<const SERVER: bool>(
+    state: &State,
+    ctx: &Ctx,
+    surface: MountSurface,
+    key: &'static str,
+) -> Html {
+    if key == "Menu" {
+        let mut gallery = state.gallery_menu.render::<SERVER>();
+        let is_android = surface == MountSurface::Native
+            && ctx
+                .get::<foundation_ui_wire::Platform>()
+                .is_some_and(|p| *p == foundation_ui_wire::Platform::Android);
+        if is_android {
+            rename_id(&mut gallery, "menu-result", "menu-gallery-result");
+            let legacy = render_menu::<SERVER>(key, state);
+            return foundation_ui_runtime::html! {
+                <Stack class="kit-combo-section" spacing="0">
+                    <Stack class="kit-combo-commands" axis="horizontal">{legacy}</Stack>
+                    {gallery}
+                </Stack>
+            };
+        }
+        return gallery;
+    }
+    if key == "NativeMenu" {
+        let platform = ctx
+            .get::<foundation_ui_wire::Platform>()
+            .as_deref()
+            .copied();
+        let is_desktop = surface == MountSurface::Native
+            && platform == Some(foundation_ui_wire::Platform::Desktop);
+        let is_mobile = surface == MountSurface::Native
+            && matches!(
+                platform,
+                Some(foundation_ui_wire::Platform::Ios | foundation_ui_wire::Platform::Android)
+            );
+        let gallery = state.native_menu.render::<SERVER>(is_desktop, is_mobile);
+        if is_desktop {
+            let legacy = render_menu::<SERVER>(key, state);
+            return foundation_ui_runtime::html! {
+                <Stack class="kit-combo-section" spacing="0">
+                    {gallery}
+                    <Stack class="kit-combo-commands" axis="horizontal">{legacy}</Stack>
+                </Stack>
+            };
+        }
+        return gallery;
+    }
+    state.dropdown.render::<SERVER>()
+}
+
 fn render<const SERVER: bool>(
     document: &Document,
     ctx: &Ctx,
@@ -740,47 +804,8 @@ fn render<const SERVER: bool>(
     let action = change_action::<SERVER>();
     let button = |command, label| sample_actions::button::<SERVER, Commands>(key, command, label);
     let content = match key {
-        "DropdownButton" | "Menu" if matches!(site, Site::Detail) => {
-            if key == "Menu" {
-                let mut gallery = state.gallery_menu.render::<SERVER>();
-                let is_android = surface == MountSurface::Native
-                    && ctx
-                        .get::<foundation_ui_wire::Platform>()
-                        .is_some_and(|p| *p == foundation_ui_wire::Platform::Android);
-                if is_android {
-                    rename_id(&mut gallery, "menu-result", "menu-gallery-result");
-                    let legacy = render_menu::<SERVER>(key, state);
-                    return foundation_ui_runtime::html! {
-                        <Stack class="kit-combo-section" spacing="0">
-                            <Stack class="kit-combo-commands" axis="horizontal">{legacy}</Stack>
-                            {gallery}
-                        </Stack>
-                    };
-                }
-                return gallery;
-            }
-            state.dropdown.render::<SERVER>()
-        }
-        "NativeMenu" if matches!(site, Site::Detail) => {
-            let platform = ctx.get::<foundation_ui_wire::Platform>().as_deref().copied();
-            let is_desktop = surface == MountSurface::Native
-                && platform == Some(foundation_ui_wire::Platform::Desktop);
-            let is_mobile = surface == MountSurface::Native
-                && matches!(
-                    platform,
-                    Some(foundation_ui_wire::Platform::Ios | foundation_ui_wire::Platform::Android)
-                );
-            let gallery = state.native_menu.render::<SERVER>(is_desktop, is_mobile);
-            if is_desktop {
-                let legacy = render_menu::<SERVER>(key, state);
-                return foundation_ui_runtime::html! {
-                    <Stack class="kit-combo-section" spacing="0">
-                        {gallery}
-                        <Stack class="kit-combo-commands" axis="horizontal">{legacy}</Stack>
-                    </Stack>
-                };
-            }
-            return gallery;
+        "DropdownButton" | "Menu" | "NativeMenu" if matches!(site, Site::Detail) => {
+            return render_menu_detail::<SERVER>(state, ctx, surface, key);
         }
         "Menu" | "NativeMenu" | "DropdownButton" => render_menu::<SERVER>(key, state),
         "Select" => state.select.render::<SERVER>(),
@@ -892,7 +917,9 @@ fn change_picker<const SERVER: bool, T>(
                 &format!("{prefix}-results"),
             ));
         }
-        if event.event_name == "tap" && site.owns(document, &trigger, event) {
+        if matches!(event.event_name.as_str(), "tap" | "click")
+            && site.owns(document, &trigger, event)
+        {
             let picker = document
                 .panel_state
                 .settings_samples
@@ -907,7 +934,7 @@ fn change_picker<const SERVER: bool, T>(
             picker.query.clear();
             return Some(site.replace::<SERVER>(ctx, document, key));
         }
-        if matches!(event.event_name.as_str(), "tap" | "change")
+        if matches!(event.event_name.as_str(), "tap" | "click" | "change")
             && options(key).iter().any(|&(value, _, enabled)| {
                 enabled
                     && value == input
@@ -971,13 +998,14 @@ fn change<const SERVER: bool, T>(
             })
             .ok_or_else(|| input_error("Change the named settings control"))?;
         let site = Site::for_panel(document, key)?;
-        let expected_event =
-            if key == "Radio" || (key == "Slider" && site.owns(document, "slider-copy", event)) {
-                "tap"
-            } else {
-                "change"
-            };
-        if event.event_name != expected_event {
+        let expects_tap =
+            key == "Radio" || (key == "Slider" && site.owns(document, "slider-copy", event));
+        let valid_event = if expects_tap {
+            matches!(event.event_name.as_str(), "tap" | "click")
+        } else {
+            event.event_name == "change"
+        };
+        if !valid_event {
             return Err(input_error("Use the named settings control"));
         }
         let checked = || {

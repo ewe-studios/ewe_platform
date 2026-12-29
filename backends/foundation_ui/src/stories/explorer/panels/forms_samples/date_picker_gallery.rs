@@ -214,9 +214,7 @@ fn build_picker<const SERVER: bool>(
         }
         PickerId::Excluded => {
             let disabled = (0..=7).filter_map(|offset| today.shift_days(offset));
-            picker = picker
-                .with_date_format("%Y-%m-%d")
-                .with_disabled(disabled);
+            picker = picker.with_date_format("%Y-%m-%d").with_disabled(disabled);
             picker.set_date(today.shift_days(-1).unwrap_or(today));
         }
         PickerId::Custom => {
@@ -529,18 +527,15 @@ impl Gallery {
         {
             return Some("date-picker-size");
         }
-        PickerId::ALL
-            .into_iter()
-            .map(PickerId::name)
-            .find(|name| {
-                if value.parse::<CalendarDate>().is_ok() {
-                    return owns(&format!("{name}-calendar-{value}"));
-                }
-                if let Some((part, _)) = value.split_once(':') {
-                    return owns(&format!("{name}-time-{part}"));
-                }
-                owns(&format!("{name}-{value}"))
-            })
+        PickerId::ALL.into_iter().map(PickerId::name).find(|name| {
+            if value.parse::<CalendarDate>().is_ok() {
+                return owns(&format!("{name}-calendar-{value}"));
+            }
+            if let Some((part, _)) = value.split_once(':') {
+                return owns(&format!("{name}-time-{part}"));
+            }
+            owns(&format!("{name}-{value}"))
+        })
     }
 
     pub(in super::super) fn interact<const SERVER: bool>(
@@ -567,7 +562,7 @@ impl Gallery {
         self.size_menu_open = false;
 
         let changed = match (event, value) {
-            ("tap", DatePicker::OPEN) => {
+            ("tap" | "click", DatePicker::OPEN) => {
                 let will_open = !picker.is_open();
                 if will_open {
                     for other_id in PickerId::ALL {
@@ -579,34 +574,39 @@ impl Gallery {
                 let _ = self.pickers[id.index()].toggle(today);
                 false
             }
-            ("tap", DatePicker::CANCEL) => {
+            ("tap" | "click", DatePicker::CANCEL) => {
                 let _ = picker.cancel();
                 false
             }
-            ("tap", DatePicker::CLEAR) => {
+            ("tap" | "click", DatePicker::CLEAR) => {
                 if !picker.is_clearable() {
                     return Err(input_error("This date picker cannot be cleared"));
                 }
                 let changed = picker.clear();
-                let mut rebuilt =
-                    build_picker::<SERVER>(id, today, self.initial_time, self.size);
+                let mut rebuilt = build_picker::<SERVER>(id, today, self.initial_time, self.size);
                 let _ = rebuilt.clear();
                 *picker = rebuilt;
                 changed
             }
-            ("tap", DatePicker::PREV | DatePicker::NEXT | DatePicker::MONTH_VIEW | DatePicker::YEAR_VIEW) => {
+            (
+                "tap" | "click",
+                DatePicker::PREV
+                | DatePicker::NEXT
+                | DatePicker::MONTH_VIEW
+                | DatePicker::YEAR_VIEW,
+            ) => {
                 if !picker.navigate(value, today) {
                     return Err(input_error("Calendar navigation is unavailable"));
                 }
                 false
             }
-            ("tap", command) if command.starts_with("pick-") => {
+            ("tap" | "click", command) if command.starts_with("pick-") => {
                 if !picker.navigate(command, today) {
                     return Err(input_error("Choose an available month or year"));
                 }
                 false
             }
-            ("tap", preset) if preset.starts_with("last-") => {
+            ("tap" | "click", preset) if preset.starts_with("last-") => {
                 if !picker.apply_preset(preset, today) {
                     return Err(input_error("Use a valid preset"));
                 }
@@ -621,7 +621,7 @@ impl Gallery {
                 }
                 picker.committed().is_some()
             }
-            ("tap", _) => {
+            ("tap" | "click", _) => {
                 let day: CalendarDate = value
                     .parse()
                     .map_err(|_| input_error("Choose a calendar day"))?;
@@ -670,11 +670,7 @@ pub(super) fn ensure_gallery<'a, const SERVER: bool>(
     slot.get_or_insert_with(|| Gallery::new::<SERVER>(ctx))
 }
 
-pub(super) fn render<const SERVER: bool>(
-    gallery: Option<&Gallery>,
-    ctx: &Ctx,
-    site: Site,
-) -> Html {
+pub(super) fn render<const SERVER: bool>(gallery: Option<&Gallery>, ctx: &Ctx, site: Site) -> Html {
     if let Some(gallery) = gallery {
         gallery.render::<SERVER>(ctx, site)
     } else {

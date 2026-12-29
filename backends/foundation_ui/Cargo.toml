@@ -49,6 +49,10 @@ web-inspection = [
   "inspection-driver",
   "dep:foundation_browser",
 ]
+web-acceptance = [
+  "stories",
+  "web-inspection",
+]
 gpui-inspection-driver = [
   "gpui-inspection",
   "inspection-driver",

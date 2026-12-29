@@ -9,6 +9,8 @@ pub mod desktop;
 
 #[cfg(all(feature = "tasks", target_os = "macos"))]
 pub mod ios;
+#[cfg(all(feature = "tasks", target_os = "macos"))]
+mod ios_driver;
 
 mod recovery;
 use recovery::{Decision, LiveRoute};

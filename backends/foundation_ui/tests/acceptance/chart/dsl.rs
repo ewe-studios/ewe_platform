@@ -1,4 +1,6 @@
 //! Compare only the saved readings.
+#[cfg(feature = "web-acceptance")]
+use super::protocol::{ChartInteractionState, ChartSurface, ChartVisualProbe};
 use super::protocol::{Inputs, Reading, Report};
 
 pub(super) struct ReportSteps<D> {
@@ -122,5 +124,143 @@ impl<D: Report> ReportSteps<D> {
                 [0x3574_b9ff, 0xbc49_3aff, 0xbc49_3aff]
             );
         }
+    }
+}
+
+#[cfg(feature = "web-acceptance")]
+pub(super) struct ChartSurfaceSteps<D> {
+    surface: D,
+    hover_state: Option<ChartInteractionState>,
+    leave_state: Option<ChartInteractionState>,
+    home_state: Option<ChartInteractionState>,
+    next_state: Option<ChartInteractionState>,
+    escape_state: Option<ChartInteractionState>,
+    visual_probe: Option<ChartVisualProbe>,
+    replay_probe: Option<ChartVisualProbe>,
+}
+
+#[cfg(feature = "web-acceptance")]
+impl<D: ChartSurface> ChartSurfaceSteps<D> {
+    pub(super) fn new(surface: D) -> Self {
+        Self {
+            surface,
+            hover_state: None,
+            leave_state: None,
+            home_state: None,
+            next_state: None,
+            escape_state: None,
+            visual_probe: None,
+            replay_probe: None,
+        }
+    }
+
+    pub(super) fn given_interactive_charts_are_mounted(&mut self) {
+        self.surface.mount_interactive_charts();
+    }
+
+    pub(super) fn when_i_hover_the_first_bar_and_leave(&mut self) {
+        self.hover_state = Some(self.surface.hover_bar_datum(0));
+        self.leave_state = Some(self.surface.leave_bar_chart());
+    }
+
+    pub(super) fn then_the_floating_tooltip_shows_and_clears(&self) {
+        let hovered = self.hover_state.as_ref().expect("Hover state");
+        assert!(
+            hovered.tooltip_visible,
+            "Expected floating .ewe-chart-tooltip to become visible on pointer hover, got: {hovered:?}"
+        );
+        assert!(
+            hovered.tooltip_text.contains("January") && hovered.tooltip_text.contains("9000"),
+            "Expected tooltip text to contain 'January' and '9000', got: {:?}",
+            hovered.tooltip_text
+        );
+        assert!(
+            hovered.aria_description.contains("January"),
+            "Expected aria-description to describe hovered datum, got: {:?}",
+            hovered.aria_description
+        );
+
+        let left = self.leave_state.as_ref().expect("Leave state");
+        assert!(
+            !left.tooltip_visible,
+            "Expected floating tooltip to hide on pointerleave, got: {left:?}"
+        );
+        assert!(
+            left.aria_description.is_empty(),
+            "Expected aria-description to clear on pointerleave, got: {:?}",
+            left.aria_description
+        );
+    }
+
+    pub(super) fn when_i_navigate_guides_with_keyboard(&mut self) {
+        let focused = self.surface.focus_bar_chart();
+        assert_eq!(
+            focused.tabindex.as_deref(),
+            Some("0"),
+            "Expected chart canvas to be focusable with tabindex='0', got: {focused:?}"
+        );
+        self.home_state = Some(self.surface.press_bar_chart_key("Home"));
+        self.next_state = Some(self.surface.press_bar_chart_key("ArrowRight"));
+        self.escape_state = Some(self.surface.press_bar_chart_key("Escape"));
+    }
+
+    pub(super) fn then_keyboard_guides_update_aria_and_tooltip(&self) {
+        let home = self.home_state.as_ref().expect("Home state");
+        assert!(
+            home.tooltip_visible && home.aria_description.contains("January"),
+            "Expected Home key to select first datum (January), got: {home:?}"
+        );
+        let next = self.next_state.as_ref().expect("ArrowRight state");
+        assert!(
+            next.tooltip_visible && next.aria_description.contains("June"),
+            "Expected ArrowRight key to advance to second datum (June), got: {next:?}"
+        );
+        let escaped = self.escape_state.as_ref().expect("Escape state");
+        assert!(
+            !escaped.tooltip_visible && escaped.aria_description.is_empty(),
+            "Expected Escape key to clear tooltip and aria-description, got: {escaped:?}"
+        );
+    }
+
+    pub(super) fn when_i_inspect_grid_and_area_gradient(&mut self) {
+        self.visual_probe = Some(self.surface.probe_grid_and_gradient());
+    }
+
+    pub(super) fn then_plot_grid_and_area_gradient_are_rendered(&self) {
+        let probe = self.visual_probe.as_ref().expect("Visual probe");
+        assert!(
+            !probe.plot_grid_intervals.is_empty(),
+            "Expected --ewe-plot-grid-intervals CSS custom property to be emitted, got empty"
+        );
+        assert!(
+            !probe.bar_corners.is_empty() && !probe.bar_radius.is_empty(),
+            "Expected --ewe-bar-corners and --ewe-bar-radius CSS custom properties, got corners={:?} radius={:?}",
+            probe.bar_corners,
+            probe.bar_radius
+        );
+        assert!(
+            probe.grid_line_alpha > 0,
+            "Expected non-transparent background plot grid line pixel, got alpha={}",
+            probe.grid_line_alpha
+        );
+        assert!(
+            probe.area_top_alpha > probe.area_bottom_alpha && probe.area_top_alpha > 20,
+            "Expected smooth vertical area-fade gradient (top alpha > bottom alpha), got top={} bottom={}",
+            probe.area_top_alpha,
+            probe.area_bottom_alpha
+        );
+    }
+
+    pub(super) fn when_i_trigger_replay_entrance(&mut self) {
+        self.replay_probe = Some(self.surface.trigger_replay_entrance());
+    }
+
+    pub(super) fn then_replay_entrance_completes_cleanly(&self) {
+        let probe = self.replay_probe.as_ref().expect("Replay probe");
+        assert!(
+            probe.replay_settled_ink_pixels > 100,
+            "Expected chart to paint visible ink after Replay entrance completes, got {} pixels",
+            probe.replay_settled_ink_pixels
+        );
     }
 }

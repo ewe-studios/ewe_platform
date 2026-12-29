@@ -15,6 +15,12 @@ mod android;
 ))]
 mod desktop;
 mod inspection;
+#[cfg(all(
+    feature = "test-infrastructure",
+    feature = "tasks",
+    target_os = "macos"
+))]
+mod ios_driver;
 #[cfg(feature = "tasks")]
 mod tasks;
 #[cfg(all(feature = "visual-inspect", not(target_family = "wasm")))]

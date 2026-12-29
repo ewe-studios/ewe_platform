@@ -1,7 +1,10 @@
 //! Use the same public controls for local and signed menu choices.
 use super::{items, sample_actions, Commands, Gallery, Html, Row, Side};
 use crate::components::{
-    menus::{Menu, MenuCheckSide, MenuCommand, MenuDetailLayout, MenuEntry, MenuIcons, MenuPopupPlacement},
+    menus::{
+        Menu, MenuCheckSide, MenuCommand, MenuDetailLayout, MenuEntry, MenuIcons,
+        MenuPopupPlacement,
+    },
     Button,
 };
 

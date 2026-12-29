@@ -1,4 +1,5 @@
-//! Run the same Carousel examples in both simulated desktop modes.
+//! Run the same Carousel examples on the simulated desktop host.
+
 mod desktop;
 mod dsl;
 mod infra;

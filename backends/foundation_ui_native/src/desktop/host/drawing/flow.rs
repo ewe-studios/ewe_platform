@@ -1,7 +1,7 @@
 //! Match a pointer to a flow node and shade ribbons attached to that node.
-use super::{Bounds, DesktopNode, DrawingCommand, DrawingMark, Pixels, Point, Surface, project};
+use super::{project, Bounds, DesktopNode, DrawingCommand, DrawingMark, Pixels, Point, Surface};
+use gpui::{div, px, rgba, Div, FontWeight, ParentElement, Styled};
 use DrawingCommand::{Close, Cubic, Line, Move};
-use gpui::{Div, FontWeight, ParentElement, Styled, div, px, rgba};
 
 use super::captions::Side;
 use std::{cell::Cell, collections::BTreeMap, rc::Rc};
@@ -90,13 +90,8 @@ impl RibbonStyle {
     }
 
     pub(super) fn tint(&self, mark: &DrawingMark, marks: &[DrawingMark]) -> Option<super::Brush> {
-        let [
-            Move([x0, y0]),
-            Cubic(_, _, [x1, y1]),
-            Line([_, y2]),
-            Cubic(_, _, [_, y3]),
-            Close,
-        ] = mark.commands.as_slice()
+        let [Move([x0, y0]), Cubic(_, _, [x1, y1]), Line([_, y2]), Cubic(_, _, [_, y3]), Close] =
+            mark.commands.as_slice()
         else {
             return None;
         };
@@ -109,13 +104,8 @@ impl RibbonStyle {
         let center = y1.midpoint(*y2);
         // Use the same edge and midpoint that attach the band to its destination.
         let end = marks.iter().find_map(|target| {
-            let [
-                Move([left, top]),
-                Line(_),
-                Line([_, bottom]),
-                Line(_),
-                Close,
-            ] = target.commands.as_slice()
+            let [Move([left, top]), Line(_), Line([_, bottom]), Line(_), Close] =
+                target.commands.as_slice()
             else {
                 return None;
             };

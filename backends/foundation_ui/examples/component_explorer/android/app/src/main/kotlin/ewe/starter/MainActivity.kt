@@ -17,19 +17,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -42,24 +49,35 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
+import io.github.ewe_studios.ui.ui.R as UiR
 import ewe.ui.EventId
 import ewe.ui.NodeKind
 import ewe.ui.PropId
 import ewe.ui.android.AndroidResourceSource
 import ewe.ui.compose.EweDesignStyle
+import ewe.ui.compose.EweNotificationHost
 import ewe.ui.compose.EweStartupView
 import ewe.ui.compose.EweTheme
 import ewe.ui.compose.LocalDarkTheme
@@ -172,6 +190,13 @@ class MainActivity : ComponentActivity() {
             val systemDark = isSystemInDarkTheme()
             var darkTheme by rememberSaveable { mutableStateOf(systemDark) }
             var designStyle by rememberSaveable { mutableStateOf(EweDesignStyle.MATERIAL) }
+            val view = LocalView.current
+            SideEffect {
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !darkTheme
+                    isAppearanceLightNavigationBars = !darkTheme
+                }
+            }
             CompositionLocalProvider(
                 LocalDarkTheme provides darkTheme,
                 LocalDesignStyle provides designStyle,
@@ -252,7 +277,7 @@ private data class StoryEntry(
     val value: String,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun MobileExplorerHost(
     store: NodeStore,
@@ -288,6 +313,8 @@ private fun MobileExplorerHost(
 
     if (!inCatalog) {
         Scaffold(
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
+            containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 TopAppBar(
                     title = { Text("Component Explorer", fontWeight = FontWeight.SemiBold) },
@@ -297,19 +324,25 @@ private fun MobileExplorerHost(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
                     ),
                 )
             },
         ) { padding ->
-            CompositionLocalProvider(LocalInsideVerticalScroll provides true) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    renderNode(1u, Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(24.dp))
+            EweNotificationHost(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+            ) {
+                CompositionLocalProvider(LocalInsideVerticalScroll provides true) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        renderNode(1u, Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(24.dp))
+                    }
                 }
             }
         }
@@ -323,6 +356,8 @@ private fun MobileExplorerHost(
             findHeadingText(store, region).ifBlank { "Component" }
         }
         Scaffold(
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
+            containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 TopAppBar(
                     title = {
@@ -352,24 +387,36 @@ private fun MobileExplorerHost(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
                     ),
                 )
             },
         ) { padding ->
             val detailScroll = rememberScrollState()
-            CompositionLocalProvider(
-                LocalInsideVerticalScroll provides true,
-                LocalHiddenNodeIds provides setOfNotNull(backNode?.id),
+            val hiddenDetailIds = setOfNotNull(
+                backNode?.id,
+                byId["catalog-title"]?.id,
+                byId["catalog-intro"]?.id,
+                byId["catalog-sections"]?.id,
+            )
+            EweNotificationHost(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
             ) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                        .verticalScroll(detailScroll)
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                CompositionLocalProvider(
+                    LocalInsideVerticalScroll provides true,
+                    LocalHiddenNodeIds provides hiddenDetailIds,
                 ) {
-                    renderNode(region.id, Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(24.dp))
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(detailScroll)
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                    ) {
+                        renderNode(region.id, Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(24.dp))
+                    }
                 }
             }
         }
@@ -404,6 +451,8 @@ private fun MobileExplorerHost(
     }
 
     Scaffold(
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = {
@@ -419,6 +468,7 @@ private fun MobileExplorerHost(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
@@ -457,25 +507,15 @@ private fun MobileExplorerHost(
                 }
             }
 
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
+            MobileCatalogSearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                placeholder = if (showingStories) "Search stories" else "Search components",
+                designStyle = designStyle,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .testTag("mobile-catalog-search"),
-                placeholder = {
-                    Text(if (showingStories) "Find a story" else "Find a component")
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                trailingIcon = if (searchQuery.isNotEmpty()) {
-                    {
-                        TextButton(onClick = { searchQuery = "" }) {
-                            Text("Clear")
-                        }
-                    }
-                } else null,
             )
 
             if (categories.isNotEmpty()) {
@@ -559,6 +599,97 @@ private fun MobileExplorerHost(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MobileCatalogSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    designStyle: EweDesignStyle,
+    modifier: Modifier = Modifier,
+) {
+    val isMaterial = designStyle == EweDesignStyle.MATERIAL
+    val containerColor = if (isMaterial) {
+        SearchBarDefaults.colors().containerColor
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val shape = if (isMaterial) CircleShape else RoundedCornerShape(8.dp)
+    val border = if (isMaterial) {
+        null
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+    val minHeight = if (isMaterial) 56.dp else 44.dp
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+
+    Surface(
+        modifier = modifier.heightIn(min = minHeight),
+        shape = shape,
+        color = containerColor,
+        border = border,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(UiR.drawable.ewe_search),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = textStyle.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(UiR.drawable.ewe_clear),
+                        contentDescription = "Clear search",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }

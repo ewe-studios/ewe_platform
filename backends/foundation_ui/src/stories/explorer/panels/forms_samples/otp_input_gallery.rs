@@ -4,7 +4,9 @@ use std::num::NonZeroUsize;
 
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
-    action::{ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
     view::{typed_action_reference, RenderPlatform},
 };
 
@@ -143,8 +145,8 @@ impl Gallery {
 
     fn handle_tap(&mut self, command: &str) -> Result<Update, ErrorTrace<ActionError>> {
         if let Some(target) = command.strip_prefix("focus:") {
-            let row = RowId::from_name(target)
-                .ok_or_else(|| input_error("Focus an editable OTP row"))?;
+            let row =
+                RowId::from_name(target).ok_or_else(|| input_error("Focus an editable OTP row"))?;
             self.focused_row = Some(row);
             self.focus_input = Some(row);
             self.size_open = false;
@@ -274,10 +276,8 @@ impl Gallery {
         if SERVER {
             otp = otp.with_action_state();
         }
-        let mut rendered = otp.render_cells(
-            self.focused_row == Some(row),
-            self.focus_input == Some(row),
-        );
+        let mut rendered =
+            otp.render_cells(self.focused_row == Some(row), self.focus_input == Some(row));
         normalize_otp_cells(&mut rendered);
         rendered
     }
@@ -300,56 +300,63 @@ impl Gallery {
         )
         .render(true);
 
-        let size_menu = self.size_open.then(|| {
-            let items = OtpInputSize::ALL
-                .into_iter()
-                .map(|choice| {
-                    make_button::<SERVER>(
-                        &format!("otp-input-size-{}", choice.key()),
-                        choice.label(),
-                        &format!("size:{}", choice.key()),
-                        "picker-option menu-item",
-                        action,
-                    )
-                    .with_selected(choice == self.size)
-                    .render(true)
+        let size_menu = self
+            .size_open
+            .then(|| {
+                let items = OtpInputSize::ALL
+                    .into_iter()
+                    .map(|choice| {
+                        make_button::<SERVER>(
+                            &format!("otp-input-size-{}", choice.key()),
+                            choice.label(),
+                            &format!("size:{}", choice.key()),
+                            "picker-option menu-item",
+                            action,
+                        )
+                        .with_selected(choice == self.size)
+                        .render(true)
+                    })
+                    .collect::<Vec<_>>();
+                let mut popup = Popover::new("otp-input-size-menu", "Select size")
+                    .with_anchor("otp-input-size")
+                    .with_utility_classes("kit-otp-popup");
+                popup.open();
+                popup.render(foundation_ui_runtime::html! {
+                    <Stack width="126" spacing="2">{items}</Stack>
                 })
-                .collect::<Vec<_>>();
-            let mut popup = Popover::new("otp-input-size-menu", "Select size")
-                .with_anchor("otp-input-size")
-                .with_utility_classes("kit-otp-popup");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="126" spacing="2">{items}</Stack>
             })
-        }).flatten();
+            .flatten();
 
-        let options_menu = self.options_open.then(|| {
-            let mut masked = Checkbox::new("otp-input-option-masked", "Masked", action.to_owned())
-                .with_size(CheckboxSize::Small)
-                .with_visible_label()
-                .with_utility_classes("kit-otp-option-check");
-            if SERVER {
-                masked = masked.with_action_state();
-            }
-            let masked_node = masked.render(
-                if self.masked {
-                    CheckState::Checked
-                } else {
-                    CheckState::Unchecked
-                },
-                true,
-            );
-            let mut popup = Popover::new("otp-input-options-menu", "Options")
-                .with_anchor("otp-input-options")
-                .with_utility_classes("kit-otp-popup");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="136" spacing="4" class="kit-otp-options-panel">
-                    {masked_node}
-                </Stack>
+        let options_menu = self
+            .options_open
+            .then(|| {
+                let mut masked =
+                    Checkbox::new("otp-input-option-masked", "Masked", action.to_owned())
+                        .with_size(CheckboxSize::Small)
+                        .with_visible_label()
+                        .with_utility_classes("kit-otp-option-check");
+                if SERVER {
+                    masked = masked.with_action_state();
+                }
+                let masked_node = masked.render(
+                    if self.masked {
+                        CheckState::Checked
+                    } else {
+                        CheckState::Unchecked
+                    },
+                    true,
+                );
+                let mut popup = Popover::new("otp-input-options-menu", "Options")
+                    .with_anchor("otp-input-options")
+                    .with_utility_classes("kit-otp-popup");
+                popup.open();
+                popup.render(foundation_ui_runtime::html! {
+                    <Stack width="136" spacing="4" class="kit-otp-options-panel">
+                        {masked_node}
+                    </Stack>
+                })
             })
-        }).flatten();
+            .flatten();
 
         foundation_ui_runtime::html! {
             <Stack class="kit-otp-toolbar" align="end">
@@ -471,7 +478,7 @@ fn handle<const SERVER: bool, T>(
         let site = Site::for_panel(document, "OtpInput")?;
         document.panel_state.forms_samples.otp_input.focus_input = None;
 
-        if event.event_name == "tap" {
+        if matches!(event.event_name.as_str(), "tap" | "click") {
             let update = document
                 .panel_state
                 .forms_samples

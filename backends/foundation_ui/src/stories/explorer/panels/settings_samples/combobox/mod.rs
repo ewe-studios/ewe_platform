@@ -1,7 +1,7 @@
 //! Keep the gallery selection for each picker independent of the vegetable preview.
 mod view;
 
-use super::{ActionResult, Context, Document, Html, Interaction, Site, change_action, input_error};
+use super::{change_action, input_error, ActionResult, Context, Document, Html, Interaction, Site};
 use crate::components::pickers::{
     Combobox, ComboboxFooterAction, ComboboxGroup, ComboboxOption, ComboboxSelectionMode,
     ComboboxState, ComboboxTriggerMode,
@@ -232,7 +232,7 @@ pub(super) fn change<const SERVER: bool, T>(
     let input = event.input_value.as_str();
     for &(key, _, _, _) in view::PICKERS {
         let base = format!("combobox-{key}-");
-        if event.event_name == "change"
+        if matches!(event.event_name.as_str(), "change" | "input" | "submit")
             && Site::Detail.owns(document, &format!("{base}query"), event)
         {
             let state = document

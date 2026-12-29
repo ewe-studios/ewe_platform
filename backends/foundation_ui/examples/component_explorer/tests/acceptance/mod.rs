@@ -1,19 +1,54 @@
 //! Exercise the explorer through live host drivers.
 
+#[cfg(feature = "server")]
+#[path = "controls/accordion/live.rs"]
+mod accordion;
+#[cfg(feature = "android-acceptance")]
+#[path = "controls/alert_dialog/live.rs"]
+mod alert_dialog_live;
 #[cfg(feature = "android-acceptance")]
 mod android;
 #[cfg(feature = "server")]
 mod browser;
 #[cfg(feature = "server")]
+#[path = "controls/calendar/live.rs"]
+mod calendar;
+#[cfg(feature = "server")]
+#[path = "controls/carousel/live.rs"]
+mod carousel;
+#[cfg(feature = "server")]
 mod catalog;
 #[cfg(feature = "server")]
 mod collection;
 #[cfg(feature = "server")]
+#[path = "controls/color_picker_sheet/mod.rs"]
+mod color_picker_sheet;
+#[cfg(feature = "server")]
+#[path = "controls/combobox/mod.rs"]
+mod combobox;
+#[cfg(feature = "server")]
+#[path = "controls/date_picker/live.rs"]
+mod date_picker;
+#[cfg(feature = "server")]
+#[path = "controls/dialog/live.rs"]
+mod dialog;
+#[cfg(feature = "server")]
+#[path = "controls/dropdown_button/live.rs"]
+mod dropdown_button;
+#[cfg(feature = "server")]
 mod focus_fixture;
+#[cfg(feature = "server")]
+#[path = "controls/form/live.rs"]
+mod form;
 #[cfg(feature = "server")]
 mod order;
 #[cfg(feature = "server")]
+#[path = "controls/radio/live.rs"]
+mod radio;
+#[cfg(feature = "server")]
 mod settings;
+#[cfg(feature = "server")]
+pub(crate) mod support;
 #[cfg(feature = "server")]
 mod workspace;
 

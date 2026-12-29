@@ -101,8 +101,7 @@ fn motion_strip_handles_optional_reference_and_rejects_empty_frames() {
     write_solid_block_png(&f0, 48, 48, [30, 41, 59, 255], None);
     write_solid_block_png(&f1, 48, 48, [51, 65, 85, 255], None);
 
-    let empty_err = save_motion_strip_png(&[], &plain_strip)
-        .expect_err("Zero frames should fail");
+    let empty_err = save_motion_strip_png(&[], &plain_strip).expect_err("Zero frames should fail");
     assert!(empty_err.to_string().contains("zero frames"));
 
     save_motion_strip_png(&[&f0, &f1], &plain_strip).expect("Save plain motion strip");
@@ -157,7 +156,15 @@ fn display_p3_icc_detection_and_srgb_conversion_math() {
 
     // Display P3 (80, 220, 100): high green pulls linear red down in sRGB conversion.
     let shifted = img.get_pixel(3, 0).0;
-    assert!(shifted[0] < 80, "Expected sRGB red < 80, got {}", shifted[0]);
-    assert!(shifted[1] >= 220, "Expected sRGB green >= 220, got {}", shifted[1]);
+    assert!(
+        shifted[0] < 80,
+        "Expected sRGB red < 80, got {}",
+        shifted[0]
+    );
+    assert!(
+        shifted[1] >= 220,
+        "Expected sRGB green >= 220, got {}",
+        shifted[1]
+    );
     assert_eq!(shifted[3], 255);
 }

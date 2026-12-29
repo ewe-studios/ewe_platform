@@ -1,9 +1,9 @@
 //! Paint solid and shaded columns inside the plot area.
 use super::{
-    Bounds, DesktopNode, DrawingCommand, DrawingMark, Pixels, Surface, entrance::Frame, project,
+    entrance::Frame, project, Bounds, DesktopNode, DrawingCommand, DrawingMark, Pixels, Surface,
 };
 use foundation_theme::compiled::{KnownProp, StyleKeyword};
-use gpui::{Hsla, PaintQuad, fill, linear_color_stop, linear_gradient, point, px, rgba};
+use gpui::{fill, linear_color_stop, linear_gradient, point, px, rgba, Hsla, PaintQuad};
 
 // Reserve the gutter for axis labels. Keep the full drawing surface by default.
 pub(super) fn plot_inset(

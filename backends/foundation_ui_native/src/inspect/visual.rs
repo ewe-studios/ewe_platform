@@ -1,6 +1,7 @@
 //! Compare rendered screenshots against golden reference images across platforms.
 
 mod acceptance;
+mod android_ui;
 mod mobile;
 
 pub use acceptance::{
@@ -8,6 +9,10 @@ pub use acceptance::{
     should_update_references, MotionVisualSpec, StillVisualSpec, VisualCaptureConfig, VisualCrop,
     VisualPlatform, VisualRenderMode, VisualThemeVariant, VisualThresholds, KEEP_SCANS_ENV,
     KEEP_STILLS_FLAG, UPDATE_REFERENCES_ENV,
+};
+pub use android_ui::{
+    encode_adb_input_text, AndroidBounds, AndroidUiConfig, AndroidUiDriver, AndroidUiHierarchy,
+    AndroidUiNode,
 };
 pub use mobile::{AndroidVisualDriver, IosVisualDriver};
 
@@ -72,7 +77,13 @@ impl VisualCropRect {
         clippy::cast_sign_loss,
         reason = "Coordinates and scale factor are clamped to non-negative values"
     )]
-    pub fn from_logical(x: f64, y: f64, width: f64, height: f64, scale_factor: f32) -> Option<Self> {
+    pub fn from_logical(
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+        scale_factor: f32,
+    ) -> Option<Self> {
         let scale = f64::from(scale_factor.max(1.0));
         let px_x = (x.max(0.0) * scale).round() as u32;
         let px_y = (y.max(0.0) * scale).round() as u32;
@@ -169,9 +180,9 @@ pub fn save_comparison_triptych_png(
     let total_height = ref_h.max(aligned_h);
 
     let mut canvas = RgbaImage::from_pixel(total_width, total_height, SIDE_BY_SIDE_BACKGROUND);
-    canvas
-        .copy_from(&reference, 0, 0)
-        .map_err(|error| VisualCompareError::new(format!("Cannot copy reference panel: {error}")))?;
+    canvas.copy_from(&reference, 0, 0).map_err(|error| {
+        VisualCompareError::new(format!("Cannot copy reference panel: {error}"))
+    })?;
     draw_vertical_divider(&mut canvas, ref_w, total_height);
 
     let actual_x = ref_w + SIDE_BY_SIDE_DIVIDER_WIDTH;
@@ -209,9 +220,9 @@ pub fn save_side_by_side_png(
     let total_height = reference.height().max(actual.height());
 
     let mut canvas = RgbaImage::from_pixel(total_width, total_height, SIDE_BY_SIDE_BACKGROUND);
-    canvas
-        .copy_from(&reference, 0, 0)
-        .map_err(|error| VisualCompareError::new(format!("Cannot copy reference image: {error}")))?;
+    canvas.copy_from(&reference, 0, 0).map_err(|error| {
+        VisualCompareError::new(format!("Cannot copy reference image: {error}"))
+    })?;
     let divider_x = reference.width();
     draw_vertical_divider(&mut canvas, divider_x, total_height);
 
@@ -287,9 +298,9 @@ pub fn save_motion_strip_with_reference_png(
     let mut canvas = RgbaImage::from_pixel(total_width, total_height, SIDE_BY_SIDE_BACKGROUND);
     let mut cursor_x = 0_u32;
     for (index, panel) in panels.iter().enumerate() {
-        canvas
-            .copy_from(panel, cursor_x, 0)
-            .map_err(|error| VisualCompareError::new(format!("Cannot copy motion panel: {error}")))?;
+        canvas.copy_from(panel, cursor_x, 0).map_err(|error| {
+            VisualCompareError::new(format!("Cannot copy motion panel: {error}"))
+        })?;
         cursor_x += panel.width();
         if index + 1 < panels.len() {
             draw_vertical_divider(&mut canvas, cursor_x, total_height);
@@ -304,7 +315,10 @@ pub fn save_motion_strip_with_reference_png(
 /// # Errors
 /// Returns an error if creating parent directories or saving the PNG fails.
 pub(crate) fn save_rgba_png(image: &RgbaImage, path: &Path) -> Result<(), VisualCompareError> {
-    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+    if let Some(parent) = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
         fs::create_dir_all(parent).map_err(|error| {
             VisualCompareError::new(format!(
                 "Cannot create screenshot directory {}: {error}",
@@ -312,9 +326,11 @@ pub(crate) fn save_rgba_png(image: &RgbaImage, path: &Path) -> Result<(), Visual
             ))
         })?;
     }
-    image.save_with_format(path, ImageFormat::Png).map_err(|error| {
-        VisualCompareError::new(format!("Cannot save PNG {}: {error}", path.display()))
-    })
+    image
+        .save_with_format(path, ImageFormat::Png)
+        .map_err(|error| {
+            VisualCompareError::new(format!("Cannot save PNG {}: {error}", path.display()))
+        })
 }
 
 fn to_inspect_rgba(image: &RgbaImage) -> Result<InspectRgba, VisualCompareError> {
@@ -600,8 +616,13 @@ fn align_to_width(image: &RgbaImage, target_width: u32) -> Result<RgbaImage, Vis
     .round()
     .max(1.0) as u32;
     let inspect_img = to_inspect_rgba(image)?;
-    let (resized, _) = resize_auto(&inspect_img, target_width, scaled_h, &ImageLimits::default())
-        .map_err(|error| VisualCompareError::new(format!("Cannot resize image: {error}")))?;
+    let (resized, _) = resize_auto(
+        &inspect_img,
+        target_width,
+        scaled_h,
+        &ImageLimits::default(),
+    )
+    .map_err(|error| VisualCompareError::new(format!("Cannot resize image: {error}")))?;
     from_inspect_rgba(resized)
 }
 
@@ -747,9 +768,7 @@ fn compute_luminance_ssim(
         f64::from(height),
         &limits,
     )
-    .map_err(|error| {
-        VisualCompareError::new(format!("Cannot crop reference for SSIM: {error}"))
-    })?;
+    .map_err(|error| VisualCompareError::new(format!("Cannot crop reference for SSIM: {error}")))?;
     let act_crop = crop_clamped(
         &to_inspect_rgba(actual)?,
         0.0,
@@ -764,6 +783,10 @@ fn compute_luminance_ssim(
 
 fn rgb_delta_e(left: [u8; 4], right: [u8; 4]) -> f64 {
     let lab1 = rgb_to_lab(f64::from(left[0]), f64::from(left[1]), f64::from(left[2]));
-    let lab2 = rgb_to_lab(f64::from(right[0]), f64::from(right[1]), f64::from(right[2]));
+    let lab2 = rgb_to_lab(
+        f64::from(right[0]),
+        f64::from(right[1]),
+        f64::from(right[2]),
+    );
     delta_e(lab1, lab2)
 }

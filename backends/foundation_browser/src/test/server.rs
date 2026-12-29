@@ -40,11 +40,7 @@ use foundation_netio::shared::http::{
 use zeroize::Zeroizing;
 
 use foundation_ui_wire::writer::WriterConfig;
-use foundation_wasm_jsruntime::{
-    FOUNDATION_UI_ACTIONS_JS, FOUNDATION_UI_BEHAVIOURS_JS, FOUNDATION_UI_CONNECTIONS_JS,
-    FOUNDATION_UI_FRAMES_JS, FOUNDATION_UI_LIVE_JS, FOUNDATION_UI_RECOVERY_JS,
-    FOUNDATION_UI_VOCAB_JS, FOUNDATION_UI_WIRE_JS,
-};
+use foundation_wasm_jsruntime::BROWSER_MODULES;
 use foundation_wasm_ui::server::{
     BacklogConfig, BroadcastTx, Broadcaster, FrameBroadcastSink, LiveChannel,
 };
@@ -235,16 +231,10 @@ impl TestServer {
             js_ct.as_str(),
         ));
         app.router.add_route_any(RUNTIME_PATH, &runtime);
-        for (name, source) in [
-            ("foundation-ui-actions.js", FOUNDATION_UI_ACTIONS_JS),
-            ("foundation-ui-frames.js", FOUNDATION_UI_FRAMES_JS),
-            ("foundation-ui-live.js", FOUNDATION_UI_LIVE_JS),
-            ("foundation-ui-recovery.js", FOUNDATION_UI_RECOVERY_JS),
-            ("foundation-ui-connections.js", FOUNDATION_UI_CONNECTIONS_JS),
-            ("foundation-ui-wire.js", FOUNDATION_UI_WIRE_JS),
-            ("foundation-ui-vocab.js", FOUNDATION_UI_VOCAB_JS),
-            ("foundation-ui-behaviours.js", FOUNDATION_UI_BEHAVIOURS_JS),
-        ] {
+        for &(name, source) in BROWSER_MODULES {
+            if name == "foundation-wasm-ui.js" {
+                continue;
+            }
             let handler: Arc<dyn Serve> =
                 Arc::new(StaticAssetHandler::new(source.as_bytes(), js_ct.as_str()));
             app.router

@@ -3,8 +3,8 @@ mod data;
 mod view;
 
 use super::{change_action, input_error, ActionResult, Context, Document, Html, Interaction, Site};
-use data::{group, SECTIONS, STOCKS};
 use crate::components::pickers::{CommandEventResult, CommandState};
+use data::{group, SECTIONS, STOCKS};
 use std::collections::BTreeMap;
 
 #[derive(Debug, Default)]
@@ -77,7 +77,10 @@ pub(super) fn change<const SERVER: bool, T>(
         };
         let gallery = &mut document.panel_state.settings_samples.command;
         if matches!(action, "confirm" | "up" | "down")
-            && gallery.palettes.get(key).is_some_and(CommandState::is_pending)
+            && gallery
+                .palettes
+                .get(key)
+                .is_some_and(CommandState::is_pending)
         {
             return Some(Ok(()));
         }

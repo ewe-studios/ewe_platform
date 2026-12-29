@@ -198,7 +198,7 @@ class EweTheme(
                 value in setOf("contain", "cover", "fill", "none", "scale-down")
             "button-symbol" ->
                 true
-            "menu-checked-symbol" ->
+            "menu-checked-symbol", "radio-checked-symbol" ->
                 value.isNotEmpty()
             "justify-content" ->
                 value in setOf("start", "center", "end", "space-between", "space-around", "space-evenly")
@@ -334,7 +334,7 @@ internal class NodeAppearance(
     val carouselArrowOffset: Float? = values["carousel-arrow-offset"]?.let(EweTheme::length)
     val objectFit: String? = values["object-fit"]
     val buttonSymbol: String? = values["button-symbol"]
-    val menuCheckedSymbol: String? = values["menu-checked-symbol"]
+    val menuCheckedSymbol: String? = values["menu-checked-symbol"] ?: values["radio-checked-symbol"]
 
     // Border and radius
     val borderWidth: Float? = values["border-width"]?.let(EweTheme::length)

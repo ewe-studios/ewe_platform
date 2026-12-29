@@ -9,7 +9,10 @@ use foundation_ui_runtime::{
     view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
-use super::{catalog, desktop, input_error, live, native_desktop, origin, render_context, show_catalog, with_state, Section};
+use super::{
+    catalog, desktop, input_error, live, native_desktop, origin, render_context, show_catalog,
+    with_state, Section,
+};
 use crate::stories::explorer::document::{Appearance, Document, Locale};
 
 /// Render the shared four-group application menu bar for the desktop shell.
@@ -116,7 +119,13 @@ fn application_menu(state: &Document, open_action: &str, cmd_action: &str) -> Me
         "Component Explorer",
         Button::passive("app-menu-application-trigger", "Component Explorer"),
         vec![
-            MenuEntry::Command(command(state, cmd_action, "app-menu-about", "About", "about")),
+            MenuEntry::Command(command(
+                state,
+                cmd_action,
+                "app-menu-about",
+                "About",
+                "about",
+            )),
             MenuEntry::Separator,
             MenuEntry::Command(
                 MenuCommand::new(
@@ -142,12 +151,42 @@ fn edit_menu(state: &Document, cmd_action: &str) -> Menu {
         "Edit",
         Button::passive("app-menu-edit-trigger", "Edit"),
         vec![
-            MenuEntry::Command(command(state, cmd_action, "app-menu-undo", "Undo", "edit:undo")),
-            MenuEntry::Command(command(state, cmd_action, "app-menu-redo", "Redo", "edit:redo")),
+            MenuEntry::Command(command(
+                state,
+                cmd_action,
+                "app-menu-undo",
+                "Undo",
+                "edit:undo",
+            )),
+            MenuEntry::Command(command(
+                state,
+                cmd_action,
+                "app-menu-redo",
+                "Redo",
+                "edit:redo",
+            )),
             MenuEntry::Separator,
-            MenuEntry::Command(command(state, cmd_action, "app-menu-cut", "Cut", "edit:cut")),
-            MenuEntry::Command(command(state, cmd_action, "app-menu-copy", "Copy", "edit:copy")),
-            MenuEntry::Command(command(state, cmd_action, "app-menu-paste", "Paste", "edit:paste")),
+            MenuEntry::Command(command(
+                state,
+                cmd_action,
+                "app-menu-cut",
+                "Cut",
+                "edit:cut",
+            )),
+            MenuEntry::Command(command(
+                state,
+                cmd_action,
+                "app-menu-copy",
+                "Copy",
+                "edit:copy",
+            )),
+            MenuEntry::Command(command(
+                state,
+                cmd_action,
+                "app-menu-paste",
+                "Paste",
+                "edit:paste",
+            )),
             MenuEntry::Separator,
             MenuEntry::Command(command(
                 state,
@@ -171,7 +210,13 @@ fn edit_menu(state: &Document, cmd_action: &str) -> Menu {
                 "edit:delete-next-word",
             )),
             MenuEntry::Separator,
-            MenuEntry::Command(command(state, cmd_action, "app-menu-find", "Find", "edit:find")),
+            MenuEntry::Command(command(
+                state,
+                cmd_action,
+                "app-menu-find",
+                "Find",
+                "edit:find",
+            )),
             MenuEntry::Separator,
             MenuEntry::Command(command(
                 state,
@@ -243,7 +288,13 @@ pub(super) fn refresh<const SERVER: bool>(ctx: &Context, state: &mut Document) -
         .mount
         .as_mut()
         .ok_or_else(|| input_error("The explorer view is no longer active"))?
-        .replace_named(&render, ctx.receiver(), "app-menu-bar", &bar, token.as_ref())
+        .replace_named(
+            &render,
+            ctx.receiver(),
+            "app-menu-bar",
+            &bar,
+            token.as_ref(),
+        )
 }
 
 pub(super) struct AppMenuOpen<const SERVER: bool>;

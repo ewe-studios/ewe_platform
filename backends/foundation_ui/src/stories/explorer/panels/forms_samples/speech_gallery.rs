@@ -77,11 +77,15 @@ impl Gallery {
             }
         });
 
-        let error_notice = self.custom.error_message().or_else(|| self.system.error_message()).map(|msg| {
-            let mut notes = Notification::new("speech-error-list");
-            notes.push("speech-error-notice", msg.to_owned());
-            with_class(notes.render(), "speech-error-banner")
-        });
+        let error_notice = self
+            .custom
+            .error_message()
+            .or_else(|| self.system.error_message())
+            .map(|msg| {
+                let mut notes = Notification::new("speech-error-list");
+                notes.push("speech-error-notice", msg.to_owned());
+                with_class(notes.render(), "speech-error-banner")
+            });
 
         let sec1 = section(
             "speech-custom-section",

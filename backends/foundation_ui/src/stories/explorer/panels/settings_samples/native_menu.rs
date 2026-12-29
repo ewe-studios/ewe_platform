@@ -1,13 +1,13 @@
 //! Showcase `NativeMenu` with Kit builder, reusable menu items, and dropdown examples.
 
 use crate::components::{
-    Button,
     menus::{
         Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement, NativeMenu,
     },
+    Button,
 };
 
-use super::{ActionResult, Context, Document, Html, Interaction, Site, change_action, input_error};
+use super::{change_action, input_error, ActionResult, Context, Document, Html, Interaction, Site};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TriggerKind {
@@ -320,7 +320,8 @@ fn context_area<const SERVER: bool>(
     let box_body = foundation_ui_runtime::html! {
         <Stack align="center" spacing="0">{label}</Stack>
     };
-    let area = command_button::<SERVER>(id, prompt, trigger_class).render_with_content(box_body, true);
+    let area =
+        command_button::<SERVER>(id, prompt, trigger_class).render_with_content(box_body, true);
     foundation_ui_runtime::html! {
         <Stack class="kit-menu-column" spacing="0">{area}</Stack>
     }
@@ -572,13 +573,12 @@ impl Gallery {
                 TriggerKind::MenuItems => "nm-items-trigger",
                 TriggerKind::Dropdown => "nm-dropdown-trigger",
             };
-            let placement = if is_desktop
-                && matches!(kind, TriggerKind::Builder | TriggerKind::MenuItems)
-            {
-                MenuPopupPlacement::Context
-            } else {
-                MenuPopupPlacement::Default
-            };
+            let placement =
+                if is_desktop && matches!(kind, TriggerKind::Builder | TriggerKind::MenuItems) {
+                    MenuPopupPlacement::Context
+                } else {
+                    MenuPopupPlacement::Default
+                };
             let classes = if is_desktop {
                 "kit-menu-popup menu-root kit-menu-edit-panel native-dropdown"
             } else {

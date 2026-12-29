@@ -125,22 +125,35 @@ import SwiftUI
         let isHoistedNotification =
           resolved.isToast || EweScreen.isNotificationOverlay(n, classTokens: classTokens)
         if isHoistedNotification {
+          let childRecords = screen.records(n)
           let hasVisibleContent =
-            !screen.records(n).isEmpty || !(n.text?.isEmpty ?? true)
+            !childRecords.isEmpty || !(n.text?.isEmpty ?? true)
           guard hasVisibleContent else { return AnyView(EmptyView()) }
           let forwardNative =
             classTokens.contains("native-notification")
             || classTokens.contains("system-notification")
+          let hasCardChildren = childRecords.contains { child in
+            let tokens = (child.props[.utilityClasses]?.description ?? "")
+              .split(whereSeparator: { $0.isWhitespace })
+            return tokens.contains("notification-card") || tokens.contains("toast-card")
+          }
+          let config = EweFloatingNotificationConfig()
+          let autoDismissMs = classTokens.compactMap { token -> UInt64? in
+            guard token.hasPrefix("toast-auto-ms-") else { return nil }
+            return UInt64(token.dropFirst("toast-auto-ms-".count))
+          }.first ?? config.autoDismissMs
+          let contentSignature =
+            "\(n.id)|\(n.text ?? "")|\(childRecords.map { "\($0.id):\($0.text ?? "")" }.joined(separator: "|"))"
           return AnyView(
             EweOverlay(identity: n.identity, zIndex: 25) {
-              VStack(spacing: 8) {
+              EweFloatingNotificationBanner(
+                contentSignature: contentSignature,
+                wrapAsToastCard: !hasCardChildren,
+                autoDismissMs: hasCardChildren ? nil : autoDismissMs,
+                config: config
+              ) {
                 ordinary
-                  .frame(maxWidth: 420)
-                  .padding(.top, 10)
-                  .padding(.horizontal, 14)
-                Spacer(minLength: 0)
               }
-              .frame(maxWidth: .infinity, maxHeight: .infinity)
               .onAppear {
                 if forwardNative,
                   let payload = EweNotificationCenter.extractPayload(from: n, in: screen.store)
@@ -150,8 +163,10 @@ import SwiftUI
               }
             })
         }
+        let isComboboxPopup = n.kind == .stack && classTokens.contains("kit-combo-popup")
         let isFloatingPopover =
           n.kind == .stack
+          && !isComboboxPopup
           && (classTokens.contains("popover")
             || classTokens.contains("picker-popover")
             || classTokens.contains("kit-dp-popup")
@@ -382,6 +397,7 @@ import SwiftUI
           let isDialogClose =
             triggerClasses.contains("kit-confirm-cross")
             || triggerClasses.contains("kit-dialog-close")
+            || triggerClasses.contains("kit-sheet-close-button")
           let (triggerStyle, triggerPadding) = EweNodeStyle.resolvedCompactStyle(
             theme: screen.theme, node: trigger, dark: colorScheme == .dark, compact: compact,
             designStyle: designStyle)
@@ -481,9 +497,20 @@ import SwiftUI
             for: child, dark: colorScheme == .dark, compact: compact)
           return childStyle.fillWidth || (childStyle.flexGrow ?? 0) > 0
         }
+        let isTabStrip =
+          isHorizontal
+          && (classTokens.contains(where: {
+            $0.hasPrefix("kit-tabs-") || $0 == "tab-strip" || $0 == "tab-list"
+          })
+            || (!flowChildren.isEmpty
+              && flowChildren.allSatisfy {
+                let c = $0.props[.utilityClasses]?.description ?? ""
+                return c.contains("kit-tabs-gallery-") || c.contains("tab-item")
+              }))
         let isWideTableRow =
           compact && isHorizontal
           && ((flowChildren.count >= 4 && classTokens.contains(where: { $0.contains("table") }))
+            || (isTabStrip && flowChildren.count >= 4)
             || classTokens.contains("kit-dt-header")
             || classTokens.contains("kit-dt-header-row")
             || classTokens.contains("kit-dt-row")
@@ -498,6 +525,7 @@ import SwiftUI
         let skipWrap =
           insideHorizontalScroll
           || isSwatchRow
+          || isTabStrip
           || resolved.flexShrink == 0
           || resolved.width != nil
           || resolved.justifyContent == .spaceBetween
@@ -507,6 +535,7 @@ import SwiftUI
               || $0.hasPrefix("kit-dt-")
               || $0.hasPrefix("kit-dp-")
               || $0.hasPrefix("picker-")
+              || $0.hasPrefix("kit-tabs-")
               || $0 == "avatar-portraits"
               || $0 == "button-demo-joined"
               || $0.hasPrefix("carousel-controls-")
@@ -758,8 +787,16 @@ import SwiftUI
       case .drawingSurface:
         if case .drawing(let spec) = n.props[.drawing] {
           let label = n.props[.a11yLabel]?.description ?? ""
-          let canvas = EweDrawingCanvas(drawing: spec, tintColor: resolved.drawingColor)
-          content = label.isEmpty ? AnyView(canvas) : AnyView(canvas.accessibilityLabel(label))
+          let surfaceTokens = classes.split(whereSeparator: { $0.isWhitespace })
+          if surfaceTokens.contains("color-sheet-wheel") {
+            let wheel = EweColorWheelCanvas(
+              valueText: n.props[.value]?.description,
+              onSelect: { payload in screen.bridge.send(.change, node: n.id, value: payload) })
+            content = label.isEmpty ? AnyView(wheel) : AnyView(wheel.accessibilityLabel(label))
+          } else {
+            let canvas = EweDrawingCanvas(drawing: spec, tintColor: resolved.drawingColor)
+            content = label.isEmpty ? AnyView(canvas) : AnyView(canvas.accessibilityLabel(label))
+          }
         } else {
           #if os(iOS)
             content = AnyView(EweDrawingSurface(name: n.props[.id]?.description ?? String(n.id),
@@ -873,6 +910,7 @@ import SwiftUI
         {
           let isDialogClose =
             classes.contains("kit-confirm-cross") || classes.contains("kit-dialog-close")
+            || classes.contains("kit-sheet-close-button")
           let isRoundClose =
             icon == "xmark"
             || classes.split(whereSeparator: { $0.isWhitespace }).contains("kit-dismiss")
@@ -1029,6 +1067,7 @@ import SwiftUI
         let isCloseIcon =
           cancelTokens.contains("kit-confirm-cross")
           || cancelTokens.contains("kit-dialog-close")
+          || cancelTokens.contains("kit-sheet-close-button")
           || cancelTokens.contains("kit-dismiss")
           || resolved.buttonSymbol == "×"
         if isCloseIcon {
@@ -1080,21 +1119,37 @@ import SwiftUI
           screen.sendButton(n, draft: sheetDraft)
         })
       case .textInput, .searchInput:
+        let inputTokens = classes.split(whereSeparator: { $0.isWhitespace })
+        let isEmbeddedSearch =
+          inputTokens.contains("kit-combo-search") || inputTokens.contains("select-search-input")
         #if os(iOS)
-          if n.kind == .searchInput {
+          if n.kind == .searchInput && !isEmbeddedSearch {
             content = AnyView(EweSearchField(node: n, bridge: screen.bridge)
               .padding(.horizontal, -8))
             break
           }
         #endif
+        let isReadOnly = inputTokens.contains("input-read-only")
+        let isMasked =
+          inputTokens.contains("input-masked") || inputTokens.contains("input-password")
         let text = Binding<String>(
           get: { sheetDraft?.value(for: n) ?? input },
           set: { value in
+            guard !isReadOnly else { return }
             if let sheetDraft { sheetDraft.set(value, for: n) } else { input = value }
             screen.bridge.send(.change, node: n.id, value: value)
           })
-        let field = TextField(n.props[.placeholder]?.description ?? "", text: text)
-          .onSubmit { screen.bridge.send(.submit, node: n.id, value: text.wrappedValue) }
+        let placeholderText = n.props[.placeholder]?.description ?? ""
+        let rawField: AnyView =
+          isMasked
+          ? AnyView(
+            SecureField(placeholderText, text: text)
+              .onSubmit { screen.bridge.send(.submit, node: n.id, value: text.wrappedValue) })
+          : AnyView(
+            TextField(placeholderText, text: text)
+              .onSubmit { screen.bridge.send(.submit, node: n.id, value: text.wrappedValue) })
+        let field = rawField
+          .disabled(isReadOnly)
           .onAppear { input = n.props[.value]?.description ?? "" }
           .onChange(of: n.props[.value]) { _, updated in
             if let sheetDraft {
@@ -1104,12 +1159,12 @@ import SwiftUI
               if next != input { input = next }
             }
           }
-        let inputTokens = classes.split(whereSeparator: { $0.isWhitespace })
         let isPickerHex = inputTokens.contains("picker-hex")
-        let wantsFocus = inputTokens.contains("focus-on-update")
-        let focusedField = field.modifier(EweFocusOnUpdate(active: wantsFocus))
+        let wantsFocus = inputTokens.contains("focus-on-update") && !isEmbeddedSearch
+        let focusedField = field.modifier(EweFocusOnUpdate(active: wantsFocus && !isReadOnly))
+        let hasStyledBorder = resolved.borderColor != nil || resolved.background != nil
         content =
-          (sheetDraft == nil || isPickerHex)
+          (sheetDraft == nil || isPickerHex || hasStyledBorder)
           ? AnyView(focusedField)
           : AnyView(focusedField.textFieldStyle(.roundedBorder))
       case .toggle:

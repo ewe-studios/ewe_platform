@@ -224,7 +224,7 @@ impl Gallery {
                 _ => {}
             }
         }
-        if event_name == "tap" {
+        if matches!(event_name, "tap" | "click") {
             if let Some(panel) = source.strip_prefix("dock-tab-") {
                 self.options_open = false;
                 self.panel_style_open = false;

@@ -1,4 +1,6 @@
-//! Story 102, base examples B1 and B2.
+//! Story 102, base examples B1 and B2, plus live Web Chart dexterity and visual rules.
+#[cfg(feature = "web-acceptance")]
+use super::{dsl::ChartSurfaceSteps, protocol::ChartSurface};
 use super::{dsl::ReportSteps, protocol::Report};
 
 pub(super) fn change_one_product_score(mut report: ReportSteps<impl Report>) {
@@ -20,4 +22,32 @@ pub(super) fn signed_axis_policy(mut report: ReportSteps<impl Report>) {
     report.when_i_compare_automatic_and_explicit_axes();
     report.then_the_axis_includes_zero_and_all_values();
     report.then_the_default_palette_does_not_change();
+}
+
+#[cfg(feature = "web-acceptance")]
+pub(super) fn pointer_hover_and_tooltip(mut chart: ChartSurfaceSteps<impl ChartSurface>) {
+    chart.given_interactive_charts_are_mounted();
+    chart.when_i_hover_the_first_bar_and_leave();
+    chart.then_the_floating_tooltip_shows_and_clears();
+}
+
+#[cfg(feature = "web-acceptance")]
+pub(super) fn keyboard_guide_navigation(mut chart: ChartSurfaceSteps<impl ChartSurface>) {
+    chart.given_interactive_charts_are_mounted();
+    chart.when_i_navigate_guides_with_keyboard();
+    chart.then_keyboard_guides_update_aria_and_tooltip();
+}
+
+#[cfg(feature = "web-acceptance")]
+pub(super) fn background_grid_and_area_gradient(mut chart: ChartSurfaceSteps<impl ChartSurface>) {
+    chart.given_interactive_charts_are_mounted();
+    chart.when_i_inspect_grid_and_area_gradient();
+    chart.then_plot_grid_and_area_gradient_are_rendered();
+}
+
+#[cfg(feature = "web-acceptance")]
+pub(super) fn replay_entrance(mut chart: ChartSurfaceSteps<impl ChartSurface>) {
+    chart.given_interactive_charts_are_mounted();
+    chart.when_i_trigger_replay_entrance();
+    chart.then_replay_entrance_completes_cleanly();
 }

@@ -1,6 +1,6 @@
 //! Keep the current form color separate from the open picker draft.
 
-use super::{FOCUS_ON_UPDATE_CLASS, RgbColor};
+use super::{RgbColor, FOCUS_ON_UPDATE_CLASS};
 use crate::shared::slider::SliderRange;
 use alloc::{
     borrow::{Cow, ToOwned},
@@ -12,9 +12,9 @@ use alloc::{
 use core::num::NonZeroU32;
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::super::{Button, Slider, Tab, TextInput, overlays::Popover, visuals::Icon};
+use super::super::{overlays::Popover, visuals::Icon, Button, Slider, Tab, TextInput};
 
-const KIT_FEATURED_SWATCHES: [ColorSwatch; 12] = [
+const KIT_FEATURED_SWATCHES: [ColorSwatch; 11] = [
     ColorSwatch::themed(RgbColor::new(0x00dc_2626), RgbColor::new(0x00f8_7171)),
     ColorSwatch::themed(RgbColor::new(0x00f8_7171), RgbColor::new(0x00fc_a5a5)),
     ColorSwatch::themed(RgbColor::new(0x0025_63eb), RgbColor::new(0x0060_a5fa)),
@@ -26,7 +26,6 @@ const KIT_FEATURED_SWATCHES: [ColorSwatch; 12] = [
     ColorSwatch::themed(RgbColor::new(0x0008_91b2), RgbColor::new(0x0022_d3ee)),
     ColorSwatch::themed(RgbColor::new(0x0022_d3ee), RgbColor::new(0x0067_e8f9)),
     ColorSwatch::themed(RgbColor::new(0x0093_33ea), RgbColor::new(0x00c0_84fc)),
-    ColorSwatch::themed(RgbColor::new(0x00c0_84fc), RgbColor::new(0x00d8_b4fe)),
 ];
 
 const STONE_SHADES: [RgbColor; 11] = [

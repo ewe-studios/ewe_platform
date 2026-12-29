@@ -4,9 +4,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -17,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -134,6 +137,11 @@ internal data class SliderSpec(
 internal fun SegmentedControl(
     nodes: List<NodeRecord>, bridge: EventBridge, style: ScreenStyle, dark: Boolean, m: Modifier,
 ) {
+    val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
+    if (nodes.size > 3) {
+        ScrollableTabsBar(nodes, bridge, style, dark, isMaterial, m)
+        return
+    }
     SingleChoiceSegmentedButtonRow(m.fillMaxWidth()) {
         nodes.forEachIndexed { index, child ->
             key(child.id) {
@@ -142,8 +150,110 @@ internal fun SegmentedControl(
                     onClick = { bridge.send(EventId.TAP, child.id, child.props[PropId.VALUE]?.label.orEmpty()) },
                     enabled = child.flag(PropId.ENABLED, true),
                     shape = SegmentedButtonDefaults.itemShape(index, nodes.size),
-                ) { StyledLabel(child, NodeAppearance(child, style, dark), child.flag(PropId.ENABLED, true)) }
+                ) { StyledLabel(child, NodeAppearance(child, style, dark), child.flag(PropId.ENABLED, true), singleLine = true) }
             }
+        }
+    }
+}
+
+@Composable
+private fun ScrollableTabsBar(
+    nodes: List<NodeRecord>,
+    bridge: EventBridge,
+    style: ScreenStyle,
+    dark: Boolean,
+    isMaterial: Boolean,
+    modifier: Modifier,
+) {
+    val activeIndicatorColor = if (isMaterial) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val activeTextColor = if (isMaterial) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val allClasses = nodes.flatMap { it.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty() }
+    val isPill = "kit-tabs-gallery-pill" in allClasses
+    val isOutline = "kit-tabs-gallery-outline" in allClasses
+    val showUnderline = !isPill && !isOutline
+    Column(modifier.fillMaxWidth().clipToBounds()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(if (isPill || isOutline || !isMaterial) 6.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            nodes.forEach { child ->
+                key(child.id) {
+                    val selected = child.flag(PropId.CHECKED)
+                    val enabled = child.flag(PropId.ENABLED, true)
+                    val app = NodeAppearance(child, style, dark)
+                    val tabShape = when {
+                        isPill -> RoundedCornerShape(999.dp)
+                        isOutline -> RoundedCornerShape(6.dp)
+                        else -> RoundedCornerShape(0.dp)
+                    }
+                    val tabBg = when {
+                        isPill && selected -> if (isMaterial) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                        isOutline && selected -> MaterialTheme.colorScheme.surface
+                        else -> Color.Transparent
+                    }
+                    val labelColor = when {
+                        !enabled -> inactiveTextColor.copy(alpha = 0.38f)
+                        isPill && selected -> if (isMaterial) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        }
+                        selected -> activeTextColor
+                        else -> inactiveTextColor
+                    }
+                    var tabMod: Modifier = Modifier
+                        .width(IntrinsicSize.Max)
+                        .clip(tabShape)
+                        .background(tabBg, tabShape)
+                    if (isOutline && selected) {
+                        tabMod = tabMod.border(1.dp, MaterialTheme.colorScheme.outlineVariant, tabShape)
+                    }
+                    tabMod = tabMod
+                        .clickable(enabled = enabled) {
+                            bridge.send(EventId.TAP, child.id, child.props[PropId.VALUE]?.label.orEmpty())
+                        }
+                        .padding(horizontal = 14.dp)
+                    Column(
+                        modifier = tabMod,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = if (showUnderline) 10.dp else 7.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            StyledLabel(
+                                record = child,
+                                appearance = app,
+                                enabled = enabled,
+                                singleLine = true,
+                                overrideColor = labelColor,
+                            )
+                        }
+                        if (showUnderline) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .background(
+                                        color = if (selected) activeIndicatorColor else Color.Transparent,
+                                        shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp),
+                                    ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (showUnderline) {
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
@@ -264,6 +374,67 @@ internal fun RadioControl(
     }
     val onSelect: () -> Unit = {
         bridge.send(EventId.TAP, record.id, record.props[PropId.VALUE]?.label.orEmpty())
+    }
+    val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+    val isSelectOption = "select-option" in classes ||
+        "kit-alert-choice" in classes ||
+        appearance.menuCheckedSymbol != null
+    if (isSelectOption) {
+        val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
+        val selected = record.flag(PropId.CHECKED)
+        val rowShape = if (isMaterial) RoundedCornerShape(8.dp) else RoundedCornerShape(6.dp)
+        val rowBg = when {
+            selected && isMaterial -> MaterialTheme.colorScheme.secondaryContainer
+            selected -> MaterialTheme.colorScheme.surfaceContainerHighest
+            else -> Color.Transparent
+        }
+        val rowFg = when {
+            !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            selected && isMaterial -> MaterialTheme.colorScheme.onSecondaryContainer
+            else -> MaterialTheme.colorScheme.onSurface
+        }
+        Row(
+            modifier = modifier
+                .then(semanticsModifier)
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = if (isMaterial) 44.dp else 34.dp)
+                .clip(rowShape)
+                .background(rowBg, rowShape)
+                .clickable(enabled = enabled, onClick = onSelect)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                CompositionLocalProvider(LocalContentColor provides rowFg) {
+                    if (!title.isNullOrEmpty()) {
+                        Text(
+                            text = title,
+                            color = rowFg,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else if (!description.isNullOrEmpty() && record.children.isEmpty()) {
+                        Text(
+                            text = description,
+                            color = rowFg,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        children()
+                    }
+                }
+            }
+            if (selected) {
+                CompositionLocalProvider(LocalContentColor provides rowFg) {
+                    DefaultEweIcon("check", Modifier.size(16.dp))
+                }
+            }
+        }
+        return
     }
     Row(
         modifier,

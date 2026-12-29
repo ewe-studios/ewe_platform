@@ -18,7 +18,10 @@ const ALERT_SECTIONS: [(&str, VisualCrop); 7] = [
     ("variants-light", VisualCrop::new(36, 660, 1107, 1020)),
     ("banner-light", VisualCrop::new(36, 260, 1107, 900)),
     ("custom-icon-light", VisualCrop::new(36, 1180, 1107, 440)),
-    ("banner-dismissed-light", VisualCrop::new(36, 260, 1107, 760)),
+    (
+        "banner-dismissed-light",
+        VisualCrop::new(36, 260, 1107, 760),
+    ),
     ("size-menu-light", VisualCrop::new(660, 200, 460, 380)),
     ("density-large-light", VisualCrop::new(36, 260, 1107, 460)),
 ];
@@ -64,7 +67,6 @@ fn alert_ios_visual_specs_cover_themes_modes_and_sections() {
 }
 
 #[test]
-#[ignore = "requires booted iOS Simulator"]
 fn alert_ios_capture_sections() {
     let driver = IosVisualDriver::default();
     assert!(
