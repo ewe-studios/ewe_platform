@@ -11,13 +11,13 @@ use foundation_compact::cron::CronSchedule;
 use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    validate_and_normalize_document, AuditEventPage, AuditEventQuery, AuditEventType,
-    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
-    LockTaskRequest, NameLimits, NoopQuarantineAlertSink, OverlapPolicy, PauseScheduleRequest,
-    Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseFuture, PromiseId,
-    PromiseName, PromiseStatus, PromiseStore, PromiseStoreError, QuarantineAlert,
-    QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
+    normalize_ancestry_group_id, validate_and_normalize_document, AncestrySnapshot, AuditEventPage,
+    AuditEventQuery, AuditEventType, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, LockTaskRequest, NameLimits, NoopQuarantineAlertSink, OverlapPolicy,
+    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument,
+    PromiseFuture, PromiseId, PromiseName, PromiseStatus, PromiseStore, PromiseStoreError,
+    QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
     QuarantinePolicy, QuarantineRecord, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
     ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
@@ -82,7 +82,8 @@ SELECT \
     t.max_attempts, \
     t.retry_policy, \
     t.last_error, \
-    t.last_error_blob \
+    t.last_error_blob, \
+    p.ancestry_group_id \
 FROM durable_promises p \
 LEFT JOIN durable_tasks t ON t.promise_id = p.id";
 
@@ -109,7 +110,8 @@ SELECT \
     created_at, \
     updated_at, \
     retry_policy, \
-    quarantine_policy \
+    quarantine_policy, \
+    ancestry_group_id \
 FROM durable_schedules";
 
 const SELECT_QUARANTINE_COLUMNS: &str = "\
@@ -954,6 +956,83 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         Err(PromiseStoreError::ParameterConflict)
     }
 
+    async fn fetch_ancestry_snapshot(
+        &self,
+        normalized_group_id: &str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> Result<AncestrySnapshot, PromiseStoreError> {
+        let (latest_sql, latest_params) = match exclude_promise_id {
+            Some(exclude_id) => (
+                format!(
+                    "{SELECT_PROMISE_COLUMNS} \
+                     WHERE p.ancestry_group_id = $1 AND p.id != $2 \
+                     ORDER BY p.created_at DESC, p.id DESC \
+                     LIMIT 1"
+                ),
+                vec![
+                    DataValue::Text(normalized_group_id.to_owned()),
+                    promise_id_param(exclude_id),
+                ],
+            ),
+            None => (
+                format!(
+                    "{SELECT_PROMISE_COLUMNS} \
+                     WHERE p.ancestry_group_id = $1 \
+                     ORDER BY p.created_at DESC, p.id DESC \
+                     LIMIT 1"
+                ),
+                vec![DataValue::Text(normalized_group_id.to_owned())],
+            ),
+        };
+        let latest_rows = self
+            .query_store
+            .query(&latest_sql, &latest_params)
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        let latest = latest_rows.first().map(decode_promise_row).transpose()?;
+
+        let (resolved_sql, resolved_params) = match exclude_promise_id {
+            Some(exclude_id) => (
+                format!(
+                    "{SELECT_PROMISE_COLUMNS} \
+                     WHERE p.ancestry_group_id = $1 AND p.status = 'resolved' AND p.id != $2 \
+                     ORDER BY p.settled_at DESC NULLS LAST, p.created_at DESC, p.id DESC \
+                     LIMIT 1"
+                ),
+                vec![
+                    DataValue::Text(normalized_group_id.to_owned()),
+                    promise_id_param(exclude_id),
+                ],
+            ),
+            None => (
+                format!(
+                    "{SELECT_PROMISE_COLUMNS} \
+                     WHERE p.ancestry_group_id = $1 AND p.status = 'resolved' \
+                     ORDER BY p.settled_at DESC NULLS LAST, p.created_at DESC, p.id DESC \
+                     LIMIT 1"
+                ),
+                vec![DataValue::Text(normalized_group_id.to_owned())],
+            ),
+        };
+        let resolved_rows = self
+            .query_store
+            .query(&resolved_sql, &resolved_params)
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        let latest_resolved = resolved_rows.first().map(decode_promise_row).transpose()?;
+
+        Ok(AncestrySnapshot {
+            latest,
+            latest_resolved,
+        })
+    }
+
     #[allow(clippy::too_many_lines)]
     async fn create_inner(&self, mut spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
         if let Some(policy) = spec.retry_policy {
@@ -965,6 +1044,11 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         if let Some(policy) = effective_quarantine_policy {
             policy.validate()?;
         }
+        spec.ancestry_group_id = spec
+            .ancestry_group_id
+            .as_deref()
+            .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
+            .transpose()?;
 
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
         parsed.as_str().clone_into(&mut spec.unique_name);
@@ -983,7 +1067,14 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             .lookup_idempotent(&spec, data_hash, effective_quarantine_policy)
             .await?
         {
-            return Ok(CreateOutcome::existing(existing, None));
+            let ancestry = match existing.ancestry_group_id.as_deref() {
+                Some(group_id) => Some(
+                    self.fetch_ancestry_snapshot(group_id, Some(existing.id))
+                        .await?,
+                ),
+                None => None,
+            };
+            return Ok(CreateOutcome::existing(existing, ancestry));
         }
 
         validate_create_limits(&self.config, &spec)?;
@@ -1078,7 +1169,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             document,
             document_version: 0,
             quarantine_policy: effective_quarantine_policy,
-            ancestry_group_id: None,
+            ancestry_group_id: spec.ancestry_group_id,
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
@@ -1097,6 +1188,13 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             .execute_batch_statements(&statements)
             .await
             .map_err(map_storage_err)?;
+        let ancestry = match promise.ancestry_group_id.as_deref() {
+            Some(group_id) => Some(
+                self.fetch_ancestry_snapshot(group_id, Some(promise.id))
+                    .await?,
+            ),
+            None => None,
+        };
         drop(guard);
 
         info!(
@@ -1106,7 +1204,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             status = ?promise.status,
             "created durable promise"
         );
-        Ok(CreateOutcome::created(promise, None))
+        Ok(CreateOutcome::created(promise, ancestry))
     }
 
     #[allow(clippy::too_many_lines)]
@@ -1137,10 +1235,10 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 action_name, version, data, data_blob, data_hash, metadata, \
                 requester_identity, settled_by, result, result_blob, start_at, deadline, status, \
                 created_at, settled_at, document_blob, document_metadata, document_version, \
-                quarantine_policy\
+                quarantine_policy, ancestry_group_id\
             ) VALUES (\
                 $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, \
-                $13, $14, $15::jsonb, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24, $25::jsonb\
+                $13, $14, $15::jsonb, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24, $25::jsonb, $26\
             )",
         );
         statements.push((
@@ -1171,6 +1269,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 opt_text_param(doc_meta_json),
                 DataValue::Integer(u64_to_i64(promise.document_version)),
                 quarantine_policy_param,
+                opt_text_param(promise.ancestry_group_id.clone()),
             ],
         ));
 
@@ -2514,12 +2613,13 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         rows.first().map(decode_schedule_row).transpose()
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn create_schedule_inner(
         &self,
         req: SignedRequest<CreateScheduleRequest>,
     ) -> Result<CreateScheduleOutcome, PromiseStoreError> {
         req.verify(self.verifier.as_ref())?;
-        let (normalized_name, cron) =
+        let (normalized_name, cron, normalized_ancestry_group_id) =
             validate_schedule_request(&self.config, self.name_limits, &req.payload)?;
         let data_hash = req.payload.data.compute_blake3_hash()?;
         let schedule_id = ScheduleId::from_unique_name(&normalized_name);
@@ -2528,7 +2628,13 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         let now = now_ms(&self.ctx);
 
         if let Some(existing) = self.fetch_schedule_by_name(&normalized_name).await? {
-            if matches_idempotent_schedule(&existing, &req.actor, &req.payload, data_hash) {
+            if matches_idempotent_schedule(
+                &existing,
+                &req.actor,
+                &req.payload,
+                data_hash,
+                normalized_ancestry_group_id.as_deref(),
+            ) {
                 return Ok(CreateScheduleOutcome::Existing(existing));
             }
             return Err(PromiseStoreError::ParameterConflict);
@@ -2562,7 +2668,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             updated_at: now,
             retry_policy: req.payload.retry_policy,
             quarantine_policy: req.payload.quarantine_policy,
-            ancestry_group_id: None,
+            ancestry_group_id: normalized_ancestry_group_id,
         };
 
         let (data_text, data_blob) = schedule.data.encode_for_storage()?;
@@ -2576,12 +2682,12 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 data, data_blob, data_hash, metadata, promise_timeout_ms, \
                 overlap_policy, misfire_policy, status, next_run_at, \
                 last_run_at, last_promise_id, requester_identity, created_at, updated_at, \
-                retry_policy, quarantine_policy\
+                retry_policy, quarantine_policy, ancestry_group_id\
             ) VALUES (\
                 $1, $2, $3, $4, $5, $6, \
                 $7::jsonb, $8, $9, $10::jsonb, $11, \
                 $12, $13::jsonb, $14, $15, \
-                $16, $17, $18, $19, $20, $21::jsonb, $22::jsonb\
+                $16, $17, $18, $19, $20, $21::jsonb, $22::jsonb, $23\
             )",
         );
         let statements = vec![(
@@ -2609,6 +2715,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 DataValue::Integer(u64_to_i64(schedule.updated_at)),
                 retry_policy_param,
                 quarantine_policy_param,
+                opt_text_param(schedule.ancestry_group_id.clone()),
             ],
         )];
         self.query_store
@@ -2932,7 +3039,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             quarantine_policy: schedule
                 .quarantine_policy
                 .or(self.config.default_quarantine_policy),
-            ancestry_group_id: None,
+            ancestry_group_id: schedule.ancestry_group_id.clone(),
         };
 
         let metadata_json = serialize_metadata(&promise.metadata)?;
@@ -2977,10 +3084,10 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                         action_name, version, data, data_blob, data_hash, metadata, \
                         requester_identity, settled_by, result, result_blob, start_at, deadline, status, \
                         created_at, settled_at, document_blob, document_metadata, document_version, \
-                        quarantine_policy\
+                        quarantine_policy, ancestry_group_id\
                     ) VALUES (\
                         $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, \
-                        $13, $14, $15::jsonb, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24, $25::jsonb\
+                        $13, $14, $15::jsonb, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24, $25::jsonb, $26\
                     )",
                 ),
                 vec![
@@ -3009,6 +3116,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                     DataValue::Null,
                     DataValue::Integer(0),
                     quarantine_policy_param,
+                    opt_text_param(promise.ancestry_group_id.clone()),
                 ],
             ),
             (
@@ -3330,6 +3438,7 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
                 document: req.payload.document,
                 retry_policy: None,
                 quarantine_policy: req.payload.quarantine_policy,
+                ancestry_group_id: req.payload.ancestry_group_id,
                 is_task: false,
             })
             .await
@@ -3358,6 +3467,7 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
                 document: req.payload.document,
                 retry_policy: req.payload.retry_policy,
                 quarantine_policy: req.payload.quarantine_policy,
+                ancestry_group_id: req.payload.ancestry_group_id,
                 is_task: true,
             })
             .await
@@ -3650,9 +3760,16 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
 
     fn get_ancestry_latest<'a>(
         &'a self,
-        _ancestry_group_id: &'a str,
-        _exclude_promise_id: Option<PromiseId>,
-    ) -> PromiseFuture<'a, foundation_core::durable::promises::shared::AncestrySnapshot> {
-        todo!("Story 10 Step 2")
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot> {
+        Box::pin(async move {
+            let normalized = normalize_ancestry_group_id(
+                ancestry_group_id,
+                self.config.max_ancestry_group_id_bytes,
+            )?;
+            self.fetch_ancestry_snapshot(&normalized, exclude_promise_id)
+                .await
+        })
     }
 }

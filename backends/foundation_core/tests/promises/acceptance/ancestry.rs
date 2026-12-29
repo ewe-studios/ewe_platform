@@ -263,7 +263,9 @@ impl AncestryProtocol for MemoryAncestryDriver {
     }
 
     fn advance_ms(&self, delta_ms: u64) {
-        self.clock.advance(Duration::from_millis(delta_ms));
+        let delta = Duration::from_millis(delta_ms);
+        self.clock.advance(delta);
+        self.clock.advance_wall(delta);
     }
 
     fn configure(&mut self, config: PromiseConfig) {
@@ -411,12 +413,14 @@ impl AncestryProtocol for MemoryAncestryDriver {
             let sync1_id = handle1.id();
 
             clock.advance(Duration::from_millis(10));
+            clock.advance_wall(Duration::from_millis(10));
             worker
                 .dispatch_promise(sync1_id)
                 .await
                 .map_err(|err| format!("dispatch sync1 failed: {err}"))?;
 
             clock.advance(Duration::from_millis(10));
+            clock.advance_wall(Duration::from_millis(10));
             let handle2 = client
                 .create_remote(
                     "ledger_sync",
@@ -432,6 +436,7 @@ impl AncestryProtocol for MemoryAncestryDriver {
             let sync2_id = handle2.id();
 
             clock.advance(Duration::from_millis(10));
+            clock.advance_wall(Duration::from_millis(10));
             worker
                 .dispatch_promise(sync2_id)
                 .await

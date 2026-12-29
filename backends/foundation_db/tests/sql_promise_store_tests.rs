@@ -5079,6 +5079,11 @@ macro_rules! define_driver_suite {
             async fn retries_and_quarantine() {
                 spec_retries_and_quarantine::<$driver>().await;
             }
+
+            #[valtron_test]
+            async fn ancestry() {
+                spec_ancestry::<$driver>().await;
+            }
         }
     };
 }
@@ -5763,6 +5768,455 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
     assert_eq!(cleared.status, QuarantineStatus::Active);
     assert_eq!(cleared.quarantine_level, 0);
     assert!(!cleared.probe_in_flight);
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_ancestry<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let deadline = fx.now_ms() + 120_000;
+
+    // 1. Normalization on create and case-insensitive lookup via get_ancestry_latest.
+    let norm_outcome = fx
+        .store
+        .create_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: "anc_norm_1".to_owned(),
+                    root_scope: "anc_norm_1".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "sync".to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text("norm"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(deadline),
+                    document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: Some("  Stream-Orders_01  ".to_owned()),
+                },
+            )
+            .expect("sign anc_norm_1"),
+        )
+        .await
+        .expect("create anc_norm_1");
+    assert!(norm_outcome.is_created());
+    assert_eq!(
+        norm_outcome.promise().ancestry_group_id.as_deref(),
+        Some("stream-orders_01")
+    );
+    let first_snap = norm_outcome
+        .ancestry()
+        .expect("first grouped promise receives empty AncestrySnapshot");
+    assert!(first_snap.is_empty());
+
+    let norm_snap = fx
+        .store
+        .get_ancestry_latest("STREAM-ORDERS_01", None)
+        .await
+        .expect("get_ancestry_latest normalized");
+    assert_eq!(
+        norm_snap.latest.as_ref().map(|p| p.id),
+        Some(norm_outcome.id())
+    );
+    assert!(norm_snap.latest_resolved.is_none());
+
+    // Ungrouped promise returns ancestry == None.
+    let ungrouped = fx
+        .store
+        .create_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: "anc_ungrouped".to_owned(),
+                    root_scope: "anc_ungrouped".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "sync".to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text("ungrouped"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(deadline),
+                    document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign anc_ungrouped"),
+        )
+        .await
+        .expect("create anc_ungrouped");
+    assert!(ungrouped.ancestry().is_none());
+
+    // 2. InvalidAncestryGroupId rejected on create and query.
+    let too_long = "a".repeat(257);
+    for (idx, bad) in ["", "   ", "a/b", "a.b", "a:b", too_long.as_str()]
+        .into_iter()
+        .enumerate()
+    {
+        let create_err = fx
+            .store
+            .create_promise(
+                SignedRequest::sign(
+                    &fx.requester,
+                    CreatePromiseRequest {
+                        unique_name: format!("anc_bad_{idx}"),
+                        root_scope: format!("anc_bad_{idx}"),
+                        parent: None,
+                        parent_fence: None,
+                        detached: false,
+                        action_name: "sync".to_owned(),
+                        version: Some("1.0.0".to_owned()),
+                        data: PromisePayload::empty(),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(deadline),
+                        document: PromiseDocument::None,
+                        quarantine_policy: None,
+                        ancestry_group_id: Some(bad.to_owned()),
+                    },
+                )
+                .expect("sign bad ancestry"),
+            )
+            .await
+            .expect_err("invalid ancestry_group_id must fail");
+        assert!(
+            matches!(create_err, PromiseStoreError::InvalidAncestryGroupId { .. }),
+            "expected InvalidAncestryGroupId for {bad:?}, got {create_err:?}"
+        );
+
+        let query_err = fx
+            .store
+            .get_ancestry_latest(bad, None)
+            .await
+            .expect_err("invalid query ancestry_group_id must fail");
+        assert!(
+            matches!(query_err, PromiseStoreError::InvalidAncestryGroupId { .. }),
+            "expected InvalidAncestryGroupId on query for {bad:?}, got {query_err:?}"
+        );
+    }
+
+    // 3. Idempotent ParameterConflict on mismatched ancestry_group_id.
+    for wrong_group in [Some("other-group".to_owned()), None] {
+        let conflict = fx
+            .store
+            .create_promise(
+                SignedRequest::sign(
+                    &fx.requester,
+                    CreatePromiseRequest {
+                        unique_name: "anc_norm_1".to_owned(),
+                        root_scope: "anc_norm_1".to_owned(),
+                        parent: None,
+                        parent_fence: None,
+                        detached: false,
+                        action_name: "sync".to_owned(),
+                        version: Some("1.0.0".to_owned()),
+                        data: PromisePayload::text("norm"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(deadline),
+                        document: PromiseDocument::None,
+                        quarantine_policy: None,
+                        ancestry_group_id: wrong_group,
+                    },
+                )
+                .expect("sign conflict replay"),
+            )
+            .await
+            .expect_err("mismatched ancestry_group_id must return ParameterConflict");
+        assert!(matches!(conflict, PromiseStoreError::ParameterConflict));
+    }
+
+    // 4. Checkpoint progression: latest vs latest_resolved, plus idempotent replay excluding self.
+    let group = "orders-p0";
+    fx.advance_ms(10);
+    let p1 = fx
+        .store
+        .create_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: "anc_off_1".to_owned(),
+                    root_scope: "anc_off_1".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "sync".to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text("p1"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: Some(group.to_owned()),
+                },
+            )
+            .expect("sign anc_off_1"),
+        )
+        .await
+        .expect("create anc_off_1");
+    fx.advance_ms(10);
+    let p1_result = PromisePayload::json(serde_json::json!({ "offset": 100 }));
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p1.id(),
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(p1_result.clone()),
+                },
+            )
+            .expect("sign settle p1"),
+        )
+        .await
+        .expect("settle p1");
+
+    fx.advance_ms(10);
+    let p2_req = CreatePromiseRequest {
+        unique_name: "anc_off_2".to_owned(),
+        root_scope: "anc_off_2".to_owned(),
+        parent: None,
+        parent_fence: None,
+        detached: false,
+        action_name: "sync".to_owned(),
+        version: Some("1.0.0".to_owned()),
+        data: PromisePayload::text("p2"),
+        metadata: BTreeMap::new(),
+        start_at: None,
+        deadline: Some(fx.now_ms() + 60_000),
+        document: PromiseDocument::None,
+        quarantine_policy: None,
+        ancestry_group_id: Some(group.to_owned()),
+    };
+    let p2 = fx
+        .store
+        .create_promise(SignedRequest::sign(&fx.requester, p2_req.clone()).expect("sign anc_off_2"))
+        .await
+        .expect("create anc_off_2");
+    fx.advance_ms(10);
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p2.id(),
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::RejectedFailed,
+                    result: Some(PromisePayload::text("boom")),
+                },
+            )
+            .expect("sign fail p2"),
+        )
+        .await
+        .expect("fail p2");
+
+    fx.advance_ms(10);
+    let p3 = fx
+        .store
+        .create_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: "anc_off_3".to_owned(),
+                    root_scope: "anc_off_3".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "sync".to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text("p3"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: Some(group.to_owned()),
+                },
+            )
+            .expect("sign anc_off_3"),
+        )
+        .await
+        .expect("create anc_off_3");
+    let p3_snap = p3.ancestry().expect("p3 ancestry");
+    assert_eq!(p3_snap.latest.as_ref().map(|p| p.id), Some(p2.id()));
+    assert_eq!(
+        p3_snap.latest_resolved.as_ref().map(|p| p.id),
+        Some(p1.id())
+    );
+    assert_eq!(p3_snap.latest_resolved_result(), Some(&p1_result));
+
+    // Replay p2 -> Existing returns current group head (p3) excluding p2.
+    let p2_replay = fx
+        .store
+        .create_promise(SignedRequest::sign(&fx.requester, p2_req).expect("sign replay p2"))
+        .await
+        .expect("replay p2");
+    assert!(p2_replay.is_existing());
+    let p2_replay_snap = p2_replay.ancestry().expect("p2 replay ancestry");
+    assert_eq!(p2_replay_snap.latest.as_ref().map(|p| p.id), Some(p3.id()));
+    assert_eq!(
+        p2_replay_snap.latest_resolved.as_ref().map(|p| p.id),
+        Some(p1.id())
+    );
+
+    // 5. get_ancestry_latest with and without exclude_promise_id.
+    let all_snap = fx
+        .store
+        .get_ancestry_latest(group, None)
+        .await
+        .expect("get_ancestry_latest all");
+    assert_eq!(all_snap.latest.as_ref().map(|p| p.id), Some(p3.id()));
+    assert_eq!(
+        all_snap.latest_resolved.as_ref().map(|p| p.id),
+        Some(p1.id())
+    );
+
+    let excl_p3 = fx
+        .store
+        .get_ancestry_latest(group, Some(p3.id()))
+        .await
+        .expect("get_ancestry_latest excluding p3");
+    assert_eq!(excl_p3.latest.as_ref().map(|p| p.id), Some(p2.id()));
+    assert_eq!(
+        excl_p3.latest_resolved.as_ref().map(|p| p.id),
+        Some(p1.id())
+    );
+
+    let excl_p1 = fx
+        .store
+        .get_ancestry_latest(group, Some(p1.id()))
+        .await
+        .expect("get_ancestry_latest excluding p1");
+    assert_eq!(excl_p1.latest.as_ref().map(|p| p.id), Some(p3.id()));
+    assert!(excl_p1.latest_resolved.is_none());
+
+    // 6. Schedule ancestry_group_id persistence, conflict check, and propagation on tick_schedules.
+    let sched_req = CreateScheduleRequest {
+        unique_name: "anc_nightly".to_owned(),
+        cron: "* * * * *".to_owned(),
+        timezone: "UTC".to_owned(),
+        action_name: "rollup".to_owned(),
+        version: "1.0.0".to_owned(),
+        data: PromisePayload::text("rollup"),
+        metadata: BTreeMap::new(),
+        promise_timeout_ms: 60_000,
+        overlap_policy: OverlapPolicy::Allow,
+        misfire_policy: MisfirePolicy::FireOnce,
+        retry_policy: None,
+        quarantine_policy: None,
+        ancestry_group_id: Some("  Nightly-Rollup  ".to_owned()),
+    };
+    let sched = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(&fx.requester, sched_req.clone()).expect("sign schedule"),
+        )
+        .await
+        .expect("create schedule")
+        .into_schedule();
+    assert_eq!(sched.ancestry_group_id.as_deref(), Some("nightly-rollup"));
+
+    // Mismatched ancestry_group_id on schedule replay fails with ParameterConflict.
+    let mut bad_sched_req = sched_req;
+    bad_sched_req.ancestry_group_id = Some("other-rollup".to_owned());
+    let sched_conflict = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(&fx.requester, bad_sched_req).expect("sign conflict schedule"),
+        )
+        .await
+        .expect_err("schedule ancestry mismatch must fail");
+    assert!(matches!(
+        sched_conflict,
+        PromiseStoreError::ParameterConflict
+    ));
+
+    let first_fire = sched.next_run_at.expect("first next_run_at");
+    let now = fx.now_ms();
+    if first_fire > now {
+        fx.advance_ms(first_fire - now);
+    }
+    let tick1 = fx
+        .store
+        .tick_schedules()
+        .await
+        .expect("first tick_schedules");
+    assert_eq!(tick1.fired_promise_ids.len(), 1);
+    let run1_id = tick1.fired_promise_ids[0];
+    let run1_locked = fx
+        .store
+        .lock_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                LockTaskRequest {
+                    promise_id: run1_id,
+                    lease_duration_ms: 10_000,
+                },
+            )
+            .expect("sign lock run1"),
+        )
+        .await
+        .expect("lock run1");
+    assert_eq!(
+        run1_locked.ancestry_group_id.as_deref(),
+        Some("nightly-rollup")
+    );
+    let run1_fence = run1_locked.task.as_ref().expect("run1 task").fence;
+    fx.store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: run1_id,
+                    fence: run1_fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Fulfilled,
+                    result: Some(PromisePayload::json(serde_json::json!({ "run": 1 }))),
+                    retryable: false,
+                },
+            )
+            .expect("sign settle run1"),
+        )
+        .await
+        .expect("settle run1");
+
+    fx.advance_ms(60_000);
+    let tick2 = fx
+        .store
+        .tick_schedules()
+        .await
+        .expect("second tick_schedules");
+    assert_eq!(tick2.fired_promise_ids.len(), 1);
+    let run2_id = tick2.fired_promise_ids[0];
+    let run2 = fx
+        .store
+        .get_by_id(run2_id)
+        .await
+        .expect("get run2")
+        .expect("run2 exists");
+    assert_eq!(run2.ancestry_group_id.as_deref(), Some("nightly-rollup"));
+
+    let run2_prior = fx
+        .store
+        .get_ancestry_latest("nightly-rollup", Some(run2_id))
+        .await
+        .expect("run2 prior snapshot");
+    assert_eq!(run2_prior.latest.as_ref().map(|p| p.id), Some(run1_id));
+    assert_eq!(
+        run2_prior.latest_resolved.as_ref().map(|p| p.id),
+        Some(run1_id)
+    );
 
     fx.cleanup().await;
 }

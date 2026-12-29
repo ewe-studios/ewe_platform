@@ -15,11 +15,11 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    decode_stored_document, AuditEventType, CreateScheduleRequest, MisfirePolicy, NameLimits,
-    NameSegment, OverlapPolicy, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument,
-    PromiseId, PromisePayload, PromiseStatus, PromiseStoreError, QuarantineAlert,
-    QuarantineAlertKind, QuarantinePolicy, QuarantineRecord, QuarantineStatus, RetryPolicy,
-    Schedule, ScheduleId, ScheduleStatus, Task, TaskId, TaskStatus,
+    decode_stored_document, normalize_ancestry_group_id, AuditEventType, CreateScheduleRequest,
+    MisfirePolicy, NameLimits, NameSegment, OverlapPolicy, Promise, PromiseAuditEvent,
+    PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError,
+    QuarantineAlert, QuarantineAlertKind, QuarantinePolicy, QuarantineRecord, QuarantineStatus,
+    RetryPolicy, Schedule, ScheduleId, ScheduleStatus, Task, TaskId, TaskStatus,
 };
 use serde_json::json;
 use tracing::warn;
@@ -67,6 +67,7 @@ pub struct CreateSpec {
     pub document: PromiseDocument,
     pub retry_policy: Option<RetryPolicy>,
     pub quarantine_policy: Option<QuarantinePolicy>,
+    pub ancestry_group_id: Option<String>,
     pub is_task: bool,
 }
 
@@ -333,19 +334,21 @@ pub fn matches_idempotent_spec(
         && existing.start_at == spec.start_at
         && existing.task.as_ref().and_then(|t| t.retry_policy) == spec.retry_policy
         && existing.quarantine_policy == effective_quarantine_policy
+        && existing.ancestry_group_id == spec.ancestry_group_id
 }
 
-/// Validates a [`CreateScheduleRequest`] and returns the normalized name and parsed [`CronSchedule`].
+/// Validates a [`CreateScheduleRequest`] and returns the normalized name, parsed
+/// [`CronSchedule`], and normalized optional `ancestry_group_id`.
 ///
 /// # Errors
 ///
-/// Returns [`PromiseStoreError::InvalidSchedule`] or [`PromiseStoreError::LimitExceeded`]
-/// when any field fails validation.
+/// Returns [`PromiseStoreError::InvalidSchedule`], [`PromiseStoreError::LimitExceeded`],
+/// or [`PromiseStoreError::InvalidAncestryGroupId`] when any field fails validation.
 pub fn validate_schedule_request(
     config: &PromiseConfig,
     name_limits: NameLimits,
     req: &CreateScheduleRequest,
-) -> Result<(String, CronSchedule), PromiseStoreError> {
+) -> Result<(String, CronSchedule, Option<String>), PromiseStoreError> {
     let segment = NameSegment::parse(&req.unique_name, name_limits).map_err(|err| {
         PromiseStoreError::InvalidSchedule {
             reason: format!("invalid schedule name: {err}"),
@@ -395,12 +398,17 @@ pub fn validate_schedule_request(
     if let Some(policy) = req.quarantine_policy {
         policy.validate()?;
     }
+    let normalized_ancestry_group_id = req
+        .ancestry_group_id
+        .as_deref()
+        .map(|raw| normalize_ancestry_group_id(raw, config.max_ancestry_group_id_bytes))
+        .transpose()?;
     let cron = CronSchedule::parse(&req.cron, &req.timezone).map_err(|err| {
         PromiseStoreError::InvalidSchedule {
             reason: err.to_string(),
         }
     })?;
-    Ok((normalized, cron))
+    Ok((normalized, cron, normalized_ancestry_group_id))
 }
 
 /// Checks whether an existing schedule matches an idempotent `create_schedule` replay.
@@ -410,6 +418,7 @@ pub fn matches_idempotent_schedule(
     actor: &ActorPublicKey,
     req: &CreateScheduleRequest,
     data_hash: [u8; 32],
+    normalized_ancestry_group_id: Option<&str>,
 ) -> bool {
     existing.status != ScheduleStatus::Deleted
         && existing.requester_identity == *actor
@@ -423,6 +432,7 @@ pub fn matches_idempotent_schedule(
         && existing.misfire_policy == req.misfire_policy
         && existing.retry_policy == req.retry_policy
         && existing.quarantine_policy == req.quarantine_policy
+        && existing.ancestry_group_id.as_deref() == normalized_ancestry_group_id
 }
 
 /// Computes the due fire timestamps to execute for a schedule according to its [`MisfirePolicy`].
@@ -1224,7 +1234,7 @@ pub fn decode_optional_task(row: &SqlRow) -> Result<Option<Task>, PromiseStoreEr
     }))
 }
 
-/// Decodes a full [`Promise`] (and optional joined [`Task`]) from a 35-column query row.
+/// Decodes a full [`Promise`] (and optional joined [`Task`]) from a 36-column query row.
 ///
 /// # Errors
 ///
@@ -1289,6 +1299,7 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
             .map_err(map_storage_err)?
             .as_deref(),
     )?;
+    let ancestry_group_id = row.get::<Option<String>>(35).map_err(map_storage_err)?;
 
     Ok(Promise {
         id,
@@ -1312,7 +1323,7 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         document,
         document_version,
         quarantine_policy,
-        ancestry_group_id: None,
+        ancestry_group_id,
     })
 }
 
@@ -1362,7 +1373,7 @@ pub fn decode_ancestor_deadline_row(
     })
 }
 
-/// Decodes a 20-column [`Schedule`] row from `durable_schedules`.
+/// Decodes a 23-column [`Schedule`] row from `durable_schedules`.
 ///
 /// # Errors
 ///
@@ -1415,6 +1426,7 @@ pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> 
             .map_err(map_storage_err)?
             .as_deref(),
     )?;
+    let ancestry_group_id = row.get::<Option<String>>(22).map_err(map_storage_err)?;
 
     Ok(Schedule {
         id,
@@ -1438,7 +1450,7 @@ pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> 
         updated_at,
         retry_policy,
         quarantine_policy,
-        ancestry_group_id: None,
+        ancestry_group_id,
     })
 }
 

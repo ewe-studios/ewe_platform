@@ -4,16 +4,17 @@ use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::{NameLimits, NameSegment, PromiseName};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    validate_and_normalize_document, AuditEventPage, AuditEventQuery, AuditEventType,
-    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
-    LockTaskRequest, MisfirePolicy, NoopQuarantineAlertSink, OverlapPolicy, PauseScheduleRequest,
-    Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromisePayload,
-    PromiseStatus, QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery,
-    QuarantinePage, QuarantinePolicy, QuarantineRecord, QuarantineStatus, ReleaseLockRequest,
-    RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, Schedule, ScheduleId, ScheduleListQuery,
-    SchedulePage, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task,
-    TaskId, TaskStatus, TickSchedulesReport, UpdateDocumentRequest,
+    normalize_ancestry_group_id, validate_and_normalize_document, AncestrySnapshot, AuditEventPage,
+    AuditEventQuery, AuditEventType, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, LockTaskRequest, MisfirePolicy, NoopQuarantineAlertSink, OverlapPolicy,
+    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
+    PromisePayload, PromiseStatus, QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink,
+    QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord, QuarantineStatus,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, Schedule,
+    ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport,
+    UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -34,6 +35,7 @@ struct MemoryState {
     ids_by_name: BTreeMap<String, PromiseId>,
     children_by_parent: BTreeMap<PromiseId, Vec<PromiseId>>,
     created_at_by_id: BTreeMap<PromiseId, u64>,
+    settled_at_by_id: BTreeMap<PromiseId, u64>,
     waiters: BTreeMap<PromiseId, Vec<Waker>>,
     audit_events: Vec<PromiseAuditEvent>,
     next_audit_seq: u64,
@@ -49,6 +51,7 @@ impl Default for MemoryState {
             ids_by_name: BTreeMap::new(),
             children_by_parent: BTreeMap::new(),
             created_at_by_id: BTreeMap::new(),
+            settled_at_by_id: BTreeMap::new(),
             waiters: BTreeMap::new(),
             audit_events: Vec::new(),
             next_audit_seq: 1,
@@ -188,6 +191,7 @@ struct CreateSpec {
     document: PromiseDocument,
     retry_policy: Option<RetryPolicy>,
     quarantine_policy: Option<QuarantinePolicy>,
+    ancestry_group_id: Option<String>,
     is_task: bool,
 }
 
@@ -386,7 +390,7 @@ impl MemoryPromiseStore {
 
     #[allow(clippy::too_many_lines)]
     fn create_inner(&self, mut spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
-        // Step 1: validate retry and quarantine policies before accessing state.
+        // Step 1: validate retry policy, quarantine policy, and ancestry_group_id before accessing state.
         if let Some(policy) = spec.retry_policy {
             policy.validate(self.config.max_retry_attempts)?;
         }
@@ -396,6 +400,11 @@ impl MemoryPromiseStore {
         if let Some(policy) = effective_quarantine_policy {
             policy.validate()?;
         }
+        spec.ancestry_group_id = spec
+            .ancestry_group_id
+            .as_deref()
+            .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
+            .transpose()?;
 
         // Step 2: parse and normalize unique_name against backend NameLimits.
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
@@ -414,7 +423,11 @@ impl MemoryPromiseStore {
         if let Some(existing) =
             lookup_idempotent(&state, &spec, data_hash, effective_quarantine_policy)?
         {
-            return Ok(CreateOutcome::existing(existing, None));
+            let ancestry = existing
+                .ancestry_group_id
+                .as_deref()
+                .map(|group_id| compute_ancestry_snapshot(&state, group_id, Some(existing.id)));
+            return Ok(CreateOutcome::existing(existing, ancestry));
         }
 
         // Step 5: enforce remaining limits, validate document, verify parent task lock, check deadline, and persist.
@@ -522,7 +535,7 @@ impl MemoryPromiseStore {
             document,
             document_version: 0,
             quarantine_policy: effective_quarantine_policy,
-            ancestry_group_id: None,
+            ancestry_group_id: spec.ancestry_group_id,
         };
 
         expand_ancestors_and_audit(
@@ -537,6 +550,9 @@ impl MemoryPromiseStore {
         state.ids_by_name.insert(spec.unique_name, promise_id);
         state.promises_by_id.insert(promise_id, promise.clone());
         state.created_at_by_id.insert(promise_id, now);
+        if status.is_terminal() {
+            state.settled_at_by_id.insert(promise_id, now);
+        }
 
         if let Some(parent_id) = spec.parent {
             link_child_and_maybe_block_parent(
@@ -550,6 +566,11 @@ impl MemoryPromiseStore {
 
         record_created_audit(&mut state, &promise, now);
 
+        let ancestry = promise
+            .ancestry_group_id
+            .as_deref()
+            .map(|group_id| compute_ancestry_snapshot(&state, group_id, Some(promise.id)));
+
         info!(
             promise_id = %promise.id,
             unique_name = %promise.unique_name,
@@ -557,7 +578,7 @@ impl MemoryPromiseStore {
             status = ?promise.status,
             "created durable promise"
         );
-        Ok(CreateOutcome::created(promise, None))
+        Ok(CreateOutcome::created(promise, ancestry))
     }
 
     #[allow(clippy::too_many_lines)]
@@ -968,6 +989,7 @@ impl MemoryPromiseStore {
             promise.result = req.payload.result;
             (promise.clone(), promise.parent, promise.detached)
         };
+        state.settled_at_by_id.insert(id, now);
 
         state.record_audit_event(
             id,
@@ -1154,6 +1176,7 @@ impl MemoryPromiseStore {
             promise.result = req.payload.result;
             (promise.clone(), promise.parent, promise.detached)
         };
+        state.settled_at_by_id.insert(id, now);
 
         state.record_audit_event(
             id,
@@ -1566,7 +1589,7 @@ impl MemoryPromiseStore {
     fn validate_schedule_request(
         &self,
         req: &CreateScheduleRequest,
-    ) -> Result<(String, CronSchedule), PromiseStoreError> {
+    ) -> Result<(String, CronSchedule, Option<String>), PromiseStoreError> {
         let segment = NameSegment::parse(&req.unique_name, self.name_limits).map_err(|err| {
             PromiseStoreError::InvalidSchedule {
                 reason: format!("invalid schedule name: {err}"),
@@ -1618,12 +1641,17 @@ impl MemoryPromiseStore {
         if let Some(policy) = req.quarantine_policy {
             policy.validate()?;
         }
+        let normalized_ancestry_group_id = req
+            .ancestry_group_id
+            .as_deref()
+            .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
+            .transpose()?;
         let cron = CronSchedule::parse(&req.cron, &req.timezone).map_err(|err| {
             PromiseStoreError::InvalidSchedule {
                 reason: err.to_string(),
             }
         })?;
-        Ok((normalized, cron))
+        Ok((normalized, cron, normalized_ancestry_group_id))
     }
 
     fn create_schedule_inner(
@@ -1631,7 +1659,8 @@ impl MemoryPromiseStore {
         req: SignedRequest<CreateScheduleRequest>,
     ) -> Result<CreateScheduleOutcome, PromiseStoreError> {
         req.verify(self.verifier.as_ref())?;
-        let (normalized_name, cron) = self.validate_schedule_request(&req.payload)?;
+        let (normalized_name, cron, normalized_ancestry_group_id) =
+            self.validate_schedule_request(&req.payload)?;
         let data_hash = req.payload.data.compute_blake3_hash()?;
         let schedule_id = ScheduleId::from_unique_name(&normalized_name);
 
@@ -1651,7 +1680,8 @@ impl MemoryPromiseStore {
                     && existing.overlap_policy == req.payload.overlap_policy
                     && existing.misfire_policy == req.payload.misfire_policy
                     && existing.retry_policy == req.payload.retry_policy
-                    && existing.quarantine_policy == req.payload.quarantine_policy;
+                    && existing.quarantine_policy == req.payload.quarantine_policy
+                    && existing.ancestry_group_id == normalized_ancestry_group_id;
                 if matches {
                     return Ok(CreateScheduleOutcome::Existing(existing.clone()));
                 }
@@ -1687,7 +1717,7 @@ impl MemoryPromiseStore {
             updated_at: now,
             retry_policy: req.payload.retry_policy,
             quarantine_policy: req.payload.quarantine_policy,
-            ancestry_group_id: None,
+            ancestry_group_id: normalized_ancestry_group_id,
         };
 
         state
@@ -2153,7 +2183,7 @@ fn spawn_scheduled_task_in_state(
         document: PromiseDocument::None,
         document_version: 0,
         quarantine_policy: schedule.quarantine_policy.or(default_quarantine_policy),
-        ancestry_group_id: None,
+        ancestry_group_id: schedule.ancestry_group_id.clone(),
     };
 
     state.ids_by_name.insert(unique_name, promise_id);
@@ -2293,6 +2323,54 @@ fn apply_task_lock_and_audit(
     Ok(updated)
 }
 
+fn compute_ancestry_snapshot(
+    state: &MemoryState,
+    normalized_group_id: &str,
+    exclude_promise_id: Option<PromiseId>,
+) -> AncestrySnapshot {
+    let mut best_latest: Option<(u64, PromiseId, &Promise)> = None;
+    let mut best_resolved: Option<(Option<u64>, u64, PromiseId, &Promise)> = None;
+
+    for promise in state.promises_by_id.values() {
+        if promise.ancestry_group_id.as_deref() != Some(normalized_group_id) {
+            continue;
+        }
+        if exclude_promise_id == Some(promise.id) {
+            continue;
+        }
+        let created_at = state
+            .created_at_by_id
+            .get(&promise.id)
+            .copied()
+            .unwrap_or(0);
+        let replace_latest = match best_latest {
+            None => true,
+            Some((best_created, best_id, _)) => (created_at, promise.id) > (best_created, best_id),
+        };
+        if replace_latest {
+            best_latest = Some((created_at, promise.id, promise));
+        }
+
+        if promise.status == PromiseStatus::Resolved {
+            let settled_at = state.settled_at_by_id.get(&promise.id).copied();
+            let replace_resolved = match best_resolved {
+                None => true,
+                Some((best_settled, best_created, best_id, _)) => {
+                    (settled_at, created_at, promise.id) > (best_settled, best_created, best_id)
+                }
+            };
+            if replace_resolved {
+                best_resolved = Some((settled_at, created_at, promise.id, promise));
+            }
+        }
+    }
+
+    AncestrySnapshot {
+        latest: best_latest.map(|(_, _, promise)| promise.clone()),
+        latest_resolved: best_resolved.map(|(_, _, _, promise)| promise.clone()),
+    }
+}
+
 fn lookup_idempotent(
     state: &MemoryState,
     spec: &CreateSpec,
@@ -2308,7 +2386,8 @@ fn lookup_idempotent(
                 && existing.data_hash == data_hash
                 && existing.start_at == spec.start_at
                 && existing.task.as_ref().and_then(|t| t.retry_policy) == spec.retry_policy
-                && existing.quarantine_policy == effective_quarantine_policy;
+                && existing.quarantine_policy == effective_quarantine_policy
+                && existing.ancestry_group_id == spec.ancestry_group_id;
             if matches {
                 debug!(
                     promise_id = %existing.id,
@@ -2596,6 +2675,7 @@ fn cascade_cancel_subtree(
             None
         };
         if let Some((action_name, version, root_scope, task_id, fence)) = cancelled_meta {
+            state.settled_at_by_id.insert(current_id, now);
             state.record_audit_event(
                 current_id,
                 root_scope.clone(),
@@ -2705,6 +2785,7 @@ fn expire_deadline_inner(
         )
     };
 
+    state.settled_at_by_id.insert(id, now);
     state.record_audit_event(
         id,
         root_scope.clone(),
@@ -3078,6 +3159,7 @@ impl PromiseStore for MemoryPromiseStore {
                 document: req.payload.document,
                 retry_policy: None,
                 quarantine_policy: req.payload.quarantine_policy,
+                ancestry_group_id: req.payload.ancestry_group_id,
                 is_task: false,
             })
         })
@@ -3105,6 +3187,7 @@ impl PromiseStore for MemoryPromiseStore {
                 document: req.payload.document,
                 retry_policy: req.payload.retry_policy,
                 quarantine_policy: req.payload.quarantine_policy,
+                ancestry_group_id: req.payload.ancestry_group_id,
                 is_task: true,
             })
         })
@@ -3390,9 +3473,20 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn get_ancestry_latest<'a>(
         &'a self,
-        _ancestry_group_id: &'a str,
-        _exclude_promise_id: Option<PromiseId>,
-    ) -> PromiseFuture<'a, crate::durable::promises::shared::types::AncestrySnapshot> {
-        todo!("Story 10 Step 2")
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot> {
+        Box::pin(async move {
+            let normalized = normalize_ancestry_group_id(
+                ancestry_group_id,
+                self.config.max_ancestry_group_id_bytes,
+            )?;
+            let state = self.lock_state()?;
+            Ok(compute_ancestry_snapshot(
+                &state,
+                &normalized,
+                exclude_promise_id,
+            ))
+        })
     }
 }

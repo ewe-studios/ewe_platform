@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     document_metadata  TEXT,
     document_version   BIGINT NOT NULL DEFAULT 0,
     quarantine_policy  TEXT,
+    ancestry_group_id  TEXT,
     CHECK (result_blob IS NULL OR result IS NOT NULL),
     CHECK (document_blob IS NULL OR document_metadata IS NOT NULL)
 );
@@ -36,6 +37,14 @@ CREATE INDEX IF NOT EXISTS idx_durable_promises_root_id
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_start_at
     ON durable_promises(status, start_at);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promises_ancestry_latest
+    ON durable_promises(ancestry_group_id, created_at DESC, id DESC)
+    WHERE ancestry_group_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_durable_promises_ancestry_resolved
+    ON durable_promises(ancestry_group_id, settled_at DESC, created_at DESC, id DESC)
+    WHERE ancestry_group_id IS NOT NULL AND status = 'resolved';
 
 CREATE TABLE IF NOT EXISTS durable_schedules (
     id                 TEXT PRIMARY KEY,
@@ -59,7 +68,8 @@ CREATE TABLE IF NOT EXISTS durable_schedules (
     created_at         BIGINT NOT NULL,
     updated_at         BIGINT NOT NULL,
     retry_policy       TEXT,
-    quarantine_policy  TEXT
+    quarantine_policy  TEXT,
+    ancestry_group_id  TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_durable_schedules_due
