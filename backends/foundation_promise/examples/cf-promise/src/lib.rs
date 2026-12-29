@@ -8,7 +8,7 @@ use foundation_compact::crypto::{Ed25519ActorSigner, Ed25519SignatureVerifier};
 use foundation_core::durable::promises::shared::{
     ActionRegistry, DocumentMetadata, PromiseDocument, PromisePayload, TaskContext,
 };
-use foundation_core::valtron::{self as valtron_rt, initialize_pool, PoolGuard};
+use foundation_core::valtron::{self, initialize_pool, PoolGuard};
 use foundation_promise::{
     PromiseEdgeRouter, PromiseServerDo as GenericPromiseServerDo,
     PromiseWorkerDo as GenericPromiseWorkerDo,
@@ -41,7 +41,7 @@ fn payload_text(payload: &PromisePayload) -> &str {
 }
 
 /// Local child step that checks inventory for an order.
-#[valtron_rt::durable_task(name = "validate_inventory", version = "1.0.0")]
+#[valtron::durable_task(name = "validate_inventory", version = "1.0.0")]
 async fn validate_inventory(
     _ctx: TaskContext,
     payload: PromisePayload,
@@ -51,7 +51,7 @@ async fn validate_inventory(
 }
 
 /// Remote child task that charges payment for an order.
-#[valtron_rt::durable_task(name = "charge_payment", version = "1.0.0")]
+#[valtron::durable_task(name = "charge_payment", version = "1.0.0")]
 async fn charge_payment(
     _ctx: TaskContext,
     payload: PromisePayload,
@@ -61,7 +61,7 @@ async fn charge_payment(
 }
 
 /// Parent workflow that runs inventory validation, charges payment, and attaches a receipt.
-#[valtron_rt::durable_task(name = "process_order", version = "1.0.0")]
+#[valtron::durable_task(name = "process_order", version = "1.0.0")]
 async fn process_order(
     ctx: TaskContext,
     payload: PromisePayload,
