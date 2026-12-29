@@ -1,20 +1,22 @@
 //! In-memory [`PromiseStore`] implementation backed by a mutex-guarded state map.
 
 use crate::durable::promises::shared::error::PromiseStoreError;
-use crate::durable::promises::shared::naming::{NameLimits, PromiseName};
+use crate::durable::promises::shared::naming::{NameLimits, NameSegment, PromiseName};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     validate_and_normalize_document, AuditEventPage, AuditEventQuery, AuditEventType,
     CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
     CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
-    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
-    PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
-    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport, UpdateDocumentRequest,
+    MisfirePolicy, OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
+    PromiseDocument, PromiseId, PromisePayload, PromiseStatus, ReleaseLockRequest,
+    RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery,
+    SchedulePage, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task,
+    TaskId, TaskStatus, TickSchedulesReport, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
 use core::task::{Context, Poll, Waker};
+use foundation_compact::cron::CronSchedule;
 use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
 use foundation_compact::time::unix_millis;
 use foundation_context::sync::Mutex;
@@ -33,6 +35,8 @@ struct MemoryState {
     waiters: BTreeMap<PromiseId, Vec<Waker>>,
     audit_events: Vec<PromiseAuditEvent>,
     next_audit_seq: u64,
+    schedules_by_id: BTreeMap<ScheduleId, Schedule>,
+    schedule_ids_by_name: BTreeMap<String, ScheduleId>,
 }
 
 impl Default for MemoryState {
@@ -45,6 +49,8 @@ impl Default for MemoryState {
             waiters: BTreeMap::new(),
             audit_events: Vec::new(),
             next_audit_seq: 1,
+            schedules_by_id: BTreeMap::new(),
+            schedule_ids_by_name: BTreeMap::new(),
         }
     }
 }
@@ -173,6 +179,7 @@ struct CreateSpec {
     version: String,
     data: PromisePayload,
     metadata: BTreeMap<String, String>,
+    start_at: Option<u64>,
     deadline: Option<u64>,
     document: PromiseDocument,
     is_task: bool,
@@ -371,10 +378,14 @@ impl MemoryPromiseStore {
             }
         }
 
+        let effective_start = spec.start_at.unwrap_or(now);
         let deadline = spec
             .deadline
-            .unwrap_or_else(|| now.saturating_add(self.default_deadline_ms()));
-        if deadline > now.saturating_add(self.config.max_deadline_duration_ms) {
+            .unwrap_or_else(|| effective_start.saturating_add(self.default_deadline_ms()));
+        if deadline > effective_start.saturating_add(self.config.max_deadline_duration_ms) {
+            return Err(PromiseStoreError::InvalidDeadline);
+        }
+        if spec.is_task && spec.start_at.is_some_and(|t| t > now) && deadline <= effective_start {
             return Err(PromiseStoreError::InvalidDeadline);
         }
 
@@ -404,7 +415,7 @@ impl MemoryPromiseStore {
             requester_identity: spec.actor,
             settled_by: None,
             result: None,
-            start_at: None,
+            start_at: spec.start_at,
             deadline,
             status,
             task,
@@ -460,7 +471,7 @@ impl MemoryPromiseStore {
         let now = self.now_ms();
         let id = req.payload.promise_id;
 
-        let (promise_status, deadline, task_status, locked_by_some, lock_expired) = {
+        let (promise_status, start_at, deadline, task_status, locked_by_some, lock_expired) = {
             let promise = state
                 .promises_by_id
                 .get(&id)
@@ -470,6 +481,7 @@ impl MemoryPromiseStore {
                 task.locked_by.is_some() && task.lock_expires_at.is_some_and(|exp| now >= exp);
             (
                 promise.status,
+                promise.start_at,
                 promise.deadline,
                 task.status,
                 task.locked_by.is_some(),
@@ -495,6 +507,14 @@ impl MemoryPromiseStore {
                 .cloned()
                 .ok_or(PromiseStoreError::NotFound)?;
             return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
+        }
+
+        if let Some(scheduled_start) = start_at {
+            if scheduled_start > now {
+                return Err(PromiseStoreError::NotReadyYet {
+                    start_at: scheduled_start,
+                });
+            }
         }
 
         // Lazily expire an overdue lease on a Locked or Blocked task before checking lockability.
@@ -1017,6 +1037,7 @@ impl MemoryPromiseStore {
             &req.actor,
             req.payload.result.as_ref(),
             now,
+            &json!({}),
             &mut wakers,
         );
 
@@ -1260,6 +1281,571 @@ impl MemoryPromiseStore {
             next_after_seq,
         })
     }
+
+    fn validate_schedule_request(
+        &self,
+        req: &CreateScheduleRequest,
+    ) -> Result<(String, CronSchedule), PromiseStoreError> {
+        let segment = NameSegment::parse(&req.unique_name, self.name_limits).map_err(|err| {
+            PromiseStoreError::InvalidSchedule {
+                reason: format!("invalid schedule name: {err}"),
+            }
+        })?;
+        let normalized = segment.as_str().to_owned();
+        let max_fired_name_len = format!("sched-{normalized}-{}", u64::MAX).len();
+        if max_fired_name_len > self.name_limits.max_segment_bytes
+            || max_fired_name_len > self.name_limits.max_name_bytes
+            || max_fired_name_len > self.config.max_name_bytes
+        {
+            return Err(PromiseStoreError::InvalidSchedule {
+                reason: String::from(
+                    "schedule name leaves insufficient space for deterministic fire timestamp suffix",
+                ),
+            });
+        }
+        if req.action_name.is_empty()
+            || req.action_name.len() > self.config.max_name_bytes
+            || req.version.is_empty()
+            || req.version.len() > self.config.max_name_bytes
+        {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+        if req.data.encoded_byte_len() > self.config.max_data_bytes {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+        let metadata_bytes: usize = req
+            .metadata
+            .iter()
+            .map(|(k, v)| k.len().saturating_add(v.len()))
+            .sum();
+        if metadata_bytes > self.config.max_metadata_bytes {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+        if req.promise_timeout_ms == 0
+            || req.promise_timeout_ms > self.config.max_deadline_duration_ms
+        {
+            return Err(PromiseStoreError::InvalidSchedule {
+                reason: format!(
+                    "promise_timeout_ms must be within 1..={}",
+                    self.config.max_deadline_duration_ms
+                ),
+            });
+        }
+        let cron = CronSchedule::parse(&req.cron, &req.timezone).map_err(|err| {
+            PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }
+        })?;
+        Ok((normalized, cron))
+    }
+
+    fn create_schedule_inner(
+        &self,
+        req: SignedRequest<CreateScheduleRequest>,
+    ) -> Result<CreateScheduleOutcome, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        let (normalized_name, cron) = self.validate_schedule_request(&req.payload)?;
+        let data_hash = req.payload.data.compute_blake3_hash()?;
+        let schedule_id = ScheduleId::from_unique_name(&normalized_name);
+
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+
+        if let Some(&existing_id) = state.schedule_ids_by_name.get(&normalized_name) {
+            if let Some(existing) = state.schedules_by_id.get(&existing_id) {
+                let matches = existing.status != ScheduleStatus::Deleted
+                    && existing.requester_identity == req.actor
+                    && existing.cron == req.payload.cron
+                    && existing.timezone == req.payload.timezone
+                    && existing.action_name == req.payload.action_name
+                    && existing.version == req.payload.version
+                    && existing.data_hash == data_hash
+                    && existing.promise_timeout_ms == req.payload.promise_timeout_ms
+                    && existing.overlap_policy == req.payload.overlap_policy
+                    && existing.misfire_policy == req.payload.misfire_policy;
+                if matches {
+                    return Ok(CreateScheduleOutcome::Existing(existing.clone()));
+                }
+                return Err(PromiseStoreError::ParameterConflict);
+            }
+        }
+
+        let next_run_at =
+            cron.next_after_ms(now)
+                .map_err(|err| PromiseStoreError::InvalidSchedule {
+                    reason: err.to_string(),
+                })?;
+
+        let schedule = Schedule {
+            id: schedule_id,
+            unique_name: normalized_name.clone(),
+            cron: req.payload.cron,
+            timezone: req.payload.timezone,
+            action_name: req.payload.action_name,
+            version: req.payload.version,
+            data: req.payload.data,
+            data_hash,
+            metadata: req.payload.metadata,
+            promise_timeout_ms: req.payload.promise_timeout_ms,
+            overlap_policy: req.payload.overlap_policy,
+            misfire_policy: req.payload.misfire_policy,
+            status: ScheduleStatus::Active,
+            next_run_at: Some(next_run_at),
+            last_run_at: None,
+            last_promise_id: None,
+            requester_identity: req.actor,
+            created_at: now,
+            updated_at: now,
+        };
+
+        state
+            .schedule_ids_by_name
+            .insert(normalized_name, schedule_id);
+        state.schedules_by_id.insert(schedule_id, schedule.clone());
+        Ok(CreateScheduleOutcome::Created(schedule))
+    }
+
+    fn pause_schedule_inner(
+        &self,
+        req: &SignedRequest<PauseScheduleRequest>,
+    ) -> Result<Schedule, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = req.payload.schedule_id;
+        let schedule = state
+            .schedules_by_id
+            .get_mut(&id)
+            .ok_or(PromiseStoreError::ScheduleNotFound(id))?;
+        if schedule.requester_identity != req.actor {
+            return Err(PromiseStoreError::UnauthorizedScheduleAction);
+        }
+        if schedule.status == ScheduleStatus::Deleted {
+            return Err(PromiseStoreError::InvalidSchedule {
+                reason: String::from("cannot pause a deleted schedule"),
+            });
+        }
+        if schedule.status == ScheduleStatus::Paused {
+            return Ok(schedule.clone());
+        }
+        schedule.status = ScheduleStatus::Paused;
+        schedule.next_run_at = None;
+        schedule.updated_at = now;
+        Ok(schedule.clone())
+    }
+
+    fn resume_schedule_inner(
+        &self,
+        req: &SignedRequest<ResumeScheduleRequest>,
+    ) -> Result<Schedule, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = req.payload.schedule_id;
+        let schedule = state
+            .schedules_by_id
+            .get_mut(&id)
+            .ok_or(PromiseStoreError::ScheduleNotFound(id))?;
+        if schedule.requester_identity != req.actor {
+            return Err(PromiseStoreError::UnauthorizedScheduleAction);
+        }
+        if schedule.status == ScheduleStatus::Deleted {
+            return Err(PromiseStoreError::InvalidSchedule {
+                reason: String::from("cannot resume a deleted schedule"),
+            });
+        }
+        let cron = CronSchedule::parse(&schedule.cron, &schedule.timezone).map_err(|err| {
+            PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }
+        })?;
+        let next_run_at =
+            cron.next_after_ms(now)
+                .map_err(|err| PromiseStoreError::InvalidSchedule {
+                    reason: err.to_string(),
+                })?;
+        schedule.status = ScheduleStatus::Active;
+        schedule.next_run_at = Some(next_run_at);
+        schedule.updated_at = now;
+        Ok(schedule.clone())
+    }
+
+    fn delete_schedule_inner(
+        &self,
+        req: &SignedRequest<DeleteScheduleRequest>,
+    ) -> Result<Schedule, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = req.payload.schedule_id;
+        let schedule = state
+            .schedules_by_id
+            .get_mut(&id)
+            .ok_or(PromiseStoreError::ScheduleNotFound(id))?;
+        if schedule.requester_identity != req.actor {
+            return Err(PromiseStoreError::UnauthorizedScheduleAction);
+        }
+        if schedule.status == ScheduleStatus::Deleted {
+            return Ok(schedule.clone());
+        }
+        schedule.status = ScheduleStatus::Deleted;
+        schedule.next_run_at = None;
+        schedule.updated_at = now;
+        Ok(schedule.clone())
+    }
+
+    fn list_schedules_inner(
+        &self,
+        query: ScheduleListQuery,
+    ) -> Result<SchedulePage, PromiseStoreError> {
+        let effective_limit = query
+            .limit
+            .unwrap_or(self.config.max_schedule_page_size)
+            .min(self.config.max_schedule_page_size);
+        if effective_limit == 0 {
+            return Ok(SchedulePage {
+                schedules: Vec::new(),
+                next_after_name: None,
+            });
+        }
+
+        let after_name = query.after_name.map(|name| name.to_lowercase());
+        let state = self.lock_state()?;
+        let take_limit = effective_limit.saturating_add(1);
+        let mut matched: Vec<Schedule> = state
+            .schedule_ids_by_name
+            .iter()
+            .filter_map(|(name, id)| {
+                if let Some(ref cursor) = after_name {
+                    if name <= cursor {
+                        return None;
+                    }
+                }
+                let sched = state.schedules_by_id.get(id)?;
+                if let Some(status) = query.status {
+                    if sched.status != status {
+                        return None;
+                    }
+                }
+                Some(sched.clone())
+            })
+            .take(take_limit)
+            .collect();
+
+        let has_more = matched.len() > effective_limit;
+        if has_more {
+            matched.truncate(effective_limit);
+        }
+        let next_after_name = if has_more {
+            matched.last().map(|sched| sched.unique_name.clone())
+        } else {
+            None
+        };
+        Ok(SchedulePage {
+            schedules: matched,
+            next_after_name,
+        })
+    }
+
+    fn tick_schedules_inner(&self) -> Result<TickSchedulesReport, PromiseStoreError> {
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let mut report = TickSchedulesReport::default();
+        let mut wakers = Vec::new();
+
+        let mut due_ids: Vec<(u64, ScheduleId)> = state
+            .schedules_by_id
+            .values()
+            .filter_map(|sched| {
+                if sched.status != ScheduleStatus::Active {
+                    return None;
+                }
+                let next_run_at = sched.next_run_at?;
+                if next_run_at <= now {
+                    Some((next_run_at, sched.id))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        due_ids.sort_unstable();
+
+        for (first_due, sched_id) in due_ids {
+            self.process_due_schedule_in_state(
+                &mut state,
+                sched_id,
+                first_due,
+                now,
+                &mut report,
+                &mut wakers,
+            )?;
+        }
+
+        populate_ready_and_next_wake(&state, now, &mut report);
+        drop(state);
+        wake_all(wakers);
+        Ok(report)
+    }
+
+    fn process_due_schedule_in_state(
+        &self,
+        state: &mut MemoryState,
+        sched_id: ScheduleId,
+        first_due: u64,
+        now: u64,
+        report: &mut TickSchedulesReport,
+        wakers: &mut Vec<Waker>,
+    ) -> Result<(), PromiseStoreError> {
+        let Some(mut sched) = state.schedules_by_id.get(&sched_id).cloned() else {
+            return Ok(());
+        };
+        let cron = CronSchedule::parse(&sched.cron, &sched.timezone).map_err(|err| {
+            PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }
+        })?;
+        let next_future =
+            cron.next_after_ms(now)
+                .map_err(|err| PromiseStoreError::InvalidSchedule {
+                    reason: err.to_string(),
+                })?;
+
+        let slots = select_misfire_slots(
+            &cron,
+            first_due,
+            now,
+            sched.misfire_policy,
+            self.config.max_schedule_catch_up_runs,
+        )?;
+
+        for fire_ts in slots {
+            if !apply_overlap_in_state(state, &sched, fire_ts, now, report, wakers) {
+                break;
+            }
+            let (promise_id, created) =
+                spawn_scheduled_task_in_state(state, &sched, fire_ts, now, self.name_limits)?;
+            if created {
+                report.fired_promise_ids.push(promise_id);
+            }
+            sched.last_run_at = Some(fire_ts);
+            sched.last_promise_id = Some(promise_id);
+        }
+
+        sched.next_run_at = Some(next_future);
+        sched.updated_at = now;
+        state.schedules_by_id.insert(sched_id, sched);
+        Ok(())
+    }
+}
+
+fn apply_overlap_in_state(
+    state: &mut MemoryState,
+    sched: &Schedule,
+    fire_ts: u64,
+    now: u64,
+    report: &mut TickSchedulesReport,
+    wakers: &mut Vec<Waker>,
+) -> bool {
+    let Some(last_id) = sched.last_promise_id else {
+        return true;
+    };
+    let last_snap = state
+        .promises_by_id
+        .get(&last_id)
+        .map(|p| (p.status, p.deadline));
+    let Some((PromiseStatus::Pending, last_deadline)) = last_snap else {
+        return true;
+    };
+    if now >= last_deadline {
+        expire_deadline_inner(state, last_id, now, wakers);
+        return true;
+    }
+    match sched.overlap_policy {
+        OverlapPolicy::Skip => {
+            report.skipped_schedule_ids.push(sched.id);
+            false
+        }
+        OverlapPolicy::Allow => true,
+        OverlapPolicy::CancelPrevious => {
+            let cancel_details = json!({
+                "schedule_id": sched.id.to_string(),
+                "fire_ts": fire_ts,
+                "reason": "overlap_cancel_previous",
+            });
+            cascade_cancel_subtree(
+                state,
+                last_id,
+                &sched.requester_identity,
+                None,
+                now,
+                &cancel_details,
+                wakers,
+            );
+            report.cancelled_promise_ids.push(last_id);
+            true
+        }
+    }
+}
+
+fn populate_ready_and_next_wake(state: &MemoryState, now: u64, report: &mut TickSchedulesReport) {
+    let mut ready_delayed: Vec<(u64, PromiseId)> = state
+        .promises_by_id
+        .values()
+        .filter_map(|promise| {
+            if promise.status != PromiseStatus::Pending || promise.deadline <= now {
+                return None;
+            }
+            let start_at = promise.start_at?;
+            if start_at > now {
+                return None;
+            }
+            let task = promise.task.as_ref()?;
+            if !matches!(task.status, TaskStatus::Pending | TaskStatus::Unlocked) {
+                return None;
+            }
+            Some((start_at, promise.id))
+        })
+        .collect();
+    ready_delayed.sort_unstable();
+    report.ready_delayed_promises = ready_delayed.into_iter().map(|(_, id)| id).collect();
+
+    let min_sched = state
+        .schedules_by_id
+        .values()
+        .filter(|sched| sched.status == ScheduleStatus::Active)
+        .filter_map(|sched| sched.next_run_at)
+        .filter(|&ts| ts > now)
+        .min();
+    let min_delayed = state
+        .promises_by_id
+        .values()
+        .filter(|promise| promise.status == PromiseStatus::Pending && promise.task.is_some())
+        .filter_map(|promise| promise.start_at)
+        .filter(|&ts| ts > now)
+        .min();
+    report.next_wake_at = match (min_sched, min_delayed) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (Some(a), None) | (None, Some(a)) => Some(a),
+        (None, None) => None,
+    };
+}
+
+fn select_misfire_slots(
+    cron: &CronSchedule,
+    first_due: u64,
+    now: u64,
+    policy: MisfirePolicy,
+    max_catch_up_runs: u32,
+) -> Result<Vec<u64>, PromiseStoreError> {
+    match policy {
+        MisfirePolicy::SkipMissed => Ok(Vec::new()),
+        MisfirePolicy::FireOnce => {
+            let mut latest = first_due;
+            while latest < now {
+                match cron.next_after_ms(latest) {
+                    Ok(next) if next <= now => latest = next,
+                    Ok(_) => break,
+                    Err(err) => {
+                        return Err(PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        });
+                    }
+                }
+            }
+            Ok(vec![latest])
+        }
+        MisfirePolicy::CatchUp { max_runs } => {
+            let cap = usize::try_from(max_runs.min(max_catch_up_runs)).unwrap_or(0);
+            if cap == 0 {
+                return Ok(Vec::new());
+            }
+            let mut slots = Vec::with_capacity(cap);
+            slots.push(first_due);
+            if cap > 1 && first_due < now {
+                let extra = cron
+                    .fire_times_between(first_due, now, cap - 1)
+                    .map_err(|err| PromiseStoreError::InvalidSchedule {
+                        reason: err.to_string(),
+                    })?;
+                slots.extend(extra);
+            }
+            Ok(slots)
+        }
+    }
+}
+
+fn spawn_scheduled_task_in_state(
+    state: &mut MemoryState,
+    schedule: &Schedule,
+    fire_ts: u64,
+    now: u64,
+    name_limits: NameLimits,
+) -> Result<(PromiseId, bool), PromiseStoreError> {
+    let raw_name = format!("sched-{}-{fire_ts}", schedule.unique_name);
+    let parsed = PromiseName::parse(&raw_name, name_limits)?;
+    let unique_name = parsed.as_str().to_owned();
+    let promise_id = parsed.promise_id();
+
+    if let Some(&existing_id) = state.ids_by_name.get(&unique_name) {
+        return Ok((existing_id, false));
+    }
+
+    let deadline = fire_ts.saturating_add(schedule.promise_timeout_ms);
+    let task = Task {
+        id: TaskId::from_promise_name(&unique_name),
+        task_name: TaskId::task_name_for(&unique_name),
+        status: TaskStatus::Pending,
+        fence: 0,
+        locked_by: None,
+        lock_expires_at: None,
+        settled_by: None,
+    };
+
+    let promise = Promise {
+        id: promise_id,
+        unique_name: unique_name.clone(),
+        root_scope: parsed.root_name().to_owned(),
+        root: None,
+        parent: None,
+        detached: false,
+        action_name: schedule.action_name.clone(),
+        version: schedule.version.clone(),
+        data: schedule.data.clone(),
+        data_hash: schedule.data_hash,
+        metadata: schedule.metadata.clone(),
+        requester_identity: schedule.requester_identity.clone(),
+        settled_by: None,
+        result: None,
+        start_at: None,
+        deadline,
+        status: PromiseStatus::Pending,
+        task: Some(task),
+        document: PromiseDocument::None,
+        document_version: 0,
+    };
+
+    state.ids_by_name.insert(unique_name, promise_id);
+    state.promises_by_id.insert(promise_id, promise.clone());
+    state.created_at_by_id.insert(promise_id, now);
+    state.record_audit_event(
+        promise.id,
+        promise.root_scope.clone(),
+        promise.task.as_ref().map(|t| t.id),
+        AuditEventType::Created,
+        Some(promise.requester_identity.clone()),
+        promise.task.as_ref().map(|t| t.fence),
+        None,
+        promise_status_str(promise.status),
+        now,
+        json!({
+            "detached": false,
+            "has_task": true,
+            "schedule_id": schedule.id.to_string(),
+            "fire_ts": fire_ts,
+        }),
+    );
+
+    Ok((promise_id, true))
 }
 
 fn record_created_audit(state: &mut MemoryState, promise: &Promise, now: u64) {
@@ -1386,7 +1972,8 @@ fn lookup_idempotent(
             let matches = existing.action_name == spec.action_name
                 && existing.version == spec.version
                 && existing.task.is_some() == spec.is_task
-                && existing.data_hash == data_hash;
+                && existing.data_hash == data_hash
+                && existing.start_at == spec.start_at;
             if matches {
                 debug!(
                     promise_id = %existing.id,
@@ -1470,7 +2057,8 @@ fn collect_ancestors_to_expand(
         };
         if anc.deadline < deadline {
             let anc_created_at = state.created_at_by_id.get(&anc_id).copied().unwrap_or(now);
-            if deadline > anc_created_at.saturating_add(max_deadline_duration_ms) {
+            let anc_effective_start = anc.start_at.unwrap_or(anc_created_at);
+            if deadline > anc_effective_start.saturating_add(max_deadline_duration_ms) {
                 return Err(PromiseStoreError::InvalidDeadline);
             }
             ancestors_to_expand.push(anc_id);
@@ -1623,6 +2211,7 @@ fn cascade_cancel_subtree(
     settled_by: &ActorPublicKey,
     result: Option<&PromisePayload>,
     now: u64,
+    details: &serde_json::Value,
     wakers: &mut Vec<Waker>,
 ) {
     let mut queue = VecDeque::new();
@@ -1672,7 +2261,7 @@ fn cascade_cancel_subtree(
                 Some("pending"),
                 "rejected_cancelled",
                 now,
-                json!({}),
+                details.clone(),
             );
             state.drain_waiters(current_id, wakers);
         }
@@ -1870,6 +2459,7 @@ impl PromiseStore for MemoryPromiseStore {
                 version,
                 data: req.payload.data,
                 metadata: req.payload.metadata,
+                start_at: req.payload.start_at,
                 deadline: req.payload.deadline,
                 document: req.payload.document,
                 is_task: false,
@@ -1894,6 +2484,7 @@ impl PromiseStore for MemoryPromiseStore {
                 version: req.payload.version,
                 data: req.payload.data,
                 metadata: req.payload.metadata,
+                start_at: req.payload.start_at,
                 deadline: req.payload.deadline,
                 document: req.payload.document,
                 is_task: true,
@@ -1984,7 +2575,10 @@ impl PromiseStore for MemoryPromiseStore {
             let now = self.now_ms();
             let mut best: Option<(u64, PromiseId, &Promise)> = None;
             for promise in state.promises_by_id.values() {
-                if promise.status != PromiseStatus::Pending || promise.deadline <= now {
+                if promise.status != PromiseStatus::Pending
+                    || promise.deadline <= now
+                    || promise.start_at.is_some_and(|t| t > now)
+                {
                     continue;
                 }
                 let Some(task) = promise.task.as_ref() else {
@@ -2020,48 +2614,60 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn create_schedule(
         &self,
-        _req: SignedRequest<CreateScheduleRequest>,
+        req: SignedRequest<CreateScheduleRequest>,
     ) -> PromiseFuture<'_, CreateScheduleOutcome> {
-        todo!("Story 8 Step 2")
+        Box::pin(async move { self.create_schedule_inner(req) })
     }
 
-    fn get_schedule_by_id(&self, _id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
-        todo!("Story 8 Step 2")
+    fn get_schedule_by_id(&self, id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
+        Box::pin(async move {
+            let state = self.lock_state()?;
+            Ok(state.schedules_by_id.get(&id).cloned())
+        })
     }
 
     fn get_schedule_by_name<'a>(
         &'a self,
-        _unique_name: &'a str,
+        unique_name: &'a str,
     ) -> PromiseFuture<'a, Option<Schedule>> {
-        todo!("Story 8 Step 2")
+        Box::pin(async move {
+            let normalized = unique_name.to_lowercase();
+            let state = self.lock_state()?;
+            let found = state
+                .schedule_ids_by_name
+                .get(&normalized)
+                .and_then(|id| state.schedules_by_id.get(id))
+                .cloned();
+            Ok(found)
+        })
     }
 
     fn pause_schedule(
         &self,
-        _req: SignedRequest<PauseScheduleRequest>,
+        req: SignedRequest<PauseScheduleRequest>,
     ) -> PromiseFuture<'_, Schedule> {
-        todo!("Story 8 Step 2")
+        Box::pin(async move { self.pause_schedule_inner(&req) })
     }
 
     fn resume_schedule(
         &self,
-        _req: SignedRequest<ResumeScheduleRequest>,
+        req: SignedRequest<ResumeScheduleRequest>,
     ) -> PromiseFuture<'_, Schedule> {
-        todo!("Story 8 Step 2")
+        Box::pin(async move { self.resume_schedule_inner(&req) })
     }
 
     fn delete_schedule(
         &self,
-        _req: SignedRequest<DeleteScheduleRequest>,
+        req: SignedRequest<DeleteScheduleRequest>,
     ) -> PromiseFuture<'_, Schedule> {
-        todo!("Story 8 Step 2")
+        Box::pin(async move { self.delete_schedule_inner(&req) })
     }
 
-    fn list_schedules(&self, _query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
-        todo!("Story 8 Step 2")
+    fn list_schedules(&self, query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
+        Box::pin(async move { self.list_schedules_inner(query) })
     }
 
     fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
-        todo!("Story 8 Step 2")
+        Box::pin(async move { self.tick_schedules_inner() })
     }
 }

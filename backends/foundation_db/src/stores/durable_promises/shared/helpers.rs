@@ -9,14 +9,16 @@ use core::task::{Context, Poll, Waker};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
+use foundation_compact::cron::CronSchedule;
 use foundation_compact::crypto::ActorPublicKey;
 use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    decode_stored_document, AuditEventType, Promise, PromiseAuditEvent, PromiseConfig,
-    PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError, Task, TaskId,
-    TaskStatus,
+    decode_stored_document, AuditEventType, CreateScheduleRequest, MisfirePolicy, NameLimits,
+    NameSegment, OverlapPolicy, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument,
+    PromiseId, PromisePayload, PromiseStatus, PromiseStoreError, Schedule, ScheduleId,
+    ScheduleStatus, Task, TaskId, TaskStatus,
 };
 use tracing::warn;
 
@@ -39,6 +41,7 @@ pub struct AncestorDeadlineRow {
     pub detached: bool,
     pub deadline: u64,
     pub created_at: u64,
+    pub start_at: Option<u64>,
     pub root_scope: String,
     pub status: PromiseStatus,
     pub task_id: Option<TaskId>,
@@ -57,6 +60,7 @@ pub struct CreateSpec {
     pub version: String,
     pub data: PromisePayload,
     pub metadata: BTreeMap<String, String>,
+    pub start_at: Option<u64>,
     pub deadline: Option<u64>,
     pub document: PromiseDocument,
     pub is_task: bool,
@@ -312,6 +316,164 @@ pub fn matches_idempotent_spec(existing: &Promise, spec: &CreateSpec, data_hash:
         && existing.version == spec.version
         && existing.task.is_some() == spec.is_task
         && existing.data_hash == data_hash
+        && existing.start_at == spec.start_at
+}
+
+/// Validates a [`CreateScheduleRequest`] and returns the normalized name and parsed [`CronSchedule`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidSchedule`] or [`PromiseStoreError::LimitExceeded`]
+/// when any field fails validation.
+pub fn validate_schedule_request(
+    config: &PromiseConfig,
+    name_limits: NameLimits,
+    req: &CreateScheduleRequest,
+) -> Result<(String, CronSchedule), PromiseStoreError> {
+    let segment = NameSegment::parse(&req.unique_name, name_limits).map_err(|err| {
+        PromiseStoreError::InvalidSchedule {
+            reason: format!("invalid schedule name: {err}"),
+        }
+    })?;
+    let normalized = segment.as_str().to_owned();
+    let max_fired_name_len = format!("sched-{normalized}-{}", u64::MAX).len();
+    if max_fired_name_len > name_limits.max_segment_bytes
+        || max_fired_name_len > name_limits.max_name_bytes
+        || max_fired_name_len > config.max_name_bytes
+    {
+        return Err(PromiseStoreError::InvalidSchedule {
+            reason: String::from(
+                "schedule name leaves insufficient space for deterministic fire timestamp suffix",
+            ),
+        });
+    }
+    if req.action_name.is_empty()
+        || req.action_name.len() > config.max_name_bytes
+        || req.version.is_empty()
+        || req.version.len() > config.max_name_bytes
+    {
+        return Err(PromiseStoreError::LimitExceeded);
+    }
+    if req.data.encoded_byte_len() > config.max_data_bytes {
+        return Err(PromiseStoreError::LimitExceeded);
+    }
+    let metadata_bytes: usize = req
+        .metadata
+        .iter()
+        .map(|(k, v)| k.len().saturating_add(v.len()))
+        .sum();
+    if metadata_bytes > config.max_metadata_bytes {
+        return Err(PromiseStoreError::LimitExceeded);
+    }
+    if req.promise_timeout_ms == 0 || req.promise_timeout_ms > config.max_deadline_duration_ms {
+        return Err(PromiseStoreError::InvalidSchedule {
+            reason: format!(
+                "promise_timeout_ms must be within 1..={}",
+                config.max_deadline_duration_ms
+            ),
+        });
+    }
+    let cron = CronSchedule::parse(&req.cron, &req.timezone).map_err(|err| {
+        PromiseStoreError::InvalidSchedule {
+            reason: err.to_string(),
+        }
+    })?;
+    Ok((normalized, cron))
+}
+
+/// Checks whether an existing schedule matches an idempotent `create_schedule` replay.
+#[must_use]
+pub fn matches_idempotent_schedule(
+    existing: &Schedule,
+    actor: &ActorPublicKey,
+    req: &CreateScheduleRequest,
+    data_hash: [u8; 32],
+) -> bool {
+    existing.status != ScheduleStatus::Deleted
+        && existing.requester_identity == *actor
+        && existing.cron == req.cron
+        && existing.timezone == req.timezone
+        && existing.action_name == req.action_name
+        && existing.version == req.version
+        && existing.data_hash == data_hash
+        && existing.promise_timeout_ms == req.promise_timeout_ms
+        && existing.overlap_policy == req.overlap_policy
+        && existing.misfire_policy == req.misfire_policy
+}
+
+/// Computes the due fire timestamps to execute for a schedule according to its [`MisfirePolicy`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidSchedule`] if cron evaluation fails.
+pub fn select_misfire_slots(
+    cron: &CronSchedule,
+    first_due: u64,
+    now: u64,
+    policy: MisfirePolicy,
+    max_catch_up_runs: u32,
+) -> Result<Vec<u64>, PromiseStoreError> {
+    match policy {
+        MisfirePolicy::SkipMissed => Ok(Vec::new()),
+        MisfirePolicy::FireOnce => {
+            let mut latest = first_due;
+            while latest < now {
+                match cron.next_after_ms(latest) {
+                    Ok(next) if next <= now => latest = next,
+                    Ok(_) => break,
+                    Err(err) => {
+                        return Err(PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        });
+                    }
+                }
+            }
+            Ok(vec![latest])
+        }
+        MisfirePolicy::CatchUp { max_runs } => {
+            let cap = usize::try_from(max_runs.min(max_catch_up_runs)).unwrap_or(0);
+            if cap == 0 {
+                return Ok(Vec::new());
+            }
+            let mut slots = Vec::with_capacity(cap);
+            slots.push(first_due);
+            if cap > 1 && first_due < now {
+                let extra = cron
+                    .fire_times_between(first_due, now, cap - 1)
+                    .map_err(|err| PromiseStoreError::InvalidSchedule {
+                        reason: err.to_string(),
+                    })?;
+                slots.extend(extra);
+            }
+            Ok(slots)
+        }
+    }
+}
+
+/// Serializes a [`MisfirePolicy`] into canonical JSON text.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when serialization fails.
+pub fn serialize_misfire_policy(policy: MisfirePolicy) -> Result<String, PromiseStoreError> {
+    serde_json::to_string(&policy).map_err(|err| {
+        PromiseStoreError::Storage(format!("misfire_policy serialization failed: {err}"))
+    })
+}
+
+/// Encodes a [`ScheduleId`] as a text [`DataValue`].
+#[must_use]
+pub fn schedule_id_param(id: ScheduleId) -> DataValue {
+    DataValue::Text(id.as_uuid().to_string())
+}
+
+/// Parses a [`ScheduleId`] from a UUID version 8 string column.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when `raw` fails to parse.
+pub fn decode_schedule_id(raw: &str) -> Result<ScheduleId, PromiseStoreError> {
+    decode_uuid_v8(raw).map(ScheduleId::from_uuid)
 }
 
 /// Serializes promise metadata into a JSON string.
@@ -687,6 +849,10 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         .transpose()?;
     let document = decode_stored_document(document_blob, document_metadata)?;
     let task = decode_optional_task(row)?;
+    let start_at = row
+        .get::<Option<i64>>(28)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
 
     Ok(Promise {
         id,
@@ -703,7 +869,7 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         requester_identity,
         settled_by,
         result,
-        start_at: None,
+        start_at,
         deadline,
         status,
         task,
@@ -712,7 +878,7 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
     })
 }
 
-/// Decodes an 8-column [`AncestorDeadlineRow`] projection.
+/// Decodes a 9-column [`AncestorDeadlineRow`] projection.
 ///
 /// # Errors
 ///
@@ -741,15 +907,90 @@ pub fn decode_ancestor_deadline_row(
         .get::<Option<i64>>(7)
         .map_err(map_storage_err)?
         .map(i64_to_u64);
+    let start_at = row
+        .get::<Option<i64>>(8)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
     Ok(AncestorDeadlineRow {
         parent,
         detached,
         deadline,
         created_at,
+        start_at,
         root_scope,
         status,
         task_id,
         fence,
+    })
+}
+
+/// Decodes a 20-column [`Schedule`] row from `durable_schedules`.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError`] when any column fails type conversion or validation.
+pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> {
+    let id = decode_schedule_id(&row.get::<String>(0).map_err(map_storage_err)?)?;
+    let unique_name = row.get::<String>(1).map_err(map_storage_err)?;
+    let cron = row.get::<String>(2).map_err(map_storage_err)?;
+    let timezone = row.get::<String>(3).map_err(map_storage_err)?;
+    let action_name = row.get::<String>(4).map_err(map_storage_err)?;
+    let version = row.get::<String>(5).map_err(map_storage_err)?;
+    let data_text = row.get::<String>(6).map_err(map_storage_err)?;
+    let data_blob = row.get::<Option<Vec<u8>>>(7).map_err(map_storage_err)?;
+    let data = PromisePayload::decode_from_storage(&data_text, data_blob)?;
+    let data_hash = decode_data_hash(&row.get::<String>(8).map_err(map_storage_err)?)?;
+    let metadata_json = row.get::<String>(9).map_err(map_storage_err)?;
+    let metadata: BTreeMap<String, String> =
+        serde_json::from_str(&metadata_json).map_err(|err| {
+            PromiseStoreError::Storage(format!("invalid schedule metadata JSON: {err}"))
+        })?;
+    let promise_timeout_ms = i64_to_u64(row.get::<i64>(10).map_err(map_storage_err)?);
+    let overlap_policy =
+        OverlapPolicy::from_str_name(&row.get::<String>(11).map_err(map_storage_err)?)?;
+    let misfire_json = row.get::<String>(12).map_err(map_storage_err)?;
+    let misfire_policy: MisfirePolicy = serde_json::from_str(&misfire_json).map_err(|err| {
+        PromiseStoreError::Storage(format!("invalid schedule misfire_policy JSON: {err}"))
+    })?;
+    let status = ScheduleStatus::from_str_name(&row.get::<String>(13).map_err(map_storage_err)?)?;
+    let next_run_at = row
+        .get::<Option<i64>>(14)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
+    let last_run_at = row
+        .get::<Option<i64>>(15)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
+    let last_promise_id = row
+        .get::<Option<String>>(16)
+        .map_err(map_storage_err)?
+        .as_deref()
+        .map(decode_promise_id)
+        .transpose()?;
+    let requester_identity = decode_actor_key(&row.get::<String>(17).map_err(map_storage_err)?)?;
+    let created_at = i64_to_u64(row.get::<i64>(18).map_err(map_storage_err)?);
+    let updated_at = i64_to_u64(row.get::<i64>(19).map_err(map_storage_err)?);
+
+    Ok(Schedule {
+        id,
+        unique_name,
+        cron,
+        timezone,
+        action_name,
+        version,
+        data,
+        data_hash,
+        metadata,
+        promise_timeout_ms,
+        overlap_policy,
+        misfire_policy,
+        status,
+        next_run_at,
+        last_run_at,
+        last_promise_id,
+        requester_identity,
+        created_at,
+        updated_at,
     })
 }
 

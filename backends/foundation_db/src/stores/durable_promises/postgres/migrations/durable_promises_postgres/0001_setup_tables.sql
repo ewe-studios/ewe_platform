@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     settled_by         TEXT,
     result             JSONB,
     result_blob        BYTEA,
+    start_at           BIGINT,
     deadline           BIGINT NOT NULL,
     status             TEXT NOT NULL,
     created_at         BIGINT NOT NULL,
@@ -31,6 +32,35 @@ CREATE INDEX IF NOT EXISTS idx_durable_promises_parent_id
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_root_id
     ON durable_promises(root_id);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promises_start_at
+    ON durable_promises(status, start_at);
+
+CREATE TABLE IF NOT EXISTS durable_schedules (
+    id                 TEXT PRIMARY KEY,
+    unique_name        TEXT NOT NULL UNIQUE,
+    cron               TEXT NOT NULL,
+    timezone           TEXT NOT NULL,
+    action_name        TEXT NOT NULL,
+    version            TEXT NOT NULL,
+    data               JSONB NOT NULL,
+    data_blob          BYTEA,
+    data_hash          TEXT NOT NULL,
+    metadata           JSONB NOT NULL,
+    promise_timeout_ms BIGINT NOT NULL,
+    overlap_policy     TEXT NOT NULL,
+    misfire_policy     JSONB NOT NULL,
+    status             TEXT NOT NULL,
+    next_run_at        BIGINT,
+    last_run_at        BIGINT,
+    last_promise_id    TEXT,
+    requester_identity TEXT NOT NULL,
+    created_at         BIGINT NOT NULL,
+    updated_at         BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_durable_schedules_due
+    ON durable_schedules(status, next_run_at);
 
 CREATE TABLE IF NOT EXISTS durable_tasks (
     promise_id      TEXT PRIMARY KEY REFERENCES durable_promises(id) ON DELETE CASCADE,

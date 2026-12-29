@@ -26,11 +26,13 @@ use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
     ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType, CancelPromiseRequest,
-    ClientConfig, ClientError, CompactId, CreatePromiseRequest, CreateTaskRequest,
-    DocumentMetadata, DurableAction, DurableTask, DurableTaskClient, DurableWorker, IntentKey,
-    LocalStoreTransport, LockTaskRequest, NameLimits, NameSegment, Promise, PromiseAuditEvent,
-    PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus,
-    PromiseStore, PromiseStoreError, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
+    ClientConfig, ClientError, CompactId, CreatePromiseRequest, CreateScheduleRequest,
+    CreateTaskRequest, DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask,
+    DurableTaskClient, DurableWorker, IntentKey, LocalStoreTransport, LockTaskRequest,
+    MisfirePolicy, NameLimits, NameSegment, OverlapPolicy, PauseScheduleRequest, Promise,
+    PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload,
+    PromiseStatus, PromiseStore, PromiseStoreError, PromiseTransport, ReleaseLockRequest,
+    RenewLeaseRequest, ResumeScheduleRequest, ScheduleListQuery, ScheduleStatus,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext, TaskRunFuture, TaskStatus,
     UpdateDocumentRequest, WorkerConfig, WorkerError,
 };
@@ -4428,6 +4430,497 @@ async fn spec_audit_log_and_history<D: PromiseStoreDriver>() {
     fx2.cleanup().await;
 }
 
+/// Verifies delayed promises (`start_at`), `NotReadyYet`, recurring cron schedules,
+/// overlap policies, misfire policies, CRUD authorization, pagination, and `next_wake_at`.
+#[allow(clippy::too_many_lines)]
+async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
+    const ONE_MINUTE_MS: u64 = 60_000;
+    const ONE_DAY_MS: u64 = 86_400_000;
+
+    let Some(fx) = setup_driver_with_config::<D>(
+        true,
+        PromiseConfig::default()
+            .with_max_schedule_catch_up_runs(3)
+            .with_max_schedule_page_size(2),
+    )
+    .await
+    else {
+        return;
+    };
+
+    // 1. Delayed promise effective-start ceiling and idempotency.
+    let t0 = fx.now_ms();
+    let start_at = t0 + 2 * ONE_DAY_MS;
+    let delayed_ok = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: String::from("delayed-ok"),
+                    root_scope: String::from("delayed-ok"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("run_delayed"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::json(serde_json::json!({"k": 1})),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(start_at),
+                    deadline: Some(start_at + ONE_DAY_MS),
+                    document: PromiseDocument::None,
+                },
+            )
+            .expect("sign delayed_ok"),
+        )
+        .await
+        .expect("start_at + 24h succeeds");
+    assert!(delayed_ok.is_created());
+    assert_eq!(delayed_ok.promise().start_at, Some(start_at));
+
+    let too_long = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: String::from("delayed-too-long"),
+                    root_scope: String::from("delayed-too-long"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("run_delayed"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::empty(),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(start_at),
+                    deadline: Some(start_at + ONE_DAY_MS + 1),
+                    document: PromiseDocument::None,
+                },
+            )
+            .expect("sign too_long"),
+        )
+        .await;
+    assert_eq!(too_long, Err(PromiseStoreError::InvalidDeadline));
+
+    let bad_window = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: String::from("delayed-bad-window"),
+                    root_scope: String::from("delayed-bad-window"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("run_delayed"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::empty(),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(start_at),
+                    deadline: Some(start_at),
+                    document: PromiseDocument::None,
+                },
+            )
+            .expect("sign bad_window"),
+        )
+        .await;
+    assert_eq!(bad_window, Err(PromiseStoreError::InvalidDeadline));
+
+    let conflict = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: String::from("delayed-ok"),
+                    root_scope: String::from("delayed-ok"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("run_delayed"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::json(serde_json::json!({"k": 1})),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(start_at + 1_000),
+                    deadline: Some(start_at + ONE_DAY_MS),
+                    document: PromiseDocument::None,
+                },
+            )
+            .expect("sign conflict"),
+        )
+        .await;
+    assert_eq!(conflict, Err(PromiseStoreError::ParameterConflict));
+
+    // 2. Claim gating with poll_pending_task and NotReadyYet + next_wake_at.
+    let gate_start = t0 + 30_000;
+    let gate_task = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: String::from("delayed-gate"),
+                    root_scope: String::from("delayed-gate"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("run_gate"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::empty(),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(gate_start),
+                    deadline: Some(gate_start + ONE_MINUTE_MS),
+                    document: PromiseDocument::None,
+                },
+            )
+            .expect("sign delayed_gate"),
+        )
+        .await
+        .expect("create delayed_gate")
+        .into_promise();
+
+    let gate_caps = vec![(String::from("run_gate"), String::from("1.0.0"))];
+    assert!(fx
+        .store
+        .poll_pending_task(&gate_caps)
+        .await
+        .expect("poll before start_at")
+        .is_none());
+
+    let audit_before = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(gate_task.id))
+        .await
+        .expect("audit before")
+        .events
+        .len();
+    let early_lock = fx
+        .store
+        .lock_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                LockTaskRequest {
+                    promise_id: gate_task.id,
+                    lease_duration_ms: 10_000,
+                },
+            )
+            .expect("sign early lock"),
+        )
+        .await;
+    assert_eq!(
+        early_lock,
+        Err(PromiseStoreError::NotReadyYet {
+            start_at: gate_start
+        })
+    );
+    let audit_after = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(gate_task.id))
+        .await
+        .expect("audit after")
+        .events
+        .len();
+    assert_eq!(audit_before, audit_after);
+
+    // 3. Create schedules and verify next_wake_at selects earlier delayed task.
+    let make_sched = |name: &str, overlap: OverlapPolicy, misfire: MisfirePolicy| {
+        SignedRequest::sign(
+            &fx.requester,
+            CreateScheduleRequest {
+                unique_name: name.to_owned(),
+                cron: String::from("* * * * *"),
+                timezone: String::from("UTC"),
+                action_name: String::from("sched_action"),
+                version: String::from("1.0.0"),
+                data: PromisePayload::json(serde_json::json!({"sched": name})),
+                metadata: BTreeMap::new(),
+                promise_timeout_ms: 5 * ONE_MINUTE_MS,
+                overlap_policy: overlap,
+                misfire_policy: misfire,
+            },
+        )
+        .expect("sign create schedule")
+    };
+
+    let ov_skip = fx
+        .store
+        .create_schedule(make_sched(
+            "ov-skip",
+            OverlapPolicy::Skip,
+            MisfirePolicy::FireOnce,
+        ))
+        .await
+        .expect("create ov-skip")
+        .into_schedule();
+    let ov_allow = fx
+        .store
+        .create_schedule(make_sched(
+            "ov-allow",
+            OverlapPolicy::Allow,
+            MisfirePolicy::FireOnce,
+        ))
+        .await
+        .expect("create ov-allow")
+        .into_schedule();
+    let ov_cancel = fx
+        .store
+        .create_schedule(make_sched(
+            "ov-cancel",
+            OverlapPolicy::CancelPrevious,
+            MisfirePolicy::FireOnce,
+        ))
+        .await
+        .expect("create ov-cancel")
+        .into_schedule();
+
+    // Idempotent replay returns Existing.
+    let replay = fx
+        .store
+        .create_schedule(make_sched(
+            "ov-skip",
+            OverlapPolicy::Skip,
+            MisfirePolicy::FireOnce,
+        ))
+        .await
+        .expect("idempotent create_schedule");
+    assert!(replay.is_existing());
+
+    // Case-insensitive lookup by name and lookup by ID.
+    let by_name = fx
+        .store
+        .get_schedule_by_name("OV-ALLOW")
+        .await
+        .expect("get_schedule_by_name")
+        .expect("found ov-allow");
+    assert_eq!(by_name.id, ov_allow.id);
+    assert_eq!(
+        fx.store
+            .get_schedule_by_id(ov_skip.id)
+            .await
+            .expect("get_schedule_by_id")
+            .expect("found ov-skip")
+            .unique_name,
+        "ov-skip"
+    );
+
+    // At T0, next_wake_at equals gate_start (T0 + 30s < T0 + 60s).
+    let tick_t0 = fx.store.tick_schedules().await.expect("tick at T0");
+    assert_eq!(tick_t0.fired_promise_ids.len(), 0);
+    assert_eq!(tick_t0.ready_delayed_promises.len(), 0);
+    assert_eq!(tick_t0.next_wake_at, Some(gate_start));
+
+    // Advance to gate_start: delayed task becomes ready and claimable; next_wake_at moves to +60s.
+    fx.advance_ms(30_000);
+    let tick_ready = fx.store.tick_schedules().await.expect("tick at gate_start");
+    assert_eq!(tick_ready.ready_delayed_promises, vec![gate_task.id]);
+    assert_eq!(tick_ready.next_wake_at, Some(t0 + ONE_MINUTE_MS));
+    assert_eq!(
+        fx.store
+            .poll_pending_task(&gate_caps)
+            .await
+            .expect("poll at start_at")
+            .map(|p| p.id),
+        Some(gate_task.id)
+    );
+    fx.store
+        .lock_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                LockTaskRequest {
+                    promise_id: gate_task.id,
+                    lease_duration_ms: 10_000,
+                },
+            )
+            .expect("sign lock at start_at"),
+        )
+        .await
+        .expect("lock at start_at succeeds");
+
+    // 4. Advance to +60s: first fire slot spawns 3 tasks; repeat tick spawns 0 duplicates.
+    fx.advance_ms(30_000);
+    let tick1 = fx.store.tick_schedules().await.expect("tick 1");
+    assert_eq!(tick1.fired_promise_ids.len(), 3);
+    let tick1_repeat = fx.store.tick_schedules().await.expect("tick 1 repeat");
+    assert_eq!(tick1_repeat.fired_promise_ids.len(), 0);
+
+    // 5. Advance to +120s: test OverlapPolicy::{Skip, Allow, CancelPrevious}.
+    fx.advance_ms(ONE_MINUTE_MS);
+    let tick2 = fx.store.tick_schedules().await.expect("tick 2");
+    assert_eq!(tick2.skipped_schedule_ids, vec![ov_skip.id]);
+    assert_eq!(tick2.fired_promise_ids.len(), 2);
+    assert_eq!(tick2.cancelled_promise_ids.len(), 1);
+    let cancelled_id = tick2.cancelled_promise_ids[0];
+    let cancelled_promise = fx
+        .store
+        .get_by_id(cancelled_id)
+        .await
+        .expect("fetch cancelled")
+        .expect("cancelled exists");
+    assert_eq!(cancelled_promise.status, PromiseStatus::RejectedCancelled);
+    let cancel_audit = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(cancelled_id))
+        .await
+        .expect("cancel audit");
+    let cancel_ev = cancel_audit
+        .events
+        .iter()
+        .find(|ev| ev.event_type == AuditEventType::Cancelled)
+        .expect("cancelled event");
+    assert_eq!(
+        cancel_ev.details.get("reason"),
+        Some(&serde_json::json!("overlap_cancel_previous"))
+    );
+
+    // 6. Pause, resume, delete + owner authorization + list_schedules pagination.
+    let unauth_pause = fx
+        .store
+        .pause_schedule(
+            SignedRequest::sign(
+                &fx.unrelated,
+                PauseScheduleRequest {
+                    schedule_id: ov_skip.id,
+                },
+            )
+            .expect("sign unauth pause"),
+        )
+        .await;
+    assert_eq!(
+        unauth_pause,
+        Err(PromiseStoreError::UnauthorizedScheduleAction)
+    );
+
+    let paused = fx
+        .store
+        .pause_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                PauseScheduleRequest {
+                    schedule_id: ov_skip.id,
+                },
+            )
+            .expect("sign pause"),
+        )
+        .await
+        .expect("pause succeeds");
+    assert_eq!(paused.status, ScheduleStatus::Paused);
+    assert_eq!(paused.next_run_at, None);
+
+    let zero_page = fx
+        .store
+        .list_schedules(ScheduleListQuery::default().with_limit(0))
+        .await
+        .expect("limit 0");
+    assert_eq!(zero_page.schedules.len(), 0);
+    assert_eq!(zero_page.next_after_name, None);
+
+    let page1 = fx
+        .store
+        .list_schedules(ScheduleListQuery::default().with_limit(10))
+        .await
+        .expect("page 1");
+    assert_eq!(page1.schedules.len(), 2);
+    let cursor = page1.next_after_name.clone().expect("cursor");
+    let page2 = fx
+        .store
+        .list_schedules(ScheduleListQuery::default().after_name(cursor))
+        .await
+        .expect("page 2");
+    assert_eq!(page2.schedules.len(), 1);
+    assert_eq!(page2.next_after_name, None);
+
+    let active_only = fx
+        .store
+        .list_schedules(ScheduleListQuery::default().with_status(ScheduleStatus::Active))
+        .await
+        .expect("active filter");
+    assert_eq!(active_only.schedules.len(), 2);
+
+    let resumed = fx
+        .store
+        .resume_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                ResumeScheduleRequest {
+                    schedule_id: ov_skip.id,
+                },
+            )
+            .expect("sign resume"),
+        )
+        .await
+        .expect("resume succeeds");
+    assert_eq!(resumed.status, ScheduleStatus::Active);
+    assert!(resumed.next_run_at.is_some());
+
+    for id in [ov_skip.id, ov_allow.id, ov_cancel.id] {
+        let deleted = fx
+            .store
+            .delete_schedule(
+                SignedRequest::sign(&fx.requester, DeleteScheduleRequest { schedule_id: id })
+                    .expect("sign delete"),
+            )
+            .await
+            .expect("delete succeeds");
+        assert_eq!(deleted.status, ScheduleStatus::Deleted);
+        assert_eq!(deleted.next_run_at, None);
+    }
+
+    let resume_deleted = fx
+        .store
+        .resume_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                ResumeScheduleRequest {
+                    schedule_id: ov_skip.id,
+                },
+            )
+            .expect("sign resume deleted"),
+        )
+        .await;
+    assert!(matches!(
+        resume_deleted,
+        Err(PromiseStoreError::InvalidSchedule { .. })
+    ));
+
+    // 7. MisfirePolicy::{FireOnce, SkipMissed, CatchUp} with config clamp = 3.
+    let _mf_once = fx
+        .store
+        .create_schedule(make_sched(
+            "mf-once",
+            OverlapPolicy::Allow,
+            MisfirePolicy::FireOnce,
+        ))
+        .await
+        .expect("create mf-once");
+    let _mf_skip = fx
+        .store
+        .create_schedule(make_sched(
+            "mf-skip",
+            OverlapPolicy::Allow,
+            MisfirePolicy::SkipMissed,
+        ))
+        .await
+        .expect("create mf-skip");
+    let _mf_catchup = fx
+        .store
+        .create_schedule(make_sched(
+            "mf-catchup",
+            OverlapPolicy::Allow,
+            MisfirePolicy::CatchUp { max_runs: 10 },
+        ))
+        .await
+        .expect("create mf-catchup");
+
+    fx.advance_ms(5 * ONE_MINUTE_MS);
+    let mf_tick = fx.store.tick_schedules().await.expect("misfire tick");
+    // FireOnce (1) + SkipMissed (0) + CatchUp(10 clamped to 3) = 4.
+    assert_eq!(mf_tick.fired_promise_ids.len(), 4);
+
+    fx.cleanup().await;
+}
+
 // =========================================================================
 // Suite Instantiation Macro
 // =========================================================================
@@ -4515,6 +5008,11 @@ macro_rules! define_driver_suite {
             #[valtron_test]
             async fn audit_log_and_history() {
                 spec_audit_log_and_history::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn schedules_and_delayed_promises() {
+                spec_schedules_and_delayed_promises::<$driver>().await;
             }
         }
     };
