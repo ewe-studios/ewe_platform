@@ -74,62 +74,24 @@ fn build_android_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
     specs
 }
 
-#[test]
-fn select_android_references_and_crops_are_valid() {
-    let outlined_spec = StillVisualSpec::new(
-        visuals_root(),
-        "select",
-        "closed_outlined",
-        VisualPlatform::Android,
-    )
-    .with_crop(ANDROID_REFERENCE_CLOSED_CROP);
-    let outlined_bytes = fs::read(outlined_spec.reference_path())
-        .expect("Read co-located Android Material closed_outlined reference");
-    let cropped_outlined = crop_png(&outlined_bytes, ANDROID_REFERENCE_CLOSED_CROP)
-        .expect("Crop Android Material closed_outlined reference");
+fn verify_closed_reference(name: &str) -> Vec<u8> {
+    let spec = StillVisualSpec::new(visuals_root(), "select", name, VisualPlatform::Android)
+        .with_crop(ANDROID_REFERENCE_CLOSED_CROP);
+    let bytes = fs::read(spec.reference_path())
+        .unwrap_or_else(|error| panic!("Read Android Material {name} reference: {error}"));
+    let cropped = crop_png(&bytes, ANDROID_REFERENCE_CLOSED_CROP)
+        .unwrap_or_else(|error| panic!("Crop Android Material {name} reference: {error}"));
     assert!(
-        !cropped_outlined.is_empty(),
-        "Cropped Android Material closed_outlined must contain PNG bytes"
+        !cropped.is_empty(),
+        "Cropped Android Material {name} must contain PNG bytes"
     );
-    let outlined_report = assert_still_matches(&outlined_spec, &outlined_bytes);
-    assert_eq!(
-        outlined_report.compared_width,
-        ANDROID_REFERENCE_CLOSED_CROP.width
-    );
-    assert_eq!(
-        outlined_report.compared_height,
-        ANDROID_REFERENCE_CLOSED_CROP.height
-    );
+    let report = assert_still_matches(&spec, &bytes);
+    assert_eq!(report.compared_width, ANDROID_REFERENCE_CLOSED_CROP.width);
+    assert_eq!(report.compared_height, ANDROID_REFERENCE_CLOSED_CROP.height);
+    cropped
+}
 
-    let filled_spec = StillVisualSpec::new(
-        visuals_root(),
-        "select",
-        "closed_filled",
-        VisualPlatform::Android,
-    )
-    .with_crop(ANDROID_REFERENCE_CLOSED_CROP);
-    let filled_bytes = fs::read(filled_spec.reference_path())
-        .expect("Read co-located Android Material closed_filled reference");
-    let cropped_filled = crop_png(&filled_bytes, ANDROID_REFERENCE_CLOSED_CROP)
-        .expect("Crop Android Material closed_filled reference");
-    assert!(
-        !cropped_filled.is_empty(),
-        "Cropped Android Material closed_filled must contain PNG bytes"
-    );
-    let filled_report = assert_still_matches(&filled_spec, &filled_bytes);
-    assert_eq!(
-        filled_report.compared_width,
-        ANDROID_REFERENCE_CLOSED_CROP.width
-    );
-    assert_eq!(
-        filled_report.compared_height,
-        ANDROID_REFERENCE_CLOSED_CROP.height
-    );
-    assert_ne!(
-        cropped_outlined, cropped_filled,
-        "Android Material closed_outlined and closed_filled references must differ"
-    );
-
+fn verify_open_reference() {
     let open_spec = StillVisualSpec::new(
         visuals_root(),
         "select",
@@ -164,7 +126,9 @@ fn select_android_references_and_crops_are_valid() {
         open_report.compared_height,
         ANDROID_REFERENCE_OPEN_FULL_CROP.height
     );
+}
 
+fn verify_android_specs() {
     let specs = build_android_specs();
     assert_eq!(
         specs.len(),
@@ -183,6 +147,18 @@ fn select_android_references_and_crops_are_valid() {
             "Unexpected Android artifact name: {name}"
         );
     }
+}
+
+#[test]
+fn select_android_references_and_crops_are_valid() {
+    let cropped_outlined = verify_closed_reference("closed_outlined");
+    let cropped_filled = verify_closed_reference("closed_filled");
+    assert_ne!(
+        cropped_outlined, cropped_filled,
+        "Android Material closed_outlined and closed_filled references must differ"
+    );
+    verify_open_reference();
+    verify_android_specs();
 }
 
 #[test]

@@ -204,6 +204,7 @@ fn runtime_assets() -> Vec<(&'static str, &'static Path)> {
     }
     browser_assets!(
         "foundation-wasm-ui.js",
+        "foundation-ui-charts.js",
         "foundation-ui-frames.js",
         "foundation-ui-live.js",
         "foundation-ui-recovery.js",

@@ -557,6 +557,11 @@ fn translate_box_and_border(
     has_border_style: bool,
     buckets: &mut RuleBuckets,
 ) -> bool {
+    if translate_length_property(name, value, buckets)
+        || translate_border_width_property(name, value, has_border_style, buckets)
+    {
+        return true;
+    }
     match name {
         "color" | "opacity" | "flex-grow" => {
             buckets.base.push(format!("{name}:{value}"));
@@ -581,6 +586,14 @@ fn translate_box_and_border(
             buckets.base.push(format!("{name}:{value}"));
         }
         "top-rule-color" => buckets.base.push(format!("border-top-color:{value}")),
+        "width-percent" => buckets.base.push(format!("width:{value}%")),
+        _ => return false,
+    }
+    true
+}
+
+fn translate_length_property(name: &str, value: &str, buckets: &mut RuleBuckets) -> bool {
+    match name {
         "width"
         | "height"
         | "min-width"
@@ -663,22 +676,26 @@ fn translate_box_and_border(
                 .base
                 .push(format!("margin-block:{}", format_length(value)));
         }
-        "width-percent" => buckets.base.push(format!("width:{value}%")),
-        "border-width" => push_border_width(buckets, "border", value, has_border_style),
-        "top-rule-width" | "border-top-width" => {
-            push_border_width(buckets, "border-top", value, has_border_style);
-        }
-        "border-right-width" => {
-            push_border_width(buckets, "border-right", value, has_border_style);
-        }
-        "border-bottom-width" => {
-            push_border_width(buckets, "border-bottom", value, has_border_style);
-        }
-        "border-left-width" => {
-            push_border_width(buckets, "border-left", value, has_border_style);
-        }
         _ => return false,
     }
+    true
+}
+
+fn translate_border_width_property(
+    name: &str,
+    value: &str,
+    has_border_style: bool,
+    buckets: &mut RuleBuckets,
+) -> bool {
+    let prefix = match name {
+        "border-width" => "border",
+        "top-rule-width" | "border-top-width" => "border-top",
+        "border-right-width" => "border-right",
+        "border-bottom-width" => "border-bottom",
+        "border-left-width" => "border-left",
+        _ => return false,
+    };
+    push_border_width(buckets, prefix, value, has_border_style);
     true
 }
 
