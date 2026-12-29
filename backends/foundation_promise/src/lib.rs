@@ -24,6 +24,7 @@ pub use http::{HttpJsonResponse, PromiseJsonRouter};
 #[cfg(all(feature = "multi", not(target_family = "wasm")))]
 pub use native::{
     NativeProtocolMode, PromiseNativeServer, PromiseNativeServerConfig, PromiseNativeServerHandle,
+    PromiseSchedulerTask, RunningScheduler, DEFAULT_SCHEDULER_FALLBACK_POLL_MS,
 };
 
 #[cfg(all(feature = "worker", target_family = "wasm"))]

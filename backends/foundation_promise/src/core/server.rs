@@ -7,9 +7,11 @@ use foundation_compact::crypto::SignatureVerifier;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, Promise, PromiseId, PromiseStore, PromiseStoreError,
-    ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    UpdateDocumentRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
+    LockTaskRequest, PauseScheduleRequest, Promise, PromiseId, PromiseStore, PromiseStoreError,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId,
+    ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    TickSchedulesReport, UpdateDocumentRequest,
 };
 use futures::future::BoxFuture;
 use std::collections::BTreeMap;
@@ -144,7 +146,11 @@ impl<S: PromiseStore> PromiseServer<S> {
             .create_task(req)
             .await
             .map_err(PromiseServerError::from)?;
-        if outcome.is_created() {
+        let is_delayed = outcome
+            .promise()
+            .start_at
+            .is_some_and(|start_at| self.now_ms().is_ok_and(|now| start_at > now));
+        if outcome.is_created() && !is_delayed {
             if let Some(notifier) = &self.notifier {
                 let endpoint = self.pick_notify_endpoint(&action_name, &version);
                 if let Some(endpoint) = endpoint {
@@ -455,5 +461,139 @@ impl<S: PromiseStore> PromiseServer<S> {
             .wait_settled(id)
             .await
             .map_err(PromiseServerError::from)
+    }
+
+    /// Creates a recurring cron schedule idempotently from a signed request.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when verification or storage fails.
+    pub async fn create_schedule(
+        &self,
+        req: SignedRequest<CreateScheduleRequest>,
+    ) -> Result<CreateScheduleOutcome, PromiseServerError> {
+        self.store
+            .create_schedule(req)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Reads one schedule by deterministic [`ScheduleId`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when storage fails.
+    pub async fn get_schedule_by_id(
+        &self,
+        id: ScheduleId,
+    ) -> Result<Option<Schedule>, PromiseServerError> {
+        self.store
+            .get_schedule_by_id(id)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Reads one schedule by `unique_name` (case-insensitive).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when storage fails.
+    pub async fn get_schedule_by_name(
+        &self,
+        unique_name: &str,
+    ) -> Result<Option<Schedule>, PromiseServerError> {
+        self.store
+            .get_schedule_by_name(unique_name)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Pauses an active schedule owned by the signed requester.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when verification or storage fails.
+    pub async fn pause_schedule(
+        &self,
+        req: SignedRequest<PauseScheduleRequest>,
+    ) -> Result<Schedule, PromiseServerError> {
+        self.store
+            .pause_schedule(req)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Resumes a paused schedule owned by the signed requester.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when verification or storage fails.
+    pub async fn resume_schedule(
+        &self,
+        req: SignedRequest<ResumeScheduleRequest>,
+    ) -> Result<Schedule, PromiseServerError> {
+        self.store
+            .resume_schedule(req)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Soft-deletes a schedule owned by the signed requester.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when verification or storage fails.
+    pub async fn delete_schedule(
+        &self,
+        req: SignedRequest<DeleteScheduleRequest>,
+    ) -> Result<Schedule, PromiseServerError> {
+        self.store
+            .delete_schedule(req)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Lists schedules matching `query` in ascending `unique_name` order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when storage fails.
+    pub async fn list_schedules(
+        &self,
+        query: ScheduleListQuery,
+    ) -> Result<SchedulePage, PromiseServerError> {
+        self.store
+            .list_schedules(query)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Evaluates due active schedules and ready delayed tasks, then notifies registered workers.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when storage fails.
+    pub async fn tick_schedules(&self) -> Result<TickSchedulesReport, PromiseServerError> {
+        let report = self
+            .store
+            .tick_schedules()
+            .await
+            .map_err(PromiseServerError::from)?;
+        if let Some(notifier) = &self.notifier {
+            for promise_id in report
+                .fired_promise_ids
+                .iter()
+                .chain(report.ready_delayed_promises.iter())
+            {
+                if let Ok(Some(promise)) = self.store.get_by_id(*promise_id).await {
+                    if let Some(endpoint) =
+                        self.pick_notify_endpoint(&promise.action_name, &promise.version)
+                    {
+                        notifier.notify_task_ready(&endpoint, *promise_id).await;
+                    }
+                }
+            }
+        }
+        Ok(report)
     }
 }

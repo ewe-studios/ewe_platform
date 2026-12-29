@@ -1,12 +1,14 @@
 //! Plain Hypertext Transfer Protocol (HTTP) and JavaScript Object Notation (JSON) router.
 
-use crate::core::codec::parse_promise_id;
+use crate::core::codec::{parse_promise_id, parse_schedule_id};
 use crate::core::config::{PromiseServerError, RegisterWorkerPayload};
 use crate::core::server::PromiseServer;
 use foundation_core::durable::promises::shared::{
-    AuditEventQuery, CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest,
-    LockTaskRequest, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
+    AuditEventQuery, CancelPromiseRequest, CreatePromiseRequest, CreateScheduleRequest,
+    CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest, PauseScheduleRequest, PromiseStore,
+    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
+    ScheduleListQuery, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    UpdateDocumentRequest,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -34,6 +36,13 @@ pub const HTTP_JSON_ROUTES: &[&str] = &[
     "/v1/workers/register",
     "/v1/workers",
     "/v1/audit",
+    "/v1/schedules",
+    "/v1/schedules/by-name/:unique_name",
+    "/v1/schedules/tick",
+    "/v1/schedules/:id",
+    "/v1/schedules/:id/pause",
+    "/v1/schedules/:id/resume",
+    "/v1/schedules/:id/delete",
 ];
 
 /// Structured response returned by [`PromiseJsonRouter::handle_request`].
@@ -194,6 +203,35 @@ fn parse_audit_query(query: Option<&str>) -> Result<AuditEventQuery, PromiseServ
                     PromiseServerError::InvalidRequest(format!("invalid after_seq: {err}"))
                 })?;
                 parsed.after_seq = Some(seq);
+            }
+            "limit" if !value.is_empty() => {
+                let limit = value.parse::<usize>().map_err(|err| {
+                    PromiseServerError::InvalidRequest(format!("invalid limit: {err}"))
+                })?;
+                parsed.limit = Some(limit);
+            }
+            _ => {}
+        }
+    }
+    Ok(parsed)
+}
+
+fn parse_schedule_list_query(query: Option<&str>) -> Result<ScheduleListQuery, PromiseServerError> {
+    let mut parsed = ScheduleListQuery::default();
+    let Some(raw_query) = query else {
+        return Ok(parsed);
+    };
+    for pair in raw_query.split('&').filter(|s| !s.is_empty()) {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        match key {
+            "status" if !value.is_empty() => {
+                let status = ScheduleStatus::from_str_name(value).map_err(|err| {
+                    PromiseServerError::InvalidRequest(format!("invalid status: {err}"))
+                })?;
+                parsed.status = Some(status);
+            }
+            "after_name" if !value.is_empty() => {
+                parsed.after_name = Some(value.to_owned());
             }
             "limit" if !value.is_empty() => {
                 let limit = value.parse::<usize>().map_err(|err| {
@@ -518,6 +556,130 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                 };
                 match self.server.list_audit_events(parsed_query).await {
                     Ok(page) => HttpJsonResponse::ok_json(&page),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "schedules"]) => {
+                let req: SignedRequest<CreateScheduleRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.create_schedule(req).await {
+                    Ok(outcome) => HttpJsonResponse::ok_json(&json!({
+                        "created": outcome.is_created(),
+                        "schedule": outcome.into_schedule(),
+                    })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "schedules"]) => {
+                let parsed_query = match parse_schedule_list_query(query) {
+                    Ok(q) => q,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.list_schedules(parsed_query).await {
+                    Ok(page) => HttpJsonResponse::ok_json(&page),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "schedules", "tick"]) => match self.server.tick_schedules().await {
+                Ok(report) => HttpJsonResponse::ok_json(&report),
+                Err(err) => HttpJsonResponse::from_server_error(&err),
+            },
+
+            ("GET", ["v1", "schedules", "by-name", unique_name]) => {
+                match self.server.get_schedule_by_name(unique_name).await {
+                    Ok(Some(schedule)) => {
+                        HttpJsonResponse::ok_json(&json!({ "schedule": schedule }))
+                    }
+                    Ok(None) => HttpJsonResponse::from_server_error(&PromiseServerError::Store(
+                        PromiseStoreError::NotFound,
+                    )),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "schedules", id_raw]) => {
+                let id = match parse_schedule_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.get_schedule_by_id(id).await {
+                    Ok(Some(schedule)) => {
+                        HttpJsonResponse::ok_json(&json!({ "schedule": schedule }))
+                    }
+                    Ok(None) => HttpJsonResponse::from_server_error(&PromiseServerError::Store(
+                        PromiseStoreError::ScheduleNotFound(id),
+                    )),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "schedules", id_raw, "pause"]) => {
+                let path_id = match parse_schedule_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<PauseScheduleRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.schedule_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path schedule_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.pause_schedule(req).await {
+                    Ok(schedule) => HttpJsonResponse::ok_json(&json!({ "schedule": schedule })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "schedules", id_raw, "resume"]) => {
+                let path_id = match parse_schedule_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<ResumeScheduleRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.schedule_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path schedule_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.resume_schedule(req).await {
+                    Ok(schedule) => HttpJsonResponse::ok_json(&json!({ "schedule": schedule })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "schedules", id_raw, "delete"]) => {
+                let path_id = match parse_schedule_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<DeleteScheduleRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.schedule_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path schedule_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.delete_schedule(req).await {
+                    Ok(schedule) => HttpJsonResponse::ok_json(&json!({ "schedule": schedule })),
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }

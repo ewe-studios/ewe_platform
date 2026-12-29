@@ -90,6 +90,14 @@ const PROMISE_PROCEDURES: &[&str] = &[
     procedure::LIST_WORKER_CAPABILITIES,
     procedure::POLL_PENDING_TASK,
     procedure::WATCH_PROMISE,
+    procedure::CREATE_SCHEDULE,
+    procedure::GET_SCHEDULE_BY_ID,
+    procedure::GET_SCHEDULE_BY_NAME,
+    procedure::PAUSE_SCHEDULE,
+    procedure::RESUME_SCHEDULE,
+    procedure::DELETE_SCHEDULE,
+    procedure::LIST_SCHEDULES,
+    procedure::TICK_SCHEDULES,
 ];
 
 /// Configurable request and response limits for [`PromiseWorkerHost`].
@@ -937,6 +945,51 @@ impl PromiseServerDo {
         Ok(Arc::clone(&self.inner().await?.server))
     }
 
+    async fn arm_alarm_for_wake(&self, next_wake_at: Option<u64>) {
+        if let Some(wake_ts) = next_wake_at {
+            let now_ms = u64::try_from(foundation_compact::time::unix_millis(
+                self.ctx.clock().wall_now(),
+            ))
+            .unwrap_or(0);
+            let target_ms = if wake_ts <= now_ms {
+                now_ms.saturating_add(50)
+            } else {
+                wake_ts
+            };
+            #[allow(clippy::cast_precision_loss)]
+            let date = js_sys::Date::new(&js_sys::Number::from(target_ms as f64));
+            let scheduled = worker::ScheduledTime::new(date);
+            let _ = self.state.storage().set_alarm(scheduled).await;
+        } else {
+            let _ = self.state.storage().delete_alarm().await;
+        }
+    }
+
+    fn should_sync_alarm(method: &worker::Method, path: &str) -> bool {
+        if matches!(
+            path,
+            procedure::CREATE_TASK
+                | procedure::CREATE_SCHEDULE
+                | procedure::RESUME_SCHEDULE
+                | procedure::PAUSE_SCHEDULE
+                | procedure::DELETE_SCHEDULE
+                | procedure::TICK_SCHEDULES
+        ) {
+            return true;
+        }
+        if *method != worker::Method::Post {
+            return false;
+        }
+        let clean = path.trim_end_matches('/');
+        clean == "/v1/tasks"
+            || clean == "/v1/schedules"
+            || clean == "/v1/schedules/tick"
+            || (clean.starts_with("/v1/schedules/")
+                && (clean.ends_with("/pause")
+                    || clean.ends_with("/resume")
+                    || clean.ends_with("/delete")))
+    }
+
     /// Handles one incoming `ConnectRPC` or plain HTTP/JSON request.
     ///
     /// # Errors
@@ -946,7 +999,30 @@ impl PromiseServerDo {
         let inner = self.inner().await.map_err(|err| {
             worker::Error::RustError(format!("promise server init failed: {err}"))
         })?;
-        inner.host.fetch(req).await
+        let sync_alarm = Self::should_sync_alarm(&req.method(), &req.path());
+        let response = inner.host.fetch(req).await?;
+        if sync_alarm && (200..300).contains(&response.status_code()) {
+            if let Ok(report) = inner.server.tick_schedules().await {
+                self.arm_alarm_for_wake(report.next_wake_at).await;
+            }
+        }
+        Ok(response)
+    }
+
+    /// Handles a Cloudflare Durable Object alarm by ticking due schedules and re-arming the alarm.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`worker::Error`] if initialization, ticking, or JSON encoding fails.
+    pub async fn alarm(&self) -> worker::Result<worker::Response> {
+        let inner = self.inner().await.map_err(|err| {
+            worker::Error::RustError(format!("promise server init failed: {err}"))
+        })?;
+        let report = inner.server.tick_schedules().await.map_err(|err| {
+            worker::Error::RustError(format!("promise server alarm tick failed: {err}"))
+        })?;
+        self.arm_alarm_for_wake(report.next_wake_at).await;
+        worker::Response::from_json(&report)
     }
 }
 

@@ -15,9 +15,12 @@ use foundation_connectrpc::{H1Transport, H2Transport, Transport};
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
     AuditEventPage, AuditEventQuery, CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome,
-    CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, MemoryPromiseStore, Promise,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, LockTaskRequest, MemoryPromiseStore, PauseScheduleRequest, Promise,
     PromiseConfig, PromiseId, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
+    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
+    UpdateDocumentRequest,
 };
 use foundation_core::valtron::SimulatedClock;
 use foundation_netio::http::NativeHttpClient;
@@ -27,7 +30,7 @@ use foundation_promise::{
     promise_router, HttpJsonResponse, NativeProtocolMode, PromiseJsonRouter, PromiseNativeServer,
     PromiseNativeServerConfig, PromiseNativeServerHandle, PromiseServer, PromiseServerConfig,
     PromiseServerError, RegisterWorkerPayload, RemotePromiseTransport,
-    RemotePromiseTransportConfig, WorkerRegistration,
+    RemotePromiseTransportConfig, WorkerNotifier, WorkerRegistration,
 };
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -176,6 +179,39 @@ impl SignatureVerifier for TestSignatureVerifier {
     }
 }
 
+/// Test [`WorkerNotifier`] recording every `(notify_endpoint, promise_id)` push.
+#[derive(Clone, Default)]
+pub struct RecordingWorkerNotifier {
+    events: Arc<Mutex<Vec<(String, PromiseId)>>>,
+}
+
+impl RecordingWorkerNotifier {
+    /// Returns a snapshot of all recorded `(notify_endpoint, promise_id)` pushes.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the internal mutex is poisoned.
+    #[must_use]
+    pub fn snapshot(&self) -> Vec<(String, PromiseId)> {
+        self.events.lock().expect("notifier mutex poisoned").clone()
+    }
+}
+
+impl WorkerNotifier for RecordingWorkerNotifier {
+    fn notify_task_ready<'a>(
+        &'a self,
+        notify_endpoint: &'a str,
+        promise_id: PromiseId,
+    ) -> futures::future::BoxFuture<'a, ()> {
+        let events = Arc::clone(&self.events);
+        let endpoint = notify_endpoint.to_owned();
+        Box::pin(async move {
+            let mut guard = events.lock().expect("notifier mutex poisoned");
+            guard.push((endpoint, promise_id));
+        })
+    }
+}
+
 /// Shared simulated clock, signers, and authoritative [`PromiseServer`] fixture.
 pub struct ServerTestHarness {
     /// Simulated clock injected into `Ctx`.
@@ -194,6 +230,8 @@ pub struct ServerTestHarness {
     pub untrusted: TestActorSigner,
     /// Backing in-memory promise store.
     pub store: Arc<MemoryPromiseStore>,
+    /// Recording worker notifier attached to `server`.
+    pub notifier: Arc<RecordingWorkerNotifier>,
     /// Authoritative promise server core.
     pub server: Arc<PromiseServer<MemoryPromiseStore>>,
 }
@@ -225,12 +263,11 @@ impl ServerTestHarness {
             verifier.clone(),
             store_config,
         ));
-        let server = Arc::new(PromiseServer::new(
-            store.clone(),
-            ctx.fork(),
-            verifier.clone(),
-            server_config,
-        ));
+        let notifier = Arc::new(RecordingWorkerNotifier::default());
+        let server = Arc::new(
+            PromiseServer::new(store.clone(), ctx.fork(), verifier.clone(), server_config)
+                .with_notifier(notifier.clone()),
+        );
         Self {
             clock,
             ctx,
@@ -240,6 +277,7 @@ impl ServerTestHarness {
             worker_b,
             untrusted,
             store,
+            notifier,
             server,
         }
     }
@@ -494,12 +532,124 @@ pub trait PromiseTransportDriver: Send + Sync {
         Box::pin(async move { transport.register_worker(req).await })
     }
 
+    /// Executes `register_worker_with_endpoint` through this driver.
+    fn register_worker_with_endpoint(
+        &self,
+        req: SignedRequest<RegisterWorkerPayload>,
+        notify_endpoint: Option<String>,
+    ) -> DriverFuture<'_, Result<WorkerRegistration, PromiseServerError>> {
+        let transport = self.remote_transport();
+        Box::pin(async move {
+            transport
+                .register_worker_with_endpoint(req, notify_endpoint)
+                .await
+        })
+    }
+
     /// Executes `list_worker_capabilities` through this driver.
     fn list_worker_capabilities(
         &self,
     ) -> DriverFuture<'_, Result<Vec<WorkerRegistration>, PromiseServerError>> {
         let transport = self.remote_transport();
         Box::pin(async move { transport.list_worker_capabilities().await })
+    }
+
+    /// Executes `create_schedule` through this driver.
+    fn create_schedule(
+        &self,
+        req: SignedRequest<CreateScheduleRequest>,
+    ) -> DriverFuture<
+        '_,
+        Result<
+            CreateScheduleOutcome,
+            foundation_core::durable::promises::shared::PromiseStoreError,
+        >,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.create_schedule(req).await })
+    }
+
+    /// Executes `get_schedule_by_id` through this driver.
+    fn get_schedule_by_id(
+        &self,
+        id: ScheduleId,
+    ) -> DriverFuture<
+        '_,
+        Result<Option<Schedule>, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.get_schedule_by_id(id).await })
+    }
+
+    /// Executes `get_schedule_by_name` through this driver.
+    fn get_schedule_by_name<'a>(
+        &'a self,
+        unique_name: &'a str,
+    ) -> DriverFuture<
+        'a,
+        Result<Option<Schedule>, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.get_schedule_by_name(unique_name).await })
+    }
+
+    /// Executes `pause_schedule` through this driver.
+    fn pause_schedule(
+        &self,
+        req: SignedRequest<PauseScheduleRequest>,
+    ) -> DriverFuture<
+        '_,
+        Result<Schedule, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.pause_schedule(req).await })
+    }
+
+    /// Executes `resume_schedule` through this driver.
+    fn resume_schedule(
+        &self,
+        req: SignedRequest<ResumeScheduleRequest>,
+    ) -> DriverFuture<
+        '_,
+        Result<Schedule, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.resume_schedule(req).await })
+    }
+
+    /// Executes `delete_schedule` through this driver.
+    fn delete_schedule(
+        &self,
+        req: SignedRequest<DeleteScheduleRequest>,
+    ) -> DriverFuture<
+        '_,
+        Result<Schedule, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.delete_schedule(req).await })
+    }
+
+    /// Executes `list_schedules` through this driver.
+    fn list_schedules(
+        &self,
+        query: ScheduleListQuery,
+    ) -> DriverFuture<
+        '_,
+        Result<SchedulePage, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.list_schedules(query).await })
+    }
+
+    /// Executes `tick_schedules` through this driver.
+    fn tick_schedules(
+        &self,
+    ) -> DriverFuture<
+        '_,
+        Result<TickSchedulesReport, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.tick_schedules().await })
     }
 }
 

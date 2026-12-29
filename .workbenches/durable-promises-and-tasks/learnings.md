@@ -18,6 +18,7 @@
 | L12 | Roadmap for Story 6 audit log and Story 7 foundation_promise server | Roadmap | 2026-12-28 |
 | L13 | Story 6 append-only audit log, cursor pagination, and atomic SQL batch writes | Story 6 | 2026-12-28 |
 | L14 | Story 7 foundation_promise server, worker-build js-sys requirement, and Cloudflare DO forwarding | Story 7 | 2026-12-29 |
+| L15 | Story 8 delayed promises, cron schedules, Valtron PromiseSchedulerTask, and Durable Object alarms | Story 8 | 2026-12-29 |
 
 ## L1
 
@@ -158,3 +159,15 @@ Story 7 (`07-foundation-promise-server`) settles and verifies these implementati
 - Building `ewe_sandbox` with Cloudflare deployment subcommands (`deploy`, `hosts`, `cloudflare`) requires `--features deploy-cloudflare-cli` (or `operator-cli`), not just `--features cli`.
 - `foundation_sandbox` forwards `wrangler.toml` `[[durable_objects.bindings]]` and `[[migrations]]` (`new_sqlite_classes`) through `PreparedWorkloadModules` into `DeploymentPlan`, enabling `FROM ewe/Cloudflare:0.5.0` deployments for Durable Object Workers.
 - Running `ewe_sandbox deploy --host <alias>` for Cloudflare requires a registered personal Cloudflare control plane (`ewe_sandbox hosts`), which cannot be created without the owner's email and authorization.
+
+## L15
+
+Story 8 (`08-delayed-promises-and-schedules`) settles and verifies these implementation lessons:
+
+- Delayed tasks with a future `start_at` skip immediate `WorkerNotifier` push notifications during `create_task`.
+- `PromiseServer::tick_schedules` pushes `WorkerNotifier` wakeups for both newly fired cron tasks and newly ready delayed tasks.
+- `PromiseErrorDetail` carries explicit `not_ready_start_at` and `schedule_id` fields so `NotReadyYet`, `InvalidSchedule`, `ScheduleNotFound`, and `UnauthorizedScheduleAction` round-trip losslessly over Connect Remote Procedure Call (ConnectRPC).
+- `PromiseSchedulerTask` implements Valtron `TaskIterator` with zero `loop` constructs and sleeps through `TaskStatus::Delayed` until `next_wake_at` or the fallback poll interval.
+- `PromiseServerDo` arms its Cloudflare Durable Object (DO) alarm to `next_wake_at` after task or schedule mutations and re-arms it in `alarm()`.
+- Tests that advance a simulated clock past a one-minute cron boundary must set `worker_capability_ttl_ms` above the advance window so push workers stay active.
+- Adding `jiff` to `foundation_compact` requires updating `33` nested `Cargo.lock` files so `foundation_ci check-lockfiles` passes across all `47` manifests.

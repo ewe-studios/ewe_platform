@@ -2,10 +2,14 @@
 
 use crate::core::codec::{
     decode_audit_query, decode_cancel_promise_req, decode_create_promise_req,
-    decode_create_task_req, decode_heartbeat_task_req, decode_lock_task_req,
-    decode_register_worker_req, decode_settle_promise_req, decode_settle_task_req,
-    decode_unlock_task_req, decode_update_document_req, encode_audit_page, encode_create_outcome,
-    encode_promise, encode_worker_registration, parse_promise_id, server_error_to_rpc,
+    decode_create_schedule_req, decode_create_task_req, decode_delete_schedule_req,
+    decode_heartbeat_task_req, decode_lock_task_req, decode_pause_schedule_req,
+    decode_register_worker_req, decode_resume_schedule_req, decode_schedule_list_query,
+    decode_settle_promise_req, decode_settle_task_req, decode_unlock_task_req,
+    decode_update_document_req, encode_audit_page, encode_create_outcome,
+    encode_create_schedule_outcome, encode_promise, encode_schedule, encode_schedule_page,
+    encode_tick_schedules_report, encode_worker_registration, parse_promise_id, parse_schedule_id,
+    server_error_to_rpc,
 };
 use crate::core::config::PromiseServerError;
 use crate::core::server::PromiseServer;
@@ -336,6 +340,124 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
             })
         });
         Ok(Box::pin(stream))
+    }
+
+    async fn create_schedule(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::CreateScheduleRequest>,
+    ) -> ConnectResult<Response<v1::CreateScheduleResponse>> {
+        let req = decode_create_schedule_req(request.msg).map_err(rpc_err)?;
+        let outcome = self.server.create_schedule(req).await.map_err(rpc_err)?;
+        let (created, schedule) = encode_create_schedule_outcome(&outcome).map_err(rpc_err)?;
+        Ok(Response::new(v1::CreateScheduleResponse {
+            created,
+            schedule: MessageField::some(schedule),
+            ..Default::default()
+        }))
+    }
+
+    async fn get_schedule_by_id(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::GetScheduleByIdRequest>,
+    ) -> ConnectResult<Response<v1::GetScheduleResponse>> {
+        let id = parse_schedule_id(&request.msg.schedule_id).map_err(rpc_err)?;
+        let found = self.server.get_schedule_by_id(id).await.map_err(rpc_err)?;
+        let schedule = found
+            .as_ref()
+            .map(encode_schedule)
+            .transpose()
+            .map_err(rpc_err)?
+            .map_or_else(MessageField::none, MessageField::some);
+        Ok(Response::new(v1::GetScheduleResponse {
+            schedule,
+            ..Default::default()
+        }))
+    }
+
+    async fn get_schedule_by_name(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::GetScheduleByNameRequest>,
+    ) -> ConnectResult<Response<v1::GetScheduleResponse>> {
+        let found = self
+            .server
+            .get_schedule_by_name(&request.msg.unique_name)
+            .await
+            .map_err(rpc_err)?;
+        let schedule = found
+            .as_ref()
+            .map(encode_schedule)
+            .transpose()
+            .map_err(rpc_err)?
+            .map_or_else(MessageField::none, MessageField::some);
+        Ok(Response::new(v1::GetScheduleResponse {
+            schedule,
+            ..Default::default()
+        }))
+    }
+
+    async fn pause_schedule(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::PauseScheduleRequest>,
+    ) -> ConnectResult<Response<v1::ScheduleResponse>> {
+        let req = decode_pause_schedule_req(request.msg).map_err(rpc_err)?;
+        let schedule = self.server.pause_schedule(req).await.map_err(rpc_err)?;
+        let encoded = encode_schedule(&schedule).map_err(rpc_err)?;
+        Ok(Response::new(v1::ScheduleResponse {
+            schedule: MessageField::some(encoded),
+            ..Default::default()
+        }))
+    }
+
+    async fn resume_schedule(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::ResumeScheduleRequest>,
+    ) -> ConnectResult<Response<v1::ScheduleResponse>> {
+        let req = decode_resume_schedule_req(request.msg).map_err(rpc_err)?;
+        let schedule = self.server.resume_schedule(req).await.map_err(rpc_err)?;
+        let encoded = encode_schedule(&schedule).map_err(rpc_err)?;
+        Ok(Response::new(v1::ScheduleResponse {
+            schedule: MessageField::some(encoded),
+            ..Default::default()
+        }))
+    }
+
+    async fn delete_schedule(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::DeleteScheduleRequest>,
+    ) -> ConnectResult<Response<v1::ScheduleResponse>> {
+        let req = decode_delete_schedule_req(request.msg).map_err(rpc_err)?;
+        let schedule = self.server.delete_schedule(req).await.map_err(rpc_err)?;
+        let encoded = encode_schedule(&schedule).map_err(rpc_err)?;
+        Ok(Response::new(v1::ScheduleResponse {
+            schedule: MessageField::some(encoded),
+            ..Default::default()
+        }))
+    }
+
+    async fn list_schedules(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::ListSchedulesRequest>,
+    ) -> ConnectResult<Response<v1::ListSchedulesResponse>> {
+        let query = decode_schedule_list_query(request.msg).map_err(rpc_err)?;
+        let page = self.server.list_schedules(query).await.map_err(rpc_err)?;
+        let resp = encode_schedule_page(&page).map_err(rpc_err)?;
+        Ok(Response::new(resp))
+    }
+
+    async fn tick_schedules(
+        &self,
+        _ctx: RpcCtx,
+        _request: Request<v1::TickSchedulesRequest>,
+    ) -> ConnectResult<Response<v1::TickSchedulesResponse>> {
+        let report = self.server.tick_schedules().await.map_err(rpc_err)?;
+        Ok(Response::new(encode_tick_schedules_report(&report)))
     }
 }
 

@@ -1,11 +1,15 @@
 //! Remote [`PromiseTransport`] implementation over any [`foundation_connectrpc::Transport`].
 
 use crate::core::codec::{
-    decode_audit_page, decode_create_outcome, decode_promise, decode_worker_registration,
-    encode_audit_query, encode_cancel_promise_req, encode_create_promise_req,
-    encode_create_task_req, encode_heartbeat_task_req, encode_lock_task_req,
-    encode_register_worker_req_with_endpoint, encode_settle_promise_req, encode_settle_task_req,
-    encode_unlock_task_req, encode_update_document_req, rpc_error_to_server, server_error_to_store,
+    decode_audit_page, decode_create_outcome, decode_create_schedule_outcome, decode_promise,
+    decode_schedule, decode_schedule_page, decode_tick_schedules_report,
+    decode_worker_registration, encode_audit_query, encode_cancel_promise_req,
+    encode_create_promise_req, encode_create_schedule_req, encode_create_task_req,
+    encode_delete_schedule_req, encode_heartbeat_task_req, encode_lock_task_req,
+    encode_pause_schedule_req, encode_register_worker_req_with_endpoint,
+    encode_resume_schedule_req, encode_schedule_list_query, encode_settle_promise_req,
+    encode_settle_task_req, encode_unlock_task_req, encode_update_document_req,
+    rpc_error_to_server, server_error_to_store,
 };
 use crate::core::config::{PromiseServerError, RegisterWorkerPayload, WorkerRegistration};
 use crate::proto::v1;
@@ -312,6 +316,12 @@ fn require_promise(field: Option<v1::Promise>, op: &str) -> Result<Promise, Prom
     decode_promise(wire).map_err(server_error_to_store)
 }
 
+fn require_schedule(field: Option<v1::Schedule>, op: &str) -> Result<Schedule, PromiseStoreError> {
+    let wire = field
+        .ok_or_else(|| PromiseStoreError::Storage(format!("{op} response missing schedule")))?;
+    decode_schedule(wire).map_err(server_error_to_store)
+}
+
 impl PromiseTransport for RemotePromiseTransport {
     fn name_limits(&self) -> NameLimits {
         self.config.name_limits
@@ -572,48 +582,137 @@ impl PromiseTransport for RemotePromiseTransport {
 
     fn create_schedule(
         &self,
-        _req: SignedRequest<CreateScheduleRequest>,
+        req: SignedRequest<CreateScheduleRequest>,
     ) -> PromiseFuture<'_, CreateScheduleOutcome> {
-        todo!("Story 8 Step 2")
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_create_schedule_req(&req).map_err(server_error_to_store)?;
+            let resp = client
+                .create_schedule(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            decode_create_schedule_outcome(resp.msg.created, resp.msg.schedule.into_option())
+                .map_err(server_error_to_store)
+        }))
     }
 
-    fn get_schedule_by_id(&self, _id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
-        todo!("Story 8 Step 2")
+    fn get_schedule_by_id(&self, id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .get_schedule_by_id(
+                    RpcCtx::background(),
+                    Request::new(v1::GetScheduleByIdRequest {
+                        schedule_id: id.to_string(),
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .schedule
+                .into_option()
+                .map(decode_schedule)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
     }
 
     fn get_schedule_by_name<'a>(
         &'a self,
-        _unique_name: &'a str,
+        unique_name: &'a str,
     ) -> PromiseFuture<'a, Option<Schedule>> {
-        todo!("Story 8 Step 2")
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .get_schedule_by_name(
+                    RpcCtx::background(),
+                    Request::new(v1::GetScheduleByNameRequest {
+                        unique_name: unique_name.to_owned(),
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .schedule
+                .into_option()
+                .map(decode_schedule)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
     }
 
     fn pause_schedule(
         &self,
-        _req: SignedRequest<PauseScheduleRequest>,
+        req: SignedRequest<PauseScheduleRequest>,
     ) -> PromiseFuture<'_, Schedule> {
-        todo!("Story 8 Step 2")
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_pause_schedule_req(&req);
+            let resp = client
+                .pause_schedule(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            require_schedule(resp.msg.schedule.into_option(), "pause_schedule")
+        }))
     }
 
     fn resume_schedule(
         &self,
-        _req: SignedRequest<ResumeScheduleRequest>,
+        req: SignedRequest<ResumeScheduleRequest>,
     ) -> PromiseFuture<'_, Schedule> {
-        todo!("Story 8 Step 2")
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_resume_schedule_req(&req);
+            let resp = client
+                .resume_schedule(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            require_schedule(resp.msg.schedule.into_option(), "resume_schedule")
+        }))
     }
 
     fn delete_schedule(
         &self,
-        _req: SignedRequest<DeleteScheduleRequest>,
+        req: SignedRequest<DeleteScheduleRequest>,
     ) -> PromiseFuture<'_, Schedule> {
-        todo!("Story 8 Step 2")
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_delete_schedule_req(&req);
+            let resp = client
+                .delete_schedule(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            require_schedule(resp.msg.schedule.into_option(), "delete_schedule")
+        }))
     }
 
-    fn list_schedules(&self, _query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
-        todo!("Story 8 Step 2")
+    fn list_schedules(&self, query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .list_schedules(
+                    RpcCtx::background(),
+                    Request::new(encode_schedule_list_query(&query)),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            decode_schedule_page(resp.msg).map_err(server_error_to_store)
+        }))
     }
 
     fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
-        todo!("Story 8 Step 2")
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .tick_schedules(
+                    RpcCtx::background(),
+                    Request::new(v1::TickSchedulesRequest::default()),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            decode_tick_schedules_report(&resp.msg).map_err(server_error_to_store)
+        }))
     }
 }
