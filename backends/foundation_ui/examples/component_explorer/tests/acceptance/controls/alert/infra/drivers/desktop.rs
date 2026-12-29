@@ -215,7 +215,7 @@ fn window_scroll_anchor(
     frame_bottom: f64,
     fallback: &str,
 ) -> String {
-    let mid = (top_margin + frame_bottom) / 2.0;
+    let mid = f64::midpoint(top_margin, frame_bottom);
     window
         .elements
         .iter()
