@@ -129,8 +129,7 @@ async fn process_order(
 
 async fn run() -> WorkflowResult<()> {
     let ctx = Ctx::host();
-    let requester = Arc::new(Ed25519ActorSigner::from_seed([1_u8; 32]));
-    let worker_signer = Arc::new(Ed25519ActorSigner::from_seed([2_u8; 32]));
+    let requester = Arc::new(Ed25519ActorSigner::from_name("checkout-client"));
     let verifier = Arc::new(Ed25519SignatureVerifier::new());
 
     let store = Arc::new(MemoryPromiseStore::new(
@@ -156,11 +155,21 @@ async fn run() -> WorkflowResult<()> {
         .map_err(|err| err.change_context(WorkflowError::Worker))?;
 
     let worker_transport: Arc<dyn PromiseTransport> = transport;
-    let worker = DurableWorker::builder(worker_transport, worker_signer, ctx.fork(), registry)
+    let mut workers = Vec::new();
+    for worker_name in ["worker-1", "worker-2", "worker-3"] {
+        let worker_signer = Arc::new(Ed25519ActorSigner::from_name(worker_name));
+        let worker = DurableWorker::builder(
+            Arc::clone(&worker_transport),
+            worker_signer,
+            ctx.fork(),
+            registry.clone(),
+        )
         .with_config(WorkerConfig::default())
         .build()
         .start()
         .map_err(|err| err.change_context(WorkflowError::Worker))?;
+        workers.push(worker);
+    }
 
     let settled = client
         .task::<process_order>(PromisePayload::text("order-100"))
@@ -172,7 +181,9 @@ async fn run() -> WorkflowResult<()> {
         .await
         .map_err(|err| err.change_context(WorkflowError::Client))?;
 
-    worker.stop();
+    for worker in &workers {
+        worker.stop();
+    }
 
     println!("=== Durable Promise Workflow Summary ===");
     println!("unique_name:        {}", settled.unique_name);

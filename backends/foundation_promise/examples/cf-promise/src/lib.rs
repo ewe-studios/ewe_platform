@@ -4,9 +4,7 @@
 //! in [`ActionRegistry`], and delegates Durable Object and edge routing logic to
 //! `foundation_promise::worker`.
 
-use foundation_compact::crypto::{
-    ActorPublicKey, ActorSigner, Blake3Hasher, RequestSignature, SignatureVerifier, SigningError,
-};
+use foundation_compact::crypto::{Ed25519ActorSigner, Ed25519SignatureVerifier};
 use foundation_core::durable::promises::shared::{
     ActionRegistry, DocumentMetadata, PromiseDocument, PromisePayload, TaskContext,
 };
@@ -33,66 +31,6 @@ fn signing_secret(env: &Env) -> String {
     env.var("PROMISE_SIGNING_SECRET")
         .map(|val| val.to_string())
         .unwrap_or_else(|_| String::from(DEFAULT_SIGNING_SECRET))
-}
-
-struct ExampleSigner {
-    public_key: ActorPublicKey,
-    secret_key: [u8; 32],
-}
-
-impl ExampleSigner {
-    fn new(shared_secret: &str, actor_id: &str) -> Self {
-        let public_key = ActorPublicKey::new(actor_id.as_bytes().to_vec());
-        let secret_key =
-            Blake3Hasher::hash_bytes(format!("cf-promise:{shared_secret}:{actor_id}").as_bytes());
-        Self {
-            public_key,
-            secret_key,
-        }
-    }
-
-    fn mac(secret_key: &[u8; 32], message: &[u8]) -> [u8; 32] {
-        let mut combined = Vec::with_capacity(32 + message.len());
-        combined.extend_from_slice(secret_key);
-        combined.extend_from_slice(message);
-        Blake3Hasher::hash_bytes(&combined)
-    }
-}
-
-impl ActorSigner for ExampleSigner {
-    fn public_key(&self) -> &ActorPublicKey {
-        &self.public_key
-    }
-
-    fn sign(&self, message: &[u8]) -> Result<RequestSignature, SigningError> {
-        Ok(RequestSignature::new(
-            Self::mac(&self.secret_key, message).to_vec(),
-        ))
-    }
-}
-
-/// Verifies any actor signed with the deployment's shared secret and its actor identifier.
-struct ExampleVerifier {
-    shared_secret: String,
-}
-
-impl SignatureVerifier for ExampleVerifier {
-    fn verify(
-        &self,
-        public_key: &ActorPublicKey,
-        message: &[u8],
-        signature: &RequestSignature,
-    ) -> Result<(), SigningError> {
-        let actor_id = std::str::from_utf8(public_key.as_bytes())
-            .map_err(|_| SigningError::InvalidSignature)?;
-        let expected_signer = ExampleSigner::new(&self.shared_secret, actor_id);
-        let expected = ExampleSigner::mac(&expected_signer.secret_key, message);
-        if signature.as_bytes() == expected.as_slice() {
-            Ok(())
-        } else {
-            Err(SigningError::InvalidSignature)
-        }
-    }
 }
 
 fn payload_text(payload: &PromisePayload) -> &str {
@@ -207,9 +145,7 @@ pub struct PromiseServerDo {
 impl DurableObject for PromiseServerDo {
     fn new(state: State, env: Env) -> Self {
         ensure_pool();
-        let verifier = Arc::new(ExampleVerifier {
-            shared_secret: signing_secret(&env),
-        });
+        let verifier = Arc::new(Ed25519SignatureVerifier::new());
         let ctx = foundation_core::env::host();
         Self {
             inner: GenericPromiseServerDo::new(state, env, ctx, verifier),
@@ -234,7 +170,10 @@ impl DurableObject for PromiseWorkerDo {
             .id()
             .name()
             .unwrap_or_else(|| String::from("worker-default"));
-        let signer = Arc::new(ExampleSigner::new(&signing_secret(&env), &worker_id));
+        let signer = Arc::new(Ed25519ActorSigner::from_name_with_secret(
+            &worker_id,
+            signing_secret(&env).as_bytes(),
+        ));
         let ctx = foundation_core::env::host();
         Self {
             inner: GenericPromiseWorkerDo::new(

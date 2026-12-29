@@ -236,3 +236,61 @@ fn actor_signer_and_verifier_round_trip() {
         "signing failed: backend"
     );
 }
+
+#[cfg(all(feature = "crypto-ed25519", feature = "crypto-blake3"))]
+#[test]
+fn ed25519_from_name_and_from_name_with_secret_are_deterministic_and_verify() {
+    use foundation_compact::crypto::{Ed25519ActorSigner, Ed25519SignatureVerifier};
+
+    let verifier = Ed25519SignatureVerifier::new();
+    let message = b"promise:order-100:claim";
+
+    let worker_one_a = Ed25519ActorSigner::from_name("worker-1");
+    let worker_one_b = Ed25519ActorSigner::from_name("worker-1");
+    let worker_two = Ed25519ActorSigner::from_name("worker-2");
+    let client = Ed25519ActorSigner::from_name("checkout-client");
+
+    assert_eq!(worker_one_a.public_key(), worker_one_b.public_key());
+    assert_ne!(worker_one_a.public_key(), worker_two.public_key());
+    assert_ne!(worker_one_a.public_key(), client.public_key());
+    assert_ne!(worker_two.public_key(), client.public_key());
+
+    let name_sig = worker_one_a.sign(message).unwrap();
+    assert_eq!(
+        verifier.verify(worker_one_b.public_key(), message, &name_sig),
+        Ok(())
+    );
+    assert_eq!(
+        verifier.verify(worker_two.public_key(), message, &name_sig),
+        Err(SigningError::InvalidSignature)
+    );
+
+    let keyed_a = Ed25519ActorSigner::from_name_with_secret("worker-1", b"cluster-secret");
+    let keyed_b = Ed25519ActorSigner::from_name_with_secret("worker-1", b"cluster-secret");
+    let keyed_other_secret = Ed25519ActorSigner::from_name_with_secret("worker-1", b"other-secret");
+    let keyed_split_one = Ed25519ActorSigner::from_name_with_secret("a", b"bc");
+    let keyed_split_two = Ed25519ActorSigner::from_name_with_secret("ab", b"c");
+
+    assert_eq!(keyed_a.public_key(), keyed_b.public_key());
+    assert_ne!(keyed_a.public_key(), worker_one_a.public_key());
+    assert_ne!(keyed_a.public_key(), keyed_other_secret.public_key());
+    assert_ne!(keyed_split_one.public_key(), keyed_split_two.public_key());
+
+    let keyed_sig = keyed_a.sign(message).unwrap();
+    assert_eq!(
+        verifier.verify(keyed_b.public_key(), message, &keyed_sig),
+        Ok(())
+    );
+    assert_eq!(
+        verifier.verify(keyed_other_secret.public_key(), message, &keyed_sig),
+        Err(SigningError::InvalidSignature)
+    );
+    assert_eq!(
+        verifier.verify(
+            keyed_b.public_key(),
+            b"promise:order-100:tamper",
+            &keyed_sig
+        ),
+        Err(SigningError::InvalidSignature)
+    );
+}

@@ -202,6 +202,43 @@ impl Ed25519ActorSigner {
         fill(&mut seed)?;
         Ok(Self::from_seed(seed))
     }
+
+    /// Derives a deterministic Ed25519 actor signer from `name`.
+    ///
+    /// Hashes `"ewe:ed25519:actor:v1:"` and `name` bytes with BLAKE3 to create the seed.
+    #[cfg(feature = "crypto-blake3")]
+    #[must_use]
+    pub fn from_name(name: &str) -> Self {
+        const DOMAIN: &[u8] = b"ewe:ed25519:actor:v1:";
+        let mut input =
+            zeroize::Zeroizing::new(Vec::with_capacity(DOMAIN.len().saturating_add(name.len())));
+        input.extend_from_slice(DOMAIN);
+        input.extend_from_slice(name.as_bytes());
+        Self::from_seed(Blake3Hasher::hash_bytes(&input))
+    }
+
+    /// Derives a deterministic Ed25519 actor signer from `name` and `secret`.
+    ///
+    /// Hashes `"ewe:ed25519:actor-keyed:v1:"`, a 64-bit little-endian `name` length, `name`, and
+    /// `secret` with BLAKE3.
+    #[cfg(feature = "crypto-blake3")]
+    #[must_use]
+    pub fn from_name_with_secret(name: &str, secret: &[u8]) -> Self {
+        const DOMAIN: &[u8] = b"ewe:ed25519:actor-keyed:v1:";
+        let name_bytes = name.as_bytes();
+        let name_len = u64::try_from(name_bytes.len()).unwrap_or(u64::MAX);
+        let capacity = DOMAIN
+            .len()
+            .saturating_add(8)
+            .saturating_add(name_bytes.len())
+            .saturating_add(secret.len());
+        let mut input = zeroize::Zeroizing::new(Vec::with_capacity(capacity));
+        input.extend_from_slice(DOMAIN);
+        input.extend_from_slice(&name_len.to_le_bytes());
+        input.extend_from_slice(name_bytes);
+        input.extend_from_slice(secret);
+        Self::from_seed(Blake3Hasher::hash_bytes(&input))
+    }
 }
 
 #[cfg(feature = "crypto-ed25519")]
