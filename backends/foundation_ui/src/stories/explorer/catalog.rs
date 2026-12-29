@@ -162,11 +162,11 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
         };
     }
     let masthead = catalog_masthead(state, ctx);
-    let hide_ios_chrome = native_ios(ctx) && components && state.panel_open;
+    let hide_mobile_chrome = native_mobile(ctx) && components && state.panel_open;
     foundation_ui_runtime::html! {
         <Stack id="component-catalog" class="explorer-shell" lang={locale.tag()} dir={locale.direction()}>
             {masthead.children}
-            <SegmentedControl id="catalog-sections" class="explorer-sections tabs-strip" a11y_label="Catalog sections" axis="horizontal" hidden={hide_ios_chrome}>
+            <SegmentedControl id="catalog-sections" class="explorer-sections tabs-strip" a11y_label="Catalog sections" axis="horizontal" hidden={hide_mobile_chrome}>
                 {components_tab}{stories_tab}
             </SegmentedControl>
             {title}
@@ -183,7 +183,7 @@ fn catalog<const SERVER: bool>(state: &Document, ctx: &Context, show_search: boo
 
 fn catalog_masthead(state: &Document, ctx: &Context) -> Html {
     let components = state.section == Section::Components;
-    let ios_detail = components && state.panel_open && native_ios(ctx);
+    let mobile_detail = components && state.panel_open && native_mobile(ctx);
     let hidden = components && state.panel_open && native_desktop(ctx);
     let intro = if components {
         foundation_i18n::text!(
@@ -206,7 +206,7 @@ fn catalog_masthead(state: &Document, ctx: &Context) -> Html {
             </Stack>
         };
     }
-    let nav_title = if ios_detail {
+    let nav_title = if mobile_detail {
         active_panel(state).map_or_else(
             || foundation_i18n::text!(ctx.inner(), "Component Explorer"),
             |panel| (panel.title)(ctx.inner()),
@@ -217,7 +217,7 @@ fn catalog_masthead(state: &Document, ctx: &Context) -> Html {
     foundation_ui_runtime::html! {
         <Stack>
             <NavigationTitle id="catalog-title" class="explorer-heading" hidden={hidden}>{nav_title}</NavigationTitle>
-            <Text id="catalog-intro" class="explorer-intro" hidden={hidden || ios_detail}>{intro}</Text>
+            <Text id="catalog-intro" class="explorer-intro" hidden={hidden || mobile_detail}>{intro}</Text>
         </Stack>
     }
 }
@@ -851,6 +851,14 @@ fn native_desktop(render: &Context) -> bool {
 
 fn native_ios(render: &Context) -> bool {
     render.surface() == MountSurface::Native && render.platform() == Platform::Ios
+}
+
+fn native_android(render: &Context) -> bool {
+    render.surface() == MountSurface::Native && render.platform() == Platform::Android
+}
+
+fn native_mobile(render: &Context) -> bool {
+    native_ios(render) || native_android(render)
 }
 
 pub(super) fn panel_list<const SERVER: bool>(state: &Document, render: &Context) -> Html {

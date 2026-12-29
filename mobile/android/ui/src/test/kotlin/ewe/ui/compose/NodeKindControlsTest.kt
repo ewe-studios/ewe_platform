@@ -223,4 +223,18 @@ class NodeKindControlsTest {
         assertTrue(isTextAreaReadOnly(listOf("kit-form-bio", "input-read-only")))
         assertFalse(isTextAreaReadOnly(listOf("kit-form-bio")))
     }
+
+    @Test
+    fun floatingNotificationConfigAndAutoDismissParserUseDefaultsAndOverrides() {
+        val defaults = FloatingNotificationConfig()
+        assertEquals(12f, defaults.topPaddingDp)
+        assertEquals(16f, defaults.horizontalMarginDp)
+        assertEquals(360f, defaults.maxWidthDp)
+        assertEquals(4000L, defaults.autoDismissMs)
+
+        assertEquals(4000L, parseToastAutoDismissMs(listOf("kit-confirm-toast"), defaults.autoDismissMs))
+        assertEquals(2500L, parseToastAutoDismissMs(listOf("notification-card", "toast-auto-ms-2500"), defaults.autoDismissMs))
+        assertEquals(0L, parseToastAutoDismissMs(listOf("toast-auto-ms-0"), defaults.autoDismissMs))
+        assertEquals(4000L, parseToastAutoDismissMs(listOf("toast-auto-ms-bad"), defaults.autoDismissMs))
+    }
 }

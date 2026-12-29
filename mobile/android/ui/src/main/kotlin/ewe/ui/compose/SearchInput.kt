@@ -1,9 +1,17 @@
 package ewe.ui.compose
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -12,9 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,7 +32,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -46,6 +52,7 @@ internal fun SearchInput(record: NodeRecord, bridge: EventBridge, modifier: Modi
     val initial = record.props[PropId.VALUE]?.label.orEmpty()
     val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
     val isEmbeddedSearch = "kit-combo-search" in classes || "select-search-input" in classes
+    val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
     val currentRecord by rememberUpdatedState(record)
     val currentBridge by rememberUpdatedState(bridge)
     var query by remember(record.renderIdentity) { mutableStateOf(initial) }
@@ -81,12 +88,12 @@ internal fun SearchInput(record: NodeRecord, bridge: EventBridge, modifier: Modi
         focus.clearFocus()
     }
     val placeholderText = record.props[PropId.PLACEHOLDER]?.label.orEmpty()
+    val textColor = if (enabled) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+    }
     if (isEmbeddedSearch) {
-        val textColor = if (enabled) {
-            MaterialTheme.colorScheme.onSurface
-        } else {
-            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-        }
         val textStyle = MaterialTheme.typography.bodyMedium.copy(color = textColor)
         BasicTextField(
             value = query,
@@ -121,32 +128,86 @@ internal fun SearchInput(record: NodeRecord, bridge: EventBridge, modifier: Modi
         )
         return
     }
-    val container = SearchBarDefaults.colors().containerColor
-    TextField(
-        value = query,
-        onValueChange = change,
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { submit() }),
-        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
-        shape = SearchBarDefaults.inputFieldShape,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = container,
-            unfocusedContainerColor = container,
-            disabledContainerColor = container,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-        ),
-        enabled = enabled,
-        placeholder = { Text(placeholderText) },
-        leadingIcon = { Icon(painterResource(R.drawable.ewe_search), contentDescription = null) },
-        trailingIcon = if (query.isEmpty()) null else {
-            {
-                IconButton(onClick = { change("") }, enabled = enabled) {
-                    Icon(painterResource(R.drawable.ewe_clear), stringResource(R.string.ewe_clear_search))
+
+    val containerColor = if (isMaterial) {
+        SearchBarDefaults.colors().containerColor
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    val shape = if (isMaterial) CircleShape else RoundedCornerShape(8.dp)
+    val border = if (isMaterial) {
+        null
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+    val minHeight = if (isMaterial) 56.dp else 44.dp
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(color = textColor)
+    val hintText = placeholderText.ifBlank { "Search components" }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeight),
+        shape = shape,
+        color = containerColor,
+        border = border,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ewe_search),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = change,
+                modifier = Modifier.weight(1f),
+                enabled = enabled,
+                singleLine = true,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { submit() }),
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = hintText,
+                                style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { change("") },
+                    enabled = enabled,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ewe_clear),
+                        contentDescription = stringResource(R.string.ewe_clear_search),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
-        },
-    )
+        }
+    }
 }

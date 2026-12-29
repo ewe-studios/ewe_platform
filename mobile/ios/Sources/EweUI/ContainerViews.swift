@@ -1,5 +1,97 @@
 import SwiftUI
 
+/// Configurable layout and auto-dismiss timing for hoisted floating notifications on Apple platforms.
+public struct EweFloatingNotificationConfig: Sendable, Equatable {
+  public var topPadding: CGFloat
+  public var horizontalMargin: CGFloat
+  public var maxWidth: CGFloat
+  public var autoDismissMs: UInt64
+
+  public init(
+    topPadding: CGFloat = 12,
+    horizontalMargin: CGFloat = 16,
+    maxWidth: CGFloat = 360,
+    autoDismissMs: UInt64 = 4000
+  ) {
+    self.topPadding = topPadding
+    self.horizontalMargin = horizontalMargin
+    self.maxWidth = maxWidth
+    self.autoDismissMs = autoDismissMs
+  }
+}
+
+/// Renders a hoisted floating notification banner with optional manual close and auto-dismiss.
+@MainActor struct EweFloatingNotificationBanner<Content: View>: View {
+  let contentSignature: String
+  let wrapAsToastCard: Bool
+  let autoDismissMs: UInt64?
+  let config: EweFloatingNotificationConfig
+  @ViewBuilder let content: () -> Content
+  @State private var dismissed = false
+
+  var body: some View {
+    if !dismissed {
+      VStack(spacing: 8) {
+        if wrapAsToastCard {
+          HStack(alignment: .center, spacing: 8) {
+            content()
+              .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+              dismissed = true
+            } label: {
+              Image(systemName: "xmark")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ewe-notification-dismiss")
+            .accessibilityLabel("Dismiss notification")
+          }
+          .padding(.leading, 14)
+          .padding(.trailing, 8)
+          .padding(.vertical, 10)
+          .frame(maxWidth: config.maxWidth)
+          #if os(iOS)
+            .background(
+              Color(uiColor: .secondarySystemGroupedBackground),
+              in: RoundedRectangle(cornerRadius: 12)
+            )
+          #else
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+          #endif
+          .overlay(
+            RoundedRectangle(cornerRadius: 12)
+              .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+          )
+          .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+          .padding(.top, config.topPadding)
+          .padding(.horizontal, config.horizontalMargin)
+          .accessibilityIdentifier("ewe-notification-card")
+        } else {
+          content()
+            .frame(maxWidth: config.maxWidth)
+            .padding(.top, config.topPadding)
+            .padding(.horizontal, config.horizontalMargin)
+        }
+        Spacer(minLength: 0)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .onChange(of: contentSignature) { _, _ in
+        dismissed = false
+      }
+      .task(id: contentSignature) {
+        guard let delayMs = autoDismissMs, delayMs > 0 else { return }
+        try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
+        if !Task.isCancelled {
+          dismissed = true
+        }
+      }
+    }
+  }
+}
+
 private struct InsideHorizontalScrollKey: EnvironmentKey {
   static let defaultValue = false
 }

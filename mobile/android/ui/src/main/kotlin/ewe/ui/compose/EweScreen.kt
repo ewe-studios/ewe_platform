@@ -483,7 +483,26 @@ private fun RenderContent(
                     mod.sizeProp(heightProp, false)
                 }
             }
-        if (record.props[PropId.WIDTH] == null && !("picker-tile" in classes)) {
+        val isMaterialCalendarExpand = isMaterial && LocalInsidePickerDialog.current && (
+            ("kit-dp-cal" in classes && "kit-dp-cal-2" !in classes) ||
+                ("kit-calendar-grids" in classes && "kit-dp-grids-2" !in classes) ||
+                ("kit-calendar-nav" in classes && "kit-dp-nav-2" !in classes) ||
+                "kit-calendar-month" in classes ||
+                "calendar-day-grid" in classes ||
+                "calendar-day-row" in classes ||
+                "kit-dp-cal-col" in classes ||
+                "kit-dp-popup-body" in classes ||
+                "kit-dp-popup-row" in classes ||
+                "kit-dp-presets" in classes
+            )
+        val isMaterialCalendarDaySize = isMaterial && "calendar-month-day" in classes
+        val isMaterialCalendarOutsideSize = isMaterial && LocalInsidePickerDialog.current &&
+            ("kit-calendar-weekday" in classes || "calendar-adjacent" in classes || "calendar-outside" in classes)
+        if (isMaterialCalendarExpand) {
+            m = m.fillMaxWidth()
+        } else if (isMaterialCalendarDaySize) {
+            m = m.requiredSize(40.dp)
+        } else if (record.props[PropId.WIDTH] == null && !("picker-tile" in classes) && !isMaterialCalendarOutsideSize) {
             when {
                 appearance.fillWidth -> m = m.fillMaxWidth()
                 appearance.widthPercent != null -> m = m.fillMaxWidth(appearance.widthPercent)
@@ -503,7 +522,10 @@ private fun RenderContent(
                 }
             }
         }
-        if (record.props[PropId.HEIGHT] == null && !("picker-tile" in classes)) {
+        val isStandaloneSearch = record.kind == NodeKind.SEARCH_INPUT &&
+            "kit-combo-search" !in classes &&
+            "select-search-input" !in classes
+        if (record.props[PropId.HEIGHT] == null && !("picker-tile" in classes) && !isStandaloneSearch) {
             when {
                 appearance.fillHeight -> if (!LocalInsideVerticalScroll.current) m = m.fillMaxHeight()
                 appearance.height != null -> {
@@ -622,8 +644,26 @@ private fun RenderContent(
         "kit-empty-outline-panel" in classes ||
         "kit-empty-constrained-panel" in classes ||
         "form-name-group" in classes
+    val isMaterialCalendarDay = isMaterial && "calendar-month-day" in classes
+    val isMaterialCalendarSelected = isMaterialCalendarDay &&
+        ("calendar-selected" in classes || record.flag(PropId.CHECKED))
+    val isMaterialCalendarInRange = isMaterialCalendarDay &&
+        !isMaterialCalendarSelected &&
+        "calendar-in-range" in classes
+    val isMaterialCalendarToday = isMaterialCalendarDay &&
+        !isMaterialCalendarSelected &&
+        "calendar-today" in classes
+    val isMaterialDatePreset = isMaterial && "kit-dp-preset" in classes
+    val isMaterialTimeSegments = isMaterial && record.kind == NodeKind.STACK && "time-segments" in classes
+    val isMaterialTimeSegment = isMaterial && "time-segment" in classes
+    val isMaterialTimePeriod = isMaterialTimeSegment && "time-period-segment" in classes
+    val isMaterialTimeHour = isMaterialTimeSegment && !isMaterialTimePeriod &&
+        record.props[PropId.VALUE]?.label == "hour"
     val joinedShape = joinedButtonShape(classes, appearance.radius ?: 6f, isMaterial)
     val shape = when {
+        isMaterialCalendarDay -> CircleShape
+        isMaterialTimeSegment -> RoundedCornerShape(8.dp)
+        isMaterialDatePreset -> RoundedCornerShape(20.dp)
         insideMenuPopup && styledButton -> RoundedCornerShape(if (isMaterial) 12.dp else 6.dp)
         joinedShape != null -> joinedShape
         !isMaterial || preserveExplicitRadius -> appearance.shape
@@ -636,6 +676,13 @@ private fun RenderContent(
         else -> appearance.shape
     }
     val resolvedBackground: Color? = when {
+        isMaterialCalendarSelected -> MaterialTheme.colorScheme.primary
+        isMaterialCalendarInRange -> MaterialTheme.colorScheme.secondaryContainer
+        isMaterialCalendarDay -> Color.Transparent
+        isMaterialTimeSegments -> Color.Transparent
+        isMaterialTimePeriod -> MaterialTheme.colorScheme.tertiaryContainer
+        isMaterialTimeHour -> MaterialTheme.colorScheme.primaryContainer
+        isMaterialTimeSegment -> MaterialTheme.colorScheme.surfaceContainerHighest
         insideMenuPopup && styledButton -> when {
             record.flag(PropId.CHECKED) && isMaterial -> MaterialTheme.colorScheme.secondaryContainer
             "kit-combo-highlight" in classes && isMaterial -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
@@ -657,18 +704,50 @@ private fun RenderContent(
             appearance.background != null && appearance.background.alpha > 0f &&
             appearance.background.isNeutral() ->
             if (appearance.border != null) MaterialTheme.colorScheme.surfaceContainerLow
+            else if ("explorer-shell" in classes) MaterialTheme.colorScheme.surface
             else MaterialTheme.colorScheme.surfaceContainerLowest
         else -> appearance.background
     }
-    val resolvedBorderSpec: BorderSpec? = BorderSpec.fromAppearance(appearance)?.let { spec ->
-        if (insideMenuPopup && (styledButton || (record.kind == NodeKind.STACK && "menu-separator" !in classes && "kit-combo-search-bar" !in classes && "kit-combo-footer" !in classes))) null
-        else if (!isMaterial) spec
-        else if (styledButton && (isPrimaryStyledButton || isSecondaryStyledButton) && !isCompactPaletteControl) null
-        else if (keepPalette) spec
-        else if (spec.color.isNeutral()) spec.copy(color = MaterialTheme.colorScheme.outlineVariant)
-        else spec
+    val resolvedBorderSpec: BorderSpec? = when {
+        isMaterialCalendarToday -> BorderSpec(
+            color = MaterialTheme.colorScheme.primary,
+            top = 1f,
+            bottom = 1f,
+            left = 1f,
+            right = 1f,
+            dashed = false,
+        )
+        isMaterialCalendarDay -> null
+        isMaterialTimeSegments -> null
+        isMaterialTimePeriod -> BorderSpec(
+            color = MaterialTheme.colorScheme.outline,
+            top = 1f,
+            bottom = 1f,
+            left = 1f,
+            right = 1f,
+            dashed = false,
+        )
+        isMaterialTimeSegment -> null
+        else -> BorderSpec.fromAppearance(appearance)?.let { spec ->
+            if (insideMenuPopup && (styledButton || (record.kind == NodeKind.STACK && "menu-separator" !in classes && "kit-combo-search-bar" !in classes && "kit-combo-footer" !in classes))) null
+            else if (!isMaterial) spec
+            else if (styledButton && (isPrimaryStyledButton || isSecondaryStyledButton) && !isCompactPaletteControl) null
+            else if (keepPalette) spec
+            else if (spec.color.isNeutral()) spec.copy(color = MaterialTheme.colorScheme.outlineVariant)
+            else spec
+        }
     }
     val resolvedButtonForeground: Color? = when {
+        isMaterialCalendarSelected -> MaterialTheme.colorScheme.onPrimary
+        isMaterialCalendarInRange -> MaterialTheme.colorScheme.onSecondaryContainer
+        isMaterialCalendarDay && (!enabled || "calendar-disabled" in classes) ->
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        isMaterialCalendarToday -> MaterialTheme.colorScheme.primary
+        isMaterialCalendarDay -> MaterialTheme.colorScheme.onSurface
+        isMaterialTimePeriod -> MaterialTheme.colorScheme.onTertiaryContainer
+        isMaterialTimeHour -> MaterialTheme.colorScheme.onPrimaryContainer
+        isMaterialTimeSegment -> MaterialTheme.colorScheme.onSurface
+        isMaterialDatePreset -> MaterialTheme.colorScheme.primary
         insideMenuPopup && styledButton -> when {
             !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
             isDangerStyledButton -> MaterialTheme.colorScheme.error
@@ -687,7 +766,10 @@ private fun RenderContent(
         else -> appearance.foreground
     }
     val hidePickerTabsChrome = isMaterial && LocalInsidePickerDialog.current && "picker-tabs" in classes
-    if (!isModal && !isTextLinkButton && !hidePickerTabsChrome) {
+    val isStandaloneSearchNode = record.kind == NodeKind.SEARCH_INPUT &&
+        "kit-combo-search" !in classes &&
+        "select-search-input" !in classes
+    if (!isModal && !isTextLinkButton && !hidePickerTabsChrome && !isStandaloneSearchNode) {
         if (appearance.pressShadow || "notification-card" in classes) {
             m = m.shadow(if ("notification-card" in classes) 8.dp else 2.dp, shape)
         }
@@ -713,7 +795,8 @@ private fun RenderContent(
         !isPopupSurface &&
         stackChildNodes.any { forwardedChildLayout(it, store, style, dark, narrow).position in ABSOLUTE_POSITIONS }
     if (appearance.paddingInsets.isNonZero && !styledButton && !isModal && !hasAbsoluteOverlays &&
-        record.kind != NodeKind.TEXT_INPUT && record.kind != NodeKind.TEXTAREA && !hidePickerTabsChrome
+        record.kind != NodeKind.TEXT_INPUT && record.kind != NodeKind.TEXTAREA &&
+        !isStandaloneSearchNode && !hidePickerTabsChrome
     ) {
         m = m.padding(appearance.paddingInsets.toPaddingValues())
     }
@@ -815,48 +898,120 @@ private fun RenderContent(
                         if (isFloatingNotification) {
                             if (record.children.isEmpty()) return@CompositionLocalProvider
                             val isBottomToast = classes.any { it.startsWith("toast-bottom-") }
-                            val positionProvider = remember(isBottomToast) {
-                                object : PopupPositionProvider {
-                                    override fun calculatePosition(
-                                        anchorBounds: IntRect,
-                                        windowSize: IntSize,
-                                        layoutDirection: LayoutDirection,
-                                        popupContentSize: IntSize,
-                                    ): IntOffset {
-                                        val x = ((windowSize.width - popupContentSize.width) / 2).coerceAtLeast(0)
-                                        val y = if (isBottomToast) {
-                                            (windowSize.height - popupContentSize.height).coerceAtLeast(0)
-                                        } else {
-                                            0
-                                        }
-                                        return IntOffset(x, y)
-                                    }
+                            val hasCardChildren = nodes.any { child ->
+                                val childClasses = child.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+                                "notification-card" in childClasses || "toast-card" in childClasses
+                            }
+                            val config = LocalFloatingNotificationConfig.current
+                            val autoDismissMs = parseToastAutoDismissMs(classes, config.autoDismissMs)
+                            val contentSignature = buildString {
+                                append(record.id)
+                                append('|')
+                                append(record.text.orEmpty())
+                                for (child in nodes) {
+                                    append('|')
+                                    append(child.id)
+                                    append(':')
+                                    append(child.text.orEmpty())
                                 }
                             }
-                            Popup(
-                                popupPositionProvider = positionProvider,
-                                properties = PopupProperties(
-                                    focusable = false,
-                                    dismissOnBackPress = false,
-                                    dismissOnClickOutside = false,
-                                    clippingEnabled = false,
-                                ),
-                            ) {
-                                val edgePad = if (isBottomToast) {
-                                    Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp)
-                                } else {
-                                    Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
+                            var dismissed by remember(contentSignature) { mutableStateOf(false) }
+                            if (!hasCardChildren && autoDismissMs > 0L) {
+                                LaunchedEffect(contentSignature, autoDismissMs) {
+                                    kotlinx.coroutines.delay(autoDismissMs)
+                                    dismissed = true
                                 }
-                                Column(
-                                    modifier = edgePad
-                                        .fillMaxWidth()
-                                        .widthIn(max = 420.dp)
-                                        .testTag("ewe-notification-overlay")
-                                        .semantics { testTagsAsResourceId = true },
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    NamedForm(record) { children() }
+                            }
+                            val notificationLayers = LocalNotificationLayers.current
+                            if (!dismissed && notificationLayers != null) {
+                                val context = currentCompositionLocalContext
+                                val latest by rememberUpdatedState<@Composable () -> Unit> {
+                                    CompositionLocalProvider(context) {
+                                        val alignment = if (isBottomToast) Alignment.BottomCenter else Alignment.TopCenter
+                                        val edgePad = if (isBottomToast) {
+                                            Modifier.padding(bottom = config.bottomPaddingDp.dp)
+                                        } else {
+                                            Modifier.padding(top = config.topPaddingDp.dp)
+                                        }
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = alignment,
+                                        ) {
+                                            Column(
+                                                modifier = edgePad
+                                                    .wrapContentSize()
+                                                    .testTag("ewe-notification-overlay")
+                                                    .semantics { testTagsAsResourceId = true },
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                            ) {
+                                                if (hasCardChildren) {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .padding(horizontal = config.horizontalMarginDp.dp)
+                                                            .widthIn(max = config.maxWidthDp.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                    ) {
+                                                        NamedForm(record) { children() }
+                                                    }
+                                                } else {
+                                                    Surface(
+                                                        modifier = Modifier
+                                                            .padding(horizontal = config.horizontalMarginDp.dp)
+                                                            .widthIn(max = config.maxWidthDp.dp)
+                                                            .testTag("ewe-notification-card")
+                                                            .semantics { testTagsAsResourceId = true },
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                                        tonalElevation = 6.dp,
+                                                        shadowElevation = 6.dp,
+                                                        border = BorderStroke(
+                                                            1.dp,
+                                                            MaterialTheme.colorScheme.outlineVariant,
+                                                        ),
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(
+                                                                start = 16.dp,
+                                                                top = 12.dp,
+                                                                bottom = 12.dp,
+                                                                end = 8.dp,
+                                                            ),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                        ) {
+                                                            Box(modifier = Modifier.weight(1f, fill = false)) {
+                                                                NamedForm(record) { children() }
+                                                            }
+                                                            IconButton(
+                                                                onClick = { dismissed = true },
+                                                                modifier = Modifier
+                                                                    .size(32.dp)
+                                                                    .testTag("ewe-notification-dismiss")
+                                                                    .semantics {
+                                                                        testTagsAsResourceId = true
+                                                                        contentDescription = "Dismiss notification"
+                                                                    },
+                                                            ) {
+                                                                Text(
+                                                                    text = "×",
+                                                                    style = MaterialTheme.typography.titleMedium,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                val entry = remember { @Composable { latest() } }
+                                DisposableEffect(notificationLayers, entry) {
+                                    notificationLayers.add(entry)
+                                    onDispose { notificationLayers.remove(entry) }
                                 }
                             }
                         } else if (isProgressRing) {
@@ -1043,6 +1198,7 @@ private fun RenderContent(
                                     if (triggerLabel.isNotBlank()) contentDescription = triggerLabel
                                     role = Role.Button
                                     if (!triggerEnabled) disabled()
+                                    if (buttonTrigger.flag(PropId.CHECKED)) selected = true
                                 }
                                 .clickable(enabled = triggerEnabled, role = Role.Button, onClick = onTriggerTap)
                             if (triggerAppearance.paddingInsets.isNonZero) {
@@ -1112,6 +1268,10 @@ private fun RenderContent(
                                 TopAppBar(
                                     title = { RenderNode(store, bridge, title.id, style) },
                                     actions = { actions.forEach { RenderNode(store, bridge, it.id, style) } },
+                                    colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                                        containerColor = Color.Transparent,
+                                        scrolledContainerColor = Color.Transparent,
+                                    ),
                                 )
                                 nodes.filter { it !== title && it !in actions }.forEach { child ->
                                     key(child.renderIdentity) {
@@ -1185,8 +1345,13 @@ private fun RenderContent(
                                             .padding(horizontal = 20.dp)
                                             .widthIn(max = 380.dp)
                                     }
+                                    val taggedPopupSurface = name?.let {
+                                        popupSurfaceModifier
+                                            .testTag(it)
+                                            .semantics { testTagsAsResourceId = true }
+                                    } ?: popupSurfaceModifier
                                     Surface(
-                                        modifier = popupSurfaceModifier
+                                        modifier = taggedPopupSurface
                                             .clickable(
                                                 interactionSource = cardInteraction,
                                                 indication = null,
@@ -1236,35 +1401,117 @@ private fun RenderContent(
                                                 horizontalAlignment = popupHorizontalAlignment,
                                             ) {
                                                 if (showCloseAffordance) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(bottom = 8.dp),
-                                                        horizontalArrangement = Arrangement.End,
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                    ) {
-                                                        Box(
+                                                    val isMaterialDatePopup = isMaterial && "kit-dp-popup" in classes
+                                                    if (isMaterialDatePopup) {
+                                                        val prefix = name?.removeSuffix("-popup").orEmpty()
+                                                        val rawSelected = if (prefix.isNotEmpty()) {
+                                                            store.nodes
+                                                                .firstOrNull { it.props[PropId.ID]?.label == "$prefix-value" }
+                                                                ?.text
+                                                                ?.trim()
+                                                                ?.takeIf { it.isNotEmpty() }
+                                                        } else {
+                                                            null
+                                                        }
+                                                        val selectedLabel = formatMaterialDateTitle(rawSelected) ?: "Selected date"
+                                                        Row(
                                                             modifier = Modifier
-                                                                .size(32.dp)
-                                                                .testTag("ewe-popover-close")
-                                                                .semantics {
-                                                                    testTagsAsResourceId = true
-                                                                    contentDescription = "Close"
-                                                                    role = Role.Button
-                                                                }
-                                                                .clip(CircleShape)
-                                                                .clickable(role = Role.Button, onClick = dismissPopup),
-                                                            contentAlignment = Alignment.Center,
+                                                                .fillMaxWidth()
+                                                                .padding(bottom = 4.dp),
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically,
                                                         ) {
-                                                            CompositionLocalProvider(
-                                                                LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            Text(
+                                                                text = "Select date",
+                                                                style = MaterialTheme.typography.labelLarge,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            )
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(32.dp)
+                                                                    .testTag("ewe-popover-close")
+                                                                    .semantics {
+                                                                        testTagsAsResourceId = true
+                                                                        contentDescription = "Close"
+                                                                        role = Role.Button
+                                                                    }
+                                                                    .clip(CircleShape)
+                                                                    .clickable(role = Role.Button, onClick = dismissPopup),
+                                                                contentAlignment = Alignment.Center,
                                                             ) {
-                                                                DefaultEweIcon("close", Modifier.size(18.dp))
+                                                                CompositionLocalProvider(
+                                                                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                ) {
+                                                                    DefaultEweIcon("close", Modifier.size(18.dp))
+                                                                }
+                                                            }
+                                                        }
+                                                        Text(
+                                                            text = selectedLabel,
+                                                            style = MaterialTheme.typography.headlineSmall,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(bottom = 12.dp),
+                                                        )
+                                                        HorizontalDivider(
+                                                            modifier = Modifier.padding(bottom = 12.dp),
+                                                            thickness = 1.dp,
+                                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                                        )
+                                                    } else {
+                                                        Row(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(bottom = 8.dp),
+                                                            horizontalArrangement = Arrangement.End,
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                        ) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(32.dp)
+                                                                    .testTag("ewe-popover-close")
+                                                                    .semantics {
+                                                                        testTagsAsResourceId = true
+                                                                        contentDescription = "Close"
+                                                                        role = Role.Button
+                                                                    }
+                                                                    .clip(CircleShape)
+                                                                    .clickable(role = Role.Button, onClick = dismissPopup),
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                CompositionLocalProvider(
+                                                                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                ) {
+                                                                    DefaultEweIcon("close", Modifier.size(18.dp))
+                                                                }
                                                             }
                                                         }
                                                     }
                                                 }
                                                 NamedForm(record) { children() }
+                                                if (isMaterial && "kit-dp-popup" in classes) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(top = 8.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        TextButton(onClick = dismissPopup) {
+                                                            Text(
+                                                                text = "Cancel",
+                                                                color = MaterialTheme.colorScheme.primary,
+                                                            )
+                                                        }
+                                                        TextButton(onClick = dismissPopup) {
+                                                            Text(
+                                                                text = "OK",
+                                                                color = MaterialTheme.colorScheme.primary,
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -1370,10 +1617,19 @@ private fun RenderContent(
                             } else {
                                 emptyList<NodeRecord>() to nodes
                             }
-                            val isHorizontalStack = record.props[PropId.AXIS]?.label == "Horizontal" ||
-                                appearance.layout == "horizontal" ||
-                                appearance.flexDirection == "row" ||
-                                appearance.flexDirection == "row-reverse"
+                            val isMaterialDatePopupRow = isMaterial && LocalInsidePickerDialog.current && "kit-dp-popup-row" in classes
+                            val isMaterialDateGridsTwo = isMaterial && LocalInsidePickerDialog.current && "kit-dp-grids-2" in classes
+                            val isMaterialDatePresets = isMaterial && LocalInsidePickerDialog.current && "kit-dp-presets" in classes
+                            val isHorizontalStack = if (isMaterialDatePopupRow || isMaterialDateGridsTwo) {
+                                false
+                            } else if (isMaterialDatePresets) {
+                                true
+                            } else {
+                                record.props[PropId.AXIS]?.label == "Horizontal" ||
+                                    appearance.layout == "horizontal" ||
+                                    appearance.flexDirection == "row" ||
+                                    appearance.flexDirection == "row-reverse"
+                            }
                             val flowContainer: @Composable (Modifier) -> Unit = { flowMod ->
                                 if (isHorizontalStack) {
                                     val crossAlign = align ?: appearance.alignItems
@@ -1507,7 +1763,26 @@ private fun RenderContent(
                                         val isSwatchRow = flowNodes.isNotEmpty() && flowNodes.all { child ->
                                             child.props[PropId.UTILITY_CLASSES]?.label?.contains("picker-tile") == true
                                         }
+                                        val isMaterialCalendarSevenColRow = isMaterial &&
+                                            LocalInsidePickerDialog.current &&
+                                            orderedFlow.size == 7 && (
+                                                "calendar-day-row" in classes ||
+                                                    orderedFlow.any { child ->
+                                                        val cls = child.props[PropId.UTILITY_CLASSES]?.label.orEmpty()
+                                                        "kit-calendar-weekday" in cls ||
+                                                            "calendar-month-day" in cls ||
+                                                            "calendar-adjacent" in cls ||
+                                                            "calendar-outside" in cls ||
+                                                            "calendar-day" in cls
+                                                    }
+                                                )
+                                        val isMaterialCalendarNavRow = isMaterial &&
+                                            LocalInsidePickerDialog.current &&
+                                            "kit-calendar-nav" in classes &&
+                                            "kit-dp-nav-2" !in classes
                                         val effectiveRowArrangement = when {
+                                            isMaterialCalendarNavRow -> Arrangement.SpaceBetween
+                                            isMaterialCalendarSevenColRow -> Arrangement.spacedBy(0.dp)
                                             isSwatchRow -> Arrangement.spacedBy(2.dp)
                                             negativeOverlap != null -> Arrangement.spacedBy(negativeOverlap.dp)
                                             isJoinedGroup -> Arrangement.spacedBy(
@@ -1517,6 +1792,7 @@ private fun RenderContent(
                                             else -> horizontalArrangement
                                         }
                                         val rowModifier = when {
+                                            isMaterialCalendarSevenColRow || isMaterialCalendarNavRow -> flowMod.fillMaxWidth()
                                             useHorizontalScroll -> flowMod.horizontalScroll(rememberScrollState())
                                             isSwatchRow -> flowMod.fillMaxWidth()
                                             else -> flowMod
@@ -1547,18 +1823,29 @@ private fun RenderContent(
                                                     val isPickerHexRow = "picker-rule" in classes &&
                                                         flowNodes.any { it.kind == NodeKind.TEXT_INPUT }
                                                     orderedFlow.forEach { childRecord ->
-                                                        val childClasses = childRecord.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
-                                                        val grow = forwardedChildLayout(childRecord, store, style, dark, narrow).flexGrow
-                                                        val childMod = when {
-                                                            isSwatchRow -> Modifier.weight(1f).aspectRatio(1f)
-                                                            isPickerHexRow && childRecord.kind == NodeKind.TEXT_INPUT -> Modifier.weight(1f)
-                                                            !useHorizontalScroll && grow != null && grow > 0f -> Modifier.weight(grow)
-                                                            isCarouselControlsX && "carousel-viewport" in childClasses -> Modifier.weight(1f, fill = false)
-                                                            !useHorizontalScroll && childRecord.id == flexBodyId -> Modifier.weight(1f, fill = false)
-                                                            else -> Modifier
-                                                        }
-                                                        key(childRecord.renderIdentity) {
-                                                            RenderNode(store, bridge, childRecord.id, style, childMod)
+                                                        if (isMaterialCalendarSevenColRow) {
+                                                            key(childRecord.renderIdentity) {
+                                                                Box(
+                                                                    modifier = Modifier.weight(1f),
+                                                                    contentAlignment = Alignment.Center,
+                                                                ) {
+                                                                    RenderNode(store, bridge, childRecord.id, style)
+                                                                }
+                                                            }
+                                                        } else {
+                                                            val childClasses = childRecord.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+                                                            val grow = forwardedChildLayout(childRecord, store, style, dark, narrow).flexGrow
+                                                            val childMod = when {
+                                                                isSwatchRow -> Modifier.weight(1f).aspectRatio(1f)
+                                                                isPickerHexRow && childRecord.kind == NodeKind.TEXT_INPUT -> Modifier.weight(1f)
+                                                                !useHorizontalScroll && grow != null && grow > 0f -> Modifier.weight(grow)
+                                                                isCarouselControlsX && "carousel-viewport" in childClasses -> Modifier.weight(1f, fill = false)
+                                                                !useHorizontalScroll && childRecord.id == flexBodyId -> Modifier.weight(1f, fill = false)
+                                                                else -> Modifier
+                                                            }
+                                                            key(childRecord.renderIdentity) {
+                                                                RenderNode(store, bridge, childRecord.id, style, childMod)
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -1583,7 +1870,7 @@ private fun RenderContent(
                                         verticalArrangement = effectiveVerticalArrangement,
                                         horizontalAlignment =
                                             when {
-                                                isCarouselControlsY -> Alignment.CenterHorizontally
+                                                isCarouselControlsY || (isMaterial && "kit-dp-cal-col" in classes) -> Alignment.CenterHorizontally
                                                 crossAlign?.lowercase() == "center" -> Alignment.CenterHorizontally
                                                 crossAlign?.lowercase() == "end" -> Alignment.End
                                                 else -> Alignment.Start
@@ -1730,6 +2017,11 @@ private fun RenderContent(
                         }
                     }
                     val isTextLinkButton = "breadcrumb-route" in classes || "external-link" in classes
+                    val buttonModifier = if (record.flag(PropId.CHECKED)) {
+                        m.semantics { selected = true }
+                    } else {
+                        m
+                    }
                     if (parent?.kind == NodeKind.SEGMENTED_CONTROL) {
                         FilterChip(
                             selected = record.flag(PropId.CHECKED),
@@ -1740,7 +2032,7 @@ private fun RenderContent(
                         )
                     } else if (isTextLinkButton) {
                         Box(
-                            m.clickable(enabled = enabled, role = Role.Button, onClick = onTap),
+                            buttonModifier.clickable(enabled = enabled, role = Role.Button, onClick = onTap),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Row(
@@ -1761,6 +2053,7 @@ private fun RenderContent(
                             "picker-option" in classes
                         val buttonPadding = when {
                             isCalendarDay -> PaddingValues(0.dp)
+                            isMaterialTimeSegment -> PaddingValues(horizontal = 12.dp, vertical = 2.dp)
                             isBubblePill -> PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                             isMenuItemButton && isMaterial -> PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                             keepPalette -> appearance.paddingInsets.toPaddingValues()
@@ -1793,6 +2086,7 @@ private fun RenderContent(
                         val showMenuCheck = appearance.menuCheckedSymbol != null && record.flag(PropId.CHECKED)
                         val minButtonHeight = when {
                             isCalendarDay -> 0.dp
+                            isMaterialTimeSegment -> 48.dp
                             isBubblePill -> 26.dp
                             isMenuItemButton && isMaterial -> 44.dp
                             "picker-tile" in classes -> 20.dp
@@ -1803,6 +2097,7 @@ private fun RenderContent(
                         }
                         val minButtonWidth = when {
                             isCalendarDay -> 0.dp
+                            isMaterialTimeSegment -> 56.dp
                             "picker-tile" in classes -> 20.dp
                             keepPalette -> (appearance.minWidth ?: 0f).dp
                             compactGlyphButton -> 28.dp
@@ -1816,7 +2111,8 @@ private fun RenderContent(
                             Alignment.Center
                         }
                         Box(
-                            m.defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
+                            buttonModifier
+                                .defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
                                 .clip(buttonClipShape)
                                 .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
                                 .padding(effectivePadding),
@@ -1843,14 +2139,14 @@ private fun RenderContent(
                             }
                         }
                     } else when (record.kind) {
-                        NodeKind.DESTRUCTIVE_BUTTON -> DestructiveButton(onTap, m, enabled, label)
-                        NodeKind.TOOLBAR_BUTTON -> ToolbarButton(onTap, m, enabled, label)
-                        NodeKind.CANCEL_BUTTON -> CancelButton(onTap, m, enabled, label)
-                        NodeKind.SUBMIT_BUTTON -> SubmitButton(onTap, m, enabled, label)
+                        NodeKind.DESTRUCTIVE_BUTTON -> DestructiveButton(onTap, buttonModifier, enabled, label)
+                        NodeKind.TOOLBAR_BUTTON -> ToolbarButton(onTap, buttonModifier, enabled, label)
+                        NodeKind.CANCEL_BUTTON -> CancelButton(onTap, buttonModifier, enabled, label)
+                        NodeKind.SUBMIT_BUTTON -> SubmitButton(onTap, buttonModifier, enabled, label)
                         NodeKind.CHECKMARK_BUTTON -> CheckmarkButton(record, record.flag(PropId.CHECKED), onTap)
                         else -> Button(
                             onClick = onTap,
-                            modifier = m.defaultMinSize(minHeight = 38.dp),
+                            modifier = buttonModifier.defaultMinSize(minHeight = 38.dp),
                             enabled = enabled,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         ) { label() }
@@ -2505,6 +2801,17 @@ internal fun isFloatingNotificationContainer(classes: List<String>, position: St
         "notification-region" in classes ||
         "alert-dialog-notification" in classes ||
         "notification-banner" in classes
+
+internal fun parseToastAutoDismissMs(classes: List<String>, fallbackMs: Long): Long {
+    val parsed = classes.firstNotNullOfOrNull { token ->
+        if (token.startsWith("toast-auto-ms-")) {
+            token.removePrefix("toast-auto-ms-").toLongOrNull()
+        } else {
+            null
+        }
+    }
+    return (parsed ?: fallbackMs).coerceAtLeast(0L)
+}
 
 internal fun isLayoutSplitter(classes: List<String>): Boolean =
     classes.any { it.startsWith("layout-splitter") }
@@ -3609,5 +3916,44 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
             }
         }
         }
+    }
+}
+
+private fun formatMaterialDateTitle(raw: String?): String? {
+    val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val rangeMatch = Regex("^(\\d{4})[/-](\\d{2})[/-](\\d{2})\\s*-\\s*(\\d{4})[/-](\\d{2})[/-](\\d{2})$")
+        .matchEntire(trimmed)
+    if (rangeMatch != null) {
+        return try {
+            val start = java.time.LocalDate.of(
+                rangeMatch.groupValues[1].toInt(),
+                rangeMatch.groupValues[2].toInt(),
+                rangeMatch.groupValues[3].toInt(),
+            )
+            val end = java.time.LocalDate.of(
+                rangeMatch.groupValues[4].toInt(),
+                rangeMatch.groupValues[5].toInt(),
+                rangeMatch.groupValues[6].toInt(),
+            )
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.ENGLISH)
+            "${start.format(fmt)} – ${end.format(fmt)}"
+        } catch (_: Throwable) {
+            trimmed
+        }
+    }
+    val dateMatch = Regex("^(\\d{4})[/-](\\d{2})[/-](\\d{2})(?:\\s+(.+))?$").matchEntire(trimmed)
+        ?: return trimmed
+    val year = dateMatch.groupValues[1].toIntOrNull() ?: return trimmed
+    val month = dateMatch.groupValues[2].toIntOrNull() ?: return trimmed
+    val day = dateMatch.groupValues[3].toIntOrNull() ?: return trimmed
+    val tail = dateMatch.groupValues[4].trim()
+    return try {
+        val date = java.time.LocalDate.of(year, month, day)
+        val formatted = date.format(
+            java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.ENGLISH),
+        )
+        if (tail.isNotEmpty()) "$formatted · $tail" else formatted
+    } catch (_: Throwable) {
+        trimmed
     }
 }

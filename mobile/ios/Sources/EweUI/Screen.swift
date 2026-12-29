@@ -125,22 +125,35 @@ import SwiftUI
         let isHoistedNotification =
           resolved.isToast || EweScreen.isNotificationOverlay(n, classTokens: classTokens)
         if isHoistedNotification {
+          let childRecords = screen.records(n)
           let hasVisibleContent =
-            !screen.records(n).isEmpty || !(n.text?.isEmpty ?? true)
+            !childRecords.isEmpty || !(n.text?.isEmpty ?? true)
           guard hasVisibleContent else { return AnyView(EmptyView()) }
           let forwardNative =
             classTokens.contains("native-notification")
             || classTokens.contains("system-notification")
+          let hasCardChildren = childRecords.contains { child in
+            let tokens = (child.props[.utilityClasses]?.description ?? "")
+              .split(whereSeparator: { $0.isWhitespace })
+            return tokens.contains("notification-card") || tokens.contains("toast-card")
+          }
+          let config = EweFloatingNotificationConfig()
+          let autoDismissMs = classTokens.compactMap { token -> UInt64? in
+            guard token.hasPrefix("toast-auto-ms-") else { return nil }
+            return UInt64(token.dropFirst("toast-auto-ms-".count))
+          }.first ?? config.autoDismissMs
+          let contentSignature =
+            "\(n.id)|\(n.text ?? "")|\(childRecords.map { "\($0.id):\($0.text ?? "")" }.joined(separator: "|"))"
           return AnyView(
             EweOverlay(identity: n.identity, zIndex: 25) {
-              VStack(spacing: 8) {
+              EweFloatingNotificationBanner(
+                contentSignature: contentSignature,
+                wrapAsToastCard: !hasCardChildren,
+                autoDismissMs: hasCardChildren ? nil : autoDismissMs,
+                config: config
+              ) {
                 ordinary
-                  .frame(maxWidth: 420)
-                  .padding(.top, 10)
-                  .padding(.horizontal, 14)
-                Spacer(minLength: 0)
               }
-              .frame(maxWidth: .infinity, maxHeight: .infinity)
               .onAppear {
                 if forwardNative,
                   let payload = EweNotificationCenter.extractPayload(from: n, in: screen.store)

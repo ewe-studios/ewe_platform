@@ -28,21 +28,63 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Configurable layout and auto-dismiss timing for hoisted floating notifications. */
+data class FloatingNotificationConfig(
+    val topPaddingDp: Float = 12f,
+    val bottomPaddingDp: Float = 16f,
+    val horizontalMarginDp: Float = 16f,
+    val maxWidthDp: Float = 360f,
+    val autoDismissMs: Long = 4000L,
+)
+
+/** Active floating notification layout and timing configuration for the current screen. */
+val LocalFloatingNotificationConfig = staticCompositionLocalOf { FloatingNotificationConfig() }
+
 /** Each screen or modal owns its overlay entries and their drawing order. */
 private val LocalLayers = compositionLocalOf<MutableList<@Composable () -> Unit>?> { null }
+internal val LocalNotificationLayers = compositionLocalOf<MutableList<@Composable () -> Unit>?> { null }
 private val LocalSheetWindow = compositionLocalOf { false }
 private val LocalOverlayAlignment = compositionLocalOf<BoxScope?> { null }
 private val LocalDismissedModals = compositionLocalOf<MutableMap<String, Boolean>?> { null }
 private val LocalHostScope = compositionLocalOf<CoroutineScope?> { null }
 
+/**
+ * Host floating notification overlays inside the caller's content bounds.
+ *
+ * Place this inside a `Scaffold` content container (with `padding`) so floating notifications
+ * render strictly below the `TopAppBar`, stay pinned above scrolling content, and never block
+ * navigation bar touches.
+ */
+@Composable
+fun EweNotificationHost(
+    modifier: Modifier = Modifier,
+    config: FloatingNotificationConfig = LocalFloatingNotificationConfig.current,
+    content: @Composable () -> Unit,
+) {
+    val notificationLayers = remember { mutableStateListOf<@Composable () -> Unit>() }
+    CompositionLocalProvider(
+        LocalNotificationLayers provides notificationLayers,
+        LocalFloatingNotificationConfig provides config,
+    ) {
+        Box(modifier) {
+            content()
+            notificationLayers.forEach { entry ->
+                key(entry) { Box(Modifier.matchParentSize()) { entry() } }
+            }
+        }
+    }
+}
+
 /** Draw the supplied screen first. Overlay entries share the same bounds and input system. */
 @Composable
 internal fun LayerHost(modifier: Modifier = Modifier, children: @Composable () -> Unit) {
     val layers = remember { mutableStateListOf<@Composable () -> Unit>() }
+    val notificationLayers = LocalNotificationLayers.current ?: layers
     val dismissedModals = LocalDismissedModals.current ?: remember { mutableStateMapOf() }
     val hostScope = LocalHostScope.current ?: rememberCoroutineScope()
     CompositionLocalProvider(
         LocalLayers provides layers,
+        LocalNotificationLayers provides notificationLayers,
         LocalDismissedModals provides dismissedModals,
         LocalHostScope provides hostScope,
     ) {
