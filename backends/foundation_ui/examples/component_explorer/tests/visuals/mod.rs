@@ -8,6 +8,7 @@ mod alert;
 mod alert_dialog;
 mod button;
 mod carousel;
+mod chart;
 mod checkbox;
 mod color_picker;
 mod combobox;
