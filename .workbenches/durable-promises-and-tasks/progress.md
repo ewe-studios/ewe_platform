@@ -2,7 +2,7 @@
 
 ## Active unit
 
-Story 11 on branch `feat/rename-foundation-durables` moves Durable Streams into `foundation_core::durable::streams` and renames `backends/foundation_promise` to `backends/foundation_durables` with `foundation_durables::promises`.
+Story 11 on branch `feat/story-11-durables-streams` implements `foundation_durables::streams` beside `foundation_durables::promises`. It adds `StreamHttpAdapter`, `NativeStreamServer`, Cloudflare Worker hosts (`StreamWorkerHost`, `DurableStreamDo`, `StreamEdgeRouter`), and `StreamClientBuilder`.
 
 ## Pull Request Status
 
@@ -16,7 +16,17 @@ Story 11 on branch `feat/rename-foundation-durables` moves Durable Streams into 
 8. **Story 8 (PR #3057)**: `feat/story-08-delayed-promises-and-schedules` — Complete. This unit adds delayed promises (`start_at`), recurring cron schedules, `tick_schedules`, lossless wire errors, native Valtron scheduling (`PromiseSchedulerTask`), and Cloudflare DO `alarm()` wakeups.
 9. **Story 9 (PR #3057)**: `feat/story-09-retries-and-quarantine` — Complete. This unit adds `ErrorTrace` retryability, `RetryPolicy` deterministic backoff, per-`(action_name, version, root_scope)` quarantine across stores, Protocol Buffers (Protobuf) and ConnectRPC bindings, HTTP JSON `/v1/quarantines` routes, `RemotePromiseTransport` quarantine methods, and DO alarm sync on `SettleTask`.
 10. **Story 10 (PR #3057)**: `feat/story-10-ancestry-group-id` — Complete. This unit adds flat `ancestry_group_id`, `AncestrySnapshot`, `get_ancestry_latest`, `TaskContext::ancestry_latest`, SQLite and PostgreSQL partial indexes, Protobuf and ConnectRPC bindings, HTTP JSON `/v1/ancestry/:group_id` routes, and `RemotePromiseTransport::get_ancestry_latest`.
-11. **Story 11**: `feat/rename-foundation-durables` — In progress. This unit moves `foundation_core::durable::shared` into `foundation_core::durable::streams` with no compatibility re-exports, updates all workspace and integration imports directly, and renames `backends/foundation_promise` to `backends/foundation_durables` with a `promises` module.
+11. **Story 11**: `feat/story-11-durables-streams` — Step 1 (scaffolding and frozen acceptance tests) and Step 2 (full runtime implementation) are complete. This unit adds `foundation_durables::streams::{core, native, worker, client}` over `DurableService`, `DurableHandler`, `DurableWsHandler`, `ConnectRpcAdapter`, `DoSqlExecutor`, `D1Executor`, `R2BlockStore`, `NetioTransport`, `WasmFetchStreamTransport`, and `StubStreamTransport`.
+
+## Completed Verification (Story 11 Step 2)
+
+- Formatting: `cargo fmt -p foundation_durables -- --check` passes cleanly.
+- Linting: `cargo clippy --offline -p foundation_durables --features h3,testing,native-file-vfs,native-object-vfs --all-targets -- -D warnings` passes with zero warnings.
+- Stream server acceptance suite: `7/7` frozen scenarios pass in `tests/stream_server/` with zero test edits.
+- Promise server acceptance suite: `29/29` scenarios pass in `tests/promise_server/`.
+- WebAssembly (Wasm) checks: `wasm-client`, `worker`, and `worker-r2` compile cleanly for `wasm32-unknown-unknown` with `RUSTFLAGS="-D warnings"`.
+- Cloudflare Worker release build: `worker-build --release -- --offline` builds `examples/cf-promise` cleanly.
+- Lockfile verification: `cargo run --offline --locked -p foundation_ci -- check-lockfiles` passes across all checked manifests.
 
 ## Completed Verification (Stories 8 through 10, PR #3057)
 

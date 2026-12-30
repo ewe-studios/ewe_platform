@@ -6,16 +6,53 @@
 pub use crate::promises::native::NativeProtocolMode;
 
 use crate::streams::core::{
-    DurableLimits, DurableService, DurableStream, DurableStreamVfs, MemoryVfs, SqlExecutor, SqlVfs,
-    StreamBackendKind, StreamHostError, StreamServerConfig,
+    handle_stream_http_request, DurableLimits, DurableService, DurableStream, DurableStreamVfs,
+    MemoryVfs, SqlExecutor, SqlVfs, StreamBackendKind, StreamHostError, StreamHttpRequest,
+    StreamServerConfig,
 };
+use buffa::bytes::Bytes;
+use foundation_connectrpc::shared::durable::proto::v1::durable_stream_service::procedure;
+use foundation_connectrpc::shared::durable::{durable_stream_router, ConnectRpcAdapter};
+use foundation_connectrpc::{ConnectRpcServe, ConnectRpcServeH2};
 use foundation_context::Ctx;
-use foundation_http::native::durable::DurableHttpConfig;
-use foundation_http::native::durable_ws::DurableWsConfig;
-use foundation_http::ShutdownSignal;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use foundation_core::valtron::{PipeReceiver, PipeSender, StreamExt};
+use foundation_http::native::app::ServerApp;
+use foundation_http::native::durable::{
+    dispatch as durable_dispatch, error_response as durable_error_response, stream_name_from_path,
+    DurableHandler, DurableHttpConfig, DurableRequest,
+};
+use foundation_http::native::durable_ws::{DurableWsConfig, DurableWsHandler};
+use foundation_http::native::serve::{BoxFuture, Connection, H2Serve, Serve, ServeFactory};
+use foundation_http::native::server::{HttpServer, ServerConfig};
+use foundation_http::native::writer::{render_head, write_response, ResponseWriter, WriterConfig};
+use foundation_http::shared::app::HttpApp;
+use foundation_http::{
+    ConnectionResult, ServeOutcome, ShutdownSignal, SimpleHeader, SimpleIncomingRequest,
+    SimpleMethod,
+};
+use foundation_netio::http2::types::{H2Frame, H2IncomingFrame, SimpleIncomingRequestHeader};
+use std::io;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener};
 use std::sync::Arc;
 use std::thread::JoinHandle;
+
+#[cfg(feature = "h3")]
+use foundation_connectrpc::native::h3_serve::ConnectRpcServeH3;
+#[cfg(feature = "h3")]
+use foundation_http::native::serve::H3Serve;
+#[cfg(feature = "h3")]
+use foundation_http::native::server::serve_h3;
+
+const STREAM_PROCEDURES: &[&str] = &[
+    procedure::CREATE,
+    procedure::APPEND,
+    procedure::READ,
+    procedure::SUBSCRIBE,
+    procedure::HEAD,
+    procedure::CLOSE,
+    procedure::DELETE,
+    procedure::FORK,
+];
 
 /// Listener and protocol configuration for [`NativeStreamServer`].
 #[derive(Clone, Debug)]
@@ -98,14 +135,474 @@ impl NativeStreamServer {
     /// Returns [`StreamHostError`] when configuration validation, socket binding, or startup fails.
     #[allow(clippy::needless_pass_by_value)]
     pub fn start(
-        _service: Arc<DurableService<DurableStream>>,
-        _backend_kind: StreamBackendKind,
-        _ctx: Ctx,
+        service: Arc<DurableService<DurableStream>>,
+        backend_kind: StreamBackendKind,
+        ctx: Ctx,
         config: NativeStreamServerConfig,
     ) -> Result<NativeStreamServerHandle, StreamHostError> {
         config.validate()?;
-        todo!("Story 11 Step 2")
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let route_prefix = config.stream.route_prefix.clone();
+
+        let app_ctx = ctx.fork();
+        app_ctx.store(service.driver().clone());
+        app_ctx.store(config.stream.limits);
+        app_ctx.store(config.http);
+        app_ctx.store(config.ws);
+
+        match config.protocol {
+            NativeProtocolMode::Http1 => {
+                let app = ServerApp::http1(build_h1_app(&service, backend_kind, &app_ctx, &config));
+                let (tcp_addr, thread) =
+                    spawn_tcp_server(app, config.bind_addr, ServerConfig::default(), &shutdown)?;
+                Ok(NativeStreamServerHandle {
+                    tcp_addr,
+                    #[cfg(feature = "h3")]
+                    udp_addr: None,
+                    route_prefix,
+                    backend_kind,
+                    service,
+                    shutdown,
+                    threads: vec![thread],
+                })
+            }
+            NativeProtocolMode::Http2 => {
+                let app = ServerApp::http2(build_h2_app(&service, &app_ctx, &config));
+                let (tcp_addr, thread) =
+                    spawn_tcp_server(app, config.bind_addr, ServerConfig::default(), &shutdown)?;
+                Ok(NativeStreamServerHandle {
+                    tcp_addr,
+                    #[cfg(feature = "h3")]
+                    udp_addr: None,
+                    route_prefix,
+                    backend_kind,
+                    service,
+                    shutdown,
+                    threads: vec![thread],
+                })
+            }
+            NativeProtocolMode::Both => {
+                let app = ServerApp::both(
+                    build_h1_app(&service, backend_kind, &app_ctx, &config),
+                    build_h2_app(&service, &app_ctx, &config),
+                );
+                let (tcp_addr, thread) =
+                    spawn_tcp_server(app, config.bind_addr, ServerConfig::default(), &shutdown)?;
+                Ok(NativeStreamServerHandle {
+                    tcp_addr,
+                    #[cfg(feature = "h3")]
+                    udp_addr: None,
+                    route_prefix,
+                    backend_kind,
+                    service,
+                    shutdown,
+                    threads: vec![thread],
+                })
+            }
+            #[cfg(feature = "h3")]
+            NativeProtocolMode::Http3 => {
+                let udp_addr = start_h3_listener(&service, &config, &shutdown)?;
+                Ok(NativeStreamServerHandle {
+                    tcp_addr: udp_addr,
+                    udp_addr: Some(udp_addr),
+                    route_prefix,
+                    backend_kind,
+                    service,
+                    shutdown,
+                    threads: Vec::new(),
+                })
+            }
+            #[cfg(feature = "h3")]
+            NativeProtocolMode::Any => {
+                let udp_addr = start_h3_listener(&service, &config, &shutdown)?;
+                let app = ServerApp::both(
+                    build_h1_app(&service, backend_kind, &app_ctx, &config),
+                    build_h2_app(&service, &app_ctx, &config),
+                );
+                let server_cfg = ServerConfig::default().with_alt_svc_h3(udp_addr.port());
+                let (tcp_addr, thread) =
+                    spawn_tcp_server(app, config.bind_addr, server_cfg, &shutdown)?;
+                Ok(NativeStreamServerHandle {
+                    tcp_addr,
+                    udp_addr: Some(udp_addr),
+                    route_prefix,
+                    backend_kind,
+                    service,
+                    shutdown,
+                    threads: vec![thread],
+                })
+            }
+        }
     }
+}
+
+struct HealthzServe {
+    backend: StreamBackendKind,
+}
+
+impl Serve for HealthzServe {
+    fn serve(&self, ctx: Ctx, _req: SimpleIncomingRequest, conn: Connection) -> ConnectionResult {
+        let body = format!(
+            "{{\"status\":\"ok\",\"backend\":\"{}\"}}",
+            self.backend.as_str()
+        )
+        .into_bytes();
+        ConnectionResult::Async(Box::pin(async move {
+            let headers = [
+                (SimpleHeader::CONTENT_TYPE, String::from("application/json")),
+                (SimpleHeader::CONNECTION, String::from("close")),
+            ];
+            let Ok(head) = render_head(200, &headers, body.len()) else {
+                return ServeOutcome::Close(None);
+            };
+            let writer = ResponseWriter::new(conn, WriterConfig::default(), ctx);
+            write_response(writer, head, body).await
+        }))
+    }
+}
+
+/// Wraps [`DurableHandler`] to strip `route_prefix` before delegating and preserve `route_prefix`
+/// on `Location` headers returned by `PUT`.
+struct PrefixedDurableServe {
+    inner: DurableHandler,
+    service: Arc<DurableService<DurableStream>>,
+    route_prefix: String,
+}
+
+impl PrefixedDurableServe {
+    fn new(
+        inner: DurableHandler,
+        service: Arc<DurableService<DurableStream>>,
+        route_prefix: String,
+    ) -> Self {
+        Self {
+            inner,
+            service,
+            route_prefix,
+        }
+    }
+
+    fn strip_prefix(&self, path: &str) -> String {
+        let prefix = self.route_prefix.trim_end_matches('/');
+        if prefix.is_empty() {
+            return path.to_owned();
+        }
+        if let Some(rest) = path.strip_prefix(prefix) {
+            if rest.is_empty() || rest.starts_with('/') {
+                return rest.to_owned();
+            }
+        }
+        path.to_owned()
+    }
+
+    fn rewrite_location(&self, value: &mut String, host: Option<&str>) {
+        let prefix = self.route_prefix.trim_end_matches('/');
+        if !prefix.is_empty() && value.starts_with('/') && !value.starts_with(prefix) {
+            *value = format!("{prefix}{value}");
+        }
+        if let Some(host) = host {
+            if value.starts_with('/') {
+                *value = format!("http://{host}{value}");
+            }
+        }
+    }
+}
+
+impl Serve for PrefixedDurableServe {
+    fn serve(
+        &self,
+        ctx: Ctx,
+        mut req: SimpleIncomingRequest,
+        conn: Connection,
+    ) -> ConnectionResult {
+        let stripped = self.strip_prefix(&req.request_url.url);
+        req.request_url.url.clone_from(&stripped);
+
+        if req.method != SimpleMethod::PUT || self.route_prefix.trim_end_matches('/').is_empty() {
+            return self.inner.serve(ctx, req, conn);
+        }
+
+        let service = Arc::clone(&self.service);
+        let route_prefix = self.route_prefix.clone();
+        let headers = req.headers.clone();
+        let queries = req.request_url.queries.clone();
+        let host = headers
+            .iter()
+            .find(|(k, _)| k.to_string().eq_ignore_ascii_case("host"))
+            .and_then(|(_, vals)| vals.first().cloned());
+        let body_stream = req.take_async_body();
+        let max_body_bytes = service.limits().max_body_bytes;
+
+        ConnectionResult::Async(Box::pin(async move {
+            let mut body = Vec::new();
+            if let Some(mut stream) = body_stream {
+                while let Some(item) = stream.next().await {
+                    match item {
+                        Ok(bytes) => {
+                            if body.len().saturating_add(bytes.len()) > max_body_bytes {
+                                let msg = b"request body is too large";
+                                let resp_headers = [(
+                                    SimpleHeader::CONTENT_TYPE,
+                                    String::from("text/plain; charset=utf-8"),
+                                )];
+                                if let Ok(head) = render_head(413, &resp_headers, msg.len()) {
+                                    let writer =
+                                        ResponseWriter::new(conn, WriterConfig::default(), ctx);
+                                    return write_response(writer, head, msg.to_vec()).await;
+                                }
+                                return ServeOutcome::Close(None);
+                            }
+                            body.extend_from_slice(&bytes);
+                        }
+                        Err(_) => return ServeOutcome::Close(None),
+                    }
+                }
+            }
+
+            let name = match stream_name_from_path(&stripped) {
+                Ok(name) => name,
+                Err(err) => {
+                    let resp = durable_error_response(&err);
+                    let Ok(head) = render_head(resp.status, &resp.headers, resp.body.len()) else {
+                        return ServeOutcome::Close(None);
+                    };
+                    let writer = ResponseWriter::new(conn, WriterConfig::default(), ctx);
+                    return write_response(writer, head, resp.body).await;
+                }
+            };
+
+            let durable_req = DurableRequest {
+                method: SimpleMethod::PUT,
+                name,
+                headers,
+                queries,
+                body,
+            };
+
+            let mut resp = match durable_dispatch(&service, &ctx, durable_req).await {
+                Ok(resp) => resp,
+                Err(err) => durable_error_response(&err),
+            };
+
+            let rewriter = Self {
+                inner: DurableHandler::create(&ctx),
+                service: Arc::clone(&service),
+                route_prefix,
+            };
+            for (key, value) in &mut resp.headers {
+                if *key == SimpleHeader::LOCATION {
+                    rewriter.rewrite_location(value, host.as_deref());
+                }
+            }
+
+            let Ok(head) = render_head(resp.status, &resp.headers, resp.body.len()) else {
+                return ServeOutcome::Close(None);
+            };
+            let writer = ResponseWriter::new(conn, WriterConfig::default(), ctx);
+            write_response(writer, head, resp.body).await
+        }))
+    }
+}
+
+struct StreamH2ServeAdapter {
+    service: Arc<DurableService<DurableStream>>,
+    config: StreamServerConfig,
+}
+
+impl H2Serve for StreamH2ServeAdapter {
+    fn serve_h2(
+        &self,
+        ctx: Ctx,
+        header: SimpleIncomingRequestHeader,
+        body: PipeReceiver<H2IncomingFrame>,
+        tx: PipeSender<H2Frame>,
+    ) -> BoxFuture<'static, io::Result<()>> {
+        let service = Arc::clone(&self.service);
+        let config = self.config.clone();
+        Box::pin(async move {
+            let method = header.method.to_string();
+            let (path, query) = match header.path.split_once('?') {
+                Some((p, q)) => (p.to_owned(), Some(q.to_owned())),
+                None => (header.path.clone(), None),
+            };
+            let mut req_headers = Vec::new();
+            for (name, values) in &header.headers {
+                let key = name.to_string();
+                for value in values {
+                    req_headers.push((key.clone(), value.clone()));
+                }
+            }
+
+            let max_bytes = service.limits().max_body_bytes;
+            let mut collected = Vec::new();
+            let mut oversized = false;
+            while let Some(frame) = body.receive().await {
+                match frame {
+                    H2IncomingFrame::Data(chunk) => {
+                        if collected.len().saturating_add(chunk.len()) > max_bytes {
+                            oversized = true;
+                        } else {
+                            collected.extend_from_slice(&chunk);
+                        }
+                    }
+                    H2IncomingFrame::Reset(_) => return Ok(()),
+                }
+            }
+
+            let req = StreamHttpRequest {
+                method,
+                path,
+                query,
+                headers: req_headers,
+                body: if oversized {
+                    vec![0u8; max_bytes + 1]
+                } else {
+                    collected
+                },
+            };
+
+            let resp = handle_stream_http_request(&service, &ctx, &config, req).await;
+            let headers: Vec<(Bytes, Bytes)> = resp
+                .headers
+                .into_iter()
+                .map(|(k, v)| (Bytes::from(k.to_ascii_lowercase()), Bytes::from(v)))
+                .collect();
+            let has_body = !resp.body.is_empty();
+            let _ = tx
+                .send(H2Frame::Headers {
+                    status: resp.status,
+                    headers,
+                    end_stream: !has_body,
+                })
+                .await;
+            if has_body {
+                let _ = tx
+                    .send(H2Frame::Data {
+                        payload: Bytes::from(resp.body),
+                        end_stream: true,
+                    })
+                    .await;
+            }
+            Ok(())
+        })
+    }
+}
+
+fn build_h1_app(
+    service: &Arc<DurableService<DurableStream>>,
+    backend_kind: StreamBackendKind,
+    app_ctx: &Ctx,
+    config: &NativeStreamServerConfig,
+) -> HttpApp<Arc<dyn Serve>> {
+    let mut app = HttpApp::<Arc<dyn Serve>>::with_ctx(app_ctx.clone());
+
+    let healthz: Arc<dyn Serve> = Arc::new(HealthzServe {
+        backend: backend_kind,
+    });
+    app.router.add_route(SimpleMethod::GET, "/healthz", healthz);
+
+    if config.stream.enable_connectrpc {
+        let adapter = Arc::new(ConnectRpcAdapter::new(Arc::clone(service)));
+        let rpc: Arc<dyn Serve> = Arc::new(ConnectRpcServe::from_arc(Arc::new(
+            durable_stream_router(adapter).into_handler(),
+        )));
+        for path in STREAM_PROCEDURES {
+            app.router.add_route_any(path, &rpc);
+        }
+    }
+
+    if config.stream.enable_websocket {
+        let ws: Arc<dyn Serve> = Arc::new(DurableWsHandler::create(app_ctx));
+        app.router
+            .add_route(SimpleMethod::GET, &config.stream.ws_path, ws);
+    }
+
+    let http_handler = DurableHandler::create(app_ctx);
+    let prefixed: Arc<dyn Serve> = Arc::new(PrefixedDurableServe::new(
+        http_handler,
+        Arc::clone(service),
+        config.stream.route_prefix.clone(),
+    ));
+    app.router.set_fallback(prefixed);
+    app
+}
+
+fn build_h2_app(
+    service: &Arc<DurableService<DurableStream>>,
+    app_ctx: &Ctx,
+    config: &NativeStreamServerConfig,
+) -> HttpApp<Arc<dyn H2Serve>> {
+    let mut app = HttpApp::<Arc<dyn H2Serve>>::with_ctx(app_ctx.clone());
+
+    if config.stream.enable_connectrpc {
+        let adapter = Arc::new(ConnectRpcAdapter::new(Arc::clone(service)));
+        let rpc: Arc<dyn H2Serve> = Arc::new(ConnectRpcServeH2::new(
+            durable_stream_router(adapter).into_handler(),
+        ));
+        for path in STREAM_PROCEDURES {
+            app.route_any_h2(path, Arc::clone(&rpc));
+        }
+    }
+
+    let rest: Arc<dyn H2Serve> = Arc::new(StreamH2ServeAdapter {
+        service: Arc::clone(service),
+        config: config.stream.clone(),
+    });
+    app.router.set_fallback(rest);
+    app
+}
+
+#[cfg(feature = "h3")]
+fn start_h3_listener(
+    service: &Arc<DurableService<DurableStream>>,
+    config: &NativeStreamServerConfig,
+    shutdown: &Arc<ShutdownSignal>,
+) -> Result<SocketAddr, StreamHostError> {
+    let cert_pem = config.tls_cert_pem.as_deref().ok_or_else(|| {
+        StreamHostError::InvalidConfig(String::from("HTTP/3 requires tls_cert_pem"))
+    })?;
+    let key_pem = config.tls_key_pem.as_deref().ok_or_else(|| {
+        StreamHostError::InvalidConfig(String::from("HTTP/3 requires tls_key_pem"))
+    })?;
+    let udp_bind = config.udp_bind_addr.unwrap_or(config.bind_addr);
+    let adapter = Arc::new(ConnectRpcAdapter::new(Arc::clone(service)));
+    let rpc: Arc<dyn H3Serve> = Arc::new(ConnectRpcServeH3::new(
+        durable_stream_router(adapter).into_handler(),
+    ));
+    let mut h3_app = HttpApp::new_h3_serve();
+    h3_app.route_any_h3("/*", rpc);
+    serve_h3(
+        udp_bind,
+        cert_pem,
+        key_pem,
+        Arc::new(h3_app),
+        Arc::clone(shutdown),
+    )
+    .map_err(|err| StreamHostError::Bind(format!("failed to start HTTP/3 listener: {err}")))
+}
+
+fn spawn_tcp_server(
+    app: ServerApp,
+    bind_addr: SocketAddr,
+    server_config: ServerConfig,
+    shutdown: &Arc<ShutdownSignal>,
+) -> Result<(SocketAddr, JoinHandle<()>), StreamHostError> {
+    let listener = TcpListener::bind(bind_addr)
+        .map_err(|err| StreamHostError::Bind(format!("failed to bind TCP {bind_addr}: {err}")))?;
+    let local_addr = listener
+        .local_addr()
+        .map_err(|err| StreamHostError::Bind(format!("failed to read TCP local_addr: {err}")))?;
+    let http_server = HttpServer::from_app_with_config(app, &local_addr.to_string(), server_config);
+    let signal = Arc::clone(shutdown);
+    let handle = std::thread::Builder::new()
+        .name(format!("stream-http {local_addr}"))
+        .spawn(move || {
+            http_server.serve_with_listener(&listener, &signal);
+        })
+        .map_err(|err| {
+            StreamHostError::Bind(format!("failed to spawn TCP server thread: {err}"))
+        })?;
+    Ok((local_addr, handle))
 }
 
 /// Fluent builder for [`NativeStreamServer`].

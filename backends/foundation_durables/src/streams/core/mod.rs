@@ -1,8 +1,24 @@
 //! Transport-neutral configuration, protocol re-exports, and shared Hypertext Transfer Protocol (HTTP) adapter.
 
+use base64::Engine as _;
+use core::future::Future;
+use core::pin::Pin;
+use core::task::{Context, Poll, Waker};
+use core::time::Duration;
 use derive_more::{Display, Error};
+use foundation_compact::rng::Rng;
+use foundation_compact::time::unix_millis;
 use foundation_context::Ctx;
-use std::sync::Arc;
+use foundation_core::durable::streams::cache::{etag, generate_cursor, CachePolicy, CursorConfig};
+use foundation_core::durable::streams::BadRequestKind;
+use foundation_http::shared::durable::parse::{
+    decode_offset, encode_offset, parse_expires_at, parse_offset, parse_producer,
+    parse_stream_closed, parse_stream_seq, parse_sub_offset, parse_ttl,
+};
+use foundation_http::shared::durable::status::{error_kind, header, status_for};
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 pub use foundation_core::durable::streams::client::{
     ClientConfig, ClientError, ClientTransport, DurableClient, DynamicHeaders, ProducerBuilder,
@@ -267,12 +283,935 @@ impl StreamHttpAdapter {
 }
 
 /// Dispatches one [`StreamHttpRequest`] against `service` using `ctx` and `config`.
-#[allow(clippy::unused_async)]
 pub async fn handle_stream_http_request(
-    _service: &DurableService<DurableStream>,
-    _ctx: &Ctx,
-    _config: &StreamServerConfig,
-    _req: StreamHttpRequest,
+    service: &DurableService<DurableStream>,
+    ctx: &Ctx,
+    config: &StreamServerConfig,
+    req: StreamHttpRequest,
 ) -> StreamHttpResponse {
-    todo!("Story 11 Step 2")
+    let method = req.method.to_ascii_uppercase();
+    let clean_path = req.path.trim_end_matches('/');
+
+    if method == "GET" && clean_path == "/healthz" {
+        return StreamHttpResponse {
+            status: 200,
+            headers: vec![(
+                String::from("Content-Type"),
+                String::from("application/json"),
+            )],
+            body: br#"{"status":"ok"}"#.to_vec(),
+        };
+    }
+
+    if method == "OPTIONS" {
+        return StreamHttpResponse {
+            status: 204,
+            headers: cors_preflight_headers(),
+            body: Vec::new(),
+        };
+    }
+
+    if req.body.len() > service.limits().max_body_bytes {
+        return payload_too_large_response();
+    }
+
+    let name = match extract_stream_name(&req.path, &config.route_prefix) {
+        Ok(name) => name,
+        Err(err) => return error_to_http_response(&err),
+    };
+
+    let result = match method.as_str() {
+        "PUT" => handle_put(service, config, name, &req.headers, req.body).await,
+        "POST" => handle_post(service, &name, &req.headers, req.body).await,
+        "GET" => {
+            if has_empty_offset(req.query.as_deref()) {
+                Err(StoreError::BadRequest(BadRequestKind::Offset))
+            } else {
+                let queries = parse_query_map(req.query.as_deref());
+                handle_get(service, ctx, config, &name, &req.headers, &queries).await
+            }
+        }
+        "HEAD" => handle_head(service, &name).await,
+        "DELETE" => handle_delete(service, &name).await,
+        _ => Ok(StreamHttpResponse {
+            status: 405,
+            headers: base_headers(),
+            body: b"method not allowed".to_vec(),
+        }),
+    };
+
+    match result {
+        Ok(resp) => resp,
+        Err(err) => error_to_http_response(&err),
+    }
+}
+
+/// Builds a `413 Payload Too Large` response matching the Durable Streams error contract.
+#[must_use]
+pub(crate) fn payload_too_large_response() -> StreamHttpResponse {
+    let mut headers = base_headers();
+    headers.push((
+        String::from(header::ERROR_KIND),
+        String::from("payload_too_large"),
+    ));
+    headers.push((
+        String::from("Content-Type"),
+        String::from("text/plain; charset=utf-8"),
+    ));
+    StreamHttpResponse {
+        status: 413,
+        headers,
+        body: b"request body exceeds max_body_bytes".to_vec(),
+    }
+}
+
+/// Maps a [`StoreError`] to a [`StreamHttpResponse`] with protocol error headers.
+#[must_use]
+pub(crate) fn error_to_http_response(error: &StoreError) -> StreamHttpResponse {
+    let mut headers = base_headers();
+    match error {
+        StoreError::Fenced { current_epoch } => headers.push((
+            String::from(header::PRODUCER_EPOCH),
+            current_epoch.to_string(),
+        )),
+        StoreError::SequenceGap { expected, received } => {
+            headers.push((
+                String::from(header::PRODUCER_EXPECTED_SEQ),
+                expected.to_string(),
+            ));
+            headers.push((
+                String::from(header::PRODUCER_RECEIVED_SEQ),
+                received.to_string(),
+            ));
+        }
+        StoreError::RateLimited {
+            retry_after: Some(delay),
+        } => {
+            headers.push((String::from("Retry-After"), delay.as_secs().to_string()));
+        }
+        StoreError::Closed { tail } => {
+            headers.push((String::from(header::STREAM_CLOSED), String::from("true")));
+            headers.push((
+                String::from(header::STREAM_NEXT_OFFSET),
+                encode_offset(tail),
+            ));
+        }
+        _ => {}
+    }
+    headers.push((
+        String::from(header::ERROR_KIND),
+        String::from(error_kind(error)),
+    ));
+    headers.push((
+        String::from("Content-Type"),
+        String::from("text/plain; charset=utf-8"),
+    ));
+    StreamHttpResponse {
+        status: status_for(error),
+        headers,
+        body: error.to_string().into_bytes(),
+    }
+}
+
+/// Extracts and validates a [`StreamName`] from `path` after stripping `route_prefix`.
+///
+/// # Errors
+///
+/// Returns [`StoreError::BadRequest`] when the resulting name is invalid.
+pub(crate) fn extract_stream_name(
+    path: &str,
+    route_prefix: &str,
+) -> Result<StreamName, StoreError> {
+    let path_only = path.split('?').next().unwrap_or(path);
+    let prefix = route_prefix.trim_end_matches('/');
+    let stripped = if prefix.is_empty() {
+        path_only
+    } else {
+        path_only.strip_prefix(prefix).unwrap_or(path_only)
+    };
+    let raw = stripped.trim_start_matches('/');
+    StreamName::parse(raw)
+}
+
+/// Returns `true` when the raw query string contains an empty `offset=` parameter.
+#[must_use]
+pub(crate) fn has_empty_offset(query: Option<&str>) -> bool {
+    query.is_some_and(|q| q.split('&').any(|pair| pair == "offset="))
+}
+
+/// Parses a raw query string (without leading `?`) into key-value pairs.
+#[must_use]
+pub(crate) fn parse_query_map(query: Option<&str>) -> BTreeMap<String, String> {
+    let mut map = BTreeMap::new();
+    let Some(raw) = query else {
+        return map;
+    };
+    for pair in raw.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        if let Some((k, v)) = pair.split_once('=') {
+            map.insert(k.to_owned(), v.to_owned());
+        } else {
+            map.insert(pair.to_owned(), String::new());
+        }
+    }
+    map
+}
+
+/// Returns `true` when `content_type` requires base64 encoding in SSE data events.
+#[must_use]
+pub(crate) fn is_binary_content_type(content_type: &ContentType) -> bool {
+    !(content_type.is_json() || content_type.as_str().starts_with("text/"))
+}
+
+/// Renders one [`ReadPage`] into its wire body bytes.
+#[must_use]
+pub(crate) fn render_page_body(content_type: &ContentType, page: &ReadPage) -> Vec<u8> {
+    let mut body = Vec::new();
+    if content_type.is_json() {
+        body.push(b'[');
+        for (index, chunk) in page.chunks.iter().enumerate() {
+            if index > 0 {
+                body.push(b',');
+            }
+            body.extend_from_slice(chunk.as_bytes());
+        }
+        body.push(b']');
+    } else {
+        for chunk in &page.chunks {
+            body.extend_from_slice(chunk.as_bytes());
+        }
+    }
+    body
+}
+
+/// Formats one Server-Sent Events (SSE) `data` frame.
+#[must_use]
+pub(crate) fn sse_data_event(payload: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(payload.len() + 16);
+    out.extend_from_slice(b"event: data\n");
+    let mut start = 0;
+    let mut index = 0;
+    let mut wrote_any = false;
+    while index < payload.len() {
+        if matches!(payload[index], b'\r' | b'\n') {
+            out.extend_from_slice(b"data:");
+            out.extend_from_slice(&payload[start..index]);
+            out.push(b'\n');
+            wrote_any = true;
+            if payload[index] == b'\r' && payload.get(index + 1) == Some(&b'\n') {
+                index += 1;
+            }
+            start = index + 1;
+        }
+        index += 1;
+    }
+    if start < payload.len() || !wrote_any {
+        out.extend_from_slice(b"data:");
+        out.extend_from_slice(&payload[start..]);
+        out.push(b'\n');
+    }
+    out.push(b'\n');
+    out
+}
+
+/// Formats one SSE `control` frame.
+#[must_use]
+pub(crate) fn sse_control_event(json: &str) -> Vec<u8> {
+    format!("event: control\ndata:{json}\n\n").into_bytes()
+}
+
+/// Builds the JSON payload for one SSE `control` event.
+#[must_use]
+pub(crate) fn sse_control_json(
+    next: &StreamOffset,
+    cursor: Option<u64>,
+    up_to_date: bool,
+    closed: bool,
+) -> String {
+    let mut object = serde_json::Map::new();
+    object.insert(
+        String::from("streamNextOffset"),
+        serde_json::Value::String(encode_offset(next)),
+    );
+    if let Some(cursor) = cursor {
+        object.insert(
+            String::from("streamCursor"),
+            serde_json::Value::String(cursor.to_string()),
+        );
+    }
+    if up_to_date {
+        object.insert(String::from("upToDate"), serde_json::Value::Bool(true));
+    }
+    if closed {
+        object.insert(String::from("streamClosed"), serde_json::Value::Bool(true));
+    }
+    serde_json::Value::Object(object).to_string()
+}
+
+/// Computes the next CDN collapsing cursor using the injected clock and entropy in `ctx`.
+#[must_use]
+pub(crate) fn cursor_value(ctx: &Ctx, client: Option<u64>) -> u64 {
+    let now = u64::try_from(unix_millis(ctx.clock().wall_now()).max(0)).unwrap_or(0) / 1_000;
+    let jitter = {
+        let rng = ctx.rng();
+        #[allow(clippy::redundant_closure_for_method_calls)]
+        let mut rng = rng.lock().unwrap_or_else(|err| err.into_inner());
+        (rng.next_u64() % 3600) + 1
+    };
+    generate_cursor(client, now, &CursorConfig::default(), jitter)
+}
+
+/// One-shot future that wakes when a stream appends or closes.
+pub(crate) struct AppendWait {
+    fired: Arc<AtomicBool>,
+    waker: Arc<Mutex<Option<Waker>>>,
+}
+
+impl Future for AppendWait {
+    type Output = ();
+
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
+        if self.fired.load(Ordering::SeqCst) {
+            return Poll::Ready(());
+        }
+        *self
+            .waker
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(cx.waker().clone());
+        if self.fired.load(Ordering::SeqCst) {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    }
+}
+
+/// Registers a wake callback on the stream notifier before performing a read.
+#[must_use]
+pub(crate) fn append_wait(
+    service: &DurableService<DurableStream>,
+    name: &StreamName,
+) -> AppendWait {
+    let fired = Arc::new(AtomicBool::new(false));
+    let waker: Arc<Mutex<Option<Waker>>> = Arc::new(Mutex::new(None));
+    match service.notifier(name) {
+        Some(notifier) => {
+            let fired_flag = Arc::clone(&fired);
+            let slot = Arc::clone(&waker);
+            notifier.register(Box::new(move || {
+                fired_flag.store(true, Ordering::SeqCst);
+                if let Some(w) = slot
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take()
+                {
+                    w.wake();
+                }
+            }));
+        }
+        None => fired.store(true, Ordering::SeqCst),
+    }
+    AppendWait { fired, waker }
+}
+
+struct First<A, B> {
+    first: A,
+    second: B,
+}
+
+impl<A, B> Future for First<A, B>
+where
+    A: Future<Output = ()> + Unpin,
+    B: Future<Output = ()> + Unpin,
+{
+    type Output = ();
+
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<()> {
+        let this = self.get_mut();
+        if Pin::new(&mut this.first).poll(cx).is_ready() {
+            return Poll::Ready(());
+        }
+        if Pin::new(&mut this.second).poll(cx).is_ready() {
+            return Poll::Ready(());
+        }
+        Poll::Pending
+    }
+}
+
+/// Parks until `wait` fires or `timeout` elapses on the injected `ctx` timer.
+pub(crate) async fn wait_or_timeout(wait: AppendWait, timeout: Duration, ctx: &Ctx) {
+    let Ok(timer) = ctx.try_timer() else {
+        return;
+    };
+    let deadline = ctx.clock().now() + timeout;
+    let sleep = timer.sleep_until(ctx.fork(), deadline);
+    First {
+        first: wait,
+        second: sleep,
+    }
+    .await;
+}
+
+pub(crate) fn base_headers() -> Vec<(String, String)> {
+    vec![
+        (String::from("X-Content-Type-Options"), String::from("nosniff")),
+        (
+            String::from("Cross-Origin-Resource-Policy"),
+            String::from("cross-origin"),
+        ),
+        (
+            String::from("Access-Control-Expose-Headers"),
+            String::from(
+                "Stream-Next-Offset, Stream-Cursor, Stream-Up-To-Date, Stream-Closed, ETag, Location, X-Error-Kind",
+            ),
+        ),
+    ]
+}
+
+fn cors_preflight_headers() -> Vec<(String, String)> {
+    let mut headers = base_headers();
+    headers.push((
+        String::from("Access-Control-Allow-Origin"),
+        String::from("*"),
+    ));
+    headers.push((
+        String::from("Access-Control-Allow-Methods"),
+        String::from("GET, HEAD, PUT, POST, DELETE, OPTIONS"),
+    ));
+    headers.push((
+        String::from("Access-Control-Allow-Headers"),
+        String::from("*"),
+    ));
+    headers.push((
+        String::from("Access-Control-Expose-Headers"),
+        String::from("*"),
+    ));
+    headers.push((
+        String::from("Access-Control-Max-Age"),
+        String::from("86400"),
+    ));
+    headers
+}
+
+fn header_value<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case(name))
+        .map(|(_, v)| v.as_str())
+}
+
+fn client_cursor(queries: &BTreeMap<String, String>) -> Option<u64> {
+    queries.get("cursor").and_then(|v| v.parse::<u64>().ok())
+}
+
+async fn handle_put(
+    service: &DurableService<DurableStream>,
+    config: &StreamServerConfig,
+    name: StreamName,
+    headers: &[(String, String)],
+    body: Vec<u8>,
+) -> Result<StreamHttpResponse, StoreError> {
+    let content_type = header_value(headers, "content-type")
+        .map(ContentType::parse)
+        .transpose()?;
+    let closed = parse_stream_closed(header_value(headers, "stream-closed"));
+    let ttl = header_value(headers, "stream-ttl")
+        .map(parse_ttl)
+        .transpose()?;
+    let expires_at = header_value(headers, "stream-expires-at")
+        .map(parse_expires_at)
+        .transpose()?;
+    let expires = Expiry::from_headers(ttl, expires_at)?;
+
+    let fork_from = header_value(headers, "stream-forked-from");
+    let fork_sub = header_value(headers, "stream-fork-sub-offset");
+    if fork_sub.is_some() && fork_from.is_none() {
+        return Err(StoreError::BadRequest(BadRequestKind::Fork));
+    }
+    let fork = fork_from
+        .map(|source| -> Result<ForkSpec, StoreError> {
+            let source = StreamName::parse(source.trim_start_matches('/'))?;
+            let at = header_value(headers, "stream-fork-offset")
+                .map(decode_offset)
+                .transpose()?;
+            let sub_offset = match fork_sub {
+                Some(value) => parse_sub_offset(value)?,
+                None => 0,
+            };
+            Ok(ForkSpec {
+                source,
+                at,
+                sub_offset,
+            })
+        })
+        .transpose()?;
+
+    let spec = CreateSpec {
+        content_type,
+        expires,
+        closed,
+        initial: (!body.is_empty()).then(|| Chunk::new(body)),
+        fork,
+    };
+
+    let outcome = service.create(name.clone(), spec).await?;
+    let status = if outcome.created { 201 } else { 200 };
+    let mut response_headers = base_headers();
+    response_headers.push((
+        String::from("Content-Type"),
+        outcome.head.content_type.as_str().to_owned(),
+    ));
+    if outcome.created {
+        let prefix = config.route_prefix.trim_end_matches('/');
+        let location = if prefix.is_empty() {
+            format!("/{}", name.as_str())
+        } else {
+            format!("{prefix}/{}", name.as_str())
+        };
+        response_headers.push((String::from("Location"), location));
+    }
+    response_headers.push((
+        String::from(header::STREAM_NEXT_OFFSET),
+        encode_offset(&outcome.head.tail),
+    ));
+    if outcome.head.closed {
+        response_headers.push((String::from(header::STREAM_CLOSED), String::from("true")));
+    }
+
+    Ok(StreamHttpResponse {
+        status,
+        headers: response_headers,
+        body: Vec::new(),
+    })
+}
+
+async fn handle_post(
+    service: &DurableService<DurableStream>,
+    name: &StreamName,
+    headers: &[(String, String)],
+    body: Vec<u8>,
+) -> Result<StreamHttpResponse, StoreError> {
+    let close = parse_stream_closed(header_value(headers, "stream-closed"));
+    let producer = parse_producer(
+        header_value(headers, "producer-id"),
+        header_value(headers, "producer-epoch"),
+        header_value(headers, "producer-seq"),
+    )?;
+    let stream_seq = header_value(headers, "stream-seq").map(parse_stream_seq);
+
+    let outcome = if body.is_empty() {
+        if !close {
+            return Err(StoreError::BadRequest(BadRequestKind::Body));
+        }
+        service
+            .close(
+                name,
+                CloseRequest {
+                    final_chunk: None,
+                    producer: producer.clone(),
+                },
+            )
+            .await?
+    } else {
+        let Some(ct_value) = header_value(headers, "content-type") else {
+            return Err(StoreError::BadRequest(BadRequestKind::Body));
+        };
+        let content_type = ContentType::parse(ct_value)?;
+        service
+            .append(
+                name,
+                AppendRequest {
+                    chunk: Chunk::new(body),
+                    content_type: Some(content_type),
+                    stream_seq,
+                    producer: producer.clone(),
+                    close,
+                },
+            )
+            .await?
+    };
+
+    let mut response_headers = base_headers();
+    response_headers.push((
+        String::from(header::STREAM_NEXT_OFFSET),
+        encode_offset(&outcome.cursor.next),
+    ));
+    if let Some(producer) = &producer {
+        response_headers.push((
+            String::from(header::PRODUCER_EPOCH),
+            producer.epoch.to_string(),
+        ));
+        response_headers.push((
+            String::from(header::PRODUCER_SEQ),
+            outcome.producer_seq.unwrap_or(producer.seq).to_string(),
+        ));
+    }
+    if outcome.closed {
+        response_headers.push((String::from(header::STREAM_CLOSED), String::from("true")));
+    }
+
+    let status = match outcome.kind {
+        AppendKind::Created => 200,
+        AppendKind::Duplicate => 204,
+    };
+
+    Ok(StreamHttpResponse {
+        status,
+        headers: response_headers,
+        body: Vec::new(),
+    })
+}
+
+async fn handle_get(
+    service: &DurableService<DurableStream>,
+    ctx: &Ctx,
+    config: &StreamServerConfig,
+    name: &StreamName,
+    headers: &[(String, String)],
+    queries: &BTreeMap<String, String>,
+) -> Result<StreamHttpResponse, StoreError> {
+    match queries.get("live").map(String::as_str) {
+        None => handle_catch_up(service, ctx, name, headers, queries).await,
+        Some("long-poll") => handle_long_poll(service, ctx, name, queries).await,
+        Some("sse") => handle_sse(service, ctx, config, name, queries).await,
+        Some(_) => Err(StoreError::BadRequest(BadRequestKind::Header)),
+    }
+}
+
+async fn handle_catch_up(
+    service: &DurableService<DurableStream>,
+    ctx: &Ctx,
+    name: &StreamName,
+    headers: &[(String, String)],
+    queries: &BTreeMap<String, String>,
+) -> Result<StreamHttpResponse, StoreError> {
+    let from = match queries.get("offset") {
+        Some(value) => parse_offset(value)?,
+        None => ReadFrom::Start,
+    };
+    let from_tail = matches!(from, ReadFrom::Tail);
+
+    let head = service.head(name).await?;
+    let page = service
+        .read(
+            name,
+            ReadRequest {
+                from,
+                limit: ReadLimit::default(),
+            },
+        )
+        .await?;
+
+    let body = render_page_body(&head.content_type, &page);
+    let closed = page.cursor.closed;
+    let tag = etag(name.as_str(), 0, body.len() as u64, closed);
+    if header_value(headers, "if-none-match") == Some(tag.as_str()) {
+        let mut resp_headers = base_headers();
+        resp_headers.push((String::from("ETag"), tag));
+        resp_headers.push((
+            String::from(header::STREAM_NEXT_OFFSET),
+            encode_offset(&page.cursor.next),
+        ));
+        return Ok(StreamHttpResponse {
+            status: 304,
+            headers: resp_headers,
+            body: Vec::new(),
+        });
+    }
+
+    let mut response_headers = base_headers();
+    response_headers.push((
+        String::from("Content-Type"),
+        head.content_type.as_str().to_owned(),
+    ));
+    response_headers.push((
+        String::from(header::STREAM_NEXT_OFFSET),
+        encode_offset(&page.cursor.next),
+    ));
+    if page.cursor.up_to_date {
+        response_headers.push((
+            String::from(header::STREAM_UP_TO_DATE),
+            String::from("true"),
+        ));
+    }
+    if closed {
+        response_headers.push((String::from(header::STREAM_CLOSED), String::from("true")));
+    } else {
+        response_headers.push((
+            String::from(header::STREAM_CURSOR),
+            cursor_value(ctx, client_cursor(queries)).to_string(),
+        ));
+    }
+    response_headers.push((String::from("ETag"), tag));
+    response_headers.push((
+        String::from("Cache-Control"),
+        if from_tail {
+            CachePolicy::NoStore
+        } else {
+            CachePolicy::Public
+        }
+        .header_value()
+        .to_owned(),
+    ));
+
+    Ok(StreamHttpResponse {
+        status: 200,
+        headers: response_headers,
+        body,
+    })
+}
+
+async fn handle_long_poll(
+    service: &DurableService<DurableStream>,
+    ctx: &Ctx,
+    name: &StreamName,
+    queries: &BTreeMap<String, String>,
+) -> Result<StreamHttpResponse, StoreError> {
+    let Some(value) = queries.get("offset") else {
+        return Err(StoreError::BadRequest(BadRequestKind::Offset));
+    };
+    let from = parse_offset(value)?;
+    let client = client_cursor(queries);
+    let content_type = service.head(name).await?.content_type;
+
+    let signal = append_wait(service, name);
+    let mut page = service
+        .read(
+            name,
+            ReadRequest {
+                from,
+                limit: ReadLimit::default(),
+            },
+        )
+        .await?;
+
+    if page.chunks.is_empty() && !page.cursor.closed {
+        let timeout = Duration::from_millis(service.limits().long_poll_timeout_ms);
+        wait_or_timeout(signal, timeout, ctx).await;
+        page = service
+            .read(
+                name,
+                ReadRequest {
+                    from: ReadFrom::Offset(page.cursor.next.clone()),
+                    limit: ReadLimit::default(),
+                },
+            )
+            .await?;
+    }
+
+    let closed = page.cursor.closed;
+    let mut headers = base_headers();
+    headers.push((
+        String::from(header::STREAM_NEXT_OFFSET),
+        encode_offset(&page.cursor.next),
+    ));
+    if page.cursor.up_to_date || closed {
+        headers.push((
+            String::from(header::STREAM_UP_TO_DATE),
+            String::from("true"),
+        ));
+    }
+    if closed {
+        headers.push((String::from(header::STREAM_CLOSED), String::from("true")));
+    } else {
+        headers.push((
+            String::from(header::STREAM_CURSOR),
+            cursor_value(ctx, client).to_string(),
+        ));
+    }
+    headers.push((
+        String::from("Cache-Control"),
+        CachePolicy::NoCache.header_value().to_owned(),
+    ));
+
+    if page.chunks.is_empty() {
+        return Ok(StreamHttpResponse {
+            status: 204,
+            headers,
+            body: Vec::new(),
+        });
+    }
+
+    headers.push((
+        String::from("Content-Type"),
+        content_type.as_str().to_owned(),
+    ));
+    Ok(StreamHttpResponse {
+        status: 200,
+        headers,
+        body: render_page_body(&content_type, &page),
+    })
+}
+
+async fn handle_sse(
+    service: &DurableService<DurableStream>,
+    ctx: &Ctx,
+    config: &StreamServerConfig,
+    name: &StreamName,
+    queries: &BTreeMap<String, String>,
+) -> Result<StreamHttpResponse, StoreError> {
+    let from = match queries.get("offset") {
+        Some(value) => parse_offset(value)?,
+        None => ReadFrom::Start,
+    };
+    let head = service.head(name).await?;
+    let page = service
+        .read(
+            name,
+            ReadRequest {
+                from,
+                limit: ReadLimit::default(),
+            },
+        )
+        .await?;
+
+    let binary = is_binary_content_type(&head.content_type);
+    let mut headers = base_headers();
+    headers.push((
+        String::from("Content-Type"),
+        String::from("text/event-stream"),
+    ));
+    headers.push((
+        String::from("Cache-Control"),
+        CachePolicy::NoCache.header_value().to_owned(),
+    ));
+    if binary {
+        headers.push((
+            String::from(header::STREAM_SSE_DATA_ENCODING),
+            String::from("base64"),
+        ));
+    }
+
+    let mut body = Vec::new();
+    let cap = config.max_sse_response_bytes;
+    if !page.chunks.is_empty() {
+        let raw = render_page_body(&head.content_type, &page);
+        let payload = if binary {
+            base64::engine::general_purpose::STANDARD
+                .encode(raw)
+                .into_bytes()
+        } else {
+            raw
+        };
+        let frame = sse_data_event(&payload);
+        if body.len().saturating_add(frame.len()) <= cap {
+            body.extend_from_slice(&frame);
+        }
+    }
+
+    let closed = page.cursor.closed;
+    let cursor = (!closed).then(|| cursor_value(ctx, client_cursor(queries)));
+    let control = sse_control_event(&sse_control_json(
+        &page.cursor.next,
+        cursor,
+        page.cursor.up_to_date || closed,
+        closed,
+    ));
+    if body.len().saturating_add(control.len()) <= cap {
+        body.extend_from_slice(&control);
+    }
+
+    Ok(StreamHttpResponse {
+        status: 200,
+        headers,
+        body,
+    })
+}
+
+async fn handle_head(
+    service: &DurableService<DurableStream>,
+    name: &StreamName,
+) -> Result<StreamHttpResponse, StoreError> {
+    let head = service.head(name).await?;
+    let mut headers = base_headers();
+    headers.push((
+        String::from("Content-Type"),
+        head.content_type.as_str().to_owned(),
+    ));
+    headers.push((
+        String::from(header::STREAM_NEXT_OFFSET),
+        encode_offset(&head.tail),
+    ));
+    headers.push((
+        String::from("Cache-Control"),
+        CachePolicy::NoStore.header_value().to_owned(),
+    ));
+    headers.push((
+        String::from("ETag"),
+        etag(name.as_str(), 0, offset_length(&head.tail), head.closed),
+    ));
+    if head.closed {
+        headers.push((String::from(header::STREAM_CLOSED), String::from("true")));
+    }
+    match head.expires {
+        Some(Expiry::Ttl(ttl)) => {
+            headers.push((String::from(header::STREAM_TTL), ttl.as_secs().to_string()))
+        }
+        Some(Expiry::Absolute(millis)) => {
+            if let Some(value) = format_expires_at(millis) {
+                headers.push((String::from(header::STREAM_EXPIRES_AT), value));
+            }
+        }
+        None => {}
+    }
+
+    Ok(StreamHttpResponse {
+        status: 200,
+        headers,
+        body: Vec::new(),
+    })
+}
+
+async fn handle_delete(
+    service: &DurableService<DurableStream>,
+    name: &StreamName,
+) -> Result<StreamHttpResponse, StoreError> {
+    service.delete(name).await?;
+    Ok(StreamHttpResponse {
+        status: 204,
+        headers: base_headers(),
+        body: Vec::new(),
+    })
+}
+
+fn offset_length(offset: &StreamOffset) -> u64 {
+    let bytes = offset.as_bytes();
+    let take = bytes.len().min(8);
+    let mut buf = [0_u8; 8];
+    buf[8 - take..].copy_from_slice(&bytes[bytes.len() - take..]);
+    u64::from_be_bytes(buf)
+}
+
+/// Formats UNIX milliseconds as an RFC 3339 UTC timestamp (`YYYY-MM-DDTHH:MM:SS.sssZ`).
+fn format_expires_at(millis: i64) -> Option<String> {
+    let secs = millis.div_euclid(1_000);
+    let ms = millis.rem_euclid(1_000);
+    let days = secs.div_euclid(86_400);
+    let sod = secs.rem_euclid(86_400);
+    let hour = sod / 3_600;
+    let minute = (sod % 3_600) / 60;
+    let second = sod % 60;
+
+    let z = days.checked_add(719_468)?;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + i64::from(month <= 2);
+
+    if ms == 0 {
+        Some(format!(
+            "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z"
+        ))
+    } else {
+        Some(format!(
+            "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{ms:03}Z"
+        ))
+    }
 }

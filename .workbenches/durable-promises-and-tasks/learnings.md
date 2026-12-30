@@ -21,6 +21,7 @@
 | L15 | Story 8 delayed promises, cron schedules, Valtron PromiseSchedulerTask, and Durable Object alarms | Story 8 | 2026-12-29 |
 | L16 | Story 9 wire retry and quarantine codecs, HTTP/JSON routes, and DO alarm sync on SettleTask | Story 9 | 2026-12-29 |
 | L17 | Story 10 verbatim ancestry codec, create-time AncestrySnapshot wire responses, and GetAncestryLatest | Story 10 | 2026-12-29 |
+| L18 | Story 11 Durable Streams hosts, prefix stripping, DurableStreamDo state cloning, and Wasm timers | Story 11 | 2026-12-30 |
 
 ## L1
 
@@ -191,3 +192,13 @@ Story 10 (`10-ancestry-group-id`) settles and verifies these server and wire les
 - `CreatePromiseResponse` and `CreateTaskResponse` carry `AncestrySnapshot` over Protocol Buffers (Protobuf) and Connect Remote Procedure Call (ConnectRPC). Plain Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) `POST /v1/promises` and `POST /v1/tasks` unpack `outcome.into_parts()` and include `"ancestry"` in the response body.
 - `PromiseErrorKind::InvalidAncestryGroupId` (`42`) maps `PromiseStoreError::InvalidAncestryGroupId` losslessly over ConnectRPC and maps to HTTP `400` (`invalid_argument`) over plain HTTP/JSON.
 - `GetAncestryLatest` (`NO_SIDE_EFFECTS`) and `GET /v1/ancestry/:group_id` (with optional `?exclude_promise_id=<uuid>`) expose read-only `AncestrySnapshot` queries across native and Cloudflare Worker hosts.
+
+## L18
+
+Story 11 (`11-durables-streams`) settles and verifies these implementation lessons:
+
+- `PrefixedDurableServe` strips `route_prefix` from `req.request_url.url` before delegating to `DurableHandler`, and rewrites `Location` on `PUT` responses. All HTTP, WebSocket (WS), and ConnectRPC surfaces therefore resolve the exact same `StreamName`.
+- `worker::State::_inner(self)` consumes `self`, and `DurableObjectState` dereferences to `js_sys::Object`. Convert the cloned JavaScript (JS) handle via `JsValue::from(raw.clone()).unchecked_into::<DurableObjectState>()` so `DurableStreamDo` keeps `worker::State` for `alarm()` while initializing `DoSqlExecutor::new`.
+- `foundation_context::timer` is native-only on `wasm32-unknown-unknown`. Use `ctx.try_timer()` with `Timer::sleep_until` in shared code so both native and WebAssembly (Wasm) targets compile with zero global timers.
+- `StreamWorkerHost` uses `foundation_netio::wasm::response::streaming_response_with` and `CfConn::set_response` to stream live Server-Sent Events (SSE) chunks over a pull-based JS `ReadableStream` without buffering the stream.
+- `WasmFetchStreamTransport` and `StubStreamTransport` share an incremental `ReadableStreamDefaultReader` SSE line parser over `SendWrapper` so browser and Worker clients stream events without full-response buffering.
