@@ -26,3 +26,4 @@ mod slider;
 mod switch;
 mod tabs;
 mod theme_contrast;
+mod tooltip;

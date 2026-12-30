@@ -103,6 +103,9 @@ mod switch;
 #[path = "controls/tabs/live.rs"]
 mod tabs;
 #[cfg(feature = "server")]
+#[path = "controls/tooltip/live.rs"]
+mod tooltip;
+#[cfg(feature = "server")]
 mod workspace;
 
 #[cfg(feature = "overlap-acceptance")]

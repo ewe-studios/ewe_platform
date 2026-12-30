@@ -1592,12 +1592,27 @@ function installNamedFormWiring(doc) {
   });
 }
 
+function installToggleButtonWiring(doc) {
+  if (!doc?.addEventListener || doc.__eweToggleButtonWiring) return;
+  doc.__eweToggleButtonWiring = true;
+  doc.addEventListener("click", event => {
+    const button = event.target?.closest?.("button.ewe-toggle-button");
+    if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
+    if (!button.hasAttribute("primal:onchange")) return;
+    const next = !(button.checked === true || button.getAttribute("aria-pressed") === "true");
+    button.checked = next;
+    button.setAttribute("aria-pressed", String(next));
+    dispatchEvent(button, "change");
+  });
+}
+
 export class FrameApplicator {
   constructor(deps) {
     this.deps = deps;
     this.document = deps.document;
     installNamedFormWiring(this.document);
     installAnchoredPopoverWiring(this.document);
+    installToggleButtonWiring(this.document);
     this.registry = deps.registry;
     this.elementListeners = new WeakMap();
     this.bindings = [];

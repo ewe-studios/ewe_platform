@@ -32,3 +32,4 @@ mod shell;
 mod slider;
 mod switch;
 mod tabs;
+mod tooltip;
