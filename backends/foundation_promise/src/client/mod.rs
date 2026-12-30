@@ -1,10 +1,15 @@
 //! Remote [`PromiseTransport`] implementation over any [`foundation_connectrpc::Transport`].
 
 use crate::core::codec::{
-    decode_audit_page, decode_create_outcome, decode_promise, decode_worker_registration,
-    encode_audit_query, encode_cancel_promise_req, encode_create_promise_req,
-    encode_create_task_req, encode_heartbeat_task_req, encode_lock_task_req,
-    encode_register_worker_req_with_endpoint, encode_settle_promise_req, encode_settle_task_req,
+    decode_ancestry_snapshot, decode_audit_page, decode_create_outcome,
+    decode_create_schedule_outcome, decode_promise, decode_quarantine_page,
+    decode_quarantine_record, decode_schedule, decode_schedule_page, decode_tick_schedules_report,
+    decode_worker_registration, encode_audit_query, encode_cancel_promise_req,
+    encode_clear_quarantine_req, encode_create_promise_req, encode_create_schedule_req,
+    encode_create_task_req, encode_delete_schedule_req, encode_heartbeat_task_req,
+    encode_lock_task_req, encode_pause_schedule_req, encode_quarantine_list_query,
+    encode_register_worker_req_with_endpoint, encode_resume_schedule_req,
+    encode_schedule_list_query, encode_settle_promise_req, encode_settle_task_req,
     encode_unlock_task_req, encode_update_document_req, rpc_error_to_server, server_error_to_store,
 };
 use crate::core::config::{PromiseServerError, RegisterWorkerPayload, WorkerRegistration};
@@ -23,10 +28,14 @@ use foundation_connectrpc::{ClientOptions, Request, RpcCtx, Transport};
 #[cfg(not(target_family = "wasm"))]
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, NameLimits, Promise, PromiseFuture, PromiseId,
-    PromiseStoreError, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
+    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
+    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest, NameLimits,
+    PauseScheduleRequest, Promise, PromiseFuture, PromiseId, PromiseStoreError, PromiseTransport,
+    QuarantineListQuery, QuarantinePage, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
+    UpdateDocumentRequest,
 };
 #[cfg(not(target_family = "wasm"))]
 use foundation_core::durable::promises::shared::{ClientConfig, DurableTaskClient};
@@ -309,6 +318,12 @@ fn require_promise(field: Option<v1::Promise>, op: &str) -> Result<Promise, Prom
     decode_promise(wire).map_err(server_error_to_store)
 }
 
+fn require_schedule(field: Option<v1::Schedule>, op: &str) -> Result<Schedule, PromiseStoreError> {
+    let wire = field
+        .ok_or_else(|| PromiseStoreError::Storage(format!("{op} response missing schedule")))?;
+    decode_schedule(wire).map_err(server_error_to_store)
+}
+
 impl PromiseTransport for RemotePromiseTransport {
     fn name_limits(&self) -> NameLimits {
         self.config.name_limits
@@ -325,8 +340,12 @@ impl PromiseTransport for RemotePromiseTransport {
                 .create_promise(RpcCtx::background(), Request::new(wire_req))
                 .await
                 .map_err(map_rpc_store_err)?;
-            decode_create_outcome(resp.msg.created, resp.msg.promise.into_option())
-                .map_err(server_error_to_store)
+            decode_create_outcome(
+                resp.msg.created,
+                resp.msg.promise.into_option(),
+                resp.msg.ancestry.into_option(),
+            )
+            .map_err(server_error_to_store)
         }))
     }
 
@@ -341,8 +360,12 @@ impl PromiseTransport for RemotePromiseTransport {
                 .create_task(RpcCtx::background(), Request::new(wire_req))
                 .await
                 .map_err(map_rpc_store_err)?;
-            decode_create_outcome(resp.msg.created, resp.msg.promise.into_option())
-                .map_err(server_error_to_store)
+            decode_create_outcome(
+                resp.msg.created,
+                resp.msg.promise.into_option(),
+                resp.msg.ancestry.into_option(),
+            )
+            .map_err(server_error_to_store)
         }))
     }
 
@@ -564,6 +587,230 @@ impl PromiseTransport for RemotePromiseTransport {
                 .map(decode_promise)
                 .transpose()
                 .map_err(server_error_to_store)
+        }))
+    }
+
+    fn create_schedule(
+        &self,
+        req: SignedRequest<CreateScheduleRequest>,
+    ) -> PromiseFuture<'_, CreateScheduleOutcome> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_create_schedule_req(&req).map_err(server_error_to_store)?;
+            let resp = client
+                .create_schedule(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            decode_create_schedule_outcome(resp.msg.created, resp.msg.schedule.into_option())
+                .map_err(server_error_to_store)
+        }))
+    }
+
+    fn get_schedule_by_id(&self, id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .get_schedule_by_id(
+                    RpcCtx::background(),
+                    Request::new(v1::GetScheduleByIdRequest {
+                        schedule_id: id.to_string(),
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .schedule
+                .into_option()
+                .map(decode_schedule)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
+    }
+
+    fn get_schedule_by_name<'a>(
+        &'a self,
+        unique_name: &'a str,
+    ) -> PromiseFuture<'a, Option<Schedule>> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .get_schedule_by_name(
+                    RpcCtx::background(),
+                    Request::new(v1::GetScheduleByNameRequest {
+                        unique_name: unique_name.to_owned(),
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .schedule
+                .into_option()
+                .map(decode_schedule)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
+    }
+
+    fn pause_schedule(
+        &self,
+        req: SignedRequest<PauseScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_pause_schedule_req(&req);
+            let resp = client
+                .pause_schedule(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            require_schedule(resp.msg.schedule.into_option(), "pause_schedule")
+        }))
+    }
+
+    fn resume_schedule(
+        &self,
+        req: SignedRequest<ResumeScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_resume_schedule_req(&req);
+            let resp = client
+                .resume_schedule(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            require_schedule(resp.msg.schedule.into_option(), "resume_schedule")
+        }))
+    }
+
+    fn delete_schedule(
+        &self,
+        req: SignedRequest<DeleteScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_delete_schedule_req(&req);
+            let resp = client
+                .delete_schedule(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            require_schedule(resp.msg.schedule.into_option(), "delete_schedule")
+        }))
+    }
+
+    fn list_schedules(&self, query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .list_schedules(
+                    RpcCtx::background(),
+                    Request::new(encode_schedule_list_query(&query)),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            decode_schedule_page(resp.msg).map_err(server_error_to_store)
+        }))
+    }
+
+    fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .tick_schedules(
+                    RpcCtx::background(),
+                    Request::new(v1::TickSchedulesRequest::default()),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            decode_tick_schedules_report(&resp.msg).map_err(server_error_to_store)
+        }))
+    }
+
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .get_quarantine(
+                    RpcCtx::background(),
+                    Request::new(v1::GetQuarantineRequest {
+                        action_name: action_name.to_owned(),
+                        version: version.to_owned(),
+                        scope_key: scope_key.to_owned(),
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .record
+                .into_option()
+                .map(decode_quarantine_record)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
+    }
+
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .list_quarantines(
+                    RpcCtx::background(),
+                    Request::new(encode_quarantine_list_query(&query)),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            decode_quarantine_page(resp.msg).map_err(server_error_to_store)
+        }))
+    }
+
+    fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_clear_quarantine_req(&req);
+            let resp = client
+                .clear_quarantine(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .record
+                .into_option()
+                .map(decode_quarantine_record)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
+    }
+
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .get_ancestry_latest(
+                    RpcCtx::background(),
+                    Request::new(v1::GetAncestryLatestRequest {
+                        ancestry_group_id: ancestry_group_id.to_owned(),
+                        exclude_promise_id: exclude_promise_id.map(|id| id.to_string()),
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            match resp.msg.snapshot.into_option() {
+                Some(wire) => decode_ancestry_snapshot(wire).map_err(server_error_to_store),
+                None => Ok(AncestrySnapshot::default()),
+            }
         }))
     }
 }

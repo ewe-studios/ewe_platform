@@ -35,6 +35,10 @@ impl DurableObject for PromiseServerDo {
     async fn fetch(&self, req: Request) -> worker::Result<Response> {
         self.inner.fetch(req).await
     }
+
+    async fn alarm(&self) -> worker::Result<Response> {
+        self.inner.alarm().await
+    }
 }
 
 /// Worker pool Durable Object that delegates to [`GenericPromiseWorkerDo`].

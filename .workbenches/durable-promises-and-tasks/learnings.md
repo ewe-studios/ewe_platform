@@ -18,6 +18,9 @@
 | L12 | Roadmap for Story 6 audit log and Story 7 foundation_promise server | Roadmap | 2026-12-28 |
 | L13 | Story 6 append-only audit log, cursor pagination, and atomic SQL batch writes | Story 6 | 2026-12-28 |
 | L14 | Story 7 foundation_promise server, worker-build js-sys requirement, and Cloudflare DO forwarding | Story 7 | 2026-12-29 |
+| L15 | Story 8 delayed promises, cron schedules, Valtron PromiseSchedulerTask, and Durable Object alarms | Story 8 | 2026-12-29 |
+| L16 | Story 9 wire retry and quarantine codecs, HTTP/JSON routes, and DO alarm sync on SettleTask | Story 9 | 2026-12-29 |
+| L17 | Story 10 verbatim ancestry codec, create-time AncestrySnapshot wire responses, and GetAncestryLatest | Story 10 | 2026-12-29 |
 
 ## L1
 
@@ -158,3 +161,33 @@ Story 7 (`07-foundation-promise-server`) settles and verifies these implementati
 - Building `ewe_sandbox` with Cloudflare deployment subcommands (`deploy`, `hosts`, `cloudflare`) requires `--features deploy-cloudflare-cli` (or `operator-cli`), not just `--features cli`.
 - `foundation_sandbox` forwards `wrangler.toml` `[[durable_objects.bindings]]` and `[[migrations]]` (`new_sqlite_classes`) through `PreparedWorkloadModules` into `DeploymentPlan`, enabling `FROM ewe/Cloudflare:0.5.0` deployments for Durable Object Workers.
 - Running `ewe_sandbox deploy --host <alias>` for Cloudflare requires a registered personal Cloudflare control plane (`ewe_sandbox hosts`), which cannot be created without the owner's email and authorization.
+
+## L15
+
+Story 8 (`08-delayed-promises-and-schedules`) settles and verifies these implementation lessons:
+
+- Delayed tasks with a future `start_at` skip immediate `WorkerNotifier` push notifications during `create_task`.
+- `PromiseServer::tick_schedules` pushes `WorkerNotifier` wakeups for both newly fired cron tasks and newly ready delayed tasks.
+- `PromiseErrorDetail` carries explicit `not_ready_start_at` and `schedule_id` fields so `NotReadyYet`, `InvalidSchedule`, `ScheduleNotFound`, and `UnauthorizedScheduleAction` round-trip losslessly over Connect Remote Procedure Call (ConnectRPC).
+- `PromiseSchedulerTask` implements Valtron `TaskIterator` with zero `loop` constructs and sleeps through `TaskStatus::Delayed` until `next_wake_at` or the fallback poll interval.
+- `PromiseServerDo` arms its Cloudflare Durable Object (DO) alarm to `next_wake_at` after task or schedule mutations and re-arms it in `alarm()`.
+- Tests that advance a simulated clock past a one-minute cron boundary must set `worker_capability_ttl_ms` above the advance window so push workers stay active.
+- Adding `jiff` to `foundation_compact` requires updating `33` nested `Cargo.lock` files so `foundation_ci check-lockfiles` passes across all `47` manifests.
+
+## L16
+
+Story 9 (`09-retries-and-quarantine`) settles and verifies these server and wire lessons:
+
+- `PromiseErrorDetail` carries explicit `action_name`, `version`, `scope_key`, `quarantine_level`, and `requests_rejected` fields so `PromiseStoreError::Quarantined`, `InvalidRetryPolicy`, and `InvalidQuarantinePolicy` round-trip losslessly over Connect Remote Procedure Call (ConnectRPC).
+- `PromiseServerDo::should_sync_alarm` must include `procedure::SETTLE_TASK` and `POST /v1/tasks/:id/settle` so Cloudflare Durable Object (DO) alarms arm immediately when a retryable failure reschedules a task with a future `start_at`.
+- Multi-task quarantine tests under one `root_scope` must lock a root parent task and attach detached child tasks with `parent_fence` to satisfy lineage rules.
+- Attaching a `QuarantineAlertSink` to the underlying `PromiseStore` delivers `Entered`, `Rejected`, `Relapsed`, and `Cleared` alerts across both ConnectRPC and plain Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) routes.
+
+## L17
+
+Story 10 (`10-ancestry-group-id`) settles and verifies these server and wire lessons:
+
+- `core/codec.rs` encodes and decodes `ancestry_group_id` verbatim without trimming or lowercasing. This preserves client-signed bytes for server signature verification before store normalization.
+- `CreatePromiseResponse` and `CreateTaskResponse` carry `AncestrySnapshot` over Protocol Buffers (Protobuf) and Connect Remote Procedure Call (ConnectRPC). Plain Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) `POST /v1/promises` and `POST /v1/tasks` unpack `outcome.into_parts()` and include `"ancestry"` in the response body.
+- `PromiseErrorKind::InvalidAncestryGroupId` (`42`) maps `PromiseStoreError::InvalidAncestryGroupId` losslessly over ConnectRPC and maps to HTTP `400` (`invalid_argument`) over plain HTTP/JSON.
+- `GetAncestryLatest` (`NO_SIDE_EFFECTS`) and `GET /v1/ancestry/:group_id` (with optional `?exclude_promise_id=<uuid>`) expose read-only `AncestrySnapshot` queries across native and Cloudflare Worker hosts.

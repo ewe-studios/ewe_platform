@@ -10,10 +10,11 @@ use crate::durable::promises::shared::naming::{
 };
 use crate::durable::promises::shared::store::PromiseFuture;
 use crate::durable::promises::shared::types::{
-    CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument, PromiseHandle, PromiseId,
-    PromisePayload, PromiseStatus, RenewLeaseRequest, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, TaskId, TaskStatus, UpdateDocumentRequest,
+    AncestrySnapshot, CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome,
+    CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument,
+    PromiseHandle, PromiseId, PromisePayload, PromiseStatus, QuarantinePolicy, RenewLeaseRequest,
+    RetryPolicy, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskFailure, TaskId,
+    TaskStatus, UpdateDocumentRequest,
 };
 use core::fmt;
 use core::future::Future;
@@ -40,6 +41,13 @@ pub type WorkerFuture<'a, T> = Pin<Box<dyn Future<Output = WorkerResult<T>> + Se
 /// `Err(payload)` settles the task as `Failed` and the promise as `RejectedFailed`.
 pub type TaskRunFuture<'a> =
     Pin<Box<dyn Future<Output = Result<PromisePayload, PromisePayload>> + Send + 'a>>;
+
+/// Boxed future returned by [`DurableTask::run_task`].
+///
+/// `Ok(payload)` settles the task as `Fulfilled` and the promise as `Resolved`.
+/// `Err(failure)` settles the task as `Failed` with `retryable = failure.is_retryable()`.
+pub type TaskFailureRunFuture<'a> =
+    Pin<Box<dyn Future<Output = Result<PromisePayload, TaskFailure>> + Send + 'a>>;
 
 /// Typed errors returned by [`ActionRegistry`], [`WorkerConfig`], [`TaskContext`], and [`DurableWorker`].
 #[derive(Debug, Display, Error)]
@@ -116,6 +124,23 @@ pub trait DurableTask: Send + Sync {
 
     /// Runs the task with its [`TaskContext`] and input [`PromisePayload`].
     fn run(&self, ctx: TaskContext, payload: PromisePayload) -> TaskRunFuture<'_>;
+
+    /// Runs the task and returns a retry-aware [`TaskFailure`] on error.
+    ///
+    /// Defaults to calling [`Self::run`] and wrapping errors in [`TaskFailure::Permanent`].
+    fn run_task(&self, ctx: TaskContext, payload: PromisePayload) -> TaskFailureRunFuture<'_> {
+        Box::pin(async move { self.run(ctx, payload).await.map_err(TaskFailure::Permanent) })
+    }
+
+    /// Returns the default [`RetryPolicy`] configured for this task, if any.
+    fn default_retry_policy(&self) -> Option<RetryPolicy> {
+        None
+    }
+
+    /// Returns the default [`QuarantinePolicy`] configured for this task, if any.
+    fn default_quarantine_policy(&self) -> Option<QuarantinePolicy> {
+        None
+    }
 }
 
 /// Concrete, cloneable context passed to a running [`DurableTask`].
@@ -131,6 +156,7 @@ pub struct TaskContext {
     version: String,
     fence: u64,
     deadline: u64,
+    ancestry_group_id: Option<String>,
     document_version: Arc<AtomicU64>,
     transport: Arc<dyn PromiseTransport>,
     signer: Arc<dyn ActorSigner>,
@@ -146,6 +172,7 @@ impl fmt::Debug for TaskContext {
             .field("version", &self.version)
             .field("fence", &self.fence)
             .field("deadline", &self.deadline)
+            .field("ancestry_group_id", &self.ancestry_group_id)
             .field("document_version", &self.document_version())
             .finish_non_exhaustive()
     }
@@ -177,10 +204,42 @@ impl TaskContext {
             version,
             fence,
             deadline,
+            ancestry_group_id: None,
             document_version: Arc::new(AtomicU64::new(document_version)),
             transport,
             signer,
         }
+    }
+
+    /// Sets the normalized flat `ancestry_group_id` on this task context.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: Option<String>) -> Self {
+        self.ancestry_group_id = group_id;
+        self
+    }
+
+    /// Borrows the normalized flat `ancestry_group_id`, if any.
+    #[must_use]
+    pub fn ancestry_group_id(&self) -> Option<&str> {
+        self.ancestry_group_id.as_deref()
+    }
+
+    /// Reads the current [`AncestrySnapshot`] for this task's `ancestry_group_id`,
+    /// excluding `self.promise_id`.
+    ///
+    /// Returns `Ok(None)` immediately when this task has no `ancestry_group_id`.
+    pub fn ancestry_latest(&self) -> WorkerFuture<'_, Option<AncestrySnapshot>> {
+        Box::pin(async move {
+            let Some(group_id) = self.ancestry_group_id.as_deref() else {
+                return Ok(None);
+            };
+            let snapshot = self
+                .transport
+                .get_ancestry_latest(group_id, Some(self.promise_id))
+                .await
+                .map_err(map_store_err)?;
+            Ok(Some(snapshot))
+        })
     }
 
     /// Borrows the injected execution context.
@@ -254,10 +313,14 @@ impl TaskContext {
         &self,
         payload: PromisePayload,
     ) -> ChildTaskBuilder<'_, D> {
+        let task = D::default();
+        let mut options = ChildBuilderOptions::new(payload);
+        options.retry_policy = task.default_retry_policy();
+        options.quarantine_policy = task.default_quarantine_policy();
         ChildTaskBuilder {
             parent: self,
-            task: D::default(),
-            options: ChildBuilderOptions::new(payload),
+            task,
+            options,
         }
     }
 
@@ -344,6 +407,13 @@ enum ChildNameSpec {
 }
 
 #[derive(Clone, Copy)]
+enum ChildStartAtSpec {
+    Immediate,
+    AbsoluteMs(u64),
+    DelayMs(u64),
+}
+
+#[derive(Clone, Copy)]
 enum ChildDeadlineSpec {
     InheritParent,
     RelativeMs(u64),
@@ -353,10 +423,14 @@ enum ChildDeadlineSpec {
 struct ChildBuilderOptions {
     payload: PromisePayload,
     child_name: ChildNameSpec,
+    start_at: ChildStartAtSpec,
     deadline: ChildDeadlineSpec,
     metadata: BTreeMap<String, String>,
     document: PromiseDocument,
     detached: bool,
+    retry_policy: Option<RetryPolicy>,
+    quarantine_policy: Option<QuarantinePolicy>,
+    ancestry_group_id: Option<String>,
 }
 
 impl ChildBuilderOptions {
@@ -364,10 +438,14 @@ impl ChildBuilderOptions {
         Self {
             payload,
             child_name: ChildNameSpec::Auto,
+            start_at: ChildStartAtSpec::Immediate,
             deadline: ChildDeadlineSpec::InheritParent,
             metadata: BTreeMap::new(),
             document: PromiseDocument::None,
             detached: false,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         }
     }
 }
@@ -397,9 +475,31 @@ fn resolve_child_name(
     parent_name.child(segment, limits).map_err(map_store_err)
 }
 
+/// Resolves an optional delayed start timestamp for a child promise in UTC unix milliseconds.
+fn resolve_child_start_at(
+    spec: ChildStartAtSpec,
+    ctx: &Ctx,
+) -> Result<Option<u64>, ErrorTrace<WorkerError>> {
+    match spec {
+        ChildStartAtSpec::Immediate => Ok(None),
+        ChildStartAtSpec::AbsoluteMs(epoch_ms) => Ok(Some(epoch_ms)),
+        ChildStartAtSpec::DelayMs(delay_ms) => {
+            let wall_now = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
+            wall_now.checked_add(delay_ms).map(Some).ok_or_else(|| {
+                ErrorTrace::new(WorkerError::InvalidConfig(String::from(
+                    "start_at timestamp overflow",
+                )))
+            })
+        }
+    }
+}
+
 /// Resolves a child deadline into UTC unix milliseconds.
+///
+/// Relative deadlines measure from `effective_start = start_at.unwrap_or(wall_now)`.
 fn resolve_child_deadline(
     spec: ChildDeadlineSpec,
+    start_at: Option<u64>,
     parent_deadline: u64,
     ctx: &Ctx,
 ) -> Result<u64, ErrorTrace<WorkerError>> {
@@ -412,8 +512,9 @@ fn resolve_child_deadline(
                     "relative deadline duration must be greater than zero",
                 ))));
             }
-            let wall_now = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
-            wall_now.checked_add(duration_ms).ok_or_else(|| {
+            let effective_start = start_at
+                .unwrap_or_else(|| u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0));
+            effective_start.checked_add(duration_ms).ok_or_else(|| {
                 ErrorTrace::new(WorkerError::InvalidConfig(String::from(
                     "deadline timestamp overflow",
                 )))
@@ -448,6 +549,22 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
             label: label.into(),
             compact_id: key.compact_id(self.action.version()),
         };
+        self
+    }
+
+    /// Sets an absolute scheduled start timestamp in UTC unix milliseconds
+    /// (last call wins with [`Self::with_delay_ms`]).
+    #[must_use]
+    pub const fn with_start_at(mut self, start_at_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::AbsoluteMs(start_at_ms);
+        self
+    }
+
+    /// Sets a relative start delay in milliseconds from the injected clock
+    /// (last call wins with [`Self::with_start_at`]).
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::DelayMs(delay_ms);
         self
     }
 
@@ -486,6 +603,27 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
         self
     }
 
+    /// Attaches a [`RetryPolicy`] when scheduling as a remote child task.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.options.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] override to this child promise or task.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.options.quarantine_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a flat `ancestry_group_id` to this child promise or task.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.options.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
     /// Creates, runs, and settles the local taskless child promise.
     pub fn execute(self) -> WorkerFuture<'a, Promise> {
         let Self {
@@ -495,10 +633,14 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 ChildBuilderOptions {
                     payload,
                     child_name,
+                    start_at,
                     deadline,
                     metadata,
                     document,
                     detached,
+                    retry_policy: _,
+                    quarantine_policy,
+                    ancestry_group_id,
                 },
         } = self;
         Box::pin(async move {
@@ -513,7 +655,9 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 &payload,
                 limits,
             )?;
-            let resolved_deadline = resolve_child_deadline(deadline, parent.deadline, &parent.ctx)?;
+            let resolved_start_at = resolve_child_start_at(start_at, &parent.ctx)?;
+            let resolved_deadline =
+                resolve_child_deadline(deadline, resolved_start_at, parent.deadline, &parent.ctx)?;
 
             let req = CreatePromiseRequest {
                 unique_name: promise_name.as_str().to_owned(),
@@ -525,8 +669,11 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 version: Some(version.clone()),
                 data: payload.clone(),
                 metadata,
+                start_at: resolved_start_at,
                 deadline: Some(resolved_deadline),
                 document,
+                quarantine_policy,
+                ancestry_group_id,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -543,42 +690,13 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
             let promise_id = promise.id;
             let race_outcome = RaceSettledAndTaskRun {
                 wait_settled: parent.transport.wait_settled(promise_id),
-                task_run: action.run(payload),
+                task_run: Box::pin(async move {
+                    action.run(payload).await.map_err(TaskFailure::Permanent)
+                }),
             }
             .await;
 
-            match race_outcome {
-                WorkerRaceOutcome::Settled(res) => {
-                    let settled = (*res).map_err(map_store_err)?;
-                    map_settled_worker_promise(settled)
-                }
-                WorkerRaceOutcome::TaskFinished(action_result) => {
-                    let (status, result_payload) = match action_result {
-                        Ok(out) => (PromiseStatus::Resolved, Some(out)),
-                        Err(err_out) => (PromiseStatus::RejectedFailed, Some(err_out)),
-                    };
-                    let settle_req = SettlePromiseRequest {
-                        promise_id,
-                        version,
-                        status,
-                        result: result_payload,
-                    };
-                    let signed_settle = sign_request(parent.signer.as_ref(), settle_req)?;
-                    match parent.transport.settle_promise(signed_settle).await {
-                        Ok(settled) => map_settled_worker_promise(settled),
-                        Err(PromiseStoreError::AlreadySettled(settled)) => {
-                            map_settled_worker_promise(*settled)
-                        }
-                        Err(PromiseStoreError::DeadlineExpired) => {
-                            match parent.transport.get_by_id(promise_id).await {
-                                Ok(Some(settled)) => map_settled_worker_promise(settled),
-                                _ => Err(map_store_err(PromiseStoreError::DeadlineExpired)),
-                            }
-                        }
-                        Err(other) => Err(map_store_err(other)),
-                    }
-                }
-            }
+            finish_local_child_execution(parent, promise_id, version, race_outcome).await
         })
     }
 
@@ -623,6 +741,22 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
         self
     }
 
+    /// Sets an absolute scheduled start timestamp in UTC unix milliseconds
+    /// (last call wins with [`Self::with_delay_ms`]).
+    #[must_use]
+    pub const fn with_start_at(mut self, start_at_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::AbsoluteMs(start_at_ms);
+        self
+    }
+
+    /// Sets a relative start delay in milliseconds from the injected clock
+    /// (last call wins with [`Self::with_start_at`]).
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::DelayMs(delay_ms);
+        self
+    }
+
     /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
     #[must_use]
     pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
@@ -658,6 +792,27 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
         self
     }
 
+    /// Attaches a [`RetryPolicy`] when scheduling as a remote child task.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.options.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] override to this child promise or task.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.options.quarantine_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a flat `ancestry_group_id` to this child promise or task.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.options.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
     /// Creates, runs, and settles the task as a local memoized taskless child promise.
     pub fn execute(self) -> WorkerFuture<'a, Promise> {
         let Self {
@@ -667,10 +822,14 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 ChildBuilderOptions {
                     payload,
                     child_name,
+                    start_at,
                     deadline,
                     metadata,
                     document,
                     detached,
+                    retry_policy: _,
+                    quarantine_policy,
+                    ancestry_group_id,
                 },
         } = self;
         Box::pin(async move {
@@ -685,7 +844,9 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 &payload,
                 limits,
             )?;
-            let resolved_deadline = resolve_child_deadline(deadline, parent.deadline, &parent.ctx)?;
+            let resolved_start_at = resolve_child_start_at(start_at, &parent.ctx)?;
+            let resolved_deadline =
+                resolve_child_deadline(deadline, resolved_start_at, parent.deadline, &parent.ctx)?;
 
             let req = CreatePromiseRequest {
                 unique_name: promise_name.as_str().to_owned(),
@@ -697,8 +858,11 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 version: Some(version.clone()),
                 data: payload.clone(),
                 metadata,
+                start_at: resolved_start_at,
                 deadline: Some(resolved_deadline),
                 document,
+                quarantine_policy,
+                ancestry_group_id,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -725,10 +889,11 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 promise.document_version,
                 Arc::clone(&parent.transport),
                 Arc::clone(&parent.signer),
-            );
+            )
+            .with_ancestry_group_id(promise.ancestry_group_id.clone());
             let race_outcome = RaceSettledAndTaskRun {
                 wait_settled: parent.transport.wait_settled(promise_id),
-                task_run: task.run(child_ctx, payload),
+                task_run: task.run_task(child_ctx, payload),
             }
             .await;
             finish_local_child_execution(parent, promise_id, version, race_outcome).await
@@ -762,7 +927,7 @@ async fn finish_local_child_execution(
         WorkerRaceOutcome::TaskFinished(action_result) => {
             let (status, result_payload) = match action_result {
                 Ok(out) => (PromiseStatus::Resolved, Some(out)),
-                Err(err_out) => (PromiseStatus::RejectedFailed, Some(err_out)),
+                Err(err_out) => (PromiseStatus::RejectedFailed, Some(err_out.into_payload())),
             };
             let settle_req = SettlePromiseRequest {
                 promise_id,
@@ -818,6 +983,22 @@ impl<'a> ChildScheduleBuilder<'a> {
         self
     }
 
+    /// Sets an absolute scheduled start timestamp in UTC unix milliseconds
+    /// (last call wins with [`Self::with_delay_ms`]).
+    #[must_use]
+    pub const fn with_start_at(mut self, start_at_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::AbsoluteMs(start_at_ms);
+        self
+    }
+
+    /// Sets a relative start delay in milliseconds from the injected clock
+    /// (last call wins with [`Self::with_start_at`]).
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u64) -> Self {
+        self.options.start_at = ChildStartAtSpec::DelayMs(delay_ms);
+        self
+    }
+
     /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
     #[must_use]
     pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
@@ -853,6 +1034,27 @@ impl<'a> ChildScheduleBuilder<'a> {
         self
     }
 
+    /// Attaches a [`RetryPolicy`] to the scheduled child task.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.options.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] override to the scheduled child task.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.options.quarantine_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a flat `ancestry_group_id` to the scheduled child task.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.options.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
     /// Schedules the task-backed child promise and returns a [`ChildHandle`].
     pub fn schedule(self) -> WorkerFuture<'a, ChildHandle> {
         let Self {
@@ -863,10 +1065,14 @@ impl<'a> ChildScheduleBuilder<'a> {
                 ChildBuilderOptions {
                     payload,
                     child_name,
+                    start_at,
                     deadline,
                     metadata,
                     document,
                     detached,
+                    retry_policy,
+                    quarantine_policy,
+                    ancestry_group_id,
                 },
         } = self;
         Box::pin(async move {
@@ -879,7 +1085,9 @@ impl<'a> ChildScheduleBuilder<'a> {
                 &payload,
                 limits,
             )?;
-            let resolved_deadline = resolve_child_deadline(deadline, parent.deadline, &parent.ctx)?;
+            let resolved_start_at = resolve_child_start_at(start_at, &parent.ctx)?;
+            let resolved_deadline =
+                resolve_child_deadline(deadline, resolved_start_at, parent.deadline, &parent.ctx)?;
 
             let req = CreateTaskRequest {
                 unique_name: promise_name.as_str().to_owned(),
@@ -891,8 +1099,12 @@ impl<'a> ChildScheduleBuilder<'a> {
                 version,
                 data: payload,
                 metadata,
+                start_at: resolved_start_at,
                 deadline: Some(resolved_deadline),
                 document,
+                retry_policy,
+                quarantine_policy,
+                ancestry_group_id,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -953,6 +1165,12 @@ impl ChildHandle {
     #[must_use]
     pub const fn initial_promise(&self) -> &Promise {
         self.outcome.promise()
+    }
+
+    /// Borrows the optional [`AncestrySnapshot`] returned at scheduling time.
+    #[must_use]
+    pub const fn ancestry(&self) -> Option<&AncestrySnapshot> {
+        self.outcome.ancestry()
     }
 
     /// Returns the deterministic [`PromiseId`] of the child promise.
@@ -1298,13 +1516,13 @@ fn map_settled_worker_promise(promise: Promise) -> Result<Promise, ErrorTrace<Wo
 
 enum WorkerRaceOutcome {
     Settled(Box<Result<Promise, PromiseStoreError>>),
-    TaskFinished(Result<PromisePayload, PromisePayload>),
+    TaskFinished(Result<PromisePayload, TaskFailure>),
 }
 
 /// Runtime-neutral race future that polls `wait_settled` before `task_run` on every poll.
 struct RaceSettledAndTaskRun<'a> {
     wait_settled: PromiseFuture<'a, Promise>,
-    task_run: TaskRunFuture<'a>,
+    task_run: TaskFailureRunFuture<'a>,
 }
 
 impl Future for RaceSettledAndTaskRun<'_> {
@@ -1422,11 +1640,12 @@ async fn dispatch_inner(
         locked.document_version,
         Arc::clone(&inner.transport),
         Arc::clone(&inner.signer),
-    );
+    )
+    .with_ancestry_group_id(locked.ancestry_group_id);
 
     let race_outcome = RaceSettledAndTaskRun {
         wait_settled: inner.transport.wait_settled(promise_id),
-        task_run: task.run(task_ctx, locked.data),
+        task_run: task.run_task(task_ctx, locked.data),
     }
     .await;
 
@@ -1436,32 +1655,51 @@ async fn dispatch_inner(
             map_settled_worker_promise(settled)
         }
         WorkerRaceOutcome::TaskFinished(task_result) => {
-            let (status, result_payload) = match task_result {
-                Ok(out) => (TaskStatus::Fulfilled, Some(out)),
-                Err(err_out) => (TaskStatus::Failed, Some(err_out)),
-            };
-            let settle_req = SettleTaskRequest {
-                promise_id,
-                fence,
-                version: task.version().to_owned(),
-                status,
-                result: result_payload,
-            };
-            let signed_settle = sign_request(inner.signer.as_ref(), settle_req)?;
-            match inner.transport.settle_task(signed_settle).await {
-                Ok(settled) => map_settled_worker_promise(settled),
-                Err(PromiseStoreError::AlreadySettled(settled)) => {
-                    map_settled_worker_promise(*settled)
-                }
-                Err(PromiseStoreError::DeadlineExpired) => {
-                    match inner.transport.get_by_id(promise_id).await {
-                        Ok(Some(settled)) => map_settled_worker_promise(settled),
-                        _ => Err(map_store_err(PromiseStoreError::DeadlineExpired)),
-                    }
-                }
-                Err(other) => Err(map_store_err(other)),
+            settle_dispatched_task(inner, promise_id, fence, task.version(), task_result).await
+        }
+    }
+}
+
+/// Settles a finished dispatched task, returning `Ok(promise)` cleanly when rescheduled for retry.
+async fn settle_dispatched_task(
+    inner: &DurableWorkerInner,
+    promise_id: PromiseId,
+    fence: u64,
+    version: &str,
+    task_result: Result<PromisePayload, TaskFailure>,
+) -> Result<Promise, ErrorTrace<WorkerError>> {
+    let (status, result_payload, retryable) = match task_result {
+        Ok(out) => (TaskStatus::Fulfilled, Some(out), false),
+        Err(failure) => {
+            let retryable = failure.is_retryable();
+            (TaskStatus::Failed, Some(failure.into_payload()), retryable)
+        }
+    };
+    let settle_req = SettleTaskRequest {
+        promise_id,
+        fence,
+        version: version.to_owned(),
+        status,
+        result: result_payload,
+        retryable,
+    };
+    let signed_settle = sign_request(inner.signer.as_ref(), settle_req)?;
+    match inner.transport.settle_task(signed_settle).await {
+        Ok(settled) => {
+            if settled.status == PromiseStatus::Pending {
+                Ok(settled)
+            } else {
+                map_settled_worker_promise(settled)
             }
         }
+        Err(PromiseStoreError::AlreadySettled(settled)) => map_settled_worker_promise(*settled),
+        Err(PromiseStoreError::DeadlineExpired) => {
+            match inner.transport.get_by_id(promise_id).await {
+                Ok(Some(settled)) => map_settled_worker_promise(settled),
+                _ => Err(map_store_err(PromiseStoreError::DeadlineExpired)),
+            }
+        }
+        Err(other) => Err(map_store_err(other)),
     }
 }
 

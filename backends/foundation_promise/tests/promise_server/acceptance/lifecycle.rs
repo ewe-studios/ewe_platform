@@ -119,8 +119,11 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: Some(String::from("1.0.0")),
                 data: PromisePayload::text("hello"),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let created = self
@@ -191,8 +194,12 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: String::from("1.0.0"),
                 data: PromisePayload::text("input"),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let task_created = self
@@ -254,6 +261,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: String::from("1.0.0"),
                 status: TaskStatus::Fulfilled,
                 result: Some(PromisePayload::text("computed")),
+                retryable: false,
             },
         );
         self.settled_task_promise = Some(
@@ -276,8 +284,11 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: Some(String::from("1.0.0")),
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let cancel_id = self
@@ -310,8 +321,11 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: Some(String::from("1.0.0")),
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 1_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let expire_id = self
@@ -382,8 +396,11 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: Some(String::from("1.0.0")),
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         self.recorded_errors.push(
@@ -406,8 +423,11 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: Some(String::from("1.0.0")),
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 999_999_999_999),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         self.recorded_errors.push(
@@ -430,8 +450,12 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: String::from("1.0.0"),
                 data: PromisePayload::text("one"),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let created = self
@@ -454,8 +478,12 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: String::from("1.0.0"),
                 data: PromisePayload::text("two"),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         self.recorded_errors.push(
@@ -489,6 +517,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                         version: String::from("1.0.0"),
                         status: TaskStatus::Fulfilled,
                         result: None,
+                        retryable: false,
                     },
                 ))
                 .await
@@ -506,6 +535,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                         version: String::from("9.9.9"),
                         status: TaskStatus::Fulfilled,
                         result: None,
+                        retryable: false,
                     },
                 ))
                 .await
@@ -539,6 +569,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                     version: String::from("1.0.0"),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::text("final")),
+                    retryable: false,
                 },
             ))
             .await
@@ -553,6 +584,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                         version: String::from("1.0.0"),
                         status: TaskStatus::Fulfilled,
                         result: None,
+                        retryable: false,
                     },
                 ))
                 .await
@@ -600,8 +632,11 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 version: Some(String::from("1.0.0")),
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let id = self.driver.create_promise(req).await.expect("create").id();

@@ -9,10 +9,14 @@ use crate::durable::promises::shared::naming::{
 };
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome,
-    CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, Promise, PromiseDocument,
-    PromiseHandle, PromiseId, PromisePayload, PromiseStatus, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, UpdateDocumentRequest,
+    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
+    CanonicalSigningPayload, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
+    LockTaskRequest, PauseScheduleRequest, Promise, PromiseDocument, PromiseHandle, PromiseId,
+    PromisePayload, PromiseStatus, QuarantineListQuery, QuarantinePage, QuarantinePolicy,
+    QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy,
+    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TaskId, TickSchedulesReport, UpdateDocumentRequest,
 };
 use crate::durable::promises::shared::worker::DurableTask;
 use core::future::Future;
@@ -128,6 +132,70 @@ pub trait PromiseTransport: Send + Sync {
         &self,
         capabilities: &[(String, String)],
     ) -> PromiseFuture<'_, Option<Promise>>;
+
+    /// Creates a recurring cron schedule idempotently by `unique_name`.
+    fn create_schedule(
+        &self,
+        req: SignedRequest<CreateScheduleRequest>,
+    ) -> PromiseFuture<'_, CreateScheduleOutcome>;
+
+    /// Reads a schedule by its deterministic [`ScheduleId`].
+    fn get_schedule_by_id(&self, id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>>;
+
+    /// Reads a schedule by `unique_name` (case-insensitive).
+    fn get_schedule_by_name<'a>(
+        &'a self,
+        unique_name: &'a str,
+    ) -> PromiseFuture<'a, Option<Schedule>>;
+
+    /// Pauses an active schedule owned by the signed requester.
+    fn pause_schedule(
+        &self,
+        req: SignedRequest<PauseScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule>;
+
+    /// Resumes a paused schedule owned by the signed requester and recomputes `next_run_at`.
+    fn resume_schedule(
+        &self,
+        req: SignedRequest<ResumeScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule>;
+
+    /// Soft-deletes a schedule owned by the signed requester.
+    fn delete_schedule(
+        &self,
+        req: SignedRequest<DeleteScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule>;
+
+    /// Lists schedules matching `query` ordered by `unique_name ASC`.
+    fn list_schedules(&self, query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage>;
+
+    /// Evaluates due active schedules and returns fired runs plus `next_wake_at`.
+    fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport>;
+
+    /// Reads the quarantine record for `(action_name, version, scope_key)`, if any.
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>>;
+
+    /// Lists quarantine records matching `query`.
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage>;
+
+    /// Manually clears a quarantined `(action_name, version, scope_key)` record.
+    fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>>;
+
+    /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id`,
+    /// optionally excluding `exclude_promise_id`.
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot>;
 }
 
 /// Direct in-process [`PromiseTransport`] backed by an [`Arc`] of any [`PromiseStore`].
@@ -225,6 +293,82 @@ impl<S: PromiseStore> PromiseTransport for LocalStoreTransport<S> {
         capabilities: &[(String, String)],
     ) -> PromiseFuture<'_, Option<Promise>> {
         self.store.poll_pending_task(capabilities)
+    }
+
+    fn create_schedule(
+        &self,
+        req: SignedRequest<CreateScheduleRequest>,
+    ) -> PromiseFuture<'_, CreateScheduleOutcome> {
+        self.store.create_schedule(req)
+    }
+
+    fn get_schedule_by_id(&self, id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
+        self.store.get_schedule_by_id(id)
+    }
+
+    fn get_schedule_by_name<'a>(
+        &'a self,
+        unique_name: &'a str,
+    ) -> PromiseFuture<'a, Option<Schedule>> {
+        self.store.get_schedule_by_name(unique_name)
+    }
+
+    fn pause_schedule(
+        &self,
+        req: SignedRequest<PauseScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        self.store.pause_schedule(req)
+    }
+
+    fn resume_schedule(
+        &self,
+        req: SignedRequest<ResumeScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        self.store.resume_schedule(req)
+    }
+
+    fn delete_schedule(
+        &self,
+        req: SignedRequest<DeleteScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        self.store.delete_schedule(req)
+    }
+
+    fn list_schedules(&self, query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
+        self.store.list_schedules(query)
+    }
+
+    fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
+        self.store.tick_schedules()
+    }
+
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>> {
+        self.store.get_quarantine(action_name, version, scope_key)
+    }
+
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
+        self.store.list_quarantines(query)
+    }
+
+    fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>> {
+        self.store.clear_quarantine(req)
+    }
+
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot> {
+        self.store
+            .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
     }
 }
 
@@ -331,6 +475,13 @@ enum RootNameSpec {
 }
 
 #[derive(Clone, Copy)]
+enum StartAtSpec {
+    Immediate,
+    AbsoluteMs(u64),
+    DelayMs(u64),
+}
+
+#[derive(Clone, Copy)]
 enum DeadlineSpec {
     Default,
     RelativeMs(u64),
@@ -340,9 +491,13 @@ enum DeadlineSpec {
 struct BuilderOptions {
     payload: PromisePayload,
     root_name: RootNameSpec,
+    start_at: StartAtSpec,
     deadline: DeadlineSpec,
     metadata: BTreeMap<String, String>,
     document: PromiseDocument,
+    retry_policy: Option<RetryPolicy>,
+    quarantine_policy: Option<QuarantinePolicy>,
+    ancestry_group_id: Option<String>,
 }
 
 impl BuilderOptions {
@@ -350,9 +505,13 @@ impl BuilderOptions {
         Self {
             payload,
             root_name: RootNameSpec::Auto,
+            start_at: StartAtSpec::Immediate,
             deadline: DeadlineSpec::Default,
             metadata: BTreeMap::new(),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         }
     }
 }
@@ -381,9 +540,28 @@ fn resolve_root_name(
     PromiseName::root(segment, limits).map_err(map_store_err)
 }
 
+/// Resolves an optional delayed start timestamp in UTC unix milliseconds.
+fn resolve_start_at(spec: StartAtSpec, ctx: &Ctx) -> Result<Option<u64>, ErrorTrace<ClientError>> {
+    match spec {
+        StartAtSpec::Immediate => Ok(None),
+        StartAtSpec::AbsoluteMs(epoch_ms) => Ok(Some(epoch_ms)),
+        StartAtSpec::DelayMs(delay_ms) => {
+            let wall_now = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
+            wall_now.checked_add(delay_ms).map(Some).ok_or_else(|| {
+                ErrorTrace::new(ClientError::InvalidConfig(String::from(
+                    "start_at timestamp overflow",
+                )))
+            })
+        }
+    }
+}
+
 /// Resolves a relative or absolute deadline into Coordinated Universal Time (UTC) unix milliseconds.
+///
+/// Relative and default deadlines measure from `effective_start = start_at.unwrap_or(wall_now)`.
 fn resolve_deadline(
     spec: DeadlineSpec,
+    start_at: Option<u64>,
     config: &ClientConfig,
     ctx: &Ctx,
 ) -> Result<u64, ErrorTrace<ClientError>> {
@@ -395,8 +573,9 @@ fn resolve_deadline(
                     "relative deadline duration must be greater than zero",
                 ))));
             }
-            let wall_now = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
-            wall_now.checked_add(duration_ms).ok_or_else(|| {
+            let effective_start = start_at
+                .unwrap_or_else(|| u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0));
+            effective_start.checked_add(duration_ms).ok_or_else(|| {
                 ErrorTrace::new(ClientError::InvalidConfig(String::from(
                     "deadline timestamp overflow",
                 )))
@@ -408,8 +587,9 @@ fn resolve_deadline(
                     "default_deadline_ms must be greater than zero",
                 ))));
             }
-            let wall_now = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
-            wall_now
+            let effective_start = start_at
+                .unwrap_or_else(|| u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0));
+            effective_start
                 .checked_add(config.default_deadline_ms)
                 .ok_or_else(|| {
                     ErrorTrace::new(ClientError::InvalidConfig(String::from(
@@ -461,7 +641,8 @@ fn schedule_task<T: PromiseTransport>(
             &options.payload,
             limits,
         )?;
-        let deadline = resolve_deadline(options.deadline, &client.config, &client.ctx)?;
+        let start_at = resolve_start_at(options.start_at, &client.ctx)?;
+        let deadline = resolve_deadline(options.deadline, start_at, &client.config, &client.ctx)?;
         let req = CreateTaskRequest {
             unique_name: promise_name.as_str().to_owned(),
             root_scope: promise_name.root_name().to_owned(),
@@ -472,8 +653,12 @@ fn schedule_task<T: PromiseTransport>(
             version,
             data: options.payload,
             metadata: options.metadata,
+            start_at,
             deadline: Some(deadline),
             document: options.document,
+            retry_policy: options.retry_policy,
+            quarantine_policy: options.quarantine_policy,
+            ancestry_group_id: options.ancestry_group_id,
         };
         let signed = sign_request(client.signer.as_ref(), req)?;
         let outcome = client
@@ -551,7 +736,14 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
         payload: PromisePayload,
     ) -> RemoteScheduleBuilder<'_, T> {
         let task = D::default();
-        self.create_remote(task.action_name(), task.version(), payload)
+        let mut builder = self.create_remote(task.action_name(), task.version(), payload);
+        if let Some(retry_policy) = task.default_retry_policy() {
+            builder = builder.with_retry_policy(retry_policy);
+        }
+        if let Some(quarantine_policy) = task.default_quarantine_policy() {
+            builder = builder.with_quarantine_policy(quarantine_policy);
+        }
+        builder
     }
 
     /// Looks up a promise by `unique_name`.
@@ -574,6 +766,164 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
         Box::pin(async move {
             self.transport
                 .list_audit_events(query)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Creates a recurring cron schedule idempotently by `unique_name`.
+    pub fn create_schedule(
+        &self,
+        req: CreateScheduleRequest,
+    ) -> ClientFuture<'_, CreateScheduleOutcome> {
+        Box::pin(async move {
+            let signed = sign_request(self.signer.as_ref(), req)?;
+            self.transport
+                .create_schedule(signed)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Looks up a schedule by its deterministic [`ScheduleId`].
+    pub fn get_schedule_by_id(&self, id: ScheduleId) -> ClientFuture<'_, Option<Schedule>> {
+        Box::pin(async move {
+            self.transport
+                .get_schedule_by_id(id)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Looks up a schedule by `unique_name` (case-insensitive).
+    pub fn get_schedule_by_name<'a>(
+        &'a self,
+        unique_name: &'a str,
+    ) -> ClientFuture<'a, Option<Schedule>> {
+        Box::pin(async move {
+            self.transport
+                .get_schedule_by_name(unique_name)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Pauses an active schedule owned by this client's signer.
+    pub fn pause_schedule(&self, schedule_id: ScheduleId) -> ClientFuture<'_, Schedule> {
+        Box::pin(async move {
+            let signed = sign_request(self.signer.as_ref(), PauseScheduleRequest { schedule_id })?;
+            self.transport
+                .pause_schedule(signed)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Resumes a paused schedule owned by this client's signer.
+    pub fn resume_schedule(&self, schedule_id: ScheduleId) -> ClientFuture<'_, Schedule> {
+        Box::pin(async move {
+            let signed = sign_request(self.signer.as_ref(), ResumeScheduleRequest { schedule_id })?;
+            self.transport
+                .resume_schedule(signed)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Soft-deletes a schedule owned by this client's signer.
+    pub fn delete_schedule(&self, schedule_id: ScheduleId) -> ClientFuture<'_, Schedule> {
+        Box::pin(async move {
+            let signed = sign_request(self.signer.as_ref(), DeleteScheduleRequest { schedule_id })?;
+            self.transport
+                .delete_schedule(signed)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Lists schedules matching `query` ordered by `unique_name ASC`.
+    pub fn list_schedules(&self, query: ScheduleListQuery) -> ClientFuture<'_, SchedulePage> {
+        Box::pin(async move {
+            self.transport
+                .list_schedules(query)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Evaluates due active schedules and returns fired runs plus `next_wake_at`.
+    pub fn tick_schedules(&self) -> ClientFuture<'_, TickSchedulesReport> {
+        Box::pin(async move { self.transport.tick_schedules().await.map_err(map_store_err) })
+    }
+
+    /// Reads the quarantine record for `(action_name, version, scope_key)`, if any.
+    pub fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> ClientFuture<'a, Option<QuarantineRecord>> {
+        Box::pin(async move {
+            self.transport
+                .get_quarantine(action_name, version, scope_key)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Lists quarantine records matching `query`.
+    pub fn list_quarantines(&self, query: QuarantineListQuery) -> ClientFuture<'_, QuarantinePage> {
+        Box::pin(async move {
+            self.transport
+                .list_quarantines(query)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Signs and sends a request to manually clear a quarantine record.
+    pub fn clear_quarantine(
+        &self,
+        action_name: impl Into<String>,
+        version: impl Into<String>,
+        scope_key: impl Into<String>,
+    ) -> ClientFuture<'_, Option<QuarantineRecord>> {
+        let req = ClearQuarantineRequest {
+            action_name: action_name.into(),
+            version: version.into(),
+            scope_key: scope_key.into(),
+        };
+        Box::pin(async move {
+            let signed = sign_request(self.signer.as_ref(), req)?;
+            self.transport
+                .clear_quarantine(signed)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id`.
+    pub fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+    ) -> ClientFuture<'a, AncestrySnapshot> {
+        Box::pin(async move {
+            self.transport
+                .get_ancestry_latest(ancestry_group_id, None)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id` excluding `exclude_promise_id`.
+    pub fn get_ancestry_latest_excluding<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: PromiseId,
+    ) -> ClientFuture<'a, AncestrySnapshot> {
+        Box::pin(async move {
+            self.transport
+                .get_ancestry_latest(ancestry_group_id, Some(exclude_promise_id))
                 .await
                 .map_err(map_store_err)
         })
@@ -609,6 +959,22 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
         self
     }
 
+    /// Sets an absolute scheduled start timestamp in UTC unix milliseconds
+    /// (last call wins with [`Self::with_delay_ms`]).
+    #[must_use]
+    pub const fn with_start_at(mut self, start_at_ms: u64) -> Self {
+        self.options.start_at = StartAtSpec::AbsoluteMs(start_at_ms);
+        self
+    }
+
+    /// Sets a relative start delay in milliseconds from the injected clock
+    /// (last call wins with [`Self::with_start_at`]).
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u64) -> Self {
+        self.options.start_at = StartAtSpec::DelayMs(delay_ms);
+        self
+    }
+
     /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
     #[must_use]
     pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
@@ -638,6 +1004,27 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
         self
     }
 
+    /// Attaches a [`RetryPolicy`] when scheduling as a remote task.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.options.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] override to the promise or scheduled task.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.options.quarantine_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a flat `ancestry_group_id` to the promise or scheduled task.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.options.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
     /// Executes the action locally as a taskless promise and settles its terminal outcome.
     pub fn execute(self) -> ClientFuture<'a, Promise> {
         let Self {
@@ -654,7 +1041,9 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                 &options.payload,
                 limits,
             )?;
-            let deadline = resolve_deadline(options.deadline, &client.config, &client.ctx)?;
+            let start_at = resolve_start_at(options.start_at, &client.ctx)?;
+            let deadline =
+                resolve_deadline(options.deadline, start_at, &client.config, &client.ctx)?;
             let create_req = CreatePromiseRequest {
                 unique_name: promise_name.as_str().to_owned(),
                 root_scope: promise_name.root_name().to_owned(),
@@ -665,8 +1054,11 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                 version: Some(action.version().to_owned()),
                 data: options.payload.clone(),
                 metadata: options.metadata,
+                start_at,
                 deadline: Some(deadline),
                 document: options.document,
+                quarantine_policy: options.quarantine_policy,
+                ancestry_group_id: options.ancestry_group_id,
             };
             let signed_create = sign_request(client.signer.as_ref(), create_req)?;
             let outcome = client
@@ -676,7 +1068,7 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                 .map_err(map_store_err)?;
 
             match outcome {
-                CreateOutcome::Created(promise) => {
+                CreateOutcome::Created { promise, .. } => {
                     if promise.status != PromiseStatus::Pending {
                         return map_settled_promise(promise);
                     }
@@ -719,7 +1111,7 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                         }
                     }
                 }
-                CreateOutcome::Existing(promise) => {
+                CreateOutcome::Existing { promise, .. } => {
                     if promise.status != PromiseStatus::Pending {
                         return map_settled_promise(promise);
                     }
@@ -774,6 +1166,22 @@ impl<'a, T: PromiseTransport> RemoteScheduleBuilder<'a, T> {
         self
     }
 
+    /// Sets an absolute scheduled start timestamp in UTC unix milliseconds
+    /// (last call wins with [`Self::with_delay_ms`]).
+    #[must_use]
+    pub const fn with_start_at(mut self, start_at_ms: u64) -> Self {
+        self.options.start_at = StartAtSpec::AbsoluteMs(start_at_ms);
+        self
+    }
+
+    /// Sets a relative start delay in milliseconds from the injected clock
+    /// (last call wins with [`Self::with_start_at`]).
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u64) -> Self {
+        self.options.start_at = StartAtSpec::DelayMs(delay_ms);
+        self
+    }
+
     /// Sets a relative deadline duration in milliseconds (last call wins with [`Self::with_deadline_at`]).
     #[must_use]
     pub const fn with_deadline_ms(mut self, duration_ms: u64) -> Self {
@@ -799,6 +1207,27 @@ impl<'a, T: PromiseTransport> RemoteScheduleBuilder<'a, T> {
     #[must_use]
     pub fn with_document(mut self, document: PromiseDocument) -> Self {
         self.options.document = document;
+        self
+    }
+
+    /// Attaches a [`RetryPolicy`] to the scheduled task.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.options.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] override to the scheduled task.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.options.quarantine_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a flat `ancestry_group_id` to the scheduled task.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.options.ancestry_group_id = Some(group_id.into());
         self
     }
 
@@ -846,6 +1275,12 @@ impl<T: PromiseTransport> TaskHandle<T> {
     #[must_use]
     pub const fn initial_promise(&self) -> &Promise {
         self.outcome.promise()
+    }
+
+    /// Borrows the optional [`AncestrySnapshot`] returned at scheduling time.
+    #[must_use]
+    pub const fn ancestry(&self) -> Option<&AncestrySnapshot> {
+        self.outcome.ancestry()
     }
 
     /// Returns the deterministic [`PromiseId`].

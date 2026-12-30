@@ -6,15 +6,21 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+use foundation_compact::cron::CronSchedule;
 use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    validate_and_normalize_document, AuditEventPage, AuditEventQuery, AuditEventType,
-    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, LockTaskRequest,
-    NameLimits, Promise, PromiseAuditEvent, PromiseConfig, PromiseFuture, PromiseId, PromiseName,
-    PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, TaskStatus,
-    UpdateDocumentRequest,
+    normalize_ancestry_group_id, validate_and_normalize_document, AncestrySnapshot, AuditEventPage,
+    AuditEventQuery, AuditEventType, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, LockTaskRequest, NameLimits, NoopQuarantineAlertSink, OverlapPolicy,
+    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument,
+    PromiseFuture, PromiseId, PromiseName, PromiseStatus, PromiseStore, PromiseStoreError,
+    QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
+    QuarantineRecord, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus,
+    TickSchedulesReport, UpdateDocumentRequest,
 };
 use foundation_vfs::EmptyFs;
 use serde_json::json;
@@ -25,13 +31,17 @@ use crate::core::schema::{MigrationConfig, MigrationRunner, RunSummary};
 use crate::core::storage_provider::{DataValue, QueryStore};
 use crate::stores::durable_promises::shared::{
     actor_param, authorize_document_update, build_initial_state, compute_lock_expiry,
-    decode_ancestor_deadline_row, decode_audit_event_row, decode_promise_id, decode_promise_row,
-    default_deadline_ms, document_content_hash_hex, encode_opt_payload_params, i64_to_u64,
-    map_storage_err, matches_idempotent_spec, now_ms, opt_actor_param, opt_blob_param,
-    opt_promise_id_param, opt_task_id_param, opt_text_param, opt_u64_param, promise_id_param,
-    promise_status_to_str, serialize_audit_details, serialize_metadata, task_id_param,
-    task_status_to_str, u64_to_i64, validate_create_limits, validate_result_limit,
-    AncestorDeadlineRow, CreateSpec, ExpandedAncestor, WaiterRegistry,
+    compute_quarantine_settlement, compute_retry_delay_ms, decode_ancestor_deadline_row,
+    decode_audit_event_row, decode_promise_id, decode_promise_row, decode_quarantine_row,
+    decode_schedule_row, default_deadline_ms, document_content_hash_hex, encode_opt_payload_params,
+    evaluate_quarantine_gate, i64_to_u64, map_storage_err, matches_idempotent_schedule,
+    matches_idempotent_spec, now_ms, opt_actor_param, opt_blob_param, opt_promise_id_param,
+    opt_quarantine_policy_param, opt_retry_policy_param, opt_task_id_param, opt_text_param,
+    opt_u64_param, promise_id_param, promise_status_to_str, schedule_id_param,
+    select_misfire_slots, serialize_audit_details, serialize_metadata, serialize_misfire_policy,
+    serialize_quarantine_policy, task_id_param, task_status_to_str, u64_to_i64,
+    validate_create_limits, validate_result_limit, validate_schedule_request, AncestorDeadlineRow,
+    CreateSpec, ExpandedAncestor, QuarantineGateOutcome, WaiterRegistry,
 };
 use crate::stores::durable_promises::sqlite::migrations::sqlite_promise_migrations;
 
@@ -64,9 +74,62 @@ SELECT \
     t.fence, \
     t.locked_by, \
     t.lock_expires_at, \
-    t.settled_by AS task_settled_by \
+    t.settled_by AS task_settled_by, \
+    p.start_at, \
+    p.quarantine_policy, \
+    t.attempt, \
+    t.max_attempts, \
+    t.retry_policy, \
+    t.last_error, \
+    t.last_error_blob, \
+    p.ancestry_group_id \
 FROM durable_promises p \
 LEFT JOIN durable_tasks t ON t.promise_id = p.id";
+
+const SELECT_SCHEDULE_COLUMNS: &str = "\
+SELECT \
+    id, \
+    unique_name, \
+    cron, \
+    timezone, \
+    action_name, \
+    version, \
+    data, \
+    data_blob, \
+    data_hash, \
+    metadata, \
+    promise_timeout_ms, \
+    overlap_policy, \
+    misfire_policy, \
+    status, \
+    next_run_at, \
+    last_run_at, \
+    last_promise_id, \
+    requester_identity, \
+    created_at, \
+    updated_at, \
+    retry_policy, \
+    quarantine_policy, \
+    ancestry_group_id \
+FROM durable_schedules";
+
+const SELECT_QUARANTINE_COLUMNS: &str = "\
+SELECT \
+    action_name, \
+    version, \
+    scope_key, \
+    status, \
+    policy, \
+    consecutive_failures, \
+    quarantine_level, \
+    requests_since_probe, \
+    requests_rejected, \
+    probe_in_flight, \
+    probe_promise_id, \
+    last_failure_at, \
+    quarantined_at, \
+    updated_at \
+FROM durable_quarantines";
 
 /// Durable promise and task store backed by a SQLite-compatible [`QueryStore`].
 ///
@@ -79,6 +142,7 @@ pub struct SqlitePromiseStore<Q: QueryStore> {
     name_limits: NameLimits,
     write_lock: Arc<async_lock::Mutex<()>>,
     waiters: WaiterRegistry,
+    alert_sink: Arc<dyn QuarantineAlertSink>,
 }
 
 impl<Q: QueryStore> Clone for SqlitePromiseStore<Q> {
@@ -91,6 +155,7 @@ impl<Q: QueryStore> Clone for SqlitePromiseStore<Q> {
             name_limits: self.name_limits,
             write_lock: Arc::clone(&self.write_lock),
             waiters: self.waiters.clone(),
+            alert_sink: Arc::clone(&self.alert_sink),
         }
     }
 }
@@ -112,6 +177,26 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             name_limits: NameLimits::default(),
             write_lock: Arc::new(async_lock::Mutex::new(())),
             waiters: WaiterRegistry::new(),
+            alert_sink: Arc::new(NoopQuarantineAlertSink),
+        }
+    }
+
+    /// Attaches a custom [`QuarantineAlertSink`] to receive quarantine notifications.
+    #[must_use]
+    pub fn with_quarantine_alert_sink(mut self, sink: Arc<dyn QuarantineAlertSink>) -> Self {
+        self.alert_sink = sink;
+        self
+    }
+
+    /// Borrows the configured [`QuarantineAlertSink`].
+    #[must_use]
+    pub fn quarantine_alert_sink(&self) -> &Arc<dyn QuarantineAlertSink> {
+        &self.alert_sink
+    }
+
+    fn emit_alerts(&self, alerts: Vec<QuarantineAlert>) {
+        for alert in alerts {
+            self.alert_sink.on_alert(alert);
         }
     }
 
@@ -136,6 +221,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             name_limits,
             write_lock: Arc::new(async_lock::Mutex::new(())),
             waiters: WaiterRegistry::new(),
+            alert_sink: Arc::new(NoopQuarantineAlertSink),
         })
     }
 
@@ -157,6 +243,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             name_limits,
             write_lock: Arc::clone(&self.write_lock),
             waiters: self.waiters.clone(),
+            alert_sink: Arc::clone(&self.alert_sink),
         })
     }
 
@@ -285,7 +372,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         id: PromiseId,
     ) -> Result<Option<AncestorDeadlineRow>, PromiseStoreError> {
         let sql = "SELECT p.parent_id, p.detached, p.deadline, p.created_at, \
-                          p.root_scope, p.status, t.task_id, t.fence \
+                          p.root_scope, p.status, t.task_id, t.fence, p.start_at \
                    FROM durable_promises p \
                    LEFT JOIN durable_tasks t ON t.promise_id = p.id \
                    WHERE p.id = ?";
@@ -316,9 +403,9 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                 break;
             };
             if row.deadline < deadline {
-                let max_anc_deadline = row
-                    .created_at
-                    .saturating_add(self.config.max_deadline_duration_ms);
+                let anc_effective_start = row.start_at.unwrap_or(row.created_at);
+                let max_anc_deadline =
+                    anc_effective_start.saturating_add(self.config.max_deadline_duration_ms);
                 if deadline > max_anc_deadline {
                     return Err(PromiseStoreError::InvalidDeadline);
                 }
@@ -517,11 +604,133 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         Ok(updated)
     }
 
+    async fn fetch_quarantine(
+        &self,
+        action_name: &str,
+        version: &str,
+        scope_key: &str,
+    ) -> Result<Option<QuarantineRecord>, PromiseStoreError> {
+        let sql = format!(
+            "{SELECT_QUARANTINE_COLUMNS} WHERE action_name = ? AND version = ? AND scope_key = ?"
+        );
+        let rows = self
+            .query_store
+            .query(
+                &sql,
+                &[
+                    DataValue::Text(action_name.to_owned()),
+                    DataValue::Text(version.to_owned()),
+                    DataValue::Text(scope_key.to_lowercase()),
+                ],
+            )
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        rows.first().map(decode_quarantine_row).transpose()
+    }
+
+    fn build_upsert_quarantine_statement(
+        record: &QuarantineRecord,
+    ) -> Result<(String, Vec<DataValue>), PromiseStoreError> {
+        let policy_json = serialize_quarantine_policy(record.policy)?;
+        let sql = String::from(
+            "INSERT INTO durable_quarantines (\
+                action_name, version, scope_key, status, policy, \
+                consecutive_failures, quarantine_level, requests_since_probe, \
+                requests_rejected, probe_in_flight, probe_promise_id, \
+                last_failure_at, quarantined_at, updated_at\
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+            ON CONFLICT(action_name, version, scope_key) DO UPDATE SET \
+                status = excluded.status, \
+                policy = excluded.policy, \
+                consecutive_failures = excluded.consecutive_failures, \
+                quarantine_level = excluded.quarantine_level, \
+                requests_since_probe = excluded.requests_since_probe, \
+                requests_rejected = excluded.requests_rejected, \
+                probe_in_flight = excluded.probe_in_flight, \
+                probe_promise_id = excluded.probe_promise_id, \
+                last_failure_at = excluded.last_failure_at, \
+                quarantined_at = excluded.quarantined_at, \
+                updated_at = excluded.updated_at",
+        );
+        Ok((
+            sql,
+            vec![
+                DataValue::Text(record.action_name.clone()),
+                DataValue::Text(record.version.clone()),
+                DataValue::Text(record.scope_key.to_lowercase()),
+                DataValue::Text(record.status.as_str().to_owned()),
+                DataValue::Text(policy_json),
+                DataValue::Integer(i64::from(record.consecutive_failures)),
+                DataValue::Integer(i64::from(record.quarantine_level)),
+                DataValue::Integer(i64::from(record.requests_since_probe)),
+                DataValue::Integer(u64_to_i64(record.requests_rejected)),
+                DataValue::Integer(i64::from(record.probe_in_flight)),
+                opt_promise_id_param(record.probe_promise_id),
+                opt_u64_param(record.last_failure_at),
+                opt_u64_param(record.quarantined_at),
+                DataValue::Integer(u64_to_i64(record.updated_at)),
+            ],
+        ))
+    }
+
+    async fn push_quarantine_settlement_statements(
+        &self,
+        promise: &Promise,
+        status: PromiseStatus,
+        now: u64,
+        next_seq: &mut u64,
+        statements: &mut Vec<(String, Vec<DataValue>)>,
+        alerts: &mut Vec<QuarantineAlert>,
+    ) -> Result<(), PromiseStoreError> {
+        let existing = self
+            .fetch_quarantine(&promise.action_name, &promise.version, &promise.root_scope)
+            .await?;
+        let effective_policy = promise
+            .quarantine_policy
+            .or(self.config.default_quarantine_policy);
+        let Some(outcome) = compute_quarantine_settlement(
+            existing,
+            promise.id,
+            &promise.action_name,
+            &promise.version,
+            &promise.root_scope,
+            status,
+            effective_policy,
+            now,
+        ) else {
+            return Ok(());
+        };
+        statements.push(Self::build_upsert_quarantine_statement(&outcome.updated)?);
+        if let Some((event_type, from_status, to_status, details)) = outcome.audit {
+            statements.push(Self::build_audit_insert_statement(
+                next_seq,
+                promise.id,
+                &promise.root_scope,
+                promise.task.as_ref().map(|t| t.id),
+                event_type,
+                None,
+                promise.task.as_ref().map(|t| t.fence),
+                Some(from_status),
+                to_status,
+                now,
+                &details,
+            )?);
+        }
+        if let Some(alert) = outcome.alert {
+            alerts.push(alert);
+        }
+        Ok(())
+    }
+
     async fn expire_deadline_db(
         &self,
         promise: &Promise,
         now: u64,
         woken: &mut Vec<PromiseId>,
+        alerts: &mut Vec<QuarantineAlert>,
     ) -> Result<Promise, PromiseStoreError> {
         if promise.status.is_terminal() {
             return Ok(promise.clone());
@@ -531,7 +740,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         updated.result = None;
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let mut statements = Vec::with_capacity(4);
+        let mut statements = Vec::with_capacity(6);
         let update_promise_sql = String::from(
             "UPDATE durable_promises \
              SET status = ?, result = NULL, result_blob = NULL, settled_at = ? \
@@ -591,6 +800,16 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             &json!({}),
         )?);
 
+        self.push_quarantine_settlement_statements(
+            &updated,
+            PromiseStatus::RejectedTimeout,
+            now,
+            &mut next_seq,
+            &mut statements,
+            alerts,
+        )
+        .await?;
+
         self.query_store
             .execute_batch_statements(&statements)
             .await
@@ -647,6 +866,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         Ok(Some(parent.root.unwrap_or(parent.id)))
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn validate_active_worker_lock(
         &self,
         id: PromiseId,
@@ -655,6 +875,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         allow_blocked: bool,
         now: u64,
         woken: &mut Vec<PromiseId>,
+        alerts: &mut Vec<QuarantineAlert>,
     ) -> Result<Promise, PromiseStoreError> {
         let promise = self
             .fetch_promise_by_id(id)
@@ -662,7 +883,8 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             .ok_or(PromiseStoreError::NotFound)?;
 
         if promise.status == PromiseStatus::Pending && now >= promise.deadline {
-            self.expire_deadline_db(&promise, now, woken).await?;
+            self.expire_deadline_db(&promise, now, woken, alerts)
+                .await?;
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.status == PromiseStatus::RejectedTimeout {
@@ -670,6 +892,13 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         }
         if promise.status.is_terminal() {
             return Err(PromiseStoreError::AlreadySettled(Box::new(promise)));
+        }
+        if let Some(scheduled_start) = promise.start_at {
+            if scheduled_start > now {
+                return Err(PromiseStoreError::NotReadyYet {
+                    start_at: scheduled_start,
+                });
+            }
         }
 
         let task = promise.task.as_ref().ok_or(PromiseStoreError::NotLocked)?;
@@ -702,11 +931,14 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         &self,
         spec: &CreateSpec,
         data_hash: [u8; 32],
+        effective_quarantine_policy: Option<
+            foundation_core::durable::promises::shared::QuarantinePolicy,
+        >,
     ) -> Result<Option<Promise>, PromiseStoreError> {
         let Some(existing) = self.fetch_promise_by_name(&spec.unique_name).await? else {
             return Ok(None);
         };
-        if matches_idempotent_spec(&existing, spec, data_hash) {
+        if matches_idempotent_spec(&existing, spec, data_hash, effective_quarantine_policy) {
             debug!(
                 promise_id = %existing.id,
                 unique_name = %existing.unique_name,
@@ -722,7 +954,100 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         Err(PromiseStoreError::ParameterConflict)
     }
 
+    async fn fetch_ancestry_snapshot(
+        &self,
+        normalized_group_id: &str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> Result<AncestrySnapshot, PromiseStoreError> {
+        let (latest_sql, latest_params) = match exclude_promise_id {
+            Some(exclude_id) => (
+                format!(
+                    "{SELECT_PROMISE_COLUMNS} \
+                     WHERE p.ancestry_group_id = ? AND p.id != ? \
+                     ORDER BY p.created_at DESC, p.id DESC \
+                     LIMIT 1"
+                ),
+                vec![
+                    DataValue::Text(normalized_group_id.to_owned()),
+                    promise_id_param(exclude_id),
+                ],
+            ),
+            None => (
+                format!(
+                    "{SELECT_PROMISE_COLUMNS} \
+                     WHERE p.ancestry_group_id = ? \
+                     ORDER BY p.created_at DESC, p.id DESC \
+                     LIMIT 1"
+                ),
+                vec![DataValue::Text(normalized_group_id.to_owned())],
+            ),
+        };
+        let latest_rows = self
+            .query_store
+            .query(&latest_sql, &latest_params)
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        let latest = latest_rows.first().map(decode_promise_row).transpose()?;
+
+        let (resolved_sql, resolved_params) = match exclude_promise_id {
+            Some(exclude_id) => (
+                format!(
+                    "{SELECT_PROMISE_COLUMNS} \
+                     WHERE p.ancestry_group_id = ? AND p.status = 'resolved' AND p.id != ? \
+                     ORDER BY p.settled_at DESC, p.created_at DESC, p.id DESC \
+                     LIMIT 1"
+                ),
+                vec![
+                    DataValue::Text(normalized_group_id.to_owned()),
+                    promise_id_param(exclude_id),
+                ],
+            ),
+            None => (
+                format!(
+                    "{SELECT_PROMISE_COLUMNS} \
+                     WHERE p.ancestry_group_id = ? AND p.status = 'resolved' \
+                     ORDER BY p.settled_at DESC, p.created_at DESC, p.id DESC \
+                     LIMIT 1"
+                ),
+                vec![DataValue::Text(normalized_group_id.to_owned())],
+            ),
+        };
+        let resolved_rows = self
+            .query_store
+            .query(&resolved_sql, &resolved_params)
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        let latest_resolved = resolved_rows.first().map(decode_promise_row).transpose()?;
+
+        Ok(AncestrySnapshot {
+            latest,
+            latest_resolved,
+        })
+    }
+
+    #[allow(clippy::too_many_lines)]
     async fn create_inner(&self, mut spec: CreateSpec) -> Result<CreateOutcome, PromiseStoreError> {
+        if let Some(policy) = spec.retry_policy {
+            policy.validate(self.config.max_retry_attempts)?;
+        }
+        let effective_quarantine_policy = spec
+            .quarantine_policy
+            .or(self.config.default_quarantine_policy);
+        if let Some(policy) = effective_quarantine_policy {
+            policy.validate()?;
+        }
+        spec.ancestry_group_id = spec
+            .ancestry_group_id
+            .as_deref()
+            .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
+            .transpose()?;
+
         // Parse and normalize unique_name against backend NameLimits.
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
         parsed.as_str().clone_into(&mut spec.unique_name);
@@ -737,8 +1062,18 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             .validate_lineage_for_create(&spec, &parsed, promise_id)
             .await?;
 
-        if let Some(existing) = self.lookup_idempotent(&spec, data_hash).await? {
-            return Ok(CreateOutcome::Existing(existing));
+        if let Some(existing) = self
+            .lookup_idempotent(&spec, data_hash, effective_quarantine_policy)
+            .await?
+        {
+            let ancestry = match existing.ancestry_group_id.as_deref() {
+                Some(group_id) => Some(
+                    self.fetch_ancestry_snapshot(group_id, Some(existing.id))
+                        .await?,
+                ),
+                None => None,
+            };
+            return Ok(CreateOutcome::existing(existing, ancestry));
         }
 
         validate_create_limits(&self.config, &spec)?;
@@ -747,6 +1082,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
 
         if let Some(parent_id) = spec.parent {
             let mut woken = Vec::new();
+            let mut alerts = Vec::new();
             if let Err(err) = self
                 .validate_active_worker_lock(
                     parent_id,
@@ -755,19 +1091,25 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                     true,
                     now,
                     &mut woken,
+                    &mut alerts,
                 )
                 .await
             {
                 drop(guard);
                 self.waiters.wake_ids(&woken);
+                self.emit_alerts(alerts);
                 return Err(err);
             }
         }
 
+        let effective_start = spec.start_at.unwrap_or(now);
         let deadline = spec
             .deadline
-            .unwrap_or_else(|| now.saturating_add(default_deadline_ms(&self.config)));
-        if deadline > now.saturating_add(self.config.max_deadline_duration_ms) {
+            .unwrap_or_else(|| effective_start.saturating_add(default_deadline_ms(&self.config)));
+        if deadline > effective_start.saturating_add(self.config.max_deadline_duration_ms) {
+            return Err(PromiseStoreError::InvalidDeadline);
+        }
+        if spec.is_task && spec.start_at.is_some_and(|t| t > now) && deadline <= effective_start {
             return Err(PromiseStoreError::InvalidDeadline);
         }
 
@@ -776,6 +1118,33 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             .await?;
 
         let (status, task) = build_initial_state(&spec, deadline, now)?;
+
+        let mut probe_update_stmt = None;
+        if let Some(existing_q) = self
+            .fetch_quarantine(&spec.action_name, &spec.version, &spec.root_scope)
+            .await?
+        {
+            match evaluate_quarantine_gate(&existing_q, promise_id, now) {
+                QuarantineGateOutcome::AllowNormal => {}
+                QuarantineGateOutcome::AllowProbe(updated_q) => {
+                    probe_update_stmt = Some(Self::build_upsert_quarantine_statement(&updated_q)?);
+                }
+                QuarantineGateOutcome::Reject {
+                    updated,
+                    alert,
+                    error,
+                } => {
+                    let stmt = Self::build_upsert_quarantine_statement(&updated)?;
+                    self.query_store
+                        .execute_batch_statements(&[stmt])
+                        .await
+                        .map_err(map_storage_err)?;
+                    drop(guard);
+                    self.alert_sink.on_alert(alert);
+                    return Err(error);
+                }
+            }
+        }
 
         let promise = Promise {
             id: promise_id,
@@ -792,15 +1161,18 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             requester_identity: spec.actor,
             settled_by: None,
             result: None,
+            start_at: spec.start_at,
             deadline,
             status,
             task,
             document,
             document_version: 0,
+            quarantine_policy: effective_quarantine_policy,
+            ancestry_group_id: spec.ancestry_group_id,
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let statements = Self::build_create_statements(
+        let mut statements = Self::build_create_statements(
             &promise,
             doc_blob.as_deref(),
             doc_meta_json,
@@ -808,10 +1180,20 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             now,
             &mut next_seq,
         )?;
+        if let Some(stmt) = probe_update_stmt {
+            statements.push(stmt);
+        }
         self.query_store
             .execute_batch_statements(&statements)
             .await
             .map_err(map_storage_err)?;
+        let ancestry = match promise.ancestry_group_id.as_deref() {
+            Some(group_id) => Some(
+                self.fetch_ancestry_snapshot(group_id, Some(promise.id))
+                    .await?,
+            ),
+            None => None,
+        };
         drop(guard);
 
         info!(
@@ -821,9 +1203,10 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             status = ?promise.status,
             "created durable promise"
         );
-        Ok(CreateOutcome::Created(promise))
+        Ok(CreateOutcome::created(promise, ancestry))
     }
 
+    #[allow(clippy::too_many_lines)]
     fn build_create_statements(
         promise: &Promise,
         doc_blob: Option<&[u8]>,
@@ -842,15 +1225,17 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         let (data_text, data_blob) = promise.data.encode_for_storage()?;
         let (result_text_param, result_blob_param) =
             encode_opt_payload_params(promise.result.as_ref())?;
+        let quarantine_policy_param = opt_quarantine_policy_param(promise.quarantine_policy)?;
 
-        let mut statements = Vec::with_capacity(3);
+        let mut statements = Vec::with_capacity(4);
         let insert_promise_sql = String::from(
             "INSERT INTO durable_promises (\
                 id, unique_name, root_scope, root_id, parent_id, detached, \
                 action_name, version, data, data_blob, data_hash, metadata, \
-                requester_identity, settled_by, result, result_blob, deadline, status, \
-                created_at, settled_at, document_blob, document_metadata, document_version\
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                requester_identity, settled_by, result, result_blob, start_at, deadline, status, \
+                created_at, settled_at, document_blob, document_metadata, document_version, \
+                quarantine_policy, ancestry_group_id\
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         );
         statements.push((
             insert_promise_sql,
@@ -871,6 +1256,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                 opt_actor_param(promise.settled_by.as_ref()),
                 result_text_param,
                 result_blob_param,
+                opt_u64_param(promise.start_at),
                 DataValue::Integer(u64_to_i64(promise.deadline)),
                 DataValue::Text(promise_status_to_str(promise.status).to_owned()),
                 DataValue::Integer(u64_to_i64(now)),
@@ -878,15 +1264,21 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                 opt_blob_param(doc_blob),
                 opt_text_param(doc_meta_json),
                 DataValue::Integer(u64_to_i64(promise.document_version)),
+                quarantine_policy_param,
+                opt_text_param(promise.ancestry_group_id.clone()),
             ],
         ));
 
         if let Some(task) = promise.task.as_ref() {
+            let retry_policy_param = opt_retry_policy_param(task.retry_policy)?;
+            let (last_error_text, last_error_blob) =
+                encode_opt_payload_params(task.last_error.as_ref())?;
             let insert_task_sql = String::from(
                 "INSERT INTO durable_tasks (\
                     promise_id, task_id, task_name, action_name, version, \
-                    fence, locked_by, lock_expires_at, settled_by, status\
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    fence, locked_by, lock_expires_at, settled_by, status, \
+                    attempt, max_attempts, retry_policy, last_error, last_error_blob\
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             );
             statements.push((
                 insert_task_sql,
@@ -901,6 +1293,11 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                     opt_u64_param(task.lock_expires_at),
                     opt_actor_param(task.settled_by.as_ref()),
                     DataValue::Text(task_status_to_str(task.status).to_owned()),
+                    DataValue::Integer(i64::from(task.attempt)),
+                    DataValue::Integer(i64::from(task.max_attempts)),
+                    retry_policy_param,
+                    last_error_text,
+                    last_error_blob,
                 ],
             ));
         }
@@ -1011,9 +1408,12 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
 
         if promise.status == PromiseStatus::Pending && now >= promise.deadline {
             let mut woken = Vec::new();
-            self.expire_deadline_db(&promise, now, &mut woken).await?;
+            let mut alerts = Vec::new();
+            self.expire_deadline_db(&promise, now, &mut woken, &mut alerts)
+                .await?;
             drop(guard);
             self.waiters.wake_ids(&woken);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.status == PromiseStatus::RejectedTimeout {
@@ -1021,6 +1421,13 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         }
         if promise.status.is_terminal() {
             return Err(PromiseStoreError::AlreadySettled(Box::new(promise)));
+        }
+        if let Some(scheduled_start) = promise.start_at {
+            if scheduled_start > now {
+                return Err(PromiseStoreError::NotReadyYet {
+                    start_at: scheduled_start,
+                });
+            }
         }
 
         let lock_expired =
@@ -1157,6 +1564,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         let id = req.payload.promise_id;
 
         let mut woken = Vec::new();
+        let mut alerts = Vec::new();
         let mut promise = match self
             .validate_active_worker_lock(
                 id,
@@ -1165,6 +1573,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                 true,
                 now,
                 &mut woken,
+                &mut alerts,
             )
             .await
         {
@@ -1172,6 +1581,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             Err(err) => {
                 drop(guard);
                 self.waiters.wake_ids(&woken);
+                self.emit_alerts(alerts);
                 return Err(err);
             }
         };
@@ -1239,6 +1649,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         let id = req.payload.promise_id;
 
         let mut woken = Vec::new();
+        let mut alerts = Vec::new();
         let mut promise = match self
             .validate_active_worker_lock(
                 id,
@@ -1247,6 +1658,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                 true,
                 now,
                 &mut woken,
+                &mut alerts,
             )
             .await
         {
@@ -1254,6 +1666,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             Err(err) => {
                 drop(guard);
                 self.waiters.wake_ids(&woken);
+                self.emit_alerts(alerts);
                 return Err(err);
             }
         };
@@ -1324,13 +1737,23 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
 
         if promise.status == PromiseStatus::Pending && now >= promise.deadline {
             let mut woken = Vec::new();
-            self.expire_deadline_db(&promise, now, &mut woken).await?;
+            let mut alerts = Vec::new();
+            self.expire_deadline_db(&promise, now, &mut woken, &mut alerts)
+                .await?;
             drop(guard);
             self.waiters.wake_ids(&woken);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.status.is_terminal() {
             return Err(PromiseStoreError::AlreadySettled(Box::new(promise)));
+        }
+        if let Some(scheduled_start) = promise.start_at {
+            if scheduled_start > now {
+                return Err(PromiseStoreError::NotReadyYet {
+                    start_at: scheduled_start,
+                });
+            }
         }
 
         let should_expire = promise.task.as_ref().is_some_and(|task| {
@@ -1342,6 +1765,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         Ok(promise)
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn settle_promise_inner(
         &self,
         req: SignedRequest<SettlePromiseRequest>,
@@ -1361,11 +1785,21 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         if promise.status.is_terminal() {
             return Err(PromiseStoreError::AlreadySettled(Box::new(promise)));
         }
+        if let Some(scheduled_start) = promise.start_at {
+            if scheduled_start > now {
+                return Err(PromiseStoreError::NotReadyYet {
+                    start_at: scheduled_start,
+                });
+            }
+        }
         if now >= promise.deadline {
             let mut woken = Vec::new();
-            self.expire_deadline_db(&promise, now, &mut woken).await?;
+            let mut alerts = Vec::new();
+            self.expire_deadline_db(&promise, now, &mut woken, &mut alerts)
+                .await?;
             drop(guard);
             self.waiters.wake_ids(&woken);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
         if promise.task.is_some() {
@@ -1389,7 +1823,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             encode_opt_payload_params(promise.result.as_ref())?;
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let mut statements = Vec::with_capacity(3);
+        let mut statements = Vec::with_capacity(5);
         let update_sql = String::from(
             "UPDATE durable_promises \
              SET status = ?, result = ?, result_blob = ?, settled_at = ?, settled_by = ? \
@@ -1432,17 +1866,30 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             &json!({}),
         )?);
 
+        let mut alerts = Vec::new();
+        self.push_quarantine_settlement_statements(
+            &promise,
+            promise.status,
+            now,
+            &mut next_seq,
+            &mut statements,
+            &mut alerts,
+        )
+        .await?;
+
         self.query_store
             .execute_batch_statements(&statements)
             .await
             .map_err(map_storage_err)?;
         drop(guard);
         self.waiters.wake_ids(&[id]);
+        self.emit_alerts(alerts);
 
         info!(promise_id = %id, status = ?promise.status, "settled taskless promise");
         Ok(promise)
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn settle_task_inner(
         &self,
         req: SignedRequest<SettleTaskRequest>,
@@ -1455,6 +1902,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         let id = req.payload.promise_id;
 
         let mut woken = Vec::new();
+        let mut alerts = Vec::new();
         let mut promise = match self
             .validate_active_worker_lock(
                 id,
@@ -1463,6 +1911,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                 false,
                 now,
                 &mut woken,
+                &mut alerts,
             )
             .await
         {
@@ -1470,6 +1919,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             Err(err) => {
                 drop(guard);
                 self.waiters.wake_ids(&woken);
+                self.emit_alerts(alerts);
                 return Err(err);
             }
         };
@@ -1483,6 +1933,98 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             return Err(PromiseStoreError::VersionMismatch);
         }
 
+        // Reschedule retryable failures within attempt budget and deadline.
+        if req.payload.status == TaskStatus::Failed && req.payload.retryable {
+            let retry_candidate = promise.task.as_ref().and_then(|task| {
+                if task.attempt < task.max_attempts {
+                    task.retry_policy
+                        .map(|policy| (task.attempt, task.max_attempts, policy))
+                } else {
+                    None
+                }
+            });
+            if let Some((attempt, max_attempts, policy)) = retry_candidate {
+                let delay_ms = compute_retry_delay_ms(&self.ctx, policy, attempt)?;
+                let next_attempt_at = now.saturating_add(delay_ms);
+                if next_attempt_at < promise.deadline {
+                    let (task_id, new_fence, new_attempt) = {
+                        let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
+                        task.status = TaskStatus::Unlocked;
+                        task.locked_by = None;
+                        task.lock_expires_at = None;
+                        task.fence = task.fence.saturating_add(1);
+                        task.attempt = task.attempt.saturating_add(1);
+                        task.last_error = req.payload.result;
+                        (task.id, task.fence, task.attempt)
+                    };
+                    promise.start_at = Some(next_attempt_at);
+                    let (last_error_text, last_error_blob) = encode_opt_payload_params(
+                        promise.task.as_ref().and_then(|t| t.last_error.as_ref()),
+                    )?;
+                    let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
+                    let statements = vec![
+                        (
+                            String::from("UPDATE durable_promises SET start_at = ? WHERE id = ?"),
+                            vec![
+                                DataValue::Integer(u64_to_i64(next_attempt_at)),
+                                promise_id_param(id),
+                            ],
+                        ),
+                        (
+                            String::from(
+                                "UPDATE durable_tasks \
+                                 SET status = ?, locked_by = NULL, lock_expires_at = NULL, \
+                                     fence = ?, attempt = ?, last_error = ?, last_error_blob = ? \
+                                 WHERE promise_id = ?",
+                            ),
+                            vec![
+                                DataValue::Text(
+                                    task_status_to_str(TaskStatus::Unlocked).to_owned(),
+                                ),
+                                DataValue::Integer(u64_to_i64(new_fence)),
+                                DataValue::Integer(i64::from(new_attempt)),
+                                last_error_text,
+                                last_error_blob,
+                                promise_id_param(id),
+                            ],
+                        ),
+                        Self::build_audit_insert_statement(
+                            &mut next_seq,
+                            id,
+                            &promise.root_scope,
+                            Some(task_id),
+                            AuditEventType::RetryScheduled,
+                            Some(&req.actor),
+                            Some(new_fence),
+                            Some("locked"),
+                            "unlocked",
+                            now,
+                            &json!({
+                                "attempt": new_attempt,
+                                "max_attempts": max_attempts,
+                                "next_attempt_at": next_attempt_at,
+                                "delay_ms": delay_ms,
+                            }),
+                        )?,
+                    ];
+                    self.query_store
+                        .execute_batch_statements(&statements)
+                        .await
+                        .map_err(map_storage_err)?;
+                    drop(guard);
+                    info!(
+                        promise_id = %id,
+                        attempt = new_attempt,
+                        max_attempts,
+                        next_attempt_at,
+                        delay_ms,
+                        "scheduled retry for task"
+                    );
+                    return Ok(promise);
+                }
+            }
+        }
+
         let task = promise.task.as_mut().ok_or(PromiseStoreError::NotLocked)?;
         task.status = task_status;
         task.locked_by = None;
@@ -1493,7 +2035,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         promise.result = req.payload.result;
 
         let statements = self
-            .build_settle_task_statements(&promise, promise_status, task_status, now)
+            .build_settle_task_statements(&promise, promise_status, task_status, now, &mut alerts)
             .await?;
 
         self.query_store
@@ -1502,6 +2044,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             .map_err(map_storage_err)?;
         drop(guard);
         self.waiters.wake_ids(&[id]);
+        self.emit_alerts(alerts);
 
         info!(
             promise_id = %id,
@@ -1518,13 +2061,14 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         promise_status: PromiseStatus,
         task_status: TaskStatus,
         now: u64,
+        alerts: &mut Vec<QuarantineAlert>,
     ) -> Result<Vec<(String, Vec<DataValue>)>, PromiseStoreError> {
         let id = promise.id;
         let (result_text_param, result_blob_param) =
             encode_opt_payload_params(promise.result.as_ref())?;
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
-        let mut statements = Vec::with_capacity(4);
+        let mut statements = Vec::with_capacity(6);
         let update_promise_sql = String::from(
             "UPDATE durable_promises \
              SET status = ?, result = ?, result_blob = ?, settled_at = ?, settled_by = ? \
@@ -1579,6 +2123,17 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             now,
             &json!({}),
         )?);
+
+        self.push_quarantine_settlement_statements(
+            promise,
+            promise_status,
+            now,
+            &mut next_seq,
+            &mut statements,
+            alerts,
+        )
+        .await?;
+
         Ok(statements)
     }
 
@@ -1642,9 +2197,12 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         }
         if now >= target.deadline {
             let mut woken = Vec::new();
-            self.expire_deadline_db(&target, now, &mut woken).await?;
+            let mut alerts = Vec::new();
+            self.expire_deadline_db(&target, now, &mut woken, &mut alerts)
+                .await?;
             drop(guard);
             self.waiters.wake_ids(&woken);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
@@ -1679,6 +2237,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                 &cancel_result_text,
                 &cancel_result_blob,
                 now,
+                &json!({}),
                 &mut next_seq,
                 &mut statements,
             )?;
@@ -1717,6 +2276,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         result_text: &DataValue,
         result_blob: &DataValue,
         now: u64,
+        details: &serde_json::Value,
         next_seq: &mut u64,
         statements: &mut Vec<(String, Vec<DataValue>)>,
     ) -> Result<(), PromiseStoreError> {
@@ -1768,8 +2328,22 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             Some("pending"),
             "rejected_cancelled",
             now,
-            &json!({}),
+            details,
         )?);
+        statements.push((
+            String::from(
+                "UPDATE durable_quarantines \
+                 SET probe_in_flight = 0, probe_promise_id = NULL, updated_at = ? \
+                 WHERE action_name = ? AND version = ? AND scope_key = ? AND probe_promise_id = ?",
+            ),
+            vec![
+                DataValue::Integer(u64_to_i64(now)),
+                DataValue::Text(node.action_name.clone()),
+                DataValue::Text(node.version.clone()),
+                DataValue::Text(node.root_scope.to_lowercase()),
+                promise_id_param(node.id),
+            ],
+        ));
         Ok(())
     }
 
@@ -1785,15 +2359,25 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         if promise.status.is_terminal() {
             return Err(PromiseStoreError::AlreadySettled(Box::new(promise)));
         }
+        if let Some(scheduled_start) = promise.start_at {
+            if scheduled_start > now {
+                return Err(PromiseStoreError::NotReadyYet {
+                    start_at: scheduled_start,
+                });
+            }
+        }
 
         let mut woken = Vec::new();
+        let mut alerts = Vec::new();
         let result = if now >= promise.deadline {
-            self.expire_deadline_db(&promise, now, &mut woken).await?
+            self.expire_deadline_db(&promise, now, &mut woken, &mut alerts)
+                .await?
         } else {
             promise
         };
         drop(guard);
         self.waiters.wake_ids(&woken);
+        self.emit_alerts(alerts);
         Ok(result)
     }
 
@@ -1815,15 +2399,25 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         if promise.status.is_terminal() {
             return Err(PromiseStoreError::AlreadySettled(Box::new(promise)));
         }
+        if let Some(scheduled_start) = promise.start_at {
+            if scheduled_start > now {
+                return Err(PromiseStoreError::NotReadyYet {
+                    start_at: scheduled_start,
+                });
+            }
+        }
 
         let expected_task_fence =
             authorize_document_update(&promise, &req.actor, req.payload.expected_fence)?;
 
         if now >= promise.deadline {
             let mut woken = Vec::new();
-            self.expire_deadline_db(&promise, now, &mut woken).await?;
+            let mut alerts = Vec::new();
+            self.expire_deadline_db(&promise, now, &mut woken, &mut alerts)
+                .await?;
             drop(guard);
             self.waiters.wake_ids(&woken);
+            self.emit_alerts(alerts);
             return Err(PromiseStoreError::DeadlineExpired);
         }
 
@@ -1974,6 +2568,818 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             next_after_seq,
         })
     }
+
+    async fn fetch_schedule_by_id(
+        &self,
+        id: ScheduleId,
+    ) -> Result<Option<Schedule>, PromiseStoreError> {
+        let sql = format!("{SELECT_SCHEDULE_COLUMNS} WHERE id = ?");
+        let rows = self
+            .query_store
+            .query(&sql, &[schedule_id_param(id)])
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        rows.first().map(decode_schedule_row).transpose()
+    }
+
+    async fn fetch_schedule_by_name(
+        &self,
+        unique_name: &str,
+    ) -> Result<Option<Schedule>, PromiseStoreError> {
+        let sql = format!("{SELECT_SCHEDULE_COLUMNS} WHERE unique_name = ?");
+        let rows = self
+            .query_store
+            .query(&sql, &[DataValue::Text(unique_name.to_owned())])
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        rows.first().map(decode_schedule_row).transpose()
+    }
+
+    #[allow(clippy::too_many_lines)]
+    async fn create_schedule_inner(
+        &self,
+        req: SignedRequest<CreateScheduleRequest>,
+    ) -> Result<CreateScheduleOutcome, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        let (normalized_name, cron, normalized_ancestry_group_id) =
+            validate_schedule_request(&self.config, self.name_limits, &req.payload)?;
+        let data_hash = req.payload.data.compute_blake3_hash()?;
+        let schedule_id = ScheduleId::from_unique_name(&normalized_name);
+
+        let guard = self.write_lock.lock().await;
+        let now = now_ms(&self.ctx);
+
+        if let Some(existing) = self.fetch_schedule_by_name(&normalized_name).await? {
+            if matches_idempotent_schedule(
+                &existing,
+                &req.actor,
+                &req.payload,
+                data_hash,
+                normalized_ancestry_group_id.as_deref(),
+            ) {
+                return Ok(CreateScheduleOutcome::Existing(existing));
+            }
+            return Err(PromiseStoreError::ParameterConflict);
+        }
+
+        let next_run_at =
+            cron.next_after_ms(now)
+                .map_err(|err| PromiseStoreError::InvalidSchedule {
+                    reason: err.to_string(),
+                })?;
+
+        let schedule = Schedule {
+            id: schedule_id,
+            unique_name: normalized_name,
+            cron: req.payload.cron,
+            timezone: req.payload.timezone,
+            action_name: req.payload.action_name,
+            version: req.payload.version,
+            data: req.payload.data,
+            data_hash,
+            metadata: req.payload.metadata,
+            promise_timeout_ms: req.payload.promise_timeout_ms,
+            overlap_policy: req.payload.overlap_policy,
+            misfire_policy: req.payload.misfire_policy,
+            status: ScheduleStatus::Active,
+            next_run_at: Some(next_run_at),
+            last_run_at: None,
+            last_promise_id: None,
+            requester_identity: req.actor,
+            created_at: now,
+            updated_at: now,
+            retry_policy: req.payload.retry_policy,
+            quarantine_policy: req.payload.quarantine_policy,
+            ancestry_group_id: normalized_ancestry_group_id,
+        };
+
+        let (data_text, data_blob) = schedule.data.encode_for_storage()?;
+        let metadata_json = serialize_metadata(&schedule.metadata)?;
+        let misfire_json = serialize_misfire_policy(schedule.misfire_policy)?;
+        let retry_policy_param = opt_retry_policy_param(schedule.retry_policy)?;
+        let quarantine_policy_param = opt_quarantine_policy_param(schedule.quarantine_policy)?;
+        let insert_sql = String::from(
+            "INSERT INTO durable_schedules (\
+                id, unique_name, cron, timezone, action_name, version, \
+                data, data_blob, data_hash, metadata, promise_timeout_ms, \
+                overlap_policy, misfire_policy, status, next_run_at, \
+                last_run_at, last_promise_id, requester_identity, created_at, updated_at, \
+                retry_policy, quarantine_policy, ancestry_group_id\
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        );
+        let statements = vec![(
+            insert_sql,
+            vec![
+                schedule_id_param(schedule.id),
+                DataValue::Text(schedule.unique_name.clone()),
+                DataValue::Text(schedule.cron.clone()),
+                DataValue::Text(schedule.timezone.clone()),
+                DataValue::Text(schedule.action_name.clone()),
+                DataValue::Text(schedule.version.clone()),
+                DataValue::Text(data_text),
+                opt_blob_param(data_blob.as_deref()),
+                DataValue::Text(hex::encode(schedule.data_hash)),
+                DataValue::Text(metadata_json),
+                DataValue::Integer(u64_to_i64(schedule.promise_timeout_ms)),
+                DataValue::Text(schedule.overlap_policy.as_str().to_owned()),
+                DataValue::Text(misfire_json),
+                DataValue::Text(schedule.status.as_str().to_owned()),
+                opt_u64_param(schedule.next_run_at),
+                opt_u64_param(schedule.last_run_at),
+                opt_promise_id_param(schedule.last_promise_id),
+                actor_param(&schedule.requester_identity),
+                DataValue::Integer(u64_to_i64(schedule.created_at)),
+                DataValue::Integer(u64_to_i64(schedule.updated_at)),
+                retry_policy_param,
+                quarantine_policy_param,
+                opt_text_param(schedule.ancestry_group_id.clone()),
+            ],
+        )];
+        self.query_store
+            .execute_batch_statements(&statements)
+            .await
+            .map_err(map_storage_err)?;
+        drop(guard);
+        Ok(CreateScheduleOutcome::Created(schedule))
+    }
+
+    async fn pause_schedule_inner(
+        &self,
+        req: SignedRequest<PauseScheduleRequest>,
+    ) -> Result<Schedule, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        let guard = self.write_lock.lock().await;
+        let now = now_ms(&self.ctx);
+        let id = req.payload.schedule_id;
+
+        let mut schedule = self
+            .fetch_schedule_by_id(id)
+            .await?
+            .ok_or(PromiseStoreError::ScheduleNotFound(id))?;
+        if schedule.requester_identity != req.actor {
+            return Err(PromiseStoreError::UnauthorizedScheduleAction);
+        }
+        if schedule.status == ScheduleStatus::Deleted {
+            return Err(PromiseStoreError::InvalidSchedule {
+                reason: String::from("cannot pause a deleted schedule"),
+            });
+        }
+        if schedule.status == ScheduleStatus::Paused {
+            return Ok(schedule);
+        }
+
+        schedule.status = ScheduleStatus::Paused;
+        schedule.next_run_at = None;
+        schedule.updated_at = now;
+        let statements = vec![(
+            String::from(
+                "UPDATE durable_schedules SET status = ?, next_run_at = NULL, updated_at = ? WHERE id = ?",
+            ),
+            vec![
+                DataValue::Text(schedule.status.as_str().to_owned()),
+                DataValue::Integer(u64_to_i64(now)),
+                schedule_id_param(id),
+            ],
+        )];
+        self.query_store
+            .execute_batch_statements(&statements)
+            .await
+            .map_err(map_storage_err)?;
+        drop(guard);
+        Ok(schedule)
+    }
+
+    async fn resume_schedule_inner(
+        &self,
+        req: SignedRequest<ResumeScheduleRequest>,
+    ) -> Result<Schedule, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        let guard = self.write_lock.lock().await;
+        let now = now_ms(&self.ctx);
+        let id = req.payload.schedule_id;
+
+        let mut schedule = self
+            .fetch_schedule_by_id(id)
+            .await?
+            .ok_or(PromiseStoreError::ScheduleNotFound(id))?;
+        if schedule.requester_identity != req.actor {
+            return Err(PromiseStoreError::UnauthorizedScheduleAction);
+        }
+        if schedule.status == ScheduleStatus::Deleted {
+            return Err(PromiseStoreError::InvalidSchedule {
+                reason: String::from("cannot resume a deleted schedule"),
+            });
+        }
+        let cron = CronSchedule::parse(&schedule.cron, &schedule.timezone).map_err(|err| {
+            PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }
+        })?;
+        let next_run_at =
+            cron.next_after_ms(now)
+                .map_err(|err| PromiseStoreError::InvalidSchedule {
+                    reason: err.to_string(),
+                })?;
+
+        schedule.status = ScheduleStatus::Active;
+        schedule.next_run_at = Some(next_run_at);
+        schedule.updated_at = now;
+        let statements = vec![(
+            String::from(
+                "UPDATE durable_schedules SET status = ?, next_run_at = ?, updated_at = ? WHERE id = ?",
+            ),
+            vec![
+                DataValue::Text(schedule.status.as_str().to_owned()),
+                DataValue::Integer(u64_to_i64(next_run_at)),
+                DataValue::Integer(u64_to_i64(now)),
+                schedule_id_param(id),
+            ],
+        )];
+        self.query_store
+            .execute_batch_statements(&statements)
+            .await
+            .map_err(map_storage_err)?;
+        drop(guard);
+        Ok(schedule)
+    }
+
+    async fn delete_schedule_inner(
+        &self,
+        req: SignedRequest<DeleteScheduleRequest>,
+    ) -> Result<Schedule, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        let guard = self.write_lock.lock().await;
+        let now = now_ms(&self.ctx);
+        let id = req.payload.schedule_id;
+
+        let mut schedule = self
+            .fetch_schedule_by_id(id)
+            .await?
+            .ok_or(PromiseStoreError::ScheduleNotFound(id))?;
+        if schedule.requester_identity != req.actor {
+            return Err(PromiseStoreError::UnauthorizedScheduleAction);
+        }
+        if schedule.status == ScheduleStatus::Deleted {
+            return Ok(schedule);
+        }
+
+        schedule.status = ScheduleStatus::Deleted;
+        schedule.next_run_at = None;
+        schedule.updated_at = now;
+        let statements = vec![(
+            String::from(
+                "UPDATE durable_schedules SET status = ?, next_run_at = NULL, updated_at = ? WHERE id = ?",
+            ),
+            vec![
+                DataValue::Text(schedule.status.as_str().to_owned()),
+                DataValue::Integer(u64_to_i64(now)),
+                schedule_id_param(id),
+            ],
+        )];
+        self.query_store
+            .execute_batch_statements(&statements)
+            .await
+            .map_err(map_storage_err)?;
+        drop(guard);
+        Ok(schedule)
+    }
+
+    async fn list_schedules_inner(
+        &self,
+        query: ScheduleListQuery,
+    ) -> Result<SchedulePage, PromiseStoreError> {
+        let effective_limit = query
+            .limit
+            .unwrap_or(self.config.max_schedule_page_size)
+            .min(self.config.max_schedule_page_size);
+        if effective_limit == 0 {
+            return Ok(SchedulePage {
+                schedules: Vec::new(),
+                next_after_name: None,
+            });
+        }
+
+        let mut sql = String::from(SELECT_SCHEDULE_COLUMNS);
+        let mut clauses = Vec::new();
+        let mut params = Vec::new();
+
+        if let Some(status) = query.status {
+            clauses.push("status = ?");
+            params.push(DataValue::Text(status.as_str().to_owned()));
+        }
+        if let Some(after_name) = query.after_name {
+            clauses.push("unique_name > ?");
+            params.push(DataValue::Text(after_name.to_lowercase()));
+        }
+        if !clauses.is_empty() {
+            sql.push_str(" WHERE ");
+            sql.push_str(&clauses.join(" AND "));
+        }
+        sql.push_str(" ORDER BY unique_name ASC LIMIT ?");
+        let fetch_limit = effective_limit.saturating_add(1);
+        params.push(DataValue::Integer(
+            i64::try_from(fetch_limit).unwrap_or(i64::MAX),
+        ));
+
+        let rows = self
+            .query_store
+            .query(&sql, &params)
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+
+        let mut schedules: Vec<Schedule> = rows
+            .iter()
+            .map(decode_schedule_row)
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let has_more = schedules.len() > effective_limit;
+        if has_more {
+            schedules.truncate(effective_limit);
+        }
+        let next_after_name = if has_more {
+            schedules.last().map(|sched| sched.unique_name.clone())
+        } else {
+            None
+        };
+        Ok(SchedulePage {
+            schedules,
+            next_after_name,
+        })
+    }
+
+    async fn cancel_subtree_internal(
+        &self,
+        root_id: PromiseId,
+        settled_by: &ActorPublicKey,
+        now: u64,
+        details: &serde_json::Value,
+        woken: &mut Vec<PromiseId>,
+    ) -> Result<(), PromiseStoreError> {
+        let mut queue = VecDeque::new();
+        queue.push_back(root_id);
+        let mut statements = Vec::new();
+        let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
+
+        while let Some(current_id) = queue.pop_front() {
+            let children = self.fetch_child_ids(current_id).await?;
+            queue.extend(children);
+            let Some(mut node) = self.fetch_promise_by_id(current_id).await? else {
+                continue;
+            };
+            if node.status != PromiseStatus::Pending {
+                continue;
+            }
+            node.status = PromiseStatus::RejectedCancelled;
+            node.settled_by = Some(settled_by.clone());
+            node.result = None;
+            Self::push_cancel_node_statements(
+                &mut node,
+                settled_by,
+                &DataValue::Null,
+                &DataValue::Null,
+                now,
+                details,
+                &mut next_seq,
+                &mut statements,
+            )?;
+            woken.push(current_id);
+        }
+
+        if !statements.is_empty() {
+            self.query_store
+                .execute_batch_statements(&statements)
+                .await
+                .map_err(map_storage_err)?;
+        }
+        Ok(())
+    }
+
+    async fn spawn_scheduled_task_db(
+        &self,
+        schedule: &Schedule,
+        fire_ts: u64,
+        now: u64,
+    ) -> Result<(PromiseId, bool), PromiseStoreError> {
+        let raw_name = format!("sched-{}-{fire_ts}", schedule.unique_name);
+        let parsed = PromiseName::parse(&raw_name, self.name_limits)?;
+        let unique_name = parsed.as_str().to_owned();
+        let promise_id = parsed.promise_id();
+
+        if let Some(existing) = self.fetch_promise_by_name(&unique_name).await? {
+            return Ok((existing.id, false));
+        }
+
+        let deadline = fire_ts.saturating_add(schedule.promise_timeout_ms);
+        let max_attempts = schedule
+            .retry_policy
+            .map_or(1, |policy| policy.max_attempts);
+        let task = Task {
+            id: TaskId::from_promise_name(&unique_name),
+            task_name: TaskId::task_name_for(&unique_name),
+            status: TaskStatus::Pending,
+            fence: 0,
+            locked_by: None,
+            lock_expires_at: None,
+            settled_by: None,
+            attempt: 1,
+            max_attempts,
+            retry_policy: schedule.retry_policy,
+            last_error: None,
+        };
+        let promise = Promise {
+            id: promise_id,
+            unique_name,
+            root_scope: parsed.root_name().to_owned(),
+            root: None,
+            parent: None,
+            detached: false,
+            action_name: schedule.action_name.clone(),
+            version: schedule.version.clone(),
+            data: schedule.data.clone(),
+            data_hash: schedule.data_hash,
+            metadata: schedule.metadata.clone(),
+            requester_identity: schedule.requester_identity.clone(),
+            settled_by: None,
+            result: None,
+            start_at: None,
+            deadline,
+            status: PromiseStatus::Pending,
+            task: Some(task),
+            document: PromiseDocument::None,
+            document_version: 0,
+            quarantine_policy: schedule
+                .quarantine_policy
+                .or(self.config.default_quarantine_policy),
+            ancestry_group_id: schedule.ancestry_group_id.clone(),
+        };
+
+        let metadata_json = serialize_metadata(&promise.metadata)?;
+        let (data_text, data_blob) = promise.data.encode_for_storage()?;
+        let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
+        let statements = Self::build_scheduled_task_statements(
+            &promise,
+            &data_text,
+            data_blob.as_deref(),
+            &metadata_json,
+            schedule.id,
+            fire_ts,
+            now,
+            &mut next_seq,
+        )?;
+        self.query_store
+            .execute_batch_statements(&statements)
+            .await
+            .map_err(map_storage_err)?;
+        Ok((promise_id, true))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_scheduled_task_statements(
+        promise: &Promise,
+        data_text: &str,
+        data_blob: Option<&[u8]>,
+        metadata_json: &str,
+        schedule_id: ScheduleId,
+        fire_ts: u64,
+        now: u64,
+        next_seq: &mut u64,
+    ) -> Result<Vec<(String, Vec<DataValue>)>, PromiseStoreError> {
+        let task_ref = promise.task.as_ref().ok_or(PromiseStoreError::NotFound)?;
+        let quarantine_policy_param = opt_quarantine_policy_param(promise.quarantine_policy)?;
+        let retry_policy_param = opt_retry_policy_param(task_ref.retry_policy)?;
+        Ok(vec![
+            (
+                String::from(
+                    "INSERT INTO durable_promises (\
+                        id, unique_name, root_scope, root_id, parent_id, detached, \
+                        action_name, version, data, data_blob, data_hash, metadata, \
+                        requester_identity, settled_by, result, result_blob, start_at, deadline, status, \
+                        created_at, settled_at, document_blob, document_metadata, document_version, \
+                        quarantine_policy, ancestry_group_id\
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                ),
+                vec![
+                    promise_id_param(promise.id),
+                    DataValue::Text(promise.unique_name.clone()),
+                    DataValue::Text(promise.root_scope.clone()),
+                    DataValue::Null,
+                    DataValue::Null,
+                    DataValue::Integer(0),
+                    DataValue::Text(promise.action_name.clone()),
+                    DataValue::Text(promise.version.clone()),
+                    DataValue::Text(data_text.to_owned()),
+                    opt_blob_param(data_blob),
+                    DataValue::Text(hex::encode(promise.data_hash)),
+                    DataValue::Text(metadata_json.to_owned()),
+                    actor_param(&promise.requester_identity),
+                    DataValue::Null,
+                    DataValue::Null,
+                    DataValue::Null,
+                    DataValue::Null,
+                    DataValue::Integer(u64_to_i64(promise.deadline)),
+                    DataValue::Text(promise_status_to_str(promise.status).to_owned()),
+                    DataValue::Integer(u64_to_i64(now)),
+                    DataValue::Null,
+                    DataValue::Null,
+                    DataValue::Null,
+                    DataValue::Integer(0),
+                    quarantine_policy_param,
+                    opt_text_param(promise.ancestry_group_id.clone()),
+                ],
+            ),
+            (
+                String::from(
+                    "INSERT INTO durable_tasks (\
+                        promise_id, task_id, task_name, action_name, version, \
+                        fence, locked_by, lock_expires_at, settled_by, status, \
+                        attempt, max_attempts, retry_policy, last_error, last_error_blob\
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                ),
+                vec![
+                    promise_id_param(promise.id),
+                    task_id_param(task_ref.id),
+                    DataValue::Text(task_ref.task_name.clone()),
+                    DataValue::Text(promise.action_name.clone()),
+                    DataValue::Text(promise.version.clone()),
+                    DataValue::Integer(0),
+                    DataValue::Null,
+                    DataValue::Null,
+                    DataValue::Null,
+                    DataValue::Text(task_status_to_str(TaskStatus::Pending).to_owned()),
+                    DataValue::Integer(i64::from(task_ref.attempt)),
+                    DataValue::Integer(i64::from(task_ref.max_attempts)),
+                    retry_policy_param,
+                    DataValue::Null,
+                    DataValue::Null,
+                ],
+            ),
+            Self::build_audit_insert_statement(
+                next_seq,
+                promise.id,
+                &promise.root_scope,
+                Some(task_ref.id),
+                AuditEventType::Created,
+                Some(&promise.requester_identity),
+                Some(0),
+                None,
+                promise_status_to_str(promise.status),
+                now,
+                &json!({
+                    "detached": false,
+                    "has_task": true,
+                    "schedule_id": schedule_id.to_string(),
+                    "fire_ts": fire_ts,
+                }),
+            )?,
+        ])
+    }
+
+    async fn tick_schedules_inner(&self) -> Result<TickSchedulesReport, PromiseStoreError> {
+        let guard = self.write_lock.lock().await;
+        let now = now_ms(&self.ctx);
+        let mut report = TickSchedulesReport::default();
+        let mut woken = Vec::new();
+
+        let due_sql = format!(
+            "{SELECT_SCHEDULE_COLUMNS} \
+             WHERE status = 'active' AND next_run_at IS NOT NULL AND next_run_at <= ? \
+             ORDER BY next_run_at ASC, id ASC"
+        );
+        let due_rows = self
+            .query_store
+            .query(&due_sql, &[DataValue::Integer(u64_to_i64(now))])
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        let due_schedules: Vec<Schedule> = due_rows
+            .iter()
+            .map(decode_schedule_row)
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut alerts = Vec::new();
+        for sched in due_schedules {
+            self.process_due_schedule_db(sched, now, &mut report, &mut woken, &mut alerts)
+                .await?;
+        }
+
+        self.populate_ready_and_next_wake_db(now, &mut report)
+            .await?;
+
+        drop(guard);
+        self.waiters.wake_ids(&woken);
+        self.emit_alerts(alerts);
+        Ok(report)
+    }
+
+    async fn process_due_schedule_db(
+        &self,
+        mut sched: Schedule,
+        now: u64,
+        report: &mut TickSchedulesReport,
+        woken: &mut Vec<PromiseId>,
+        alerts: &mut Vec<QuarantineAlert>,
+    ) -> Result<(), PromiseStoreError> {
+        let Some(first_due) = sched.next_run_at else {
+            return Ok(());
+        };
+        let cron = CronSchedule::parse(&sched.cron, &sched.timezone).map_err(|err| {
+            PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }
+        })?;
+        let next_future =
+            cron.next_after_ms(now)
+                .map_err(|err| PromiseStoreError::InvalidSchedule {
+                    reason: err.to_string(),
+                })?;
+
+        let slots = select_misfire_slots(
+            &cron,
+            first_due,
+            now,
+            sched.misfire_policy,
+            self.config.max_schedule_catch_up_runs,
+        )?;
+
+        for fire_ts in slots {
+            if !self
+                .apply_overlap_db(&sched, fire_ts, now, report, woken, alerts)
+                .await?
+            {
+                break;
+            }
+            let (promise_id, created) = self.spawn_scheduled_task_db(&sched, fire_ts, now).await?;
+            if created {
+                report.fired_promise_ids.push(promise_id);
+            }
+            sched.last_run_at = Some(fire_ts);
+            sched.last_promise_id = Some(promise_id);
+        }
+
+        sched.next_run_at = Some(next_future);
+        sched.updated_at = now;
+        let update_stmt = vec![(
+            String::from(
+                "UPDATE durable_schedules \
+                 SET next_run_at = ?, last_run_at = ?, last_promise_id = ?, updated_at = ? \
+                 WHERE id = ?",
+            ),
+            vec![
+                opt_u64_param(sched.next_run_at),
+                opt_u64_param(sched.last_run_at),
+                opt_promise_id_param(sched.last_promise_id),
+                DataValue::Integer(u64_to_i64(now)),
+                schedule_id_param(sched.id),
+            ],
+        )];
+        self.query_store
+            .execute_batch_statements(&update_stmt)
+            .await
+            .map_err(map_storage_err)?;
+        Ok(())
+    }
+
+    async fn apply_overlap_db(
+        &self,
+        sched: &Schedule,
+        fire_ts: u64,
+        now: u64,
+        report: &mut TickSchedulesReport,
+        woken: &mut Vec<PromiseId>,
+        alerts: &mut Vec<QuarantineAlert>,
+    ) -> Result<bool, PromiseStoreError> {
+        let Some(last_id) = sched.last_promise_id else {
+            return Ok(true);
+        };
+        let Some(last_promise) = self.fetch_promise_by_id(last_id).await? else {
+            return Ok(true);
+        };
+        if last_promise.status != PromiseStatus::Pending {
+            return Ok(true);
+        }
+        if now >= last_promise.deadline {
+            self.expire_deadline_db(&last_promise, now, woken, alerts)
+                .await?;
+            return Ok(true);
+        }
+        match sched.overlap_policy {
+            OverlapPolicy::Skip => {
+                report.skipped_schedule_ids.push(sched.id);
+                Ok(false)
+            }
+            OverlapPolicy::Allow => Ok(true),
+            OverlapPolicy::CancelPrevious => {
+                let cancel_details = json!({
+                    "schedule_id": sched.id.to_string(),
+                    "fire_ts": fire_ts,
+                    "reason": "overlap_cancel_previous",
+                });
+                self.cancel_subtree_internal(
+                    last_id,
+                    &sched.requester_identity,
+                    now,
+                    &cancel_details,
+                    woken,
+                )
+                .await?;
+                report.cancelled_promise_ids.push(last_id);
+                Ok(true)
+            }
+        }
+    }
+
+    async fn populate_ready_and_next_wake_db(
+        &self,
+        now: u64,
+        report: &mut TickSchedulesReport,
+    ) -> Result<(), PromiseStoreError> {
+        let ready_sql = "\
+            SELECT p.id \
+            FROM durable_promises p \
+            INNER JOIN durable_tasks t ON t.promise_id = p.id \
+            WHERE p.status = 'pending' \
+              AND t.status IN ('pending', 'unlocked') \
+              AND p.start_at IS NOT NULL \
+              AND p.start_at <= ? \
+              AND p.deadline > ? \
+            ORDER BY p.start_at ASC, p.id ASC";
+        let ready_rows = self
+            .query_store
+            .query(
+                ready_sql,
+                &[
+                    DataValue::Integer(u64_to_i64(now)),
+                    DataValue::Integer(u64_to_i64(now)),
+                ],
+            )
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        for row in &ready_rows {
+            let raw = row.get::<String>(0).map_err(map_storage_err)?;
+            report.ready_delayed_promises.push(decode_promise_id(&raw)?);
+        }
+
+        let min_sched_rows = self
+            .query_store
+            .query(
+                "SELECT MIN(next_run_at) FROM durable_schedules \
+                 WHERE status = 'active' AND next_run_at IS NOT NULL AND next_run_at > ?",
+                &[DataValue::Integer(u64_to_i64(now))],
+            )
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        let min_sched = min_sched_rows
+            .first()
+            .and_then(|row| row.get::<Option<i64>>(0).transpose())
+            .transpose()
+            .map_err(map_storage_err)?
+            .map(i64_to_u64);
+
+        let min_delayed_rows = self
+            .query_store
+            .query(
+                "SELECT MIN(p.start_at) \
+                 FROM durable_promises p \
+                 INNER JOIN durable_tasks t ON t.promise_id = p.id \
+                 WHERE p.status = 'pending' AND p.start_at IS NOT NULL AND p.start_at > ?",
+                &[DataValue::Integer(u64_to_i64(now))],
+            )
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        let min_delayed = min_delayed_rows
+            .first()
+            .and_then(|row| row.get::<Option<i64>>(0).transpose())
+            .transpose()
+            .map_err(map_storage_err)?
+            .map(i64_to_u64);
+
+        report.next_wake_at = match (min_sched, min_delayed) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (Some(a), None) | (None, Some(a)) => Some(a),
+            (None, None) => None,
+        };
+        Ok(())
+    }
 }
 
 impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
@@ -2002,8 +3408,12 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
                 version,
                 data: req.payload.data,
                 metadata: req.payload.metadata,
+                start_at: req.payload.start_at,
                 deadline: req.payload.deadline,
                 document: req.payload.document,
+                retry_policy: None,
+                quarantine_policy: req.payload.quarantine_policy,
+                ancestry_group_id: req.payload.ancestry_group_id,
                 is_task: false,
             })
             .await
@@ -2027,8 +3437,12 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
                 version: req.payload.version,
                 data: req.payload.data,
                 metadata: req.payload.metadata,
+                start_at: req.payload.start_at,
                 deadline: req.payload.deadline,
                 document: req.payload.document,
+                retry_policy: req.payload.retry_policy,
+                quarantine_policy: req.payload.quarantine_policy,
+                ancestry_group_id: req.payload.ancestry_group_id,
                 is_task: true,
             })
             .await
@@ -2117,7 +3531,8 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
                 return Ok(None);
             }
             let now = now_ms(&self.ctx);
-            let mut params = Vec::with_capacity(1 + capabilities.len().saturating_mul(2));
+            let mut params = Vec::with_capacity(2 + capabilities.len().saturating_mul(2));
+            params.push(DataValue::Integer(u64_to_i64(now)));
             params.push(DataValue::Integer(u64_to_i64(now)));
             let mut cap_clauses = Vec::with_capacity(capabilities.len());
             for (action_name, version) in capabilities {
@@ -2130,6 +3545,7 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
                  WHERE p.status = 'pending' \
                    AND t.status IN ('pending', 'unlocked') \
                    AND p.deadline > ? \
+                   AND (p.start_at IS NULL OR p.start_at <= ?) \
                    AND ({}) \
                  ORDER BY p.created_at ASC, p.id ASC \
                  LIMIT 1",
@@ -2144,6 +3560,181 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
                 .await
                 .map_err(map_storage_err)?;
             rows.first().map(decode_promise_row).transpose()
+        })
+    }
+
+    fn create_schedule(
+        &self,
+        req: SignedRequest<CreateScheduleRequest>,
+    ) -> PromiseFuture<'_, CreateScheduleOutcome> {
+        Box::pin(async move { self.create_schedule_inner(req).await })
+    }
+
+    fn get_schedule_by_id(&self, id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
+        Box::pin(async move { self.fetch_schedule_by_id(id).await })
+    }
+
+    fn get_schedule_by_name<'a>(
+        &'a self,
+        unique_name: &'a str,
+    ) -> PromiseFuture<'a, Option<Schedule>> {
+        Box::pin(async move {
+            let normalized = unique_name.to_lowercase();
+            self.fetch_schedule_by_name(&normalized).await
+        })
+    }
+
+    fn pause_schedule(
+        &self,
+        req: SignedRequest<PauseScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        Box::pin(async move { self.pause_schedule_inner(req).await })
+    }
+
+    fn resume_schedule(
+        &self,
+        req: SignedRequest<ResumeScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        Box::pin(async move { self.resume_schedule_inner(req).await })
+    }
+
+    fn delete_schedule(
+        &self,
+        req: SignedRequest<DeleteScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        Box::pin(async move { self.delete_schedule_inner(req).await })
+    }
+
+    fn list_schedules(&self, query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
+        Box::pin(async move { self.list_schedules_inner(query).await })
+    }
+
+    fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
+        Box::pin(async move { self.tick_schedules_inner().await })
+    }
+
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>> {
+        Box::pin(async move { self.fetch_quarantine(action_name, version, scope_key).await })
+    }
+
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
+        Box::pin(async move {
+            let effective_limit = query
+                .limit
+                .unwrap_or(self.config.max_quarantine_page_size)
+                .min(self.config.max_quarantine_page_size);
+            if effective_limit == 0 {
+                return Ok(QuarantinePage {
+                    records: Vec::new(),
+                });
+            }
+
+            let mut sql = String::from(SELECT_QUARANTINE_COLUMNS);
+            let mut clauses = Vec::new();
+            let mut params = Vec::new();
+
+            if let Some(status) = query.status {
+                clauses.push("status = ?");
+                params.push(DataValue::Text(status.as_str().to_owned()));
+            }
+            if let Some(action_name) = query.action_name {
+                clauses.push("action_name = ?");
+                params.push(DataValue::Text(action_name));
+            }
+            if let Some(scope_key) = query.scope_key {
+                clauses.push("scope_key = ?");
+                params.push(DataValue::Text(scope_key.to_lowercase()));
+            }
+            if !clauses.is_empty() {
+                sql.push_str(" WHERE ");
+                sql.push_str(&clauses.join(" AND "));
+            }
+            sql.push_str(" ORDER BY action_name ASC, version ASC, scope_key ASC LIMIT ?");
+            params.push(DataValue::Integer(
+                i64::try_from(effective_limit).unwrap_or(i64::MAX),
+            ));
+
+            let rows = self
+                .query_store
+                .query(&sql, &params)
+                .await
+                .map_err(map_storage_err)?
+                .collect_all()
+                .await
+                .map_err(map_storage_err)?;
+            let records = rows
+                .iter()
+                .map(decode_quarantine_row)
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(QuarantinePage { records })
+        })
+    }
+
+    fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>> {
+        Box::pin(async move {
+            req.verify(self.verifier.as_ref())?;
+            let guard = self.write_lock.lock().await;
+            let now = now_ms(&self.ctx);
+            let Some(mut record) = self
+                .fetch_quarantine(
+                    &req.payload.action_name,
+                    &req.payload.version,
+                    &req.payload.scope_key,
+                )
+                .await?
+            else {
+                return Ok(None);
+            };
+            record.status = QuarantineStatus::Active;
+            record.quarantine_level = 0;
+            record.consecutive_failures = 0;
+            record.requests_since_probe = 0;
+            record.probe_in_flight = false;
+            record.probe_promise_id = None;
+            record.quarantined_at = None;
+            record.updated_at = now;
+
+            let stmt = Self::build_upsert_quarantine_statement(&record)?;
+            self.query_store
+                .execute_batch_statements(&[stmt])
+                .await
+                .map_err(map_storage_err)?;
+            let alert = QuarantineAlert {
+                kind: QuarantineAlertKind::Cleared,
+                action_name: record.action_name.clone(),
+                version: record.version.clone(),
+                scope_key: record.scope_key.clone(),
+                quarantine_level: 0,
+                consecutive_failures: 0,
+                requests_rejected: record.requests_rejected,
+                occurred_at: now,
+            };
+            drop(guard);
+            self.alert_sink.on_alert(alert);
+            Ok(Some(record))
+        })
+    }
+
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot> {
+        Box::pin(async move {
+            let normalized = normalize_ancestry_group_id(
+                ancestry_group_id,
+                self.config.max_ancestry_group_id_bytes,
+            )?;
+            self.fetch_ancestry_snapshot(&normalized, exclude_promise_id)
+                .await
         })
     }
 }

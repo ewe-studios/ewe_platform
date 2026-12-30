@@ -4,9 +4,9 @@
 //! Valtron dependency. This module pairs a [`PromiseStore`] with a Valtron [`Ctx`].
 
 use crate::durable::promises::shared::{
-    CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest, DurableWorker,
-    DurableWorkerBuilder, LockTaskRequest, NameLimits, Promise, PromiseFuture, PromiseHandle,
-    PromiseId, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
+    AncestrySnapshot, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
+    DurableWorker, DurableWorkerBuilder, LockTaskRequest, NameLimits, Promise, PromiseFuture,
+    PromiseHandle, PromiseId, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
     RenewLeaseRequest, RunningWorker, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task,
     TaskExecutor, TaskId, UpdateDocumentRequest, WorkerError, WorkerFuture, WorkerResult,
 };
@@ -46,6 +46,12 @@ impl<S: PromiseStore> BoundCreateOutcome<S> {
     #[must_use]
     pub const fn promise(&self) -> &Promise {
         self.outcome.promise()
+    }
+
+    /// Borrows the optional [`AncestrySnapshot`] returned with this outcome.
+    #[must_use]
+    pub const fn ancestry(&self) -> Option<&AncestrySnapshot> {
+        self.outcome.ancestry()
     }
 
     /// Consumes this outcome and returns the inner [`Promise`].
@@ -312,6 +318,22 @@ impl<S: PromiseStore> DurablePromises<S> {
         req: SignedRequest<UpdateDocumentRequest>,
     ) -> Result<Promise, PromiseStoreError> {
         self.store.update_document(req).await
+    }
+
+    /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id`,
+    /// optionally excluding `exclude_promise_id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError`] when validation or storage fails.
+    pub async fn get_ancestry_latest(
+        &self,
+        ancestry_group_id: &str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> Result<AncestrySnapshot, PromiseStoreError> {
+        self.store
+            .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
+            .await
     }
 }
 

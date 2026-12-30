@@ -344,8 +344,11 @@ impl<'a> PromiseClientDsl<'a> {
                 version: Some("1.0.0".to_owned()),
                 data: payload,
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(self.env.now_ms() + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             }))
             .await
             .expect("pre-create pending promise")
@@ -1068,6 +1071,7 @@ impl<'a> PromiseClientDsl<'a> {
                 version: "1.0.0".to_owned(),
                 status: TaskStatus::Fulfilled,
                 result: Some(ok_result),
+                retryable: false,
             }))
             .await
             .expect("worker_a fulfills task");
@@ -1147,6 +1151,7 @@ impl<'a> PromiseClientDsl<'a> {
                 version: "1.0.0".to_owned(),
                 status: TaskStatus::Failed,
                 result: Some(fail_payload),
+                retryable: false,
             }))
             .await
             .expect("worker_a fails task");

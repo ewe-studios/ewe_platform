@@ -453,8 +453,11 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: None,
                     data: PromisePayload::binary(b"stored"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -481,8 +484,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: DEFAULT_VERSION.to_owned(),
                     data: PromisePayload::binary(b"root"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -536,8 +543,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: DEFAULT_VERSION.to_owned(),
                     data: PromisePayload::binary(b"child"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -614,8 +625,11 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: None,
                     data: PromisePayload::binary(b"same-payload"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -636,8 +650,11 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: None,
                     data: PromisePayload::binary(b"same-payload"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -907,8 +924,11 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
             version: None,
             data: PromisePayload::binary(b"same"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         };
         let first_p = self
             .driver
@@ -933,8 +953,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
             version: DEFAULT_VERSION.to_owned(),
             data: PromisePayload::binary(b"task-same"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         };
         let first_t = self
             .driver
@@ -967,8 +991,11 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: None,
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -988,8 +1015,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: DEFAULT_VERSION.to_owned(),
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -1013,8 +1044,11 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: None,
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -1037,8 +1071,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: DEFAULT_VERSION.to_owned(),
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -1068,8 +1106,11 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: None,
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -1088,8 +1129,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: DEFAULT_VERSION.to_owned(),
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -1119,8 +1164,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                         version: DEFAULT_VERSION.to_owned(),
                         data: PromisePayload::empty(),
                         metadata: BTreeMap::new(),
+                        start_at: None,
                         deadline: Some(deadline),
                         document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: None,
+                        ancestry_group_id: None,
                     },
                 )
                 .await,
@@ -1149,8 +1198,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                         version: DEFAULT_VERSION.to_owned(),
                         data: PromisePayload::empty(),
                         metadata: BTreeMap::new(),
+                        start_at: None,
                         deadline: Some(deadline),
                         document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: None,
+                        ancestry_group_id: None,
                     },
                 )
                 .await,
@@ -1180,8 +1233,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                         version: DEFAULT_VERSION.to_owned(),
                         data: PromisePayload::empty(),
                         metadata: BTreeMap::new(),
+                        start_at: None,
                         deadline: Some(deadline),
                         document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: None,
+                        ancestry_group_id: None,
                     },
                 )
                 .await,
@@ -1214,8 +1271,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                         version: DEFAULT_VERSION.to_owned(),
                         data: PromisePayload::binary(b"detached-branch"),
                         metadata: BTreeMap::new(),
+                        start_at: None,
                         deadline: Some(deadline),
                         document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: None,
+                        ancestry_group_id: None,
                     },
                 )
                 .await,
@@ -1248,8 +1309,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                         version: DEFAULT_VERSION.to_owned(),
                         data: PromisePayload::empty(),
                         metadata: BTreeMap::new(),
+                        start_at: None,
                         deadline: Some(deadline),
                         document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: None,
+                        ancestry_group_id: None,
                     },
                 )
                 .await,
@@ -1623,6 +1688,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
         );
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn when_settling_bound_taskless_promise_and_task_handles(&mut self) {
         let promises = self.driver.durable_promises();
         assert_eq!(promises.name_limits(), NameLimits::in_memory_default());
@@ -1641,8 +1707,11 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: None,
                     data: PromisePayload::binary(b"wait-me"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             ))
             .await
@@ -1687,8 +1756,12 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     version: DEFAULT_VERSION.to_owned(),
                     data: PromisePayload::binary(b"work"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             ))
             .await
@@ -1717,6 +1790,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                 version: DEFAULT_VERSION.to_owned(),
                 status: TaskStatus::Fulfilled,
                 result: Some(PromisePayload::binary(b"task-done")),
+                retryable: false,
             },
         );
         let (waited_t, settled_t) =

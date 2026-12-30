@@ -3,9 +3,13 @@
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::NameLimits;
 use crate::durable::promises::shared::types::{
-    AuditEventPage, AuditEventQuery, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, Promise, PromiseId, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
+    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
+    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    PauseScheduleRequest, Promise, PromiseId, QuarantineListQuery, QuarantinePage,
+    QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule,
+    ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TickSchedulesReport, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -81,4 +85,68 @@ pub trait PromiseStore: Send + Sync {
         &self,
         capabilities: &[(String, String)],
     ) -> PromiseFuture<'_, Option<Promise>>;
+
+    /// Creates a recurring cron schedule idempotently by `unique_name`.
+    fn create_schedule(
+        &self,
+        req: SignedRequest<CreateScheduleRequest>,
+    ) -> PromiseFuture<'_, CreateScheduleOutcome>;
+
+    /// Reads a schedule by its deterministic [`ScheduleId`].
+    fn get_schedule_by_id(&self, id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>>;
+
+    /// Reads a schedule by `unique_name` (case-insensitive).
+    fn get_schedule_by_name<'a>(
+        &'a self,
+        unique_name: &'a str,
+    ) -> PromiseFuture<'a, Option<Schedule>>;
+
+    /// Pauses an active schedule owned by the signed requester.
+    fn pause_schedule(
+        &self,
+        req: SignedRequest<PauseScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule>;
+
+    /// Resumes a paused schedule owned by the signed requester and recomputes `next_run_at`.
+    fn resume_schedule(
+        &self,
+        req: SignedRequest<ResumeScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule>;
+
+    /// Soft-deletes a schedule owned by the signed requester.
+    fn delete_schedule(
+        &self,
+        req: SignedRequest<DeleteScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule>;
+
+    /// Lists schedules matching `query` ordered by `unique_name ASC`.
+    fn list_schedules(&self, query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage>;
+
+    /// Evaluates due active schedules under one write lock and returns fired runs plus `next_wake_at`.
+    fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport>;
+
+    /// Reads the quarantine record for `(action_name, version, scope_key)`, if any.
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>>;
+
+    /// Lists quarantine records matching `query`.
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage>;
+
+    /// Manually clears a quarantined `(action_name, version, scope_key)` record.
+    fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>>;
+
+    /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id`,
+    /// optionally excluding `exclude_promise_id`.
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot>;
 }

@@ -9,15 +9,19 @@ use core::task::{Context, Poll, Waker};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
+use foundation_compact::cron::CronSchedule;
 use foundation_compact::crypto::ActorPublicKey;
 use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    decode_stored_document, AuditEventType, Promise, PromiseAuditEvent, PromiseConfig,
-    PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError, Task, TaskId,
-    TaskStatus,
+    decode_stored_document, normalize_ancestry_group_id, AuditEventType, CreateScheduleRequest,
+    MisfirePolicy, NameLimits, NameSegment, OverlapPolicy, Promise, PromiseAuditEvent,
+    PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError,
+    QuarantineAlert, QuarantineAlertKind, QuarantinePolicy, QuarantineRecord, QuarantineStatus,
+    RetryPolicy, Schedule, ScheduleId, ScheduleStatus, Task, TaskId, TaskStatus,
 };
+use serde_json::json;
 use tracing::warn;
 
 use crate::core::errors::StorageError;
@@ -39,6 +43,7 @@ pub struct AncestorDeadlineRow {
     pub detached: bool,
     pub deadline: u64,
     pub created_at: u64,
+    pub start_at: Option<u64>,
     pub root_scope: String,
     pub status: PromiseStatus,
     pub task_id: Option<TaskId>,
@@ -57,8 +62,12 @@ pub struct CreateSpec {
     pub version: String,
     pub data: PromisePayload,
     pub metadata: BTreeMap<String, String>,
+    pub start_at: Option<u64>,
     pub deadline: Option<u64>,
     pub document: PromiseDocument,
+    pub retry_policy: Option<RetryPolicy>,
+    pub quarantine_policy: Option<QuarantinePolicy>,
+    pub ancestry_group_id: Option<String>,
     pub is_task: bool,
 }
 
@@ -255,6 +264,7 @@ pub fn build_initial_state(
             );
             return Err(PromiseStoreError::PastDeadline);
         }
+        let max_attempts = spec.retry_policy.map_or(1, |policy| policy.max_attempts);
         let task = Task {
             id: TaskId::from_promise_name(&spec.unique_name),
             task_name: TaskId::task_name_for(&spec.unique_name),
@@ -263,6 +273,10 @@ pub fn build_initial_state(
             locked_by: None,
             lock_expires_at: None,
             settled_by: None,
+            attempt: 1,
+            max_attempts,
+            retry_policy: spec.retry_policy,
+            last_error: None,
         };
         Ok((PromiseStatus::Pending, Some(task)))
     } else if deadline <= now {
@@ -307,11 +321,193 @@ pub fn authorize_document_update(
 
 /// Checks whether an existing promise matches a creation replay request.
 #[must_use]
-pub fn matches_idempotent_spec(existing: &Promise, spec: &CreateSpec, data_hash: [u8; 32]) -> bool {
+pub fn matches_idempotent_spec(
+    existing: &Promise,
+    spec: &CreateSpec,
+    data_hash: [u8; 32],
+    effective_quarantine_policy: Option<QuarantinePolicy>,
+) -> bool {
     existing.action_name == spec.action_name
         && existing.version == spec.version
         && existing.task.is_some() == spec.is_task
         && existing.data_hash == data_hash
+        && existing.start_at == spec.start_at
+        && existing.task.as_ref().and_then(|t| t.retry_policy) == spec.retry_policy
+        && existing.quarantine_policy == effective_quarantine_policy
+        && existing.ancestry_group_id == spec.ancestry_group_id
+}
+
+/// Validates a [`CreateScheduleRequest`] and returns the normalized name, parsed
+/// [`CronSchedule`], and normalized optional `ancestry_group_id`.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidSchedule`], [`PromiseStoreError::LimitExceeded`],
+/// or [`PromiseStoreError::InvalidAncestryGroupId`] when any field fails validation.
+pub fn validate_schedule_request(
+    config: &PromiseConfig,
+    name_limits: NameLimits,
+    req: &CreateScheduleRequest,
+) -> Result<(String, CronSchedule, Option<String>), PromiseStoreError> {
+    let segment = NameSegment::parse(&req.unique_name, name_limits).map_err(|err| {
+        PromiseStoreError::InvalidSchedule {
+            reason: format!("invalid schedule name: {err}"),
+        }
+    })?;
+    let normalized = segment.as_str().to_owned();
+    let max_fired_name_len = format!("sched-{normalized}-{}", u64::MAX).len();
+    if max_fired_name_len > name_limits.max_segment_bytes
+        || max_fired_name_len > name_limits.max_name_bytes
+        || max_fired_name_len > config.max_name_bytes
+    {
+        return Err(PromiseStoreError::InvalidSchedule {
+            reason: String::from(
+                "schedule name leaves insufficient space for deterministic fire timestamp suffix",
+            ),
+        });
+    }
+    if req.action_name.is_empty()
+        || req.action_name.len() > config.max_name_bytes
+        || req.version.is_empty()
+        || req.version.len() > config.max_name_bytes
+    {
+        return Err(PromiseStoreError::LimitExceeded);
+    }
+    if req.data.encoded_byte_len() > config.max_data_bytes {
+        return Err(PromiseStoreError::LimitExceeded);
+    }
+    let metadata_bytes: usize = req
+        .metadata
+        .iter()
+        .map(|(k, v)| k.len().saturating_add(v.len()))
+        .sum();
+    if metadata_bytes > config.max_metadata_bytes {
+        return Err(PromiseStoreError::LimitExceeded);
+    }
+    if req.promise_timeout_ms == 0 || req.promise_timeout_ms > config.max_deadline_duration_ms {
+        return Err(PromiseStoreError::InvalidSchedule {
+            reason: format!(
+                "promise_timeout_ms must be within 1..={}",
+                config.max_deadline_duration_ms
+            ),
+        });
+    }
+    if let Some(policy) = req.retry_policy {
+        policy.validate(config.max_retry_attempts)?;
+    }
+    if let Some(policy) = req.quarantine_policy {
+        policy.validate()?;
+    }
+    let normalized_ancestry_group_id = req
+        .ancestry_group_id
+        .as_deref()
+        .map(|raw| normalize_ancestry_group_id(raw, config.max_ancestry_group_id_bytes))
+        .transpose()?;
+    let cron = CronSchedule::parse(&req.cron, &req.timezone).map_err(|err| {
+        PromiseStoreError::InvalidSchedule {
+            reason: err.to_string(),
+        }
+    })?;
+    Ok((normalized, cron, normalized_ancestry_group_id))
+}
+
+/// Checks whether an existing schedule matches an idempotent `create_schedule` replay.
+#[must_use]
+pub fn matches_idempotent_schedule(
+    existing: &Schedule,
+    actor: &ActorPublicKey,
+    req: &CreateScheduleRequest,
+    data_hash: [u8; 32],
+    normalized_ancestry_group_id: Option<&str>,
+) -> bool {
+    existing.status != ScheduleStatus::Deleted
+        && existing.requester_identity == *actor
+        && existing.cron == req.cron
+        && existing.timezone == req.timezone
+        && existing.action_name == req.action_name
+        && existing.version == req.version
+        && existing.data_hash == data_hash
+        && existing.promise_timeout_ms == req.promise_timeout_ms
+        && existing.overlap_policy == req.overlap_policy
+        && existing.misfire_policy == req.misfire_policy
+        && existing.retry_policy == req.retry_policy
+        && existing.quarantine_policy == req.quarantine_policy
+        && existing.ancestry_group_id.as_deref() == normalized_ancestry_group_id
+}
+
+/// Computes the due fire timestamps to execute for a schedule according to its [`MisfirePolicy`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidSchedule`] if cron evaluation fails.
+pub fn select_misfire_slots(
+    cron: &CronSchedule,
+    first_due: u64,
+    now: u64,
+    policy: MisfirePolicy,
+    max_catch_up_runs: u32,
+) -> Result<Vec<u64>, PromiseStoreError> {
+    match policy {
+        MisfirePolicy::SkipMissed => Ok(Vec::new()),
+        MisfirePolicy::FireOnce => {
+            let mut latest = first_due;
+            while latest < now {
+                match cron.next_after_ms(latest) {
+                    Ok(next) if next <= now => latest = next,
+                    Ok(_) => break,
+                    Err(err) => {
+                        return Err(PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        });
+                    }
+                }
+            }
+            Ok(vec![latest])
+        }
+        MisfirePolicy::CatchUp { max_runs } => {
+            let cap = usize::try_from(max_runs.min(max_catch_up_runs)).unwrap_or(0);
+            if cap == 0 {
+                return Ok(Vec::new());
+            }
+            let mut slots = Vec::with_capacity(cap);
+            slots.push(first_due);
+            if cap > 1 && first_due < now {
+                let extra = cron
+                    .fire_times_between(first_due, now, cap - 1)
+                    .map_err(|err| PromiseStoreError::InvalidSchedule {
+                        reason: err.to_string(),
+                    })?;
+                slots.extend(extra);
+            }
+            Ok(slots)
+        }
+    }
+}
+
+/// Serializes a [`MisfirePolicy`] into canonical JSON text.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when serialization fails.
+pub fn serialize_misfire_policy(policy: MisfirePolicy) -> Result<String, PromiseStoreError> {
+    serde_json::to_string(&policy).map_err(|err| {
+        PromiseStoreError::Storage(format!("misfire_policy serialization failed: {err}"))
+    })
+}
+
+/// Encodes a [`ScheduleId`] as a text [`DataValue`].
+#[must_use]
+pub fn schedule_id_param(id: ScheduleId) -> DataValue {
+    DataValue::Text(id.as_uuid().to_string())
+}
+
+/// Parses a [`ScheduleId`] from a UUID version 8 string column.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when `raw` fails to parse.
+pub fn decode_schedule_id(raw: &str) -> Result<ScheduleId, PromiseStoreError> {
+    decode_uuid_v8(raw).map(ScheduleId::from_uuid)
 }
 
 /// Serializes promise metadata into a JSON string.
@@ -354,6 +550,384 @@ pub fn u64_to_i64(value: u64) -> i64 {
 #[must_use]
 pub fn i64_to_u64(value: i64) -> u64 {
     u64::try_from(value).unwrap_or(0)
+}
+
+/// Converts an `i64` value to `u32`, clamping negative values to `0` and saturating at `u32::MAX`.
+#[must_use]
+pub fn i64_to_u32(value: i64) -> u32 {
+    if value <= 0 {
+        0
+    } else {
+        u32::try_from(value).unwrap_or(u32::MAX)
+    }
+}
+
+/// Computes a deterministic retry delay in milliseconds using the injected [`Ctx`] RNG.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when the context RNG lock is poisoned.
+pub fn compute_retry_delay_ms(
+    ctx: &Ctx,
+    policy: RetryPolicy,
+    completed_attempt: u32,
+) -> Result<u64, PromiseStoreError> {
+    let rng = ctx.rng();
+    let mut guard = rng
+        .lock()
+        .map_err(|_| PromiseStoreError::Storage(String::from("context rng lock poisoned")))?;
+    Ok(policy.compute_delay_ms(completed_attempt, &mut *guard))
+}
+
+/// Serializes an optional [`RetryPolicy`] into a text or null [`DataValue`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when JSON serialization fails.
+pub fn opt_retry_policy_param(policy: Option<RetryPolicy>) -> Result<DataValue, PromiseStoreError> {
+    match policy {
+        Some(value) => serde_json::to_string(&value)
+            .map(DataValue::Text)
+            .map_err(|err| {
+                PromiseStoreError::Storage(format!("retry_policy serialization failed: {err}"))
+            }),
+        None => Ok(DataValue::Null),
+    }
+}
+
+/// Decodes an optional [`RetryPolicy`] from a JSON text column.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when JSON parsing fails.
+pub fn decode_opt_retry_policy(
+    raw: Option<String>,
+) -> Result<Option<RetryPolicy>, PromiseStoreError> {
+    raw.map(|text| {
+        serde_json::from_str(&text)
+            .map_err(|err| PromiseStoreError::Storage(format!("invalid retry_policy JSON: {err}")))
+    })
+    .transpose()
+}
+
+/// Serializes a [`QuarantinePolicy`] into canonical JSON text.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when JSON serialization fails.
+pub fn serialize_quarantine_policy(policy: QuarantinePolicy) -> Result<String, PromiseStoreError> {
+    serde_json::to_string(&policy).map_err(|err| {
+        PromiseStoreError::Storage(format!("quarantine_policy serialization failed: {err}"))
+    })
+}
+
+/// Serializes an optional [`QuarantinePolicy`] into a text or null [`DataValue`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when JSON serialization fails.
+pub fn opt_quarantine_policy_param(
+    policy: Option<QuarantinePolicy>,
+) -> Result<DataValue, PromiseStoreError> {
+    match policy {
+        Some(value) => serialize_quarantine_policy(value).map(DataValue::Text),
+        None => Ok(DataValue::Null),
+    }
+}
+
+/// Decodes a [`QuarantinePolicy`] from a JSON text column.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when JSON parsing fails.
+pub fn decode_quarantine_policy(raw: &str) -> Result<QuarantinePolicy, PromiseStoreError> {
+    serde_json::from_str(raw)
+        .map_err(|err| PromiseStoreError::Storage(format!("invalid quarantine_policy JSON: {err}")))
+}
+
+/// Decodes an optional [`QuarantinePolicy`] from a JSON text column.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when JSON parsing fails.
+pub fn decode_opt_quarantine_policy(
+    raw: Option<&str>,
+) -> Result<Option<QuarantinePolicy>, PromiseStoreError> {
+    raw.map(decode_quarantine_policy).transpose()
+}
+
+/// Outcome of evaluating quarantine gating for a new promise or task creation request.
+pub enum QuarantineGateOutcome {
+    /// Key is not quarantined; allow the request normally.
+    AllowNormal,
+    /// Key is quarantined and admits this request as the single in-flight probe.
+    AllowProbe(QuarantineRecord),
+    /// Key is quarantined and rejects this request.
+    Reject {
+        updated: QuarantineRecord,
+        alert: QuarantineAlert,
+        error: PromiseStoreError,
+    },
+}
+
+/// Evaluates whether a new promise creation should proceed, proceed as a probe, or be rejected.
+#[must_use]
+pub fn evaluate_quarantine_gate(
+    record: &QuarantineRecord,
+    promise_id: PromiseId,
+    now: u64,
+) -> QuarantineGateOutcome {
+    if record.status != QuarantineStatus::Quarantined || record.quarantine_level == 0 {
+        return QuarantineGateOutcome::AllowNormal;
+    }
+    let effective_every = record.policy.effective_probe_every(record.quarantine_level);
+    let mut updated = record.clone();
+    updated.updated_at = now;
+    if !updated.probe_in_flight && updated.requests_since_probe.saturating_add(1) >= effective_every
+    {
+        updated.probe_in_flight = true;
+        updated.probe_promise_id = Some(promise_id);
+        updated.requests_since_probe = 0;
+        QuarantineGateOutcome::AllowProbe(updated)
+    } else {
+        updated.requests_since_probe = updated.requests_since_probe.saturating_add(1);
+        updated.requests_rejected = updated.requests_rejected.saturating_add(1);
+        let alert = QuarantineAlert {
+            kind: QuarantineAlertKind::Rejected,
+            action_name: updated.action_name.clone(),
+            version: updated.version.clone(),
+            scope_key: updated.scope_key.clone(),
+            quarantine_level: updated.quarantine_level,
+            consecutive_failures: updated.consecutive_failures,
+            requests_rejected: updated.requests_rejected,
+            occurred_at: now,
+        };
+        let error = PromiseStoreError::Quarantined {
+            action_name: updated.action_name.clone(),
+            version: updated.version.clone(),
+            scope_key: updated.scope_key.clone(),
+            quarantine_level: updated.quarantine_level,
+            requests_rejected: updated.requests_rejected,
+        };
+        QuarantineGateOutcome::Reject {
+            updated,
+            alert,
+            error,
+        }
+    }
+}
+
+/// Outcome of applying a terminal promise settlement to a [`QuarantineRecord`].
+pub struct QuarantineSettlementOutcome {
+    /// Updated record to persist in `durable_quarantines`.
+    pub updated: QuarantineRecord,
+    /// Optional alert to deliver to `QuarantineAlertSink` after transaction commit.
+    pub alert: Option<QuarantineAlert>,
+    /// Optional audit event tuple `(event_type, from_status, to_status, details)`.
+    pub audit: Option<(
+        AuditEventType,
+        &'static str,
+        &'static str,
+        serde_json::Value,
+    )>,
+}
+
+/// Computes the next [`QuarantineRecord`] state for a terminal promise settlement.
+///
+/// Returns `None` when no quarantine record exists and no policy applies.
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+#[must_use]
+pub fn compute_quarantine_settlement(
+    existing: Option<QuarantineRecord>,
+    promise_id: PromiseId,
+    action_name: &str,
+    version: &str,
+    scope_key: &str,
+    status: PromiseStatus,
+    effective_policy: Option<QuarantinePolicy>,
+    now: u64,
+) -> Option<QuarantineSettlementOutcome> {
+    let normalized_scope = scope_key.to_lowercase();
+    match status {
+        PromiseStatus::RejectedCancelled => {
+            let mut record = existing?;
+            if record.probe_promise_id == Some(promise_id) {
+                record.probe_in_flight = false;
+                record.probe_promise_id = None;
+                record.updated_at = now;
+                Some(QuarantineSettlementOutcome {
+                    updated: record,
+                    alert: None,
+                    audit: None,
+                })
+            } else {
+                None
+            }
+        }
+        PromiseStatus::RejectedFailed | PromiseStatus::RejectedTimeout => {
+            let mut record = if let Some(mut rec) = existing {
+                if rec.status == QuarantineStatus::Active {
+                    if let Some(policy) = effective_policy {
+                        rec.policy = policy;
+                    }
+                }
+                rec
+            } else {
+                let policy = effective_policy?;
+                QuarantineRecord {
+                    action_name: action_name.to_owned(),
+                    version: version.to_owned(),
+                    scope_key: normalized_scope,
+                    status: QuarantineStatus::Active,
+                    policy,
+                    consecutive_failures: 0,
+                    quarantine_level: 0,
+                    requests_since_probe: 0,
+                    requests_rejected: 0,
+                    probe_in_flight: false,
+                    probe_promise_id: None,
+                    last_failure_at: None,
+                    quarantined_at: None,
+                    updated_at: now,
+                }
+            };
+
+            if let Some(window_ms) = record.policy.window_ms {
+                if record
+                    .last_failure_at
+                    .is_some_and(|last| now.saturating_sub(last) > window_ms)
+                {
+                    record.consecutive_failures = 0;
+                }
+            }
+            record.consecutive_failures = record.consecutive_failures.saturating_add(1);
+            record.last_failure_at = Some(now);
+            record.updated_at = now;
+
+            if record.status == QuarantineStatus::Quarantined {
+                if record.probe_promise_id == Some(promise_id) {
+                    record.probe_in_flight = false;
+                    record.probe_promise_id = None;
+                }
+                record.quarantine_level = record.policy.recovery_successes;
+                record.requests_since_probe = 0;
+                let alert = QuarantineAlert {
+                    kind: QuarantineAlertKind::Relapsed,
+                    action_name: record.action_name.clone(),
+                    version: record.version.clone(),
+                    scope_key: record.scope_key.clone(),
+                    quarantine_level: record.quarantine_level,
+                    consecutive_failures: record.consecutive_failures,
+                    requests_rejected: record.requests_rejected,
+                    occurred_at: now,
+                };
+                let details = json!({
+                    "action_name": record.action_name,
+                    "version": record.version,
+                    "quarantine_level": record.quarantine_level,
+                    "consecutive_failures": record.consecutive_failures,
+                });
+                Some(QuarantineSettlementOutcome {
+                    updated: record,
+                    alert: Some(alert),
+                    audit: Some((
+                        AuditEventType::QuarantineRelapsed,
+                        "quarantined",
+                        "quarantined",
+                        details,
+                    )),
+                })
+            } else if record.consecutive_failures >= record.policy.failure_threshold {
+                record.status = QuarantineStatus::Quarantined;
+                record.quarantine_level = record.policy.recovery_successes;
+                record.requests_since_probe = 0;
+                record.requests_rejected = 0;
+                record.probe_in_flight = false;
+                record.probe_promise_id = None;
+                record.quarantined_at = Some(now);
+                let alert = QuarantineAlert {
+                    kind: QuarantineAlertKind::Entered,
+                    action_name: record.action_name.clone(),
+                    version: record.version.clone(),
+                    scope_key: record.scope_key.clone(),
+                    quarantine_level: record.quarantine_level,
+                    consecutive_failures: record.consecutive_failures,
+                    requests_rejected: record.requests_rejected,
+                    occurred_at: now,
+                };
+                let details = json!({
+                    "action_name": record.action_name,
+                    "version": record.version,
+                    "quarantine_level": record.quarantine_level,
+                    "consecutive_failures": record.consecutive_failures,
+                });
+                Some(QuarantineSettlementOutcome {
+                    updated: record,
+                    alert: Some(alert),
+                    audit: Some((
+                        AuditEventType::QuarantineEntered,
+                        "active",
+                        "quarantined",
+                        details,
+                    )),
+                })
+            } else {
+                Some(QuarantineSettlementOutcome {
+                    updated: record,
+                    alert: None,
+                    audit: None,
+                })
+            }
+        }
+        PromiseStatus::Resolved => {
+            let mut record = existing?;
+            if record.probe_promise_id == Some(promise_id) {
+                record.probe_in_flight = false;
+                record.probe_promise_id = None;
+            }
+            record.consecutive_failures = 0;
+            record.updated_at = now;
+
+            if record.status == QuarantineStatus::Quarantined {
+                record.quarantine_level = record.quarantine_level.saturating_sub(1);
+                if record.quarantine_level == 0 {
+                    record.status = QuarantineStatus::Active;
+                    record.quarantined_at = None;
+                    record.requests_since_probe = 0;
+                    let alert = QuarantineAlert {
+                        kind: QuarantineAlertKind::Cleared,
+                        action_name: record.action_name.clone(),
+                        version: record.version.clone(),
+                        scope_key: record.scope_key.clone(),
+                        quarantine_level: 0,
+                        consecutive_failures: 0,
+                        requests_rejected: record.requests_rejected,
+                        occurred_at: now,
+                    };
+                    let details = json!({
+                        "action_name": record.action_name,
+                        "version": record.version,
+                    });
+                    return Some(QuarantineSettlementOutcome {
+                        updated: record,
+                        alert: Some(alert),
+                        audit: Some((
+                            AuditEventType::QuarantineCleared,
+                            "quarantined",
+                            "active",
+                            details,
+                        )),
+                    });
+                }
+            }
+            Some(QuarantineSettlementOutcome {
+                updated: record,
+                alert: None,
+                audit: None,
+            })
+        }
+        PromiseStatus::Pending => None,
+    }
 }
 
 /// Encodes a [`PromiseId`] as a text [`DataValue`].
@@ -620,6 +1194,31 @@ pub fn decode_optional_task(row: &SqlRow) -> Result<Option<Task>, PromiseStoreEr
         .as_deref()
         .map(decode_actor_key)
         .transpose()?;
+    let attempt = i64_to_u32(
+        row.get::<Option<i64>>(30)
+            .map_err(map_storage_err)?
+            .unwrap_or(1),
+    )
+    .max(1);
+    let max_attempts = i64_to_u32(
+        row.get::<Option<i64>>(31)
+            .map_err(map_storage_err)?
+            .unwrap_or(1),
+    )
+    .max(1);
+    let retry_policy =
+        decode_opt_retry_policy(row.get::<Option<String>>(32).map_err(map_storage_err)?)?;
+    let last_error_text = row.get::<Option<String>>(33).map_err(map_storage_err)?;
+    let last_error_blob = row.get::<Option<Vec<u8>>>(34).map_err(map_storage_err)?;
+    let last_error = match (last_error_text, last_error_blob) {
+        (None, None) => None,
+        (Some(text), blob) => Some(PromisePayload::decode_from_storage(&text, blob)?),
+        (None, Some(_)) => {
+            return Err(PromiseStoreError::InvalidPayload(String::from(
+                "last_error_blob is present without last_error descriptor",
+            )));
+        }
+    };
     Ok(Some(Task {
         id: task_id,
         task_name,
@@ -628,10 +1227,14 @@ pub fn decode_optional_task(row: &SqlRow) -> Result<Option<Task>, PromiseStoreEr
         locked_by,
         lock_expires_at,
         settled_by,
+        attempt,
+        max_attempts,
+        retry_policy,
+        last_error,
     }))
 }
 
-/// Decodes a full [`Promise`] (and optional joined [`Task`]) from a 28-column query row.
+/// Decodes a full [`Promise`] (and optional joined [`Task`]) from a 36-column query row.
 ///
 /// # Errors
 ///
@@ -687,6 +1290,16 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         .transpose()?;
     let document = decode_stored_document(document_blob, document_metadata)?;
     let task = decode_optional_task(row)?;
+    let start_at = row
+        .get::<Option<i64>>(28)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
+    let quarantine_policy = decode_opt_quarantine_policy(
+        row.get::<Option<String>>(29)
+            .map_err(map_storage_err)?
+            .as_deref(),
+    )?;
+    let ancestry_group_id = row.get::<Option<String>>(35).map_err(map_storage_err)?;
 
     Ok(Promise {
         id,
@@ -703,15 +1316,18 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         requester_identity,
         settled_by,
         result,
+        start_at,
         deadline,
         status,
         task,
         document,
         document_version,
+        quarantine_policy,
+        ancestry_group_id,
     })
 }
 
-/// Decodes an 8-column [`AncestorDeadlineRow`] projection.
+/// Decodes a 9-column [`AncestorDeadlineRow`] projection.
 ///
 /// # Errors
 ///
@@ -740,15 +1356,151 @@ pub fn decode_ancestor_deadline_row(
         .get::<Option<i64>>(7)
         .map_err(map_storage_err)?
         .map(i64_to_u64);
+    let start_at = row
+        .get::<Option<i64>>(8)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
     Ok(AncestorDeadlineRow {
         parent,
         detached,
         deadline,
         created_at,
+        start_at,
         root_scope,
         status,
         task_id,
         fence,
+    })
+}
+
+/// Decodes a 23-column [`Schedule`] row from `durable_schedules`.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError`] when any column fails type conversion or validation.
+pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> {
+    let id = decode_schedule_id(&row.get::<String>(0).map_err(map_storage_err)?)?;
+    let unique_name = row.get::<String>(1).map_err(map_storage_err)?;
+    let cron = row.get::<String>(2).map_err(map_storage_err)?;
+    let timezone = row.get::<String>(3).map_err(map_storage_err)?;
+    let action_name = row.get::<String>(4).map_err(map_storage_err)?;
+    let version = row.get::<String>(5).map_err(map_storage_err)?;
+    let data_text = row.get::<String>(6).map_err(map_storage_err)?;
+    let data_blob = row.get::<Option<Vec<u8>>>(7).map_err(map_storage_err)?;
+    let data = PromisePayload::decode_from_storage(&data_text, data_blob)?;
+    let data_hash = decode_data_hash(&row.get::<String>(8).map_err(map_storage_err)?)?;
+    let metadata_json = row.get::<String>(9).map_err(map_storage_err)?;
+    let metadata: BTreeMap<String, String> =
+        serde_json::from_str(&metadata_json).map_err(|err| {
+            PromiseStoreError::Storage(format!("invalid schedule metadata JSON: {err}"))
+        })?;
+    let promise_timeout_ms = i64_to_u64(row.get::<i64>(10).map_err(map_storage_err)?);
+    let overlap_policy =
+        OverlapPolicy::from_str_name(&row.get::<String>(11).map_err(map_storage_err)?)?;
+    let misfire_json = row.get::<String>(12).map_err(map_storage_err)?;
+    let misfire_policy: MisfirePolicy = serde_json::from_str(&misfire_json).map_err(|err| {
+        PromiseStoreError::Storage(format!("invalid schedule misfire_policy JSON: {err}"))
+    })?;
+    let status = ScheduleStatus::from_str_name(&row.get::<String>(13).map_err(map_storage_err)?)?;
+    let next_run_at = row
+        .get::<Option<i64>>(14)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
+    let last_run_at = row
+        .get::<Option<i64>>(15)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
+    let last_promise_id = row
+        .get::<Option<String>>(16)
+        .map_err(map_storage_err)?
+        .as_deref()
+        .map(decode_promise_id)
+        .transpose()?;
+    let requester_identity = decode_actor_key(&row.get::<String>(17).map_err(map_storage_err)?)?;
+    let created_at = i64_to_u64(row.get::<i64>(18).map_err(map_storage_err)?);
+    let updated_at = i64_to_u64(row.get::<i64>(19).map_err(map_storage_err)?);
+    let retry_policy =
+        decode_opt_retry_policy(row.get::<Option<String>>(20).map_err(map_storage_err)?)?;
+    let quarantine_policy = decode_opt_quarantine_policy(
+        row.get::<Option<String>>(21)
+            .map_err(map_storage_err)?
+            .as_deref(),
+    )?;
+    let ancestry_group_id = row.get::<Option<String>>(22).map_err(map_storage_err)?;
+
+    Ok(Schedule {
+        id,
+        unique_name,
+        cron,
+        timezone,
+        action_name,
+        version,
+        data,
+        data_hash,
+        metadata,
+        promise_timeout_ms,
+        overlap_policy,
+        misfire_policy,
+        status,
+        next_run_at,
+        last_run_at,
+        last_promise_id,
+        requester_identity,
+        created_at,
+        updated_at,
+        retry_policy,
+        quarantine_policy,
+        ancestry_group_id,
+    })
+}
+
+/// Decodes a 14-column [`QuarantineRecord`] row from `durable_quarantines`.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError`] when any column fails type conversion or validation.
+pub fn decode_quarantine_row(row: &SqlRow) -> Result<QuarantineRecord, PromiseStoreError> {
+    let action_name = row.get::<String>(0).map_err(map_storage_err)?;
+    let version = row.get::<String>(1).map_err(map_storage_err)?;
+    let scope_key = row.get::<String>(2).map_err(map_storage_err)?;
+    let status = QuarantineStatus::from_str_name(&row.get::<String>(3).map_err(map_storage_err)?)?;
+    let policy = decode_quarantine_policy(&row.get::<String>(4).map_err(map_storage_err)?)?;
+    let consecutive_failures = i64_to_u32(row.get::<i64>(5).map_err(map_storage_err)?);
+    let quarantine_level = i64_to_u32(row.get::<i64>(6).map_err(map_storage_err)?);
+    let requests_since_probe = i64_to_u32(row.get::<i64>(7).map_err(map_storage_err)?);
+    let requests_rejected = i64_to_u64(row.get::<i64>(8).map_err(map_storage_err)?);
+    let probe_in_flight = row.get::<i64>(9).map_err(map_storage_err)? != 0;
+    let probe_promise_id = row
+        .get::<Option<String>>(10)
+        .map_err(map_storage_err)?
+        .as_deref()
+        .map(decode_promise_id)
+        .transpose()?;
+    let last_failure_at = row
+        .get::<Option<i64>>(11)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
+    let quarantined_at = row
+        .get::<Option<i64>>(12)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
+    let updated_at = i64_to_u64(row.get::<i64>(13).map_err(map_storage_err)?);
+
+    Ok(QuarantineRecord {
+        action_name,
+        version,
+        scope_key,
+        status,
+        policy,
+        consecutive_failures,
+        quarantine_level,
+        requests_since_probe,
+        requests_rejected,
+        probe_in_flight,
+        probe_promise_id,
+        last_failure_at,
+        quarantined_at,
+        updated_at,
     })
 }
 

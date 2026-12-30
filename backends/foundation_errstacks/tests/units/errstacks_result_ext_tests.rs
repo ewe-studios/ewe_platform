@@ -174,3 +174,16 @@ fn change_context_on_existing_trace_result_retags_and_preserves_frames() {
     // Two contexts + one prior printable = 3 frames total.
     assert_eq!(trace.frames().count(), 3);
 }
+
+#[test]
+fn result_ext_mark_retryable_and_with_retryable_update_trace() {
+    let err_res: Result<u32, ErrorTrace<IoError>> = Err(ErrorTrace::new(IoError));
+    let marked = err_res.mark_retryable();
+    assert!(marked.as_ref().unwrap_err().is_retryable());
+
+    let cleared = marked.with_retryable(false);
+    assert!(!cleared.as_ref().unwrap_err().is_retryable());
+
+    let ok_res: Result<u32, ErrorTrace<IoError>> = Ok(42);
+    assert_eq!(ok_res.mark_retryable().unwrap(), 42);
+}

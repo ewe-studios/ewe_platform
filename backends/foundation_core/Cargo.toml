@@ -22,7 +22,7 @@ crate-type = ["rlib"]
 # foundation_compact's vendored entropy — NOT upstream rand/getrandom — so wasm
 # builds never drag getrandom's wasm-bindgen backend into the OWNED path
 # (decision 031 / feature 14). std is followed from this crate's `std` feature.
-foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false, features = ["crypto-blake3", "crypto-ed25519", "serde"] }
+foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false, features = ["crypto-blake3", "crypto-ed25519", "serde", "cron"] }
 # The shared context (`Ctx`, `Clock`, ...). `valtron` re-exports it.
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # Context-aware error traces (`ErrorTrace<C>`).

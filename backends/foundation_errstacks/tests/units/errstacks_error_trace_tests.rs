@@ -121,3 +121,61 @@ fn backtrace_is_captured_on_new() {
         "alternate Display should show backtrace header"
     );
 }
+
+#[test]
+fn retryable_defaults_to_false_and_toggles_cleanly() {
+    let trace: ErrorTrace<FileError> = ErrorTrace::new(FileError);
+    assert!(!trace.is_retryable());
+
+    let retryable = trace.mark_retryable();
+    assert!(retryable.is_retryable());
+
+    let cleared = retryable.with_retryable(false);
+    assert!(!cleared.is_retryable());
+
+    let set_true = cleared.with_retryable(true);
+    assert!(set_true.is_retryable());
+}
+
+#[test]
+fn retryable_is_preserved_across_change_context() {
+    let trace = ErrorTrace::new(FileError)
+        .mark_retryable()
+        .change_context(ParseError);
+    assert!(trace.is_retryable());
+
+    let permanent = ErrorTrace::new(FileError).change_context(ParseError);
+    assert!(!permanent.is_retryable());
+}
+
+#[test]
+#[cfg(feature = "to_structured")]
+fn to_structured_and_serde_round_trip_retryable_flag() {
+    let default_structured = ErrorTrace::new(FileError).to_structured();
+    assert!(!default_structured.retryable);
+
+    let retryable_trace = ErrorTrace::new(FileError).mark_retryable();
+    let structured = retryable_trace.to_structured();
+    assert!(structured.retryable);
+
+    #[cfg(feature = "serde")]
+    {
+        let json = structured.to_json().expect("serialize structured trace");
+        let decoded: foundation_errstacks::StructuredErrorTrace =
+            serde_json::from_str(&json).expect("deserialize structured trace");
+        assert!(decoded.retryable);
+
+        let serialized_direct =
+            serde_json::to_value(&retryable_trace).expect("serialize ErrorTrace");
+        assert_eq!(
+            serialized_direct["retryable"],
+            serde_json::Value::Bool(true)
+        );
+
+        let legacy_json =
+            r#"{"current_context":"file operation failed","frames":[],"backtrace":""}"#;
+        let legacy_decoded: foundation_errstacks::StructuredErrorTrace =
+            serde_json::from_str(legacy_json).expect("deserialize legacy structured trace");
+        assert!(!legacy_decoded.retryable);
+    }
+}

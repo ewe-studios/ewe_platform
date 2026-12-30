@@ -122,6 +122,18 @@ pub trait ErrorTraceResultExt<T, C> {
     where
         D: Error + Send + Sync + 'static,
         F: FnOnce() -> D;
+
+    /// Marks the error trace as retryable.
+    ///
+    /// # Errors
+    /// Returns the original `Err` variant marked retryable.
+    fn mark_retryable(self) -> Result<T, ErrorTrace<C>>;
+
+    /// Sets whether the error trace is retryable.
+    ///
+    /// # Errors
+    /// Returns the original `Err` variant with the updated retryable flag.
+    fn with_retryable(self, retryable: bool) -> Result<T, ErrorTrace<C>>;
 }
 
 impl<T, E> PlainResultExt<T, E> for Result<T, E>
@@ -221,6 +233,14 @@ where
         F: FnOnce() -> D,
     {
         self.map_err(|trace| trace.change_context(f()))
+    }
+
+    fn mark_retryable(self) -> Result<T, ErrorTrace<C>> {
+        self.map_err(ErrorTrace::mark_retryable)
+    }
+
+    fn with_retryable(self, retryable: bool) -> Result<T, ErrorTrace<C>> {
+        self.map_err(|trace| trace.with_retryable(retryable))
     }
 }
 

@@ -25,14 +25,17 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType, CancelPromiseRequest,
-    ClientConfig, ClientError, CompactId, CreatePromiseRequest, CreateTaskRequest,
-    DocumentMetadata, DurableAction, DurableTask, DurableTaskClient, DurableWorker, IntentKey,
-    LocalStoreTransport, LockTaskRequest, NameLimits, NameSegment, Promise, PromiseAuditEvent,
-    PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus,
-    PromiseStore, PromiseStoreError, PromiseTransport, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext, TaskRunFuture, TaskStatus,
-    UpdateDocumentRequest, WorkerConfig, WorkerError,
+    ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType, BackoffStrategy,
+    CancelPromiseRequest, ClearQuarantineRequest, ClientConfig, ClientError, CompactId,
+    CreateOutcome, CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest,
+    DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask, DurableTaskClient,
+    DurableWorker, IntentKey, LocalStoreTransport, LockTaskRequest, MisfirePolicy, NameLimits,
+    NameSegment, OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
+    PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
+    PromiseStoreError, PromiseTransport, QuarantineListQuery, QuarantinePolicy, QuarantineStatus,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, ScheduleListQuery,
+    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext,
+    TaskRunFuture, TaskStatus, UpdateDocumentRequest, WorkerConfig, WorkerError,
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
@@ -350,8 +353,11 @@ fn sign_root_promise(
             version: Some("1.0.0".to_owned()),
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline,
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign root promise")
@@ -375,8 +381,12 @@ fn sign_root_task(
             version: "1.0.0".to_owned(),
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline,
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign root task")
@@ -405,8 +415,12 @@ fn sign_child_task(
             version: "1.0.0".to_owned(),
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign child task")
@@ -435,8 +449,11 @@ fn sign_child_promise(
             version: Some("1.0.0".to_owned()),
             data: PromisePayload::binary(data),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign child promise")
@@ -907,6 +924,7 @@ async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Failed,
                     result: Some(PromisePayload::binary(b"err")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -1075,6 +1093,7 @@ async fn spec_full_lifecycle_and_wakeups<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"root-done")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -1187,8 +1206,11 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             version: Some("1.0.0".to_owned()),
             data: PromisePayload::binary(b"x"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -1213,8 +1235,11 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             version: Some("1.0.0".to_owned()),
             data: PromisePayload::binary(b"x"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -1238,8 +1263,11 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             version: Some("1.0.0".to_owned()),
             data: PromisePayload::binary(b"x"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -1517,6 +1545,7 @@ async fn spec_edge_case_1_exact_boundary_ticks<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"late")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -1839,6 +1868,7 @@ async fn spec_edge_case_3_stale_worker_fencing_all_mutators<D: PromiseStoreDrive
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"stale")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -1946,8 +1976,11 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             version: Some("1.0.0".to_owned()),
             data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -1972,8 +2005,11 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             version: Some("2.0.0".to_owned()),
             data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -1998,8 +2034,12 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             version: "1.0.0".to_owned(),
             data: PromisePayload::binary(b"payload-1"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -2035,6 +2075,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Failed,
                     result: Some(PromisePayload::binary(b"boom")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -2488,6 +2529,7 @@ async fn spec_conformance_invariants_trace<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"complete")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -2553,6 +2595,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             version: Some("1.0.0".to_owned()),
             data: PromisePayload::binary(b"in"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::Inline {
                 blob: inline_bytes.to_vec(),
@@ -2564,6 +2607,8 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
                     attributes: inline_attrs.clone(),
                 },
             },
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign inline create");
@@ -2608,8 +2653,11 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             version: Some("1.0.0".to_owned()),
             data: PromisePayload::binary(b"in"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign dup create");
@@ -2641,8 +2689,11 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             version: Some("1.0.0".to_owned()),
             data: PromisePayload::binary(b"ext"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::External(ext_meta.clone()),
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign external create");
@@ -2948,8 +2999,11 @@ async fn spec_payload_variants_round_trip<D: PromiseStoreDriver>() {
                         version: None,
                         data: input_payload.clone(),
                         metadata: BTreeMap::new(),
+                        start_at: None,
                         deadline: Some(deadline),
                         document: PromiseDocument::None,
+                        quarantine_policy: None,
+                        ancestry_group_id: None,
                     },
                 )
                 .expect("sign create_promise"),
@@ -3247,6 +3301,7 @@ async fn spec_durable_task_client<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(settled_payload.clone()),
+                    retryable: false,
                 },
             )
             .expect("sign settle_task"),
@@ -3879,8 +3934,11 @@ async fn spec_child_steps_and_replay<D: PromiseStoreDriver>() {
                     version: Some("1.0.0".to_owned()),
                     data: PromisePayload::text("pay"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(locked.deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign worker_a pending child"),
@@ -4021,6 +4079,7 @@ async fn spec_audit_log_and_history<D: PromiseStoreDriver>() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::text("done")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -4413,6 +4472,515 @@ async fn spec_audit_log_and_history<D: PromiseStoreDriver>() {
     fx2.cleanup().await;
 }
 
+/// Verifies delayed promises (`start_at`), `NotReadyYet`, recurring cron schedules,
+/// overlap policies, misfire policies, CRUD authorization, pagination, and `next_wake_at`.
+#[allow(clippy::too_many_lines)]
+async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
+    const ONE_MINUTE_MS: u64 = 60_000;
+    const ONE_DAY_MS: u64 = 86_400_000;
+
+    let Some(fx) = setup_driver_with_config::<D>(
+        true,
+        PromiseConfig::default()
+            .with_max_schedule_catch_up_runs(3)
+            .with_max_schedule_page_size(2),
+    )
+    .await
+    else {
+        return;
+    };
+
+    // 1. Delayed promise effective-start ceiling and idempotency.
+    let t0 = fx.now_ms();
+    let start_at = t0 + 2 * ONE_DAY_MS;
+    let delayed_ok = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: String::from("delayed-ok"),
+                    root_scope: String::from("delayed-ok"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("run_delayed"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::json(serde_json::json!({"k": 1})),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(start_at),
+                    deadline: Some(start_at + ONE_DAY_MS),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign delayed_ok"),
+        )
+        .await
+        .expect("start_at + 24h succeeds");
+    assert!(delayed_ok.is_created());
+    assert_eq!(delayed_ok.promise().start_at, Some(start_at));
+
+    let too_long = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: String::from("delayed-too-long"),
+                    root_scope: String::from("delayed-too-long"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("run_delayed"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::empty(),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(start_at),
+                    deadline: Some(start_at + ONE_DAY_MS + 1),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign too_long"),
+        )
+        .await;
+    assert_eq!(too_long, Err(PromiseStoreError::InvalidDeadline));
+
+    let bad_window = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: String::from("delayed-bad-window"),
+                    root_scope: String::from("delayed-bad-window"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("run_delayed"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::empty(),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(start_at),
+                    deadline: Some(start_at),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign bad_window"),
+        )
+        .await;
+    assert_eq!(bad_window, Err(PromiseStoreError::InvalidDeadline));
+
+    let conflict = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: String::from("delayed-ok"),
+                    root_scope: String::from("delayed-ok"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("run_delayed"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::json(serde_json::json!({"k": 1})),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(start_at + 1_000),
+                    deadline: Some(start_at + ONE_DAY_MS),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign conflict"),
+        )
+        .await;
+    assert_eq!(conflict, Err(PromiseStoreError::ParameterConflict));
+
+    // 2. Claim gating with poll_pending_task and NotReadyYet + next_wake_at.
+    let gate_start = t0 + 30_000;
+    let gate_task = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: String::from("delayed-gate"),
+                    root_scope: String::from("delayed-gate"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("run_gate"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::empty(),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(gate_start),
+                    deadline: Some(gate_start + ONE_MINUTE_MS),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign delayed_gate"),
+        )
+        .await
+        .expect("create delayed_gate")
+        .into_promise();
+
+    let gate_caps = vec![(String::from("run_gate"), String::from("1.0.0"))];
+    assert!(fx
+        .store
+        .poll_pending_task(&gate_caps)
+        .await
+        .expect("poll before start_at")
+        .is_none());
+
+    let audit_before = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(gate_task.id))
+        .await
+        .expect("audit before")
+        .events
+        .len();
+    let early_lock = fx
+        .store
+        .lock_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                LockTaskRequest {
+                    promise_id: gate_task.id,
+                    lease_duration_ms: 10_000,
+                },
+            )
+            .expect("sign early lock"),
+        )
+        .await;
+    assert_eq!(
+        early_lock,
+        Err(PromiseStoreError::NotReadyYet {
+            start_at: gate_start
+        })
+    );
+    let audit_after = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(gate_task.id))
+        .await
+        .expect("audit after")
+        .events
+        .len();
+    assert_eq!(audit_before, audit_after);
+
+    // 3. Create schedules and verify next_wake_at selects earlier delayed task.
+    let make_sched = |name: &str, overlap: OverlapPolicy, misfire: MisfirePolicy| {
+        SignedRequest::sign(
+            &fx.requester,
+            CreateScheduleRequest {
+                unique_name: name.to_owned(),
+                cron: String::from("* * * * *"),
+                timezone: String::from("UTC"),
+                action_name: String::from("sched_action"),
+                version: String::from("1.0.0"),
+                data: PromisePayload::json(serde_json::json!({"sched": name})),
+                metadata: BTreeMap::new(),
+                promise_timeout_ms: 5 * ONE_MINUTE_MS,
+                overlap_policy: overlap,
+                misfire_policy: misfire,
+                retry_policy: None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
+            },
+        )
+        .expect("sign create schedule")
+    };
+
+    let ov_skip = fx
+        .store
+        .create_schedule(make_sched(
+            "ov-skip",
+            OverlapPolicy::Skip,
+            MisfirePolicy::FireOnce,
+        ))
+        .await
+        .expect("create ov-skip")
+        .into_schedule();
+    let ov_allow = fx
+        .store
+        .create_schedule(make_sched(
+            "ov-allow",
+            OverlapPolicy::Allow,
+            MisfirePolicy::FireOnce,
+        ))
+        .await
+        .expect("create ov-allow")
+        .into_schedule();
+    let ov_cancel = fx
+        .store
+        .create_schedule(make_sched(
+            "ov-cancel",
+            OverlapPolicy::CancelPrevious,
+            MisfirePolicy::FireOnce,
+        ))
+        .await
+        .expect("create ov-cancel")
+        .into_schedule();
+
+    // Idempotent replay returns Existing.
+    let replay = fx
+        .store
+        .create_schedule(make_sched(
+            "ov-skip",
+            OverlapPolicy::Skip,
+            MisfirePolicy::FireOnce,
+        ))
+        .await
+        .expect("idempotent create_schedule");
+    assert!(replay.is_existing());
+
+    // Case-insensitive lookup by name and lookup by ID.
+    let by_name = fx
+        .store
+        .get_schedule_by_name("OV-ALLOW")
+        .await
+        .expect("get_schedule_by_name")
+        .expect("found ov-allow");
+    assert_eq!(by_name.id, ov_allow.id);
+    assert_eq!(
+        fx.store
+            .get_schedule_by_id(ov_skip.id)
+            .await
+            .expect("get_schedule_by_id")
+            .expect("found ov-skip")
+            .unique_name,
+        "ov-skip"
+    );
+
+    // At T0, next_wake_at equals gate_start (T0 + 30s < T0 + 60s).
+    let tick_t0 = fx.store.tick_schedules().await.expect("tick at T0");
+    assert_eq!(tick_t0.fired_promise_ids.len(), 0);
+    assert_eq!(tick_t0.ready_delayed_promises.len(), 0);
+    assert_eq!(tick_t0.next_wake_at, Some(gate_start));
+
+    // Advance to gate_start: delayed task becomes ready and claimable; next_wake_at moves to +60s.
+    fx.advance_ms(30_000);
+    let tick_ready = fx.store.tick_schedules().await.expect("tick at gate_start");
+    assert_eq!(tick_ready.ready_delayed_promises, vec![gate_task.id]);
+    assert_eq!(tick_ready.next_wake_at, Some(t0 + ONE_MINUTE_MS));
+    assert_eq!(
+        fx.store
+            .poll_pending_task(&gate_caps)
+            .await
+            .expect("poll at start_at")
+            .map(|p| p.id),
+        Some(gate_task.id)
+    );
+    fx.store
+        .lock_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                LockTaskRequest {
+                    promise_id: gate_task.id,
+                    lease_duration_ms: 10_000,
+                },
+            )
+            .expect("sign lock at start_at"),
+        )
+        .await
+        .expect("lock at start_at succeeds");
+
+    // 4. Advance to +60s: first fire slot spawns 3 tasks; repeat tick spawns 0 duplicates.
+    fx.advance_ms(30_000);
+    let tick1 = fx.store.tick_schedules().await.expect("tick 1");
+    assert_eq!(tick1.fired_promise_ids.len(), 3);
+    let tick1_repeat = fx.store.tick_schedules().await.expect("tick 1 repeat");
+    assert_eq!(tick1_repeat.fired_promise_ids.len(), 0);
+
+    // 5. Advance to +120s: test OverlapPolicy::{Skip, Allow, CancelPrevious}.
+    fx.advance_ms(ONE_MINUTE_MS);
+    let tick2 = fx.store.tick_schedules().await.expect("tick 2");
+    assert_eq!(tick2.skipped_schedule_ids, vec![ov_skip.id]);
+    assert_eq!(tick2.fired_promise_ids.len(), 2);
+    assert_eq!(tick2.cancelled_promise_ids.len(), 1);
+    let cancelled_id = tick2.cancelled_promise_ids[0];
+    let cancelled_promise = fx
+        .store
+        .get_by_id(cancelled_id)
+        .await
+        .expect("fetch cancelled")
+        .expect("cancelled exists");
+    assert_eq!(cancelled_promise.status, PromiseStatus::RejectedCancelled);
+    let cancel_audit = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(cancelled_id))
+        .await
+        .expect("cancel audit");
+    let cancel_ev = cancel_audit
+        .events
+        .iter()
+        .find(|ev| ev.event_type == AuditEventType::Cancelled)
+        .expect("cancelled event");
+    assert_eq!(
+        cancel_ev.details.get("reason"),
+        Some(&serde_json::json!("overlap_cancel_previous"))
+    );
+
+    // 6. Pause, resume, delete + owner authorization + list_schedules pagination.
+    let unauth_pause = fx
+        .store
+        .pause_schedule(
+            SignedRequest::sign(
+                &fx.unrelated,
+                PauseScheduleRequest {
+                    schedule_id: ov_skip.id,
+                },
+            )
+            .expect("sign unauth pause"),
+        )
+        .await;
+    assert_eq!(
+        unauth_pause,
+        Err(PromiseStoreError::UnauthorizedScheduleAction)
+    );
+
+    let paused = fx
+        .store
+        .pause_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                PauseScheduleRequest {
+                    schedule_id: ov_skip.id,
+                },
+            )
+            .expect("sign pause"),
+        )
+        .await
+        .expect("pause succeeds");
+    assert_eq!(paused.status, ScheduleStatus::Paused);
+    assert_eq!(paused.next_run_at, None);
+
+    let zero_page = fx
+        .store
+        .list_schedules(ScheduleListQuery::default().with_limit(0))
+        .await
+        .expect("limit 0");
+    assert_eq!(zero_page.schedules.len(), 0);
+    assert_eq!(zero_page.next_after_name, None);
+
+    let page1 = fx
+        .store
+        .list_schedules(ScheduleListQuery::default().with_limit(10))
+        .await
+        .expect("page 1");
+    assert_eq!(page1.schedules.len(), 2);
+    let cursor = page1.next_after_name.clone().expect("cursor");
+    let page2 = fx
+        .store
+        .list_schedules(ScheduleListQuery::default().after_name(cursor))
+        .await
+        .expect("page 2");
+    assert_eq!(page2.schedules.len(), 1);
+    assert_eq!(page2.next_after_name, None);
+
+    let active_only = fx
+        .store
+        .list_schedules(ScheduleListQuery::default().with_status(ScheduleStatus::Active))
+        .await
+        .expect("active filter");
+    assert_eq!(active_only.schedules.len(), 2);
+
+    let resumed = fx
+        .store
+        .resume_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                ResumeScheduleRequest {
+                    schedule_id: ov_skip.id,
+                },
+            )
+            .expect("sign resume"),
+        )
+        .await
+        .expect("resume succeeds");
+    assert_eq!(resumed.status, ScheduleStatus::Active);
+    assert!(resumed.next_run_at.is_some());
+
+    for id in [ov_skip.id, ov_allow.id, ov_cancel.id] {
+        let deleted = fx
+            .store
+            .delete_schedule(
+                SignedRequest::sign(&fx.requester, DeleteScheduleRequest { schedule_id: id })
+                    .expect("sign delete"),
+            )
+            .await
+            .expect("delete succeeds");
+        assert_eq!(deleted.status, ScheduleStatus::Deleted);
+        assert_eq!(deleted.next_run_at, None);
+    }
+
+    let resume_deleted = fx
+        .store
+        .resume_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                ResumeScheduleRequest {
+                    schedule_id: ov_skip.id,
+                },
+            )
+            .expect("sign resume deleted"),
+        )
+        .await;
+    assert!(matches!(
+        resume_deleted,
+        Err(PromiseStoreError::InvalidSchedule { .. })
+    ));
+
+    // 7. MisfirePolicy::{FireOnce, SkipMissed, CatchUp} with config clamp = 3.
+    let _mf_once = fx
+        .store
+        .create_schedule(make_sched(
+            "mf-once",
+            OverlapPolicy::Allow,
+            MisfirePolicy::FireOnce,
+        ))
+        .await
+        .expect("create mf-once");
+    let _mf_skip = fx
+        .store
+        .create_schedule(make_sched(
+            "mf-skip",
+            OverlapPolicy::Allow,
+            MisfirePolicy::SkipMissed,
+        ))
+        .await
+        .expect("create mf-skip");
+    let _mf_catchup = fx
+        .store
+        .create_schedule(make_sched(
+            "mf-catchup",
+            OverlapPolicy::Allow,
+            MisfirePolicy::CatchUp { max_runs: 10 },
+        ))
+        .await
+        .expect("create mf-catchup");
+
+    fx.advance_ms(5 * ONE_MINUTE_MS);
+    let mf_tick = fx.store.tick_schedules().await.expect("misfire tick");
+    // FireOnce (1) + SkipMissed (0) + CatchUp(10 clamped to 3) = 4.
+    assert_eq!(mf_tick.fired_promise_ids.len(), 4);
+
+    fx.cleanup().await;
+}
+
 // =========================================================================
 // Suite Instantiation Macro
 // =========================================================================
@@ -4501,8 +5069,1156 @@ macro_rules! define_driver_suite {
             async fn audit_log_and_history() {
                 spec_audit_log_and_history::<$driver>().await;
             }
+
+            #[valtron_test]
+            async fn schedules_and_delayed_promises() {
+                spec_schedules_and_delayed_promises::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn retries_and_quarantine() {
+                spec_retries_and_quarantine::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn ancestry() {
+                spec_ancestry::<$driver>().await;
+            }
         }
     };
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let deadline = fx.now_ms() + 120_000;
+
+    // 1. Permanent failure settles immediately on attempt 1 with zero retries.
+    let perm_req = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "rq_perm_fail".to_owned(),
+            root_scope: "rq_perm_fail".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "charge".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: PromisePayload::text("perm"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            retry_policy: Some(RetryPolicy {
+                max_attempts: 3,
+                backoff: BackoffStrategy::Fixed { delay_ms: 1_000 },
+                jitter_bps: 0,
+            }),
+            quarantine_policy: None,
+            ancestry_group_id: None,
+        },
+    )
+    .expect("sign perm task");
+    let perm_created = fx
+        .store
+        .create_task(perm_req)
+        .await
+        .expect("create perm task")
+        .into_promise();
+    let perm_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, perm_created.id, 10_000))
+        .await
+        .expect("lock perm task");
+    let perm_settled = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: perm_created.id,
+                    fence: perm_locked.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("fatal")),
+                    retryable: false,
+                },
+            )
+            .expect("sign perm settle"),
+        )
+        .await
+        .expect("settle perm task");
+    assert_eq!(perm_settled.status, PromiseStatus::RejectedFailed);
+    assert_eq!(perm_settled.task.as_ref().expect("task").attempt, 1);
+    let perm_audit = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(perm_created.id))
+        .await
+        .expect("list perm audit");
+    assert!(!perm_audit
+        .events
+        .iter()
+        .any(|e| e.event_type == AuditEventType::RetryScheduled));
+
+    // 2. Exponential backoff + NotReadyYet + retry exhaustion + last_error persistence.
+    let exp_req = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "rq_exp_retry".to_owned(),
+            root_scope: "rq_exp_retry".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "charge".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: PromisePayload::text("exp"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            retry_policy: Some(RetryPolicy {
+                max_attempts: 3,
+                backoff: BackoffStrategy::Exponential {
+                    initial_delay_ms: 1_000,
+                    multiplier_bps: 20_000,
+                    max_delay_ms: 5_000,
+                },
+                jitter_bps: 0,
+            }),
+            quarantine_policy: None,
+            ancestry_group_id: None,
+        },
+    )
+    .expect("sign exp task");
+    let exp_created = fx
+        .store
+        .create_task(exp_req)
+        .await
+        .expect("create exp task")
+        .into_promise();
+
+    // Attempt 1 -> RetryScheduled with 1_000 ms delay.
+    let exp_locked_1 = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, exp_created.id, 10_000))
+        .await
+        .expect("lock exp 1");
+    let before_1 = fx.now_ms();
+    let exp_retry_1 = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: exp_created.id,
+                    fence: exp_locked_1.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("transient 1")),
+                    retryable: true,
+                },
+            )
+            .expect("sign retry 1"),
+        )
+        .await
+        .expect("settle retry 1");
+    assert_eq!(exp_retry_1.status, PromiseStatus::Pending);
+    assert_eq!(exp_retry_1.start_at, Some(before_1 + 1_000));
+    let t1 = exp_retry_1.task.as_ref().expect("task");
+    assert_eq!(t1.status, TaskStatus::Unlocked);
+    assert_eq!(t1.attempt, 2);
+    assert_eq!(t1.last_error, Some(PromisePayload::text("transient 1")));
+
+    // Lock before start_at fails with NotReadyYet.
+    assert_eq!(
+        fx.store
+            .lock_task(sign_lock(&fx.worker_a, exp_created.id, 10_000))
+            .await
+            .expect_err("early lock must fail"),
+        PromiseStoreError::NotReadyYet {
+            start_at: before_1 + 1_000
+        }
+    );
+
+    // Advance 1_000 ms -> Attempt 2 -> RetryScheduled with 2_000 ms delay.
+    fx.advance_ms(1_000);
+    let exp_locked_2 = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, exp_created.id, 10_000))
+        .await
+        .expect("lock exp 2");
+    let before_2 = fx.now_ms();
+    let exp_retry_2 = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: exp_created.id,
+                    fence: exp_locked_2.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("transient 2")),
+                    retryable: true,
+                },
+            )
+            .expect("sign retry 2"),
+        )
+        .await
+        .expect("settle retry 2");
+    assert_eq!(exp_retry_2.status, PromiseStatus::Pending);
+    assert_eq!(exp_retry_2.start_at, Some(before_2 + 2_000));
+    assert_eq!(exp_retry_2.task.as_ref().expect("task").attempt, 3);
+
+    // Advance 2_000 ms -> Attempt 3 exhausts retries -> RejectedFailed.
+    fx.advance_ms(2_000);
+    let exp_locked_3 = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, exp_created.id, 10_000))
+        .await
+        .expect("lock exp 3");
+    let exp_final = fx
+        .store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: exp_created.id,
+                    fence: exp_locked_3.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("exhausted")),
+                    retryable: true,
+                },
+            )
+            .expect("sign retry 3"),
+        )
+        .await
+        .expect("settle retry 3");
+    assert_eq!(exp_final.status, PromiseStatus::RejectedFailed);
+    assert_eq!(exp_final.task.as_ref().expect("task").attempt, 3);
+
+    // 3. expire_lease preserves attempt at 1.
+    let lease_req = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "rq_lease_keep".to_owned(),
+            root_scope: "rq_lease_keep".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "charge".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: PromisePayload::text("lease"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(fx.now_ms() + 60_000),
+            document: PromiseDocument::None,
+            retry_policy: Some(RetryPolicy {
+                max_attempts: 2,
+                backoff: BackoffStrategy::Fixed { delay_ms: 500 },
+                jitter_bps: 0,
+            }),
+            quarantine_policy: None,
+            ancestry_group_id: None,
+        },
+    )
+    .expect("sign lease task");
+    let lease_created = fx
+        .store
+        .create_task(lease_req)
+        .await
+        .expect("create lease task")
+        .into_promise();
+    let _ = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, lease_created.id, 2_000))
+        .await
+        .expect("lock lease task");
+    fx.advance_ms(2_000);
+    let lease_expired = fx
+        .store
+        .expire_lease(lease_created.id)
+        .await
+        .expect("expire lease");
+    assert_eq!(
+        lease_expired.task.as_ref().expect("task").status,
+        TaskStatus::Unlocked
+    );
+    assert_eq!(lease_expired.task.as_ref().expect("task").attempt, 1);
+
+    // 4. Quarantine: scope isolation, idempotent Existing, 1-in-N probe, relapse, recovery, clear.
+    let q_policy = QuarantinePolicy {
+        failure_threshold: 2,
+        probe_every_n: 5,
+        recovery_successes: 3,
+        window_ms: None,
+    };
+
+    // Create locked root parents for scope_a and scope_b so child tasks share each root_scope.
+    let alpha_root = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "rq_scope_a",
+            b"root-a",
+            Some(fx.now_ms() + 300_000),
+        ))
+        .await
+        .expect("create root_a")
+        .into_promise();
+    let alpha_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, alpha_root.id, 120_000))
+        .await
+        .expect("lock root_a");
+    let alpha_fence = alpha_locked.task.as_ref().expect("task").fence;
+
+    let beta_root = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "rq_scope_b",
+            b"root-b",
+            Some(fx.now_ms() + 300_000),
+        ))
+        .await
+        .expect("create root_b")
+        .into_promise();
+    let beta_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, beta_root.id, 120_000))
+        .await
+        .expect("lock root_b");
+    let beta_fence = beta_locked.task.as_ref().expect("task").fence;
+
+    // Trigger 2 terminal failures in rq_scope_a to enter quarantine.
+    let mut first_fail_name = String::new();
+    for idx in 1..=2u32 {
+        let name = format!("rq_scope_a.fail_{idx}");
+        if idx == 1 {
+            first_fail_name.clone_from(&name);
+        }
+        let child = fx
+            .store
+            .create_task(
+                SignedRequest::sign(
+                    &fx.worker_a,
+                    CreateTaskRequest {
+                        unique_name: name,
+                        root_scope: "rq_scope_a".to_owned(),
+                        parent: Some(alpha_root.id),
+                        parent_fence: Some(alpha_fence),
+                        detached: true,
+                        action_name: "charge".to_owned(),
+                        version: "1.0.0".to_owned(),
+                        data: PromisePayload::text("pay"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(fx.now_ms() + 60_000),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: Some(q_policy),
+                        ancestry_group_id: None,
+                    },
+                )
+                .expect("sign fail child"),
+            )
+            .await
+            .expect("create fail child")
+            .into_promise();
+        let locked = fx
+            .store
+            .lock_task(sign_lock(&fx.worker_b, child.id, 10_000))
+            .await
+            .expect("lock fail child");
+        fx.store
+            .settle_task(
+                SignedRequest::sign(
+                    &fx.worker_b,
+                    SettleTaskRequest {
+                        promise_id: child.id,
+                        fence: locked.task.as_ref().expect("task").fence,
+                        version: "1.0.0".to_owned(),
+                        status: TaskStatus::Failed,
+                        result: Some(PromisePayload::text("boom")),
+                        retryable: false,
+                    },
+                )
+                .expect("sign fail settle"),
+            )
+            .await
+            .expect("settle fail child");
+    }
+
+    let q_rec = fx
+        .store
+        .get_quarantine("charge", "1.0.0", "rq_scope_a")
+        .await
+        .expect("get_quarantine")
+        .expect("quarantine record exists");
+    assert_eq!(q_rec.status, QuarantineStatus::Quarantined);
+    assert_eq!(q_rec.quarantine_level, 3);
+
+    // Scope B is completely unaffected.
+    let scope_b_child = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                CreateTaskRequest {
+                    unique_name: "rq_scope_b.ok_1".to_owned(),
+                    root_scope: "rq_scope_b".to_owned(),
+                    parent: Some(beta_root.id),
+                    parent_fence: Some(beta_fence),
+                    detached: true,
+                    action_name: "charge".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("pay"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: Some(q_policy),
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign scope_b child"),
+        )
+        .await
+        .expect("scope_b must not be quarantined");
+    assert!(matches!(scope_b_child, CreateOutcome::Created { .. }));
+
+    // Idempotent replay of existing name in quarantined scope still returns Existing.
+    let replay = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                CreateTaskRequest {
+                    unique_name: first_fail_name,
+                    root_scope: "rq_scope_a".to_owned(),
+                    parent: Some(alpha_root.id),
+                    parent_fence: Some(alpha_fence),
+                    detached: true,
+                    action_name: "charge".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("pay"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: Some(q_policy),
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign replay"),
+        )
+        .await
+        .expect("idempotent replay must return Existing even while quarantined");
+    assert!(matches!(replay, CreateOutcome::Existing { .. }));
+
+    // 4 requests rejected, 5th admitted as probe, probe fails -> relapses to level 3.
+    for idx in 1..=4u32 {
+        let err = fx
+            .store
+            .create_task(
+                SignedRequest::sign(
+                    &fx.worker_a,
+                    CreateTaskRequest {
+                        unique_name: format!("rq_scope_a.rej_{idx}"),
+                        root_scope: "rq_scope_a".to_owned(),
+                        parent: Some(alpha_root.id),
+                        parent_fence: Some(alpha_fence),
+                        detached: true,
+                        action_name: "charge".to_owned(),
+                        version: "1.0.0".to_owned(),
+                        data: PromisePayload::text("pay"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(fx.now_ms() + 60_000),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: Some(q_policy),
+                        ancestry_group_id: None,
+                    },
+                )
+                .expect("sign rej"),
+            )
+            .await
+            .expect_err("non-probe must be quarantined");
+        assert!(matches!(err, PromiseStoreError::Quarantined { .. }));
+    }
+
+    let probe_fail = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                CreateTaskRequest {
+                    unique_name: "rq_scope_a.probe_fail".to_owned(),
+                    root_scope: "rq_scope_a".to_owned(),
+                    parent: Some(alpha_root.id),
+                    parent_fence: Some(alpha_fence),
+                    detached: true,
+                    action_name: "charge".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("pay"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: Some(q_policy),
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign probe_fail"),
+        )
+        .await
+        .expect("5th request admitted as probe")
+        .into_promise();
+    let probe_fail_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_b, probe_fail.id, 10_000))
+        .await
+        .expect("lock probe_fail");
+    fx.store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_b,
+                SettleTaskRequest {
+                    promise_id: probe_fail.id,
+                    fence: probe_fail_locked.task.as_ref().expect("task").fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("relapse")),
+                    retryable: false,
+                },
+            )
+            .expect("sign probe_fail settle"),
+        )
+        .await
+        .expect("settle probe_fail");
+
+    let after_relapse = fx
+        .store
+        .get_quarantine("charge", "1.0.0", "rq_scope_a")
+        .await
+        .expect("get after relapse")
+        .expect("record exists");
+    assert_eq!(after_relapse.quarantine_level, 3);
+    assert!(!after_relapse.probe_in_flight);
+
+    // Gradual recovery across 3 probe successes: effective steps [5, 4, 2].
+    let mut steps = Vec::new();
+    let mut seq = 0u32;
+    for step in 0..3u32 {
+        let mut count = 0u32;
+        let probe = loop {
+            count += 1;
+            seq += 1;
+            let req = SignedRequest::sign(
+                &fx.worker_a,
+                CreateTaskRequest {
+                    unique_name: format!("rq_scope_a.rec_{step}_{seq}"),
+                    root_scope: "rq_scope_a".to_owned(),
+                    parent: Some(alpha_root.id),
+                    parent_fence: Some(alpha_fence),
+                    detached: true,
+                    action_name: "charge".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("pay"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: Some(q_policy),
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign rec");
+            if let Ok(outcome) = fx.store.create_task(req).await {
+                break outcome.into_promise();
+            }
+        };
+        steps.push(count);
+        let locked = fx
+            .store
+            .lock_task(sign_lock(&fx.worker_b, probe.id, 10_000))
+            .await
+            .expect("lock probe");
+        fx.store
+            .settle_task(
+                SignedRequest::sign(
+                    &fx.worker_b,
+                    SettleTaskRequest {
+                        promise_id: probe.id,
+                        fence: locked.task.as_ref().expect("task").fence,
+                        version: "1.0.0".to_owned(),
+                        status: TaskStatus::Fulfilled,
+                        result: Some(PromisePayload::text("ok")),
+                        retryable: false,
+                    },
+                )
+                .expect("sign probe ok"),
+            )
+            .await
+            .expect("settle probe ok");
+    }
+    assert_eq!(steps, vec![5, 4, 2]);
+
+    let recovered = fx
+        .store
+        .get_quarantine("charge", "1.0.0", "rq_scope_a")
+        .await
+        .expect("get recovered")
+        .expect("record exists");
+    assert_eq!(recovered.status, QuarantineStatus::Active);
+    assert_eq!(recovered.quarantine_level, 0);
+
+    // Re-enter quarantine on scope_a, verify list_quarantines and signed clear_quarantine.
+    for idx in 1..=2u32 {
+        let child = fx
+            .store
+            .create_task(
+                SignedRequest::sign(
+                    &fx.worker_a,
+                    CreateTaskRequest {
+                        unique_name: format!("rq_scope_a.reenter_{idx}"),
+                        root_scope: "rq_scope_a".to_owned(),
+                        parent: Some(alpha_root.id),
+                        parent_fence: Some(alpha_fence),
+                        detached: true,
+                        action_name: "charge".to_owned(),
+                        version: "1.0.0".to_owned(),
+                        data: PromisePayload::text("pay"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(fx.now_ms() + 60_000),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: Some(q_policy),
+                        ancestry_group_id: None,
+                    },
+                )
+                .expect("sign reenter"),
+            )
+            .await
+            .expect("create reenter")
+            .into_promise();
+        let locked = fx
+            .store
+            .lock_task(sign_lock(&fx.worker_b, child.id, 10_000))
+            .await
+            .expect("lock reenter");
+        fx.store
+            .settle_task(
+                SignedRequest::sign(
+                    &fx.worker_b,
+                    SettleTaskRequest {
+                        promise_id: child.id,
+                        fence: locked.task.as_ref().expect("task").fence,
+                        version: "1.0.0".to_owned(),
+                        status: TaskStatus::Failed,
+                        result: Some(PromisePayload::text("boom2")),
+                        retryable: false,
+                    },
+                )
+                .expect("sign reenter settle"),
+            )
+            .await
+            .expect("settle reenter");
+    }
+
+    let page = fx
+        .store
+        .list_quarantines(
+            QuarantineListQuery::default()
+                .with_status(QuarantineStatus::Quarantined)
+                .with_action_name("charge")
+                .with_scope_key("rq_scope_a"),
+        )
+        .await
+        .expect("list_quarantines");
+    assert_eq!(page.records.len(), 1);
+    assert_eq!(page.records[0].status, QuarantineStatus::Quarantined);
+
+    let cleared = fx
+        .store
+        .clear_quarantine(
+            SignedRequest::sign(
+                &fx.requester,
+                ClearQuarantineRequest {
+                    action_name: "charge".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    scope_key: "rq_scope_a".to_owned(),
+                },
+            )
+            .expect("sign clear_quarantine"),
+        )
+        .await
+        .expect("clear_quarantine")
+        .expect("record cleared");
+    assert_eq!(cleared.status, QuarantineStatus::Active);
+    assert_eq!(cleared.quarantine_level, 0);
+    assert!(!cleared.probe_in_flight);
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_ancestry<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+    let deadline = fx.now_ms() + 120_000;
+
+    // 1. Normalization on create and case-insensitive lookup via get_ancestry_latest.
+    let norm_outcome = fx
+        .store
+        .create_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: "anc_norm_1".to_owned(),
+                    root_scope: "anc_norm_1".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "sync".to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text("norm"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(deadline),
+                    document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: Some("  Stream-Orders_01  ".to_owned()),
+                },
+            )
+            .expect("sign anc_norm_1"),
+        )
+        .await
+        .expect("create anc_norm_1");
+    assert!(norm_outcome.is_created());
+    assert_eq!(
+        norm_outcome.promise().ancestry_group_id.as_deref(),
+        Some("stream-orders_01")
+    );
+    let first_snap = norm_outcome
+        .ancestry()
+        .expect("first grouped promise receives empty AncestrySnapshot");
+    assert!(first_snap.is_empty());
+
+    let norm_snap = fx
+        .store
+        .get_ancestry_latest("STREAM-ORDERS_01", None)
+        .await
+        .expect("get_ancestry_latest normalized");
+    assert_eq!(
+        norm_snap.latest.as_ref().map(|p| p.id),
+        Some(norm_outcome.id())
+    );
+    assert!(norm_snap.latest_resolved.is_none());
+
+    // Ungrouped promise returns ancestry == None.
+    let ungrouped = fx
+        .store
+        .create_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: "anc_ungrouped".to_owned(),
+                    root_scope: "anc_ungrouped".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "sync".to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text("ungrouped"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(deadline),
+                    document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                },
+            )
+            .expect("sign anc_ungrouped"),
+        )
+        .await
+        .expect("create anc_ungrouped");
+    assert!(ungrouped.ancestry().is_none());
+
+    // 2. InvalidAncestryGroupId rejected on create and query.
+    let too_long = "a".repeat(257);
+    for (idx, bad) in ["", "   ", "a/b", "a.b", "a:b", too_long.as_str()]
+        .into_iter()
+        .enumerate()
+    {
+        let create_err = fx
+            .store
+            .create_promise(
+                SignedRequest::sign(
+                    &fx.requester,
+                    CreatePromiseRequest {
+                        unique_name: format!("anc_bad_{idx}"),
+                        root_scope: format!("anc_bad_{idx}"),
+                        parent: None,
+                        parent_fence: None,
+                        detached: false,
+                        action_name: "sync".to_owned(),
+                        version: Some("1.0.0".to_owned()),
+                        data: PromisePayload::empty(),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(deadline),
+                        document: PromiseDocument::None,
+                        quarantine_policy: None,
+                        ancestry_group_id: Some(bad.to_owned()),
+                    },
+                )
+                .expect("sign bad ancestry"),
+            )
+            .await
+            .expect_err("invalid ancestry_group_id must fail");
+        assert!(
+            matches!(create_err, PromiseStoreError::InvalidAncestryGroupId { .. }),
+            "expected InvalidAncestryGroupId for {bad:?}, got {create_err:?}"
+        );
+
+        let query_err = fx
+            .store
+            .get_ancestry_latest(bad, None)
+            .await
+            .expect_err("invalid query ancestry_group_id must fail");
+        assert!(
+            matches!(query_err, PromiseStoreError::InvalidAncestryGroupId { .. }),
+            "expected InvalidAncestryGroupId on query for {bad:?}, got {query_err:?}"
+        );
+    }
+
+    // 3. Idempotent ParameterConflict on mismatched ancestry_group_id.
+    for wrong_group in [Some("other-group".to_owned()), None] {
+        let conflict = fx
+            .store
+            .create_promise(
+                SignedRequest::sign(
+                    &fx.requester,
+                    CreatePromiseRequest {
+                        unique_name: "anc_norm_1".to_owned(),
+                        root_scope: "anc_norm_1".to_owned(),
+                        parent: None,
+                        parent_fence: None,
+                        detached: false,
+                        action_name: "sync".to_owned(),
+                        version: Some("1.0.0".to_owned()),
+                        data: PromisePayload::text("norm"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(deadline),
+                        document: PromiseDocument::None,
+                        quarantine_policy: None,
+                        ancestry_group_id: wrong_group,
+                    },
+                )
+                .expect("sign conflict replay"),
+            )
+            .await
+            .expect_err("mismatched ancestry_group_id must return ParameterConflict");
+        assert!(matches!(conflict, PromiseStoreError::ParameterConflict));
+    }
+
+    // 4. Checkpoint progression: latest vs latest_resolved, plus idempotent replay excluding self.
+    let group = "orders-p0";
+    fx.advance_ms(10);
+    let p1 = fx
+        .store
+        .create_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: "anc_off_1".to_owned(),
+                    root_scope: "anc_off_1".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "sync".to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text("p1"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: Some(group.to_owned()),
+                },
+            )
+            .expect("sign anc_off_1"),
+        )
+        .await
+        .expect("create anc_off_1");
+    fx.advance_ms(10);
+    let p1_result = PromisePayload::json(serde_json::json!({ "offset": 100 }));
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p1.id(),
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: Some(p1_result.clone()),
+                },
+            )
+            .expect("sign settle p1"),
+        )
+        .await
+        .expect("settle p1");
+
+    fx.advance_ms(10);
+    let p2_req = CreatePromiseRequest {
+        unique_name: "anc_off_2".to_owned(),
+        root_scope: "anc_off_2".to_owned(),
+        parent: None,
+        parent_fence: None,
+        detached: false,
+        action_name: "sync".to_owned(),
+        version: Some("1.0.0".to_owned()),
+        data: PromisePayload::text("p2"),
+        metadata: BTreeMap::new(),
+        start_at: None,
+        deadline: Some(fx.now_ms() + 60_000),
+        document: PromiseDocument::None,
+        quarantine_policy: None,
+        ancestry_group_id: Some(group.to_owned()),
+    };
+    let p2 = fx
+        .store
+        .create_promise(SignedRequest::sign(&fx.requester, p2_req.clone()).expect("sign anc_off_2"))
+        .await
+        .expect("create anc_off_2");
+    fx.advance_ms(10);
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p2.id(),
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::RejectedFailed,
+                    result: Some(PromisePayload::text("boom")),
+                },
+            )
+            .expect("sign fail p2"),
+        )
+        .await
+        .expect("fail p2");
+
+    fx.advance_ms(10);
+    let p3 = fx
+        .store
+        .create_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: "anc_off_3".to_owned(),
+                    root_scope: "anc_off_3".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "sync".to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text("p3"),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: Some(group.to_owned()),
+                },
+            )
+            .expect("sign anc_off_3"),
+        )
+        .await
+        .expect("create anc_off_3");
+    let p3_snap = p3.ancestry().expect("p3 ancestry");
+    assert_eq!(p3_snap.latest.as_ref().map(|p| p.id), Some(p2.id()));
+    assert_eq!(
+        p3_snap.latest_resolved.as_ref().map(|p| p.id),
+        Some(p1.id())
+    );
+    assert_eq!(p3_snap.latest_resolved_result(), Some(&p1_result));
+
+    // Replay p2 -> Existing returns current group head (p3) excluding p2.
+    let p2_replay = fx
+        .store
+        .create_promise(SignedRequest::sign(&fx.requester, p2_req).expect("sign replay p2"))
+        .await
+        .expect("replay p2");
+    assert!(p2_replay.is_existing());
+    let p2_replay_snap = p2_replay.ancestry().expect("p2 replay ancestry");
+    assert_eq!(p2_replay_snap.latest.as_ref().map(|p| p.id), Some(p3.id()));
+    assert_eq!(
+        p2_replay_snap.latest_resolved.as_ref().map(|p| p.id),
+        Some(p1.id())
+    );
+
+    // 5. get_ancestry_latest with and without exclude_promise_id.
+    let all_snap = fx
+        .store
+        .get_ancestry_latest(group, None)
+        .await
+        .expect("get_ancestry_latest all");
+    assert_eq!(all_snap.latest.as_ref().map(|p| p.id), Some(p3.id()));
+    assert_eq!(
+        all_snap.latest_resolved.as_ref().map(|p| p.id),
+        Some(p1.id())
+    );
+
+    let excl_p3 = fx
+        .store
+        .get_ancestry_latest(group, Some(p3.id()))
+        .await
+        .expect("get_ancestry_latest excluding p3");
+    assert_eq!(excl_p3.latest.as_ref().map(|p| p.id), Some(p2.id()));
+    assert_eq!(
+        excl_p3.latest_resolved.as_ref().map(|p| p.id),
+        Some(p1.id())
+    );
+
+    let excl_p1 = fx
+        .store
+        .get_ancestry_latest(group, Some(p1.id()))
+        .await
+        .expect("get_ancestry_latest excluding p1");
+    assert_eq!(excl_p1.latest.as_ref().map(|p| p.id), Some(p3.id()));
+    assert!(excl_p1.latest_resolved.is_none());
+
+    // 6. Schedule ancestry_group_id persistence, conflict check, and propagation on tick_schedules.
+    let sched_req = CreateScheduleRequest {
+        unique_name: "anc_nightly".to_owned(),
+        cron: "* * * * *".to_owned(),
+        timezone: "UTC".to_owned(),
+        action_name: "rollup".to_owned(),
+        version: "1.0.0".to_owned(),
+        data: PromisePayload::text("rollup"),
+        metadata: BTreeMap::new(),
+        promise_timeout_ms: 60_000,
+        overlap_policy: OverlapPolicy::Allow,
+        misfire_policy: MisfirePolicy::FireOnce,
+        retry_policy: None,
+        quarantine_policy: None,
+        ancestry_group_id: Some("  Nightly-Rollup  ".to_owned()),
+    };
+    let sched = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(&fx.requester, sched_req.clone()).expect("sign schedule"),
+        )
+        .await
+        .expect("create schedule")
+        .into_schedule();
+    assert_eq!(sched.ancestry_group_id.as_deref(), Some("nightly-rollup"));
+
+    // Mismatched ancestry_group_id on schedule replay fails with ParameterConflict.
+    let mut bad_sched_req = sched_req;
+    bad_sched_req.ancestry_group_id = Some("other-rollup".to_owned());
+    let sched_conflict = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(&fx.requester, bad_sched_req).expect("sign conflict schedule"),
+        )
+        .await
+        .expect_err("schedule ancestry mismatch must fail");
+    assert!(matches!(
+        sched_conflict,
+        PromiseStoreError::ParameterConflict
+    ));
+
+    let first_fire = sched.next_run_at.expect("first next_run_at");
+    let now = fx.now_ms();
+    if first_fire > now {
+        fx.advance_ms(first_fire - now);
+    }
+    let tick1 = fx
+        .store
+        .tick_schedules()
+        .await
+        .expect("first tick_schedules");
+    assert_eq!(tick1.fired_promise_ids.len(), 1);
+    let run1_id = tick1.fired_promise_ids[0];
+    let run1_locked = fx
+        .store
+        .lock_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                LockTaskRequest {
+                    promise_id: run1_id,
+                    lease_duration_ms: 10_000,
+                },
+            )
+            .expect("sign lock run1"),
+        )
+        .await
+        .expect("lock run1");
+    assert_eq!(
+        run1_locked.ancestry_group_id.as_deref(),
+        Some("nightly-rollup")
+    );
+    let run1_fence = run1_locked.task.as_ref().expect("run1 task").fence;
+    fx.store
+        .settle_task(
+            SignedRequest::sign(
+                &fx.worker_a,
+                SettleTaskRequest {
+                    promise_id: run1_id,
+                    fence: run1_fence,
+                    version: "1.0.0".to_owned(),
+                    status: TaskStatus::Fulfilled,
+                    result: Some(PromisePayload::json(serde_json::json!({ "run": 1 }))),
+                    retryable: false,
+                },
+            )
+            .expect("sign settle run1"),
+        )
+        .await
+        .expect("settle run1");
+
+    fx.advance_ms(60_000);
+    let tick2 = fx
+        .store
+        .tick_schedules()
+        .await
+        .expect("second tick_schedules");
+    assert_eq!(tick2.fired_promise_ids.len(), 1);
+    let run2_id = tick2.fired_promise_ids[0];
+    let run2 = fx
+        .store
+        .get_by_id(run2_id)
+        .await
+        .expect("get run2")
+        .expect("run2 exists");
+    assert_eq!(run2.ancestry_group_id.as_deref(), Some("nightly-rollup"));
+
+    let run2_prior = fx
+        .store
+        .get_ancestry_latest("nightly-rollup", Some(run2_id))
+        .await
+        .expect("run2 prior snapshot");
+    assert_eq!(run2_prior.latest.as_ref().map(|p| p.id), Some(run1_id));
+    assert_eq!(
+        run2_prior.latest_resolved.as_ref().map(|p| p.id),
+        Some(run1_id)
+    );
+
+    fx.cleanup().await;
 }
 
 // =========================================================================

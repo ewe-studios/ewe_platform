@@ -41,6 +41,10 @@ enum AuditEventType {
   AUDIT_EVENT_TYPE_SETTLED = 8;
   AUDIT_EVENT_TYPE_CANCELLED = 9;
   AUDIT_EVENT_TYPE_EXPIRED = 10;
+  AUDIT_EVENT_TYPE_RETRY_SCHEDULED = 11;
+  AUDIT_EVENT_TYPE_QUARANTINE_ENTERED = 12;
+  AUDIT_EVENT_TYPE_QUARANTINE_RELAPSED = 13;
+  AUDIT_EVENT_TYPE_QUARANTINE_CLEARED = 14;
 }
 
 enum PromiseErrorKind {
@@ -79,6 +83,97 @@ enum PromiseErrorKind {
   PROMISE_ERROR_KIND_STORAGE = 32;
   PROMISE_ERROR_KIND_UNREGISTERED_ACTION = 33;
   PROMISE_ERROR_KIND_WORKER_LIMIT_EXCEEDED = 34;
+  PROMISE_ERROR_KIND_NOT_READY_YET = 35;
+  PROMISE_ERROR_KIND_INVALID_SCHEDULE = 36;
+  PROMISE_ERROR_KIND_SCHEDULE_NOT_FOUND = 37;
+  PROMISE_ERROR_KIND_UNAUTHORIZED_SCHEDULE_ACTION = 38;
+  PROMISE_ERROR_KIND_INVALID_RETRY_POLICY = 39;
+  PROMISE_ERROR_KIND_INVALID_QUARANTINE_POLICY = 40;
+  PROMISE_ERROR_KIND_QUARANTINED = 41;
+  PROMISE_ERROR_KIND_INVALID_ANCESTRY_GROUP_ID = 42;
+}
+
+enum ScheduleStatus {
+  SCHEDULE_STATUS_UNSPECIFIED = 0;
+  SCHEDULE_STATUS_ACTIVE = 1;
+  SCHEDULE_STATUS_PAUSED = 2;
+  SCHEDULE_STATUS_DELETED = 3;
+}
+
+enum OverlapPolicy {
+  OVERLAP_POLICY_UNSPECIFIED = 0;
+  OVERLAP_POLICY_SKIP = 1;
+  OVERLAP_POLICY_ALLOW = 2;
+  OVERLAP_POLICY_CANCEL_PREVIOUS = 3;
+}
+
+message FireOnceMisfire {}
+
+message SkipMissedMisfire {}
+
+message CatchUpMisfire {
+  uint32 max_runs = 1;
+}
+
+message MisfirePolicy {
+  oneof kind {
+    FireOnceMisfire fire_once = 1;
+    SkipMissedMisfire skip_missed = 2;
+    CatchUpMisfire catch_up = 3;
+  }
+}
+
+message FixedBackoff {
+  uint64 delay_ms = 1;
+}
+
+message ExponentialBackoff {
+  uint64 initial_delay_ms = 1;
+  uint32 multiplier_bps = 2;
+  uint64 max_delay_ms = 3;
+}
+
+message BackoffStrategy {
+  oneof kind {
+    FixedBackoff fixed = 1;
+    ExponentialBackoff exponential = 2;
+  }
+}
+
+message RetryPolicy {
+  uint32 max_attempts = 1;
+  BackoffStrategy backoff = 2;
+  uint32 jitter_bps = 3;
+}
+
+message QuarantinePolicy {
+  uint32 failure_threshold = 1;
+  uint32 probe_every_n = 2;
+  uint32 recovery_successes = 3;
+  optional uint64 window_ms = 4;
+}
+
+enum QuarantineStatus {
+  QUARANTINE_STATUS_UNSPECIFIED = 0;
+  QUARANTINE_STATUS_ACTIVE = 1;
+  QUARANTINE_STATUS_QUARANTINED = 2;
+}
+
+message QuarantineRecord {
+  string action_name = 1;
+  string version = 2;
+  string scope_key = 3;
+  QuarantineStatus status = 4;
+  QuarantinePolicy policy = 5;
+  uint32 consecutive_failures = 6;
+  uint32 quarantine_level = 7;
+  uint32 requests_since_probe = 8;
+  uint64 requests_rejected = 9;
+  bool probe_in_flight = 10;
+  optional string probe_promise_id = 11;
+  optional uint64 last_failure_at = 12;
+  optional uint64 quarantined_at = 13;
+  uint64 updated_at = 14;
 }
 
 // Raw canonical JSON string preserves bit-for-bit signature verification.
@@ -159,6 +254,10 @@ message Task {
   optional bytes locked_by = 5;
   optional uint64 lock_expires_at = 6;
   optional bytes settled_by = 7;
+  uint32 attempt = 8;
+  uint32 max_attempts = 9;
+  RetryPolicy retry_policy = 10;
+  PromisePayload last_error = 11;
 }
 
 message Promise {
@@ -181,6 +280,31 @@ message Promise {
   Task task = 17;
   PromiseDocument document = 18;
   uint64 document_version = 19;
+  optional uint64 start_at = 20;
+  QuarantinePolicy quarantine_policy = 21;
+  optional string ancestry_group_id = 22;
+}
+
+message AncestrySnapshot {
+  Promise latest = 1;
+  Promise latest_resolved = 2;
+}
+
+message PromiseHandle {
+  string id = 1;
+  string unique_name = 2;
+  string root_scope = 3;
+  optional string root = 4;
+  optional string parent = 5;
+  string action_name = 6;
+  string version = 7;
+  bool detached = 8;
+  optional uint64 start_at = 9;
+  uint64 deadline = 10;
+  PromiseStatus status = 11;
+  optional string task_id = 12;
+  optional TaskStatus task_status = 13;
+  optional string ancestry_group_id = 14;
 }
 
 // Lossless typed error detail attached to ConnectRPC error responses.
@@ -190,6 +314,13 @@ message PromiseErrorDetail {
   Promise settled_promise = 3;
   optional uint64 expected_document_version = 4;
   optional uint64 actual_document_version = 5;
+  optional uint64 not_ready_start_at = 6;
+  optional string schedule_id = 7;
+  optional string action_name = 8;
+  optional string version = 9;
+  optional string scope_key = 10;
+  optional uint32 quarantine_level = 11;
+  optional uint64 requests_rejected = 12;
 }
 
 message CreatePromiseRequest {
@@ -205,11 +336,15 @@ message CreatePromiseRequest {
   map<string, string> metadata = 10;
   optional uint64 deadline = 11;
   PromiseDocument document = 12;
+  optional uint64 start_at = 13;
+  QuarantinePolicy quarantine_policy = 14;
+  optional string ancestry_group_id = 15;
 }
 
 message CreatePromiseResponse {
   bool created = 1;
   Promise promise = 2;
+  AncestrySnapshot ancestry = 3;
 }
 
 message CreateTaskRequest {
@@ -225,11 +360,16 @@ message CreateTaskRequest {
   map<string, string> metadata = 10;
   optional uint64 deadline = 11;
   PromiseDocument document = 12;
+  optional uint64 start_at = 13;
+  RetryPolicy retry_policy = 14;
+  QuarantinePolicy quarantine_policy = 15;
+  optional string ancestry_group_id = 16;
 }
 
 message CreateTaskResponse {
   bool created = 1;
   Promise promise = 2;
+  AncestrySnapshot ancestry = 3;
 }
 
 message GetByIdRequest {
@@ -306,6 +446,7 @@ message SettleTaskRequest {
   string version = 4;
   TaskStatus status = 5;
   PromisePayload result = 6;
+  bool retryable = 7;
 }
 
 message SettleTaskResponse {
@@ -418,6 +559,146 @@ message WatchPromiseEvent {
   Promise promise = 1;
 }
 
+message Schedule {
+  string id = 1;
+  string unique_name = 2;
+  string cron = 3;
+  string timezone = 4;
+  string action_name = 5;
+  string version = 6;
+  PromisePayload data = 7;
+  bytes data_hash = 8;
+  map<string, string> metadata = 9;
+  uint64 promise_timeout_ms = 10;
+  OverlapPolicy overlap_policy = 11;
+  MisfirePolicy misfire_policy = 12;
+  ScheduleStatus status = 13;
+  optional uint64 next_run_at = 14;
+  optional uint64 last_run_at = 15;
+  optional string last_promise_id = 16;
+  bytes requester_identity = 17;
+  uint64 created_at = 18;
+  uint64 updated_at = 19;
+  RetryPolicy retry_policy = 20;
+  QuarantinePolicy quarantine_policy = 21;
+  optional string ancestry_group_id = 22;
+}
+
+message CreateScheduleRequest {
+  SignedEnvelope envelope = 1;
+  string unique_name = 2;
+  string cron = 3;
+  string timezone = 4;
+  string action_name = 5;
+  string version = 6;
+  PromisePayload data = 7;
+  map<string, string> metadata = 8;
+  uint64 promise_timeout_ms = 9;
+  OverlapPolicy overlap_policy = 10;
+  MisfirePolicy misfire_policy = 11;
+  RetryPolicy retry_policy = 12;
+  QuarantinePolicy quarantine_policy = 13;
+  optional string ancestry_group_id = 14;
+}
+
+message CreateScheduleResponse {
+  bool created = 1;
+  Schedule schedule = 2;
+}
+
+message GetScheduleByIdRequest {
+  string schedule_id = 1;
+}
+
+message GetScheduleByNameRequest {
+  string unique_name = 1;
+}
+
+message GetScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message PauseScheduleRequest {
+  SignedEnvelope envelope = 1;
+  string schedule_id = 2;
+}
+
+message ResumeScheduleRequest {
+  SignedEnvelope envelope = 1;
+  string schedule_id = 2;
+}
+
+message DeleteScheduleRequest {
+  SignedEnvelope envelope = 1;
+  string schedule_id = 2;
+}
+
+message ScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message ListSchedulesRequest {
+  optional ScheduleStatus status = 1;
+  optional string after_name = 2;
+  optional uint64 limit = 3;
+}
+
+message ListSchedulesResponse {
+  repeated Schedule schedules = 1;
+  optional string next_after_name = 2;
+}
+
+message TickSchedulesRequest {}
+
+message TickSchedulesResponse {
+  repeated string fired_promise_ids = 1;
+  repeated string skipped_schedule_ids = 2;
+  repeated string cancelled_promise_ids = 3;
+  repeated string ready_delayed_promises = 4;
+  optional uint64 next_wake_at = 5;
+}
+
+message GetQuarantineRequest {
+  string action_name = 1;
+  string version = 2;
+  string scope_key = 3;
+}
+
+message GetQuarantineResponse {
+  QuarantineRecord record = 1;
+}
+
+message ListQuarantinesRequest {
+  optional QuarantineStatus status = 1;
+  optional string action_name = 2;
+  optional string scope_key = 3;
+  optional uint64 limit = 4;
+}
+
+message ListQuarantinesResponse {
+  repeated QuarantineRecord records = 1;
+}
+
+message ClearQuarantineRequest {
+  SignedEnvelope envelope = 1;
+  string action_name = 2;
+  string version = 3;
+  string scope_key = 4;
+}
+
+message ClearQuarantineResponse {
+  QuarantineRecord record = 1;
+}
+
+message GetAncestryLatestRequest {
+  string ancestry_group_id = 1;
+  optional string exclude_promise_id = 2;
+}
+
+message GetAncestryLatestResponse {
+  AncestrySnapshot snapshot = 1;
+}
+
 service PromiseService {
   rpc CreatePromise(CreatePromiseRequest) returns (CreatePromiseResponse);
   rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);
@@ -445,4 +726,28 @@ service PromiseService {
   }
   rpc PollPendingTask(PollPendingTaskRequest) returns (PollPendingTaskResponse);
   rpc WatchPromise(WatchPromiseRequest) returns (stream WatchPromiseEvent);
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
+  rpc GetScheduleById(GetScheduleByIdRequest) returns (GetScheduleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetScheduleByName(GetScheduleByNameRequest) returns (GetScheduleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc PauseSchedule(PauseScheduleRequest) returns (ScheduleResponse);
+  rpc ResumeSchedule(ResumeScheduleRequest) returns (ScheduleResponse);
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (ScheduleResponse);
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc TickSchedules(TickSchedulesRequest) returns (TickSchedulesResponse);
+  rpc GetQuarantine(GetQuarantineRequest) returns (GetQuarantineResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListQuarantines(ListQuarantinesRequest) returns (ListQuarantinesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ClearQuarantine(ClearQuarantineRequest) returns (ClearQuarantineResponse);
+  rpc GetAncestryLatest(GetAncestryLatestRequest) returns (GetAncestryLatestResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }

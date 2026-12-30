@@ -35,8 +35,11 @@ fn sign_create_promise(
             version: None,
             data: PromisePayload::binary(b"payload"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline,
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign create_promise")
@@ -60,8 +63,12 @@ fn sign_create_task(
             version: "1.0.0".to_owned(),
             data: PromisePayload::binary(b"task-payload"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline,
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign create_task")
@@ -152,6 +159,7 @@ fn promise_config_defaults_and_builder_overrides() {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn promise_store_error_display_and_std_error_formatting() {
     let sample_promise = Promise {
         id: PromiseId::from_unique_name("sample"),
@@ -168,11 +176,14 @@ fn promise_store_error_display_and_std_error_formatting() {
         requester_identity: TestActorSigner::from_name("req").public_key().clone(),
         settled_by: None,
         result: None,
+        start_at: None,
         deadline: 1_000,
         status: PromiseStatus::Resolved,
         task: None,
         document: PromiseDocument::None,
         document_version: 0,
+        quarantine_policy: None,
+        ancestry_group_id: None,
     };
 
     let cases: Vec<(PromiseStoreError, &str)> = vec![
@@ -335,8 +346,11 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             version: None,
             data: PromisePayload::empty(),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -358,8 +372,12 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             version: "1.2.3.4.5.6.7.8.9.0".to_owned(),
             data: PromisePayload::empty(),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -381,8 +399,11 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             version: None,
             data: PromisePayload::binary(vec![1u8; 33]),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -406,8 +427,11 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             version: None,
             data: PromisePayload::empty(),
             metadata: big_meta,
+            start_at: None,
             deadline: Some(deadline),
             document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         },
     )
     .expect("sign");
@@ -479,8 +503,12 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
                     version: "1.0.0".to_owned(),
                     data: PromisePayload::binary(b"ok"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(fixture.now_ms() + 10_000),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),
@@ -538,6 +566,7 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             version: "1.0.0".to_owned(),
             status: TaskStatus::Fulfilled,
             result: Some(PromisePayload::binary(vec![b'z'; 25])),
+            retryable: false,
         },
     )
     .expect("sign");
@@ -603,8 +632,12 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     version: "1.0.0".to_owned(),
                     data: PromisePayload::binary(b"c"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),
@@ -647,8 +680,12 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     version: "1.0.0".to_owned(),
                     data: PromisePayload::binary(b"g"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),
@@ -691,8 +728,11 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     version: Some("1.0.0".to_owned()),
                     data: PromisePayload::binary(b"gg"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),
@@ -770,6 +810,7 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     version: "1.0.0".to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"g-ok")),
+                    retryable: false,
                 },
             )
             .expect("sign"),
@@ -818,8 +859,12 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     version: "1.0.0".to_owned(),
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),
@@ -856,8 +901,12 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     version: "1.0.0".to_owned(),
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),
@@ -1020,6 +1069,7 @@ async fn lookup_and_not_found_errors_cover_all_operations() {
                         version: "1.0.0".to_owned(),
                         status: TaskStatus::Fulfilled,
                         result: None,
+                        retryable: false,
                     },
                 )
                 .expect("sign"),
@@ -1166,8 +1216,11 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
                     version: Some("0.0.1".to_owned()),
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .expect("sign"),
@@ -1319,8 +1372,12 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                         )
                                         .unwrap_or(0)]),
                                         metadata: BTreeMap::new(),
+                                        start_at: None,
                                         deadline: Some(now + 4_000),
                                         document: PromiseDocument::None,
+                                        retry_policy: None,
+                                        quarantine_policy: None,
+                                        ancestry_group_id: None,
                                     },
                                 )
                                 .expect("sign"),
@@ -1410,6 +1467,7 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                             result: Some(PromisePayload::binary(vec![
                                                 u8::try_from(step % 251).unwrap_or(0),
                                             ])),
+                                            retryable: false,
                                         },
                                     )
                                     .expect("sign"),
@@ -1995,8 +2053,11 @@ mod property_oracle {
                                     }),
                                     data: PromisePayload::binary(vec![data_byte]),
                                     metadata: BTreeMap::new(),
+                                    start_at: None,
                                     deadline: Some(deadline),
                                     document: PromiseDocument::None,
+                                    quarantine_policy: None,
+                                    ancestry_group_id: None,
                                 },
                             )
                             .expect("sign");
@@ -2034,8 +2095,12 @@ mod property_oracle {
                                     },
                                     data: PromisePayload::binary(vec![data_byte]),
                                     metadata: BTreeMap::new(),
+                                    start_at: None,
                                     deadline: Some(deadline),
                                     document: PromiseDocument::None,
+                                    retry_policy: None,
+                                    quarantine_policy: None,
+                                    ancestry_group_id: None,
                                 },
                             )
                             .expect("sign");
@@ -2079,8 +2144,12 @@ mod property_oracle {
                                     version: "1.0.0".to_owned(),
                                     data: PromisePayload::binary(vec![slot]),
                                     metadata: BTreeMap::new(),
+                                    start_at: None,
                                     deadline: Some(fixture.now_ms() + 3_000),
                                     document: PromiseDocument::None,
+                                    retry_policy: None,
+                                    quarantine_policy: None,
+                                    ancestry_group_id: None,
                                 },
                             )
                             .expect("sign");
@@ -2126,8 +2195,12 @@ mod property_oracle {
                                         version: "1.0.0".to_owned(),
                                         data: PromisePayload::binary(vec![slot]),
                                         metadata: BTreeMap::new(),
+                                        start_at: None,
                                         deadline: Some(fixture.now_ms() + 3_000),
                                         document: PromiseDocument::None,
+                                        retry_policy: None,
+                                        quarantine_policy: None,
+                                        ancestry_group_id: None,
                                     },
                                 )
                                 .expect("sign");
@@ -2147,8 +2220,11 @@ mod property_oracle {
                                         version: Some("1.0.0".to_owned()),
                                         data: PromisePayload::binary(vec![slot]),
                                         metadata: BTreeMap::new(),
+                                        start_at: None,
                                         deadline: Some(fixture.now_ms() + 3_000),
                                         document: PromiseDocument::None,
+                                        quarantine_policy: None,
+                                        ancestry_group_id: None,
                                     },
                                 )
                                 .expect("sign");
@@ -2303,6 +2379,7 @@ mod property_oracle {
                                         TaskStatus::Failed
                                     },
                                     result: Some(PromisePayload::binary(vec![slot])),
+                                    retryable: false,
                                 },
                             )
                             .expect("sign");

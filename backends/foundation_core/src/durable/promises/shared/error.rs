@@ -1,6 +1,6 @@
 //! Typed errors for durable promise and task store operations.
 
-use crate::durable::promises::shared::types::Promise;
+use crate::durable::promises::shared::types::{Promise, ScheduleId};
 use derive_more::{Debug, Display, Error};
 
 /// Errors returned by [`crate::durable::promises::shared::PromiseStore`] operations.
@@ -132,6 +132,66 @@ pub enum PromiseStoreError {
         expected: u64,
         /// Current version stored on the promise.
         actual: u64,
+    },
+
+    /// Task cannot be locked before its scheduled `start_at` timestamp.
+    #[display("task is not ready until {start_at}")]
+    NotReadyYet {
+        /// Scheduled Coordinated Universal Time (UTC) unix millisecond timestamp when the task becomes claimable.
+        start_at: u64,
+    },
+
+    /// Schedule definition or lifecycle transition is invalid.
+    #[display("invalid schedule: {reason}")]
+    InvalidSchedule {
+        /// Explanation of the validation failure.
+        reason: String,
+    },
+
+    /// Requested schedule identifier does not exist.
+    #[display("schedule not found: {_0}")]
+    ScheduleNotFound(#[error(ignore)] ScheduleId),
+
+    /// Caller is not the schedule requester authorized to mutate this schedule.
+    #[display("caller is not authorized to modify schedule")]
+    UnauthorizedScheduleAction,
+
+    /// Retry policy parameters violate bounds.
+    #[display("invalid retry policy: {reason}")]
+    InvalidRetryPolicy {
+        /// Explanation of the retry policy validation failure.
+        reason: String,
+    },
+
+    /// Quarantine policy parameters violate bounds.
+    #[display("invalid quarantine policy: {reason}")]
+    InvalidQuarantinePolicy {
+        /// Explanation of the quarantine policy validation failure.
+        reason: String,
+    },
+
+    /// Ancestry group identifier fails normalization, character set, or length checks.
+    #[display("invalid ancestry_group_id: {reason}")]
+    InvalidAncestryGroupId {
+        /// Explanation of the validation failure.
+        reason: String,
+    },
+
+    /// Action key `(action_name, version, scope_key)` is quarantined and rejected this request.
+    #[display(
+        "action {action_name}@{version} in scope {scope_key} is quarantined (level {quarantine_level}, rejected {requests_rejected})"
+    )]
+    Quarantined {
+        /// Action name currently quarantined.
+        action_name: String,
+        /// Action version currently quarantined.
+        version: String,
+        /// Isolated root scope key.
+        scope_key: String,
+        /// Current quarantine depth (`1..=recovery_successes`).
+        quarantine_level: u32,
+        /// Total requests rejected in the current quarantine episode.
+        requests_rejected: u64,
     },
 
     /// Required context capability is missing.

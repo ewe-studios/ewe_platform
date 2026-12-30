@@ -98,8 +98,11 @@ impl HttpJsonDsl {
                 version: Some(String::from("1.0.0")),
                 data: PromisePayload::text("rest"),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let create_promise_body =
@@ -139,8 +142,12 @@ impl HttpJsonDsl {
                 version: String::from("1.0.0"),
                 data: PromisePayload::empty(),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let task_body = serde_json::to_vec(&create_task).expect("serialize create_task");

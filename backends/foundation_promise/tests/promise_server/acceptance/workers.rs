@@ -149,8 +149,12 @@ impl<D: PromiseTransportDriver> WorkersDsl<D> {
                     version: String::from("1.0"),
                     data: PromisePayload::empty(),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(now + 60_000),
                     document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
         };
@@ -203,8 +207,12 @@ impl<D: PromiseTransportDriver> WorkersDsl<D> {
                 version: String::from("1.0"),
                 data: PromisePayload::text("order-1"),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(now + 60_000),
                 document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             },
         );
         let _ = self.driver.create_task(create).await.expect("create_task");

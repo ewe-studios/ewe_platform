@@ -7,11 +7,16 @@ use foundation_compact::crypto::{ActorPublicKey, RequestSignature};
 use foundation_compact::uuid::UuidV8;
 use foundation_connectrpc::{Code, ConnectError, ErrorDetail};
 use foundation_core::durable::promises::shared::{
-    AuditEventPage, AuditEventQuery, AuditEventType, CancelPromiseRequest, CreateOutcome,
-    CreatePromiseRequest, CreateTaskRequest, DocumentMetadata, LockTaskRequest, Promise,
+    AncestrySnapshot, AuditEventPage, AuditEventQuery, AuditEventType, BackoffStrategy,
+    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
+    DocumentMetadata, LockTaskRequest, MisfirePolicy, OverlapPolicy, PauseScheduleRequest, Promise,
     PromiseAuditEvent, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
-    PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, UpdateDocumentRequest,
+    PromiseStoreError, QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord,
+    QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy,
+    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport,
+    UpdateDocumentRequest,
 };
 use std::collections::BTreeMap;
 use std::hash::BuildHasher;
@@ -34,6 +39,17 @@ pub fn parse_promise_id(raw: &str) -> Result<PromiseId, PromiseServerError> {
     UuidV8::from_str(raw)
         .map(PromiseId::from_uuid)
         .map_err(|err| PromiseServerError::InvalidRequest(format!("invalid promise_id: {err}")))
+}
+
+/// Parses a [`ScheduleId`] from its canonical UUID string.
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `raw` is not a valid `UUIDv8`.
+pub fn parse_schedule_id(raw: &str) -> Result<ScheduleId, PromiseServerError> {
+    UuidV8::from_str(raw)
+        .map(ScheduleId::from_uuid)
+        .map_err(|err| PromiseServerError::InvalidRequest(format!("invalid schedule_id: {err}")))
 }
 
 fn parse_task_id(raw: &str) -> Result<TaskId, PromiseServerError> {
@@ -154,6 +170,10 @@ pub fn encode_audit_event_type(event_type: AuditEventType) -> EnumValue<v1::Audi
         AuditEventType::Settled => v1::AuditEventType::Settled,
         AuditEventType::Cancelled => v1::AuditEventType::Cancelled,
         AuditEventType::Expired => v1::AuditEventType::Expired,
+        AuditEventType::RetryScheduled => v1::AuditEventType::RetryScheduled,
+        AuditEventType::QuarantineEntered => v1::AuditEventType::QuarantineEntered,
+        AuditEventType::QuarantineRelapsed => v1::AuditEventType::QuarantineRelapsed,
+        AuditEventType::QuarantineCleared => v1::AuditEventType::QuarantineCleared,
     })
 }
 
@@ -176,10 +196,290 @@ pub fn decode_audit_event_type(
         Some(v1::AuditEventType::Settled) => Ok(AuditEventType::Settled),
         Some(v1::AuditEventType::Cancelled) => Ok(AuditEventType::Cancelled),
         Some(v1::AuditEventType::Expired) => Ok(AuditEventType::Expired),
+        Some(v1::AuditEventType::RetryScheduled) => Ok(AuditEventType::RetryScheduled),
+        Some(v1::AuditEventType::QuarantineEntered) => Ok(AuditEventType::QuarantineEntered),
+        Some(v1::AuditEventType::QuarantineRelapsed) => Ok(AuditEventType::QuarantineRelapsed),
+        Some(v1::AuditEventType::QuarantineCleared) => Ok(AuditEventType::QuarantineCleared),
         Some(v1::AuditEventType::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
             String::from("missing or unknown audit event type"),
         )),
     }
+}
+
+// ── Retry and quarantine policy conversions ────────────────────────────────
+
+/// Converts a domain [`BackoffStrategy`] to a wire [`v1::BackoffStrategy`].
+#[must_use]
+pub fn encode_backoff_strategy(strategy: BackoffStrategy) -> v1::BackoffStrategy {
+    let kind = match strategy {
+        BackoffStrategy::Fixed { delay_ms } => v1::backoff_strategy::Kind::from(v1::FixedBackoff {
+            delay_ms,
+            ..Default::default()
+        }),
+        BackoffStrategy::Exponential {
+            initial_delay_ms,
+            multiplier_bps,
+            max_delay_ms,
+        } => v1::backoff_strategy::Kind::from(v1::ExponentialBackoff {
+            initial_delay_ms,
+            multiplier_bps,
+            max_delay_ms,
+            ..Default::default()
+        }),
+    };
+    v1::BackoffStrategy {
+        kind: Some(kind),
+        ..Default::default()
+    }
+}
+
+/// Converts a wire [`v1::BackoffStrategy`] to a domain [`BackoffStrategy`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the backoff strategy kind is missing.
+pub fn decode_backoff_strategy(
+    wire: v1::BackoffStrategy,
+) -> Result<BackoffStrategy, PromiseServerError> {
+    match wire.kind {
+        Some(v1::backoff_strategy::Kind::Fixed(inner)) => Ok(BackoffStrategy::Fixed {
+            delay_ms: inner.delay_ms,
+        }),
+        Some(v1::backoff_strategy::Kind::Exponential(inner)) => Ok(BackoffStrategy::Exponential {
+            initial_delay_ms: inner.initial_delay_ms,
+            multiplier_bps: inner.multiplier_bps,
+            max_delay_ms: inner.max_delay_ms,
+        }),
+        None => Err(PromiseServerError::InvalidRequest(String::from(
+            "missing backoff strategy kind",
+        ))),
+    }
+}
+
+/// Converts a domain [`RetryPolicy`] to a wire [`v1::RetryPolicy`].
+#[must_use]
+pub fn encode_retry_policy(policy: RetryPolicy) -> v1::RetryPolicy {
+    v1::RetryPolicy {
+        max_attempts: policy.max_attempts,
+        backoff: MessageField::some(encode_backoff_strategy(policy.backoff)),
+        jitter_bps: policy.jitter_bps,
+        ..Default::default()
+    }
+}
+
+/// Converts a wire [`v1::RetryPolicy`] to a domain [`RetryPolicy`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the backoff strategy is missing or invalid.
+pub fn decode_retry_policy(wire: v1::RetryPolicy) -> Result<RetryPolicy, PromiseServerError> {
+    let backoff_wire = wire.backoff.into_option().ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from("retry policy missing backoff strategy"))
+    })?;
+    Ok(RetryPolicy {
+        max_attempts: wire.max_attempts,
+        backoff: decode_backoff_strategy(backoff_wire)?,
+        jitter_bps: wire.jitter_bps,
+    })
+}
+
+/// Converts a domain [`QuarantinePolicy`] to a wire [`v1::QuarantinePolicy`].
+#[must_use]
+pub fn encode_quarantine_policy(policy: QuarantinePolicy) -> v1::QuarantinePolicy {
+    v1::QuarantinePolicy {
+        failure_threshold: policy.failure_threshold,
+        probe_every_n: policy.probe_every_n,
+        recovery_successes: policy.recovery_successes,
+        window_ms: policy.window_ms,
+        ..Default::default()
+    }
+}
+
+/// Converts a wire [`v1::QuarantinePolicy`] to a domain [`QuarantinePolicy`].
+#[must_use]
+pub const fn decode_quarantine_policy(wire: &v1::QuarantinePolicy) -> QuarantinePolicy {
+    QuarantinePolicy {
+        failure_threshold: wire.failure_threshold,
+        probe_every_n: wire.probe_every_n,
+        recovery_successes: wire.recovery_successes,
+        window_ms: wire.window_ms,
+    }
+}
+
+/// Converts a domain [`QuarantineStatus`] to its wire enum value.
+#[must_use]
+pub fn encode_quarantine_status(status: QuarantineStatus) -> EnumValue<v1::QuarantineStatus> {
+    EnumValue::from(match status {
+        QuarantineStatus::Active => v1::QuarantineStatus::Active,
+        QuarantineStatus::Quarantined => v1::QuarantineStatus::Quarantined,
+    })
+}
+
+/// Converts a wire [`v1::QuarantineStatus`] to a domain [`QuarantineStatus`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the status is unspecified or unknown.
+pub fn decode_quarantine_status(
+    value: EnumValue<v1::QuarantineStatus>,
+) -> Result<QuarantineStatus, PromiseServerError> {
+    match value.as_known() {
+        Some(v1::QuarantineStatus::Active) => Ok(QuarantineStatus::Active),
+        Some(v1::QuarantineStatus::Quarantined) => Ok(QuarantineStatus::Quarantined),
+        Some(v1::QuarantineStatus::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
+            String::from("missing or unknown quarantine status"),
+        )),
+    }
+}
+
+/// Encodes [`QuarantineRecord`] into [`v1::QuarantineRecord`].
+#[must_use]
+pub fn encode_quarantine_record(record: &QuarantineRecord) -> v1::QuarantineRecord {
+    v1::QuarantineRecord {
+        action_name: record.action_name.clone(),
+        version: record.version.clone(),
+        scope_key: record.scope_key.clone(),
+        status: encode_quarantine_status(record.status),
+        policy: MessageField::some(encode_quarantine_policy(record.policy)),
+        consecutive_failures: record.consecutive_failures,
+        quarantine_level: record.quarantine_level,
+        requests_since_probe: record.requests_since_probe,
+        requests_rejected: record.requests_rejected,
+        probe_in_flight: record.probe_in_flight,
+        probe_promise_id: record.probe_promise_id.map(|id| id.to_string()),
+        last_failure_at: record.last_failure_at,
+        quarantined_at: record.quarantined_at,
+        updated_at: record.updated_at,
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::QuarantineRecord`] into [`QuarantineRecord`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when required fields are missing or malformed.
+pub fn decode_quarantine_record(
+    wire: v1::QuarantineRecord,
+) -> Result<QuarantineRecord, PromiseServerError> {
+    let policy_wire = wire.policy.into_option().ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from("quarantine record missing policy"))
+    })?;
+    Ok(QuarantineRecord {
+        action_name: wire.action_name,
+        version: wire.version,
+        scope_key: wire.scope_key,
+        status: decode_quarantine_status(wire.status)?,
+        policy: decode_quarantine_policy(&policy_wire),
+        consecutive_failures: wire.consecutive_failures,
+        quarantine_level: wire.quarantine_level,
+        requests_since_probe: wire.requests_since_probe,
+        requests_rejected: wire.requests_rejected,
+        probe_in_flight: wire.probe_in_flight,
+        probe_promise_id: wire
+            .probe_promise_id
+            .as_deref()
+            .map(parse_promise_id)
+            .transpose()?,
+        last_failure_at: wire.last_failure_at,
+        quarantined_at: wire.quarantined_at,
+        updated_at: wire.updated_at,
+    })
+}
+
+/// Encodes [`QuarantineListQuery`] into [`v1::ListQuarantinesRequest`].
+#[must_use]
+pub fn encode_quarantine_list_query(query: &QuarantineListQuery) -> v1::ListQuarantinesRequest {
+    v1::ListQuarantinesRequest {
+        status: query.status.map(encode_quarantine_status),
+        action_name: query.action_name.clone(),
+        scope_key: query.scope_key.clone(),
+        limit: query.limit.map(|n| u64::try_from(n).unwrap_or(u64::MAX)),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::ListQuarantinesRequest`] into [`QuarantineListQuery`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `status` or `limit` is invalid.
+pub fn decode_quarantine_list_query(
+    wire: v1::ListQuarantinesRequest,
+) -> Result<QuarantineListQuery, PromiseServerError> {
+    let status = wire.status.map(decode_quarantine_status).transpose()?;
+    let limit = wire
+        .limit
+        .map(|n| {
+            usize::try_from(n)
+                .map_err(|_| PromiseServerError::InvalidRequest(String::from("limit out of range")))
+        })
+        .transpose()?;
+    Ok(QuarantineListQuery {
+        status,
+        action_name: wire.action_name,
+        scope_key: wire.scope_key,
+        limit,
+    })
+}
+
+/// Encodes [`QuarantinePage`] into [`v1::ListQuarantinesResponse`].
+#[must_use]
+pub fn encode_quarantine_page(page: &QuarantinePage) -> v1::ListQuarantinesResponse {
+    v1::ListQuarantinesResponse {
+        records: page.records.iter().map(encode_quarantine_record).collect(),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::ListQuarantinesResponse`] into [`QuarantinePage`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when any record fails to decode.
+pub fn decode_quarantine_page(
+    wire: v1::ListQuarantinesResponse,
+) -> Result<QuarantinePage, PromiseServerError> {
+    let records = wire
+        .records
+        .into_iter()
+        .map(decode_quarantine_record)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(QuarantinePage { records })
+}
+
+/// Encodes a signed [`ClearQuarantineRequest`] into [`v1::ClearQuarantineRequest`].
+#[must_use]
+pub fn encode_clear_quarantine_req(
+    req: &SignedRequest<ClearQuarantineRequest>,
+) -> v1::ClearQuarantineRequest {
+    v1::ClearQuarantineRequest {
+        envelope: encode_envelope(req),
+        action_name: req.payload.action_name.clone(),
+        version: req.payload.version.clone(),
+        scope_key: req.payload.scope_key.clone(),
+        ..Default::default()
+    }
+}
+
+/// Decodes a [`v1::ClearQuarantineRequest`] into a signed [`ClearQuarantineRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the signed envelope is missing.
+pub fn decode_clear_quarantine_req(
+    wire: v1::ClearQuarantineRequest,
+) -> Result<SignedRequest<ClearQuarantineRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: ClearQuarantineRequest {
+            action_name: wire.action_name,
+            version: wire.version,
+            scope_key: wire.scope_key,
+        },
+    })
 }
 
 // ── Payload and document conversions ────────────────────────────────────────
@@ -388,9 +688,22 @@ pub fn decode_document(wire: v1::PromiseDocument) -> Result<PromiseDocument, Pro
 // ── Task, Promise, Audit, Worker conversions ────────────────────────────────
 
 /// Encodes [`Task`] into [`v1::Task`].
-#[must_use]
-pub fn encode_task(task: &Task) -> v1::Task {
-    v1::Task {
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if `last_error` payload encoding fails.
+pub fn encode_task(task: &Task) -> Result<v1::Task, PromiseServerError> {
+    let retry_policy = task
+        .retry_policy
+        .map(encode_retry_policy)
+        .map_or_else(MessageField::none, MessageField::some);
+    let last_error = task
+        .last_error
+        .as_ref()
+        .map(encode_payload)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    Ok(v1::Task {
         id: task.id.to_string(),
         task_name: task.task_name.clone(),
         status: encode_task_status(task.status),
@@ -398,16 +711,30 @@ pub fn encode_task(task: &Task) -> v1::Task {
         locked_by: task.locked_by.as_ref().map(|k| k.as_bytes().to_vec()),
         lock_expires_at: task.lock_expires_at,
         settled_by: task.settled_by.as_ref().map(|k| k.as_bytes().to_vec()),
+        attempt: task.attempt,
+        max_attempts: task.max_attempts,
+        retry_policy,
+        last_error,
         ..Default::default()
-    }
+    })
 }
 
 /// Decodes [`v1::Task`] into [`Task`].
 ///
 /// # Errors
 ///
-/// Returns [`PromiseServerError::InvalidRequest`] when `id` or `status` is invalid.
+/// Returns [`PromiseServerError::InvalidRequest`] when `id`, `status`, or retry fields are invalid.
 pub fn decode_task(wire: v1::Task) -> Result<Task, PromiseServerError> {
+    let retry_policy = wire
+        .retry_policy
+        .into_option()
+        .map(decode_retry_policy)
+        .transpose()?;
+    let last_error = wire
+        .last_error
+        .into_option()
+        .map(decode_payload)
+        .transpose()?;
     Ok(Task {
         id: parse_task_id(&wire.id)?,
         task_name: wire.task_name,
@@ -416,6 +743,10 @@ pub fn decode_task(wire: v1::Task) -> Result<Task, PromiseServerError> {
         locked_by: wire.locked_by.map(ActorPublicKey::new),
         lock_expires_at: wire.lock_expires_at,
         settled_by: wire.settled_by.map(ActorPublicKey::new),
+        attempt: wire.attempt.max(1),
+        max_attempts: wire.max_attempts.max(1),
+        retry_policy,
+        last_error,
     })
 }
 
@@ -436,6 +767,11 @@ pub fn encode_promise(promise: &Promise) -> Result<v1::Promise, PromiseServerErr
         .task
         .as_ref()
         .map(encode_task)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    let quarantine_policy = promise
+        .quarantine_policy
+        .map(encode_quarantine_policy)
         .map_or_else(MessageField::none, MessageField::some);
     Ok(v1::Promise {
         id: promise.id.to_string(),
@@ -457,6 +793,9 @@ pub fn encode_promise(promise: &Promise) -> Result<v1::Promise, PromiseServerErr
         task,
         document: MessageField::some(encode_document(&promise.document)),
         document_version: promise.document_version,
+        start_at: promise.start_at,
+        quarantine_policy,
+        ancestry_group_id: promise.ancestry_group_id.clone(),
         ..Default::default()
     })
 }
@@ -476,6 +815,11 @@ pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> 
         .map(decode_document)
         .transpose()?
         .unwrap_or(PromiseDocument::None);
+    let quarantine_policy = wire
+        .quarantine_policy
+        .into_option()
+        .as_ref()
+        .map(decode_quarantine_policy);
     Ok(Promise {
         id: parse_promise_id(&wire.id)?,
         unique_name: wire.unique_name,
@@ -491,26 +835,84 @@ pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> 
         requester_identity: ActorPublicKey::new(wire.requester_identity),
         settled_by: wire.settled_by.map(ActorPublicKey::new),
         result: wire.result.into_option().map(decode_payload).transpose()?,
+        start_at: wire.start_at,
         deadline: wire.deadline,
         status: decode_promise_status(wire.status)?,
         task: wire.task.into_option().map(decode_task).transpose()?,
         document,
         document_version: wire.document_version,
+        quarantine_policy,
+        ancestry_group_id: wire.ancestry_group_id,
     })
 }
 
-/// Encodes [`CreateOutcome`] into `(created, v1::Promise)`.
+/// Encodes [`AncestrySnapshot`] into [`v1::AncestrySnapshot`].
 ///
 /// # Errors
 ///
 /// Returns [`PromiseServerError::InvalidRequest`] if promise encoding fails.
-pub fn encode_create_outcome(
-    outcome: &CreateOutcome,
-) -> Result<(bool, v1::Promise), PromiseServerError> {
-    Ok((outcome.is_created(), encode_promise(outcome.promise())?))
+pub fn encode_ancestry_snapshot(
+    snapshot: &AncestrySnapshot,
+) -> Result<v1::AncestrySnapshot, PromiseServerError> {
+    let latest = snapshot
+        .latest
+        .as_ref()
+        .map(encode_promise)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    let latest_resolved = snapshot
+        .latest_resolved
+        .as_ref()
+        .map(encode_promise)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    Ok(v1::AncestrySnapshot {
+        latest,
+        latest_resolved,
+        ..Default::default()
+    })
 }
 
-/// Decodes `(created, Option<v1::Promise>)` into [`CreateOutcome`].
+/// Decodes [`v1::AncestrySnapshot`] into [`AncestrySnapshot`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if any contained promise is malformed.
+pub fn decode_ancestry_snapshot(
+    wire: v1::AncestrySnapshot,
+) -> Result<AncestrySnapshot, PromiseServerError> {
+    let latest = wire.latest.into_option().map(decode_promise).transpose()?;
+    let latest_resolved = wire
+        .latest_resolved
+        .into_option()
+        .map(decode_promise)
+        .transpose()?;
+    Ok(AncestrySnapshot {
+        latest,
+        latest_resolved,
+    })
+}
+
+/// Encodes [`CreateOutcome`] into `(created, v1::Promise, Option<v1::AncestrySnapshot>)`.
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] if promise or ancestry encoding fails.
+pub fn encode_create_outcome(
+    outcome: &CreateOutcome,
+) -> Result<(bool, v1::Promise, Option<v1::AncestrySnapshot>), PromiseServerError> {
+    let ancestry = outcome
+        .ancestry()
+        .map(encode_ancestry_snapshot)
+        .transpose()?;
+    Ok((
+        outcome.is_created(),
+        encode_promise(outcome.promise())?,
+        ancestry,
+    ))
+}
+
+/// Decodes `(created, Option<v1::Promise>, Option<v1::AncestrySnapshot>)` into [`CreateOutcome`].
 ///
 /// # Errors
 ///
@@ -518,15 +920,17 @@ pub fn encode_create_outcome(
 pub fn decode_create_outcome(
     created: bool,
     promise: Option<v1::Promise>,
+    ancestry: Option<v1::AncestrySnapshot>,
 ) -> Result<CreateOutcome, PromiseServerError> {
     let wire = promise.ok_or_else(|| {
         PromiseServerError::InvalidRequest(String::from("create response missing promise"))
     })?;
     let domain = decode_promise(wire)?;
+    let decoded_ancestry = ancestry.map(decode_ancestry_snapshot).transpose()?;
     Ok(if created {
-        CreateOutcome::Created(domain)
+        CreateOutcome::created(domain, decoded_ancestry)
     } else {
-        CreateOutcome::Existing(domain)
+        CreateOutcome::existing(domain, decoded_ancestry)
     })
 }
 
@@ -744,6 +1148,13 @@ pub fn encode_create_promise_req(
         metadata: btree_to_hash(&req.payload.metadata),
         deadline: req.payload.deadline,
         document: MessageField::some(encode_document(&req.payload.document)),
+        start_at: req.payload.start_at,
+        quarantine_policy: req
+            .payload
+            .quarantine_policy
+            .map(encode_quarantine_policy)
+            .map_or_else(MessageField::none, MessageField::some),
+        ancestry_group_id: req.payload.ancestry_group_id.clone(),
         ..Default::default()
     })
 }
@@ -769,6 +1180,11 @@ pub fn decode_create_promise_req(
         .map(decode_document)
         .transpose()?
         .unwrap_or(PromiseDocument::None);
+    let quarantine_policy = wire
+        .quarantine_policy
+        .into_option()
+        .as_ref()
+        .map(decode_quarantine_policy);
     Ok(SignedRequest {
         actor,
         signature,
@@ -782,8 +1198,11 @@ pub fn decode_create_promise_req(
             version: wire.version,
             data,
             metadata: hash_to_btree(wire.metadata),
+            start_at: wire.start_at,
             deadline: wire.deadline,
             document,
+            quarantine_policy,
+            ancestry_group_id: wire.ancestry_group_id,
         },
     })
 }
@@ -809,6 +1228,18 @@ pub fn encode_create_task_req(
         metadata: btree_to_hash(&req.payload.metadata),
         deadline: req.payload.deadline,
         document: MessageField::some(encode_document(&req.payload.document)),
+        start_at: req.payload.start_at,
+        retry_policy: req
+            .payload
+            .retry_policy
+            .map(encode_retry_policy)
+            .map_or_else(MessageField::none, MessageField::some),
+        quarantine_policy: req
+            .payload
+            .quarantine_policy
+            .map(encode_quarantine_policy)
+            .map_or_else(MessageField::none, MessageField::some),
+        ancestry_group_id: req.payload.ancestry_group_id.clone(),
         ..Default::default()
     })
 }
@@ -834,6 +1265,16 @@ pub fn decode_create_task_req(
         .map(decode_document)
         .transpose()?
         .unwrap_or(PromiseDocument::None);
+    let retry_policy = wire
+        .retry_policy
+        .into_option()
+        .map(decode_retry_policy)
+        .transpose()?;
+    let quarantine_policy = wire
+        .quarantine_policy
+        .into_option()
+        .as_ref()
+        .map(decode_quarantine_policy);
     Ok(SignedRequest {
         actor,
         signature,
@@ -847,8 +1288,12 @@ pub fn decode_create_task_req(
             version: wire.version,
             data,
             metadata: hash_to_btree(wire.metadata),
+            start_at: wire.start_at,
             deadline: wire.deadline,
             document,
+            retry_policy,
+            quarantine_policy,
+            ancestry_group_id: wire.ancestry_group_id,
         },
     })
 }
@@ -1015,6 +1460,7 @@ pub fn encode_settle_task_req(
         version: req.payload.version.clone(),
         status: encode_task_status(req.payload.status),
         result,
+        retryable: req.payload.retryable,
         ..Default::default()
     })
 }
@@ -1037,6 +1483,7 @@ pub fn decode_settle_task_req(
             version: wire.version,
             status: decode_task_status(wire.status)?,
             result: wire.result.into_option().map(decode_payload).transpose()?,
+            retryable: wire.retryable,
         },
     })
 }
@@ -1184,6 +1631,542 @@ pub fn decode_register_worker_req(
     })
 }
 
+// ── Schedule conversions ───────────────────────────────────────────────────
+
+/// Converts a domain [`ScheduleStatus`] to its wire enum value.
+#[must_use]
+pub fn encode_schedule_status(status: ScheduleStatus) -> EnumValue<v1::ScheduleStatus> {
+    EnumValue::from(match status {
+        ScheduleStatus::Active => v1::ScheduleStatus::Active,
+        ScheduleStatus::Paused => v1::ScheduleStatus::Paused,
+        ScheduleStatus::Deleted => v1::ScheduleStatus::Deleted,
+    })
+}
+
+/// Converts a wire [`v1::ScheduleStatus`] to a domain [`ScheduleStatus`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the status is unspecified or unknown.
+pub fn decode_schedule_status(
+    value: EnumValue<v1::ScheduleStatus>,
+) -> Result<ScheduleStatus, PromiseServerError> {
+    match value.as_known() {
+        Some(v1::ScheduleStatus::Active) => Ok(ScheduleStatus::Active),
+        Some(v1::ScheduleStatus::Paused) => Ok(ScheduleStatus::Paused),
+        Some(v1::ScheduleStatus::Deleted) => Ok(ScheduleStatus::Deleted),
+        Some(v1::ScheduleStatus::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
+            String::from("missing or unknown schedule status"),
+        )),
+    }
+}
+
+/// Converts a domain [`OverlapPolicy`] to its wire enum value.
+#[must_use]
+pub fn encode_overlap_policy(policy: OverlapPolicy) -> EnumValue<v1::OverlapPolicy> {
+    EnumValue::from(match policy {
+        OverlapPolicy::Skip => v1::OverlapPolicy::Skip,
+        OverlapPolicy::Allow => v1::OverlapPolicy::Allow,
+        OverlapPolicy::CancelPrevious => v1::OverlapPolicy::CancelPrevious,
+    })
+}
+
+/// Converts a wire [`v1::OverlapPolicy`] to a domain [`OverlapPolicy`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the policy is unspecified or unknown.
+pub fn decode_overlap_policy(
+    value: EnumValue<v1::OverlapPolicy>,
+) -> Result<OverlapPolicy, PromiseServerError> {
+    match value.as_known() {
+        Some(v1::OverlapPolicy::Skip) => Ok(OverlapPolicy::Skip),
+        Some(v1::OverlapPolicy::Allow) => Ok(OverlapPolicy::Allow),
+        Some(v1::OverlapPolicy::CancelPrevious) => Ok(OverlapPolicy::CancelPrevious),
+        Some(v1::OverlapPolicy::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
+            String::from("missing or unknown overlap policy"),
+        )),
+    }
+}
+
+/// Converts a domain [`MisfirePolicy`] to a wire [`v1::MisfirePolicy`].
+#[must_use]
+pub fn encode_misfire_policy(policy: MisfirePolicy) -> v1::MisfirePolicy {
+    let kind = match policy {
+        MisfirePolicy::FireOnce => v1::misfire_policy::Kind::from(v1::FireOnceMisfire::default()),
+        MisfirePolicy::SkipMissed => {
+            v1::misfire_policy::Kind::from(v1::SkipMissedMisfire::default())
+        }
+        MisfirePolicy::CatchUp { max_runs } => v1::misfire_policy::Kind::from(v1::CatchUpMisfire {
+            max_runs,
+            ..Default::default()
+        }),
+    };
+    v1::MisfirePolicy {
+        kind: Some(kind),
+        ..Default::default()
+    }
+}
+
+/// Converts a wire [`v1::MisfirePolicy`] to a domain [`MisfirePolicy`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the misfire policy kind is missing.
+pub fn decode_misfire_policy(wire: v1::MisfirePolicy) -> Result<MisfirePolicy, PromiseServerError> {
+    match wire.kind {
+        Some(v1::misfire_policy::Kind::FireOnce(_)) => Ok(MisfirePolicy::FireOnce),
+        Some(v1::misfire_policy::Kind::SkipMissed(_)) => Ok(MisfirePolicy::SkipMissed),
+        Some(v1::misfire_policy::Kind::CatchUp(inner)) => Ok(MisfirePolicy::CatchUp {
+            max_runs: inner.max_runs,
+        }),
+        None => Err(PromiseServerError::InvalidRequest(String::from(
+            "missing misfire policy kind",
+        ))),
+    }
+}
+
+/// Encodes [`Schedule`] into [`v1::Schedule`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when payload encoding fails.
+pub fn encode_schedule(schedule: &Schedule) -> Result<v1::Schedule, PromiseServerError> {
+    let data = encode_payload(&schedule.data)?;
+    Ok(v1::Schedule {
+        id: schedule.id.to_string(),
+        unique_name: schedule.unique_name.clone(),
+        cron: schedule.cron.clone(),
+        timezone: schedule.timezone.clone(),
+        action_name: schedule.action_name.clone(),
+        version: schedule.version.clone(),
+        data: MessageField::some(data),
+        data_hash: schedule.data_hash.to_vec(),
+        metadata: btree_to_hash(&schedule.metadata),
+        promise_timeout_ms: schedule.promise_timeout_ms,
+        overlap_policy: encode_overlap_policy(schedule.overlap_policy),
+        misfire_policy: MessageField::some(encode_misfire_policy(schedule.misfire_policy)),
+        status: encode_schedule_status(schedule.status),
+        next_run_at: schedule.next_run_at,
+        last_run_at: schedule.last_run_at,
+        last_promise_id: schedule.last_promise_id.map(|id| id.to_string()),
+        requester_identity: schedule.requester_identity.as_bytes().to_vec(),
+        created_at: schedule.created_at,
+        updated_at: schedule.updated_at,
+        retry_policy: schedule
+            .retry_policy
+            .map(encode_retry_policy)
+            .map_or_else(MessageField::none, MessageField::some),
+        quarantine_policy: schedule
+            .quarantine_policy
+            .map(encode_quarantine_policy)
+            .map_or_else(MessageField::none, MessageField::some),
+        ancestry_group_id: schedule.ancestry_group_id.clone(),
+        ..Default::default()
+    })
+}
+
+/// Decodes [`v1::Schedule`] into [`Schedule`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when required fields are missing or malformed.
+pub fn decode_schedule(wire: v1::Schedule) -> Result<Schedule, PromiseServerError> {
+    let data_wire = wire.data.into_option().ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from("schedule missing data payload"))
+    })?;
+    let misfire_wire = wire.misfire_policy.into_option().ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from("schedule missing misfire policy"))
+    })?;
+    let retry_policy = wire
+        .retry_policy
+        .into_option()
+        .map(decode_retry_policy)
+        .transpose()?;
+    let quarantine_policy = wire
+        .quarantine_policy
+        .into_option()
+        .as_ref()
+        .map(decode_quarantine_policy);
+    Ok(Schedule {
+        id: parse_schedule_id(&wire.id)?,
+        unique_name: wire.unique_name,
+        cron: wire.cron,
+        timezone: wire.timezone,
+        action_name: wire.action_name,
+        version: wire.version,
+        data: decode_payload(data_wire)?,
+        data_hash: decode_hash32(&wire.data_hash, "data_hash")?,
+        metadata: hash_to_btree(wire.metadata),
+        promise_timeout_ms: wire.promise_timeout_ms,
+        overlap_policy: decode_overlap_policy(wire.overlap_policy)?,
+        misfire_policy: decode_misfire_policy(misfire_wire)?,
+        status: decode_schedule_status(wire.status)?,
+        next_run_at: wire.next_run_at,
+        last_run_at: wire.last_run_at,
+        last_promise_id: wire
+            .last_promise_id
+            .as_deref()
+            .map(parse_promise_id)
+            .transpose()?,
+        requester_identity: ActorPublicKey::new(wire.requester_identity),
+        created_at: wire.created_at,
+        updated_at: wire.updated_at,
+        retry_policy,
+        quarantine_policy,
+        ancestry_group_id: wire.ancestry_group_id,
+    })
+}
+
+/// Encodes [`CreateScheduleOutcome`] into `(created, v1::Schedule)`.
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when schedule encoding fails.
+pub fn encode_create_schedule_outcome(
+    outcome: &CreateScheduleOutcome,
+) -> Result<(bool, v1::Schedule), PromiseServerError> {
+    Ok((outcome.is_created(), encode_schedule(outcome.schedule())?))
+}
+
+/// Decodes `(created, Option<v1::Schedule>)` into [`CreateScheduleOutcome`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the schedule is missing or malformed.
+pub fn decode_create_schedule_outcome(
+    created: bool,
+    schedule: Option<v1::Schedule>,
+) -> Result<CreateScheduleOutcome, PromiseServerError> {
+    let wire = schedule.ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from(
+            "create schedule response missing schedule",
+        ))
+    })?;
+    let domain = decode_schedule(wire)?;
+    Ok(if created {
+        CreateScheduleOutcome::Created(domain)
+    } else {
+        CreateScheduleOutcome::Existing(domain)
+    })
+}
+
+/// Encodes a signed [`CreateScheduleRequest`] into [`v1::CreateScheduleRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when payload encoding fails.
+pub fn encode_create_schedule_req(
+    req: &SignedRequest<CreateScheduleRequest>,
+) -> Result<v1::CreateScheduleRequest, PromiseServerError> {
+    Ok(v1::CreateScheduleRequest {
+        envelope: encode_envelope(req),
+        unique_name: req.payload.unique_name.clone(),
+        cron: req.payload.cron.clone(),
+        timezone: req.payload.timezone.clone(),
+        action_name: req.payload.action_name.clone(),
+        version: req.payload.version.clone(),
+        data: MessageField::some(encode_payload(&req.payload.data)?),
+        metadata: btree_to_hash(&req.payload.metadata),
+        promise_timeout_ms: req.payload.promise_timeout_ms,
+        overlap_policy: encode_overlap_policy(req.payload.overlap_policy),
+        misfire_policy: MessageField::some(encode_misfire_policy(req.payload.misfire_policy)),
+        retry_policy: req
+            .payload
+            .retry_policy
+            .map(encode_retry_policy)
+            .map_or_else(MessageField::none, MessageField::some),
+        quarantine_policy: req
+            .payload
+            .quarantine_policy
+            .map(encode_quarantine_policy)
+            .map_or_else(MessageField::none, MessageField::some),
+        ancestry_group_id: req.payload.ancestry_group_id.clone(),
+        ..Default::default()
+    })
+}
+
+/// Decodes a [`v1::CreateScheduleRequest`] into a signed [`CreateScheduleRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when required fields are missing or malformed.
+pub fn decode_create_schedule_req(
+    wire: v1::CreateScheduleRequest,
+) -> Result<SignedRequest<CreateScheduleRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    let data = wire
+        .data
+        .into_option()
+        .map(decode_payload)
+        .transpose()?
+        .unwrap_or_else(PromisePayload::empty);
+    let misfire_policy = wire
+        .misfire_policy
+        .into_option()
+        .map(decode_misfire_policy)
+        .transpose()?
+        .unwrap_or_default();
+    let retry_policy = wire
+        .retry_policy
+        .into_option()
+        .map(decode_retry_policy)
+        .transpose()?;
+    let quarantine_policy = wire
+        .quarantine_policy
+        .into_option()
+        .as_ref()
+        .map(decode_quarantine_policy);
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: CreateScheduleRequest {
+            unique_name: wire.unique_name,
+            cron: wire.cron,
+            timezone: wire.timezone,
+            action_name: wire.action_name,
+            version: wire.version,
+            data,
+            metadata: hash_to_btree(wire.metadata),
+            promise_timeout_ms: wire.promise_timeout_ms,
+            overlap_policy: decode_overlap_policy(wire.overlap_policy)?,
+            misfire_policy,
+            retry_policy,
+            quarantine_policy,
+            ancestry_group_id: wire.ancestry_group_id,
+        },
+    })
+}
+
+/// Encodes a signed [`PauseScheduleRequest`] into [`v1::PauseScheduleRequest`].
+#[must_use]
+pub fn encode_pause_schedule_req(
+    req: &SignedRequest<PauseScheduleRequest>,
+) -> v1::PauseScheduleRequest {
+    v1::PauseScheduleRequest {
+        envelope: encode_envelope(req),
+        schedule_id: req.payload.schedule_id.to_string(),
+        ..Default::default()
+    }
+}
+
+/// Decodes a [`v1::PauseScheduleRequest`] into a signed [`PauseScheduleRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when fields are missing or malformed.
+pub fn decode_pause_schedule_req(
+    wire: v1::PauseScheduleRequest,
+) -> Result<SignedRequest<PauseScheduleRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: PauseScheduleRequest {
+            schedule_id: parse_schedule_id(&wire.schedule_id)?,
+        },
+    })
+}
+
+/// Encodes a signed [`ResumeScheduleRequest`] into [`v1::ResumeScheduleRequest`].
+#[must_use]
+pub fn encode_resume_schedule_req(
+    req: &SignedRequest<ResumeScheduleRequest>,
+) -> v1::ResumeScheduleRequest {
+    v1::ResumeScheduleRequest {
+        envelope: encode_envelope(req),
+        schedule_id: req.payload.schedule_id.to_string(),
+        ..Default::default()
+    }
+}
+
+/// Decodes a [`v1::ResumeScheduleRequest`] into a signed [`ResumeScheduleRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when fields are missing or malformed.
+pub fn decode_resume_schedule_req(
+    wire: v1::ResumeScheduleRequest,
+) -> Result<SignedRequest<ResumeScheduleRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: ResumeScheduleRequest {
+            schedule_id: parse_schedule_id(&wire.schedule_id)?,
+        },
+    })
+}
+
+/// Encodes a signed [`DeleteScheduleRequest`] into [`v1::DeleteScheduleRequest`].
+#[must_use]
+pub fn encode_delete_schedule_req(
+    req: &SignedRequest<DeleteScheduleRequest>,
+) -> v1::DeleteScheduleRequest {
+    v1::DeleteScheduleRequest {
+        envelope: encode_envelope(req),
+        schedule_id: req.payload.schedule_id.to_string(),
+        ..Default::default()
+    }
+}
+
+/// Decodes a [`v1::DeleteScheduleRequest`] into a signed [`DeleteScheduleRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when fields are missing or malformed.
+pub fn decode_delete_schedule_req(
+    wire: v1::DeleteScheduleRequest,
+) -> Result<SignedRequest<DeleteScheduleRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: DeleteScheduleRequest {
+            schedule_id: parse_schedule_id(&wire.schedule_id)?,
+        },
+    })
+}
+
+/// Encodes [`ScheduleListQuery`] into [`v1::ListSchedulesRequest`].
+#[must_use]
+pub fn encode_schedule_list_query(query: &ScheduleListQuery) -> v1::ListSchedulesRequest {
+    v1::ListSchedulesRequest {
+        status: query.status.map(encode_schedule_status),
+        after_name: query.after_name.clone(),
+        limit: query.limit.map(|n| u64::try_from(n).unwrap_or(u64::MAX)),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::ListSchedulesRequest`] into [`ScheduleListQuery`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `status` or `limit` is invalid.
+pub fn decode_schedule_list_query(
+    wire: v1::ListSchedulesRequest,
+) -> Result<ScheduleListQuery, PromiseServerError> {
+    let status = wire.status.map(decode_schedule_status).transpose()?;
+    let limit = wire
+        .limit
+        .map(|n| {
+            usize::try_from(n)
+                .map_err(|_| PromiseServerError::InvalidRequest(String::from("limit out of range")))
+        })
+        .transpose()?;
+    Ok(ScheduleListQuery {
+        status,
+        after_name: wire.after_name,
+        limit,
+    })
+}
+
+/// Encodes [`SchedulePage`] into [`v1::ListSchedulesResponse`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when any schedule fails to encode.
+pub fn encode_schedule_page(
+    page: &SchedulePage,
+) -> Result<v1::ListSchedulesResponse, PromiseServerError> {
+    let schedules = page
+        .schedules
+        .iter()
+        .map(encode_schedule)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(v1::ListSchedulesResponse {
+        schedules,
+        next_after_name: page.next_after_name.clone(),
+        ..Default::default()
+    })
+}
+
+/// Decodes [`v1::ListSchedulesResponse`] into [`SchedulePage`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when any schedule fails to decode.
+pub fn decode_schedule_page(
+    wire: v1::ListSchedulesResponse,
+) -> Result<SchedulePage, PromiseServerError> {
+    let schedules = wire
+        .schedules
+        .into_iter()
+        .map(decode_schedule)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(SchedulePage {
+        schedules,
+        next_after_name: wire.next_after_name,
+    })
+}
+
+/// Encodes [`TickSchedulesReport`] into [`v1::TickSchedulesResponse`].
+#[must_use]
+pub fn encode_tick_schedules_report(report: &TickSchedulesReport) -> v1::TickSchedulesResponse {
+    v1::TickSchedulesResponse {
+        fired_promise_ids: report
+            .fired_promise_ids
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        skipped_schedule_ids: report
+            .skipped_schedule_ids
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        cancelled_promise_ids: report
+            .cancelled_promise_ids
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        ready_delayed_promises: report
+            .ready_delayed_promises
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        next_wake_at: report.next_wake_at,
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::TickSchedulesResponse`] into [`TickSchedulesReport`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when any identifier is invalid.
+pub fn decode_tick_schedules_report(
+    wire: &v1::TickSchedulesResponse,
+) -> Result<TickSchedulesReport, PromiseServerError> {
+    let fired_promise_ids = wire
+        .fired_promise_ids
+        .iter()
+        .map(|raw| parse_promise_id(raw))
+        .collect::<Result<Vec<_>, _>>()?;
+    let skipped_schedule_ids = wire
+        .skipped_schedule_ids
+        .iter()
+        .map(|raw| parse_schedule_id(raw))
+        .collect::<Result<Vec<_>, _>>()?;
+    let cancelled_promise_ids = wire
+        .cancelled_promise_ids
+        .iter()
+        .map(|raw| parse_promise_id(raw))
+        .collect::<Result<Vec<_>, _>>()?;
+    let ready_delayed_promises = wire
+        .ready_delayed_promises
+        .iter()
+        .map(|raw| parse_promise_id(raw))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(TickSchedulesReport {
+        fired_promise_ids,
+        skipped_schedule_ids,
+        cancelled_promise_ids,
+        ready_delayed_promises,
+        next_wake_at: wire.next_wake_at,
+    })
+}
+
 // ── Lossless error mapping ──────────────────────────────────────────────────
 
 #[allow(clippy::too_many_lines)]
@@ -1306,6 +2289,57 @@ fn encode_error_parts(err: &PromiseServerError) -> (Code, v1::PromiseErrorDetail
                     Code::FailedPrecondition,
                     v1::PromiseErrorKind::DocumentVersionConflict,
                 )
+            }
+            PromiseStoreError::NotReadyYet { start_at } => {
+                detail.not_ready_start_at = Some(*start_at);
+                (Code::FailedPrecondition, v1::PromiseErrorKind::NotReadyYet)
+            }
+            PromiseStoreError::InvalidSchedule { reason } => {
+                detail.message.clone_from(reason);
+                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidSchedule)
+            }
+            PromiseStoreError::ScheduleNotFound(id) => {
+                detail.schedule_id = Some(id.to_string());
+                (Code::NotFound, v1::PromiseErrorKind::ScheduleNotFound)
+            }
+            PromiseStoreError::UnauthorizedScheduleAction => (
+                Code::PermissionDenied,
+                v1::PromiseErrorKind::UnauthorizedScheduleAction,
+            ),
+            PromiseStoreError::InvalidRetryPolicy { reason } => {
+                detail.message.clone_from(reason);
+                (
+                    Code::InvalidArgument,
+                    v1::PromiseErrorKind::InvalidRetryPolicy,
+                )
+            }
+            PromiseStoreError::InvalidQuarantinePolicy { reason } => {
+                detail.message.clone_from(reason);
+                (
+                    Code::InvalidArgument,
+                    v1::PromiseErrorKind::InvalidQuarantinePolicy,
+                )
+            }
+            PromiseStoreError::InvalidAncestryGroupId { reason } => {
+                detail.message.clone_from(reason);
+                (
+                    Code::InvalidArgument,
+                    v1::PromiseErrorKind::InvalidAncestryGroupId,
+                )
+            }
+            PromiseStoreError::Quarantined {
+                action_name,
+                version,
+                scope_key,
+                quarantine_level,
+                requests_rejected,
+            } => {
+                detail.action_name = Some(action_name.clone());
+                detail.version = Some(version.clone());
+                detail.scope_key = Some(scope_key.clone());
+                detail.quarantine_level = Some(*quarantine_level);
+                detail.requests_rejected = Some(*requests_rejected);
+                (Code::ResourceExhausted, v1::PromiseErrorKind::Quarantined)
             }
             PromiseStoreError::MissingContext => {
                 (Code::Internal, v1::PromiseErrorKind::MissingContext)
@@ -1482,6 +2516,57 @@ fn decode_error_detail(detail: v1::PromiseErrorDetail) -> PromiseServerError {
             }
         }
         Some(v1::PromiseErrorKind::WorkerLimitExceeded) => PromiseServerError::WorkerLimitExceeded,
+        Some(v1::PromiseErrorKind::NotReadyYet) => {
+            PromiseServerError::Store(PromiseStoreError::NotReadyYet {
+                start_at: detail.not_ready_start_at.unwrap_or(0),
+            })
+        }
+        Some(v1::PromiseErrorKind::InvalidSchedule) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidSchedule {
+                reason: detail.message,
+            })
+        }
+        Some(v1::PromiseErrorKind::ScheduleNotFound) => match detail
+            .schedule_id
+            .as_deref()
+            .map(parse_schedule_id)
+            .transpose()
+        {
+            Ok(Some(id)) => PromiseServerError::Store(PromiseStoreError::ScheduleNotFound(id)),
+            Ok(None) => PromiseServerError::Store(PromiseStoreError::Storage(String::from(
+                "ScheduleNotFound error detail missing schedule_id",
+            ))),
+            Err(err) => PromiseServerError::Store(PromiseStoreError::Storage(format!(
+                "ScheduleNotFound error detail decode failed: {err}"
+            ))),
+        },
+        Some(v1::PromiseErrorKind::UnauthorizedScheduleAction) => {
+            PromiseServerError::Store(PromiseStoreError::UnauthorizedScheduleAction)
+        }
+        Some(v1::PromiseErrorKind::InvalidRetryPolicy) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidRetryPolicy {
+                reason: detail.message,
+            })
+        }
+        Some(v1::PromiseErrorKind::InvalidQuarantinePolicy) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidQuarantinePolicy {
+                reason: detail.message,
+            })
+        }
+        Some(v1::PromiseErrorKind::InvalidAncestryGroupId) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidAncestryGroupId {
+                reason: detail.message,
+            })
+        }
+        Some(v1::PromiseErrorKind::Quarantined) => {
+            PromiseServerError::Store(PromiseStoreError::Quarantined {
+                action_name: detail.action_name.unwrap_or_default(),
+                version: detail.version.unwrap_or_default(),
+                scope_key: detail.scope_key.unwrap_or_default(),
+                quarantine_level: detail.quarantine_level.unwrap_or(0),
+                requests_rejected: detail.requests_rejected.unwrap_or(0),
+            })
+        }
         Some(v1::PromiseErrorKind::Unspecified) | None => {
             PromiseServerError::InvalidRequest(detail.message)
         }

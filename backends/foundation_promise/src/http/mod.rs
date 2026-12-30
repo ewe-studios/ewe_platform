@@ -1,12 +1,15 @@
 //! Plain Hypertext Transfer Protocol (HTTP) and JavaScript Object Notation (JSON) router.
 
-use crate::core::codec::parse_promise_id;
+use crate::core::codec::{parse_promise_id, parse_schedule_id};
 use crate::core::config::{PromiseServerError, RegisterWorkerPayload};
 use crate::core::server::PromiseServer;
 use foundation_core::durable::promises::shared::{
-    AuditEventQuery, CancelPromiseRequest, CreatePromiseRequest, CreateTaskRequest,
-    LockTaskRequest, PromiseStore, PromiseStoreError, ReleaseLockRequest, RenewLeaseRequest,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, UpdateDocumentRequest,
+    AuditEventQuery, CancelPromiseRequest, ClearQuarantineRequest, CreatePromiseRequest,
+    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    PauseScheduleRequest, PromiseId, PromiseStore, PromiseStoreError, QuarantineListQuery,
+    QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
+    ScheduleListQuery, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    UpdateDocumentRequest,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -34,6 +37,17 @@ pub const HTTP_JSON_ROUTES: &[&str] = &[
     "/v1/workers/register",
     "/v1/workers",
     "/v1/audit",
+    "/v1/schedules",
+    "/v1/schedules/by-name/:unique_name",
+    "/v1/schedules/tick",
+    "/v1/schedules/:id",
+    "/v1/schedules/:id/pause",
+    "/v1/schedules/:id/resume",
+    "/v1/schedules/:id/delete",
+    "/v1/quarantines",
+    "/v1/quarantines/clear",
+    "/v1/quarantines/:action_name/:version/:scope_key",
+    "/v1/ancestry/:group_id",
 ];
 
 /// Structured response returned by [`PromiseJsonRouter::handle_request`].
@@ -78,62 +92,98 @@ impl HttpJsonResponse {
         }
     }
 
+    fn store_error_to_http(
+        store_err: &PromiseStoreError,
+    ) -> (u16, &'static str, serde_json::Value) {
+        match store_err {
+            PromiseStoreError::NotFound => (404, "not_found", serde_json::Value::Null),
+            PromiseStoreError::InvalidSignature => {
+                (403, "unauthenticated", serde_json::Value::Null)
+            }
+            PromiseStoreError::NotOwner | PromiseStoreError::UnauthorizedCancel => {
+                (403, "permission_denied", serde_json::Value::Null)
+            }
+            PromiseStoreError::ParameterConflict => {
+                (409, "parameter_conflict", serde_json::Value::Null)
+            }
+            PromiseStoreError::AlreadySettled(promise) => (
+                409,
+                "already_settled",
+                serde_json::to_value(promise).unwrap_or(serde_json::Value::Null),
+            ),
+            PromiseStoreError::DocumentVersionConflict { expected, actual } => (
+                409,
+                "document_version_conflict",
+                json!({ "expected": expected, "actual": actual }),
+            ),
+            PromiseStoreError::NotReadyYet { start_at } => {
+                (412, "not_ready_yet", json!({ "start_at": start_at }))
+            }
+            PromiseStoreError::ScheduleNotFound(id) => (
+                404,
+                "schedule_not_found",
+                json!({ "schedule_id": id.to_string() }),
+            ),
+            PromiseStoreError::UnauthorizedScheduleAction => {
+                (403, "unauthorized_schedule_action", serde_json::Value::Null)
+            }
+            PromiseStoreError::NotLocked
+            | PromiseStoreError::FenceMismatch
+            | PromiseStoreError::LeaseExpired
+            | PromiseStoreError::DeadlineExpired
+            | PromiseStoreError::BlockedByPendingChildren
+            | PromiseStoreError::VersionMismatch
+            | PromiseStoreError::DirectTasklessSettleForbidden => {
+                (412, "failed_precondition", serde_json::Value::Null)
+            }
+            PromiseStoreError::LimitExceeded => (413, "limit_exceeded", serde_json::Value::Null),
+            PromiseStoreError::Quarantined {
+                action_name,
+                version,
+                scope_key,
+                quarantine_level,
+                requests_rejected,
+            } => (
+                429,
+                "quarantined",
+                json!({
+                    "action_name": action_name,
+                    "version": version,
+                    "scope_key": scope_key,
+                    "quarantine_level": quarantine_level,
+                    "requests_rejected": requests_rejected,
+                }),
+            ),
+            PromiseStoreError::MissingContext | PromiseStoreError::Storage(_) => {
+                (500, "internal", serde_json::Value::Null)
+            }
+            PromiseStoreError::PastDeadline
+            | PromiseStoreError::InvalidDeadline
+            | PromiseStoreError::InvalidLeaseDuration
+            | PromiseStoreError::InvalidLineage
+            | PromiseStoreError::InvalidNameLimits
+            | PromiseStoreError::ReservedTaskPrefix
+            | PromiseStoreError::InvalidPromiseName
+            | PromiseStoreError::InvalidSegment
+            | PromiseStoreError::SegmentTooLong
+            | PromiseStoreError::NameTooLong
+            | PromiseStoreError::NestingDepthExceeded
+            | PromiseStoreError::InvalidCompactIdLength
+            | PromiseStoreError::InvalidSettlementStatus
+            | PromiseStoreError::InvalidPayload(_)
+            | PromiseStoreError::InvalidDocument { .. }
+            | PromiseStoreError::InvalidSchedule { .. }
+            | PromiseStoreError::InvalidRetryPolicy { .. }
+            | PromiseStoreError::InvalidQuarantinePolicy { .. }
+            | PromiseStoreError::InvalidAncestryGroupId { .. } => {
+                (400, "invalid_argument", serde_json::Value::Null)
+            }
+        }
+    }
+
     fn from_server_error(err: &PromiseServerError) -> Self {
         let (status, code, detail) = match err {
-            PromiseServerError::Store(store_err) => match store_err {
-                PromiseStoreError::NotFound => (404, "not_found", serde_json::Value::Null),
-                PromiseStoreError::InvalidSignature => {
-                    (403, "unauthenticated", serde_json::Value::Null)
-                }
-                PromiseStoreError::NotOwner | PromiseStoreError::UnauthorizedCancel => {
-                    (403, "permission_denied", serde_json::Value::Null)
-                }
-                PromiseStoreError::ParameterConflict => {
-                    (409, "parameter_conflict", serde_json::Value::Null)
-                }
-                PromiseStoreError::AlreadySettled(promise) => (
-                    409,
-                    "already_settled",
-                    serde_json::to_value(promise).unwrap_or(serde_json::Value::Null),
-                ),
-                PromiseStoreError::DocumentVersionConflict { expected, actual } => (
-                    409,
-                    "document_version_conflict",
-                    json!({ "expected": expected, "actual": actual }),
-                ),
-                PromiseStoreError::NotLocked
-                | PromiseStoreError::FenceMismatch
-                | PromiseStoreError::LeaseExpired
-                | PromiseStoreError::DeadlineExpired
-                | PromiseStoreError::BlockedByPendingChildren
-                | PromiseStoreError::VersionMismatch
-                | PromiseStoreError::DirectTasklessSettleForbidden => {
-                    (412, "failed_precondition", serde_json::Value::Null)
-                }
-                PromiseStoreError::LimitExceeded => {
-                    (413, "limit_exceeded", serde_json::Value::Null)
-                }
-                PromiseStoreError::MissingContext | PromiseStoreError::Storage(_) => {
-                    (500, "internal", serde_json::Value::Null)
-                }
-                PromiseStoreError::PastDeadline
-                | PromiseStoreError::InvalidDeadline
-                | PromiseStoreError::InvalidLeaseDuration
-                | PromiseStoreError::InvalidLineage
-                | PromiseStoreError::InvalidNameLimits
-                | PromiseStoreError::ReservedTaskPrefix
-                | PromiseStoreError::InvalidPromiseName
-                | PromiseStoreError::InvalidSegment
-                | PromiseStoreError::SegmentTooLong
-                | PromiseStoreError::NameTooLong
-                | PromiseStoreError::NestingDepthExceeded
-                | PromiseStoreError::InvalidCompactIdLength
-                | PromiseStoreError::InvalidSettlementStatus
-                | PromiseStoreError::InvalidPayload(_)
-                | PromiseStoreError::InvalidDocument { .. } => {
-                    (400, "invalid_argument", serde_json::Value::Null)
-                }
-            },
+            PromiseServerError::Store(store_err) => Self::store_error_to_http(store_err),
             PromiseServerError::UnregisteredAction {
                 action_name,
                 version,
@@ -195,6 +245,84 @@ fn parse_audit_query(query: Option<&str>) -> Result<AuditEventQuery, PromiseServ
     Ok(parsed)
 }
 
+fn parse_schedule_list_query(query: Option<&str>) -> Result<ScheduleListQuery, PromiseServerError> {
+    let mut parsed = ScheduleListQuery::default();
+    let Some(raw_query) = query else {
+        return Ok(parsed);
+    };
+    for pair in raw_query.split('&').filter(|s| !s.is_empty()) {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        match key {
+            "status" if !value.is_empty() => {
+                let status = ScheduleStatus::from_str_name(value).map_err(|err| {
+                    PromiseServerError::InvalidRequest(format!("invalid status: {err}"))
+                })?;
+                parsed.status = Some(status);
+            }
+            "after_name" if !value.is_empty() => {
+                parsed.after_name = Some(value.to_owned());
+            }
+            "limit" if !value.is_empty() => {
+                let limit = value.parse::<usize>().map_err(|err| {
+                    PromiseServerError::InvalidRequest(format!("invalid limit: {err}"))
+                })?;
+                parsed.limit = Some(limit);
+            }
+            _ => {}
+        }
+    }
+    Ok(parsed)
+}
+
+fn parse_quarantine_list_query(
+    query: Option<&str>,
+) -> Result<QuarantineListQuery, PromiseServerError> {
+    let mut parsed = QuarantineListQuery::default();
+    let Some(raw_query) = query else {
+        return Ok(parsed);
+    };
+    for pair in raw_query.split('&').filter(|s| !s.is_empty()) {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        match key {
+            "status" if !value.is_empty() => {
+                let status = QuarantineStatus::from_str_name(value).map_err(|err| {
+                    PromiseServerError::InvalidRequest(format!("invalid status: {err}"))
+                })?;
+                parsed.status = Some(status);
+            }
+            "action_name" if !value.is_empty() => {
+                parsed.action_name = Some(value.to_owned());
+            }
+            "scope_key" if !value.is_empty() => {
+                parsed.scope_key = Some(value.to_owned());
+            }
+            "limit" if !value.is_empty() => {
+                let limit = value.parse::<usize>().map_err(|err| {
+                    PromiseServerError::InvalidRequest(format!("invalid limit: {err}"))
+                })?;
+                parsed.limit = Some(limit);
+            }
+            _ => {}
+        }
+    }
+    Ok(parsed)
+}
+
+fn parse_ancestry_exclude_query(
+    query: Option<&str>,
+) -> Result<Option<PromiseId>, PromiseServerError> {
+    let Some(raw_query) = query else {
+        return Ok(None);
+    };
+    for pair in raw_query.split('&').filter(|s| !s.is_empty()) {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if key == "exclude_promise_id" && !value.is_empty() {
+            return Ok(Some(parse_promise_id(value)?));
+        }
+    }
+    Ok(None)
+}
+
 /// Representational State Transfer (REST) JSON router backed by [`PromiseServer`].
 pub struct PromiseJsonRouter<S: PromiseStore + 'static> {
     server: Arc<PromiseServer<S>>,
@@ -248,10 +376,15 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                     Err(err) => return HttpJsonResponse::from_server_error(&err),
                 };
                 match self.server.create_promise(req).await {
-                    Ok(outcome) => HttpJsonResponse::ok_json(&json!({
-                        "created": outcome.is_created(),
-                        "promise": outcome.into_promise(),
-                    })),
+                    Ok(outcome) => {
+                        let created = outcome.is_created();
+                        let (promise, ancestry) = outcome.into_parts();
+                        HttpJsonResponse::ok_json(&json!({
+                            "created": created,
+                            "promise": promise,
+                            "ancestry": ancestry,
+                        }))
+                    }
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }
@@ -363,10 +496,15 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                     Err(err) => return HttpJsonResponse::from_server_error(&err),
                 };
                 match self.server.create_task(req).await {
-                    Ok(outcome) => HttpJsonResponse::ok_json(&json!({
-                        "created": outcome.is_created(),
-                        "promise": outcome.into_promise(),
-                    })),
+                    Ok(outcome) => {
+                        let created = outcome.is_created();
+                        let (promise, ancestry) = outcome.into_parts();
+                        HttpJsonResponse::ok_json(&json!({
+                            "created": created,
+                            "promise": promise,
+                            "ancestry": ancestry,
+                        }))
+                    }
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }
@@ -506,6 +644,181 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                 };
                 match self.server.list_audit_events(parsed_query).await {
                     Ok(page) => HttpJsonResponse::ok_json(&page),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "schedules"]) => {
+                let req: SignedRequest<CreateScheduleRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.create_schedule(req).await {
+                    Ok(outcome) => HttpJsonResponse::ok_json(&json!({
+                        "created": outcome.is_created(),
+                        "schedule": outcome.into_schedule(),
+                    })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "schedules"]) => {
+                let parsed_query = match parse_schedule_list_query(query) {
+                    Ok(q) => q,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.list_schedules(parsed_query).await {
+                    Ok(page) => HttpJsonResponse::ok_json(&page),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "schedules", "tick"]) => match self.server.tick_schedules().await {
+                Ok(report) => HttpJsonResponse::ok_json(&report),
+                Err(err) => HttpJsonResponse::from_server_error(&err),
+            },
+
+            ("GET", ["v1", "schedules", "by-name", unique_name]) => {
+                match self.server.get_schedule_by_name(unique_name).await {
+                    Ok(Some(schedule)) => {
+                        HttpJsonResponse::ok_json(&json!({ "schedule": schedule }))
+                    }
+                    Ok(None) => HttpJsonResponse::from_server_error(&PromiseServerError::Store(
+                        PromiseStoreError::NotFound,
+                    )),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "schedules", id_raw]) => {
+                let id = match parse_schedule_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.get_schedule_by_id(id).await {
+                    Ok(Some(schedule)) => {
+                        HttpJsonResponse::ok_json(&json!({ "schedule": schedule }))
+                    }
+                    Ok(None) => HttpJsonResponse::from_server_error(&PromiseServerError::Store(
+                        PromiseStoreError::ScheduleNotFound(id),
+                    )),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "schedules", id_raw, "pause"]) => {
+                let path_id = match parse_schedule_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<PauseScheduleRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.schedule_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path schedule_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.pause_schedule(req).await {
+                    Ok(schedule) => HttpJsonResponse::ok_json(&json!({ "schedule": schedule })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "schedules", id_raw, "resume"]) => {
+                let path_id = match parse_schedule_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<ResumeScheduleRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.schedule_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path schedule_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.resume_schedule(req).await {
+                    Ok(schedule) => HttpJsonResponse::ok_json(&json!({ "schedule": schedule })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "schedules", id_raw, "delete"]) => {
+                let path_id = match parse_schedule_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<DeleteScheduleRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.schedule_id != path_id {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path schedule_id does not match signed payload",
+                        )),
+                    );
+                }
+                match self.server.delete_schedule(req).await {
+                    Ok(schedule) => HttpJsonResponse::ok_json(&json!({ "schedule": schedule })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "quarantines"]) => {
+                let parsed_query = match parse_quarantine_list_query(query) {
+                    Ok(q) => q,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.list_quarantines(parsed_query).await {
+                    Ok(page) => HttpJsonResponse::ok_json(&page),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "quarantines", "clear"]) => {
+                let req: SignedRequest<ClearQuarantineRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.clear_quarantine(req).await {
+                    Ok(record) => HttpJsonResponse::ok_json(&json!({ "record": record })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "quarantines", action_name, version, scope_key]) => {
+                match self
+                    .server
+                    .get_quarantine(action_name, version, scope_key)
+                    .await
+                {
+                    Ok(Some(record)) => HttpJsonResponse::ok_json(&json!({ "record": record })),
+                    Ok(None) => HttpJsonResponse::from_server_error(&PromiseServerError::Store(
+                        PromiseStoreError::NotFound,
+                    )),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "ancestry", group_id]) => {
+                let exclude_promise_id = match parse_ancestry_exclude_query(query) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self
+                    .server
+                    .get_ancestry_latest(group_id, exclude_promise_id)
+                    .await
+                {
+                    Ok(snapshot) => HttpJsonResponse::ok_json(&snapshot),
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }

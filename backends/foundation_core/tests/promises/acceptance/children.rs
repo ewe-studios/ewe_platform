@@ -1112,8 +1112,11 @@ impl<'a> PromiseChildrenDsl<'a> {
                 version: Some("1.0.0".to_owned()),
                 data: PromisePayload::text("payload"),
                 metadata: BTreeMap::new(),
+                start_at: None,
                 deadline: Some(locked.deadline),
                 document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
             }))
             .await
             .expect("Worker 1 creates pending taskless child");

@@ -379,8 +379,11 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             version: Some(DEFAULT_VERSION.to_owned()),
             data: PromisePayload::binary(b"payload"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline,
             document,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         }
     }
 
@@ -399,8 +402,12 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
             version: DEFAULT_VERSION.to_owned(),
             data: PromisePayload::binary(b"payload"),
             metadata: BTreeMap::new(),
+            start_at: None,
             deadline,
             document,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
         }
     }
 
@@ -522,8 +529,11 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
                     version: Some(DEFAULT_VERSION.to_owned()),
                     data: PromisePayload::binary(b"child"),
                     metadata: BTreeMap::new(),
+                    start_at: None,
                     deadline: Some(deadline),
                     document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
                 },
             )
             .await
@@ -651,6 +661,7 @@ impl<'a, D: PromiseDocumentsProtocol> PromiseDocumentsDsl<'a, D> {
                     version: DEFAULT_VERSION.to_owned(),
                     status: TaskStatus::Fulfilled,
                     result: Some(PromisePayload::binary(b"done")),
+                    retryable: false,
                 },
             )
             .await
