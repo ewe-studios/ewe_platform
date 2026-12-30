@@ -1,5 +1,9 @@
 //! Plan and run serialized mobile acceptance and visual tests per device.
 
+pub use crate::mobile_report::{
+    render_html_report, render_junit_xml, write_failure_bundle, write_html_report,
+    write_junit_report, FailureArtifacts, FailureBundle,
+};
 use crate::CiEnvironment;
 use clap::Args;
 use foundation_tasks::{
@@ -13,9 +17,12 @@ use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     ffi::{OsStr, OsString},
     fs::{self, File, OpenOptions, TryLockError},
-    io::{self, Seek, SeekFrom, Write},
+    io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
     time::Duration,
 };
 
@@ -42,12 +49,21 @@ pub const DEFAULT_DIAGNOSTIC_LINE_BYTES: usize = 512;
 pub const DEFAULT_PREFLIGHT_CAPTURE_BYTES: usize = 2 * 1024 * 1024;
 /// Default maximum byte length buffered for one Cargo prebuild JSON line.
 pub const DEFAULT_PREBUILD_LINE_BYTES: usize = 1024 * 1024;
+/// Default maximum parallel Android devices claimed by the mobile runner.
+/// Conservative default (1) protects host memory and processor capacity.
+pub const DEFAULT_MAX_PARALLEL_ANDROID: usize = 1;
+/// Default maximum parallel iOS simulators claimed by the mobile runner.
+/// Conservative default (1) protects host memory and processor capacity.
+pub const DEFAULT_MAX_PARALLEL_IOS: usize = 1;
+/// Default maximum byte size read from a `--timing-history` JSON report file (4 MiB).
+pub const DEFAULT_TIMING_HISTORY_MAX_BYTES: usize = 4 * 1024 * 1024;
 
 const LOCK_DIR_ENV: &str = "EWE_MOBILE_TEST_LOCK_DIR";
 const CARGO_BIN_ENV: &str = "EWE_MOBILE_TEST_CARGO_BIN";
 const ADB_BIN_ENV: &str = "EWE_MOBILE_TEST_ADB_BIN";
 const XCRUN_BIN_ENV: &str = "EWE_MOBILE_TEST_XCRUN_BIN";
 const SKIP_PREFLIGHT_ENV: &str = "EWE_MOBILE_TEST_SKIP_PREFLIGHT";
+const APP_ID_ENV: &str = "EWE_MOBILE_TEST_APP_ID";
 
 /// Alias for [`RunnerConfig`] for callers that use the mobile test config name.
 pub type MobileTestConfig = RunnerConfig;
@@ -176,6 +192,14 @@ pub struct RunnerConfig {
     pub preflight_capture_bytes: usize,
     /// Maximum byte length buffered for one Cargo prebuild JSON line.
     pub prebuild_line_bytes: usize,
+    /// Maximum parallel Android emulators or devices used simultaneously (default: 1).
+    pub max_parallel_android: usize,
+    /// Maximum parallel iOS simulators used simultaneously (default: 1).
+    pub max_parallel_ios: usize,
+    /// Clean the target application data container between suites when enabled (default: false).
+    pub clean_app_container: bool,
+    /// Maximum byte size read from a `--timing-history` report file (default: 4 MiB).
+    pub timing_history_max_bytes: usize,
 }
 
 impl Default for RunnerConfig {
@@ -194,6 +218,10 @@ impl Default for RunnerConfig {
             diagnostic_line_bytes: DEFAULT_DIAGNOSTIC_LINE_BYTES,
             preflight_capture_bytes: DEFAULT_PREFLIGHT_CAPTURE_BYTES,
             prebuild_line_bytes: DEFAULT_PREBUILD_LINE_BYTES,
+            max_parallel_android: DEFAULT_MAX_PARALLEL_ANDROID,
+            max_parallel_ios: DEFAULT_MAX_PARALLEL_IOS,
+            clean_app_container: false,
+            timing_history_max_bytes: DEFAULT_TIMING_HISTORY_MAX_BYTES,
         }
     }
 }
@@ -288,6 +316,43 @@ impl RunnerConfig {
     pub const fn with_prebuild_line_bytes(mut self, bytes: usize) -> Self {
         self.prebuild_line_bytes = bytes;
         self
+    }
+
+    /// Override the maximum parallel Android devices claimed by the runner.
+    #[must_use]
+    pub const fn with_max_parallel_android(mut self, count: usize) -> Self {
+        self.max_parallel_android = count;
+        self
+    }
+
+    /// Override the maximum parallel iOS simulators claimed by the runner.
+    #[must_use]
+    pub const fn with_max_parallel_ios(mut self, count: usize) -> Self {
+        self.max_parallel_ios = count;
+        self
+    }
+
+    /// Enable or disable application data container cleanup between suites.
+    #[must_use]
+    pub const fn with_clean_app_container(mut self, enabled: bool) -> Self {
+        self.clean_app_container = enabled;
+        self
+    }
+
+    /// Override the maximum byte size read from a `--timing-history` report file.
+    #[must_use]
+    pub const fn with_timing_history_max_bytes(mut self, bytes: usize) -> Self {
+        self.timing_history_max_bytes = bytes;
+        self
+    }
+
+    /// Return the configured parallel device cap for `platform`.
+    #[must_use]
+    pub const fn max_parallel_for(&self, platform: MobilePlatform) -> usize {
+        match platform {
+            MobilePlatform::Android => self.max_parallel_android,
+            MobilePlatform::Ios => self.max_parallel_ios,
+        }
     }
 }
 
@@ -604,6 +669,21 @@ fn validate_runner_config(runner: &RunnerConfig) -> Result<(), TaskError> {
     if runner.prebuild_line_bytes == 0 {
         return Err(TaskError::operation(
             "runner.prebuild_line_bytes must be greater than zero",
+        ));
+    }
+    if runner.max_parallel_android == 0 {
+        return Err(TaskError::operation(
+            "runner.max_parallel_android must be greater than zero",
+        ));
+    }
+    if runner.max_parallel_ios == 0 {
+        return Err(TaskError::operation(
+            "runner.max_parallel_ios must be greater than zero",
+        ));
+    }
+    if runner.timing_history_max_bytes == 0 {
+        return Err(TaskError::operation(
+            "runner.timing_history_max_bytes must be greater than zero",
         ));
     }
     Ok(())
@@ -1096,6 +1176,141 @@ pub fn validate_simctl_devices_json(device: &str, stdout: &str) -> Result<(), Ta
     }
 }
 
+/// Parse ready device serials from `adb devices` output.
+///
+/// Only entries in state `device` are returned; offline and unauthorized entries are ignored.
+#[must_use]
+pub fn parse_adb_devices_output(stdout: &str) -> Vec<String> {
+    let mut devices = Vec::new();
+    let mut seen = BTreeSet::new();
+    for line in stdout.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("List of devices") || trimmed.starts_with('*')
+        {
+            continue;
+        }
+        let mut parts = trimmed.split_whitespace();
+        if let (Some(serial), Some(state)) = (parts.next(), parts.next()) {
+            if state == "device" && seen.insert(serial.to_owned()) {
+                devices.push(serial.to_owned());
+            }
+        }
+    }
+    devices
+}
+
+/// Parse booted simulator identifiers from `xcrun simctl list devices booted -j` output.
+///
+/// # Errors
+/// Returns an error when the JSON output cannot be parsed.
+pub fn parse_booted_simctl_devices_json(stdout: &str) -> Result<Vec<String>, TaskError> {
+    let parsed: SimctlDeviceList = serde_json::from_str(stdout).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot parse 'xcrun simctl list devices booted -j' output: {error}"
+        ))
+    })?;
+    let mut devices = Vec::new();
+    let mut seen = BTreeSet::new();
+    for entry in parsed.devices.values().flatten() {
+        if entry.state == "Booted" && seen.insert(entry.udid.clone()) {
+            devices.push(entry.udid.clone());
+        }
+    }
+    Ok(devices)
+}
+
+/// Load per-step duration history from a prior `--report-json` file within `max_bytes`.
+///
+/// Keys are `(platform, suite, component)` mapped to `duration_ms`.
+///
+/// # Errors
+/// Returns an error when the file cannot be opened, exceeds `max_bytes`, or cannot be parsed as [`MobileRunReport`].
+pub fn load_timing_history(
+    path: &Path,
+    max_bytes: usize,
+) -> Result<BTreeMap<(String, String, String), u64>, TaskError> {
+    if max_bytes == 0 {
+        return Err(TaskError::operation(
+            "timing_history_max_bytes must be greater than zero",
+        ));
+    }
+    let file = File::open(path).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot open timing history {}: {error}",
+            path.display()
+        ))
+    })?;
+    let limit = u64::try_from(max_bytes)
+        .unwrap_or(u64::MAX)
+        .saturating_add(1);
+    let mut raw = Vec::new();
+    file.take(limit).read_to_end(&mut raw).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot read timing history {}: {error}",
+            path.display()
+        ))
+    })?;
+    if raw.len() > max_bytes {
+        return Err(TaskError::operation(format!(
+            "Timing history {} exceeds maximum size of {max_bytes} bytes",
+            path.display()
+        )));
+    }
+    let report: MobileRunReport = serde_json::from_slice(&raw).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot parse timing history {}: {error}",
+            path.display()
+        ))
+    })?;
+    let mut map = BTreeMap::new();
+    for platform in &report.platforms {
+        for step in &platform.steps {
+            let key = (
+                platform.platform.clone(),
+                step.suite.clone(),
+                step.component.clone(),
+            );
+            map.entry(key)
+                .and_modify(|existing: &mut u64| *existing = (*existing).max(step.duration_ms))
+                .or_insert(step.duration_ms);
+        }
+    }
+    Ok(map)
+}
+
+/// Order steps longest-known-first using prior timing history.
+///
+/// Uses a stable sort so steps without timing history keep their original YAML order.
+pub fn order_steps_longest_first(
+    steps: &mut [PlannedStep],
+    platform: MobilePlatform,
+    history: &BTreeMap<(String, String, String), u64>,
+) {
+    if history.is_empty() {
+        return;
+    }
+    let platform_key = platform.as_str();
+    steps.sort_by(|left, right| {
+        let left_ms = history
+            .get(&(
+                platform_key.to_owned(),
+                left.suite.as_str().to_owned(),
+                left.component.clone(),
+            ))
+            .copied()
+            .unwrap_or(0);
+        let right_ms = history
+            .get(&(
+                platform_key.to_owned(),
+                right.suite.as_str().to_owned(),
+                right.component.clone(),
+            ))
+            .copied()
+            .unwrap_or(0);
+        right_ms.cmp(&left_ms)
+    });
+}
+
 /// Structured execution result for one component test step.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct StepReport {
@@ -1103,6 +1318,9 @@ pub struct StepReport {
     pub component: String,
     /// Suite name (`acceptance` or `visuals`).
     pub suite: String,
+    /// Target device serial or simulator identifier that ran this step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub device: Option<String>,
     /// Cargo test filter string.
     pub filter: String,
     /// Whether the step passed within its allowed attempts.
@@ -1208,6 +1426,27 @@ struct MobileTestArgs {
     /// Write the structured JSON run report to this file path.
     #[arg(long)]
     report_json: Option<PathBuf>,
+    /// Write a `JUnit` XML run report to this file path.
+    #[arg(long)]
+    report_junit: Option<PathBuf>,
+    /// Write a self-contained HTML run report to this file path.
+    #[arg(long)]
+    report_html: Option<PathBuf>,
+    /// Directory that stores bounded failure bundles for failed steps.
+    #[arg(long)]
+    artifacts_dir: Option<PathBuf>,
+    /// Optional prior `--report-json` file used to schedule steps longest-first.
+    #[arg(long)]
+    timing_history: Option<PathBuf>,
+    /// Override the maximum number of parallel Android devices claimed by the runner.
+    #[arg(long)]
+    max_parallel_android: Option<usize>,
+    /// Override the maximum number of parallel iOS simulators claimed by the runner.
+    #[arg(long)]
+    max_parallel_ios: Option<usize>,
+    /// Clean the application data container on each claimed device before running suites.
+    #[arg(long)]
+    clean_app_container: bool,
     /// Override the per-step timeout in seconds.
     #[arg(long)]
     step_timeout_seconds: Option<u64>,
@@ -1245,6 +1484,18 @@ async fn run_task(ctx: TaskContext, args: MobileTestArgs) -> TaskResult {
     let suite = SuiteSelection::parse(&args.suite)?;
     let lock_dir = resolve_lock_dir(&config.runner, &host);
 
+    let timing_history = match &args.timing_history {
+        Some(path) => {
+            let resolved = resolve_config_path(&host.root, path);
+            load_timing_history(&resolved, config.runner.timing_history_max_bytes)?
+        }
+        None => BTreeMap::new(),
+    };
+    let artifacts_dir = args
+        .artifacts_dir
+        .as_ref()
+        .map(|dir| resolve_config_path(&host.root, dir));
+
     let request = PlanRequest {
         platforms,
         group: args.group,
@@ -1253,9 +1504,12 @@ async fn run_task(ctx: TaskContext, args: MobileTestArgs) -> TaskResult {
         device: args.device,
         profile: args.profile,
         filter: args.filter,
-        lock_dir,
+        lock_dir: lock_dir.clone(),
     };
-    let plans = config.build_plan(&request)?;
+    let mut plans = config.build_plan(&request)?;
+    for plan in &mut plans {
+        order_steps_longest_first(&mut plan.steps, plan.platform, &timing_history);
+    }
     let cargo_bin = resolve_cargo_binary(&host);
 
     if args.dry_run {
@@ -1282,9 +1536,11 @@ async fn run_task(ctx: TaskContext, args: MobileTestArgs) -> TaskResult {
             &ctx,
             &host,
             plan,
+            &lock_dir,
             &cargo_bin,
             &config.runner,
             args.fail_fast,
+            artifacts_dir.as_deref(),
         )
         .await?;
         report.total_passed += platform_report.passed;
@@ -1300,6 +1556,14 @@ async fn run_task(ctx: TaskContext, args: MobileTestArgs) -> TaskResult {
     if let Some(report_path) = &args.report_json {
         let resolved = resolve_config_path(&host.root, report_path);
         write_json_report(&resolved, &report)?;
+    }
+    if let Some(junit_path) = &args.report_junit {
+        let resolved = resolve_config_path(&host.root, junit_path);
+        write_junit_report(&resolved, &report)?;
+    }
+    if let Some(html_path) = &args.report_html {
+        let resolved = resolve_config_path(&host.root, html_path);
+        write_html_report(&resolved, &report)?;
     }
 
     if report.total_failed > 0 {
@@ -1321,6 +1585,15 @@ fn apply_cli_runner_overrides(
     }
     if let Some(retries) = args.retries {
         runner.step_retries = retries;
+    }
+    if let Some(max_android) = args.max_parallel_android {
+        runner.max_parallel_android = max_android;
+    }
+    if let Some(max_ios) = args.max_parallel_ios {
+        runner.max_parallel_ios = max_ios;
+    }
+    if args.clean_app_container {
+        runner.clean_app_container = true;
     }
     if args.no_prebuild {
         runner.prebuild = false;
@@ -1447,19 +1720,26 @@ fn print_dry_run(plans: &[PlatformPlan], cargo_bin: &OsStr, prebuild: bool) -> T
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 async fn execute_platform_plan(
     ctx: &TaskContext,
     host: &CiEnvironment,
     plan: &PlatformPlan,
+    lock_dir: &Path,
     cargo_bin: &OsStr,
     runner: &RunnerConfig,
     fail_fast: bool,
+    artifacts_dir: Option<&Path>,
 ) -> Result<PlatformRunReport, TaskError> {
     let clock = ctx.context().clock();
     let plan_started = clock.now();
 
+    let devices = resolve_pool_devices(ctx, host, plan, runner).await?;
+
     if runner.preflight {
-        run_device_preflight(ctx, host, plan, runner).await?;
+        for device in &devices {
+            run_device_preflight_for_device(ctx, host, plan.platform, device, runner).await?;
+        }
     }
 
     let prebuild_started = clock.now();
@@ -1473,46 +1753,101 @@ async fn execute_platform_plan(
 
     let poll_interval = Duration::from_millis(runner.lock_poll_millis);
     let lock_timeout = Duration::from_secs(runner.lock_timeout_seconds);
-    println!(
-        "Acquiring device lock for {} ({}): {}",
-        plan.platform.as_str(),
-        plan.device,
-        plan.lock_path.display()
-    );
-    let lock_guard =
-        acquire_device_lock_async(ctx, &plan.lock_path, poll_interval, lock_timeout).await?;
+    // Sort lock targets deterministically so concurrent multi-device runs
+    // with overlapping device sets never deadlock on lock acquisition order.
+    let mut lock_targets: Vec<(&String, PathBuf)> = devices
+        .iter()
+        .map(|device| (device, device_lock_path(lock_dir, plan.platform, device)))
+        .collect();
+    lock_targets.sort_by(|left, right| left.1.cmp(&right.1).then_with(|| left.0.cmp(right.0)));
+    let mut lock_guards = Vec::with_capacity(lock_targets.len());
+    for (device, lock_path) in lock_targets {
+        println!(
+            "Acquiring device lock for {} ({}): {}",
+            plan.platform.as_str(),
+            device,
+            lock_path.display()
+        );
+        let guard = acquire_device_lock_async(ctx, &lock_path, poll_interval, lock_timeout).await?;
+        lock_guards.push(guard);
+    }
 
-    let mut step_reports = Vec::with_capacity(plan.steps.len());
+    if runner.clean_app_container {
+        for device in &devices {
+            clean_device_app_container(ctx, host, plan.platform, device, runner).await?;
+        }
+    }
+
+    let queue: Arc<Mutex<VecDeque<(usize, PlannedStep)>>> = Arc::new(Mutex::new(
+        plan.steps
+            .iter()
+            .cloned()
+            .enumerate()
+            .collect::<VecDeque<_>>(),
+    ));
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let executables = Arc::new(executables);
+    let total_steps = plan.steps.len();
+
+    let worker_futures = devices.iter().map(|device| {
+        let queue = queue.clone();
+        let stop_flag = stop_flag.clone();
+        let executables = executables.clone();
+        let device = device.clone();
+        async move {
+            let mut local_reports = Vec::new();
+            loop {
+                if fail_fast && stop_flag.load(Ordering::Acquire) {
+                    break;
+                }
+                let next_item = {
+                    let mut guard = queue
+                        .lock()
+                        .map_err(|_| TaskError::operation("Step queue lock poisoned"))?;
+                    guard.pop_front()
+                };
+                let Some((index, step)) = next_item else {
+                    break;
+                };
+                let executable = executables.get(&step.build_target()).map(PathBuf::as_path);
+                let report = run_step_with_retries(
+                    ctx,
+                    host,
+                    plan,
+                    &device,
+                    &step,
+                    index + 1,
+                    total_steps,
+                    cargo_bin,
+                    executable,
+                    runner,
+                )
+                .await?;
+                if !report.passed {
+                    if let Some(dir) = artifacts_dir {
+                        write_failure_bundle(dir, plan.platform.as_str(), &device, &report)?;
+                    }
+                    if fail_fast {
+                        stop_flag.store(true, Ordering::Release);
+                    }
+                }
+                local_reports.push((index, report));
+            }
+            Ok::<Vec<(usize, StepReport)>, TaskError>(local_reports)
+        }
+    });
+
+    let worker_results = futures_util::future::try_join_all(worker_futures).await;
+    drop(lock_guards);
+    let mut indexed_reports: Vec<(usize, StepReport)> =
+        worker_results?.into_iter().flatten().collect();
+    indexed_reports.sort_by_key(|(index, _)| *index);
+
+    let mut step_reports = Vec::with_capacity(indexed_reports.len());
     let mut passed = 0usize;
     let mut failed = 0usize;
     let mut flaky_passed = 0usize;
-
-    for (index, step) in plan.steps.iter().enumerate() {
-        let executable = executables.get(&step.build_target()).map(PathBuf::as_path);
-        let outcome = run_step_with_retries(
-            ctx,
-            host,
-            plan,
-            step,
-            index + 1,
-            cargo_bin,
-            executable,
-            runner,
-        )
-        .await;
-
-        let report = match outcome {
-            Ok(report) => report,
-            Err(TaskError::Cancelled) => {
-                drop(lock_guard);
-                return Err(TaskError::Cancelled);
-            }
-            Err(error) => {
-                drop(lock_guard);
-                return Err(error);
-            }
-        };
-
+    for (_, report) in indexed_reports {
         if report.passed {
             passed += 1;
             if report.attempts > 1 {
@@ -1521,18 +1856,14 @@ async fn execute_platform_plan(
         } else {
             failed += 1;
         }
-        let step_failed = !report.passed;
         step_reports.push(report);
-        if fail_fast && step_failed {
-            break;
-        }
     }
 
-    drop(lock_guard);
+    let device_label = devices.join(",");
     let total_duration_ms = duration_to_millis(clock.now().saturating_duration_since(plan_started));
     let platform_report = PlatformRunReport {
         platform: plan.platform.as_str().to_owned(),
-        device: plan.device.clone(),
+        device: device_label,
         profile: plan.profile.clone(),
         prebuild_duration_ms,
         total_duration_ms,
@@ -1545,38 +1876,144 @@ async fn execute_platform_plan(
     Ok(platform_report)
 }
 
-async fn run_device_preflight(
+async fn resolve_pool_devices(
     ctx: &TaskContext,
     host: &CiEnvironment,
     plan: &PlatformPlan,
     runner: &RunnerConfig,
-) -> TaskResult {
+) -> Result<Vec<String>, TaskError> {
+    let max_devices = runner.max_parallel_for(plan.platform).max(1);
+    if plan.device.contains(',') {
+        let mut explicit = Vec::new();
+        let mut seen = BTreeSet::new();
+        for part in plan.device.split(',') {
+            let trimmed = part.trim();
+            if !trimmed.is_empty() && seen.insert(trimmed.to_owned()) {
+                explicit.push(trimmed.to_owned());
+            }
+        }
+        if explicit.is_empty() {
+            return Err(TaskError::operation("Device list cannot be empty"));
+        }
+        explicit.truncate(max_devices);
+        return Ok(explicit);
+    }
+
+    if max_devices > 1 {
+        if let Ok(mut discovered) = discover_ready_devices(ctx, host, plan.platform, runner).await {
+            if !discovered.is_empty() {
+                discovered.truncate(max_devices);
+                return Ok(discovered);
+            }
+        }
+    }
+
+    Ok(vec![plan.device.clone()])
+}
+
+async fn discover_ready_devices(
+    ctx: &TaskContext,
+    host: &CiEnvironment,
+    platform: MobilePlatform,
+    runner: &RunnerConfig,
+) -> Result<Vec<String>, TaskError> {
     let timeout = Duration::from_secs(runner.preflight_timeout_seconds);
-    match plan.platform {
+    match platform {
         MobilePlatform::Android => {
             let adb = resolve_tool_binary(host, ADB_BIN_ENV, "adb");
-            let cmd = ProcessCommand::new(adb).current_dir(&host.root).args([
-                "-s",
-                &plan.device,
-                "get-state",
+            let cmd = ProcessCommand::new(adb)
+                .current_dir(&host.root)
+                .args(["devices"]);
+            let outcome =
+                capture_command_with_timeout(ctx, cmd, timeout, runner.preflight_capture_bytes)
+                    .await?;
+            if !outcome.passed || outcome.timed_out {
+                return Ok(Vec::new());
+            }
+            Ok(parse_adb_devices_output(&outcome.stdout))
+        }
+        MobilePlatform::Ios => {
+            let xcrun = resolve_tool_binary(host, XCRUN_BIN_ENV, "xcrun");
+            let cmd = ProcessCommand::new(xcrun)
+                .current_dir(&host.root)
+                .args(["simctl", "list", "devices", "booted", "-j"]);
+            let outcome =
+                capture_command_with_timeout(ctx, cmd, timeout, runner.preflight_capture_bytes)
+                    .await?;
+            if !outcome.passed || outcome.timed_out {
+                return Ok(Vec::new());
+            }
+            parse_booted_simctl_devices_json(&outcome.stdout)
+        }
+    }
+}
+
+async fn clean_device_app_container(
+    ctx: &TaskContext,
+    host: &CiEnvironment,
+    platform: MobilePlatform,
+    device: &str,
+    runner: &RunnerConfig,
+) -> TaskResult {
+    let Some(app_id) = host.text(APP_ID_ENV) else {
+        return Ok(());
+    };
+    let timeout = Duration::from_secs(runner.preflight_timeout_seconds);
+    match platform {
+        MobilePlatform::Android => {
+            let adb = resolve_tool_binary(host, ADB_BIN_ENV, "adb");
+            let cmd = ProcessCommand::new(adb)
+                .current_dir(&host.root)
+                .args(["-s", device, "shell", "pm", "clear", &app_id]);
+            let _ = capture_command_with_timeout(ctx, cmd, timeout, runner.preflight_capture_bytes)
+                .await?;
+        }
+        MobilePlatform::Ios => {
+            let xcrun = resolve_tool_binary(host, XCRUN_BIN_ENV, "xcrun");
+            let cmd = ProcessCommand::new(xcrun).current_dir(&host.root).args([
+                "simctl",
+                "terminate",
+                device,
+                &app_id,
             ]);
+            let _ = capture_command_with_timeout(ctx, cmd, timeout, runner.preflight_capture_bytes)
+                .await?;
+        }
+    }
+    Ok(())
+}
+
+async fn run_device_preflight_for_device(
+    ctx: &TaskContext,
+    host: &CiEnvironment,
+    platform: MobilePlatform,
+    device: &str,
+    runner: &RunnerConfig,
+) -> TaskResult {
+    let timeout = Duration::from_secs(runner.preflight_timeout_seconds);
+    match platform {
+        MobilePlatform::Android => {
+            let adb = resolve_tool_binary(host, ADB_BIN_ENV, "adb");
+            let cmd =
+                ProcessCommand::new(adb)
+                    .current_dir(&host.root)
+                    .args(["-s", device, "get-state"]);
             let outcome =
                 capture_command_with_timeout(ctx, cmd, timeout, runner.preflight_capture_bytes)
                     .await?;
             if outcome.timed_out {
                 return Err(TaskError::operation(format!(
-                    "Android device '{}' health preflight timed out after {}s. Check 'adb devices' or pass --skip-preflight.",
-                    plan.device, runner.preflight_timeout_seconds
+                    "Android device '{device}' health preflight timed out after {}s. Check 'adb devices' or pass --skip-preflight.",
+                    runner.preflight_timeout_seconds
                 )));
             }
             if !outcome.passed {
                 let detail = outcome.error.unwrap_or_else(|| "adb failed".to_owned());
                 return Err(TaskError::operation(format!(
-                    "Android device '{}' failed health preflight ({detail}). Start the emulator or check 'adb devices', or pass --skip-preflight.",
-                    plan.device
+                    "Android device '{device}' failed health preflight ({detail}). Start the emulator or check 'adb devices', or pass --skip-preflight."
                 )));
             }
-            validate_adb_state_output(&plan.device, &outcome.stdout)
+            validate_adb_state_output(device, &outcome.stdout)
         }
         MobilePlatform::Ios => {
             let xcrun = resolve_tool_binary(host, XCRUN_BIN_ENV, "xcrun");
@@ -1588,18 +2025,17 @@ async fn run_device_preflight(
                     .await?;
             if outcome.timed_out {
                 return Err(TaskError::operation(format!(
-                    "iOS simulator '{}' health preflight timed out after {}s. Check 'xcrun simctl list devices' or pass --skip-preflight.",
-                    plan.device, runner.preflight_timeout_seconds
+                    "iOS simulator '{device}' health preflight timed out after {}s. Check 'xcrun simctl list devices' or pass --skip-preflight.",
+                    runner.preflight_timeout_seconds
                 )));
             }
             if !outcome.passed {
                 let detail = outcome.error.unwrap_or_else(|| "xcrun failed".to_owned());
                 return Err(TaskError::operation(format!(
-                    "iOS simulator '{}' failed health preflight ({detail}). Check 'xcrun simctl list devices' or pass --skip-preflight.",
-                    plan.device
+                    "iOS simulator '{device}' failed health preflight ({detail}). Check 'xcrun simctl list devices' or pass --skip-preflight."
                 )));
             }
-            validate_simctl_devices_json(&plan.device, &outcome.stdout)
+            validate_simctl_devices_json(device, &outcome.stdout)
         }
     }
 }
@@ -1645,8 +2081,10 @@ async fn run_step_with_retries(
     ctx: &TaskContext,
     host: &CiEnvironment,
     plan: &PlatformPlan,
+    device: &str,
     step: &PlannedStep,
     step_number: usize,
+    total_steps: usize,
     cargo_bin: &OsStr,
     executable: Option<&Path>,
     runner: &RunnerConfig,
@@ -1658,8 +2096,8 @@ async fn run_step_with_retries(
     let step_started = clock.now();
 
     let label = match executable {
-        Some(bin) => step.format_direct_command(bin, &plan.device_env, &plan.device)?,
-        None => step.format_command(cargo_bin, &plan.device_env, &plan.device, &plan.profile)?,
+        Some(bin) => step.format_direct_command(bin, &plan.device_env, device)?,
+        None => step.format_command(cargo_bin, &plan.device_env, device, &plan.profile)?,
     };
 
     let mut attempts = 0u32;
@@ -1673,25 +2111,17 @@ async fn run_step_with_retries(
         attempts = attempt;
         if attempt == 1 {
             println!(
-                "[{}/{}] Running [{}/{}] {}: {}",
-                step_number,
-                plan.steps.len(),
+                "[{step_number}/{total_steps}] Running [{}/{}] {} ({device}): {label}",
                 plan.platform.as_str(),
                 step.suite.as_str(),
                 step.component,
-                label
             );
         } else {
             println!(
-                "[{}/{}] Retrying [{}/{}] {} (attempt {}/{}): {}",
-                step_number,
-                plan.steps.len(),
+                "[{step_number}/{total_steps}] Retrying [{}/{}] {} ({device}, attempt {attempt}/{max_attempts}): {label}",
                 plan.platform.as_str(),
                 step.suite.as_str(),
                 step.component,
-                attempt,
-                max_attempts,
-                label
             );
         }
 
@@ -1699,11 +2129,11 @@ async fn run_step_with_retries(
             Some(bin) => ProcessCommand::new(bin)
                 .current_dir(&host.root)
                 .args(step.direct_binary_args())
-                .env(&plan.device_env, &plan.device),
+                .env(&plan.device_env, device),
             None => ProcessCommand::new(cargo_bin)
                 .current_dir(&host.root)
                 .args(step.cargo_args(&plan.profile))
-                .env(&plan.device_env, &plan.device),
+                .env(&plan.device_env, device),
         };
 
         let result = run_step_attempt(
@@ -1726,12 +2156,10 @@ async fn run_step_with_retries(
         }
 
         eprintln!(
-            "FAILED [{}/{}] {} (attempt {}/{}): {}",
+            "FAILED [{}/{}] {} ({device}, attempt {attempt}/{max_attempts}): {}",
             plan.platform.as_str(),
             step.suite.as_str(),
             step.component,
-            attempt,
-            max_attempts,
             last_error.as_deref().unwrap_or("step failed")
         );
 
@@ -1744,6 +2172,7 @@ async fn run_step_with_retries(
     Ok(StepReport {
         component: step.component.clone(),
         suite: step.suite.as_str().to_owned(),
+        device: Some(device.to_owned()),
         filter: step.filter.clone(),
         passed,
         attempts,

@@ -12,6 +12,10 @@ runner:
   diagnostic_tail_lines: 40
   diagnostic_line_bytes: 512
   prebuild_line_bytes: 1048576
+  max_parallel_android: 1
+  max_parallel_ios: 1
+  clean_app_container: false
+  timing_history_max_bytes: 4194304
 
 defaults:
   android:

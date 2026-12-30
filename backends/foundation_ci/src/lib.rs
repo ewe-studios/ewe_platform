@@ -7,6 +7,7 @@ mod execution;
 mod firecracker_release;
 pub mod images;
 mod manifest_contract;
+pub mod mobile_report;
 pub mod mobile_test;
 mod plan;
 pub mod rustdoc_lock;

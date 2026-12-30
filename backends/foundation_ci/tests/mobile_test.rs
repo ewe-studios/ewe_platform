@@ -1,10 +1,12 @@
 //! Integration tests for serialized mobile test planning and device locking.
 
 use foundation_ci::mobile_test::{
-    check_lock_owner_liveness, device_lock_path, inspect_lock_file,
+    check_lock_owner_liveness, device_lock_path, inspect_lock_file, load_timing_history,
+    order_steps_longest_first, parse_adb_devices_output, parse_booted_simctl_devices_json,
     parse_test_executable_from_cargo_json, validate_adb_state_output, validate_simctl_devices_json,
-    DeviceLockRecord, LockLiveness, MobilePlatform, MobileRunReport, MobileSuite, MobileTestConfig,
-    MobileTestsConfig, PlanRequest, SuiteSelection,
+    DeviceLockRecord, FailureBundle, LockLiveness, MobilePlatform, MobileRunReport, MobileSuite,
+    MobileTestConfig, MobileTestsConfig, PlanRequest, PlatformRunReport, StepReport,
+    SuiteSelection, DEFAULT_TIMING_HISTORY_MAX_BYTES,
 };
 use std::{
     fs,
@@ -1055,4 +1057,350 @@ EOF
         .expect("run ios preflight fail");
     assert!(!fail_ios.status.success());
     assert!(String::from_utf8_lossy(&fail_ios.stderr).contains("xcrun simctl boot"));
+}
+
+#[test]
+fn phase4_default_pool_caps_and_device_discovery_parsers() {
+    let defaults = MobileTestConfig::default();
+    assert_eq!(defaults.max_parallel_android, 1);
+    assert_eq!(defaults.max_parallel_ios, 1);
+    assert!(!defaults.clean_app_container);
+
+    let cfg = MobileTestsConfig::from_path(&workspace_mobile_config_path())
+        .expect("load workspace ci/mobile-tests.yaml");
+    assert_eq!(cfg.runner.max_parallel_android, 1);
+    assert_eq!(cfg.runner.max_parallel_ios, 1);
+    assert!(!cfg.runner.clean_app_container);
+
+    let adb_output = "List of devices attached\n\
+        emulator-5554\tdevice\n\
+        emulator-5556\toffline\n\
+        emulator-5558\tdevice\n\
+        device-xyz\tunauthorized\n";
+    assert_eq!(
+        parse_adb_devices_output(adb_output),
+        vec!["emulator-5554".to_owned(), "emulator-5558".to_owned()]
+    );
+
+    let simctl_json = r#"{
+        "devices": {
+            "com.apple.CoreSimulator.SimRuntime.iOS-18-0": [
+                {"udid": "SIM-A", "name": "iPhone 16", "state": "Booted"},
+                {"udid": "SIM-B", "name": "iPhone 16 Plus", "state": "Shutdown"},
+                {"udid": "SIM-C", "name": "iPhone 16 Pro", "state": "Booted"}
+            ]
+        }
+    }"#;
+    assert_eq!(
+        parse_booted_simctl_devices_json(simctl_json).expect("parse booted sims"),
+        vec!["SIM-A".to_owned(), "SIM-C".to_owned()]
+    );
+}
+
+#[test]
+fn phase4_longest_first_ordering_uses_timing_history_and_preserves_yaml_fallback() {
+    let cfg = MobileTestsConfig::from_path(&workspace_mobile_config_path())
+        .expect("load workspace config");
+    let temp = tempfile::tempdir().expect("temp dir");
+    let mut plans = cfg
+        .build_plan(&PlanRequest {
+            platforms: vec![MobilePlatform::Android],
+            group: None,
+            components: vec![
+                "diff".into(),
+                "editor".into(),
+                "sheet".into(),
+                "dialog".into(),
+            ],
+            suite: SuiteSelection::Acceptance,
+            device: None,
+            profile: None,
+            filter: None,
+            lock_dir: temp.path().to_path_buf(),
+        })
+        .expect("build plan");
+    let steps = &mut plans[0].steps;
+
+    // Empty history preserves original YAML order.
+    let empty_history = std::collections::BTreeMap::new();
+    order_steps_longest_first(steps, MobilePlatform::Android, &empty_history);
+    let initial_names: Vec<&str> = steps.iter().map(|step| step.component.as_str()).collect();
+    assert_eq!(initial_names, vec!["diff", "editor", "sheet", "dialog"]);
+
+    let history_path = temp.path().join("prior-report.json");
+    let prior = MobileRunReport {
+        platforms: vec![PlatformRunReport {
+            platform: "android".into(),
+            device: "emulator-5554".into(),
+            profile: "uat".into(),
+            prebuild_duration_ms: 0,
+            total_duration_ms: 5900,
+            passed: 3,
+            failed: 0,
+            flaky_passed: 0,
+            steps: vec![
+                StepReport {
+                    component: "diff".into(),
+                    suite: "acceptance".into(),
+                    device: Some("emulator-5554".into()),
+                    filter: "diff::android::".into(),
+                    passed: true,
+                    attempts: 1,
+                    exit_code: Some(0),
+                    timed_out: false,
+                    duration_ms: 200,
+                    error: None,
+                    diagnostic_tail: Vec::new(),
+                },
+                StepReport {
+                    component: "sheet".into(),
+                    suite: "acceptance".into(),
+                    device: Some("emulator-5554".into()),
+                    filter: "sheet::android::".into(),
+                    passed: true,
+                    attempts: 1,
+                    exit_code: Some(0),
+                    timed_out: false,
+                    duration_ms: 4500,
+                    error: None,
+                    diagnostic_tail: Vec::new(),
+                },
+                StepReport {
+                    component: "editor".into(),
+                    suite: "acceptance".into(),
+                    device: Some("emulator-5554".into()),
+                    filter: "editor::android::".into(),
+                    passed: true,
+                    attempts: 1,
+                    exit_code: Some(0),
+                    timed_out: false,
+                    duration_ms: 1200,
+                    error: None,
+                    diagnostic_tail: Vec::new(),
+                },
+            ],
+        }],
+        total_passed: 3,
+        total_failed: 0,
+        total_flaky_passed: 0,
+    };
+    fs::write(
+        &history_path,
+        serde_json::to_string_pretty(&prior).expect("serialize prior report"),
+    )
+    .expect("write prior report");
+
+    let loaded =
+        load_timing_history(&history_path, DEFAULT_TIMING_HISTORY_MAX_BYTES).expect("load history");
+    order_steps_longest_first(steps, MobilePlatform::Android, &loaded);
+    let ordered_names: Vec<&str> = steps.iter().map(|step| step.component.as_str()).collect();
+    assert_eq!(ordered_names, vec!["sheet", "editor", "diff", "dialog"]);
+
+    // Oversized timing history files must be rejected cleanly before JSON parsing.
+    let oversized_err = load_timing_history(&history_path, 32)
+        .expect_err("timing history exceeding max_bytes must fail");
+    assert!(
+        oversized_err.to_string().contains("exceeds maximum size"),
+        "unexpected oversized error: {oversized_err}"
+    );
+}
+
+#[cfg(unix)]
+fn run_sharded_android_case(
+    fixture: &FakeCargoFixture,
+    cargo_bin: &Path,
+    adb_bin: &Path,
+    log_path: &Path,
+    max_parallel: &str,
+) -> std::time::Duration {
+    use std::process::Command;
+    use std::time::Instant;
+
+    let started = Instant::now();
+    let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .current_dir(&fixture.root)
+        .env("EWE_MOBILE_TEST_CARGO_BIN", cargo_bin)
+        .env("EWE_MOBILE_TEST_ADB_BIN", adb_bin)
+        .env("EWE_MOBILE_TEST_LOCK_DIR", &fixture.lock_dir)
+        .env("TEST_CARGO_LOG", log_path)
+        .args([
+            "mobile-test",
+            "--platform",
+            "android",
+            "--components",
+            "diff,editor,sheet,dialog",
+            "--suite",
+            "acceptance",
+            "--max-parallel-android",
+            max_parallel,
+            "--no-prebuild",
+            "--config",
+            fixture.config_path.to_str().expect("utf8 path"),
+        ])
+        .output()
+        .expect("run android mobile-test");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    started.elapsed()
+}
+
+#[cfg(unix)]
+#[test]
+fn phase4_multi_device_parallel_sharding_uses_disjoint_locks_and_speeds_up() {
+    let fixture = setup_fake_cargo_fixture();
+    let slow_cargo = fixture.root.join("slow-cargo");
+    write_executable(
+        &slow_cargo,
+        r#"#!/bin/sh
+set -eu
+sleep 0.5
+echo "ENV=$EWE_ANDROID_SERIAL ARGS=$*" >> "$TEST_CARGO_LOG"
+"#,
+    );
+    let multi_adb = fixture.root.join("multi-adb");
+    write_executable(
+        &multi_adb,
+        r#"#!/bin/sh
+set -eu
+if [ "$1" = "devices" ]; then
+  printf "List of devices attached\nemulator-5554\tdevice\nemulator-5556\tdevice\n"
+else
+  echo "device"
+fi
+"#,
+    );
+
+    let serial_log = fixture.root.join("serial.log");
+    let serial_elapsed =
+        run_sharded_android_case(&fixture, &slow_cargo, &multi_adb, &serial_log, "1");
+    let parallel_elapsed =
+        run_sharded_android_case(&fixture, &slow_cargo, &multi_adb, &fixture.log_file, "2");
+
+    let logged = fs::read_to_string(&fixture.log_file).expect("read cargo log");
+    let lines: Vec<&str> = logged.lines().collect();
+    assert_eq!(lines.len(), 4, "all 4 components must run");
+    assert!(
+        lines.iter().any(|line| line.contains("ENV=emulator-5554")),
+        "emulator-5554 must run steps: {logged}"
+    );
+    assert!(
+        lines.iter().any(|line| line.contains("ENV=emulator-5556")),
+        "emulator-5556 must run steps: {logged}"
+    );
+
+    let lock_a = device_lock_path(&fixture.lock_dir, MobilePlatform::Android, "emulator-5554");
+    let lock_b = device_lock_path(&fixture.lock_dir, MobilePlatform::Android, "emulator-5556");
+    assert!(lock_a.exists(), "lock file for emulator-5554 must exist");
+    assert!(lock_b.exists(), "lock file for emulator-5556 must exist");
+
+    assert!(
+        parallel_elapsed < serial_elapsed,
+        "2-device parallel sharding ({parallel_elapsed:?}) must be faster than 1-device serial ({serial_elapsed:?})"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn phase4_junit_xml_html_reports_and_failure_bundles() {
+    use std::process::Command;
+
+    let fixture = setup_fake_cargo_fixture();
+    let diag_cargo = fixture.root.join("diag-cargo");
+    write_executable(
+        &diag_cargo,
+        r#"#!/bin/sh
+set -eu
+case "$*" in
+  *"diff::android::"* )
+    echo "failure detail <tag>&\"err\" on diff" >&2
+    exit 7
+    ;;
+esac
+echo "ok"
+"#,
+    );
+
+    let report_json = fixture.root.join("reports/run.json");
+    let report_junit = fixture.root.join("reports/junit.xml");
+    let report_html = fixture.root.join("reports/report.html");
+    let artifacts_dir = fixture.root.join("artifacts");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .current_dir(&fixture.root)
+        .env("EWE_MOBILE_TEST_CARGO_BIN", &diag_cargo)
+        .env("EWE_MOBILE_TEST_LOCK_DIR", &fixture.lock_dir)
+        .env("EWE_MOBILE_TEST_SKIP_PREFLIGHT", "1")
+        .args([
+            "mobile-test",
+            "--platform",
+            "android",
+            "--components",
+            "alert_dialog,diff",
+            "--suite",
+            "acceptance",
+            "--no-prebuild",
+            "--report-json",
+            report_json.to_str().expect("utf8 path"),
+            "--report-junit",
+            report_junit.to_str().expect("utf8 path"),
+            "--report-html",
+            report_html.to_str().expect("utf8 path"),
+            "--artifacts-dir",
+            artifacts_dir.to_str().expect("utf8 path"),
+            "--config",
+            fixture.config_path.to_str().expect("utf8 path"),
+        ])
+        .output()
+        .expect("run report generation test");
+
+    assert!(!output.status.success(), "failing diff step must fail run");
+
+    let junit = fs::read_to_string(&report_junit).expect("read junit.xml");
+    assert!(junit.contains("<testsuites tests=\"2\" failures=\"1\""));
+    assert!(junit.contains("<testsuite name=\"android (emulator-5554)\""));
+    assert!(junit.contains("<testcase classname=\"android.acceptance\" name=\"alert_dialog\""));
+    assert!(junit.contains("<testcase classname=\"android.acceptance\" name=\"diff\""));
+    assert!(junit.contains("<failure message="));
+    assert!(
+        junit.contains("&lt;tag&gt;&amp;&quot;err&quot;"),
+        "JUnit XML must escape special characters: {junit}"
+    );
+
+    let html = fs::read_to_string(&report_html).expect("read report.html");
+    assert!(html.contains("<!DOCTYPE html>"));
+    assert!(html.contains("<style>"));
+    assert!(html.contains("alert_dialog"));
+    assert!(html.contains("diff"));
+    assert!(html.contains("PASS"));
+    assert!(html.contains("FAIL"));
+    assert!(html.contains("&lt;tag&gt;&amp;&quot;err&quot;"));
+
+    let diff_bundle_path = artifacts_dir.join("android/acceptance/diff/failure.json");
+    let diff_tail_path = artifacts_dir.join("android/acceptance/diff/diagnostic_tail.txt");
+    let pass_bundle_path = artifacts_dir.join("android/acceptance/alert_dialog/failure.json");
+    assert!(
+        diff_bundle_path.is_file(),
+        "failed step must write failure.json"
+    );
+    assert!(
+        diff_tail_path.is_file(),
+        "failed step must write diagnostic_tail.txt"
+    );
+    assert!(
+        !pass_bundle_path.exists(),
+        "passing step must not write a failure bundle"
+    );
+
+    let bundle: FailureBundle =
+        serde_json::from_str(&fs::read_to_string(&diff_bundle_path).expect("read failure.json"))
+            .expect("parse failure.json");
+    assert_eq!(bundle.component, "diff");
+    assert_eq!(bundle.exit_code, Some(7));
+    assert!(bundle
+        .diagnostic_tail
+        .iter()
+        .any(|line| line.contains("failure detail")));
 }
