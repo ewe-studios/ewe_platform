@@ -264,6 +264,36 @@ import SwiftUI
               .accessibilityValue("\(Int(percent.rounded()))%"))
           break
         }
+        if n.kind == .stack, classTokens.contains("separator") {
+          let vertical =
+            classTokens.contains("separator-vertical")
+            || n.props[.axis]?.description.lowercased() == "vertical"
+          let dashed = classTokens.contains("separator-dashed")
+          let dark = colorScheme == .dark
+          let lineColor: Color = {
+            if designStyle == .appleIOS {
+              #if os(iOS)
+                return Color(uiColor: .label).opacity(dark ? 0.30 : 0.28)
+              #else
+                return Color.primary.opacity(dark ? 0.30 : 0.28)
+              #endif
+            }
+            return resolved.borderColor
+              ?? EweTheme.color(dark ? "#5A5A66" : "#9EA2B0")
+              ?? Color.secondary.opacity(0.5)
+          }()
+          content = AnyView(
+            EweSeparatorView(
+              vertical: vertical,
+              dashed: dashed,
+              color: lineColor,
+              hasLabel: !childRecords.isEmpty
+            ) {
+              screen.children(n)
+            }
+          )
+          break
+        }
         if n.kind == .stack, classTokens.contains("spinner-ring"), childRecords.isEmpty {
           let strokeColor = resolved.color ?? Color.accentColor
           content = AnyView(

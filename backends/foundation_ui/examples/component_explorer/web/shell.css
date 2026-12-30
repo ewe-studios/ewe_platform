@@ -3664,3 +3664,75 @@ body .explorer-chart-case {
 :root[data-theme="light"] .gallery-shell.gallery-opposite .grouped-table .dropdown-ghost[data-ewe-color-fill]:hover {
   background-color: #262626 !important;
 }
+
+/* Separator component: crisp 1px solid and dashed rules with optional centered label. */
+.separator {
+  border: 0;
+  border-color: #9EA2B0;
+  display: flex;
+  align-items: center;
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(:root:not([data-theme="light"])) :where(.gallery-shell:not(.gallery-opposite)) .separator {
+    border-color: #5A5A66;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) :where(.gallery-shell.gallery-opposite) .separator {
+    border-color: #5A5A66;
+  }
+}
+
+:where(:root[data-theme="dark"]) :where(.gallery-shell:not(.gallery-opposite)) .separator,
+:where(:root[data-theme="light"]) :where(.gallery-shell.gallery-opposite) .separator {
+  border-color: #5A5A66;
+}
+
+.separator-horizontal {
+  flex-direction: row;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.separator-horizontal::before,
+.separator-horizontal:not(:empty)::after {
+  content: "";
+  flex: 1 1 0;
+  min-inline-size: 0;
+  block-size: 0;
+  border-top: 1px solid;
+  border-top-color: inherit;
+}
+
+.separator-horizontal.separator-dashed::before,
+.separator-horizontal.separator-dashed:not(:empty)::after {
+  border-top-style: dashed;
+}
+
+.separator-vertical {
+  flex-direction: column;
+  align-self: stretch;
+  min-block-size: 12px;
+}
+
+.separator-vertical::before,
+.separator-vertical:not(:empty)::after {
+  content: "";
+  flex: 1 1 0;
+  min-block-size: 0;
+  inline-size: 0;
+  border-left: 1px solid;
+  border-left-color: inherit;
+}
+
+.separator-vertical.separator-dashed::before,
+.separator-vertical.separator-dashed:not(:empty)::after {
+  border-left-style: dashed;
+}
+
+.separator > .separator-label {
+  flex: none;
+  padding: 4px 8px;
+}

@@ -947,6 +947,7 @@ private fun RenderContent(
                         val align = record.props[PropId.ALIGN]?.label
                         val nodes = record.children.mapNotNull(store::record)
                         val isProgressRing = record.kind == NodeKind.STACK && "progress-ring" in classes
+                        val isSeparator = record.kind == NodeKind.STACK && "separator" in classes
                         val isHighlightedInline = record.kind == NodeKind.STACK && "label-highlighted" in classes &&
                             nodes.isNotEmpty() && nodes.all { it.kind == NodeKind.TEXT }
                         val isBadgeStack = record.kind == NodeKind.STACK && "badge" in classes && nodes.size >= 2 &&
@@ -1087,6 +1088,17 @@ private fun RenderContent(
                             }
                         } else if (isProgressRing) {
                             ProgressRingView(record, appearance, m, children)
+                        } else if (isSeparator) {
+                            SeparatorView(
+                                record = record,
+                                classes = classes,
+                                appearance = appearance,
+                                isMaterial = isMaterial,
+                                dark = dark,
+                                modifier = m,
+                                hasLabel = record.children.isNotEmpty(),
+                                children = children,
+                            )
                         } else if (isHighlightedInline) {
                             val defaultColor = appearance.foreground ?: LocalContentColor.current
                             val annotated = buildAnnotatedString {
@@ -3549,6 +3561,94 @@ private fun DrawingCanvas(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SeparatorView(
+    record: NodeRecord,
+    classes: List<String>,
+    appearance: NodeAppearance,
+    isMaterial: Boolean,
+    dark: Boolean,
+    modifier: Modifier,
+    hasLabel: Boolean,
+    children: @Composable () -> Unit,
+) {
+    val vertical = "separator-vertical" in classes ||
+        record.props[PropId.AXIS]?.label?.equals("vertical", ignoreCase = true) == true
+    val dashed = "separator-dashed" in classes
+    val lineColor = when {
+        isMaterial -> {
+            val custom = appearance.border?.takeIf { !it.isNeutral() }
+            custom ?: MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+        }
+        else -> appearance.border ?: if (dark) Color(0xFF5A5A66) else Color(0xFF9EA2B0)
+    }
+    if (vertical) {
+        Column(
+            modifier = modifier.defaultMinSize(minHeight = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SeparatorRule(vertical = true, dashed = dashed, color = lineColor, modifier = Modifier.weight(1f))
+            if (hasLabel) {
+                Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    children()
+                }
+                SeparatorRule(vertical = true, dashed = dashed, color = lineColor, modifier = Modifier.weight(1f))
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SeparatorRule(vertical = false, dashed = dashed, color = lineColor, modifier = Modifier.weight(1f))
+            if (hasLabel) {
+                Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    children()
+                }
+                SeparatorRule(vertical = false, dashed = dashed, color = lineColor, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeparatorRule(
+    vertical: Boolean,
+    dashed: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (!dashed) {
+        val sized = if (vertical) modifier.width(1.dp) else modifier.height(1.dp)
+        Box(sized.background(color))
+        return
+    }
+    val sized = if (vertical) modifier.width(1.dp) else modifier.height(1.dp)
+    Canvas(sized) {
+        val strokePx = 1.dp.toPx()
+        val effect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 2.dp.toPx()), 0f)
+        if (vertical) {
+            val cx = size.width / 2f
+            drawLine(
+                color = color,
+                start = Offset(cx, 0f),
+                end = Offset(cx, size.height),
+                strokeWidth = strokePx,
+                pathEffect = effect,
+            )
+        } else {
+            val cy = size.height / 2f
+            drawLine(
+                color = color,
+                start = Offset(0f, cy),
+                end = Offset(size.width, cy),
+                strokeWidth = strokePx,
+                pathEffect = effect,
+            )
         }
     }
 }
