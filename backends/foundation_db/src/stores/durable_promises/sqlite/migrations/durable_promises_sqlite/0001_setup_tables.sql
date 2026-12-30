@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     CHECK (trigger_payload_blob IS NULL OR trigger_payload IS NOT NULL)
 );
 
+CREATE INDEX IF NOT EXISTS idx_durable_promises_created_id
+    ON durable_promises(created_at, id);
+
 CREATE INDEX IF NOT EXISTS idx_durable_promises_parent_id
     ON durable_promises(parent_id);
 
@@ -126,11 +129,24 @@ CREATE TABLE IF NOT EXISTS durable_promise_audit_events (
     details        TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS durable_promise_audit_seq (
+    id       INTEGER PRIMARY KEY CHECK (id = 1),
+    next_seq BIGINT NOT NULL
+);
+
+INSERT OR IGNORE INTO durable_promise_audit_seq (id, next_seq) VALUES (1, 1);
+
 CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_promise_seq
     ON durable_promise_audit_events(promise_id, seq);
 
 CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_root_scope_seq
     ON durable_promise_audit_events(root_scope, seq);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_occurred_seq
+    ON durable_promise_audit_events(occurred_at, seq);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_event_type_seq
+    ON durable_promise_audit_events(event_type, seq);
 
 CREATE TABLE IF NOT EXISTS durable_quarantines (
     action_name          TEXT NOT NULL,

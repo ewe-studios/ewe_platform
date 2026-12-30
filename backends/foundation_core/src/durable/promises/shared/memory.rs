@@ -5,13 +5,14 @@ use crate::durable::promises::shared::naming::{NameLimits, NameSegment, PromiseN
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     normalize_ancestry_group_id, validate_and_normalize_document, ActionFailureCount,
-    AncestrySnapshot, AuditEventPage, AuditEventQuery, AuditEventType, CancelPromiseRequest,
-    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
-    DeleteScheduleRequest, LockTaskRequest, MisfirePolicy, NoopQuarantineAlertSink,
-    OperationalMetrics, OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest, Promise,
-    PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
-    QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
+    AncestrySnapshot, AuditDeleteFilter, AuditEntryId, AuditEventPage, AuditEventQuery,
+    AuditEventType, AuditStreamFilter, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DeadLetterPage, DeadLetterQuery, DeleteScheduleRequest, LockTaskRequest, MisfirePolicy,
+    NoopQuarantineAlertSink, OperationalMetrics, OperationalMetricsQuery, OverlapPolicy,
+    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
+    PromisePage, PromisePayload, PromiseStatus, PromiseStreamFilter, QuarantineAlert,
+    QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
     QuarantinePolicy, QuarantineRecord, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
     ResumeScheduleRequest, RetryPolicy, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
     ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId,
@@ -28,7 +29,7 @@ use foundation_compact::uuid::UuidV8;
 use foundation_context::sync::Mutex;
 use foundation_context::Ctx;
 use serde_json::json;
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use tracing::{debug, info, warn};
 
@@ -3620,25 +3621,22 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn list_promises_page(
         &self,
-        _filter: crate::durable::promises::shared::PromiseStreamFilter,
-        _cursor: Option<String>,
-    ) -> PromiseFuture<'_, crate::durable::promises::shared::PromisePage> {
-        Box::pin(async move { todo!("Story 14 Step 2") })
+        filter: PromiseStreamFilter,
+        cursor: Option<String>,
+    ) -> PromiseFuture<'_, PromisePage> {
+        Box::pin(async move { self.list_promises_page_inner(&filter, cursor.as_deref()) })
     }
 
     fn list_audit_page(
         &self,
-        _filter: crate::durable::promises::shared::AuditStreamFilter,
-        _after_seq: Option<u64>,
+        filter: AuditStreamFilter,
+        after_seq: Option<u64>,
     ) -> PromiseFuture<'_, AuditEventPage> {
-        Box::pin(async move { todo!("Story 14 Step 2") })
+        Box::pin(async move { self.list_audit_page_inner(&filter, after_seq) })
     }
 
-    fn delete_audit_logs(
-        &self,
-        _filter: crate::durable::promises::shared::AuditDeleteFilter,
-    ) -> PromiseFuture<'_, u64> {
-        Box::pin(async move { todo!("Story 14 Step 2") })
+    fn delete_audit_logs(&self, filter: AuditDeleteFilter) -> PromiseFuture<'_, u64> {
+        Box::pin(async move { self.delete_audit_logs_inner(filter) })
     }
 }
 
@@ -3664,6 +3662,69 @@ fn decode_dead_letter_cursor(raw: &str) -> Result<(u64, String), PromiseStoreErr
             reason: String::from("dead-letter cursor promise_id is not a valid UUID v8"),
         })?;
     Ok((settled_at, parsed_id.to_string()))
+}
+
+fn encode_promise_stream_cursor(created_at: u64, id: PromiseId) -> String {
+    format!("{created_at}_{id}")
+}
+
+fn decode_promise_stream_cursor(raw: &str) -> Result<(u64, String), PromiseStoreError> {
+    let Some((ts_str, id_str)) = raw.split_once('_') else {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor must use '{created_at}_{promise_id}' format"),
+        });
+    };
+    let created_at = ts_str
+        .parse::<u64>()
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor timestamp is not a valid u64"),
+        })?;
+    let parsed_id = id_str
+        .parse::<UuidV8>()
+        .map(PromiseId::from_uuid)
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor promise_id is not a valid UUID v8"),
+        })?;
+    Ok((created_at, parsed_id.to_string()))
+}
+
+fn audit_event_matches_filter(
+    event: &PromiseAuditEvent,
+    promises_by_id: &BTreeMap<PromiseId, Promise>,
+    filter: &AuditStreamFilter,
+    root_scope_filter: Option<&str>,
+    ancestry_filter: Option<&str>,
+    bounds: Option<(u64, u64)>,
+) -> bool {
+    if let Some(promise_id) = filter.promise_id {
+        if event.promise_id != promise_id {
+            return false;
+        }
+    }
+    if let Some(scope) = root_scope_filter {
+        if event.root_scope != scope {
+            return false;
+        }
+    }
+    if let Some(group_id) = ancestry_filter {
+        let promise_group = promises_by_id
+            .get(&event.promise_id)
+            .and_then(|promise| promise.ancestry_group_id.as_deref());
+        if promise_group != Some(group_id) {
+            return false;
+        }
+    }
+    if let Some(event_type) = filter.event_type {
+        if event.event_type != event_type {
+            return false;
+        }
+    }
+    if let Some((start_ms, end_ms)) = bounds {
+        if event.occurred_at < start_ms || event.occurred_at >= end_ms {
+            return false;
+        }
+    }
+    true
 }
 
 impl MemoryPromiseStore {
@@ -3994,5 +4055,207 @@ impl MemoryPromiseStore {
             .collect();
 
         Ok(DeadLetterPage { items, next_cursor })
+    }
+
+    fn list_promises_page_inner(
+        &self,
+        filter: &PromiseStreamFilter,
+        cursor: Option<&str>,
+    ) -> Result<PromisePage, PromiseStoreError> {
+        let bounds = filter.time_filter.resolve_bounds()?;
+        let ancestry_filter = filter
+            .ancestry_group_id
+            .as_deref()
+            .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
+            .transpose()?;
+        let root_scope_filter = filter.root_scope.as_deref().map(str::to_lowercase);
+        let parsed_cursor = cursor.map(decode_promise_stream_cursor).transpose()?;
+
+        if self.config.max_list_limit == 0 {
+            return Ok(PromisePage::default());
+        }
+        let effective_limit = filter
+            .page_size
+            .unwrap_or(self.config.max_list_limit)
+            .clamp(1, self.config.max_list_limit);
+
+        let state = self.lock_state()?;
+        let mut matched: Vec<(u64, String, &Promise)> = Vec::new();
+        for promise in state.promises_by_id.values() {
+            let created_at = state
+                .created_at_by_id
+                .get(&promise.id)
+                .copied()
+                .unwrap_or(0);
+            if let Some((start_ms, end_ms)) = bounds {
+                if created_at < start_ms || created_at >= end_ms {
+                    continue;
+                }
+            }
+            if let Some(status) = filter.status {
+                if promise.status != status {
+                    continue;
+                }
+            }
+            if let Some(ref action) = filter.action_name {
+                if promise.action_name != *action {
+                    continue;
+                }
+            }
+            if let Some(ref scope) = root_scope_filter {
+                if promise.root_scope != *scope {
+                    continue;
+                }
+            }
+            if let Some(ref group_id) = ancestry_filter {
+                if promise.ancestry_group_id.as_deref() != Some(group_id.as_str()) {
+                    continue;
+                }
+            }
+            let id_str = promise.id.to_string();
+            if let Some((c_created_at, ref c_id)) = parsed_cursor {
+                let after_cursor =
+                    created_at > c_created_at || (created_at == c_created_at && id_str > *c_id);
+                if !after_cursor {
+                    continue;
+                }
+            }
+            matched.push((created_at, id_str, promise));
+        }
+
+        matched.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+
+        let has_more = matched.len() > effective_limit;
+        matched.truncate(effective_limit);
+
+        let next_cursor = if has_more {
+            matched.last().map(|(created_at, _, promise)| {
+                encode_promise_stream_cursor(*created_at, promise.id)
+            })
+        } else {
+            None
+        };
+        let items = matched
+            .into_iter()
+            .map(|(_, _, promise)| promise.clone())
+            .collect();
+
+        Ok(PromisePage { items, next_cursor })
+    }
+
+    fn list_audit_page_inner(
+        &self,
+        filter: &AuditStreamFilter,
+        after_seq: Option<u64>,
+    ) -> Result<AuditEventPage, PromiseStoreError> {
+        let bounds = filter.time_filter.resolve_bounds()?;
+        let ancestry_filter = filter
+            .ancestry_group_id
+            .as_deref()
+            .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
+            .transpose()?;
+        let root_scope_filter = filter.root_scope.as_deref().map(str::to_lowercase);
+
+        if self.config.max_audit_page_size == 0 {
+            return Ok(AuditEventPage {
+                events: Vec::new(),
+                next_after_seq: None,
+            });
+        }
+        let effective_limit = filter
+            .page_size
+            .unwrap_or(self.config.max_audit_page_size)
+            .clamp(1, self.config.max_audit_page_size);
+
+        let state = self.lock_state()?;
+        let mut events: Vec<PromiseAuditEvent> = state
+            .audit_events
+            .iter()
+            .filter(|event| {
+                if let Some(after) = after_seq {
+                    if event.seq <= after {
+                        return false;
+                    }
+                }
+                audit_event_matches_filter(
+                    event,
+                    &state.promises_by_id,
+                    filter,
+                    root_scope_filter.as_deref(),
+                    ancestry_filter.as_deref(),
+                    bounds,
+                )
+            })
+            .take(effective_limit.saturating_add(1))
+            .cloned()
+            .collect();
+
+        let has_more = events.len() > effective_limit;
+        if has_more {
+            events.truncate(effective_limit);
+        }
+        let next_after_seq = if has_more {
+            events.last().map(|event| event.seq)
+        } else {
+            None
+        };
+
+        Ok(AuditEventPage {
+            events,
+            next_after_seq,
+        })
+    }
+
+    fn delete_audit_logs_inner(&self, filter: AuditDeleteFilter) -> Result<u64, PromiseStoreError> {
+        match filter {
+            AuditDeleteFilter::All => {
+                let mut state = self.lock_state()?;
+                let removed = u64::try_from(state.audit_events.len()).unwrap_or(u64::MAX);
+                state.audit_events.clear();
+                Ok(removed)
+            }
+            AuditDeleteFilter::ByIds(ids) => {
+                if ids.is_empty() {
+                    return Ok(0);
+                }
+                let id_set: BTreeSet<AuditEntryId> = ids.into_iter().collect();
+                let mut state = self.lock_state()?;
+                let before = state.audit_events.len();
+                state
+                    .audit_events
+                    .retain(|event| !id_set.contains(&event.event_id));
+                let removed = before.saturating_sub(state.audit_events.len());
+                Ok(u64::try_from(removed).unwrap_or(u64::MAX))
+            }
+            AuditDeleteFilter::Matching(stream_filter) => {
+                let bounds = stream_filter.time_filter.resolve_bounds()?;
+                let ancestry_filter = stream_filter
+                    .ancestry_group_id
+                    .as_deref()
+                    .map(|raw| {
+                        normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes)
+                    })
+                    .transpose()?;
+                let root_scope_filter = stream_filter.root_scope.as_deref().map(str::to_lowercase);
+
+                let mut guard = self.lock_state()?;
+                let state = &mut *guard;
+                let promises_by_id = &state.promises_by_id;
+                let audit_events = &mut state.audit_events;
+                let before = audit_events.len();
+                audit_events.retain(|event| {
+                    !audit_event_matches_filter(
+                        event,
+                        promises_by_id,
+                        &stream_filter,
+                        root_scope_filter.as_deref(),
+                        ancestry_filter.as_deref(),
+                        bounds,
+                    )
+                });
+                let removed = before.saturating_sub(audit_events.len());
+                Ok(u64::try_from(removed).unwrap_or(u64::MAX))
+            }
+        }
     }
 }

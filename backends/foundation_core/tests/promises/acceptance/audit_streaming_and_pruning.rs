@@ -17,10 +17,10 @@ use foundation_compact::time::unix_millis;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
     AuditDeleteFilter, AuditEntryId, AuditEventPage, AuditEventType, AuditStreamFilter,
-    CalendarDate, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest, MemoryPromiseStore,
-    MetricsTimeFilter, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
-    PromisePage, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError,
-    PromiseStreamFilter, SettlePromiseRequest, SignedRequest,
+    CalendarDate, CanonicalSigningPayload, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
+    LockTaskRequest, MemoryPromiseStore, MetricsTimeFilter, Promise, PromiseAuditEvent,
+    PromiseConfig, PromiseDocument, PromiseId, PromisePage, PromisePayload, PromiseStatus,
+    PromiseStore, PromiseStoreError, PromiseStreamFilter, SettlePromiseRequest, SignedRequest,
 };
 use foundation_core::valtron::SimulatedClock;
 use serde_json::json;
@@ -43,6 +43,13 @@ trait AuditStreamingAndPruningProtocol: Send + Sync {
         &self,
         req: CreatePromiseRequest,
     ) -> BoxFuture<'_, Result<CreateOutcome, PromiseStoreError>>;
+
+    fn create_task(
+        &self,
+        req: CreateTaskRequest,
+    ) -> BoxFuture<'_, Result<CreateOutcome, PromiseStoreError>>;
+
+    fn lock_task(&self, req: LockTaskRequest) -> BoxFuture<'_, Result<Promise, PromiseStoreError>>;
 
     fn settle_promise(
         &self,
@@ -108,13 +115,14 @@ impl AuditStreamingAndPruningProtocol for MemoryAuditStreamingAndPruningDriver {
     }
 
     fn advance_ms(&self, delta_ms: u64) {
-        self.clock.advance(Duration::from_millis(delta_ms));
+        self.clock.advance_wall(Duration::from_millis(delta_ms));
     }
 
     fn set_wall_time_ms(&self, epoch_ms: u64) {
         let now = self.now_ms();
         if epoch_ms > now {
-            self.clock.advance(Duration::from_millis(epoch_ms - now));
+            self.clock
+                .advance_wall(Duration::from_millis(epoch_ms - now));
         }
     }
 
@@ -132,6 +140,19 @@ impl AuditStreamingAndPruningProtocol for MemoryAuditStreamingAndPruningDriver {
     ) -> BoxFuture<'_, Result<CreateOutcome, PromiseStoreError>> {
         let signed = self.sign(req);
         Box::pin(async move { self.store.create_promise(signed).await })
+    }
+
+    fn create_task(
+        &self,
+        req: CreateTaskRequest,
+    ) -> BoxFuture<'_, Result<CreateOutcome, PromiseStoreError>> {
+        let signed = self.sign(req);
+        Box::pin(async move { self.store.create_task(signed).await })
+    }
+
+    fn lock_task(&self, req: LockTaskRequest) -> BoxFuture<'_, Result<Promise, PromiseStoreError>> {
+        let signed = self.sign(req);
+        Box::pin(async move { self.store.lock_task(signed).await })
     }
 
     fn settle_promise(
@@ -170,6 +191,7 @@ impl AuditStreamingAndPruningProtocol for MemoryAuditStreamingAndPruningDriver {
 struct AuditStreamingAndPruningDsl<P: AuditStreamingAndPruningProtocol> {
     protocol: P,
     promises_by_label: BTreeMap<String, PromiseId>,
+    locked_roots: BTreeMap<String, (PromiseId, u64, u64)>,
     streamed_promises: Vec<Promise>,
     observed_page_sizes: Vec<usize>,
     last_promise_error: Option<PromiseStoreError>,
@@ -184,6 +206,7 @@ impl<P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningDsl<P> {
         Self {
             protocol,
             promises_by_label: BTreeMap::new(),
+            locked_roots: BTreeMap::new(),
             streamed_promises: Vec::new(),
             observed_page_sizes: Vec::new(),
             last_promise_error: None,
@@ -206,6 +229,7 @@ impl<P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningDsl<P> {
         self.protocol.advance_ms(delta_ms);
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn given_promise(
         &mut self,
         label: &str,
@@ -215,17 +239,76 @@ impl<P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningDsl<P> {
         settle_as: Option<PromiseStatus>,
     ) {
         let now = self.protocol.now_ms();
-        let root_scope = unique_name
-            .split('.')
-            .next()
-            .unwrap_or(unique_name)
-            .to_owned();
+        let (root_scope, parent, parent_fence, detached) =
+            if let Some((scope, _)) = unique_name.split_once('.') {
+                let (root_id, root_fence) =
+                    if let Some(&(id, fence, expires_at)) = self.locked_roots.get(scope) {
+                        if now < expires_at {
+                            (id, fence)
+                        } else {
+                            let relocked = self
+                                .protocol
+                                .lock_task(LockTaskRequest {
+                                    promise_id: id,
+                                    lease_duration_ms: 3_600_000,
+                                })
+                                .await
+                                .expect("relock root task");
+                            let task = relocked.task.as_ref().expect("root task");
+                            let new_exp = task.lock_expires_at.unwrap_or(now);
+                            self.locked_roots
+                                .insert(scope.to_owned(), (id, task.fence, new_exp));
+                            (id, task.fence)
+                        }
+                    } else {
+                        let root_req = CreateTaskRequest {
+                            unique_name: scope.to_owned(),
+                            root_scope: scope.to_owned(),
+                            parent: None,
+                            parent_fence: None,
+                            detached: false,
+                            action_name: String::from("root_workflow"),
+                            version: String::from("1.0.0"),
+                            data: PromisePayload::json(json!({ "root": scope })),
+                            metadata: BTreeMap::new(),
+                            start_at: None,
+                            deadline: Some(now + 86_400_000),
+                            document: PromiseDocument::None,
+                            retry_policy: None,
+                            quarantine_policy: None,
+                            ancestry_group_id: None,
+                            awaiting_trigger: false,
+                        };
+                        let root_id = self
+                            .protocol
+                            .create_task(root_req)
+                            .await
+                            .expect("create root task")
+                            .id();
+                        let locked = self
+                            .protocol
+                            .lock_task(LockTaskRequest {
+                                promise_id: root_id,
+                                lease_duration_ms: 3_600_000,
+                            })
+                            .await
+                            .expect("lock root task");
+                        let task = locked.task.as_ref().expect("root task");
+                        let exp = task.lock_expires_at.unwrap_or(now);
+                        self.locked_roots
+                            .insert(scope.to_owned(), (root_id, task.fence, exp));
+                        (root_id, task.fence)
+                    };
+                (scope.to_owned(), Some(root_id), Some(root_fence), true)
+            } else {
+                (unique_name.to_owned(), None, None, false)
+            };
         let req = CreatePromiseRequest {
             unique_name: unique_name.to_owned(),
             root_scope,
-            parent: None,
-            parent_fence: None,
-            detached: false,
+            parent,
+            parent_fence,
+            detached,
             action_name: action_name.to_owned(),
             version: Some(String::from("1.0.0")),
             data: PromisePayload::json(json!({ "label": label })),
@@ -469,7 +552,7 @@ impl<'a, P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningSpec<'a, P
 
         let day1 = CalendarDate::parse("2026-06-15").expect("day1");
         let (day1_start, day1_end) = day1.utc_day_bounds_ms().expect("day1 bounds");
-        self.given_wall_time_ms(day1_start + 1_000);
+        self.given_wall_time_ms(day1_start + 10_000);
 
         self.given_promise(
             "p1",
@@ -552,7 +635,7 @@ impl<'a, P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningSpec<'a, P
 
         self.given_promise(
             "a1",
-            "orders.10",
+            "orders-10",
             "charge",
             Some("group-a"),
             Some(PromiseStatus::Resolved),
@@ -561,7 +644,7 @@ impl<'a, P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningSpec<'a, P
         self.when_clock_advances_ms(1_000);
         self.given_promise(
             "a2",
-            "orders.11",
+            "orders-11",
             "charge",
             Some("group-a"),
             Some(PromiseStatus::Resolved),
@@ -570,7 +653,7 @@ impl<'a, P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningSpec<'a, P
         self.when_clock_advances_ms(1_000);
         self.given_promise(
             "b1",
-            "billing.10",
+            "billing",
             "invoice",
             Some("group-b"),
             Some(PromiseStatus::Resolved),
@@ -619,11 +702,11 @@ impl<'a, P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningSpec<'a, P
     #[scenario]
     #[valtron::test]
     pub async fn preserves_monotonic_audit_seq_after_deleting_all_audit_logs(&mut self) {
-        self.given_promise("m1", "orders.100", "charge", None, None)
+        self.given_promise("m1", "orders-100", "charge", None, None)
             .await;
         self.given_promise(
             "m2",
-            "orders.101",
+            "orders-101",
             "charge",
             None,
             Some(PromiseStatus::Resolved),
@@ -642,7 +725,7 @@ impl<'a, P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningSpec<'a, P
             .await;
         self.then_streamed_audit_events_are_strictly_ascending(0);
 
-        self.given_promise("m3", "orders.102", "charge", None, None)
+        self.given_promise("m3", "orders-102", "charge", None, None)
             .await;
         self.when_capturing_all_audit_events_after_delete().await;
         self.then_new_audit_seq_exceeds_previous_maximum();

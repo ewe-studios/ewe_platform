@@ -6,7 +6,7 @@ use core::future::Future;
 use core::pin::Pin;
 use core::sync::atomic::{AtomicU64, Ordering};
 use core::task::{Context, Poll, Waker};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
 use foundation_compact::cron::CronSchedule;
@@ -15,12 +15,12 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    decode_stored_document, normalize_ancestry_group_id, AuditEventType, CreateScheduleRequest,
-    DeadLetterQuery, HolidayCalendar, HolidayPolicy, MisfirePolicy, NameLimits, NameSegment,
-    OverlapPolicy, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
-    PromisePayload, PromiseStatus, PromiseStoreError, QuarantineAlert, QuarantineAlertKind,
-    QuarantinePolicy, QuarantineRecord, QuarantineStatus, RetryPolicy, Schedule, ScheduleId,
-    ScheduleStatus, Task, TaskId, TaskStatus,
+    decode_stored_document, normalize_ancestry_group_id, AuditEntryId, AuditEventType,
+    AuditStreamFilter, CreateScheduleRequest, DeadLetterQuery, HolidayCalendar, HolidayPolicy,
+    MisfirePolicy, NameLimits, NameSegment, OverlapPolicy, Promise, PromiseAuditEvent,
+    PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError,
+    PromiseStreamFilter, QuarantineAlert, QuarantineAlertKind, QuarantinePolicy, QuarantineRecord,
+    QuarantineStatus, RetryPolicy, Schedule, ScheduleId, ScheduleStatus, Task, TaskId, TaskStatus,
 };
 use serde_json::json;
 use tracing::warn;
@@ -369,6 +369,164 @@ pub fn decode_dead_letter_cursor(raw: &str) -> Result<(u64, String), PromiseStor
             reason: String::from("dead-letter cursor promise_id is not a valid UUID v8"),
         })?;
     Ok((settled_at, parsed_id.to_string()))
+}
+
+/// Encodes a promise stream pagination cursor in URL-safe `"{created_at}_{promise_id}"` format.
+#[must_use]
+pub fn encode_promise_stream_cursor(created_at: u64, id: PromiseId) -> String {
+    format!("{created_at}_{id}")
+}
+
+/// Parses a promise stream pagination cursor from `"{created_at}_{promise_id}"` format.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] when the cursor format, timestamp, or UUID is invalid.
+pub fn decode_promise_stream_cursor(raw: &str) -> Result<(u64, String), PromiseStoreError> {
+    let Some((ts_str, id_str)) = raw.split_once('_') else {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor must use '{created_at}_{promise_id}' format"),
+        });
+    };
+    let created_at = ts_str
+        .parse::<u64>()
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor timestamp is not a valid u64"),
+        })?;
+    let parsed_id = id_str
+        .parse::<UuidV8>()
+        .map(PromiseId::from_uuid)
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor promise_id is not a valid UUID v8"),
+        })?;
+    Ok((created_at, parsed_id.to_string()))
+}
+
+/// Validated, normalized parameters for paginated promise streaming.
+pub struct ValidatedPromiseStreamFilter {
+    /// Optional inclusive-start, exclusive-end UTC timestamp bounds on `created_at`.
+    pub bounds: Option<(u64, u64)>,
+    /// Optional exact promise status filter.
+    pub status: Option<&'static str>,
+    /// Optional exact action name filter.
+    pub action_name: Option<String>,
+    /// Optional lowercase root scope filter.
+    pub root_scope: Option<String>,
+    /// Optional normalized ancestry group identifier filter.
+    pub ancestry_group_id: Option<String>,
+    /// Optional parsed `(created_at, promise_id)` keyset cursor.
+    pub cursor: Option<(u64, String)>,
+    /// Clamped page size (`0` only when `config.max_list_limit == 0`).
+    pub effective_limit: usize,
+}
+
+/// Validates and normalizes a [`PromiseStreamFilter`] and optional keyset cursor.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] or [`PromiseStoreError::InvalidAncestryGroupId`]
+/// when any filter field or cursor fails validation.
+pub fn validate_promise_stream_filter(
+    config: &PromiseConfig,
+    filter: &PromiseStreamFilter,
+    cursor: Option<&str>,
+) -> Result<ValidatedPromiseStreamFilter, PromiseStoreError> {
+    let bounds = filter.time_filter.resolve_bounds()?;
+    let ancestry_group_id = filter
+        .ancestry_group_id
+        .as_deref()
+        .map(|raw| normalize_ancestry_group_id(raw, config.max_ancestry_group_id_bytes))
+        .transpose()?;
+    let root_scope = filter.root_scope.as_deref().map(str::to_lowercase);
+    let parsed_cursor = cursor.map(decode_promise_stream_cursor).transpose()?;
+    let effective_limit = if config.max_list_limit == 0 {
+        0
+    } else {
+        filter
+            .page_size
+            .unwrap_or(config.max_list_limit)
+            .clamp(1, config.max_list_limit)
+    };
+    Ok(ValidatedPromiseStreamFilter {
+        bounds,
+        status: filter.status.map(promise_status_to_str),
+        action_name: filter.action_name.clone(),
+        root_scope,
+        ancestry_group_id,
+        cursor: parsed_cursor,
+        effective_limit,
+    })
+}
+
+/// Validated, normalized parameters for filtered audit streaming and pruning.
+pub struct ValidatedAuditStreamFilter {
+    /// Optional promise identifier filter.
+    pub promise_id: Option<PromiseId>,
+    /// Optional lowercase root scope filter.
+    pub root_scope: Option<String>,
+    /// Optional normalized ancestry group identifier filter.
+    pub ancestry_group_id: Option<String>,
+    /// Optional exact audit event type filter.
+    pub event_type: Option<&'static str>,
+    /// Optional inclusive-start, exclusive-end UTC timestamp bounds on `occurred_at`.
+    pub bounds: Option<(u64, u64)>,
+    /// Clamped page size (`0` only when `config.max_audit_page_size == 0`).
+    pub effective_limit: usize,
+}
+
+/// Validates and normalizes an [`AuditStreamFilter`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] or [`PromiseStoreError::InvalidAncestryGroupId`]
+/// when any filter field fails validation.
+pub fn validate_audit_stream_filter(
+    config: &PromiseConfig,
+    filter: &AuditStreamFilter,
+) -> Result<ValidatedAuditStreamFilter, PromiseStoreError> {
+    let bounds = filter.time_filter.resolve_bounds()?;
+    let ancestry_group_id = filter
+        .ancestry_group_id
+        .as_deref()
+        .map(|raw| normalize_ancestry_group_id(raw, config.max_ancestry_group_id_bytes))
+        .transpose()?;
+    let root_scope = filter.root_scope.as_deref().map(str::to_lowercase);
+    let effective_limit = if config.max_audit_page_size == 0 {
+        0
+    } else {
+        filter
+            .page_size
+            .unwrap_or(config.max_audit_page_size)
+            .clamp(1, config.max_audit_page_size)
+    };
+    Ok(ValidatedAuditStreamFilter {
+        promise_id: filter.promise_id,
+        root_scope,
+        ancestry_group_id,
+        event_type: filter.event_type.as_ref().map(AuditEventType::as_str),
+        bounds,
+        effective_limit,
+    })
+}
+
+/// Deduplicates `ids` in deterministic order and splits them into batches of at most `batch_size`.
+#[must_use]
+pub fn chunk_audit_delete_ids(ids: &[AuditEntryId], batch_size: usize) -> Vec<Vec<AuditEntryId>> {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let chunk_len = batch_size.max(1);
+    let mut seen = BTreeSet::new();
+    let mut unique = Vec::with_capacity(ids.len());
+    for &id in ids {
+        if seen.insert(id) {
+            unique.push(id);
+        }
+    }
+    unique
+        .chunks(chunk_len)
+        .map(<[AuditEntryId]>::to_vec)
+        .collect()
 }
 
 /// Returns the list of stored promise status strings enabled by a [`DeadLetterQuery`].

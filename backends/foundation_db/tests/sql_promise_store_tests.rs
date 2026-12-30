@@ -25,20 +25,21 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    ActionFailureCount, ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType,
-    BackoffStrategy, CalendarDate, CancelPromiseRequest, ClearQuarantineRequest, ClientConfig,
-    ClientError, CompactId, CreateOutcome, CreatePromiseRequest, CreateScheduleRequest,
-    CreateTaskRequest, DateRange, DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata,
-    DurableAction, DurableTask, DurableTaskClient, DurableWorker, HolidayCalendar, HolidayPolicy,
-    HolidayRule, IntentKey, LocalStoreTransport, LockTaskRequest, MetricsTimeFilter, MisfirePolicy,
-    NameLimits, NameSegment, ObservedRule, OperationalMetrics, OperationalMetricsQuery,
-    OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
-    PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
-    PromiseStoreError, PromiseTransport, QuarantineListQuery, QuarantinePolicy, QuarantineStatus,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, ScheduleListQuery,
-    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext,
-    TaskRunFuture, TaskStatus, TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest,
-    Weekday, WorkerConfig, WorkerError,
+    ActionFailureCount, ActionFuture, ActionRegistry, AuditDeleteFilter, AuditEventQuery,
+    AuditEventType, AuditStreamFilter, BackoffStrategy, CalendarDate, CancelPromiseRequest,
+    ClearQuarantineRequest, ClientConfig, ClientError, CompactId, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest, DateRange, DeadLetterQuery,
+    DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask, DurableTaskClient,
+    DurableWorker, HolidayCalendar, HolidayPolicy, HolidayRule, IntentKey, LocalStoreTransport,
+    LockTaskRequest, MetricsTimeFilter, MisfirePolicy, NameLimits, NameSegment, ObservedRule,
+    OperationalMetrics, OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest, Promise,
+    PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload,
+    PromiseStatus, PromiseStore, PromiseStoreError, PromiseStreamFilter, PromiseTransport,
+    QuarantineListQuery, QuarantinePolicy, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, RetryPolicy, ScheduleListQuery, ScheduleStatus, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskContext, TaskRunFuture, TaskStatus,
+    TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest, Weekday, WorkerConfig,
+    WorkerError,
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
@@ -5119,6 +5120,11 @@ macro_rules! define_driver_suite {
             async fn external_triggers_and_metrics() {
                 spec_external_triggers_and_metrics::<$driver>().await;
             }
+
+            #[valtron_test]
+            async fn audit_streaming_and_pruning() {
+                spec_audit_streaming_and_pruning::<$driver>().await;
+            }
         }
     };
 }
@@ -7117,6 +7123,299 @@ async fn spec_external_triggers_and_metrics<D: PromiseStoreDriver>() {
             .await,
         Err(PromiseStoreError::InvalidQuery { .. })
     ));
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_audit_streaming_and_pruning<D: PromiseStoreDriver>() {
+    let config = PromiseConfig::default()
+        .with_max_list_limit(2)
+        .with_max_audit_page_size(2)
+        .with_audit_delete_batch_size(2);
+    let Some(fx) = setup_driver_with_config::<D>(true, config).await else {
+        return;
+    };
+
+    let day1 = CalendarDate::parse("2026-06-15").expect("day1");
+    let (day1_start, day1_end) = day1.utc_day_bounds_ms().expect("day1 bounds");
+    let now = fx.now_ms();
+    if day1_start + 1_000 > now {
+        fx.advance_ms((day1_start + 1_000) - now);
+    }
+
+    // Create and lock root task "orders" so children share root_scope = "orders".
+    let orders_root_id = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "orders",
+            b"root",
+            Some(fx.now_ms() + 86_400_000),
+        ))
+        .await
+        .expect("create orders root task")
+        .id();
+    let orders_root_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.requester, orders_root_id, 3_600_000))
+        .await
+        .expect("lock orders root task");
+    let orders_root_fence = orders_root_locked.task.as_ref().expect("root task").fence;
+
+    let create_and_maybe_settle =
+        |unique_name: &str,
+         action_name: &str,
+         ancestry_group_id: Option<&str>,
+         settle_as: Option<PromiseStatus>| {
+            let (root_scope, parent, parent_fence, detached) =
+                if let Some((scope, _)) = unique_name.split_once('.') {
+                    (
+                        scope.to_owned(),
+                        Some(orders_root_id),
+                        Some(orders_root_fence),
+                        true,
+                    )
+                } else {
+                    (unique_name.to_owned(), None, None, false)
+                };
+            let req = SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: unique_name.to_owned(),
+                    root_scope,
+                    parent,
+                    parent_fence,
+                    detached,
+                    action_name: action_name.to_owned(),
+                    version: Some(String::from("1.0.0")),
+                    data: PromisePayload::text(unique_name),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: ancestry_group_id.map(str::to_owned),
+                    awaiting_trigger: false,
+                },
+            )
+            .expect("sign create");
+            let settle_signer = fx.requester.clone();
+            let store = Arc::clone(&fx.store);
+            async move {
+                let id = store
+                    .create_promise(req)
+                    .await
+                    .expect("create promise")
+                    .id();
+                if let Some(status) = settle_as {
+                    let settle_req = SignedRequest::sign(
+                        &settle_signer,
+                        SettlePromiseRequest {
+                            promise_id: id,
+                            version: String::from("1.0.0"),
+                            status,
+                            result: Some(PromisePayload::text("done")),
+                        },
+                    )
+                    .expect("sign settle");
+                    store
+                        .settle_promise(settle_req)
+                        .await
+                        .expect("settle promise");
+                }
+                id
+            }
+        };
+
+    // 1. Paginated promise listing with date, status, action_name, root_scope, ancestry_group_id.
+    create_and_maybe_settle(
+        "orders.1",
+        "charge",
+        Some("grp-alpha"),
+        Some(PromiseStatus::Resolved),
+    )
+    .await;
+    fx.advance_ms(1_000);
+    create_and_maybe_settle(
+        "orders.2",
+        "charge",
+        Some("grp-alpha"),
+        Some(PromiseStatus::Resolved),
+    )
+    .await;
+    fx.advance_ms(1_000);
+    create_and_maybe_settle("orders.3", "charge", Some("grp-alpha"), None).await;
+    fx.advance_ms(1_000);
+    create_and_maybe_settle(
+        "billing",
+        "invoice",
+        Some("grp-beta"),
+        Some(PromiseStatus::Resolved),
+    )
+    .await;
+    fx.advance_ms(1_000);
+    create_and_maybe_settle(
+        "orders.4",
+        "charge",
+        Some("grp-alpha"),
+        Some(PromiseStatus::Resolved),
+    )
+    .await;
+
+    // Move to day 2 and create another matching promise outside day1.
+    let now2 = fx.now_ms();
+    fx.advance_ms((day1_end + 5_000).saturating_sub(now2));
+    create_and_maybe_settle(
+        "orders-day2",
+        "charge",
+        Some("grp-alpha"),
+        Some(PromiseStatus::Resolved),
+    )
+    .await;
+
+    let filter = PromiseStreamFilter::default()
+        .with_time_filter(MetricsTimeFilter::Date(day1))
+        .with_status(PromiseStatus::Resolved)
+        .with_action_name("charge")
+        .with_root_scope("ORDERS")
+        .with_ancestry_group_id("grp-alpha")
+        .with_page_size(10);
+    let mut streamed_names = Vec::new();
+    let mut cursor = None;
+    loop {
+        let page = fx
+            .store
+            .list_promises_page(filter.clone(), cursor)
+            .await
+            .expect("list promises page");
+        assert!(
+            page.items.len() <= 2,
+            "page size must be clamped to max_list_limit (2)"
+        );
+        streamed_names.extend(page.items.into_iter().map(|p| p.unique_name));
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(streamed_names, vec!["orders.1", "orders.2", "orders.4"]);
+
+    // Malformed cursor returns InvalidQuery.
+    assert!(matches!(
+        fx.store
+            .list_promises_page(
+                PromiseStreamFilter::default(),
+                Some(String::from("malformed-cursor")),
+            )
+            .await,
+        Err(PromiseStoreError::InvalidQuery { .. })
+    ));
+
+    // 2. Filtered audit streaming by ancestry_group_id + event_type.
+    let mut grp_beta_settled = Vec::new();
+    let mut after_seq = None;
+    loop {
+        let page = fx
+            .store
+            .list_audit_page(
+                AuditStreamFilter::default()
+                    .with_ancestry_group_id("grp-beta")
+                    .with_event_type(AuditEventType::Settled)
+                    .with_page_size(1),
+                after_seq,
+            )
+            .await
+            .expect("list audit page");
+        assert!(page.events.len() <= 1);
+        grp_beta_settled.extend(page.events);
+        after_seq = page.next_after_seq;
+        if after_seq.is_none() {
+            break;
+        }
+    }
+    assert_eq!(grp_beta_settled.len(), 1);
+    assert_eq!(grp_beta_settled[0].root_scope, "billing");
+
+    // 3. Audit pruning: empty ByIds, chunked ByIds (> batch_size=2), Matching(ancestry_group_id), and All.
+    assert_eq!(
+        fx.store
+            .delete_audit_logs(AuditDeleteFilter::ByIds(Vec::new()))
+            .await
+            .expect("empty ByIds"),
+        0
+    );
+
+    let mut all_events = Vec::new();
+    let mut after = None;
+    loop {
+        let page = fx
+            .store
+            .list_audit_page(AuditStreamFilter::default(), after)
+            .await
+            .expect("list all audit events");
+        all_events.extend(page.events);
+        after = page.next_after_seq;
+        if after.is_none() {
+            break;
+        }
+    }
+    // 2 events for orders root (Created, Locked) + 11 events for the 6 promises = 13 events.
+    let total_initial = all_events.len();
+    assert_eq!(total_initial, 13);
+    let max_seq_before_delete = all_events.iter().map(|e| e.seq).max().unwrap_or(0);
+    assert_eq!(max_seq_before_delete, 13);
+
+    // Chunked ByIds deletes 3 rows across two batches (batch_size = 2) inside one transaction.
+    let first_three_ids: Vec<_> = all_events.iter().take(3).map(|e| e.event_id).collect();
+    assert_eq!(
+        fx.store
+            .delete_audit_logs(AuditDeleteFilter::ByIds(first_three_ids))
+            .await
+            .expect("chunked ByIds delete"),
+        3
+    );
+
+    // Matching(ancestry_group_id = "grp-beta") uses portable subquery and deletes 2 billing events.
+    assert_eq!(
+        fx.store
+            .delete_audit_logs(AuditDeleteFilter::Matching(
+                AuditStreamFilter::default().with_ancestry_group_id("grp-beta"),
+            ))
+            .await
+            .expect("matching ancestry delete"),
+        2
+    );
+
+    // Delete all remaining audit rows.
+    assert_eq!(
+        fx.store
+            .delete_audit_logs(AuditDeleteFilter::All)
+            .await
+            .expect("delete all audit logs"),
+        8
+    );
+    let after_clear = fx
+        .store
+        .list_audit_page(AuditStreamFilter::default(), None)
+        .await
+        .expect("list audit after clear");
+    assert_eq!(after_clear.events.len(), 0);
+
+    // 4. Creating a new promise after AuditDeleteFilter::All allocates strictly higher seq.
+    create_and_maybe_settle("orders-99", "charge", None, None).await;
+    let newest = fx
+        .store
+        .list_audit_page(AuditStreamFilter::default(), None)
+        .await
+        .expect("list audit after recreate");
+    assert_eq!(newest.events.len(), 1);
+    assert!(
+        newest.events[0].seq > max_seq_before_delete,
+        "expected new seq {} > previous max {}",
+        newest.events[0].seq,
+        max_seq_before_delete
+    );
 
     fx.cleanup().await;
 }
