@@ -94,4 +94,5 @@ pub(super) trait RadioPanel {
     async fn focus(&mut self) -> Option<Focus>;
     async fn preview_express_checked(&mut self) -> Option<bool>;
     async fn size_selected(&mut self, size: Size) -> Option<bool>;
+    async fn section_text(&mut self, id: &str) -> Option<String>;
 }

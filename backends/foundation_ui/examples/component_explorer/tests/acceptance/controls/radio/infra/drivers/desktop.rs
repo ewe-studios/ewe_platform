@@ -242,4 +242,8 @@ impl RadioPanel for DesktopRadio {
     fn size_selected(&mut self, size: Size) -> impl Future<Output = Option<bool>> {
         ready(self.app.selected_flag(size_name(size)))
     }
+
+    fn section_text(&mut self, id: &str) -> impl Future<Output = Option<String>> {
+        ready(self.app.named_text(id))
+    }
 }

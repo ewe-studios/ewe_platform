@@ -8,5 +8,6 @@ mod dropdown_button;
 mod editor;
 mod form;
 mod message;
+mod radio;
 mod sheet;
 mod theme_contrast;
