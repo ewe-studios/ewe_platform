@@ -19,6 +19,7 @@ pub use error::PromiseStoreError;
 pub use foundation_compact::cron::{
     CalendarDate, DateRange, HolidayCalendar, HolidayPolicy, HolidayRule, ObservedRule, Weekday,
 };
+pub use foundation_storage::cas::{CasDigest, CasDocumentRef};
 pub use memory::MemoryPromiseStore;
 pub use naming::{CompactId, IntentKey, NameLimits, NameSegment, PromiseName, TaskName};
 pub use store::{PromiseFuture, PromiseStore};

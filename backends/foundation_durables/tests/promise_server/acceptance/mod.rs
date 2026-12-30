@@ -5,6 +5,7 @@ pub(crate) mod valtron {
 }
 
 pub mod ancestry;
+pub mod cas_documents;
 pub mod cron_calendars;
 pub mod external_triggers_and_metrics;
 pub mod hooks_and_event_streams;

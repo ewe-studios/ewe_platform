@@ -2624,6 +2624,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "futures-core",
  "futures-lite",
  "js-sys",

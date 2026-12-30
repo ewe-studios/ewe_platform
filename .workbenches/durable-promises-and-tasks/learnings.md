@@ -25,6 +25,7 @@
 | L19 | Story 12 cron holiday calendars wire codec, unspecified policy fallback, and active window completion | Story 12 | 2026-12-30 |
 | L20 | Story 13 external triggers, operational metrics, TriggerTarget serde fix, and DurableStream snapshot read fix | Story 13 | 2026-12-30 |
 | L21 | Story 14 hooks, ServerEvent adjacent serde tagging, PrefixRouter boundaries, and EventQueue drivers | Story 14 | 2026-12-30 |
+| L22 | Story 15 opt-in PromiseDocument::Cas wiring, zero-migration metadata decoding, and lockfile updates | Story 15 | 2026-12-30 |
 
 ## L1
 
@@ -234,3 +235,13 @@ Story 14 (`14-hooks-and-event-streams`) settles and verifies these hook and even
 - `PrefixRouter` separates open separator-terminated prefixes (`orders.`, `orders.eu::`) from bare boundary prefixes (`orders`, `orders.eu`). Boundary targets match only at end-of-name or before `.` or `::`, so `orders` matches `orders.100` and `orders.eu::123` and never matches `orders2.100`.
 - `PromiseServer` pumps the audit tail and drains `QuarantineAlertBridge` on both `Ok` and `Err` store mutation paths when hooks are active. This delivers `QuarantineAlert` entries on `Err(Quarantined)` rejections while keeping a single `OnceLock::get()` fast path when no hooks attach.
 - `StreamEventHookDriver` drains `HookSignal` before calling `DurableEventStreams::read` and parks on `TaskStatus::Depends(share_readiness(signal.readiness()))`. Any append during the read pushes into Valtron's `EventQueue` and wakes the driver immediately with zero lost wakeups.
+
+## L22
+
+Story 15 (`15-content-addressable-storage`) Step 3 settles and verifies these opt-in promise attachment lessons:
+
+- `foundation_core` depends only on lightweight `foundation_storage` for `CasDocumentRef` and `CasDigest`. Promise stores never depend on `foundation_storage_cas` or invoke Content-Addressable Storage (CAS) engines.
+- `decode_stored_document` inspects `value.get("kind")` explicitly in `document_metadata`. `"kind": "cas"` requires `document_blob == None`, any other `"kind"` returns `PromiseStoreError::Storage`, and absent `"kind"` decodes legacy `External` and `Inline` records with zero database migration.
+- `CanonicalSigningPayload` assigns tag byte `3` to `PromiseDocument::Cas`, binding `manifest_digest`, `content_digest`, `total_bytes`, `chunk_count`, `content_type`, optional `namespace`, and `attributes`.
+- `PromiseDocument::Cas` exposes `cas_ref.content_digest.to_hex()` in `document_content_hash_hex` across Memory, SQLite, and PostgreSQL stores.
+- Adding `foundation_storage` to `foundation_core` updates nested `Cargo.lock` files across workspace examples and harnesses. Updating those lockfiles keeps `foundation_ci check-lockfiles` green across all `47` manifests.

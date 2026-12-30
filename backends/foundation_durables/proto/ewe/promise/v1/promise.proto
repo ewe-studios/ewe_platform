@@ -306,11 +306,22 @@ message InlineDocument {
   DocumentMetadata metadata = 2;
 }
 
+message CasDocumentRef {
+  bytes manifest_digest = 1;
+  bytes content_digest = 2;
+  uint64 total_bytes = 3;
+  uint32 chunk_count = 4;
+  string content_type = 5;
+  optional string namespace = 6;
+  map<string, string> attributes = 7;
+}
+
 message PromiseDocument {
   oneof kind {
     EmptyDocument none = 1;
     DocumentMetadata external = 2;
     InlineDocument inline = 3;
+    CasDocumentRef cas = 4;
   }
 }
 

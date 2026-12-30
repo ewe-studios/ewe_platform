@@ -132,18 +132,19 @@ const fn task_status_str(status: TaskStatus) -> &'static str {
 
 fn document_content_hash_hex(doc: &PromiseDocument) -> Option<String> {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let hash = match doc {
+    match doc {
         PromiseDocument::None => None,
         PromiseDocument::External(meta) | PromiseDocument::Inline { metadata: meta, .. } => {
-            meta.content_hash.as_ref()
+            let hash = meta.content_hash.as_ref()?;
+            let mut out = String::with_capacity(64);
+            for &byte in hash {
+                out.push(HEX[(byte >> 4) as usize] as char);
+                out.push(HEX[(byte & 0x0f) as usize] as char);
+            }
+            Some(out)
         }
-    }?;
-    let mut out = String::with_capacity(64);
-    for &byte in hash {
-        out.push(HEX[(byte >> 4) as usize] as char);
-        out.push(HEX[(byte & 0x0f) as usize] as char);
+        PromiseDocument::Cas(cas_ref) => Some(cas_ref.content_digest.to_hex()),
     }
-    Some(out)
 }
 
 fn wake_all(wakers: Vec<Waker>) {

@@ -10,15 +10,16 @@ use foundation_compact::uuid::UuidV8;
 use foundation_connectrpc::{Code, ConnectError, ErrorDetail};
 use foundation_core::durable::promises::shared::{
     ActionFailureCount, AncestrySnapshot, AuditEventPage, AuditEventQuery, AuditEventType,
-    BackoffStrategy, CalendarDate, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
-    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
-    DateRange, DeadLetterPage, DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata,
-    HolidayCalendar, HolidayPolicy, HolidayRule, LockTaskRequest, MetricsTimeFilter, MisfirePolicy,
-    ObservedRule, OperationalMetrics, OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest,
-    Promise, PromiseAuditEvent, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
-    PromiseStoreError, QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord,
-    QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy,
-    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest,
+    BackoffStrategy, CalendarDate, CancelPromiseRequest, CasDigest, CasDocumentRef,
+    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DateRange, DeadLetterPage, DeadLetterQuery,
+    DeleteScheduleRequest, DocumentMetadata, HolidayCalendar, HolidayPolicy, HolidayRule,
+    LockTaskRequest, MetricsTimeFilter, MisfirePolicy, ObservedRule, OperationalMetrics,
+    OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent,
+    PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError,
+    QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord, QuarantineStatus,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, Schedule,
+    ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest,
     SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport,
     TriggerOutcome, TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest, Weekday,
 };
@@ -646,6 +647,44 @@ pub fn decode_document_metadata(
     })
 }
 
+/// Encodes [`CasDocumentRef`] into [`v1::CasDocumentRef`].
+#[must_use]
+pub fn encode_cas_document_ref(cas_ref: &CasDocumentRef) -> v1::CasDocumentRef {
+    v1::CasDocumentRef {
+        manifest_digest: cas_ref.manifest_digest.as_bytes().to_vec(),
+        content_digest: cas_ref.content_digest.as_bytes().to_vec(),
+        total_bytes: cas_ref.total_bytes,
+        chunk_count: cas_ref.chunk_count,
+        content_type: cas_ref.content_type.clone(),
+        namespace: cas_ref.namespace.clone(),
+        attributes: btree_to_hash(&cas_ref.attributes),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::CasDocumentRef`] into [`CasDocumentRef`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when either digest is not 32 bytes.
+pub fn decode_cas_document_ref(
+    wire: v1::CasDocumentRef,
+) -> Result<CasDocumentRef, PromiseServerError> {
+    let manifest_digest =
+        CasDigest::from_bytes(decode_hash32(&wire.manifest_digest, "cas.manifest_digest")?);
+    let content_digest =
+        CasDigest::from_bytes(decode_hash32(&wire.content_digest, "cas.content_digest")?);
+    Ok(CasDocumentRef {
+        manifest_digest,
+        content_digest,
+        total_bytes: wire.total_bytes,
+        chunk_count: wire.chunk_count,
+        content_type: wire.content_type,
+        namespace: wire.namespace,
+        attributes: hash_to_btree(wire.attributes),
+    })
+}
+
 /// Encodes [`PromiseDocument`] into [`v1::PromiseDocument`].
 #[must_use]
 pub fn encode_document(doc: &PromiseDocument) -> v1::PromiseDocument {
@@ -661,6 +700,9 @@ pub fn encode_document(doc: &PromiseDocument) -> v1::PromiseDocument {
                 ..Default::default()
             })
         }
+        PromiseDocument::Cas(cas_ref) => {
+            v1::promise_document::Kind::from(encode_cas_document_ref(cas_ref))
+        }
     };
     v1::PromiseDocument {
         kind: Some(kind),
@@ -672,7 +714,7 @@ pub fn encode_document(doc: &PromiseDocument) -> v1::PromiseDocument {
 ///
 /// # Errors
 ///
-/// Returns [`PromiseServerError::InvalidRequest`] when inline metadata is missing or invalid.
+/// Returns [`PromiseServerError::InvalidRequest`] when inline metadata or CAS digests are invalid.
 pub fn decode_document(wire: v1::PromiseDocument) -> Result<PromiseDocument, PromiseServerError> {
     match wire.kind {
         None | Some(v1::promise_document::Kind::None(_)) => Ok(PromiseDocument::None),
@@ -687,6 +729,9 @@ pub fn decode_document(wire: v1::PromiseDocument) -> Result<PromiseDocument, Pro
                 blob: inline.blob,
                 metadata: decode_document_metadata(meta_wire)?,
             })
+        }
+        Some(v1::promise_document::Kind::Cas(cas_ref)) => {
+            Ok(PromiseDocument::Cas(decode_cas_document_ref(*cas_ref)?))
         }
     }
 }

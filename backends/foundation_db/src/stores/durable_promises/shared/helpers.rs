@@ -1282,13 +1282,13 @@ pub fn opt_task_id_param(id: Option<TaskId>) -> DataValue {
 /// Returns the lowercase hexadecimal content hash of an attached document, if present.
 #[must_use]
 pub fn document_content_hash_hex(doc: &PromiseDocument) -> Option<String> {
-    let hash = match doc {
+    match doc {
         PromiseDocument::None => None,
         PromiseDocument::External(meta) | PromiseDocument::Inline { metadata: meta, .. } => {
-            meta.content_hash.as_ref()
+            meta.content_hash.as_ref().map(hex::encode)
         }
-    }?;
-    Some(hex::encode(hash))
+        PromiseDocument::Cas(cas_ref) => Some(cas_ref.content_digest.to_hex()),
+    }
 }
 
 /// Encodes an [`ActorPublicKey`] as lowercase hexadecimal text.

@@ -7,6 +7,7 @@ pub(crate) mod valtron {
 pub mod ancestry;
 pub mod audit;
 pub mod audit_streaming_and_pruning;
+pub mod cas_documents;
 pub mod children;
 pub mod client;
 pub mod cron_calendars;

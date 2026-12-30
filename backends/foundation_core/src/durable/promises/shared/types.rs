@@ -15,6 +15,7 @@ use foundation_compact::crypto::{
 use foundation_compact::rng::Rng;
 use foundation_compact::uuid::UuidV8;
 use foundation_errstacks::ErrorTrace;
+use foundation_storage::cas::{CasDigest, CasDocumentRef};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as JsonValue};
 use std::collections::BTreeMap;
@@ -692,6 +693,8 @@ pub enum PromiseDocument {
         /// Metadata describing `blob`.
         metadata: DocumentMetadata,
     },
+    /// Content-Addressable Storage (CAS) document reference without inline bytes.
+    Cas(CasDocumentRef),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -700,6 +703,19 @@ struct CanonicalDocumentMetadata {
     byte_length: u64,
     content_hash: Option<String>,
     storage_uri: Option<String>,
+    attributes: BTreeMap<String, String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CanonicalCasDocumentMetadata {
+    kind: String,
+    manifest_digest: CasDigest,
+    content_digest: CasDigest,
+    total_bytes: u64,
+    chunk_count: u32,
+    content_type: String,
+    namespace: Option<String>,
+    #[serde(default)]
     attributes: BTreeMap<String, String>,
 }
 
@@ -770,8 +786,54 @@ fn serialize_canonical_metadata(meta: &DocumentMetadata) -> Result<String, Promi
     })
 }
 
+fn serialize_canonical_cas_metadata(cas_ref: &CasDocumentRef) -> Result<String, PromiseStoreError> {
+    let canonical = CanonicalCasDocumentMetadata {
+        kind: String::from("cas"),
+        manifest_digest: cas_ref.manifest_digest,
+        content_digest: cas_ref.content_digest,
+        total_bytes: cas_ref.total_bytes,
+        chunk_count: cas_ref.chunk_count,
+        content_type: cas_ref.content_type.clone(),
+        namespace: cas_ref.namespace.clone(),
+        attributes: cas_ref.attributes.clone(),
+    };
+    serde_json::to_string(&canonical).map_err(|err| {
+        PromiseStoreError::Storage(format!("cas document metadata serialization failed: {err}"))
+    })
+}
+
 /// Normalized document tuple: `(document, optional inline blob, optional canonical JSON metadata)`.
 pub type NormalizedDocument = (PromiseDocument, Option<Vec<u8>>, Option<String>);
+
+fn validate_cas_document(
+    cas_ref: CasDocumentRef,
+    config: &PromiseConfig,
+) -> Result<NormalizedDocument, PromiseStoreError> {
+    validate_nonempty_no_control(&cas_ref.content_type, "content_type")?;
+    if let Some(namespace) = cas_ref.namespace.as_deref() {
+        validate_nonempty_no_control(namespace, "namespace")?;
+    }
+    if cas_ref.total_bytes > 0 && cas_ref.chunk_count == 0 {
+        return Err(PromiseStoreError::InvalidDocument {
+            reason: String::from("cas document with total_bytes > 0 requires chunk_count > 0"),
+        });
+    }
+    if cas_ref.total_bytes == 0 && cas_ref.chunk_count > 0 {
+        return Err(PromiseStoreError::InvalidDocument {
+            reason: String::from("cas document with total_bytes == 0 requires chunk_count == 0"),
+        });
+    }
+    let json = serialize_canonical_cas_metadata(&cas_ref)?;
+    if json.len() > config.max_document_metadata_bytes {
+        return Err(PromiseStoreError::InvalidDocument {
+            reason: format!(
+                "document metadata exceeds maximum of {} bytes",
+                config.max_document_metadata_bytes
+            ),
+        });
+    }
+    Ok((PromiseDocument::Cas(cas_ref), None, Some(json)))
+}
 
 /// Validates and normalizes a [`PromiseDocument`] against [`PromiseConfig`] limits.
 ///
@@ -865,6 +927,7 @@ pub fn validate_and_normalize_document(
                 Some(json),
             ))
         }
+        PromiseDocument::Cas(cas_ref) => validate_cas_document(cas_ref, config),
     }
 }
 
@@ -885,28 +948,61 @@ pub fn decode_stored_document(
             "document_blob present without document_metadata",
         ))),
         (blob_opt, Some(json)) => {
-            let canonical: CanonicalDocumentMetadata =
-                serde_json::from_str(&json).map_err(|err| {
-                    PromiseStoreError::Storage(format!("invalid document_metadata JSON: {err}"))
-                })?;
-            let content_hash = canonical
-                .content_hash
-                .as_deref()
-                .map(decode_hex32)
-                .transpose()?;
-            let metadata = DocumentMetadata {
-                content_type: canonical.content_type,
-                byte_length: canonical.byte_length,
-                content_hash,
-                storage_uri: canonical.storage_uri,
-                attributes: canonical.attributes,
-            };
-            match blob_opt {
-                Some(bytes) => Ok(PromiseDocument::Inline {
-                    blob: bytes,
-                    metadata,
-                }),
-                None => Ok(PromiseDocument::External(metadata)),
+            let value: JsonValue = serde_json::from_str(&json).map_err(|err| {
+                PromiseStoreError::Storage(format!("invalid document_metadata JSON: {err}"))
+            })?;
+            if let Some(kind_val) = value.get("kind") {
+                match kind_val.as_str() {
+                    Some("cas") => {
+                        if blob_opt.is_some() {
+                            return Err(PromiseStoreError::Storage(String::from(
+                                "cas document must not carry document_blob",
+                            )));
+                        }
+                        let canonical: CanonicalCasDocumentMetadata = serde_json::from_value(value)
+                            .map_err(|err| {
+                                PromiseStoreError::Storage(format!(
+                                    "invalid cas document_metadata JSON: {err}"
+                                ))
+                            })?;
+                        Ok(PromiseDocument::Cas(CasDocumentRef {
+                            manifest_digest: canonical.manifest_digest,
+                            content_digest: canonical.content_digest,
+                            total_bytes: canonical.total_bytes,
+                            chunk_count: canonical.chunk_count,
+                            content_type: canonical.content_type,
+                            namespace: canonical.namespace,
+                            attributes: canonical.attributes,
+                        }))
+                    }
+                    other => Err(PromiseStoreError::Storage(format!(
+                        "unknown document_metadata kind: {other:?}"
+                    ))),
+                }
+            } else {
+                let canonical: CanonicalDocumentMetadata =
+                    serde_json::from_value(value).map_err(|err| {
+                        PromiseStoreError::Storage(format!("invalid document_metadata JSON: {err}"))
+                    })?;
+                let content_hash = canonical
+                    .content_hash
+                    .as_deref()
+                    .map(decode_hex32)
+                    .transpose()?;
+                let metadata = DocumentMetadata {
+                    content_type: canonical.content_type,
+                    byte_length: canonical.byte_length,
+                    content_hash,
+                    storage_uri: canonical.storage_uri,
+                    attributes: canonical.attributes,
+                };
+                match blob_opt {
+                    Some(bytes) => Ok(PromiseDocument::Inline {
+                        blob: bytes,
+                        metadata,
+                    }),
+                    None => Ok(PromiseDocument::External(metadata)),
+                }
             }
         }
     }
@@ -2491,6 +2587,16 @@ fn push_promise_document(out: &mut Vec<u8>, doc: &PromiseDocument) {
             out.push(2);
             push_bytes(out, blob);
             push_document_metadata(out, metadata);
+        }
+        PromiseDocument::Cas(cas_ref) => {
+            out.push(3);
+            out.extend_from_slice(cas_ref.manifest_digest.as_bytes());
+            out.extend_from_slice(cas_ref.content_digest.as_bytes());
+            out.extend_from_slice(&cas_ref.total_bytes.to_be_bytes());
+            out.extend_from_slice(&cas_ref.chunk_count.to_be_bytes());
+            push_str(out, &cas_ref.content_type);
+            push_opt_str(out, cas_ref.namespace.as_deref());
+            push_metadata(out, &cas_ref.attributes);
         }
     }
 }

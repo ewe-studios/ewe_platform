@@ -2,7 +2,7 @@
 
 ## Active unit
 
-Story 14 on branch `feat/story-14-hooks-and-event-streams` adds paginated store streaming, audit-log pruning, server hooks, `QuarantineAlertBridge`, per-stream durable event streams, and segment-safe prefix routing across `foundation_core`, `foundation_db`, and `foundation_durables`.
+Story 15 on branch `feat/story-15-content-addressable-storage` completes Step 3. It wires opt-in `PromiseDocument::Cas(CasDocumentRef)` into `foundation_core`, `foundation_db`, and `foundation_durables` with zero dependency on `foundation_storage_cas`.
 
 ## Pull Request Status
 
@@ -20,6 +20,19 @@ Story 14 on branch `feat/story-14-hooks-and-event-streams` adds paginated store 
 12. **Story 12**: `feat/story-12-cron-calendars-and-windows` — Steps 1, 2, and 3 are complete. This unit adds `HolidayCalendar`, `HolidayPolicy`, `HolidayRule`, `ObservedRule`, `CalendarDate`, `DateRange`, and `Weekday` in `foundation_compact::cron`, wires schedule calendar limits and evaluation into `foundation_core` and `foundation_db`, and exposes lossless Protocol Buffers (Protobuf), Connect Remote Procedure Call (ConnectRPC), and plain Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) support in `foundation_durables`.
 13. **Story 13**: `feat/story-13-external-triggers-and-metrics` — Steps 1, 2, and 3 are complete. This unit adds `CalendarDate::utc_day_bounds_ms`, trigger-gated promises and tasks, signed `trigger_promise`, operational metrics, dead-letter listing, SQLite and PostgreSQL schema and store support, Protocol Buffers (Protobuf), ConnectRPC, plain HTTP/JSON routes, Cloudflare Durable Object (DO) alarm sync, and `TriggerStreamReader`.
 14. **Story 14**: `feat/story-14-hooks-and-event-streams` — Steps 1, 2, and 3 are complete. This unit adds `PromiseStore::{list_promises_page, list_audit_page, delete_audit_logs}` with monotonic `durable_promise_audit_seq`, type-erased `PromiseServerHandle`, `QuarantineAlertBridge`, segment-safe `PrefixRouter`, per-stream `DurableStreamVfs` wiring, serialized audit-tail pumping, and Valtron `EventQueue`-backed `StreamEventHookDriver` and `QuarantineAlertDrainer`.
+15. **Story 15**: `feat/story-15-content-addressable-storage` — Step 3 is complete. This unit wires opt-in `PromiseDocument::Cas(CasDocumentRef)` into `foundation_core`, `foundation_db`, and `foundation_durables` using only lightweight `foundation_storage`.
+
+## Completed Verification (Story 15 Step 3)
+
+- Formatting: `cargo fmt -p foundation_core -p foundation_db -p foundation_durables -- --check` passes cleanly.
+- Linting: `cargo clippy --offline` passes with `-D warnings` across `foundation_core` (`valtron,test-clock`), `foundation_db` (`rusqlite,postgres,do-sql`), and `foundation_durables` (`h3,testing,native-file-vfs,native-object-vfs`).
+- Core promises suite: `228/228` tests pass in `foundation_core` (`--test promises`), including `6` new `cas_documents` acceptance scenarios.
+- SQLite promise store suite: `sql_promise_store_tests` passes under both `rusqlite,turso` and `libsql,turso` with `PromiseDocument::Cas` round-trips and `DocumentUpdated` audit hashes.
+- Live PostgreSQL 16 suite: `44/44` tests pass against live Kiri `postgres:16-alpine` (`ewe-pg-story15-step3` on port `15438`) and Turso.
+- Promise and stream server suites: `49/49` tests pass in `promise_server` (including `2` new ConnectRPC and HTTP/JSON `cas_documents` scenarios) and `7/7` tests pass in `stream_server`.
+- WebAssembly (Wasm) checks: all `4` `foundation_core` `wasm-runs` (`std`, `std,multi`, `std,js-foundation-wasm`, `std,js-wasmbindgen`) and all `3` `foundation_durables` Wasm features (`wasm-client`, `worker`, `worker-r2`) pass with `RUSTFLAGS="-D warnings"`.
+- Cloudflare Worker release build: `worker-build --release -- --offline` builds `examples/cf-promise` cleanly (`index.js 33.5kb`).
+- Lockfile verification: `cargo run --offline --locked -p foundation_ci -- check-lockfiles` passes across all `47` manifests.
 
 ## Completed Verification (Story 14 Step 3)
 

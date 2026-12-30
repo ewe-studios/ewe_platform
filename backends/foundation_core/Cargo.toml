@@ -37,6 +37,7 @@ foundation_macros = { workspace = true }
 # CLI tooling (clap, toml_edit, foundation_codegen, ...).
 foundation_wasm = { path = "../foundation_wasm", version = "0.0.12", optional = true }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
+foundation_storage = { workspace = true }
 
 # -- Other dependencies
 futures-core = { version = "0.3", default-features = false, optional = true }

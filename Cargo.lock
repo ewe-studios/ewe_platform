@@ -6913,6 +6913,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "foundation_wasm",
  "futures-core",
  "futures-lite",

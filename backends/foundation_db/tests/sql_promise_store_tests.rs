@@ -27,19 +27,19 @@ use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
     ActionFailureCount, ActionFuture, ActionRegistry, AuditDeleteFilter, AuditEventQuery,
     AuditEventType, AuditStreamFilter, BackoffStrategy, CalendarDate, CancelPromiseRequest,
-    ClearQuarantineRequest, ClientConfig, ClientError, CompactId, CreateOutcome,
-    CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest, DateRange, DeadLetterQuery,
-    DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask, DurableTaskClient,
-    DurableWorker, HolidayCalendar, HolidayPolicy, HolidayRule, IntentKey, LocalStoreTransport,
-    LockTaskRequest, MetricsTimeFilter, MisfirePolicy, NameLimits, NameSegment, ObservedRule,
-    OperationalMetrics, OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest, Promise,
-    PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload,
-    PromiseStatus, PromiseStore, PromiseStoreError, PromiseStreamFilter, PromiseTransport,
-    QuarantineListQuery, QuarantinePolicy, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
-    ResumeScheduleRequest, RetryPolicy, ScheduleListQuery, ScheduleStatus, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, TaskContext, TaskRunFuture, TaskStatus,
-    TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest, Weekday, WorkerConfig,
-    WorkerError,
+    CasDigest, CasDocumentRef, ClearQuarantineRequest, ClientConfig, ClientError, CompactId,
+    CreateOutcome, CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest, DateRange,
+    DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask,
+    DurableTaskClient, DurableWorker, HolidayCalendar, HolidayPolicy, HolidayRule, IntentKey,
+    LocalStoreTransport, LockTaskRequest, MetricsTimeFilter, MisfirePolicy, NameLimits,
+    NameSegment, ObservedRule, OperationalMetrics, OperationalMetricsQuery, OverlapPolicy,
+    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
+    PromiseName, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError,
+    PromiseStreamFilter, PromiseTransport, QuarantineListQuery, QuarantinePolicy, QuarantineStatus,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, ScheduleListQuery,
+    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext,
+    TaskRunFuture, TaskStatus, TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest,
+    Weekday, WorkerConfig, WorkerError,
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
@@ -2722,6 +2722,105 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
         .into_promise();
     assert_eq!(created_ext.document_version, 0);
     assert_eq!(created_ext.document, PromiseDocument::External(ext_meta));
+
+    // 2b. Content-Addressable Storage (CAS) document create, reload, update, and audit hash.
+    let mut cas_attrs = BTreeMap::new();
+    cas_attrs.insert("chunker".to_owned(), "fastcdc".to_owned());
+    let cas_ref = CasDocumentRef {
+        manifest_digest: CasDigest::from_bytes(Blake3Hasher::hash_bytes(b"sql-cas-manifest")),
+        content_digest: CasDigest::from_bytes(Blake3Hasher::hash_bytes(b"sql-cas-content")),
+        total_bytes: 131_072,
+        chunk_count: 2,
+        content_type: "application/octet-stream".to_owned(),
+        namespace: Some("uploads".to_owned()),
+        attributes: cas_attrs,
+    };
+    let create_cas_request = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: "doc_cas_1".to_owned(),
+            root_scope: "doc_cas_1".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: PromisePayload::binary(b"cas"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::Cas(cas_ref.clone()),
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: false,
+        },
+    )
+    .expect("sign cas create");
+    let created_cas = fx
+        .store
+        .create_promise(create_cas_request)
+        .await
+        .expect("create cas promise")
+        .into_promise();
+    assert_eq!(created_cas.document_version, 0);
+    assert_eq!(created_cas.document, PromiseDocument::Cas(cas_ref.clone()));
+    let loaded_cas = fx
+        .store
+        .get_by_id(created_cas.id)
+        .await
+        .expect("get_by_id cas")
+        .expect("cas promise exists");
+    assert_eq!(loaded_cas.document, PromiseDocument::Cas(cas_ref));
+
+    let cas_ref_v1 = CasDocumentRef {
+        manifest_digest: CasDigest::from_bytes(Blake3Hasher::hash_bytes(b"sql-cas-manifest-v1")),
+        content_digest: CasDigest::from_bytes(Blake3Hasher::hash_bytes(b"sql-cas-content-v1")),
+        total_bytes: 0,
+        chunk_count: 0,
+        content_type: "application/octet-stream".to_owned(),
+        namespace: None,
+        attributes: BTreeMap::new(),
+    };
+    let updated_cas = fx
+        .store
+        .update_document(
+            SignedRequest::sign(
+                &fx.requester,
+                UpdateDocumentRequest {
+                    promise_id: created_cas.id,
+                    expected_fence: None,
+                    expected_document_version: 0,
+                    document: PromiseDocument::Cas(cas_ref_v1.clone()),
+                },
+            )
+            .expect("sign cas update"),
+        )
+        .await
+        .expect("update cas document");
+    assert_eq!(updated_cas.document_version, 1);
+    assert_eq!(
+        updated_cas.document,
+        PromiseDocument::Cas(cas_ref_v1.clone())
+    );
+    let cas_audit = fx
+        .store
+        .list_audit_events(AuditEventQuery {
+            promise_id: Some(created_cas.id),
+            root_scope: None,
+            after_seq: None,
+            limit: Some(20),
+        })
+        .await
+        .expect("list cas audit events");
+    let cas_doc_event = cas_audit
+        .events
+        .iter()
+        .find(|ev| ev.event_type == AuditEventType::DocumentUpdated)
+        .expect("DocumentUpdated audit event must exist for CAS update");
+    assert_eq!(
+        cas_doc_event.details["content_hash"].as_str(),
+        Some(cas_ref_v1.content_digest.to_hex().as_str())
+    );
 
     // 3. Taskless update_document + replay protection + authority check.
     let upd_v0 = SignedRequest::sign(
