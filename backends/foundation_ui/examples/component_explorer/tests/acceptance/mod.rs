@@ -28,6 +28,9 @@ mod catalog;
 #[path = "controls/chart/live.rs"]
 mod chart;
 #[cfg(feature = "server")]
+#[path = "controls/checkbox/live.rs"]
+mod checkbox;
+#[cfg(feature = "server")]
 mod collection;
 #[cfg(feature = "server")]
 #[path = "controls/color_picker/mod.rs"]

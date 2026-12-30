@@ -5,6 +5,7 @@ mod alert_dialog_notification;
 mod button;
 mod carousel;
 mod chart;
+mod checkbox;
 mod color_picker;
 mod combobox;
 mod date_picker;
