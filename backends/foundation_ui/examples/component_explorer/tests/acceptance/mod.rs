@@ -77,6 +77,9 @@ mod menu;
 #[path = "controls/notification/live.rs"]
 mod notification;
 #[cfg(feature = "server")]
+#[path = "controls/picker/live.rs"]
+mod picker;
+#[cfg(feature = "server")]
 #[path = "controls/popover/live.rs"]
 mod popover;
 #[cfg(feature = "server")]
