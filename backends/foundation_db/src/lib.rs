@@ -92,6 +92,7 @@ pub use core::storage_provider::{
     DocumentStore, FromDataValue, KeyValueStore, PromotableDocument, QueryStore, RateLimiterStore,
     SqlDialect, SqlRow,
 };
+pub use stores::cas::{BlobStoreCasBackend, PostgresCasPinStore, SqliteCasPinStore};
 pub use stores::durable_promises::{PostgresPromiseStore, SqlitePromiseStore};
 
 // Native and WASI re-exports

@@ -20,6 +20,7 @@ foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", op
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", optional = true, default-features = false, features = ["std"] }
 foundation_db = { workspace = true, optional = true }
 foundation_netio = { workspace = true, features = ["default"], optional = true }
+foundation_storage = { workspace = true, optional = true }
 foundation_vfs = { workspace = true, optional = true }
 foundation_arrow = { path = "../foundation_arrow", version = "0.0.6", optional = true }
 
@@ -115,6 +116,7 @@ foundation_core = { path = "../foundation_core", version = "0.0.28", features = 
 # instant type. The library dependency is optional (the `vfs` features), so the
 # test target needs its own entry.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false, features = ["std"] }
+foundation_storage_cas = { workspace = true }
 foundation_arrow = { path = "../foundation_arrow" }
 foundation_macros = { workspace = true }
 tracing-test.workspace = true
@@ -402,6 +404,9 @@ uring = ["dep:io-uring", "foundation_reactor/uring"]
 # Interprocess message bus (adapted from ipmb)
 ipc = ["dep:bincode", "dep:foundation_macros", "dep:serde_bytes", "dep:uuid"]
 
+# Content-Addressable Storage (CAS) backend adapters
+cas = ["dep:foundation_storage"]
+
 # Virtual filesystem abstraction — core traits + in-memory impls + overlay
 vfs = ["dep:async-trait", "dep:foundation_errstacks", "dep:foundation_compact", "dep:foundation_vfs", "dep:futures-util"]
 
@@ -550,3 +555,8 @@ required-features = ["vfs"]
 name = "clock_injection"
 path = "tests/clock_injection/mod.rs"
 required-features = ["vfs"]
+
+[[test]]
+name = "cas_backends"
+path = "tests/cas/mod.rs"
+required-features = ["cas", "vfs-object"]

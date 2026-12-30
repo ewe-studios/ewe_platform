@@ -24,5 +24,9 @@ foundation_core = { workspace = true, features = ["multi"] }
 name = "cas"
 path = "tests/cas/main.rs"
 
+[[test]]
+name = "units"
+path = "tests/units/mod.rs"
+
 [lints]
 workspace = true

@@ -18,6 +18,7 @@ foundation_compact = { path = "../foundation_compact", version = "0.2.7", featur
 # `embed_migrations!` and `embed_migration_layout!` are re-exported from here.
 foundation_macros = { workspace = true }
 # The VFS trait that reads a migration directory. `vfs` builds on wasm too.
+foundation_storage = { workspace = true }
 foundation_vfs = { workspace = true }
 
 # Serialization
@@ -99,6 +100,7 @@ foundation_db = { path = ".", features = ["test-hooks", "testing"] }
 # `test-clock` provides `SimulatedClock`, so a test proves that a stored row
 # carries the simulated `created_at`, not the real time.
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["std", "multi", "test-clock"] }
+foundation_storage_cas = { workspace = true }
 # The migration tests read directories through `MemoryFs`.
 # Keep this path-only edge out of the published archive.
 # The native package already depends on this database package.

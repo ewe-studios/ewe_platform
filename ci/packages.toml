@@ -697,7 +697,7 @@ wasm = "off"
 # The browser object store and local Wrangler service require separate hosts.
 # The preload adapter replaces system calls. Run its tests in a separate process.
 runs = [
-    "native-linux,tap,vfs-fuse,vfs-search-fff,vfs-sqlite,vfs-ipc,vfs-fjall,vfs-nfs,vfs-ptrace,vfs-d1,vfs-r2,vfs-arrow,vfs-object-netio",
+    "native-linux,tap,vfs-fuse,vfs-search-fff,vfs-sqlite,vfs-ipc,vfs-fjall,vfs-nfs,vfs-ptrace,vfs-d1,vfs-r2,vfs-arrow,vfs-object-netio,cas",
     "vfs-preload",
 ]
 clippy-runs = ["--all-features"]
@@ -707,7 +707,7 @@ clippy-deny-warnings = true
 # set, the `vfs,vfs-search` set that foundation_ai's wasm build enables, and the
 # `vfs-object-wasm` set that holds the R2 block tier are all checked.
 wasm = "enforce"
-wasm-runs = ["", "--no-default-features --features vfs,vfs-search", "--no-default-features --features vfs-object-wasm"]
+wasm-runs = ["", "--no-default-features --features vfs,vfs-search", "--no-default-features --features vfs-object-wasm", "--no-default-features --features vfs-object-wasm,cas"]
 # `uring_completion_*` and `completion_source_seam` skip on a kernel without
 # io_uring. Set the variable so CI fails instead of silently losing the suite.
 # The ptrace spawn tests must likewise fail on a kernel that cannot trace a
@@ -721,12 +721,12 @@ container-options = "--security-opt seccomp=unconfined"
 # handler (default `signal`), the polling watcher (`watcher-macos`), the Mach
 # port IPC transport (`vfs-ipc`) and the userspace data plane (`netstack`). The
 # `tun` (needs root), `uring`, `ptrace`, FUSE and preload sets are Linux-only.
-macos-runs = ["fd,watcher-macos,netstack,tap,vfs-native,vfs-ipc,vfs-object-http"]
+macos-runs = ["fd,watcher-macos,netstack,tap,vfs-native,vfs-ipc,vfs-object-http,cas"]
 # Windows runs (job `windows-test`): the Windows signal handler (default
 # `signal`), the polling watcher (`watcher-windows`), the named-pipe IPC
 # transport (`ipc`) and native file offsets (`vfs-native`, #1734).
 # `fd`, `uring`, `ptrace`, FUSE and preload are Unix-only.
-windows-runs = ["watcher-windows,ipc,vfs-object-http,vfs-native"]
+windows-runs = ["watcher-windows,ipc,vfs-object-http,vfs-native,cas"]
 
 [packages.foundation_iogate]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
