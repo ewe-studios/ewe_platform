@@ -68,6 +68,9 @@ mod form;
 #[path = "controls/menu/live.rs"]
 mod menu;
 #[cfg(feature = "server")]
+#[path = "controls/notification/live.rs"]
+mod notification;
+#[cfg(feature = "server")]
 mod order;
 #[cfg(feature = "server")]
 #[path = "controls/radio/live.rs"]

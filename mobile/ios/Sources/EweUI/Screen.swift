@@ -33,7 +33,9 @@ import SwiftUI
     #if os(iOS)
       if tokens.contains("hover-only") && !tokens.contains("notification-close") { return true }
     #endif
-    return tokens.contains("desktop-overlay-trigger") || tokens.contains("hover-tooltip")
+    return tokens.contains("desktop-overlay-trigger")
+      || tokens.contains("hover-tooltip")
+      || tokens.contains("toast-expire")
   }
   static func isNotificationOverlay(_ node: NodeRecord, classTokens: [Substring]) -> Bool {
     if classTokens.contains("notification-stack")
@@ -109,7 +111,10 @@ import SwiftUI
       if n.props[.hidden] != .bool(true) {
         let classes = n.props[.utilityClasses]?.description ?? ""
         let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
-        if classTokens.contains("desktop-overlay-trigger") || classTokens.contains("hover-tooltip") {
+        if classTokens.contains("desktop-overlay-trigger")
+          || classTokens.contains("hover-tooltip")
+          || classTokens.contains("toast-expire")
+        {
           return AnyView(EmptyView())
         }
         #if os(iOS)

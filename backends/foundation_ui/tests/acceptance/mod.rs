@@ -16,6 +16,7 @@ mod editor;
 mod form;
 mod menu;
 mod message;
+mod notification;
 mod radio;
 mod sheet;
 mod slider;

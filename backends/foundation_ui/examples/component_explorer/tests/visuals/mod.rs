@@ -24,6 +24,7 @@ mod harness;
 mod input;
 mod menu;
 mod message;
+mod notification;
 mod radio;
 mod select;
 mod sheet;

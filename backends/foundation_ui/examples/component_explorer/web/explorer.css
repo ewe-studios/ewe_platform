@@ -17813,6 +17813,10 @@ dialog.ewe-modal.sheet .sheet-body {
   pointer-events: auto;
 }
 
+.gallery-shell .toast-expire {
+  display: none;
+}
+
 .gallery-shell :is(.toast-top-left, .notification-top-left) {
   top: 16px;
   bottom: auto;
