@@ -8,7 +8,7 @@ use core::pin::Pin;
 use core::time::Duration;
 use derive_more::{Display, Error};
 use foundation_core::durable::promises::shared::{
-    AuditEventType, PromiseAuditEvent, PromiseId, PromiseStatus, QuarantineAlert,
+    ApprovalRequest, AuditEventType, PromiseAuditEvent, PromiseId, PromiseStatus, QuarantineAlert,
 };
 use foundation_core::durable::streams::shared::{ReadLimit, StreamName, StreamOffset};
 use foundation_core::valtron::{EventQueue, QueueReadiness};
@@ -124,6 +124,8 @@ pub enum HookSubscription {
     AuditStream,
     /// Subscribes to the standard `"quarantine"` durable event stream.
     QuarantineStream,
+    /// Subscribes to the standard `"approval-requests"` durable event stream.
+    ApprovalRequestsStream,
     /// Subscribes to a named durable stream fed by promises matching `prefix`.
     PrefixStream {
         /// Durable stream name receiving matching lifecycle events.
@@ -173,6 +175,8 @@ pub enum ServerEvent {
     Quarantine(QuarantineAlert),
     /// Scoped promise or task lifecycle event written to a matching `PrefixStream`.
     PromiseLifecycle(PromiseLifecycleEvent),
+    /// Approval request emitted when an authorizer returns `RequireApproval`.
+    ApprovalRequested(ApprovalRequest),
 }
 
 /// Notification pushed into a hook's Valtron [`EventQueue`] when new events are durable.

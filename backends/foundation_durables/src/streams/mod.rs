@@ -20,9 +20,10 @@ pub use client::StubStreamTransport;
 pub use client::WasmFetchStreamTransport;
 
 pub use core::{
-    handle_stream_http_request, StreamBackendKind, StreamHostError, StreamHttpAdapter,
-    StreamHttpRequest, StreamHttpResponse, StreamServerConfig, DEFAULT_STREAM_ROUTE_PREFIX,
-    DEFAULT_STREAM_WS_PATH,
+    handle_stream_http_request, handle_stream_http_request_with_authz,
+    InMemoryStreamGuardAuditRecorder, StreamAuditFuture, StreamBackendKind,
+    StreamGuardAuditRecorder, StreamHostError, StreamHttpAdapter, StreamHttpRequest,
+    StreamHttpResponse, StreamServerConfig, DEFAULT_STREAM_ROUTE_PREFIX, DEFAULT_STREAM_WS_PATH,
 };
 
 #[cfg(all(feature = "multi", not(target_family = "wasm")))]

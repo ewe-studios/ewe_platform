@@ -3,16 +3,17 @@
 use crate::promises::core::codec::{
     decode_audit_query, decode_cancel_promise_req, decode_clear_quarantine_req,
     decode_create_promise_req, decode_create_schedule_req, decode_create_task_req,
-    decode_dead_letter_query, decode_delete_schedule_req, decode_heartbeat_task_req,
-    decode_lock_task_req, decode_operational_metrics_query, decode_pause_schedule_req,
-    decode_quarantine_list_query, decode_register_worker_req, decode_resume_schedule_req,
-    decode_schedule_list_query, decode_settle_promise_req, decode_settle_task_req,
-    decode_trigger_promise_req, decode_unlock_task_req, decode_update_document_req,
-    encode_ancestry_snapshot, encode_audit_page, encode_create_outcome,
-    encode_create_schedule_outcome, encode_dead_letter_page, encode_operational_metrics,
-    encode_promise, encode_quarantine_page, encode_quarantine_record, encode_schedule,
-    encode_schedule_page, encode_tick_schedules_report, encode_trigger_outcome,
-    encode_worker_registration, parse_promise_id, parse_schedule_id, server_error_to_rpc,
+    decode_dead_letter_query, decode_decide_approval_req, decode_delete_schedule_req,
+    decode_heartbeat_task_req, decode_lock_task_req, decode_operational_metrics_query,
+    decode_pause_schedule_req, decode_quarantine_list_query, decode_register_worker_req,
+    decode_resume_schedule_req, decode_schedule_list_query, decode_settle_promise_req,
+    decode_settle_task_req, decode_trigger_promise_req, decode_unlock_task_req,
+    decode_update_document_req, encode_ancestry_snapshot, encode_approval_request,
+    encode_audit_page, encode_create_outcome, encode_create_schedule_outcome,
+    encode_dead_letter_page, encode_operational_metrics, encode_promise, encode_quarantine_page,
+    encode_quarantine_record, encode_schedule, encode_schedule_page, encode_tick_schedules_report,
+    encode_trigger_outcome, encode_worker_registration, parse_promise_id, parse_schedule_id,
+    server_error_to_rpc,
 };
 use crate::promises::core::config::PromiseServerError;
 use crate::promises::core::server::PromiseServer;
@@ -20,9 +21,11 @@ use crate::promises::proto::v1;
 use crate::promises::proto::v1::promise_service::{register_promise_service, PromiseService};
 use buffa::MessageField;
 use core::pin::Pin;
+use foundation_auth::{AuthPrincipal, PrincipalKind};
 use foundation_connectrpc::{ConnectResult, Request, Response, Router, RpcCtx};
 use foundation_core::durable::promises::shared::PromiseStore;
 use futures::Stream;
+use std::str::FromStr;
 use std::sync::Arc;
 
 /// `ConnectRPC` service wrapper around an authoritative [`PromiseServer`].
@@ -89,7 +92,19 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
         request: Request<v1::GetByIdRequest>,
     ) -> ConnectResult<Response<v1::GetByIdResponse>> {
         let id = parse_promise_id(&request.msg.promise_id).map_err(rpc_err)?;
-        let found = self.server.get_by_id(id).await.map_err(rpc_err)?;
+        let found = match request.msg.worker_scope.as_deref() {
+            Some("") => self
+                .server
+                .get_by_id_scoped(id, None)
+                .await
+                .map_err(rpc_err)?,
+            Some(scope) => self
+                .server
+                .get_by_id_scoped(id, Some(scope))
+                .await
+                .map_err(rpc_err)?,
+            None => self.server.get_by_id(id).await.map_err(rpc_err)?,
+        };
         let promise = found
             .as_ref()
             .map(encode_promise)
@@ -107,11 +122,23 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
         _ctx: RpcCtx,
         request: Request<v1::GetByNameRequest>,
     ) -> ConnectResult<Response<v1::GetByNameResponse>> {
-        let found = self
-            .server
-            .get_by_name(&request.msg.unique_name)
-            .await
-            .map_err(rpc_err)?;
+        let found = match request.msg.worker_scope.as_deref() {
+            Some("") => self
+                .server
+                .get_by_name_scoped(&request.msg.unique_name, None)
+                .await
+                .map_err(rpc_err)?,
+            Some(scope) => self
+                .server
+                .get_by_name_scoped(&request.msg.unique_name, Some(scope))
+                .await
+                .map_err(rpc_err)?,
+            None => self
+                .server
+                .get_by_name(&request.msg.unique_name)
+                .await
+                .map_err(rpc_err)?,
+        };
         let promise = found
             .as_ref()
             .map(encode_promise)
@@ -129,8 +156,21 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
         _ctx: RpcCtx,
         request: Request<v1::LockTaskRequest>,
     ) -> ConnectResult<Response<v1::LockTaskResponse>> {
+        let worker_scope = request.msg.worker_scope.clone();
         let req = decode_lock_task_req(request.msg).map_err(rpc_err)?;
-        let promise = self.server.lock_task(req).await.map_err(rpc_err)?;
+        let promise = match worker_scope.as_deref() {
+            Some("") => self
+                .server
+                .lock_task_scoped(req, None)
+                .await
+                .map_err(rpc_err)?,
+            Some(scope) => self
+                .server
+                .lock_task_scoped(req, Some(scope))
+                .await
+                .map_err(rpc_err)?,
+            None => self.server.lock_task(req).await.map_err(rpc_err)?,
+        };
         let encoded = encode_promise(&promise).map_err(rpc_err)?;
         Ok(Response::new(v1::LockTaskResponse {
             promise: MessageField::some(encoded),
@@ -271,10 +311,11 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
         request: Request<v1::RegisterWorkerRequest>,
     ) -> ConnectResult<Response<v1::RegisterWorkerResponse>> {
         let notify_endpoint = request.msg.notify_endpoint.clone();
+        let scope = request.msg.scope.clone();
         let req = decode_register_worker_req(request.msg).map_err(rpc_err)?;
         let reg = self
             .server
-            .register_worker_with_endpoint(req, notify_endpoint)
+            .register_worker_with_endpoint_and_scope(req, notify_endpoint, scope)
             .await
             .map_err(rpc_err)?;
         Ok(Response::new(v1::RegisterWorkerResponse {
@@ -304,6 +345,7 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
         _ctx: RpcCtx,
         request: Request<v1::PollPendingTaskRequest>,
     ) -> ConnectResult<Response<v1::PollPendingTaskResponse>> {
+        let worker_scope = request.msg.worker_scope;
         let caps: Vec<(String, String)> = request
             .msg
             .capabilities
@@ -312,7 +354,7 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
             .collect();
         let found = self
             .server
-            .poll_pending_task(&caps)
+            .poll_pending_task_scoped(&caps, worker_scope.as_deref())
             .await
             .map_err(rpc_err)?;
         let promise = found
@@ -585,6 +627,50 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
             .map_err(rpc_err)?;
         let resp = encode_dead_letter_page(&page).map_err(rpc_err)?;
         Ok(Response::new(resp))
+    }
+
+    async fn get_approval_request(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::GetApprovalRequest>,
+    ) -> ConnectResult<Response<v1::GetApprovalResponse>> {
+        let kind = match request.msg.caller_kind.as_deref() {
+            Some(raw) if !raw.is_empty() => PrincipalKind::from_str(raw)
+                .map_err(|err| rpc_err(PromiseServerError::InvalidRequest(err)))?,
+            _ => PrincipalKind::Human,
+        };
+        let subject = request
+            .msg
+            .caller_subject
+            .unwrap_or_else(|| String::from("rpc-caller"));
+        let caller = AuthPrincipal::new(kind, subject);
+        let approval = self
+            .server
+            .get_approval(&caller, &request.msg.approval_id)
+            .await
+            .map_err(rpc_err)?;
+        Ok(Response::new(v1::GetApprovalResponse {
+            approval: MessageField::some(encode_approval_request(&approval)),
+            ..Default::default()
+        }))
+    }
+
+    async fn decide_approval(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::DecideApprovalRequest>,
+    ) -> ConnectResult<Response<v1::DecideApprovalResponse>> {
+        let (approval_id, caller, decision) =
+            decode_decide_approval_req(request.msg).map_err(rpc_err)?;
+        let approval = self
+            .server
+            .decide_approval(&caller, &approval_id, decision)
+            .await
+            .map_err(rpc_err)?;
+        Ok(Response::new(v1::DecideApprovalResponse {
+            approval: MessageField::some(encode_approval_request(&approval)),
+            ..Default::default()
+        }))
     }
 }
 

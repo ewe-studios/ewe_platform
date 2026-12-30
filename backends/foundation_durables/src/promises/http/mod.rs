@@ -3,8 +3,9 @@
 use crate::promises::core::codec::{parse_promise_id, parse_schedule_id};
 use crate::promises::core::config::{PromiseServerError, RegisterWorkerPayload};
 use crate::promises::core::server::PromiseServer;
+use foundation_auth::{AuthPrincipal, PrincipalKind};
 use foundation_core::durable::promises::shared::{
-    AuditEventQuery, CalendarDate, CancelPromiseRequest, ClearQuarantineRequest,
+    ApprovalDecision, AuditEventQuery, CalendarDate, CancelPromiseRequest, ClearQuarantineRequest,
     CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest, DeadLetterQuery,
     DeleteScheduleRequest, LockTaskRequest, MetricsTimeFilter, OperationalMetricsQuery,
     PauseScheduleRequest, PromiseId, PromiseStore, PromiseStoreError, QuarantineListQuery,
@@ -14,6 +15,7 @@ use foundation_core::durable::promises::shared::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::str::FromStr;
 use std::sync::Arc;
 
 const CONTENT_TYPE_JSON: &str = "application/json";
@@ -53,6 +55,8 @@ pub const HTTP_JSON_ROUTES: &[&str] = &[
     "/v1/ancestry/:group_id",
     "/v1/metrics/operations",
     "/v1/dead-letters",
+    "/v1/approvals/:id",
+    "/v1/approvals/:id/decide",
 ];
 
 /// Structured response returned by [`PromiseJsonRouter::handle_request`].
@@ -97,15 +101,23 @@ impl HttpJsonResponse {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     fn store_error_to_http(
         store_err: &PromiseStoreError,
     ) -> (u16, &'static str, serde_json::Value) {
         match store_err {
-            PromiseStoreError::NotFound => (404, "not_found", serde_json::Value::Null),
+            PromiseStoreError::NotFound | PromiseStoreError::ApprovalNotFound(_) => {
+                (404, "not_found", serde_json::Value::Null)
+            }
             PromiseStoreError::InvalidSignature => {
                 (403, "unauthenticated", serde_json::Value::Null)
             }
-            PromiseStoreError::NotOwner | PromiseStoreError::UnauthorizedCancel => {
+            PromiseStoreError::NotOwner
+            | PromiseStoreError::UnauthorizedCancel
+            | PromiseStoreError::ScopeMismatch
+            | PromiseStoreError::AuthorizationDenied { .. }
+            | PromiseStoreError::SelfApprovalForbidden
+            | PromiseStoreError::RoutingMutationForbidden => {
                 (403, "permission_denied", serde_json::Value::Null)
             }
             PromiseStoreError::ParameterConflict => {
@@ -168,16 +180,6 @@ impl HttpJsonResponse {
                     "requests_rejected": requests_rejected,
                 }),
             ),
-            PromiseStoreError::InvalidScope { .. } | PromiseStoreError::ApprovalInvalid { .. } => {
-                (400, "invalid_argument", serde_json::Value::Null)
-            }
-            PromiseStoreError::ScopeMismatch
-            | PromiseStoreError::AuthorizationDenied { .. }
-            | PromiseStoreError::SelfApprovalForbidden
-            | PromiseStoreError::RoutingMutationForbidden => {
-                (403, "permission_denied", serde_json::Value::Null)
-            }
-            PromiseStoreError::ApprovalNotFound(_) => (404, "not_found", serde_json::Value::Null),
             PromiseStoreError::ApprovalRequired {
                 approval_id,
                 target_scope,
@@ -201,7 +203,9 @@ impl HttpJsonResponse {
             PromiseStoreError::MissingContext
             | PromiseStoreError::AuditFailure(_)
             | PromiseStoreError::Storage(_) => (500, "internal", serde_json::Value::Null),
-            PromiseStoreError::PastDeadline
+            PromiseStoreError::InvalidScope { .. }
+            | PromiseStoreError::ApprovalInvalid { .. }
+            | PromiseStoreError::PastDeadline
             | PromiseStoreError::InvalidDeadline
             | PromiseStoreError::InvalidLeaseDuration
             | PromiseStoreError::InvalidLineage
@@ -250,6 +254,36 @@ impl HttpJsonResponse {
 #[derive(Deserialize)]
 struct PollTaskJsonRequest {
     capabilities: Vec<(String, String)>,
+    #[serde(default)]
+    worker_scope: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct DecideApprovalJsonRequest {
+    caller: AuthPrincipal,
+    decision: ApprovalDecision,
+}
+
+fn parse_approval_caller_query(query: Option<&str>) -> Result<AuthPrincipal, PromiseServerError> {
+    let mut kind = PrincipalKind::Human;
+    let mut subject = String::from("http-caller");
+    if let Some(raw) = query {
+        for pair in raw.split('&').filter(|s| !s.is_empty()) {
+            let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+            match k {
+                "caller_kind" if !v.is_empty() => {
+                    kind = PrincipalKind::from_str(v).map_err(|err| {
+                        PromiseServerError::InvalidRequest(format!("invalid caller_kind: {err}"))
+                    })?;
+                }
+                "caller_subject" if !v.is_empty() => {
+                    v.clone_into(&mut subject);
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(AuthPrincipal::new(kind, subject))
 }
 
 fn decode_json_body<T: for<'de> Deserialize<'de>>(body: &[u8]) -> Result<T, PromiseServerError> {
@@ -726,7 +760,11 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                     Ok(v) => v,
                     Err(err) => return HttpJsonResponse::from_server_error(&err),
                 };
-                match self.server.poll_pending_task(&req.capabilities).await {
+                match self
+                    .server
+                    .poll_pending_task_scoped(&req.capabilities, req.worker_scope.as_deref())
+                    .await
+                {
                     Ok(promise) => HttpJsonResponse::ok_json(&json!({ "promise": promise })),
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
@@ -1053,6 +1091,32 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                 };
                 match self.server.list_dead_letters(parsed_query).await {
                     Ok(page) => HttpJsonResponse::ok_json(&page),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "approvals", approval_id]) => {
+                let caller = match parse_approval_caller_query(query) {
+                    Ok(c) => c,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.get_approval(&caller, approval_id).await {
+                    Ok(approval) => HttpJsonResponse::ok_json(&json!({ "approval": approval })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "approvals", approval_id, "decide"]) => {
+                let req: DecideApprovalJsonRequest = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self
+                    .server
+                    .decide_approval(&req.caller, approval_id, req.decision)
+                    .await
+                {
+                    Ok(approval) => HttpJsonResponse::ok_json(&json!({ "approval": approval })),
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }

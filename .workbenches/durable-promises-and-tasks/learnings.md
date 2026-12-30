@@ -26,6 +26,7 @@
 | L20 | Story 13 external triggers, operational metrics, TriggerTarget serde fix, and DurableStream snapshot read fix | Story 13 | 2026-12-30 |
 | L21 | Story 14 hooks, ServerEvent adjacent serde tagging, PrefixRouter boundaries, and EventQueue drivers | Story 14 | 2026-12-30 |
 | L22 | Story 15 opt-in PromiseDocument::Cas wiring, zero-migration metadata decoding, and lockfile updates | Story 15 | 2026-12-30 |
+| L23 | Story 16 action routing, unscoped worker wire sentinel, approval stream rollback, and Wasm mutex guards | Story 16 | 2026-12-30 |
 
 ## L1
 
@@ -245,3 +246,13 @@ Story 15 (`15-content-addressable-storage`) Step 3 settles and verifies these op
 - `CanonicalSigningPayload` assigns tag byte `3` to `PromiseDocument::Cas`, binding `manifest_digest`, `content_digest`, `total_bytes`, `chunk_count`, `content_type`, optional `namespace`, and `attributes`.
 - `PromiseDocument::Cas` exposes `cas_ref.content_digest.to_hex()` in `document_content_hash_hex` across Memory, SQLite, and PostgreSQL stores.
 - Adding `foundation_storage` to `foundation_core` updates nested `Cargo.lock` files across workspace examples and harnesses. Updating those lockfiles keeps `foundation_ci check-lockfiles` green across all `47` manifests.
+
+## L23
+
+Story 16 (`16-action-routing-scope-and-auth`) Step 3 settles and verifies these server, wire, and WebAssembly (Wasm) lessons:
+
+- An empty string (`Some("")`) in `worker_scope` on Connect Remote Procedure Call (ConnectRPC) `GetById`, `GetByName`, and `LockTask` distinguishes an unscoped worker (`*_scoped(..., None)`) from a non-worker client (`worker_scope == None`) without adding extra Protocol Buffers (Protobuf) fields.
+- Inside `service PromiseService`, naming an RPC method identically to its request message (`GetApprovalRequest`) requires a fully qualified parameter type (`.ewe.promise.v1.GetApprovalRequest`) for `protoc` to resolve the message type.
+- `PromiseServer::with_approval_stream_vfs` shares a lazy `OnceLock<Arc<DurableService<DurableStream>>>` with `attach_hooks`, so `RequireApproval` publishes to `"approval-requests"` both with and without attached hooks and rolls back `Pending` rows on audit or stream failure.
+- On `wasm32-unknown-unknown`, `ctx.rng().lock()` returns `foundation_nostd::primitives::poison::PoisonError`, so shared code unwraps it with a closure (`|err| err.into_inner()`) rather than `std::sync::PoisonError::into_inner`.
+- Adding `Option<String>` to `WorkerConfig` makes it non-`const`-droppable on the pinned nightly compiler, so `PromiseWorkerDo::with_worker_config` uses `pub fn` instead of `pub const fn`.

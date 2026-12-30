@@ -5,21 +5,22 @@ use crate::promises::core::config::{
 };
 use crate::promises::proto::v1;
 use buffa::{EnumValue, Message, MessageField};
+use foundation_auth::{AuthPrincipal, PrincipalKind};
 use foundation_compact::crypto::{ActorPublicKey, RequestSignature};
 use foundation_compact::uuid::UuidV8;
 use foundation_connectrpc::{Code, ConnectError, ErrorDetail};
 use foundation_core::durable::promises::shared::{
-    ActionFailureCount, AncestrySnapshot, AuditEventPage, AuditEventQuery, AuditEventType,
-    BackoffStrategy, CalendarDate, CancelPromiseRequest, CasDigest, CasDocumentRef,
-    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DateRange, DeadLetterPage, DeadLetterQuery,
-    DeleteScheduleRequest, DocumentMetadata, HolidayCalendar, HolidayPolicy, HolidayRule,
-    LockTaskRequest, MetricsTimeFilter, MisfirePolicy, ObservedRule, OperationalMetrics,
-    OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent,
-    PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError,
-    QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord, QuarantineStatus,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, Schedule,
-    ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest,
+    ActionFailureCount, AncestrySnapshot, ApprovalDecision, ApprovalRequest, ApprovalStatus,
+    AuditEventPage, AuditEventQuery, AuditEventType, BackoffStrategy, CalendarDate,
+    CancelPromiseRequest, CasDigest, CasDocumentRef, ClearQuarantineRequest, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DateRange, DeadLetterPage, DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata,
+    HolidayCalendar, HolidayPolicy, HolidayRule, LockTaskRequest, MetricsTimeFilter, MisfirePolicy,
+    ObservedRule, OperationalMetrics, OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest,
+    Promise, PromiseAuditEvent, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
+    PromiseStoreError, QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord,
+    QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy,
+    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest,
     SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport,
     TriggerOutcome, TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest, Weekday,
 };
@@ -180,10 +181,10 @@ pub fn encode_audit_event_type(event_type: AuditEventType) -> EnumValue<v1::Audi
         AuditEventType::QuarantineRelapsed => v1::AuditEventType::QuarantineRelapsed,
         AuditEventType::QuarantineCleared => v1::AuditEventType::QuarantineCleared,
         AuditEventType::PromiseTriggered => v1::AuditEventType::PromiseTriggered,
-        AuditEventType::ApprovalRequested
-        | AuditEventType::ApprovalGranted
-        | AuditEventType::ApprovalDenied
-        | AuditEventType::AuthorizationDenied => v1::AuditEventType::Unspecified,
+        AuditEventType::ApprovalRequested => v1::AuditEventType::ApprovalRequested,
+        AuditEventType::ApprovalGranted => v1::AuditEventType::ApprovalGranted,
+        AuditEventType::ApprovalDenied => v1::AuditEventType::ApprovalDenied,
+        AuditEventType::AuthorizationDenied => v1::AuditEventType::AuthorizationDenied,
     })
 }
 
@@ -211,6 +212,10 @@ pub fn decode_audit_event_type(
         Some(v1::AuditEventType::QuarantineRelapsed) => Ok(AuditEventType::QuarantineRelapsed),
         Some(v1::AuditEventType::QuarantineCleared) => Ok(AuditEventType::QuarantineCleared),
         Some(v1::AuditEventType::PromiseTriggered) => Ok(AuditEventType::PromiseTriggered),
+        Some(v1::AuditEventType::ApprovalRequested) => Ok(AuditEventType::ApprovalRequested),
+        Some(v1::AuditEventType::ApprovalGranted) => Ok(AuditEventType::ApprovalGranted),
+        Some(v1::AuditEventType::ApprovalDenied) => Ok(AuditEventType::ApprovalDenied),
+        Some(v1::AuditEventType::AuthorizationDenied) => Ok(AuditEventType::AuthorizationDenied),
         Some(v1::AuditEventType::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
             String::from("missing or unknown audit event type"),
         )),
@@ -866,6 +871,7 @@ pub fn encode_promise(promise: &Promise) -> Result<v1::Promise, PromiseServerErr
         awaiting_trigger: promise.awaiting_trigger,
         trigger_payload,
         triggered_at: promise.triggered_at,
+        scope: promise.scope.clone(),
         ..Default::default()
     })
 }
@@ -920,7 +926,7 @@ pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> 
             .map(decode_payload)
             .transpose()?,
         triggered_at: wire.triggered_at,
-        scope: None,
+        scope: wire.scope,
     })
 }
 
@@ -1160,6 +1166,7 @@ pub fn encode_worker_registration(reg: &WorkerRegistration) -> v1::WorkerRegistr
         registered_at_ms: reg.registered_at_ms,
         expires_at_ms: reg.expires_at_ms,
         notify_endpoint: reg.notify_endpoint.clone(),
+        scope: reg.scope.clone(),
         ..Default::default()
     }
 }
@@ -1178,6 +1185,7 @@ pub fn decode_worker_registration(wire: v1::WorkerRegistration) -> WorkerRegistr
         registered_at_ms: wire.registered_at_ms,
         expires_at_ms: wire.expires_at_ms,
         notify_endpoint: wire.notify_endpoint,
+        scope: wire.scope,
     }
 }
 
@@ -1234,6 +1242,7 @@ pub fn encode_create_promise_req(
             .map_or_else(MessageField::none, MessageField::some),
         ancestry_group_id: req.payload.ancestry_group_id.clone(),
         awaiting_trigger: req.payload.awaiting_trigger,
+        scope: req.payload.scope.clone(),
         ..Default::default()
     })
 }
@@ -1283,7 +1292,7 @@ pub fn decode_create_promise_req(
             quarantine_policy,
             ancestry_group_id: wire.ancestry_group_id,
             awaiting_trigger: wire.awaiting_trigger,
-            scope: None,
+            scope: wire.scope,
         },
     })
 }
@@ -1322,6 +1331,7 @@ pub fn encode_create_task_req(
             .map_or_else(MessageField::none, MessageField::some),
         ancestry_group_id: req.payload.ancestry_group_id.clone(),
         awaiting_trigger: req.payload.awaiting_trigger,
+        scope: req.payload.scope.clone(),
         ..Default::default()
     })
 }
@@ -1377,7 +1387,7 @@ pub fn decode_create_task_req(
             quarantine_policy,
             ancestry_group_id: wire.ancestry_group_id,
             awaiting_trigger: wire.awaiting_trigger,
-            scope: None,
+            scope: wire.scope,
         },
     })
 }
@@ -1385,10 +1395,20 @@ pub fn decode_create_task_req(
 /// Encodes a signed [`LockTaskRequest`] into [`v1::LockTaskRequest`].
 #[must_use]
 pub fn encode_lock_task_req(req: &SignedRequest<LockTaskRequest>) -> v1::LockTaskRequest {
+    encode_lock_task_req_scoped(req, None)
+}
+
+/// Encodes a signed [`LockTaskRequest`] with an optional `worker_scope`.
+#[must_use]
+pub fn encode_lock_task_req_scoped(
+    req: &SignedRequest<LockTaskRequest>,
+    worker_scope: Option<&str>,
+) -> v1::LockTaskRequest {
     v1::LockTaskRequest {
         envelope: encode_envelope(req),
         promise_id: req.payload.promise_id.to_string(),
         lease_duration_ms: req.payload.lease_duration_ms,
+        worker_scope: worker_scope.map(str::to_owned),
         ..Default::default()
     }
 }
@@ -2771,51 +2791,78 @@ fn encode_error_parts(err: &PromiseServerError) -> (Code, v1::PromiseErrorDetail
             }
             PromiseStoreError::InvalidScope { reason } => {
                 detail.message.clone_from(reason);
-                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidQuery)
+                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidScope)
             }
-            PromiseStoreError::ScopeMismatch => (
-                Code::PermissionDenied,
-                v1::PromiseErrorKind::UnauthorizedCancel,
-            ),
+            PromiseStoreError::ScopeMismatch => {
+                (Code::PermissionDenied, v1::PromiseErrorKind::ScopeMismatch)
+            }
             PromiseStoreError::AuthorizationDenied { reason } => {
                 detail.message.clone_from(reason);
                 (
                     Code::PermissionDenied,
-                    v1::PromiseErrorKind::UnauthorizedCancel,
+                    v1::PromiseErrorKind::AuthorizationDenied,
                 )
             }
-            PromiseStoreError::ApprovalRequired { reason, .. } => {
+            PromiseStoreError::ApprovalRequired {
+                approval_id,
+                target_scope,
+                reason,
+                expires_at_ms,
+            } => {
+                detail.approval_id = Some(approval_id.clone());
+                detail.target_scope = Some(target_scope.clone());
+                detail.approval_reason = Some(reason.clone());
+                detail.approval_expires_at_ms = Some(*expires_at_ms);
                 detail.message.clone_from(reason);
-                (Code::FailedPrecondition, v1::PromiseErrorKind::InvalidQuery)
+                (
+                    Code::FailedPrecondition,
+                    v1::PromiseErrorKind::ApprovalRequired,
+                )
             }
             PromiseStoreError::ApprovalNotFound(id) => {
+                detail.approval_id = Some(id.clone());
                 detail.message.clone_from(id);
-                (Code::NotFound, v1::PromiseErrorKind::NotFound)
+                (Code::NotFound, v1::PromiseErrorKind::ApprovalNotFound)
             }
             PromiseStoreError::ApprovalInvalid { reason } => {
                 detail.message.clone_from(reason);
-                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidQuery)
+                (Code::InvalidArgument, v1::PromiseErrorKind::ApprovalInvalid)
             }
             PromiseStoreError::ApprovalExpired(id) => {
+                detail.approval_id = Some(id.clone());
                 detail.message.clone_from(id);
                 (
                     Code::FailedPrecondition,
-                    v1::PromiseErrorKind::DeadlineExpired,
+                    v1::PromiseErrorKind::ApprovalExpired,
                 )
             }
-            PromiseStoreError::ApprovalAlreadyDecided(id)
-            | PromiseStoreError::ApprovalConsumed(id) => {
+            PromiseStoreError::ApprovalAlreadyDecided(id) => {
+                detail.approval_id = Some(id.clone());
                 detail.message.clone_from(id);
-                (Code::FailedPrecondition, v1::PromiseErrorKind::InvalidQuery)
+                (
+                    Code::FailedPrecondition,
+                    v1::PromiseErrorKind::ApprovalAlreadyDecided,
+                )
             }
-            PromiseStoreError::SelfApprovalForbidden
-            | PromiseStoreError::RoutingMutationForbidden => (
+            PromiseStoreError::ApprovalConsumed(id) => {
+                detail.approval_id = Some(id.clone());
+                detail.message.clone_from(id);
+                (
+                    Code::FailedPrecondition,
+                    v1::PromiseErrorKind::ApprovalConsumed,
+                )
+            }
+            PromiseStoreError::SelfApprovalForbidden => (
                 Code::PermissionDenied,
-                v1::PromiseErrorKind::UnauthorizedCancel,
+                v1::PromiseErrorKind::SelfApprovalForbidden,
+            ),
+            PromiseStoreError::RoutingMutationForbidden => (
+                Code::PermissionDenied,
+                v1::PromiseErrorKind::RoutingMutationForbidden,
             ),
             PromiseStoreError::AuditFailure(msg) => {
                 detail.message.clone_from(msg);
-                (Code::Internal, v1::PromiseErrorKind::Storage)
+                (Code::Internal, v1::PromiseErrorKind::AuditFailure)
             }
             PromiseStoreError::Storage(msg) => {
                 detail.message.clone_from(msg);
@@ -3052,6 +3099,53 @@ fn decode_error_detail(detail: v1::PromiseErrorDetail) -> PromiseServerError {
                 quarantine_level: detail.quarantine_level.unwrap_or(0),
                 requests_rejected: detail.requests_rejected.unwrap_or(0),
             })
+        }
+        Some(v1::PromiseErrorKind::InvalidScope) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidScope {
+                reason: detail.message,
+            })
+        }
+        Some(v1::PromiseErrorKind::ScopeMismatch) => {
+            PromiseServerError::Store(PromiseStoreError::ScopeMismatch)
+        }
+        Some(v1::PromiseErrorKind::AuthorizationDenied) => {
+            PromiseServerError::Store(PromiseStoreError::AuthorizationDenied {
+                reason: detail.message,
+            })
+        }
+        Some(v1::PromiseErrorKind::ApprovalRequired) => {
+            PromiseServerError::Store(PromiseStoreError::ApprovalRequired {
+                approval_id: detail.approval_id.unwrap_or_default(),
+                target_scope: detail.target_scope.unwrap_or_default(),
+                reason: detail.approval_reason.unwrap_or(detail.message),
+                expires_at_ms: detail.approval_expires_at_ms.unwrap_or(0),
+            })
+        }
+        Some(v1::PromiseErrorKind::ApprovalNotFound) => PromiseServerError::Store(
+            PromiseStoreError::ApprovalNotFound(detail.approval_id.unwrap_or(detail.message)),
+        ),
+        Some(v1::PromiseErrorKind::ApprovalInvalid) => {
+            PromiseServerError::Store(PromiseStoreError::ApprovalInvalid {
+                reason: detail.message,
+            })
+        }
+        Some(v1::PromiseErrorKind::ApprovalExpired) => PromiseServerError::Store(
+            PromiseStoreError::ApprovalExpired(detail.approval_id.unwrap_or(detail.message)),
+        ),
+        Some(v1::PromiseErrorKind::ApprovalAlreadyDecided) => PromiseServerError::Store(
+            PromiseStoreError::ApprovalAlreadyDecided(detail.approval_id.unwrap_or(detail.message)),
+        ),
+        Some(v1::PromiseErrorKind::ApprovalConsumed) => PromiseServerError::Store(
+            PromiseStoreError::ApprovalConsumed(detail.approval_id.unwrap_or(detail.message)),
+        ),
+        Some(v1::PromiseErrorKind::SelfApprovalForbidden) => {
+            PromiseServerError::Store(PromiseStoreError::SelfApprovalForbidden)
+        }
+        Some(v1::PromiseErrorKind::RoutingMutationForbidden) => {
+            PromiseServerError::Store(PromiseStoreError::RoutingMutationForbidden)
+        }
+        Some(v1::PromiseErrorKind::AuditFailure) => {
+            PromiseServerError::Store(PromiseStoreError::AuditFailure(detail.message))
         }
         Some(v1::PromiseErrorKind::Unspecified) | None => {
             PromiseServerError::InvalidRequest(detail.message)
@@ -3406,4 +3500,151 @@ pub fn decode_dead_letter_page(
         items,
         next_cursor: wire.next_cursor,
     })
+}
+
+// ── Approval wire conversions ───────────────────────────────────────────────
+
+/// Encodes [`ApprovalStatus`] into its wire enum value.
+#[must_use]
+pub fn encode_approval_status(status: ApprovalStatus) -> EnumValue<v1::ApprovalStatus> {
+    EnumValue::from(match status {
+        ApprovalStatus::Pending => v1::ApprovalStatus::Pending,
+        ApprovalStatus::Approved => v1::ApprovalStatus::Approved,
+        ApprovalStatus::Denied => v1::ApprovalStatus::Denied,
+        ApprovalStatus::Consumed => v1::ApprovalStatus::Consumed,
+        ApprovalStatus::Expired => v1::ApprovalStatus::Expired,
+    })
+}
+
+/// Decodes a wire [`v1::ApprovalStatus`] into [`ApprovalStatus`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the status is unspecified or unknown.
+pub fn decode_approval_status(
+    value: EnumValue<v1::ApprovalStatus>,
+) -> Result<ApprovalStatus, PromiseServerError> {
+    match value.as_known() {
+        Some(v1::ApprovalStatus::Pending) => Ok(ApprovalStatus::Pending),
+        Some(v1::ApprovalStatus::Approved) => Ok(ApprovalStatus::Approved),
+        Some(v1::ApprovalStatus::Denied) => Ok(ApprovalStatus::Denied),
+        Some(v1::ApprovalStatus::Consumed) => Ok(ApprovalStatus::Consumed),
+        Some(v1::ApprovalStatus::Expired) => Ok(ApprovalStatus::Expired),
+        Some(v1::ApprovalStatus::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
+            String::from("missing or unknown approval status"),
+        )),
+    }
+}
+
+/// Encodes [`ApprovalRequest`] into [`v1::ApprovalRequest`].
+#[must_use]
+pub fn encode_approval_request(approval: &ApprovalRequest) -> v1::ApprovalRequest {
+    v1::ApprovalRequest {
+        approval_id: approval.approval_id.clone(),
+        requester_kind: approval.requester_kind.clone(),
+        requester_subject: approval.requester_subject.clone(),
+        action_name: approval.action_name.clone(),
+        target_scope: approval.target_scope.clone(),
+        reason: approval.reason.clone(),
+        expires_at_ms: approval.expires_at_ms,
+        status: encode_approval_status(approval.status),
+        granted_scope: approval.granted_scope.clone(),
+        granted_expires_at_ms: approval.granted_expires_at_ms,
+        decided_by_subject: approval.decided_by_subject.clone(),
+        decision_reason: approval.decision_reason.clone(),
+        created_at_ms: approval.created_at_ms,
+        updated_at_ms: approval.updated_at_ms,
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::ApprovalRequest`] into [`ApprovalRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `status` is invalid.
+pub fn decode_approval_request(
+    wire: v1::ApprovalRequest,
+) -> Result<ApprovalRequest, PromiseServerError> {
+    Ok(ApprovalRequest {
+        approval_id: wire.approval_id,
+        requester_kind: wire.requester_kind,
+        requester_subject: wire.requester_subject,
+        action_name: wire.action_name,
+        target_scope: wire.target_scope,
+        reason: wire.reason,
+        expires_at_ms: wire.expires_at_ms,
+        status: decode_approval_status(wire.status)?,
+        granted_scope: wire.granted_scope,
+        granted_expires_at_ms: wire.granted_expires_at_ms,
+        decided_by_subject: wire.decided_by_subject,
+        decision_reason: wire.decision_reason,
+        created_at_ms: wire.created_at_ms,
+        updated_at_ms: wire.updated_at_ms,
+    })
+}
+
+/// Encodes a [`DecideApprovalRequest`](v1::DecideApprovalRequest) from caller and [`ApprovalDecision`].
+#[must_use]
+pub fn encode_decide_approval_req(
+    approval_id: &str,
+    caller: &AuthPrincipal,
+    decision: &ApprovalDecision,
+) -> v1::DecideApprovalRequest {
+    let wire_decision = match decision {
+        ApprovalDecision::Approved {
+            granted_scope,
+            granted_expires_at_ms,
+            reason,
+        } => v1::decide_approval_request::Decision::from(v1::ApproveDecision {
+            granted_scope: granted_scope.clone(),
+            granted_expires_at_ms: *granted_expires_at_ms,
+            reason: reason.clone(),
+            ..Default::default()
+        }),
+        ApprovalDecision::Denied { reason } => {
+            v1::decide_approval_request::Decision::from(v1::DenyDecision {
+                reason: reason.clone(),
+                ..Default::default()
+            })
+        }
+    };
+    v1::DecideApprovalRequest {
+        approval_id: approval_id.to_owned(),
+        caller_kind: caller.kind.as_str().to_owned(),
+        caller_subject: caller.subject.clone(),
+        decision: Some(wire_decision),
+        ..Default::default()
+    }
+}
+
+/// Decodes a [`v1::DecideApprovalRequest`] into `(approval_id, AuthPrincipal, ApprovalDecision)`.
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `caller_kind` or `decision` is missing or invalid.
+pub fn decode_decide_approval_req(
+    wire: v1::DecideApprovalRequest,
+) -> Result<(String, AuthPrincipal, ApprovalDecision), PromiseServerError> {
+    let kind = PrincipalKind::from_str(&wire.caller_kind)
+        .map_err(|err| PromiseServerError::InvalidRequest(format!("invalid caller_kind: {err}")))?;
+    let caller = AuthPrincipal::new(kind, wire.caller_subject);
+    let decision = match wire.decision {
+        Some(v1::decide_approval_request::Decision::Approved(inner)) => {
+            ApprovalDecision::Approved {
+                granted_scope: inner.granted_scope,
+                granted_expires_at_ms: inner.granted_expires_at_ms,
+                reason: inner.reason,
+            }
+        }
+        Some(v1::decide_approval_request::Decision::Denied(inner)) => ApprovalDecision::Denied {
+            reason: inner.reason,
+        },
+        None => {
+            return Err(PromiseServerError::InvalidRequest(String::from(
+                "decide_approval request missing decision",
+            )));
+        }
+    };
+    Ok((wire.approval_id, caller, decision))
 }

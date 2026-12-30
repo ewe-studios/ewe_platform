@@ -4,6 +4,7 @@ pub(crate) mod valtron {
     pub use foundation_core::valtron::valtron_test as test;
 }
 
+pub mod action_routing_scope_and_auth;
 pub mod ancestry;
 pub mod cas_documents;
 pub mod cron_calendars;

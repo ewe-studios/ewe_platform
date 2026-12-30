@@ -105,6 +105,8 @@ const PROMISE_PROCEDURES: &[&str] = &[
     procedure::TRIGGER_PROMISE,
     procedure::GET_OPERATIONAL_METRICS,
     procedure::LIST_DEAD_LETTERS,
+    procedure::GET_APPROVAL_REQUEST,
+    procedure::DECIDE_APPROVAL,
 ];
 
 /// Configurable request and response limits for [`PromiseWorkerHost`].
@@ -1115,7 +1117,7 @@ impl PromiseWorkerDo {
 
     /// Overrides the [`WorkerConfig`] used by [`DurableWorker`].
     #[must_use]
-    pub const fn with_worker_config(mut self, worker_config: WorkerConfig) -> Self {
+    pub fn with_worker_config(mut self, worker_config: WorkerConfig) -> Self {
         self.worker_config = worker_config;
         self
     }

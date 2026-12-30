@@ -2,7 +2,7 @@
 
 ## Active unit
 
-Story 15 on branch `feat/story-15-content-addressable-storage` completes Step 3. It wires opt-in `PromiseDocument::Cas(CasDocumentRef)` into `foundation_core`, `foundation_db`, and `foundation_durables` with zero dependency on `foundation_storage_cas`.
+Story 16 on branch `feat/story-16-action-routing-scope-and-auth` completes Step 3. It wires action routing, `Promise.scope`, worker scope isolation, `foundation_auth::Authorizer`, `foundation_cedar::CedarAuthorizer`, the `"approval-requests"` durable stream, `decide_approval` and `get_approval`, the fail-closed guard audit door, and `AuthorizationDenied` probing audit into `foundation_durables`.
 
 ## Pull Request Status
 
@@ -21,6 +21,17 @@ Story 15 on branch `feat/story-15-content-addressable-storage` completes Step 3.
 13. **Story 13**: `feat/story-13-external-triggers-and-metrics` — Steps 1, 2, and 3 are complete. This unit adds `CalendarDate::utc_day_bounds_ms`, trigger-gated promises and tasks, signed `trigger_promise`, operational metrics, dead-letter listing, SQLite and PostgreSQL schema and store support, Protocol Buffers (Protobuf), ConnectRPC, plain HTTP/JSON routes, Cloudflare Durable Object (DO) alarm sync, and `TriggerStreamReader`.
 14. **Story 14**: `feat/story-14-hooks-and-event-streams` — Steps 1, 2, and 3 are complete. This unit adds `PromiseStore::{list_promises_page, list_audit_page, delete_audit_logs}` with monotonic `durable_promise_audit_seq`, type-erased `PromiseServerHandle`, `QuarantineAlertBridge`, segment-safe `PrefixRouter`, per-stream `DurableStreamVfs` wiring, serialized audit-tail pumping, and Valtron `EventQueue`-backed `StreamEventHookDriver` and `QuarantineAlertDrainer`.
 15. **Story 15**: `feat/story-15-content-addressable-storage` — Step 3 is complete. This unit wires opt-in `PromiseDocument::Cas(CasDocumentRef)` into `foundation_core`, `foundation_db`, and `foundation_durables` using only lightweight `foundation_storage`.
+16. **Story 16**: `feat/story-16-action-routing-scope-and-auth` — Steps 1, 2, and 3 are complete. This unit adds `ActionRoutingTable`, `Promise.scope`, worker scope isolation, `foundation_auth::Authorizer`, WebAssembly-safe `foundation_cedar::CedarAuthorizer`, SQLite and PostgreSQL approval and guard-audit tables, the `"approval-requests"` durable stream, `decide_approval` and `get_approval`, fail-closed mutation auditing, and optional durable stream server authorization.
+
+## Completed Verification (Story 16 Step 3)
+
+- Formatting: `cargo fmt -p foundation_durables -- --check` passes cleanly.
+- Linting: `cargo clippy --offline -p foundation_durables --features h3,testing,native-file-vfs,native-object-vfs --all-targets -- -D warnings` passes with zero warnings.
+- Promise server acceptance suite: `55/55` tests pass in `tests/promise_server/`, including `5` new Story 16 scenarios covering `PromiseServer::routing()`, Connect Remote Procedure Call (ConnectRPC) worker scope isolation, `ScopeAuthorizer` and `CedarAuthorizer` precedence, opaque `Deny` and `AuthorizationDenied` probing audit, `"approval-requests"` stream hooks, orphan-free rollback, `Human`-only `decide_approval` and single-use consumption, and fail-closed mutation auditing.
+- Stream server acceptance suite: `9/9` tests pass in `tests/stream_server/`, including `2` new `stream_auth` scenarios covering unguarded stream access, attached `ScopeAuthorizer` opaque `403` responses, and fail-closed write audit gating.
+- WebAssembly (Wasm) checks: `wasm-client`, `worker`, and `worker-r2` pass `cargo check --target wasm32-unknown-unknown` with `RUSTFLAGS="-D warnings"`.
+- Cloudflare Worker release build: `worker-build --release -- --offline` builds `examples/cf-promise` cleanly (`index.js 33.5kb`).
+- Lockfile verification: `cargo run --offline --locked -p foundation_ci -- check-lockfiles` passes across all `47` manifests.
 
 ## Completed Verification (Story 15 Step 3)
 

@@ -12,25 +12,34 @@ use crate::promises::hooks::{
 };
 #[cfg(feature = "multi")]
 use crate::promises::hooks::{QuarantineAlertDrainer, StreamEventHookDriver};
+use foundation_auth::{
+    ActionKind, Audience, AuthDecision, AuthPrincipal, AuthRequest, Authorizer, PrincipalKind,
+};
 use foundation_compact::crypto::SignatureVerifier;
+use foundation_compact::rng::Rng;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    AncestrySnapshot, AuditDeleteFilter, AuditEventPage, AuditEventQuery, AuditStreamFilter,
-    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    is_scope_equal_or_narrower, normalize_and_validate_action_scope, ActionRoutingTable,
+    AncestrySnapshot, ApprovalDecision, ApprovalRequest, ApprovalStatus, AuditDeleteFilter,
+    AuditEventPage, AuditEventQuery, AuditStreamFilter, CancelPromiseRequest,
+    ClearQuarantineRequest, ConsumeApprovalRequest, CreateOutcome, CreatePromiseRequest,
     CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
-    DeadLetterQuery, DeleteScheduleRequest, LockTaskRequest, OperationalMetrics,
-    OperationalMetricsQuery, PauseScheduleRequest, Promise, PromiseId, PromisePage, PromiseStore,
-    PromiseStoreError, PromiseStreamFilter, QuarantineListQuery, QuarantinePage, QuarantineRecord,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId,
-    ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    TaskStatus, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest, UpdateDocumentRequest,
+    DeadLetterQuery, DeleteScheduleRequest, GuardAuditEntry, GuardAuditStatus, LockTaskRequest,
+    OperationalMetrics, OperationalMetricsQuery, PauseScheduleRequest, Promise, PromiseId,
+    PromisePage, PromiseStore, PromiseStoreError, PromiseStreamFilter, QuarantineListQuery,
+    QuarantinePage, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
+    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TaskStatus, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest,
+    UpdateDocumentRequest, DEFAULT_MAX_SCOPE_BYTES,
 };
 use foundation_core::durable::streams::shared::{
     AppendRequest, Chunk, CreateSpec, DurableService, DurableStream, DurableStreamVfs, MemoryVfs,
     StreamName,
 };
 use futures::future::BoxFuture;
+use serde_json::json;
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
@@ -73,6 +82,8 @@ pub struct PromiseServer<S: PromiseStore> {
     ctx: Ctx,
     verifier: Arc<dyn SignatureVerifier>,
     config: PromiseServerConfig,
+    routing: ActionRoutingTable,
+    authorizer: Option<Arc<dyn Authorizer>>,
     workers: Mutex<BTreeMap<WorkerKey, WorkerRegistration>>,
     notifier: Option<Arc<dyn WorkerNotifier>>,
     notify_cursor: AtomicUsize,
@@ -80,6 +91,8 @@ pub struct PromiseServer<S: PromiseStore> {
     default_event_stream_vfs: Option<Arc<dyn DurableStreamVfs>>,
     audit_stream_vfs: Option<Arc<dyn DurableStreamVfs>>,
     quarantine_stream_vfs: Option<Arc<dyn DurableStreamVfs>>,
+    approval_stream_vfs: Option<Arc<dyn DurableStreamVfs>>,
+    approval_stream_service: OnceLock<Arc<DurableService<DurableStream>>>,
     prefix_stream_vfs: BTreeMap<StreamName, Arc<dyn DurableStreamVfs>>,
     quarantine_alert_bridge: Option<Arc<QuarantineAlertBridge>>,
     registered_hooks: Vec<Arc<dyn ServerHook>>,
@@ -102,6 +115,8 @@ impl<S: PromiseStore> PromiseServer<S> {
             ctx,
             verifier,
             config,
+            routing: ActionRoutingTable::default(),
+            authorizer: None,
             workers: Mutex::new(BTreeMap::new()),
             notifier: None,
             notify_cursor: AtomicUsize::new(0),
@@ -109,6 +124,8 @@ impl<S: PromiseStore> PromiseServer<S> {
             default_event_stream_vfs: None,
             audit_stream_vfs: None,
             quarantine_stream_vfs: None,
+            approval_stream_vfs: None,
+            approval_stream_service: OnceLock::new(),
             prefix_stream_vfs: BTreeMap::new(),
             quarantine_alert_bridge: None,
             registered_hooks: Vec::new(),
@@ -116,6 +133,33 @@ impl<S: PromiseStore> PromiseServer<S> {
             attaching_hooks: AtomicBool::new(false),
             attached_hooks: OnceLock::new(),
         }
+    }
+
+    /// Attaches an optional [`Authorizer`] to guard promise server operations.
+    #[must_use]
+    pub fn with_authorizer(mut self, authorizer: Arc<dyn Authorizer>) -> Self {
+        self.authorizer = Some(authorizer);
+        self
+    }
+
+    /// Sets the server-owned [`ActionRoutingTable`] used when the server dispatches actions.
+    #[must_use]
+    pub fn with_routing_table(mut self, routing: ActionRoutingTable) -> Self {
+        self.routing = routing;
+        self
+    }
+
+    /// Returns the server-owned [`ActionRoutingTable`].
+    #[must_use]
+    pub const fn routing(&self) -> &ActionRoutingTable {
+        &self.routing
+    }
+
+    /// Sets the [`DurableStreamVfs`] override for the `"approval-requests"` durable event stream.
+    #[must_use]
+    pub fn with_approval_stream_vfs(mut self, vfs: Arc<dyn DurableStreamVfs>) -> Self {
+        self.approval_stream_vfs = Some(vfs);
+        self
     }
 
     /// Attaches an optional [`WorkerNotifier`] for server-push task wakeup notifications.
@@ -213,6 +257,750 @@ impl<S: PromiseStore> PromiseServer<S> {
         let millis = foundation_compact::time::unix_millis(self.ctx.clock().wall_now());
         u64::try_from(millis)
             .map_err(|_| PromiseServerError::Store(PromiseStoreError::MissingContext))
+    }
+
+    fn next_guard_id(&self, prefix: &str, now_ms: u64) -> String {
+        let rng = self.ctx.rng();
+        let rand_val = {
+            #[allow(clippy::redundant_closure_for_method_calls)]
+            let mut guard = rng.lock().unwrap_or_else(|err| err.into_inner());
+            guard.next_u64()
+        };
+        format!("{prefix}-{now_ms:016x}-{rand_val:016x}")
+    }
+
+    async fn publish_approval_request_event(
+        &self,
+        approval: &ApprovalRequest,
+    ) -> Result<(), PromiseServerError> {
+        let stream_name = DurableEventStreams::approval_requests_stream_name();
+        let content_type = json_content_type();
+        let bytes = serde_json::to_vec(&ServerEvent::ApprovalRequested(approval.clone())).map_err(
+            |err| {
+                PromiseServerError::Store(PromiseStoreError::Storage(format!(
+                    "serialize approval request event failed: {err}"
+                )))
+            },
+        )?;
+        let req = AppendRequest {
+            chunk: Chunk::new(bytes),
+            content_type: Some(content_type.clone()),
+            stream_seq: None,
+            producer: None,
+            close: false,
+        };
+
+        if let Some(runtime) = self.attached_hooks.get() {
+            if let Some(service) = runtime.streams.service_for(&stream_name) {
+                service.append(&stream_name, req).await.map_err(|err| {
+                    PromiseServerError::Store(PromiseStoreError::Storage(format!(
+                        "append approval-requests stream failed: {err}"
+                    )))
+                })?;
+                runtime.router.notify_approval_requests();
+                return Ok(());
+            }
+        }
+
+        let service = self.approval_stream_service.get_or_init(|| {
+            let vfs = self
+                .approval_stream_vfs
+                .clone()
+                .or_else(|| self.default_event_stream_vfs.clone())
+                .unwrap_or_else(|| Arc::new(MemoryVfs::new()));
+            Arc::new(DurableService::new(DurableStream::new(vfs, &self.ctx)))
+        });
+        let spec = CreateSpec {
+            content_type: Some(content_type),
+            ..CreateSpec::default()
+        };
+        let _ = service
+            .create(stream_name.clone(), spec)
+            .await
+            .map_err(|err| {
+                PromiseServerError::Store(PromiseStoreError::Storage(format!(
+                    "create approval-requests stream failed: {err}"
+                )))
+            })?;
+        service.append(&stream_name, req).await.map_err(|err| {
+            PromiseServerError::Store(PromiseStoreError::Storage(format!(
+                "append approval-requests stream failed: {err}"
+            )))
+        })?;
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn record_point_audit(
+        &self,
+        event_type: &str,
+        caller: Option<&AuthPrincipal>,
+        action_name: &str,
+        action_kind: ActionKind,
+        resource_scope: Option<&str>,
+        approval_id: Option<&str>,
+        reason: Option<String>,
+        now_ms: u64,
+        details: serde_json::Value,
+    ) -> Result<(), PromiseServerError> {
+        let entry = GuardAuditEntry {
+            audit_id: self.next_guard_id("aud", now_ms),
+            event_type: event_type.to_owned(),
+            status: GuardAuditStatus::Recorded,
+            principal_kind: caller
+                .map_or_else(|| String::from("anonymous"), |c| c.kind.as_str().to_owned()),
+            principal_subject: caller.map_or_default(|c| c.subject.clone()),
+            action_name: action_name.to_owned(),
+            action_kind: action_kind.as_str().to_owned(),
+            resource_scope: resource_scope.map(str::to_owned),
+            approval_id: approval_id.map(str::to_owned),
+            reason,
+            occurred_at_ms: now_ms,
+            updated_at_ms: now_ms,
+            details,
+        };
+        self.store
+            .record_guard_audit(entry)
+            .await
+            .map(|_| ())
+            .map_err(|err| {
+                PromiseServerError::Store(PromiseStoreError::AuditFailure(err.to_string()))
+            })
+    }
+
+    /// Executes one guarded operation through the fail-closed authorization, approval, and audit door.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] on authorization denial, approval requirement, audit failure,
+    /// missing target, or underlying operation error.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub async fn run_guarded_operation<T, F, Fut>(
+        &self,
+        caller: Option<&AuthPrincipal>,
+        action_name: &str,
+        action_kind: ActionKind,
+        audience: Audience,
+        resource_scope: Option<&str>,
+        approval_id: Option<&str>,
+        existing_target_id: Option<PromiseId>,
+        op: F,
+    ) -> Result<T, PromiseServerError>
+    where
+        F: FnOnce() -> Fut,
+        Fut: Future<Output = Result<T, PromiseServerError>>,
+    {
+        let now_ms = self.now_ms()?;
+
+        if let Some(authorizer) = &self.authorizer {
+            let auth_req = AuthRequest {
+                principal_kind: caller.map(|c| c.kind),
+                subject: caller.map_or_default(|c| c.subject.clone()),
+                action_name: action_name.to_owned(),
+                action_kind,
+                audience,
+                resource_scope: resource_scope.map(str::to_owned),
+                now_ms,
+                approval_id: approval_id.map(str::to_owned),
+            };
+            match authorizer.authorize(&auth_req).await {
+                AuthDecision::Allow => {}
+                AuthDecision::Deny { reason } => {
+                    self.record_point_audit(
+                        "authorization_denied",
+                        caller,
+                        action_name,
+                        action_kind,
+                        resource_scope,
+                        approval_id,
+                        Some(reason.clone()),
+                        now_ms,
+                        json!({}),
+                    )
+                    .await?;
+                    return Err(PromiseServerError::Store(
+                        PromiseStoreError::AuthorizationDenied { reason },
+                    ));
+                }
+                AuthDecision::RequireApproval {
+                    target_scope,
+                    reason,
+                    expires_at_ms,
+                } => {
+                    if let Some(aid) = approval_id {
+                        let Some(principal) = caller else {
+                            return Err(PromiseServerError::Store(
+                                PromiseStoreError::AuthorizationDenied {
+                                    reason: String::from("missing caller identity for approval"),
+                                },
+                            ));
+                        };
+                        let requested_scope = resource_scope.unwrap_or(&target_scope);
+                        self.store
+                            .consume_approval(ConsumeApprovalRequest {
+                                approval_id: aid.to_owned(),
+                                requester_kind: principal.kind.as_str().to_owned(),
+                                requester_subject: principal.subject.clone(),
+                                action_name: action_name.to_owned(),
+                                requested_scope: requested_scope.to_owned(),
+                                now_ms,
+                            })
+                            .await
+                            .map_err(PromiseServerError::from)?;
+                    } else {
+                        let new_approval_id = self.next_guard_id("apr", now_ms);
+                        let approval = ApprovalRequest {
+                            approval_id: new_approval_id.clone(),
+                            requester_kind: caller.map_or_else(
+                                || String::from("anonymous"),
+                                |c| c.kind.as_str().to_owned(),
+                            ),
+                            requester_subject: caller.map_or_default(|c| c.subject.clone()),
+                            action_name: action_name.to_owned(),
+                            target_scope: target_scope.clone(),
+                            reason: reason.clone(),
+                            expires_at_ms,
+                            status: ApprovalStatus::Pending,
+                            granted_scope: None,
+                            granted_expires_at_ms: None,
+                            decided_by_subject: None,
+                            decision_reason: None,
+                            created_at_ms: now_ms,
+                            updated_at_ms: now_ms,
+                        };
+                        let created = self
+                            .store
+                            .create_approval_request(approval)
+                            .await
+                            .map_err(PromiseServerError::from)?;
+
+                        if let Err(audit_err) = self
+                            .record_point_audit(
+                                "approval_requested",
+                                caller,
+                                action_name,
+                                action_kind,
+                                Some(&target_scope),
+                                Some(&created.approval_id),
+                                Some(reason.clone()),
+                                now_ms,
+                                json!({ "expires_at_ms": expires_at_ms }),
+                            )
+                            .await
+                        {
+                            let _ = self
+                                .store
+                                .delete_pending_approval_request(&created.approval_id)
+                                .await;
+                            return Err(audit_err);
+                        }
+
+                        if let Err(stream_err) = self.publish_approval_request_event(&created).await
+                        {
+                            let _ = self
+                                .store
+                                .delete_pending_approval_request(&created.approval_id)
+                                .await;
+                            return Err(stream_err);
+                        }
+
+                        return Err(PromiseServerError::Store(
+                            PromiseStoreError::ApprovalRequired {
+                                approval_id: created.approval_id,
+                                target_scope,
+                                reason,
+                                expires_at_ms,
+                            },
+                        ));
+                    }
+                }
+            }
+        }
+
+        if matches!(action_kind, ActionKind::Write | ActionKind::Destructive) {
+            if let Some(target_id) = existing_target_id {
+                if self
+                    .store
+                    .get_by_id(target_id)
+                    .await
+                    .map_err(PromiseServerError::from)?
+                    .is_none()
+                {
+                    return Err(PromiseServerError::Store(PromiseStoreError::NotFound));
+                }
+            }
+        }
+
+        if self.authorizer.is_some()
+            && matches!(action_kind, ActionKind::Write | ActionKind::Destructive)
+        {
+            let audit_id = self.next_guard_id("aud", now_ms);
+            let pending_entry = GuardAuditEntry {
+                audit_id: audit_id.clone(),
+                event_type: String::from("mutation_audit"),
+                status: GuardAuditStatus::Pending,
+                principal_kind: caller
+                    .map_or_else(|| String::from("anonymous"), |c| c.kind.as_str().to_owned()),
+                principal_subject: caller.map_or_default(|c| c.subject.clone()),
+                action_name: action_name.to_owned(),
+                action_kind: action_kind.as_str().to_owned(),
+                resource_scope: resource_scope.map(str::to_owned),
+                approval_id: approval_id.map(str::to_owned),
+                reason: None,
+                occurred_at_ms: now_ms,
+                updated_at_ms: now_ms,
+                details: json!({}),
+            };
+            self.store
+                .record_guard_audit(pending_entry)
+                .await
+                .map_err(|err| {
+                    PromiseServerError::Store(PromiseStoreError::AuditFailure(err.to_string()))
+                })?;
+
+            let outcome = op().await;
+            let done_ms = self.now_ms().unwrap_or(now_ms);
+            match outcome {
+                Ok(val) => {
+                    self.store
+                        .update_guard_audit_outcome(
+                            &audit_id,
+                            GuardAuditStatus::Succeeded,
+                            None,
+                            done_ms,
+                            json!({}),
+                        )
+                        .await
+                        .map_err(|err| {
+                            PromiseServerError::Store(PromiseStoreError::AuditFailure(
+                                err.to_string(),
+                            ))
+                        })?;
+                    Ok(val)
+                }
+                Err(err) => {
+                    self.store
+                        .update_guard_audit_outcome(
+                            &audit_id,
+                            GuardAuditStatus::Failed,
+                            Some(err.to_string()),
+                            done_ms,
+                            json!({}),
+                        )
+                        .await
+                        .map_err(|audit_err| {
+                            PromiseServerError::Store(PromiseStoreError::AuditFailure(
+                                audit_err.to_string(),
+                            ))
+                        })?;
+                    Err(err)
+                }
+            }
+        } else {
+            op().await
+        }
+    }
+
+    /// Creates a taskless promise through the authorization, approval, and audit door.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when authorization, approval, audit, or storage fails.
+    pub async fn create_promise_authorized(
+        &self,
+        caller: Option<&AuthPrincipal>,
+        audience: Audience,
+        approval_id: Option<&str>,
+        req: SignedRequest<CreatePromiseRequest>,
+    ) -> Result<CreateOutcome, PromiseServerError> {
+        let action_name = req.payload.action_name.clone();
+        let scope = req.payload.scope.clone();
+        self.run_guarded_operation(
+            caller,
+            &action_name,
+            ActionKind::Write,
+            audience,
+            scope.as_deref(),
+            approval_id,
+            None,
+            move || self.create_promise(req),
+        )
+        .await
+    }
+
+    /// Creates a task-backed promise through the authorization, approval, and audit door.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when authorization, approval, audit, or storage fails.
+    pub async fn create_task_authorized(
+        &self,
+        caller: Option<&AuthPrincipal>,
+        audience: Audience,
+        approval_id: Option<&str>,
+        req: SignedRequest<CreateTaskRequest>,
+    ) -> Result<CreateOutcome, PromiseServerError> {
+        let action_name = req.payload.action_name.clone();
+        let scope = req.payload.scope.clone();
+        self.run_guarded_operation(
+            caller,
+            &action_name,
+            ActionKind::Write,
+            audience,
+            scope.as_deref(),
+            approval_id,
+            None,
+            move || self.create_task(req),
+        )
+        .await
+    }
+
+    /// Reads one promise by identifier through the authorization door (`Read` skips audit).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when authorization or storage fails.
+    pub async fn get_by_id_authorized(
+        &self,
+        caller: Option<&AuthPrincipal>,
+        audience: Audience,
+        id: PromiseId,
+        action_name: &str,
+        resource_scope: Option<&str>,
+    ) -> Result<Option<Promise>, PromiseServerError> {
+        self.run_guarded_operation(
+            caller,
+            action_name,
+            ActionKind::Read,
+            audience,
+            resource_scope,
+            None,
+            None,
+            move || self.get_by_id(id),
+        )
+        .await
+    }
+
+    /// Updates a promise document through the authorization, target existence, and audit door.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when authorization, target existence, audit, or storage fails.
+    pub async fn update_document_authorized(
+        &self,
+        caller: Option<&AuthPrincipal>,
+        audience: Audience,
+        approval_id: Option<&str>,
+        action_name: &str,
+        resource_scope: Option<&str>,
+        req: SignedRequest<UpdateDocumentRequest>,
+    ) -> Result<Promise, PromiseServerError> {
+        let target_id = req.payload.promise_id;
+        self.run_guarded_operation(
+            caller,
+            action_name,
+            ActionKind::Write,
+            audience,
+            resource_scope,
+            approval_id,
+            Some(target_id),
+            move || self.update_document(req),
+        )
+        .await
+    }
+
+    /// Cancels a promise through the authorization, target existence, and destructive audit door.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when authorization, target existence, audit, or storage fails.
+    pub async fn cancel_authorized(
+        &self,
+        caller: Option<&AuthPrincipal>,
+        audience: Audience,
+        approval_id: Option<&str>,
+        action_name: &str,
+        resource_scope: Option<&str>,
+        req: SignedRequest<CancelPromiseRequest>,
+    ) -> Result<Promise, PromiseServerError> {
+        let target_id = req.payload.promise_id;
+        self.run_guarded_operation(
+            caller,
+            action_name,
+            ActionKind::Destructive,
+            audience,
+            resource_scope,
+            approval_id,
+            Some(target_id),
+            move || self.cancel(req),
+        )
+        .await
+    }
+
+    /// Reads one [`ApprovalRequest`] by identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when authorization fails, the approval does not exist, or storage fails.
+    pub async fn get_approval(
+        &self,
+        caller: &AuthPrincipal,
+        approval_id: &str,
+    ) -> Result<ApprovalRequest, PromiseServerError> {
+        let now_ms = self.now_ms()?;
+        if let Some(authorizer) = &self.authorizer {
+            let auth_req = AuthRequest {
+                principal_kind: Some(caller.kind),
+                subject: caller.subject.clone(),
+                action_name: String::from("approvals.get"),
+                action_kind: ActionKind::Read,
+                audience: Audience::Any,
+                resource_scope: None,
+                now_ms,
+                approval_id: Some(approval_id.to_owned()),
+            };
+            if let AuthDecision::Deny { reason } = authorizer.authorize(&auth_req).await {
+                self.record_point_audit(
+                    "authorization_denied",
+                    Some(caller),
+                    "approvals.get",
+                    ActionKind::Read,
+                    None,
+                    Some(approval_id),
+                    Some(reason.clone()),
+                    now_ms,
+                    json!({}),
+                )
+                .await?;
+                return Err(PromiseServerError::Store(
+                    PromiseStoreError::AuthorizationDenied { reason },
+                ));
+            }
+        }
+        self.store
+            .get_approval_request(approval_id)
+            .await
+            .map_err(PromiseServerError::from)?
+            .ok_or_else(|| {
+                PromiseServerError::Store(PromiseStoreError::ApprovalNotFound(
+                    approval_id.to_owned(),
+                ))
+            })
+    }
+
+    /// Applies a `Human`-only [`ApprovalDecision`] to a `Pending` approval request.
+    ///
+    /// Always enforces `PrincipalKind::Human` and rejects self-approval, even when no authorizer
+    /// is attached. Fails closed if audit recording fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when authorization, validation, audit recording, or storage fails.
+    #[allow(clippy::too_many_lines)]
+    pub async fn decide_approval(
+        &self,
+        caller: &AuthPrincipal,
+        approval_id: &str,
+        decision: ApprovalDecision,
+    ) -> Result<ApprovalRequest, PromiseServerError> {
+        let now_ms = self.now_ms()?;
+
+        if caller.kind != PrincipalKind::Human {
+            let reason = String::from("only Human principals may decide approval requests");
+            let _ = self
+                .record_point_audit(
+                    "authorization_denied",
+                    Some(caller),
+                    "approvals.decide",
+                    ActionKind::Write,
+                    None,
+                    Some(approval_id),
+                    Some(reason.clone()),
+                    now_ms,
+                    json!({}),
+                )
+                .await;
+            return Err(PromiseServerError::Store(
+                PromiseStoreError::AuthorizationDenied { reason },
+            ));
+        }
+
+        if caller.subject.trim().is_empty() {
+            let reason = String::from("empty subject identity");
+            let _ = self
+                .record_point_audit(
+                    "authorization_denied",
+                    Some(caller),
+                    "approvals.decide",
+                    ActionKind::Write,
+                    None,
+                    Some(approval_id),
+                    Some(reason.clone()),
+                    now_ms,
+                    json!({}),
+                )
+                .await;
+            return Err(PromiseServerError::Store(
+                PromiseStoreError::AuthorizationDenied { reason },
+            ));
+        }
+
+        if let Some(authorizer) = &self.authorizer {
+            let auth_req = AuthRequest {
+                principal_kind: Some(caller.kind),
+                subject: caller.subject.clone(),
+                action_name: String::from("approvals.decide"),
+                action_kind: ActionKind::Write,
+                audience: Audience::Human,
+                resource_scope: None,
+                now_ms,
+                approval_id: Some(approval_id.to_owned()),
+            };
+            match authorizer.authorize(&auth_req).await {
+                AuthDecision::Allow => {}
+                AuthDecision::Deny { reason } => {
+                    self.record_point_audit(
+                        "authorization_denied",
+                        Some(caller),
+                        "approvals.decide",
+                        ActionKind::Write,
+                        None,
+                        Some(approval_id),
+                        Some(reason.clone()),
+                        now_ms,
+                        json!({}),
+                    )
+                    .await?;
+                    return Err(PromiseServerError::Store(
+                        PromiseStoreError::AuthorizationDenied { reason },
+                    ));
+                }
+                AuthDecision::RequireApproval { .. } => {
+                    let reason = String::from("decide_approval cannot require nested approval");
+                    self.record_point_audit(
+                        "authorization_denied",
+                        Some(caller),
+                        "approvals.decide",
+                        ActionKind::Write,
+                        None,
+                        Some(approval_id),
+                        Some(reason.clone()),
+                        now_ms,
+                        json!({}),
+                    )
+                    .await?;
+                    return Err(PromiseServerError::Store(
+                        PromiseStoreError::AuthorizationDenied { reason },
+                    ));
+                }
+            }
+        }
+
+        let existing = self
+            .store
+            .get_approval_request(approval_id)
+            .await
+            .map_err(PromiseServerError::from)?
+            .ok_or_else(|| {
+                PromiseServerError::Store(PromiseStoreError::ApprovalNotFound(
+                    approval_id.to_owned(),
+                ))
+            })?;
+
+        if existing.requester_subject == caller.subject {
+            return Err(PromiseServerError::Store(
+                PromiseStoreError::SelfApprovalForbidden,
+            ));
+        }
+        if existing.status != ApprovalStatus::Pending {
+            return Err(PromiseServerError::Store(
+                PromiseStoreError::ApprovalAlreadyDecided(approval_id.to_owned()),
+            ));
+        }
+        if now_ms >= existing.expires_at_ms {
+            return Err(PromiseServerError::Store(
+                PromiseStoreError::ApprovalExpired(approval_id.to_owned()),
+            ));
+        }
+
+        let (event_type, audit_scope, audit_reason) = match &decision {
+            ApprovalDecision::Approved {
+                granted_scope,
+                granted_expires_at_ms,
+                reason,
+            } => {
+                let normalized =
+                    normalize_and_validate_action_scope(granted_scope, DEFAULT_MAX_SCOPE_BYTES)
+                        .map_err(PromiseServerError::from)?;
+                if !is_scope_equal_or_narrower(&normalized, &existing.target_scope) {
+                    return Err(PromiseServerError::Store(
+                        PromiseStoreError::ApprovalInvalid {
+                            reason: String::from(
+                                "granted scope must equal or narrow the requested target scope",
+                            ),
+                        },
+                    ));
+                }
+                if *granted_expires_at_ms <= now_ms
+                    || *granted_expires_at_ms > existing.expires_at_ms
+                {
+                    return Err(PromiseServerError::Store(
+                        PromiseStoreError::ApprovalInvalid {
+                            reason: String::from(
+                                "granted expiry must be in the future and no later than requested expiry",
+                            ),
+                        },
+                    ));
+                }
+                ("approval_granted", normalized, reason.clone())
+            }
+            ApprovalDecision::Denied { reason } => {
+                if reason.trim().is_empty() {
+                    return Err(PromiseServerError::Store(
+                        PromiseStoreError::ApprovalInvalid {
+                            reason: String::from("denial reason must not be empty"),
+                        },
+                    ));
+                }
+                (
+                    "approval_denied",
+                    existing.target_scope.clone(),
+                    Some(reason.clone()),
+                )
+            }
+        };
+
+        self.record_point_audit(
+            event_type,
+            Some(caller),
+            &existing.action_name,
+            ActionKind::Write,
+            Some(&audit_scope),
+            Some(approval_id),
+            audit_reason,
+            now_ms,
+            json!({}),
+        )
+        .await?;
+
+        self.store
+            .decide_approval(approval_id, &caller.subject, decision, now_ms)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Lists recorded server-boundary [`GuardAuditEntry`] items in ascending timestamp order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when storage fails.
+    pub async fn list_guard_audit_entries(
+        &self,
+    ) -> Result<Vec<GuardAuditEntry>, PromiseServerError> {
+        self.store
+            .list_guard_audit_entries()
+            .await
+            .map_err(PromiseServerError::from)
     }
 
     fn prune_expired_locked(workers: &mut BTreeMap<WorkerKey, WorkerRegistration>, now_ms: u64) {
@@ -463,6 +1251,22 @@ impl<S: PromiseStore> PromiseServer<S> {
             .map_err(PromiseServerError::from)
     }
 
+    /// Reads one promise by deterministic [`PromiseId`] while enforcing `worker_scope` isolation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] on scope mismatch or storage failure.
+    pub async fn get_by_id_scoped(
+        &self,
+        id: PromiseId,
+        worker_scope: Option<&str>,
+    ) -> Result<Option<Promise>, PromiseServerError> {
+        self.store
+            .get_by_id_scoped(id, worker_scope)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
     /// Reads one promise by `unique_name`.
     ///
     /// # Errors
@@ -474,6 +1278,22 @@ impl<S: PromiseStore> PromiseServer<S> {
     ) -> Result<Option<Promise>, PromiseServerError> {
         self.store
             .get_by_name(unique_name)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Reads one promise by `unique_name` while enforcing `worker_scope` isolation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] on scope mismatch or storage failure.
+    pub async fn get_by_name_scoped(
+        &self,
+        unique_name: &str,
+        worker_scope: Option<&str>,
+    ) -> Result<Option<Promise>, PromiseServerError> {
+        self.store
+            .get_by_name_scoped(unique_name, worker_scope)
             .await
             .map_err(PromiseServerError::from)
     }
@@ -490,6 +1310,27 @@ impl<S: PromiseStore> PromiseServer<S> {
         let result = self
             .store
             .lock_task(req)
+            .await
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
+    }
+
+    /// Claims a `Pending` or `Unlocked` task exclusively while enforcing `worker_scope` isolation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] on scope mismatch, verification failure, or storage failure.
+    pub async fn lock_task_scoped(
+        &self,
+        req: SignedRequest<LockTaskRequest>,
+        worker_scope: Option<&str>,
+    ) -> Result<Promise, PromiseServerError> {
+        let result = self
+            .store
+            .lock_task_scoped(req, worker_scope)
             .await
             .map_err(PromiseServerError::from);
         if self.has_active_hooks() {
@@ -691,12 +1532,33 @@ impl<S: PromiseStore> PromiseServer<S> {
         req: SignedRequest<RegisterWorkerPayload>,
         notify_endpoint: Option<String>,
     ) -> Result<WorkerRegistration, PromiseServerError> {
+        self.register_worker_with_endpoint_and_scope(req, notify_endpoint, None)
+            .await
+    }
+
+    /// Registers a signed worker with an optional wakeup endpoint and validated worker scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when verification, scope validation, or capacity checks fail.
+    #[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
+    pub async fn register_worker_with_endpoint_and_scope(
+        &self,
+        req: SignedRequest<RegisterWorkerPayload>,
+        notify_endpoint: Option<String>,
+        scope: Option<String>,
+    ) -> Result<WorkerRegistration, PromiseServerError> {
         req.verify(self.verifier.as_ref())?;
         if req.payload.worker_id.trim().is_empty() {
             return Err(PromiseServerError::InvalidRequest(String::from(
                 "worker_id must not be empty",
             )));
         }
+        let validated_scope = scope
+            .as_deref()
+            .map(|raw| normalize_and_validate_action_scope(raw, DEFAULT_MAX_SCOPE_BYTES))
+            .transpose()
+            .map_err(PromiseServerError::from)?;
         if req.payload.capabilities.len() > self.config.max_capabilities_per_worker {
             return Err(PromiseServerError::WorkerLimitExceeded);
         }
@@ -718,6 +1580,7 @@ impl<S: PromiseStore> PromiseServer<S> {
             registered_at_ms: now_ms,
             expires_at_ms: now_ms.saturating_add(effective_ttl),
             notify_endpoint: notify_endpoint.filter(|ep| !ep.trim().is_empty()),
+            scope: validated_scope,
         };
         let key = (
             registration.worker_id.clone(),
@@ -762,6 +1625,26 @@ impl<S: PromiseStore> PromiseServer<S> {
         }
         self.store
             .poll_pending_task(capabilities)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Returns one claimable pending or unlocked task visible to a worker with optional `worker_scope`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when scope validation or storage fails.
+    pub async fn poll_pending_task_scoped(
+        &self,
+        capabilities: &[(String, String)],
+        worker_scope: Option<&str>,
+    ) -> Result<Option<Promise>, PromiseServerError> {
+        if let Ok(now_ms) = self.now_ms() {
+            let mut workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
+            Self::prune_expired_locked(&mut workers, now_ms);
+        }
+        self.store
+            .poll_pending_task_scoped(capabilities, worker_scope)
             .await
             .map_err(PromiseServerError::from)
     }
@@ -1141,6 +2024,11 @@ impl<S: PromiseStore + 'static> PromiseServer<S> {
                 .clone()
                 .or_else(|| self.default_event_stream_vfs.clone())
                 .unwrap_or_else(|| Arc::new(MemoryVfs::new()))
+        } else if stream_name == &DurableEventStreams::approval_requests_stream_name() {
+            self.approval_stream_vfs
+                .clone()
+                .or_else(|| self.default_event_stream_vfs.clone())
+                .unwrap_or_else(|| Arc::new(MemoryVfs::new()))
         } else {
             self.prefix_stream_vfs
                 .get(stream_name)
@@ -1177,8 +2065,15 @@ impl<S: PromiseStore + 'static> PromiseServer<S> {
         let mut services = BTreeMap::new();
         let json_type = json_content_type();
         for stream_name in router.subscribed_stream_names() {
-            let vfs = self.resolve_vfs_for_stream(&stream_name);
-            let service = Arc::new(DurableService::new(DurableStream::new(vfs, &self.ctx)));
+            let service = if stream_name == DurableEventStreams::approval_requests_stream_name() {
+                Arc::clone(self.approval_stream_service.get_or_init(|| {
+                    let vfs = self.resolve_vfs_for_stream(&stream_name);
+                    Arc::new(DurableService::new(DurableStream::new(vfs, &self.ctx)))
+                }))
+            } else {
+                let vfs = self.resolve_vfs_for_stream(&stream_name);
+                Arc::new(DurableService::new(DurableStream::new(vfs, &self.ctx)))
+            };
             let spec = CreateSpec {
                 content_type: Some(json_type.clone()),
                 ..CreateSpec::default()

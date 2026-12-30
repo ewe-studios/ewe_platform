@@ -7348,6 +7348,8 @@ dependencies = [
  "buffa-build",
  "derive_more",
  "ewe_specs",
+ "foundation_auth",
+ "foundation_cedar",
  "foundation_compact",
  "foundation_connectrpc",
  "foundation_connectrpc_codegen",

@@ -3,12 +3,15 @@
 use base64::Engine as _;
 use core::future::Future;
 use core::pin::Pin;
+use core::str::FromStr;
 use core::task::{Context, Poll, Waker};
 use core::time::Duration;
 use derive_more::{Display, Error};
+use foundation_auth::{ActionKind, Audience, AuthDecision, AuthRequest, Authorizer, PrincipalKind};
 use foundation_compact::rng::Rng;
 use foundation_compact::time::unix_millis;
 use foundation_context::Ctx;
+use foundation_core::durable::promises::shared::{GuardAuditEntry, GuardAuditStatus};
 use foundation_core::durable::streams::cache::{etag, generate_cursor, CachePolicy, CursorConfig};
 use foundation_core::durable::streams::BadRequestKind;
 use foundation_http::shared::durable::parse::{
@@ -242,11 +245,95 @@ impl StreamHttpResponse {
     }
 }
 
+/// Boxed future returned by [`StreamGuardAuditRecorder`] methods.
+pub type StreamAuditFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send + 'a>>;
+
+/// Server-boundary guard audit recorder for Durable Streams servers.
+pub trait StreamGuardAuditRecorder: Send + Sync {
+    /// Persists a new [`GuardAuditEntry`] (`AuthorizationDenied` or `Pending` mutation audit).
+    fn record(&self, entry: GuardAuditEntry) -> StreamAuditFuture<'_, GuardAuditEntry>;
+
+    /// Transitions a `Pending` [`GuardAuditEntry`] to `Succeeded` or `Failed`.
+    fn update_outcome<'a>(
+        &'a self,
+        audit_id: &'a str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+    ) -> StreamAuditFuture<'a, GuardAuditEntry>;
+
+    /// Lists recorded [`GuardAuditEntry`] items in insertion order.
+    fn list(&self) -> StreamAuditFuture<'_, Vec<GuardAuditEntry>>;
+}
+
+/// Default in-memory [`StreamGuardAuditRecorder`] used when an authorizer is attached.
+#[derive(Default)]
+pub struct InMemoryStreamGuardAuditRecorder {
+    entries: Mutex<Vec<GuardAuditEntry>>,
+}
+
+impl InMemoryStreamGuardAuditRecorder {
+    /// Creates an empty in-memory guard audit recorder.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns a synchronous snapshot of all recorded [`GuardAuditEntry`] items.
+    #[must_use]
+    pub fn snapshot(&self) -> Vec<GuardAuditEntry> {
+        self.entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+}
+
+impl StreamGuardAuditRecorder for InMemoryStreamGuardAuditRecorder {
+    fn record(&self, entry: GuardAuditEntry) -> StreamAuditFuture<'_, GuardAuditEntry> {
+        let mut guard = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        guard.push(entry.clone());
+        Box::pin(async move { Ok(entry) })
+    }
+
+    fn update_outcome<'a>(
+        &'a self,
+        audit_id: &'a str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+    ) -> StreamAuditFuture<'a, GuardAuditEntry> {
+        let mut guard = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let result = if let Some(entry) = guard.iter_mut().find(|e| e.audit_id == audit_id) {
+            entry.status = status;
+            entry.reason = reason;
+            entry.updated_at_ms = updated_at_ms;
+            Ok(entry.clone())
+        } else {
+            Err(format!("unknown guard audit entry: {audit_id}"))
+        };
+        Box::pin(async move { result })
+    }
+
+    fn list(&self) -> StreamAuditFuture<'_, Vec<GuardAuditEntry>> {
+        let snapshot = self.snapshot();
+        Box::pin(async move { Ok(snapshot) })
+    }
+}
+
 /// Shared HTTP dispatcher for Durable Streams across native and WebAssembly (Wasm) hosts.
 pub struct StreamHttpAdapter {
     service: Arc<DurableService<DurableStream>>,
     ctx: Ctx,
     config: StreamServerConfig,
+    authorizer: Option<Arc<dyn Authorizer>>,
+    audit_recorder: Option<Arc<dyn StreamGuardAuditRecorder>>,
 }
 
 impl StreamHttpAdapter {
@@ -261,7 +348,29 @@ impl StreamHttpAdapter {
             service,
             ctx,
             config,
+            authorizer: None,
+            audit_recorder: None,
         }
+    }
+
+    /// Attaches an optional [`Authorizer`] to guard stream HTTP requests.
+    #[must_use]
+    pub fn with_authorizer(mut self, authorizer: Arc<dyn Authorizer>) -> Self {
+        self.authorizer = Some(authorizer);
+        if self.audit_recorder.is_none() {
+            self.audit_recorder = Some(Arc::new(InMemoryStreamGuardAuditRecorder::new()));
+        }
+        self
+    }
+
+    /// Attaches a custom [`StreamGuardAuditRecorder`] for authorization and mutation audits.
+    #[must_use]
+    pub fn with_guard_audit_recorder(
+        mut self,
+        recorder: Arc<dyn StreamGuardAuditRecorder>,
+    ) -> Self {
+        self.audit_recorder = Some(recorder);
+        self
     }
 
     /// Returns the underlying [`DurableService`].
@@ -276,9 +385,23 @@ impl StreamHttpAdapter {
         &self.config
     }
 
+    /// Returns the active [`StreamGuardAuditRecorder`], if any.
+    #[must_use]
+    pub const fn guard_audit_recorder(&self) -> Option<&Arc<dyn StreamGuardAuditRecorder>> {
+        self.audit_recorder.as_ref()
+    }
+
     /// Dispatches one HTTP request against the underlying [`DurableService`].
     pub async fn handle_request(&self, req: StreamHttpRequest) -> StreamHttpResponse {
-        handle_stream_http_request(&self.service, &self.ctx, &self.config, req).await
+        handle_stream_http_request_with_authz(
+            &self.service,
+            &self.ctx,
+            &self.config,
+            self.authorizer.as_deref(),
+            self.audit_recorder.as_deref(),
+            req,
+        )
+        .await
     }
 }
 
@@ -287,6 +410,58 @@ pub async fn handle_stream_http_request(
     service: &DurableService<DurableStream>,
     ctx: &Ctx,
     config: &StreamServerConfig,
+    req: StreamHttpRequest,
+) -> StreamHttpResponse {
+    handle_stream_http_request_with_authz(service, ctx, config, None, None, req).await
+}
+
+fn parse_stream_audience(raw: Option<&str>) -> Audience {
+    match raw.map(str::trim) {
+        Some(v) if v.eq_ignore_ascii_case("human") => Audience::Human,
+        Some(v) if v.eq_ignore_ascii_case("agent") => Audience::Agent,
+        Some(v) if v.eq_ignore_ascii_case("worker") => Audience::Worker,
+        _ => Audience::Any,
+    }
+}
+
+fn stream_audit_id(ctx: &Ctx, now_ms: u64) -> String {
+    let rand_val = {
+        let rng = ctx.rng();
+        #[allow(clippy::redundant_closure_for_method_calls)]
+        let mut guard = rng.lock().unwrap_or_else(|err| err.into_inner());
+        guard.next_u64()
+    };
+    format!("saud-{now_ms:016x}-{rand_val:016x}")
+}
+
+fn stream_authz_error_response(status: u16, kind: &str, message: &str) -> StreamHttpResponse {
+    let mut headers = base_headers();
+    headers.push((String::from(header::ERROR_KIND), kind.to_owned()));
+    headers.push((
+        String::from("Content-Type"),
+        String::from("application/json"),
+    ));
+    let body = serde_json::json!({
+        "code": kind,
+        "message": message,
+    })
+    .to_string()
+    .into_bytes();
+    StreamHttpResponse {
+        status,
+        headers,
+        body,
+    }
+}
+
+/// Dispatches one [`StreamHttpRequest`] with optional [`Authorizer`] and [`StreamGuardAuditRecorder`].
+#[allow(clippy::too_many_lines)]
+pub async fn handle_stream_http_request_with_authz(
+    service: &DurableService<DurableStream>,
+    ctx: &Ctx,
+    config: &StreamServerConfig,
+    authorizer: Option<&dyn Authorizer>,
+    audit_recorder: Option<&dyn StreamGuardAuditRecorder>,
     req: StreamHttpRequest,
 ) -> StreamHttpResponse {
     let method = req.method.to_ascii_uppercase();
@@ -315,9 +490,128 @@ pub async fn handle_stream_http_request(
         return payload_too_large_response();
     }
 
+    let now_ms = u64::try_from(unix_millis(ctx.clock().wall_now()).max(0)).unwrap_or(0);
+    let mut pending_audit_id: Option<String> = None;
+
+    if let Some(authz) = authorizer {
+        let (action_name, action_kind) = match method.as_str() {
+            "GET" | "HEAD" => ("streams.read", ActionKind::Read),
+            "PUT" => ("streams.create", ActionKind::Write),
+            "POST" => ("streams.append", ActionKind::Write),
+            "DELETE" => ("streams.delete", ActionKind::Destructive),
+            _ => {
+                return StreamHttpResponse {
+                    status: 405,
+                    headers: base_headers(),
+                    body: b"method not allowed".to_vec(),
+                };
+            }
+        };
+
+        let principal_kind = header_value(&req.headers, "x-principal-kind")
+            .and_then(|v| PrincipalKind::from_str(v.trim()).ok());
+        let subject = header_value(&req.headers, "x-principal-subject")
+            .map_or_default(str::trim)
+            .to_owned();
+        let resource_scope = header_value(&req.headers, "x-action-scope")
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned);
+        let audience = parse_stream_audience(header_value(&req.headers, "x-audience"));
+        let approval_id = header_value(&req.headers, "x-approval-id")
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned);
+
+        let auth_req = AuthRequest {
+            principal_kind,
+            subject: subject.clone(),
+            action_name: action_name.to_owned(),
+            action_kind,
+            audience,
+            resource_scope: resource_scope.clone(),
+            now_ms,
+            approval_id: approval_id.clone(),
+        };
+
+        // Authorization runs strictly before checking whether the target stream exists.
+        match authz.authorize(&auth_req).await {
+            AuthDecision::Allow => {
+                if matches!(action_kind, ActionKind::Write | ActionKind::Destructive) {
+                    if let Some(recorder) = audit_recorder {
+                        let audit_id = stream_audit_id(ctx, now_ms);
+                        let entry = GuardAuditEntry {
+                            audit_id: audit_id.clone(),
+                            event_type: String::from("mutation_audit"),
+                            status: GuardAuditStatus::Pending,
+                            principal_kind: principal_kind.map_or_else(
+                                || String::from("anonymous"),
+                                |k| k.as_str().to_owned(),
+                            ),
+                            principal_subject: subject,
+                            action_name: action_name.to_owned(),
+                            action_kind: action_kind.as_str().to_owned(),
+                            resource_scope,
+                            approval_id,
+                            reason: None,
+                            occurred_at_ms: now_ms,
+                            updated_at_ms: now_ms,
+                            details: serde_json::json!({}),
+                        };
+                        if let Err(err) = recorder.record(entry).await {
+                            return stream_authz_error_response(500, "audit_failure", &err);
+                        }
+                        pending_audit_id = Some(audit_id);
+                    }
+                }
+            }
+            AuthDecision::Deny { reason } => {
+                if let Some(recorder) = audit_recorder {
+                    let entry = GuardAuditEntry {
+                        audit_id: stream_audit_id(ctx, now_ms),
+                        event_type: String::from("authorization_denied"),
+                        status: GuardAuditStatus::Recorded,
+                        principal_kind: principal_kind
+                            .map_or_else(|| String::from("anonymous"), |k| k.as_str().to_owned()),
+                        principal_subject: subject,
+                        action_name: action_name.to_owned(),
+                        action_kind: action_kind.as_str().to_owned(),
+                        resource_scope,
+                        approval_id,
+                        reason: Some(reason.clone()),
+                        occurred_at_ms: now_ms,
+                        updated_at_ms: now_ms,
+                        details: serde_json::json!({}),
+                    };
+                    if let Err(err) = recorder.record(entry).await {
+                        return stream_authz_error_response(500, "audit_failure", &err);
+                    }
+                }
+                return stream_authz_error_response(403, "permission_denied", &reason);
+            }
+            AuthDecision::RequireApproval { reason, .. } => {
+                return stream_authz_error_response(412, "approval_required", &reason);
+            }
+        }
+    }
+
     let name = match extract_stream_name(&req.path, &config.route_prefix) {
         Ok(name) => name,
-        Err(err) => return error_to_http_response(&err),
+        Err(err) => {
+            if let (Some(audit_id), Some(recorder)) = (&pending_audit_id, audit_recorder) {
+                let done_ms =
+                    u64::try_from(unix_millis(ctx.clock().wall_now()).max(0)).unwrap_or(now_ms);
+                let _ = recorder
+                    .update_outcome(
+                        audit_id,
+                        GuardAuditStatus::Failed,
+                        Some(err.to_string()),
+                        done_ms,
+                    )
+                    .await;
+            }
+            return error_to_http_response(&err);
+        }
     };
 
     let result = match method.as_str() {
@@ -340,10 +634,30 @@ pub async fn handle_stream_http_request(
         }),
     };
 
-    match result {
+    let resp = match result {
         Ok(resp) => resp,
         Err(err) => error_to_http_response(&err),
+    };
+
+    if let (Some(audit_id), Some(recorder)) = (&pending_audit_id, audit_recorder) {
+        let done_ms = u64::try_from(unix_millis(ctx.clock().wall_now()).max(0)).unwrap_or(now_ms);
+        let (status, reason) = if resp.status < 400 {
+            (GuardAuditStatus::Succeeded, None)
+        } else {
+            (
+                GuardAuditStatus::Failed,
+                Some(format!("http status {}", resp.status)),
+            )
+        };
+        if let Err(err) = recorder
+            .update_outcome(audit_id, status, reason, done_ms)
+            .await
+        {
+            return stream_authz_error_response(500, "audit_failure", &err);
+        }
     }
+
+    resp
 }
 
 /// Builds a `413 Payload Too Large` response matching the Durable Streams error contract.

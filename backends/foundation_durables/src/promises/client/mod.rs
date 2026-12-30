@@ -1,19 +1,19 @@
 //! Remote [`PromiseTransport`] implementation over any [`foundation_connectrpc::Transport`].
 
 use crate::promises::core::codec::{
-    decode_ancestry_snapshot, decode_audit_page, decode_create_outcome,
+    decode_ancestry_snapshot, decode_approval_request, decode_audit_page, decode_create_outcome,
     decode_create_schedule_outcome, decode_dead_letter_page, decode_operational_metrics,
     decode_promise, decode_quarantine_page, decode_quarantine_record, decode_schedule,
     decode_schedule_page, decode_tick_schedules_report, decode_trigger_outcome,
     decode_worker_registration, encode_audit_query, encode_cancel_promise_req,
     encode_clear_quarantine_req, encode_create_promise_req, encode_create_schedule_req,
-    encode_create_task_req, encode_dead_letter_query, encode_delete_schedule_req,
-    encode_heartbeat_task_req, encode_lock_task_req, encode_operational_metrics_query,
-    encode_pause_schedule_req, encode_quarantine_list_query,
-    encode_register_worker_req_with_endpoint, encode_resume_schedule_req,
-    encode_schedule_list_query, encode_settle_promise_req, encode_settle_task_req,
-    encode_trigger_promise_req, encode_unlock_task_req, encode_update_document_req,
-    rpc_error_to_server, server_error_to_store,
+    encode_create_task_req, encode_dead_letter_query, encode_decide_approval_req,
+    encode_delete_schedule_req, encode_heartbeat_task_req, encode_lock_task_req,
+    encode_lock_task_req_scoped, encode_operational_metrics_query, encode_pause_schedule_req,
+    encode_quarantine_list_query, encode_register_worker_req_with_endpoint,
+    encode_resume_schedule_req, encode_schedule_list_query, encode_settle_promise_req,
+    encode_settle_task_req, encode_trigger_promise_req, encode_unlock_task_req,
+    encode_update_document_req, rpc_error_to_server, server_error_to_store,
 };
 use crate::promises::core::config::{
     PromiseServerError, RegisterWorkerPayload, WorkerRegistration,
@@ -22,6 +22,7 @@ use crate::promises::proto::v1;
 use crate::promises::proto::v1::promise_service::PromiseServiceClient;
 #[cfg(not(target_family = "wasm"))]
 use core::time::Duration;
+use foundation_auth::{AuthPrincipal, PrincipalKind};
 #[cfg(not(target_family = "wasm"))]
 use foundation_compact::crypto::ActorSigner;
 use foundation_compact::SendWrapper;
@@ -868,80 +869,216 @@ impl PromiseTransport for RemotePromiseTransport {
 
     fn poll_pending_task_scoped<'a>(
         &'a self,
-        _capabilities: &'a [(String, String)],
-        _worker_scope: Option<&'a str>,
+        capabilities: &'a [(String, String)],
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Option<Promise>> {
-        todo!("Story 16 Step 3")
+        let caps: Vec<v1::WorkerCapability> = capabilities
+            .iter()
+            .map(|(action_name, version)| v1::WorkerCapability {
+                action_name: action_name.clone(),
+                version: version.clone(),
+                ..Default::default()
+            })
+            .collect();
+        let scope = worker_scope.map(str::to_owned);
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .poll_pending_task(
+                    RpcCtx::background(),
+                    Request::new(v1::PollPendingTaskRequest {
+                        capabilities: caps,
+                        worker_scope: scope,
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .promise
+                .into_option()
+                .map(decode_promise)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
     }
 
     fn get_by_id_scoped<'a>(
         &'a self,
-        _id: PromiseId,
-        _worker_scope: Option<&'a str>,
+        id: PromiseId,
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Option<Promise>> {
-        todo!("Story 16 Step 3")
+        let scope = Some(worker_scope.unwrap_or("").to_owned());
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .get_by_id(
+                    RpcCtx::background(),
+                    Request::new(v1::GetByIdRequest {
+                        promise_id: id.to_string(),
+                        worker_scope: scope,
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .promise
+                .into_option()
+                .map(decode_promise)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
     }
 
     fn get_by_name_scoped<'a>(
         &'a self,
-        _unique_name: &'a str,
-        _worker_scope: Option<&'a str>,
+        unique_name: &'a str,
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Option<Promise>> {
-        todo!("Story 16 Step 3")
+        let scope = Some(worker_scope.unwrap_or("").to_owned());
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .get_by_name(
+                    RpcCtx::background(),
+                    Request::new(v1::GetByNameRequest {
+                        unique_name: unique_name.to_owned(),
+                        worker_scope: scope,
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .map_err(map_rpc_store_err)?;
+            resp.msg
+                .promise
+                .into_option()
+                .map(decode_promise)
+                .transpose()
+                .map_err(server_error_to_store)
+        }))
     }
 
     fn lock_task_scoped<'a>(
         &'a self,
-        _req: SignedRequest<LockTaskRequest>,
-        _worker_scope: Option<&'a str>,
+        req: SignedRequest<LockTaskRequest>,
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Promise> {
-        todo!("Story 16 Step 3")
+        let wire_req = encode_lock_task_req_scoped(&req, Some(worker_scope.unwrap_or("")));
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .lock_task(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            require_promise(resp.msg.promise.into_option(), "lock_task_scoped")
+        }))
     }
 
     fn create_approval_request(
         &self,
         _req: foundation_core::durable::promises::shared::ApprovalRequest,
     ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::ApprovalRequest> {
-        todo!("Story 16 Step 3")
+        Box::pin(async {
+            Err(PromiseStoreError::Storage(String::from(
+                "create_approval_request is server-internal and not exposed over RemotePromiseTransport",
+            )))
+        })
     }
 
     fn delete_pending_approval_request<'a>(
         &'a self,
         _approval_id: &'a str,
     ) -> PromiseFuture<'a, bool> {
-        todo!("Story 16 Step 3")
+        Box::pin(async {
+            Err(PromiseStoreError::Storage(String::from(
+                "delete_pending_approval_request is server-internal and not exposed over RemotePromiseTransport",
+            )))
+        })
     }
 
     fn get_approval_request<'a>(
         &'a self,
-        _approval_id: &'a str,
+        approval_id: &'a str,
     ) -> PromiseFuture<'a, Option<foundation_core::durable::promises::shared::ApprovalRequest>>
     {
-        todo!("Story 16 Step 3")
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .get_approval_request(
+                    RpcCtx::background(),
+                    Request::new(v1::GetApprovalRequest {
+                        approval_id: approval_id.to_owned(),
+                        caller_kind: Some(String::from("human")),
+                        caller_subject: Some(String::from("remote-client")),
+                        ..Default::default()
+                    }),
+                )
+                .await;
+            match resp {
+                Ok(ok) => ok
+                    .msg
+                    .approval
+                    .into_option()
+                    .map(decode_approval_request)
+                    .transpose()
+                    .map_err(server_error_to_store),
+                Err(err) => {
+                    let mapped = map_rpc_store_err(err);
+                    if matches!(mapped, PromiseStoreError::ApprovalNotFound(_)) {
+                        Ok(None)
+                    } else {
+                        Err(mapped)
+                    }
+                }
+            }
+        }))
     }
 
     fn decide_approval<'a>(
         &'a self,
-        _approval_id: &'a str,
-        _decider_subject: &'a str,
-        _decision: foundation_core::durable::promises::shared::ApprovalDecision,
+        approval_id: &'a str,
+        decider_subject: &'a str,
+        decision: foundation_core::durable::promises::shared::ApprovalDecision,
         _now_ms: u64,
     ) -> PromiseFuture<'a, foundation_core::durable::promises::shared::ApprovalRequest> {
-        todo!("Story 16 Step 3")
+        let caller = AuthPrincipal::new(PrincipalKind::Human, decider_subject);
+        let wire_req = encode_decide_approval_req(approval_id, &caller, &decision);
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let resp = client
+                .decide_approval(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            let wire = resp.msg.approval.into_option().ok_or_else(|| {
+                PromiseStoreError::Storage(String::from(
+                    "decide_approval response missing approval",
+                ))
+            })?;
+            decode_approval_request(wire).map_err(server_error_to_store)
+        }))
     }
 
     fn consume_approval(
         &self,
         _req: foundation_core::durable::promises::shared::ConsumeApprovalRequest,
     ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::ApprovalRequest> {
-        todo!("Story 16 Step 3")
+        Box::pin(async {
+            Err(PromiseStoreError::Storage(String::from(
+                "consume_approval is server-internal and not exposed over RemotePromiseTransport",
+            )))
+        })
     }
 
     fn record_guard_audit(
         &self,
         _entry: foundation_core::durable::promises::shared::GuardAuditEntry,
     ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::GuardAuditEntry> {
-        todo!("Story 16 Step 3")
+        Box::pin(async {
+            Err(PromiseStoreError::Storage(String::from(
+                "record_guard_audit is server-internal and not exposed over RemotePromiseTransport",
+            )))
+        })
     }
 
     fn update_guard_audit_outcome<'a>(
@@ -952,12 +1089,20 @@ impl PromiseTransport for RemotePromiseTransport {
         _updated_at_ms: u64,
         _details: serde_json::Value,
     ) -> PromiseFuture<'a, foundation_core::durable::promises::shared::GuardAuditEntry> {
-        todo!("Story 16 Step 3")
+        Box::pin(async {
+            Err(PromiseStoreError::Storage(String::from(
+                "update_guard_audit_outcome is server-internal and not exposed over RemotePromiseTransport",
+            )))
+        })
     }
 
     fn list_guard_audit_entries(
         &self,
     ) -> PromiseFuture<'_, Vec<foundation_core::durable::promises::shared::GuardAuditEntry>> {
-        todo!("Story 16 Step 3")
+        Box::pin(async {
+            Err(PromiseStoreError::Storage(String::from(
+                "list_guard_audit_entries is server-internal and not exposed over RemotePromiseTransport",
+            )))
+        })
     }
 }

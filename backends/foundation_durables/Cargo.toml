@@ -11,6 +11,7 @@ keywords = ["promises", "durable", "tasks", "connectrpc", "foundation"]
 
 [dependencies]
 foundation_core = { path = "../foundation_core", version = "0.0.28", default-features = false, features = ["std", "valtron"] }
+foundation_auth = { workspace = true, default-features = false }
 foundation_db = { workspace = true, optional = true, default-features = false }
 foundation_nativeapis = { workspace = true, optional = true, default-features = false }
 foundation_connectrpc = { workspace = true, default-features = false, features = ["rpc"] }
@@ -57,6 +58,7 @@ prost-types = { workspace = true }
 
 [dev-dependencies]
 ewe_specs = { workspace = true }
+foundation_cedar = { workspace = true }
 futures-lite = { workspace = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]

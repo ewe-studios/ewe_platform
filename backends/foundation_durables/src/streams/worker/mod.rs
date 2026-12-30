@@ -4,15 +4,17 @@
 
 use crate::streams::core::{
     append_wait, base_headers, cursor_value, error_to_http_response, extract_stream_name,
-    handle_stream_http_request, has_empty_offset, is_binary_content_type, parse_query_map,
-    payload_too_large_response, render_page_body, sse_control_event, sse_control_json,
-    sse_data_event, wait_or_timeout, BlockStore, DurableService, DurableStream, ReadFrom,
-    ReadLimit, ReadRequest, SqlVfs, SqlVfsConfig, StoreError, StreamHostError, StreamHttpRequest,
-    StreamServerConfig, DEFAULT_STREAM_ROUTE_PREFIX,
+    handle_stream_http_request_with_authz, has_empty_offset, is_binary_content_type,
+    parse_query_map, payload_too_large_response, render_page_body, sse_control_event,
+    sse_control_json, sse_data_event, wait_or_timeout, BlockStore, DurableService, DurableStream,
+    InMemoryStreamGuardAuditRecorder, ReadFrom, ReadLimit, ReadRequest, SqlVfs, SqlVfsConfig,
+    StoreError, StreamGuardAuditRecorder, StreamHostError, StreamHttpRequest, StreamServerConfig,
+    DEFAULT_STREAM_ROUTE_PREFIX,
 };
 use async_trait::async_trait;
 use base64::Engine as _;
 use core::time::Duration;
+use foundation_auth::Authorizer;
 use foundation_compact::crypto::Blake3Hasher;
 use foundation_connectrpc::shared::durable::proto::v1::durable_stream_service::procedure;
 use foundation_connectrpc::shared::durable::{durable_stream_router, ConnectRpcAdapter};
@@ -117,6 +119,8 @@ struct ServedStreams {
     rpc_handler: Arc<ConnectRpcHandler>,
     config: StreamServerConfig,
     limits: StreamWorkerLimits,
+    authorizer: Option<Arc<dyn Authorizer>>,
+    audit_recorder: Option<Arc<dyn StreamGuardAuditRecorder>>,
 }
 
 fn headers_from_web(headers: &web_sys::Headers) -> SimpleHeaders {
@@ -328,8 +332,15 @@ impl CfServe for StreamRestService {
             body: body_bytes,
         };
 
-        let resp =
-            handle_stream_http_request(&served.service, &ctx, &served.config, http_req).await;
+        let resp = handle_stream_http_request_with_authz(
+            &served.service,
+            &ctx,
+            &served.config,
+            served.authorizer.as_deref(),
+            served.audit_recorder.as_deref(),
+            http_req,
+        )
+        .await;
         write_http_response(conn, resp);
         CfConnectionResult::Ok
     }
@@ -493,10 +504,13 @@ async fn serve_worker_sse(
 /// Cloudflare Worker host serving Durable Streams REST, Server-Sent Events (SSE), and `ConnectRPC`.
 pub struct StreamWorkerHost {
     service: Arc<DurableService<DurableStream>>,
+    rpc_handler: Arc<ConnectRpcHandler>,
     app_ctx: Ctx,
     app: CfHttpApp,
     config: StreamServerConfig,
     limits: StreamWorkerLimits,
+    authorizer: Option<Arc<dyn Authorizer>>,
+    audit_recorder: Option<Arc<dyn StreamGuardAuditRecorder>>,
 }
 
 impl StreamWorkerHost {
@@ -514,9 +528,11 @@ impl StreamWorkerHost {
         let app_ctx = ctx.fork();
         app_ctx.store(ServedStreams {
             service: Arc::clone(&service),
-            rpc_handler,
+            rpc_handler: Arc::clone(&rpc_handler),
             config: config.clone(),
             limits: limits.clone(),
+            authorizer: None,
+            audit_recorder: None,
         });
 
         let mut app = HttpApp::<Arc<dyn CfServe>>::with_ctx(app_ctx.clone());
@@ -531,11 +547,47 @@ impl StreamWorkerHost {
 
         Self {
             service,
+            rpc_handler,
             app_ctx,
             app: CfHttpApp::from_app(app),
             config,
             limits,
+            authorizer: None,
+            audit_recorder: None,
         }
+    }
+
+    /// Attaches an optional [`Authorizer`] to guard stream Worker requests.
+    #[must_use]
+    pub fn with_authorizer(mut self, authorizer: Arc<dyn Authorizer>) -> Self {
+        self.authorizer = Some(authorizer);
+        if self.audit_recorder.is_none() {
+            self.audit_recorder = Some(Arc::new(InMemoryStreamGuardAuditRecorder::new()));
+        }
+        self.sync_served_streams();
+        self
+    }
+
+    /// Attaches a custom [`StreamGuardAuditRecorder`] for authorization and mutation audits.
+    #[must_use]
+    pub fn with_guard_audit_recorder(
+        mut self,
+        recorder: Arc<dyn StreamGuardAuditRecorder>,
+    ) -> Self {
+        self.audit_recorder = Some(recorder);
+        self.sync_served_streams();
+        self
+    }
+
+    fn sync_served_streams(&self) {
+        self.app_ctx.store(ServedStreams {
+            service: Arc::clone(&self.service),
+            rpc_handler: Arc::clone(&self.rpc_handler),
+            config: self.config.clone(),
+            limits: self.limits.clone(),
+            authorizer: self.authorizer.clone(),
+            audit_recorder: self.audit_recorder.clone(),
+        });
     }
 
     /// Builds a [`StreamWorkerHost`] backed by Cloudflare D1 (`D1Executor`) and [`crate::streams::core::SqlVfs`].

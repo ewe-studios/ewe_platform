@@ -72,6 +72,8 @@ const PROMISE_PROCEDURES: &[&str] = &[
     procedure::TRIGGER_PROMISE,
     procedure::GET_OPERATIONAL_METRICS,
     procedure::LIST_DEAD_LETTERS,
+    procedure::GET_APPROVAL_REQUEST,
+    procedure::DECIDE_APPROVAL,
 ];
 
 /// Protocol listener selection for [`PromiseNativeServer`].

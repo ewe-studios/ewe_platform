@@ -41,6 +41,17 @@ impl DurableEventStreams {
         StreamName::parse("quarantine").expect("static quarantine stream name is valid")
     }
 
+    /// Returns the standard `"approval-requests"` durable stream name.
+    ///
+    /// # Panics
+    ///
+    /// Never panics because `"approval-requests"` is a valid [`StreamName`].
+    #[must_use]
+    pub fn approval_requests_stream_name() -> StreamName {
+        StreamName::parse("approval-requests")
+            .expect("static approval-requests stream name is valid")
+    }
+
     /// Returns the [`DurableService`] backing `stream_name`, if registered.
     #[must_use]
     pub fn service_for(

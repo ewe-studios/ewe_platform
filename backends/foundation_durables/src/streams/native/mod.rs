@@ -6,11 +6,13 @@
 pub use crate::promises::native::NativeProtocolMode;
 
 use crate::streams::core::{
-    handle_stream_http_request, DurableLimits, DurableService, DurableStream, DurableStreamVfs,
-    MemoryVfs, SqlExecutor, SqlVfs, StreamBackendKind, StreamHostError, StreamHttpRequest,
+    handle_stream_http_request_with_authz, DurableLimits, DurableService, DurableStream,
+    DurableStreamVfs, InMemoryStreamGuardAuditRecorder, MemoryVfs, SqlExecutor, SqlVfs,
+    StreamBackendKind, StreamGuardAuditRecorder, StreamHostError, StreamHttpRequest,
     StreamServerConfig,
 };
 use buffa::bytes::Bytes;
+use foundation_auth::Authorizer;
 use foundation_connectrpc::shared::durable::proto::v1::durable_stream_service::procedure;
 use foundation_connectrpc::shared::durable::{durable_stream_router, ConnectRpcAdapter};
 use foundation_connectrpc::{ConnectRpcServe, ConnectRpcServeH2};
@@ -140,6 +142,23 @@ impl NativeStreamServer {
         ctx: Ctx,
         config: NativeStreamServerConfig,
     ) -> Result<NativeStreamServerHandle, StreamHostError> {
+        Self::start_with_authz(service, backend_kind, ctx, config, None, None)
+    }
+
+    /// Starts listeners backed by `service`, `config`, and an optional [`Authorizer`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StreamHostError`] when configuration validation, socket binding, or startup fails.
+    #[allow(clippy::needless_pass_by_value, clippy::too_many_lines)]
+    pub fn start_with_authz(
+        service: Arc<DurableService<DurableStream>>,
+        backend_kind: StreamBackendKind,
+        ctx: Ctx,
+        config: NativeStreamServerConfig,
+        authorizer: Option<Arc<dyn Authorizer>>,
+        audit_recorder: Option<Arc<dyn StreamGuardAuditRecorder>>,
+    ) -> Result<NativeStreamServerHandle, StreamHostError> {
         config.validate()?;
         let shutdown = Arc::new(ShutdownSignal::new());
         let route_prefix = config.stream.route_prefix.clone();
@@ -152,7 +171,14 @@ impl NativeStreamServer {
 
         match config.protocol {
             NativeProtocolMode::Http1 => {
-                let app = ServerApp::http1(build_h1_app(&service, backend_kind, &app_ctx, &config));
+                let app = ServerApp::http1(build_h1_app(
+                    &service,
+                    backend_kind,
+                    &app_ctx,
+                    &config,
+                    authorizer.as_ref(),
+                    audit_recorder.as_ref(),
+                ));
                 let (tcp_addr, thread) =
                     spawn_tcp_server(app, config.bind_addr, ServerConfig::default(), &shutdown)?;
                 Ok(NativeStreamServerHandle {
@@ -167,7 +193,13 @@ impl NativeStreamServer {
                 })
             }
             NativeProtocolMode::Http2 => {
-                let app = ServerApp::http2(build_h2_app(&service, &app_ctx, &config));
+                let app = ServerApp::http2(build_h2_app(
+                    &service,
+                    &app_ctx,
+                    &config,
+                    authorizer.as_ref(),
+                    audit_recorder.as_ref(),
+                ));
                 let (tcp_addr, thread) =
                     spawn_tcp_server(app, config.bind_addr, ServerConfig::default(), &shutdown)?;
                 Ok(NativeStreamServerHandle {
@@ -183,8 +215,21 @@ impl NativeStreamServer {
             }
             NativeProtocolMode::Both => {
                 let app = ServerApp::both(
-                    build_h1_app(&service, backend_kind, &app_ctx, &config),
-                    build_h2_app(&service, &app_ctx, &config),
+                    build_h1_app(
+                        &service,
+                        backend_kind,
+                        &app_ctx,
+                        &config,
+                        authorizer.as_ref(),
+                        audit_recorder.as_ref(),
+                    ),
+                    build_h2_app(
+                        &service,
+                        &app_ctx,
+                        &config,
+                        authorizer.as_ref(),
+                        audit_recorder.as_ref(),
+                    ),
                 );
                 let (tcp_addr, thread) =
                     spawn_tcp_server(app, config.bind_addr, ServerConfig::default(), &shutdown)?;
@@ -216,8 +261,21 @@ impl NativeStreamServer {
             NativeProtocolMode::Any => {
                 let udp_addr = start_h3_listener(&service, &config, &shutdown)?;
                 let app = ServerApp::both(
-                    build_h1_app(&service, backend_kind, &app_ctx, &config),
-                    build_h2_app(&service, &app_ctx, &config),
+                    build_h1_app(
+                        &service,
+                        backend_kind,
+                        &app_ctx,
+                        &config,
+                        authorizer.as_ref(),
+                        audit_recorder.as_ref(),
+                    ),
+                    build_h2_app(
+                        &service,
+                        &app_ctx,
+                        &config,
+                        authorizer.as_ref(),
+                        audit_recorder.as_ref(),
+                    ),
                 );
                 let server_cfg = ServerConfig::default().with_alt_svc_h3(udp_addr.port());
                 let (tcp_addr, thread) =
@@ -404,9 +462,107 @@ impl Serve for PrefixedDurableServe {
     }
 }
 
+struct AuthorizedStreamH1Serve {
+    service: Arc<DurableService<DurableStream>>,
+    config: StreamServerConfig,
+    authorizer: Arc<dyn Authorizer>,
+    audit_recorder: Option<Arc<dyn StreamGuardAuditRecorder>>,
+}
+
+impl Serve for AuthorizedStreamH1Serve {
+    fn serve(
+        &self,
+        ctx: Ctx,
+        mut req: SimpleIncomingRequest,
+        conn: Connection,
+    ) -> ConnectionResult {
+        let service = Arc::clone(&self.service);
+        let config = self.config.clone();
+        let authorizer = Arc::clone(&self.authorizer);
+        let audit_recorder = self.audit_recorder.clone();
+        let method = req.method.to_string();
+        let path = req.request_uri.path().to_owned();
+        let query = req.request_uri.query();
+        let mut req_headers = Vec::new();
+        for (name, values) in &req.headers {
+            let key = name.to_string();
+            for value in values {
+                req_headers.push((key.clone(), value.clone()));
+            }
+        }
+        let is_write_method = matches!(req.method, SimpleMethod::PUT | SimpleMethod::POST);
+        let inline_body = match req.body.take() {
+            Some(foundation_http::SendSafeBody::Bytes(bytes)) => Some(bytes),
+            Some(foundation_http::SendSafeBody::Text(text)) => Some(text.into_bytes()),
+            other => {
+                req.body = other;
+                None
+            }
+        };
+        let body_stream = if inline_body.is_none() && is_write_method {
+            req.take_async_body()
+        } else {
+            None
+        };
+        let max_bytes = service.limits().max_body_bytes;
+
+        ConnectionResult::Async(Box::pin(async move {
+            let mut body = inline_body.unwrap_or_default();
+            let mut oversized = body.len() > max_bytes;
+            if let Some(mut stream) = body_stream {
+                while let Some(item) = stream.next().await {
+                    match item {
+                        Ok(bytes) => {
+                            if body.len().saturating_add(bytes.len()) > max_bytes {
+                                oversized = true;
+                            } else {
+                                body.extend_from_slice(&bytes);
+                            }
+                        }
+                        Err(_) => return ServeOutcome::Close(None),
+                    }
+                }
+            }
+            let stream_req = StreamHttpRequest {
+                method,
+                path,
+                query,
+                headers: req_headers,
+                body: if oversized {
+                    vec![0u8; max_bytes + 1]
+                } else {
+                    body
+                },
+            };
+            let resp = handle_stream_http_request_with_authz(
+                &service,
+                &ctx,
+                &config,
+                Some(authorizer.as_ref()),
+                audit_recorder.as_deref(),
+                stream_req,
+            )
+            .await;
+            let mut headers: Vec<(SimpleHeader, String)> = resp
+                .headers
+                .into_iter()
+                .map(|(k, v)| (SimpleHeader::from(k), v))
+                .collect();
+            headers.push((SimpleHeader::CONNECTION, String::from("close")));
+            let Ok(head) = render_head(resp.status, &headers, resp.body.len()) else {
+                return ServeOutcome::Close(None);
+            };
+            let writer = ResponseWriter::new(conn, WriterConfig::default(), ctx);
+            write_response(writer, head, resp.body).await
+        }))
+    }
+}
+
 struct StreamH2ServeAdapter {
     service: Arc<DurableService<DurableStream>>,
     config: StreamServerConfig,
+    authorizer: Option<Arc<dyn Authorizer>>,
+    audit_recorder: Option<Arc<dyn StreamGuardAuditRecorder>>,
 }
 
 impl H2Serve for StreamH2ServeAdapter {
@@ -419,6 +575,8 @@ impl H2Serve for StreamH2ServeAdapter {
     ) -> BoxFuture<'static, io::Result<()>> {
         let service = Arc::clone(&self.service);
         let config = self.config.clone();
+        let authorizer = self.authorizer.clone();
+        let audit_recorder = self.audit_recorder.clone();
         Box::pin(async move {
             let method = header.method.to_string();
             let (path, query) = match header.path.split_once('?') {
@@ -461,7 +619,15 @@ impl H2Serve for StreamH2ServeAdapter {
                 },
             };
 
-            let resp = handle_stream_http_request(&service, &ctx, &config, req).await;
+            let resp = handle_stream_http_request_with_authz(
+                &service,
+                &ctx,
+                &config,
+                authorizer.as_deref(),
+                audit_recorder.as_deref(),
+                req,
+            )
+            .await;
             let headers: Vec<(Bytes, Bytes)> = resp
                 .headers
                 .into_iter()
@@ -493,6 +659,8 @@ fn build_h1_app(
     backend_kind: StreamBackendKind,
     app_ctx: &Ctx,
     config: &NativeStreamServerConfig,
+    authorizer: Option<&Arc<dyn Authorizer>>,
+    audit_recorder: Option<&Arc<dyn StreamGuardAuditRecorder>>,
 ) -> HttpApp<Arc<dyn Serve>> {
     let mut app = HttpApp::<Arc<dyn Serve>>::with_ctx(app_ctx.clone());
 
@@ -517,13 +685,23 @@ fn build_h1_app(
             .add_route(SimpleMethod::GET, &config.stream.ws_path, ws);
     }
 
-    let http_handler = DurableHandler::create(app_ctx);
-    let prefixed: Arc<dyn Serve> = Arc::new(PrefixedDurableServe::new(
-        http_handler,
-        Arc::clone(service),
-        config.stream.route_prefix.clone(),
-    ));
-    app.router.set_fallback(prefixed);
+    if let Some(authz) = authorizer {
+        let guarded: Arc<dyn Serve> = Arc::new(AuthorizedStreamH1Serve {
+            service: Arc::clone(service),
+            config: config.stream.clone(),
+            authorizer: Arc::clone(authz),
+            audit_recorder: audit_recorder.cloned(),
+        });
+        app.router.set_fallback(guarded);
+    } else {
+        let http_handler = DurableHandler::create(app_ctx);
+        let prefixed: Arc<dyn Serve> = Arc::new(PrefixedDurableServe::new(
+            http_handler,
+            Arc::clone(service),
+            config.stream.route_prefix.clone(),
+        ));
+        app.router.set_fallback(prefixed);
+    }
     app
 }
 
@@ -531,6 +709,8 @@ fn build_h2_app(
     service: &Arc<DurableService<DurableStream>>,
     app_ctx: &Ctx,
     config: &NativeStreamServerConfig,
+    authorizer: Option<&Arc<dyn Authorizer>>,
+    audit_recorder: Option<&Arc<dyn StreamGuardAuditRecorder>>,
 ) -> HttpApp<Arc<dyn H2Serve>> {
     let mut app = HttpApp::<Arc<dyn H2Serve>>::with_ctx(app_ctx.clone());
 
@@ -547,6 +727,8 @@ fn build_h2_app(
     let rest: Arc<dyn H2Serve> = Arc::new(StreamH2ServeAdapter {
         service: Arc::clone(service),
         config: config.stream.clone(),
+        authorizer: authorizer.cloned(),
+        audit_recorder: audit_recorder.cloned(),
     });
     app.router.set_fallback(rest);
     app
@@ -611,6 +793,8 @@ pub struct NativeStreamServerBuilder {
     ctx: Option<Ctx>,
     vfs: Arc<dyn DurableStreamVfs>,
     backend_kind: StreamBackendKind,
+    authorizer: Option<Arc<dyn Authorizer>>,
+    audit_recorder: Option<Arc<dyn StreamGuardAuditRecorder>>,
 }
 
 impl Default for NativeStreamServerBuilder {
@@ -628,7 +812,29 @@ impl NativeStreamServerBuilder {
             ctx: None,
             vfs: Arc::new(MemoryVfs::new()),
             backend_kind: StreamBackendKind::Memory,
+            authorizer: None,
+            audit_recorder: None,
         }
+    }
+
+    /// Attaches an optional [`Authorizer`] to guard stream server requests.
+    #[must_use]
+    pub fn with_authorizer(mut self, authorizer: Arc<dyn Authorizer>) -> Self {
+        self.authorizer = Some(authorizer);
+        if self.audit_recorder.is_none() {
+            self.audit_recorder = Some(Arc::new(InMemoryStreamGuardAuditRecorder::new()));
+        }
+        self
+    }
+
+    /// Attaches a custom [`StreamGuardAuditRecorder`] for authorization and mutation audits.
+    #[must_use]
+    pub fn with_guard_audit_recorder(
+        mut self,
+        recorder: Arc<dyn StreamGuardAuditRecorder>,
+    ) -> Self {
+        self.audit_recorder = Some(recorder);
+        self
     }
 
     /// Sets the TCP bind address.
@@ -751,7 +957,14 @@ impl NativeStreamServerBuilder {
             store,
             self.config.stream.limits,
         ));
-        NativeStreamServer::start(service, self.backend_kind, ctx, self.config)
+        NativeStreamServer::start_with_authz(
+            service,
+            self.backend_kind,
+            ctx,
+            self.config,
+            self.authorizer,
+            self.audit_recorder,
+        )
     }
 }
 

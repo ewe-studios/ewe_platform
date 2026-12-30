@@ -150,6 +150,9 @@ pub struct WorkerRegistration {
     /// Optional server-push wakeup endpoint for this worker (for example `do://PROMISE_WORKERS/worker-1`).
     #[serde(default)]
     pub notify_endpoint: Option<String>,
+    /// Optional validated dot-delimited worker scope.
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 /// Typed errors returned by [`crate::promises::PromiseServer`] and remote helper methods.

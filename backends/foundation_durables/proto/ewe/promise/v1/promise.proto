@@ -46,6 +46,10 @@ enum AuditEventType {
   AUDIT_EVENT_TYPE_QUARANTINE_RELAPSED = 13;
   AUDIT_EVENT_TYPE_QUARANTINE_CLEARED = 14;
   AUDIT_EVENT_TYPE_PROMISE_TRIGGERED = 15;
+  AUDIT_EVENT_TYPE_APPROVAL_REQUESTED = 16;
+  AUDIT_EVENT_TYPE_APPROVAL_GRANTED = 17;
+  AUDIT_EVENT_TYPE_APPROVAL_DENIED = 18;
+  AUDIT_EVENT_TYPE_AUTHORIZATION_DENIED = 19;
 }
 
 enum PromiseErrorKind {
@@ -95,6 +99,18 @@ enum PromiseErrorKind {
   PROMISE_ERROR_KIND_AWAITING_TRIGGER = 43;
   PROMISE_ERROR_KIND_INVALID_QUERY = 44;
   PROMISE_ERROR_KIND_NOT_AWAITING_TRIGGER = 45;
+  PROMISE_ERROR_KIND_INVALID_SCOPE = 46;
+  PROMISE_ERROR_KIND_SCOPE_MISMATCH = 47;
+  PROMISE_ERROR_KIND_AUTHORIZATION_DENIED = 48;
+  PROMISE_ERROR_KIND_APPROVAL_REQUIRED = 49;
+  PROMISE_ERROR_KIND_APPROVAL_NOT_FOUND = 50;
+  PROMISE_ERROR_KIND_APPROVAL_INVALID = 51;
+  PROMISE_ERROR_KIND_APPROVAL_EXPIRED = 52;
+  PROMISE_ERROR_KIND_APPROVAL_ALREADY_DECIDED = 53;
+  PROMISE_ERROR_KIND_APPROVAL_CONSUMED = 54;
+  PROMISE_ERROR_KIND_SELF_APPROVAL_FORBIDDEN = 55;
+  PROMISE_ERROR_KIND_ROUTING_MUTATION_FORBIDDEN = 56;
+  PROMISE_ERROR_KIND_AUDIT_FAILURE = 57;
 }
 
 enum ScheduleStatus {
@@ -365,6 +381,7 @@ message Promise {
   bool awaiting_trigger = 23;
   PromisePayload trigger_payload = 24;
   optional uint64 triggered_at = 25;
+  optional string scope = 26;
 }
 
 message AncestrySnapshot {
@@ -388,6 +405,7 @@ message PromiseHandle {
   optional TaskStatus task_status = 13;
   optional string ancestry_group_id = 14;
   bool awaiting_trigger = 15;
+  optional string scope = 16;
 }
 
 // Lossless typed error detail attached to ConnectRPC error responses.
@@ -404,6 +422,10 @@ message PromiseErrorDetail {
   optional string scope_key = 10;
   optional uint32 quarantine_level = 11;
   optional uint64 requests_rejected = 12;
+  optional string approval_id = 13;
+  optional string target_scope = 14;
+  optional string approval_reason = 15;
+  optional uint64 approval_expires_at_ms = 16;
 }
 
 message CreatePromiseRequest {
@@ -423,6 +445,8 @@ message CreatePromiseRequest {
   QuarantinePolicy quarantine_policy = 14;
   optional string ancestry_group_id = 15;
   bool awaiting_trigger = 16;
+  optional string scope = 17;
+  optional string approval_id = 18;
 }
 
 message CreatePromiseResponse {
@@ -449,6 +473,8 @@ message CreateTaskRequest {
   QuarantinePolicy quarantine_policy = 15;
   optional string ancestry_group_id = 16;
   bool awaiting_trigger = 17;
+  optional string scope = 18;
+  optional string approval_id = 19;
 }
 
 message CreateTaskResponse {
@@ -459,6 +485,7 @@ message CreateTaskResponse {
 
 message GetByIdRequest {
   string promise_id = 1;
+  optional string worker_scope = 2;
 }
 
 message GetByIdResponse {
@@ -467,6 +494,7 @@ message GetByIdResponse {
 
 message GetByNameRequest {
   string unique_name = 1;
+  optional string worker_scope = 2;
 }
 
 message GetByNameResponse {
@@ -477,6 +505,7 @@ message LockTaskRequest {
   SignedEnvelope envelope = 1;
   string promise_id = 2;
   int64 lease_duration_ms = 3;
+  optional string worker_scope = 4;
 }
 
 message LockTaskResponse {
@@ -608,6 +637,7 @@ message WorkerRegistration {
   uint64 registered_at_ms = 4;
   uint64 expires_at_ms = 5;
   optional string notify_endpoint = 6;
+  optional string scope = 7;
 }
 
 message RegisterWorkerRequest {
@@ -616,6 +646,7 @@ message RegisterWorkerRequest {
   repeated WorkerCapability capabilities = 3;
   optional uint64 ttl_ms = 4;
   optional string notify_endpoint = 5;
+  optional string scope = 6;
 }
 
 message RegisterWorkerResponse {
@@ -630,6 +661,7 @@ message ListWorkerCapabilitiesResponse {
 
 message PollPendingTaskRequest {
   repeated WorkerCapability capabilities = 1;
+  optional string worker_scope = 2;
 }
 
 message PollPendingTaskResponse {
@@ -866,6 +898,66 @@ message ListDeadLettersResponse {
   optional string next_cursor = 2;
 }
 
+enum ApprovalStatus {
+  APPROVAL_STATUS_UNSPECIFIED = 0;
+  APPROVAL_STATUS_PENDING = 1;
+  APPROVAL_STATUS_APPROVED = 2;
+  APPROVAL_STATUS_DENIED = 3;
+  APPROVAL_STATUS_CONSUMED = 4;
+  APPROVAL_STATUS_EXPIRED = 5;
+}
+
+message ApprovalRequest {
+  string approval_id = 1;
+  string requester_kind = 2;
+  string requester_subject = 3;
+  string action_name = 4;
+  string target_scope = 5;
+  string reason = 6;
+  uint64 expires_at_ms = 7;
+  ApprovalStatus status = 8;
+  optional string granted_scope = 9;
+  optional uint64 granted_expires_at_ms = 10;
+  optional string decided_by_subject = 11;
+  optional string decision_reason = 12;
+  uint64 created_at_ms = 13;
+  uint64 updated_at_ms = 14;
+}
+
+message ApproveDecision {
+  string granted_scope = 1;
+  uint64 granted_expires_at_ms = 2;
+  optional string reason = 3;
+}
+
+message DenyDecision {
+  string reason = 1;
+}
+
+message DecideApprovalRequest {
+  string approval_id = 1;
+  string caller_kind = 2;
+  string caller_subject = 3;
+  oneof decision {
+    ApproveDecision approved = 4;
+    DenyDecision denied = 5;
+  }
+}
+
+message DecideApprovalResponse {
+  ApprovalRequest approval = 1;
+}
+
+message GetApprovalRequest {
+  string approval_id = 1;
+  optional string caller_kind = 2;
+  optional string caller_subject = 3;
+}
+
+message GetApprovalResponse {
+  ApprovalRequest approval = 1;
+}
+
 service PromiseService {
   rpc CreatePromise(CreatePromiseRequest) returns (CreatePromiseResponse);
   rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);
@@ -924,4 +1016,8 @@ service PromiseService {
   rpc ListDeadLetters(ListDeadLettersRequest) returns (ListDeadLettersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  rpc GetApprovalRequest(.ewe.promise.v1.GetApprovalRequest) returns (GetApprovalResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc DecideApproval(DecideApprovalRequest) returns (DecideApprovalResponse);
 }

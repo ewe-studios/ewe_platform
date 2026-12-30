@@ -131,6 +131,7 @@ foundation_cloudflare_zones = { path = "backends/cloudflare/zones", version = "0
 foundation_netio = { path = "backends/foundation_netio", version = "0.0.22", default-features = false }
 foundation_core = { path = "backends/foundation_core", version = "0.0.28" }
 foundation_auth = { path = "backends/foundation_auth", version = "0.0.20", default-features = false }
+foundation_cedar = { path = "backends/foundation_cedar", version = "0.0.8", default-features = false }
 foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }
 foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.0.20", default-features = false }
 foundation_connectrpc_auth = { path = "backends/foundation_connectrpc_auth", version = "0.0.3", default-features = false }

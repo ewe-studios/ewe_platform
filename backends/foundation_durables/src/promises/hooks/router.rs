@@ -68,6 +68,7 @@ pub struct PrefixRouter {
     max_prefix_streams: usize,
     audit_subscribers: Vec<HookSignal>,
     quarantine_subscribers: Vec<HookSignal>,
+    approval_requests_subscribers: Vec<HookSignal>,
     prefix_streams: BTreeMap<StreamName, String>,
     prefix_subscribers: BTreeMap<StreamName, Vec<HookSignal>>,
     root: TrieNode,
@@ -81,6 +82,7 @@ impl PrefixRouter {
             max_prefix_streams,
             audit_subscribers: Vec::new(),
             quarantine_subscribers: Vec::new(),
+            approval_requests_subscribers: Vec::new(),
             prefix_streams: BTreeMap::new(),
             prefix_subscribers: BTreeMap::new(),
             root: TrieNode {
@@ -108,6 +110,10 @@ impl PrefixRouter {
             }
             HookSubscription::QuarantineStream => {
                 self.quarantine_subscribers.push(signal);
+                Ok(())
+            }
+            HookSubscription::ApprovalRequestsStream => {
+                self.approval_requests_subscribers.push(signal);
                 Ok(())
             }
             HookSubscription::PrefixStream {
@@ -138,6 +144,10 @@ impl PrefixRouter {
                 self.quarantine_subscribers.push(signal);
                 Ok(DurableEventStreams::quarantine_stream_name())
             }
+            HookSubscription::ApprovalRequestsStream => {
+                self.approval_requests_subscribers.push(signal);
+                Ok(DurableEventStreams::approval_requests_stream_name())
+            }
             HookSubscription::PrefixStream {
                 stream_name,
                 prefix,
@@ -159,6 +169,7 @@ impl PrefixRouter {
     ) -> Result<(), HookError> {
         if stream_name == DurableEventStreams::audit_stream_name()
             || stream_name == DurableEventStreams::quarantine_stream_name()
+            || stream_name == DurableEventStreams::approval_requests_stream_name()
         {
             return Err(HookError::InvalidSubscription(format!(
                 "prefix stream cannot reuse reserved stream name '{}'",
@@ -224,6 +235,12 @@ impl PrefixRouter {
         !self.quarantine_subscribers.is_empty()
     }
 
+    /// Returns `true` when at least one hook subscribes to `"approval-requests"`.
+    #[must_use]
+    pub fn has_approval_requests_subscribers(&self) -> bool {
+        !self.approval_requests_subscribers.is_empty()
+    }
+
     /// Returns `true` when at least one `PrefixStream` is registered.
     #[must_use]
     pub fn has_prefix_streams(&self) -> bool {
@@ -239,6 +256,9 @@ impl PrefixRouter {
         }
         if self.has_quarantine_subscribers() {
             names.push(DurableEventStreams::quarantine_stream_name());
+        }
+        if self.has_approval_requests_subscribers() {
+            names.push(DurableEventStreams::approval_requests_stream_name());
         }
         names.extend(self.prefix_streams.keys().cloned());
         names
@@ -286,6 +306,14 @@ impl PrefixRouter {
     pub fn notify_quarantine(&self) {
         let name = DurableEventStreams::quarantine_stream_name();
         for signal in &self.quarantine_subscribers {
+            signal.notify(name.clone());
+        }
+    }
+
+    /// Pushes a wake notification to every subscriber of `"approval-requests"`.
+    pub fn notify_approval_requests(&self) {
+        let name = DurableEventStreams::approval_requests_stream_name();
+        for signal in &self.approval_requests_subscribers {
             signal.notify(name.clone());
         }
     }
