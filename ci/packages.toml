@@ -110,6 +110,7 @@ manifests = [
   "backends/foundation_ai_agentrpc/examples/cf-agent-rpc/Cargo.toml",
   "backends/foundation_ai/examples/cf-cloud-provider/Cargo.toml",
   "backends/foundation_auth/examples/cf-login-app/Cargo.toml",
+  "backends/foundation_auth/examples/cf-multitenant-auth-app/Cargo.toml",
   "backends/foundation_sandbox/examples/cf-sandbox-demo/Cargo.toml",
   "backends/foundation_core/examples/cf-valtron-counter/Cargo.toml",
   "backends/foundation_promise/examples/cf-promise/Cargo.toml",

@@ -57,6 +57,7 @@ exclude = [
   "backends/foundation_ai_agentrpc/examples/agent-rpc-web",
   "backends/foundation_ai_agentrpc/examples/cf-agent-rpc",
   "backends/foundation_auth/examples/cf-login-app",
+  "backends/foundation_auth/examples/cf-multitenant-auth-app",
   "backends/foundation_core/examples/cf-valtron-counter",
   "backends/foundation_http/examples/wello",
   "backends/foundation_platform/examples/platform_android",

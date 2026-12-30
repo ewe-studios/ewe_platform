@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 118,
+  "revision": 127,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -850,6 +850,64 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "impl-cf-multitenant-app": {
+      "name": "impl-cf-multitenant-app",
+      "record": "workers/impl-cf-multitenant-app.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build backends/foundation_auth/examples/cf-multitenant-auth-app on top of real foundation_auth Wasm IdpHandlerCore + D1 + Cedar + foundation_email with interactive UI, service and UI acceptance tests on Miniflare, and live Cloudflare deployment",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "3382fa7d-92ba-4ae2-ba82-aaacae0a7f09",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "fix-cf-multitenant-ui": {
+      "name": "fix-cf-multitenant-ui",
+      "record": "workers/fix-cf-multitenant-ui.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix [hidden] CSS for SuperAdmin badge and skip unauthenticated /auth/v1/tenants fetch in cf-multitenant-auth-app, clean temporary browser test rows from remote D1, re-test, and redeploy",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "a1ad4f80-94c2-4c61-8798-1d784ce55673",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -864,10 +922,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 59,
-    "last_event": 29,
-    "reviewed_through": 29,
-    "remaining_work": "ready",
+    "sequence": 63,
+    "last_event": 31,
+    "reviewed_through": 31,
+    "remaining_work": "none",
     "events": []
   },
   "main_agent": {
@@ -877,7 +935,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 28,
+    "revision": 31,
     "resume_required": true,
     "pending": false,
     "history": [],

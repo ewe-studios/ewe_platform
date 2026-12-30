@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Foundation Auth — Multi-Tenant Showcase</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #131a2e;
+      --surface-alt: #1b2440;
+      --border: #2a3558;
+      --text: #eef2ff;
+      --muted: #9aa7c7;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --ok: #10b981;
+      --ok-bg: rgba(16, 185, 129, 0.14);
+      --err: #ef4444;
+      --err-bg: rgba(239, 68, 68, 0.14);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(19, 26, 46, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      backdrop-filter: blur(8px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      margin: 0;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--muted);
+    }
+
+    .badge.ok { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); background: var(--ok-bg); }
+    .badge.err { color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); background: var(--err-bg); }
+    .badge.warn { color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); background: var(--warn-bg); }
+    .badge.owner { color: #c7d2fe; border-color: rgba(99, 102, 241, 0.55); background: rgba(99, 102, 241, 0.22); }
+
+    .status-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 18px 20px 40px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.95fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .tablist {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .tab-btn:hover { color: var(--text); border-color: #465787; }
+    .tab-btn[aria-selected="true"] {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .card h3 {
+      margin: 12px 0 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .hint {
+      margin: 0 0 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="password"],
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-family: inherit;
+    }
+
+    input:focus, select:focus {
+      outline: 2px solid rgba(99, 102, 241, 0.5);
+      border-color: var(--accent);
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button.btn {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.btn:hover { background: var(--accent-hover); }
+    button.btn.secondary {
+      background: var(--surface-alt);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    button.btn.secondary:hover { border-color: #54669c; }
+    button.btn.danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+    button.btn.small {
+      padding: 4px 9px;
+      font-size: 0.76rem;
+    }
+
+    .toast {
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-size: 0.84rem;
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .toast.show { display: block; }
+    .toast.ok { border-color: rgba(16, 185, 129, 0.5); background: var(--ok-bg); color: #a7f3d0; }
+    .toast.err { border-color: rgba(239, 68, 68, 0.5); background: var(--err-bg); color: #fecaca; }
+
+    pre.json-box {
+      margin: 10px 0 0;
+      padding: 10px;
+      border-radius: 8px;
+      background: #070b16;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      overflow-x: auto;
+      max-height: 240px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .list-item {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: 9px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+    }
+
+    .list-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+    }
+
+    .email-body {
+      margin: 6px 0;
+      padding: 8px;
+      border-radius: 6px;
+      background: #070b16;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #dbeafe;
+    }
+
+    .decision-banner {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      display: none;
+    }
+    .decision-banner.allowed {
+      display: block;
+      background: var(--ok-bg);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #6ee7b7;
+    }
+    .decision-banner.denied {
+      display: block;
+      background: var(--err-bg);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+
+    .sidebar-card {
+      max-height: 460px;
+      overflow-y: auto;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar" data-testid="top-status-bar">
+    <div class="brand">
+      <h1>Foundation Auth Showcase</h1>
+      <span id="health-badge" class="badge" data-testid="health-badge">Checking D1...</span>
+    </div>
+    <div class="status-controls">
+      <span id="identity-badge" class="badge" data-testid="identity-badge">Signed out</span>
+      <span id="superadmin-badge" class="badge owner" data-testid="superadmin-badge" hidden>SuperAdmin</span>
+      <button id="btn-refresh-all" type="button" class="btn secondary small" data-testid="btn-refresh-all">Refresh</button>
+      <button id="btn-sign-out" type="button" class="btn danger small" data-testid="btn-sign-out" hidden>Sign Out</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section>
+      <div id="global-toast" class="toast" role="status" aria-live="polite" data-testid="global-toast"></div>
+
+      <div class="tablist" role="tablist" aria-label="Showcase sections">
+        <button id="tab-auth" type="button" class="tab-btn" role="tab" aria-selected="true" aria-controls="panel-auth" data-testid="tab-auth">1. Auth Methods</button>
+        <button id="tab-ownership" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-ownership" data-testid="tab-ownership">2. Platform Ownership</button>
+        <button id="tab-tenants" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-tenants" data-testid="tab-tenants">3. Tenants &amp; Roles</button>
+        <button id="tab-invitations" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-invitations" data-testid="tab-invitations">4. Invitations &amp; Cedar</button>
+      </div>
+
+      <!-- TAB 1: AUTH METHODS -->
+      <div id="panel-auth" role="tabpanel" aria-labelledby="tab-auth" data-testid="panel-auth">
+        <div class="grid-2">
+          <div class="card">
+            <h2>Password Registration</h2>
+            <p class="hint">Create an account. Use 12+ characters with upper, lower, digit, and symbol.</p>
+            <form id="form-register" data-testid="form-register">
+              <div class="field">
+                <label for="reg-email">Email</label>
+                <input id="reg-email" type="email" required placeholder="alice@example.com">
+              </div>
+              <div class="field">
+                <label for="reg-username">Username (optional)</label>
+                <input id="reg-username" type="text" placeholder="alice">
+              </div>
+              <div class="field">
+                <label for="reg-password">Password</label>
+                <input id="reg-password" type="password" required placeholder="ValidPass123!">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-register">Register Account</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Password Sign In</h2>
+            <p class="hint">Sign in to receive an HTTP-only session cookie. TOTP accounts get an MFA challenge.</p>
+            <form id="form-login" data-testid="form-login">
+              <div class="field">
+                <label for="login-email">Email</label>
+                <input id="login-email" type="email" required placeholder="alice@example.com">
+              </div>
+              <div class="field">
+                <label for="login-password">Password</label>
+                <input id="login-password" type="password" required placeholder="ValidPass123!">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-login">Sign In</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Password Reset</h2>
+            <p class="hint">Request a reset email, then complete the reset using the inbox code.</p>
+            <form id="form-reset-request" data-testid="form-reset-request">
+              <div class="field">
+                <label for="reset-req-email">Account Email</label>
+                <input id="reset-req-email" type="email" required placeholder="alice@example.com">
+              </div>
+              <button type="submit" class="btn secondary" data-testid="btn-reset-request">Request Reset Email</button>
+            </form>
+            <h3>Complete Password Reset</h3>
+            <form id="form-reset-complete" data-testid="form-reset-complete">
+              <div class="field">
+                <label for="reset-user-id">User ID</label>
+                <input id="reset-user-id" type="text" required placeholder="user id from inbox">
+              </div>
+              <div class="field">
+                <label for="reset-code">Reset Code</label>
+                <input id="reset-code" type="text" required placeholder="code from inbox">
+              </div>
+              <div class="field">
+                <label for="reset-new-password">New Password</label>
+                <input id="reset-new-password" type="password" required placeholder="NewValidPass456!">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-reset-complete">Update Password</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Passkeys (WebAuthn)</h2>
+            <p class="hint">Register a passkey while signed in, or sign in passwordless with your passkey.</p>
+            <form id="form-passkey-register" data-testid="form-passkey-register">
+              <div class="field">
+                <label for="passkey-name">Passkey Label</label>
+                <input id="passkey-name" type="text" value="My Device Passkey">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-passkey-register">Register Passkey (Signed In)</button>
+            </form>
+            <h3>Sign In With Passkey</h3>
+            <form id="form-passkey-login" data-testid="form-passkey-login">
+              <div class="field">
+                <label for="passkey-login-email">Email</label>
+                <input id="passkey-login-email" type="email" required placeholder="alice@example.com">
+              </div>
+              <button type="submit" class="btn secondary" data-testid="btn-passkey-login">Sign In With Passkey</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Magic Link Sign In</h2>
+            <p class="hint">Send a single-use sign-in link to the captured inbox and verify the token.</p>
+            <form id="form-magic-request" data-testid="form-magic-request">
+              <div class="field">
+                <label for="magic-email">Email</label>
+                <input id="magic-email" type="email" required placeholder="alice@example.com">
+              </div>
+              <button type="submit" class="btn secondary" data-testid="btn-magic-request">Send Magic Link</button>
+            </form>
+            <h3>Verify Magic Token</h3>
+            <form id="form-magic-verify" data-testid="form-magic-verify">
+              <div class="field">
+                <label for="magic-verify-token">Magic Token</label>
+                <input id="magic-verify-token" type="text" required placeholder="token from inbox">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-magic-verify">Verify Magic Link</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Email One-Time Password (OTP)</h2>
+            <p class="hint">Send a 6-digit verification code to the captured inbox and verify it.</p>
+            <form id="form-otp-request" data-testid="form-otp-request">
+              <div class="field">
+                <label for="otp-req-email">Email</label>
+                <input id="otp-req-email" type="email" required placeholder="alice@example.com">
+              </div>
+              <button type="submit" class="btn secondary" data-testid="btn-otp-request">Send 6-Digit Code</button>
+            </form>
+            <h3>Verify Code</h3>
+            <form id="form-otp-verify" data-testid="form-otp-verify">
+              <div class="field">
+                <label for="otp-verify-email">Email</label>
+                <input id="otp-verify-email" type="email" required placeholder="alice@example.com">
+              </div>
+              <div class="field">
+                <label for="otp-verify-code">6-Digit Code</label>
+                <input id="otp-verify-code" type="text" required placeholder="123456">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-otp-verify">Verify Email Code</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>TOTP Multi-Factor Authentication (MFA)</h2>
+            <p class="hint">Enroll an authenticator app while signed in, confirm a code, and solve MFA logins.</p>
+            <div class="row">
+              <button id="btn-totp-start" type="button" class="btn secondary" data-testid="btn-totp-start">Start TOTP Enrollment</button>
+            </div>
+            <pre id="totp-enroll-output" class="json-box" data-testid="totp-enroll-output" hidden></pre>
+            <form id="form-totp-confirm" data-testid="form-totp-confirm">
+              <div class="field">
+                <label for="totp-confirm-code">Enrollment 6-Digit TOTP Code</label>
+                <input id="totp-confirm-code" type="text" required placeholder="6-digit TOTP code">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-totp-confirm">Confirm Enrollment</button>
+            </form>
+            <h3>Complete MFA Login Challenge</h3>
+            <form id="form-mfa-challenge" data-testid="form-mfa-challenge">
+              <div class="field">
+                <label for="mfa-challenge-id">Challenge ID</label>
+                <input id="mfa-challenge-id" type="text" required placeholder="from login response">
+              </div>
+              <div class="field">
+                <label for="mfa-challenge-code">TOTP Code</label>
+                <input id="mfa-challenge-code" type="text" required placeholder="6-digit TOTP code">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-mfa-submit">Verify MFA Challenge</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>OIDC Discovery &amp; JSON Web Key Set (JWKS)</h2>
+            <p class="hint">Inspect live OpenID Connect (OIDC) metadata and Ed25519 signing keys.</p>
+            <div class="row">
+              <button id="btn-fetch-discovery" type="button" class="btn secondary" data-testid="btn-fetch-discovery">Fetch OpenID Configuration</button>
+              <button id="btn-fetch-jwks" type="button" class="btn secondary" data-testid="btn-fetch-jwks">Fetch JWKS</button>
+            </div>
+            <pre id="oidc-output" class="json-box" data-testid="oidc-output">Click a button to load live OIDC metadata.</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: PLATFORM OWNERSHIP -->
+      <div id="panel-ownership" role="tabpanel" aria-labelledby="tab-ownership" data-testid="panel-ownership" hidden>
+        <div class="card" data-testid="ownership-status-card">
+          <div class="list-item-head">
+            <h2>Platform Ownership State (Story 00)</h2>
+            <button id="btn-refresh-ownership" type="button" class="btn secondary small" data-testid="btn-refresh-ownership">Refresh State</button>
+          </div>
+          <p class="hint">First-time setup requires a signed-in user, the deployer secret, and mailbox proof.</p>
+          <div class="row">
+            <span id="ownership-state-badge" class="badge" data-testid="ownership-state-badge">Loading...</span>
+            <span id="ownership-owner-label" class="mono">Owner: none</span>
+            <span id="ownership-tenant-count" class="mono">Tenants: 0</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Start Ownership Setup</h2>
+            <p class="hint">Sign in first. Default demo deployer secret is <span class="mono">demo-deployer-secret</span>.</p>
+            <form id="form-ownership-start" data-testid="form-ownership-start">
+              <div class="field">
+                <label for="ownership-owner-email">Signed-In Owner Email</label>
+                <input id="ownership-owner-email" type="email" readonly placeholder="Sign in on Tab 1 first">
+              </div>
+              <div class="field">
+                <label for="ownership-secret">Deployer Setup Secret</label>
+                <input id="ownership-secret" type="password" required value="demo-deployer-secret">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-ownership-start">Send Mailbox Proof</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Claim Sole SuperAdmin Ownership</h2>
+            <p class="hint">Paste or fill the proof token from the Captured Email Inbox.</p>
+            <form id="form-ownership-claim" data-testid="form-ownership-claim">
+              <div class="field">
+                <label for="ownership-claim-token">Mailbox Proof Token</label>
+                <input id="ownership-claim-token" type="text" required placeholder="proof token from inbox">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-ownership-claim">Claim Ownership</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: TENANTS & ROLES -->
+      <div id="panel-tenants" role="tabpanel" aria-labelledby="tab-tenants" data-testid="panel-tenants" hidden>
+        <div class="grid-2">
+          <div class="card">
+            <h2>Create Company Tenant</h2>
+            <p class="hint">Only the sole SuperAdmin can provision new tenants.</p>
+            <form id="form-tenant-create" data-testid="form-tenant-create">
+              <div class="field">
+                <label for="tenant-id">Tenant ID (optional slug)</label>
+                <input id="tenant-id" type="text" placeholder="acme">
+              </div>
+              <div class="field">
+                <label for="tenant-subdomain">Subdomain</label>
+                <input id="tenant-subdomain" type="text" required placeholder="acme">
+              </div>
+              <div class="field">
+                <label for="tenant-name">Display Name</label>
+                <input id="tenant-name" type="text" required placeholder="Acme Corp">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-tenant-create">Create Tenant</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="list-item-head">
+              <h2>Provisioned Tenants</h2>
+              <button id="btn-refresh-tenants" type="button" class="btn secondary small" data-testid="btn-refresh-tenants">Reload Tenants</button>
+            </div>
+            <p class="hint">SuperAdmin directory of active and suspended company tenants.</p>
+            <div id="tenants-list" data-testid="tenants-list">Sign in as SuperAdmin and reload tenants.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Registered Users (Quick ID Reference)</h2>
+          <p class="hint">Click a user chip to fill the Account ID fields below.</p>
+          <div id="users-chips" class="chip-row" data-testid="users-chips">Loading users...</div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Appoint or Transfer Sole TenantOwner</h2>
+            <p class="hint">Each tenant has at most one TenantOwner. Transfers run atomically.</p>
+            <form id="form-tenant-owner" data-testid="form-tenant-owner">
+              <div class="field">
+                <label for="owner-tenant-id">Tenant ID</label>
+                <input id="owner-tenant-id" type="text" required placeholder="acme">
+              </div>
+              <div class="field">
+                <label for="owner-mode">Operation</label>
+                <select id="owner-mode">
+                  <option value="appoint">Appoint First TenantOwner</option>
+                  <option value="transfer">Transfer Sole TenantOwner</option>
+                </select>
+              </div>
+              <div class="field" id="owner-appoint-group">
+                <label for="owner-account-id">Account ID</label>
+                <input id="owner-account-id" type="text" placeholder="user id">
+              </div>
+              <div id="owner-transfer-group" hidden>
+                <div class="field">
+                  <label for="owner-from-id">From Current Owner Account ID</label>
+                  <input id="owner-from-id" type="text" placeholder="current owner account id">
+                </div>
+                <div class="field">
+                  <label for="owner-to-id">To New Owner Account ID</label>
+                  <input id="owner-to-id" type="text" placeholder="active member account id">
+                </div>
+              </div>
+              <button type="submit" class="btn" data-testid="btn-tenant-owner">Save TenantOwner</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Grant or Remove Tenant Role</h2>
+            <p class="hint">SuperAdmin can grant or remove Administrator or OrdinaryMember roles.</p>
+            <form id="form-tenant-role" data-testid="form-tenant-role">
+              <div class="field">
+                <label for="role-tenant-id">Tenant ID</label>
+                <input id="role-tenant-id" type="text" required placeholder="acme">
+              </div>
+              <div class="field">
+                <label for="role-account-id">Account ID</label>
+                <input id="role-account-id" type="text" required placeholder="user id">
+              </div>
+              <div class="field">
+                <label for="role-name">Role</label>
+                <select id="role-name">
+                  <option value="administrator">Administrator</option>
+                  <option value="ordinary_member">OrdinaryMember</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="role-action">Action</label>
+                <select id="role-action">
+                  <option value="grant">Grant Role</option>
+                  <option value="remove">Remove Role</option>
+                </select>
+              </div>
+              <button type="submit" class="btn" data-testid="btn-tenant-role">Apply Role Change</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: INVITATIONS, MEMBERS & CEDAR -->
+      <div id="panel-invitations" role="tabpanel" aria-labelledby="tab-invitations" data-testid="panel-invitations" hidden>
+        <div class="grid-2">
+          <div class="card">
+            <h2>Invite Company Member</h2>
+            <p class="hint">Sign in as TenantOwner or Administrator. Invitation proof arrives in the inbox.</p>
+            <form id="form-invite-create" data-testid="form-invite-create">
+              <div class="field">
+                <label for="inv-create-tenant">Tenant ID</label>
+                <input id="inv-create-tenant" type="text" required placeholder="acme">
+              </div>
+              <div class="field">
+                <label for="inv-create-email">Recipient Email</label>
+                <input id="inv-create-email" type="email" required placeholder="alex@acme.test">
+              </div>
+              <div class="field">
+                <label for="inv-create-role">Role</label>
+                <select id="inv-create-role">
+                  <option value="ordinary_member">OrdinaryMember</option>
+                  <option value="administrator">Administrator</option>
+                </select>
+              </div>
+              <button type="submit" class="btn" data-testid="btn-invite-create">Send Invitation</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Accept Invitation &amp; Activate Account</h2>
+            <p class="hint">Accepting creates an inactive account. Activation sets the password and Cedar policies.</p>
+            <form id="form-invite-accept" data-testid="form-invite-accept">
+              <div class="field">
+                <label for="inv-accept-tenant">Tenant ID</label>
+                <input id="inv-accept-tenant" type="text" required placeholder="acme">
+              </div>
+              <div class="field">
+                <label for="inv-accept-id">Invitation ID</label>
+                <input id="inv-accept-id" type="text" required placeholder="invitation id">
+              </div>
+              <div class="field">
+                <label for="inv-accept-proof">Mailbox Proof Token</label>
+                <input id="inv-accept-proof" type="text" required placeholder="proof from inbox">
+              </div>
+              <button type="submit" class="btn secondary" data-testid="btn-invite-accept">Accept Invitation</button>
+            </form>
+
+            <h3>Activate Invited Account</h3>
+            <form id="form-invite-activate" data-testid="form-invite-activate">
+              <div class="field">
+                <label for="inv-activate-tenant">Tenant ID</label>
+                <input id="inv-activate-tenant" type="text" required placeholder="acme">
+              </div>
+              <div class="field">
+                <label for="inv-activate-account">Inactive Account ID</label>
+                <input id="inv-activate-account" type="text" required placeholder="returned by accept">
+              </div>
+              <div class="field">
+                <label for="inv-activate-password">Set Account Password</label>
+                <input id="inv-activate-password" type="password" required placeholder="ValidPass123!">
+              </div>
+              <button type="submit" class="btn" data-testid="btn-invite-activate">Activate Account</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h2>Tenant Members Directory</h2>
+            <p class="hint">Inspect tenant members, activation state, and linked sign-in methods.</p>
+            <form id="form-members-list" data-testid="form-members-list">
+              <div class="row">
+                <input id="members-tenant-id" type="text" required placeholder="acme" style="flex:1">
+                <button type="submit" class="btn secondary" data-testid="btn-members-list">Load Members</button>
+              </div>
+            </form>
+            <div id="members-list" style="margin-top:10px" data-testid="members-list">Enter a tenant ID and load members.</div>
+          </div>
+
+          <div class="card" data-testid="cedar-tester-card">
+            <h2>Cedar Authorization Tester (Story 03)</h2>
+            <p class="hint">Evaluate live Cedar policies for reports, tenant apps, and central admin boundaries.</p>
+            <form id="form-cedar-authz" data-testid="form-cedar-authz">
+              <div class="field">
+                <label for="cedar-tenant-id">Tenant ID</label>
+                <input id="cedar-tenant-id" type="text" required placeholder="acme">
+              </div>
+              <div class="field">
+                <label for="cedar-action">Action</label>
+                <select id="cedar-action">
+                  <option value="read_report">read_report</option>
+                  <option value="enter_app">enter_app</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cedar-resource">Resource</label>
+                <select id="cedar-resource">
+                  <option value="sales">sales (Sales Report)</option>
+                  <option value="payroll">payroll (Payroll Report)</option>
+                  <option value="tenant_app">tenant_app (Selected Tenant App)</option>
+                  <option value="central_admin">central_admin (Central Administration)</option>
+                </select>
+              </div>
+              <button type="submit" class="btn" data-testid="btn-cedar-test">Evaluate Cedar Policy</button>
+            </form>
+
+            <div id="cedar-decision-banner" class="decision-banner" data-testid="cedar-decision-banner"></div>
+            <pre id="cedar-decision-json" class="json-box" data-testid="cedar-decision-json" hidden></pre>
+
+            <h3>Grant Report Policy (Demo Cedar Helper)</h3>
+            <form id="form-grant-report" data-testid="form-grant-report">
+              <div class="field">
+                <label for="grant-report-tenant">Tenant ID</label>
+                <input id="grant-report-tenant" type="text" required placeholder="acme">
+              </div>
+              <div class="field">
+                <label for="grant-report-account">Local Account ID</label>
+                <input id="grant-report-account" type="text" required placeholder="member local account id">
+              </div>
+              <div class="field">
+                <label for="grant-report-name">Report</label>
+                <select id="grant-report-name">
+                  <option value="sales">sales</option>
+                  <option value="payroll">payroll</option>
+                </select>
+              </div>
+              <button type="submit" class="btn secondary small" data-testid="btn-grant-report">Grant Report Permission</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIDEBAR: CAPTURED EMAIL INBOX & AUDIT LOG -->
+    <aside>
+      <div class="card sidebar-card" data-testid="outbox-panel">
+        <div class="list-item-head">
+          <h2>Captured Email Inbox</h2>
+          <button id="btn-refresh-outbox" type="button" class="btn secondary small" data-testid="btn-refresh-outbox">Refresh</button>
+        </div>
+        <p class="hint">All outgoing emails captured in D1. Click a fill button to copy tokens into forms.</p>
+        <div id="outbox-list" data-testid="outbox-list">Loading captured emails...</div>
+      </div>
+
+      <div class="card sidebar-card" data-testid="audit-panel">
+        <div class="list-item-head">
+          <h2>Live Audit Log</h2>
+          <button id="btn-refresh-audit" type="button" class="btn secondary small" data-testid="btn-refresh-audit">Refresh</button>
+        </div>
+        <p class="hint">Fail-closed mutation records stored in <span class="mono">audit_logs</span>.</p>
+        <div id="audit-list" data-testid="audit-list">Loading audit log...</div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      let currentMe = { authenticated: false };
+
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      function showToast(message, isError) {
+        const el = $('global-toast');
+        el.textContent = message;
+        el.className = 'toast show ' + (isError ? 'err' : 'ok');
+      }
+
+      function switchTab(tabId) {
+        const tabs = document.querySelectorAll('[role="tab"]');
+        tabs.forEach((btn) => {
+          const active = btn.id === tabId;
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          const panel = $(btn.getAttribute('aria-controls'));
+          if (panel) panel.hidden = !active;
+        });
+      }
+
+      document.querySelectorAll('[role="tab"]').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.id));
+      });
+
+      async function api(method, path, body) {
+        const opts = {
+          method,
+          credentials: 'same-origin',
+          headers: {},
+        };
+        if (body !== undefined) {
+          opts.headers['Content-Type'] = 'application/json';
+          opts.body = JSON.stringify(body);
+        }
+        const res = await fetch(path, opts);
+        let data = {};
+        const text = await res.text();
+        try {
+          data = text ? JSON.parse(text) : {};
+        } catch {
+          data = { raw: text };
+        }
+        return { ok: res.ok, status: res.status, data };
+      }
+
+      function fmtTime(ms) {
+        if (!ms) return '';
+        try { return new Date(ms).toLocaleTimeString(); } catch { return String(ms); }
+      }
+
+      function b64urlToUint8(str) {
+        const pad = '='.repeat((4 - (str.length % 4)) % 4);
+        const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
+      function bufToB64url(buf) {
+        const bytes = new Uint8Array(buf);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      async function refreshHealth() {
+        const r = await api('GET', '/api/demo/health');
+        const badge = $('health-badge');
+        if (r.ok) {
+          badge.textContent = 'D1 OK (' + r.data.migrations_applied + ' migrations)';
+          badge.className = 'badge ok';
+        } else {
+          badge.textContent = 'Health Error';
+          badge.className = 'badge err';
+        }
+      }
+
+      async function refreshMe() {
+        const r = await api('GET', '/api/demo/me');
+        if (!r.ok) return;
+        currentMe = r.data;
+        const idBadge = $('identity-badge');
+        const saBadge = $('superadmin-badge');
+        const signOutBtn = $('btn-sign-out');
+        const ownerEmailInput = $('ownership-owner-email');
+
+        if (currentMe.authenticated) {
+          idBadge.textContent = currentMe.email + ' (' + currentMe.user_id.slice(0, 8) + ')';
+          idBadge.className = 'badge ok';
+          saBadge.hidden = !currentMe.is_super_admin;
+          signOutBtn.hidden = false;
+          ownerEmailInput.value = currentMe.email || '';
+        } else {
+          idBadge.textContent = 'Signed out';
+          idBadge.className = 'badge';
+          saBadge.hidden = true;
+          signOutBtn.hidden = true;
+          ownerEmailInput.value = '';
+        }
+      }
+
+      async function refreshOwnership() {
+        const r = await api('GET', '/auth/v1/platform/ownership');
+        if (!r.ok) return;
+        const badge = $('ownership-state-badge');
+        const state = r.data.state || 'unknown';
+        badge.textContent = state.toUpperCase();
+        badge.className = 'badge ' + (state === 'open' ? 'warn' : state === 'closed' ? 'ok' : 'err');
+        $('ownership-owner-label').textContent = 'Owner: ' + (r.data.owner || 'none');
+        $('ownership-tenant-count').textContent = 'Tenants: ' + (r.data.tenant_count ?? 0);
+      }
+
+      async function refreshUsers() {
+        const r = await api('GET', '/api/demo/users');
+        const container = $('users-chips');
+        container.textContent = '';
+        if (!r.ok || !r.data.users || r.data.users.length === 0) {
+          container.textContent = 'No registered users yet.';
+          return;
+        }
+        r.data.users.forEach((u) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn secondary small';
+          btn.textContent = u.email + ' [' + u.id.slice(0, 8) + ']';
+          btn.title = 'Click to fill Account ID: ' + u.id;
+          btn.addEventListener('click', () => {
+            $('owner-account-id').value = u.id;
+            $('role-account-id').value = u.id;
+            showToast('Filled Account ID for ' + u.email + ': ' + u.id, false);
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      async function refreshTenants(forceFetch = false) {
+        const container = $('tenants-list');
+        if (!forceFetch && (!currentMe.authenticated || !currentMe.is_super_admin)) {
+          container.textContent = 'Sign in as SuperAdmin to load the tenant directory.';
+          return;
+        }
+        const r = await api('GET', '/auth/v1/tenants');
+        container.textContent = '';
+        if (!r.ok) {
+          container.textContent = r.data.error_description || 'Sign in as SuperAdmin to list tenants.';
+          return;
+        }
+        const tenants = r.data.tenants || [];
+        if (tenants.length === 0) {
+          container.textContent = 'No tenants provisioned yet.';
+          return;
+        }
+        tenants.forEach((t) => {
+          const item = document.createElement('div');
+          item.className = 'list-item';
+
+          const head = document.createElement('div');
+          head.className = 'list-item-head';
+
+          const title = document.createElement('strong');
+          title.textContent = t.name + ' (' + t.id + ')';
+
+          const badge = document.createElement('span');
+          badge.className = 'badge ' + (t.status === 'active' ? 'ok' : 'err');
+          badge.textContent = t.status;
+
+          head.appendChild(title);
+          head.appendChild(badge);
+          item.appendChild(head);
+
+          const meta = document.createElement('div');
+          meta.className = 'mono';
+          meta.textContent = 'Subdomain: ' + t.subdomain;
+          item.appendChild(meta);
+
+          const actions = document.createElement('div');
+          actions.className = 'row';
+          actions.style.marginTop = '8px';
+
+          const useBtn = document.createElement('button');
+          useBtn.type = 'button';
+          useBtn.className = 'btn secondary small';
+          useBtn.textContent = 'Select Tenant';
+          useBtn.addEventListener('click', () => {
+            $('owner-tenant-id').value = t.id;
+            $('role-tenant-id').value = t.id;
+            $('inv-create-tenant').value = t.id;
+            $('members-tenant-id').value = t.id;
+            $('cedar-tenant-id').value = t.id;
+            $('grant-report-tenant').value = t.id;
+            showToast('Selected tenant: ' + t.id, false);
+          });
+          actions.appendChild(useBtn);
+
+          if (t.status === 'active') {
+            const suspBtn = document.createElement('button');
+            suspBtn.type = 'button';
+            suspBtn.className = 'btn danger small';
+            suspBtn.textContent = 'Suspend';
+            suspBtn.setAttribute('data-testid', 'btn-suspend-' + t.id);
+            suspBtn.addEventListener('click', async () => {
+              const res = await api('POST', '/auth/v1/tenants/' + encodeURIComponent(t.id) + '/suspend', {});
+              if (res.ok) {
+                showToast('Suspended tenant: ' + t.id, false);
+                await refreshAll();
+              } else {
+                showToast('Suspend failed: ' + (res.data.error_description || res.status), true);
+              }
+            });
+            actions.appendChild(suspBtn);
+          }
+
+          item.appendChild(actions);
+          container.appendChild(item);
+        });
+      }
+
+      function addQuickFillButtons(container, email) {
+        const body = email.text_body || '';
+        const row = document.createElement('div');
+        row.className = 'row';
+
+        // 1. Magic Link token
+        const magicMatch = body.match(/[?&]token=([A-Za-z0-9_-]+)/);
+        if (magicMatch) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn small';
+          btn.textContent = 'Fill Magic Token';
+          btn.addEventListener('click', () => {
+            $('magic-verify-token').value = decodeURIComponent(magicMatch[1]);
+            switchTab('tab-auth');
+            showToast('Filled Magic Link token.', false);
+          });
+          row.appendChild(btn);
+        }
+
+        // 2. Email OTP 6-digit code
+        const otpMatch = body.match(/verification code is:\s*(\d{6})/i);
+        if (otpMatch) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn small';
+          btn.textContent = 'Fill OTP ' + otpMatch[1];
+          btn.addEventListener('click', () => {
+            $('otp-verify-email').value = email.recipient;
+            $('otp-verify-code').value = otpMatch[1];
+            switchTab('tab-auth');
+            showToast('Filled Email OTP code.', false);
+          });
+          row.appendChild(btn);
+        }
+
+        // 3. Password reset code + user ID
+        const resetCodeMatch = body.match(/Code:\s*([A-Za-z0-9_-]+)/);
+        const resetUserMatch = body.match(/\/auth\/v1\/users\/([^/\s?]+)\/reset/);
+        if (resetCodeMatch && resetUserMatch) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn small';
+          btn.textContent = 'Fill Reset Form';
+          btn.addEventListener('click', () => {
+            $('reset-user-id').value = decodeURIComponent(resetUserMatch[1]);
+            $('reset-code').value = resetCodeMatch[1];
+            switchTab('tab-auth');
+            showToast('Filled Password Reset user ID and code.', false);
+          });
+          row.appendChild(btn);
+        }
+
+        // 4. Platform ownership proof token
+        const ownerTokenMatch = body.match(/Platform setup verification token:\s*([A-Za-z0-9_-]+)/);
+        if (ownerTokenMatch) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn small';
+          btn.textContent = 'Fill Ownership Token';
+          btn.addEventListener('click', () => {
+            $('ownership-claim-token').value = ownerTokenMatch[1];
+            switchTab('tab-ownership');
+            showToast('Filled Platform Ownership proof token.', false);
+          });
+          row.appendChild(btn);
+        }
+
+        // 5. Tenant invitation ID + proof
+        const invTenantMatch = body.match(/invited to tenant\s+(\S+)\s+as/i);
+        const invIdMatch = body.match(/Invitation ID:\s*(\S+)/i);
+        const invProofMatch = body.match(/Mailbox proof:\s*(\S+)/i);
+        if (invIdMatch && invProofMatch) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn small';
+          btn.textContent = 'Fill Accept Form';
+          btn.addEventListener('click', () => {
+            if (invTenantMatch) {
+              $('inv-accept-tenant').value = invTenantMatch[1];
+              $('inv-activate-tenant').value = invTenantMatch[1];
+            }
+            $('inv-accept-id').value = invIdMatch[1];
+            $('inv-accept-proof').value = invProofMatch[1];
+            switchTab('tab-invitations');
+            showToast('Filled Invitation Accept form.', false);
+          });
+          row.appendChild(btn);
+        }
+
+        if (row.childNodes.length > 0) {
+          container.appendChild(row);
+        }
+      }
+
+      async function refreshOutbox() {
+        const container = $('outbox-list');
+        const r = await api('GET', '/api/demo/outbox');
+        container.textContent = '';
+        if (!r.ok || !r.data.emails || r.data.emails.length === 0) {
+          container.textContent = 'No emails captured yet.';
+          return;
+        }
+        r.data.emails.forEach((em) => {
+          const item = document.createElement('div');
+          item.className = 'list-item';
+
+          const head = document.createElement('div');
+          head.className = 'list-item-head';
+          const subj = document.createElement('strong');
+          subj.textContent = em.subject;
+          const time = document.createElement('span');
+          time.className = 'mono';
+          time.textContent = fmtTime(em.created_at);
+          head.appendChild(subj);
+          head.appendChild(time);
+          item.appendChild(head);
+
+          const to = document.createElement('div');
+          to.className = 'mono';
+          to.textContent = 'To: ' + em.recipient;
+          item.appendChild(to);
+
+          const body = document.createElement('div');
+          body.className = 'email-body';
+          body.textContent = em.text_body;
+          item.appendChild(body);
+
+          addQuickFillButtons(item, em);
+          container.appendChild(item);
+        });
+      }
+
+      async function refreshAudit() {
+        const container = $('audit-list');
+        const r = await api('GET', '/api/demo/audit');
+        container.textContent = '';
+        if (!r.ok || !r.data.logs || r.data.logs.length === 0) {
+          container.textContent = 'No audit records yet.';
+          return;
+        }
+        r.data.logs.forEach((log) => {
+          const item = document.createElement('div');
+          item.className = 'list-item';
+
+          const head = document.createElement('div');
+          head.className = 'list-item-head';
+          const act = document.createElement('strong');
+          act.className = 'mono';
+          act.textContent = log.action;
+          const status = (log.changes && log.changes.status) || 'recorded';
+          const badge = document.createElement('span');
+          badge.className = 'badge ' + (status === 'succeeded' ? 'ok' : status === 'failed' ? 'err' : 'warn');
+          badge.textContent = status;
+          head.appendChild(act);
+          head.appendChild(badge);
+          item.appendChild(head);
+
+          const meta = document.createElement('div');
+          meta.className = 'mono';
+          meta.textContent = log.resource_type + (log.resource_id ? ':' + log.resource_id : '') + ' · ' + fmtTime(log.created_at);
+          item.appendChild(meta);
+
+          container.appendChild(item);
+        });
+      }
+
+      async function refreshAll() {
+        await Promise.all([
+          refreshHealth(),
+          refreshMe(),
+          refreshOwnership(),
+          refreshUsers(),
+          refreshOutbox(),
+          refreshAudit(),
+        ]);
+        await refreshTenants();
+      }
+
+      // Topbar buttons
+      $('btn-refresh-all').addEventListener('click', refreshAll);
+      $('btn-refresh-outbox').addEventListener('click', refreshOutbox);
+      $('btn-refresh-audit').addEventListener('click', refreshAudit);
+      $('btn-refresh-ownership').addEventListener('click', refreshOwnership);
+      $('btn-refresh-tenants').addEventListener('click', () => refreshTenants(true));
+
+      $('btn-sign-out').addEventListener('click', async () => {
+        const r = await api('POST', '/auth/v1/oidc/logout', {});
+        showToast(r.ok ? 'Signed out.' : 'Sign out error: ' + r.status, !r.ok);
+        await refreshAll();
+      });
+
+      // Tab 1: Password Register
+      $('form-register').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = $('reg-email').value.trim();
+        const password = $('reg-password').value;
+        const username = $('reg-username').value.trim();
+        const payload = { email, password };
+        if (username) payload.preferred_username = username;
+        const r = await api('POST', '/auth/v1/users/register', payload);
+        if (r.ok) {
+          $('login-email').value = email;
+          $('login-password').value = password;
+          showToast('Registered user ' + r.data.email + ' (ID: ' + r.data.id + ').', false);
+          await refreshAll();
+        } else {
+          showToast('Register failed (' + r.status + '): ' + (r.data.error_description || JSON.stringify(r.data)), true);
+        }
+      });
+
+      // Tab 1: Password Sign In
+      $('form-login').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('POST', '/auth/v1/oidc/authorize', {
+          email: $('login-email').value.trim(),
+          password: $('login-password').value,
+        });
+        if (r.ok && r.data.status === 'mfa_required') {
+          $('mfa-challenge-id').value = r.data.challenge_id || '';
+          showToast('MFA required. Enter your 6-digit TOTP code in the MFA form.', false);
+        } else if (r.ok && r.data.status === 'authenticated') {
+          showToast('Signed in as user ' + r.data.user_id + '.', false);
+          await refreshAll();
+        } else {
+          showToast('Sign in failed (' + r.status + '): ' + (r.data.error_description || r.data.status || JSON.stringify(r.data)), true);
+        }
+      });
+
+      // Tab 1: Password Reset Request
+      $('form-reset-request').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('POST', '/auth/v1/users/request_reset', {
+          email: $('reset-req-email').value.trim(),
+        });
+        showToast(r.ok ? 'Reset email requested. Check the Captured Email Inbox.' : 'Reset request failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshOutbox();
+      });
+
+      // Tab 1: Complete Password Reset
+      $('form-reset-complete').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const userId = $('reset-user-id').value.trim();
+        const r = await api('PUT', '/auth/v1/users/' + encodeURIComponent(userId) + '/reset', {
+          code: $('reset-code').value.trim(),
+          password: $('reset-new-password').value,
+        });
+        showToast(r.ok ? 'Password updated. All prior sessions revoked.' : 'Reset failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAll();
+      });
+
+      // Tab 1: Passkey Register
+      $('form-passkey-register').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentMe.authenticated) {
+          showToast('Sign in first before registering a passkey.', true);
+          return;
+        }
+        if (!window.PublicKeyCredential) {
+          showToast('This browser does not support WebAuthn passkeys.', true);
+          return;
+        }
+        const start = await api('POST', '/auth/v1/webauthn/register/start', {
+          user_id: currentMe.user_id,
+          email: currentMe.email,
+        });
+        if (!start.ok) {
+          showToast('Passkey start failed: ' + (start.data.error_description || start.status), true);
+          return;
+        }
+        try {
+          const pk = start.data.publicKey;
+          pk.challenge = b64urlToUint8(pk.challenge);
+          pk.user.id = b64urlToUint8(pk.user.id);
+          if (Array.isArray(pk.excludeCredentials)) {
+            pk.excludeCredentials = pk.excludeCredentials.map((c) => ({ ...c, id: b64urlToUint8(c.id) }));
+          }
+          const cred = await navigator.credentials.create({ publicKey: pk });
+          const fin = await api('POST', '/auth/v1/webauthn/register/finish', {
+            session: start.data.session,
+            id: cred.id,
+            name: $('passkey-name').value.trim() || 'Passkey',
+            response: {
+              clientDataJSON: bufToB64url(cred.response.clientDataJSON),
+              attestationObject: bufToB64url(cred.response.attestationObject),
+            },
+          });
+          showToast(fin.ok ? 'Registered passkey ' + fin.data.name + '.' : 'Passkey finish failed: ' + (fin.data.error_description || fin.status), !fin.ok);
+          await refreshAudit();
+        } catch (err) {
+          showToast('Passkey browser error: ' + err.message, true);
+        }
+      });
+
+      // Tab 1: Passkey Sign In
+      $('form-passkey-login').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!window.PublicKeyCredential) {
+          showToast('This browser does not support WebAuthn passkeys.', true);
+          return;
+        }
+        const start = await api('POST', '/auth/v1/passkey/login/start', {
+          email: $('passkey-login-email').value.trim(),
+        });
+        if (!start.ok) {
+          showToast('Passkey login start failed: ' + (start.data.error_description || start.status), true);
+          return;
+        }
+        try {
+          const pk = start.data.publicKey;
+          pk.challenge = b64urlToUint8(pk.challenge);
+          if (Array.isArray(pk.allowCredentials)) {
+            pk.allowCredentials = pk.allowCredentials.map((c) => ({ ...c, id: b64urlToUint8(c.id) }));
+          }
+          const assertion = await navigator.credentials.get({ publicKey: pk });
+          const fin = await api('POST', '/auth/v1/passkey/login/finish', {
+            session: start.data.session,
+            id: assertion.id,
+            response: {
+              clientDataJSON: bufToB64url(assertion.response.clientDataJSON),
+              authenticatorData: bufToB64url(assertion.response.authenticatorData),
+              signature: bufToB64url(assertion.response.signature),
+              userHandle: assertion.response.userHandle ? bufToB64url(assertion.response.userHandle) : null,
+            },
+          });
+          showToast(fin.ok ? 'Signed in with passkey.' : 'Passkey login failed: ' + (fin.data.error_description || fin.status), !fin.ok);
+          await refreshAll();
+        } catch (err) {
+          showToast('Passkey browser error: ' + err.message, true);
+        }
+      });
+
+      // Tab 1: Magic Link
+      $('form-magic-request').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('POST', '/auth/v1/magic-link/request', {
+          email: $('magic-email').value.trim(),
+        });
+        showToast(r.ok ? 'Magic link requested. Check the Captured Email Inbox.' : 'Magic link failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshOutbox();
+        await refreshAudit();
+      });
+
+      async function verifyMagicToken(token) {
+        const r = await api('POST', '/auth/v1/magic-link/verify', { token });
+        showToast(r.ok ? 'Signed in via Magic Link.' : 'Magic Link verify failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAll();
+      }
+
+      $('form-magic-verify').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await verifyMagicToken($('magic-verify-token').value.trim());
+      });
+
+      // Tab 1: Email OTP
+      $('form-otp-request').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = $('otp-req-email').value.trim();
+        const r = await api('POST', '/auth/v1/email-otp/request', { email });
+        if (r.ok) $('otp-verify-email').value = email;
+        showToast(r.ok ? 'Email OTP requested. Check the Captured Email Inbox.' : 'Email OTP failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshOutbox();
+        await refreshAudit();
+      });
+
+      $('form-otp-verify').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('POST', '/auth/v1/email-otp/verify', {
+          email: $('otp-verify-email').value.trim(),
+          code: $('otp-verify-code').value.trim(),
+        });
+        showToast(r.ok ? 'Signed in via Email OTP.' : 'Email OTP verify failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAll();
+      });
+
+      // Tab 1: TOTP MFA
+      $('btn-totp-start').addEventListener('click', async () => {
+        const r = await api('POST', '/auth/v1/mfa/totp/enroll/start', {});
+        const out = $('totp-enroll-output');
+        out.hidden = false;
+        out.textContent = JSON.stringify(r.data, null, 2);
+        showToast(r.ok ? 'TOTP enrollment started. Confirm with a 6-digit code.' : 'TOTP start failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAudit();
+      });
+
+      $('form-totp-confirm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('POST', '/auth/v1/mfa/totp/enroll/confirm', {
+          code: $('totp-confirm-code').value.trim(),
+        });
+        showToast(r.ok ? 'TOTP MFA enrolled.' : 'TOTP confirm failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAudit();
+      });
+
+      $('form-mfa-challenge').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('POST', '/auth/v1/mfa', {
+          challenge_id: $('mfa-challenge-id').value.trim(),
+          code: $('mfa-challenge-code').value.trim(),
+        });
+        showToast(r.ok ? 'MFA challenge verified. Signed in.' : 'MFA verify failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAll();
+      });
+
+      // Tab 1: OIDC Discovery & JWKS
+      $('btn-fetch-discovery').addEventListener('click', async () => {
+        const r = await api('GET', '/.well-known/openid-configuration');
+        $('oidc-output').textContent = JSON.stringify(r.data, null, 2);
+      });
+
+      $('btn-fetch-jwks').addEventListener('click', async () => {
+        const r = await api('GET', '/.well-known/jwks.json');
+        $('oidc-output').textContent = JSON.stringify(r.data, null, 2);
+      });
+
+      // Tab 2: Platform Ownership
+      $('form-ownership-start').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('POST', '/auth/v1/platform/ownership/start', {
+          secret: $('ownership-secret').value,
+        });
+        showToast(r.ok ? 'Ownership mailbox proof sent to ' + r.data.recipient + '.' : 'Ownership start failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAll();
+      });
+
+      $('form-ownership-claim').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const r = await api('POST', '/auth/v1/platform/ownership/claim', {
+          token: $('ownership-claim-token').value.trim(),
+        });
+        showToast(r.ok ? 'Platform ownership claimed by ' + r.data.owner + '.' : 'Claim failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAll();
+      });
+
+      // Tab 3: Tenants & Roles
+      $('form-tenant-create').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = $('tenant-id').value.trim();
+        const payload = {
+          subdomain: $('tenant-subdomain').value.trim(),
+          name: $('tenant-name').value.trim(),
+        };
+        if (id) payload.id = id;
+        const r = await api('POST', '/auth/v1/tenants', payload);
+        showToast(r.ok ? 'Created tenant ' + r.data.id + '.' : 'Create tenant failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAll();
+      });
+
+      $('owner-mode').addEventListener('change', () => {
+        const isTransfer = $('owner-mode').value === 'transfer';
+        $('owner-appoint-group').hidden = isTransfer;
+        $('owner-transfer-group').hidden = !isTransfer;
+      });
+
+      $('form-tenant-owner').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tid = $('owner-tenant-id').value.trim();
+        const isTransfer = $('owner-mode').value === 'transfer';
+        const payload = isTransfer
+          ? { from_account_id: $('owner-from-id').value.trim(), to_account_id: $('owner-to-id').value.trim() }
+          : { account_id: $('owner-account-id').value.trim() };
+        const r = await api('POST', '/auth/v1/tenants/' + encodeURIComponent(tid) + '/owner', payload);
+        showToast(r.ok ? 'TenantOwner ' + r.data.operation + ': ' + r.data.owner : 'TenantOwner failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAll();
+      });
+
+      $('form-tenant-role').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tid = $('role-tenant-id').value.trim();
+        const r = await api('POST', '/auth/v1/tenants/' + encodeURIComponent(tid) + '/roles', {
+          action: $('role-action').value,
+          account_id: $('role-account-id').value.trim(),
+          role: $('role-name').value,
+        });
+        showToast(r.ok ? 'Role ' + r.data.action + ' succeeded.' : 'Role change failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAll();
+      });
+
+      // Tab 4: Invitations, Members & Cedar
+      $('form-invite-create').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tid = $('inv-create-tenant').value.trim();
+        const r = await api('POST', '/auth/v1/tenants/' + encodeURIComponent(tid) + '/invitations', {
+          email: $('inv-create-email').value.trim(),
+          role: $('inv-create-role').value,
+        });
+        showToast(r.ok ? 'Invitation ' + r.data.id + ' sent. Check the Captured Email Inbox.' : 'Invite failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshOutbox();
+        await refreshAudit();
+      });
+
+      $('form-invite-accept').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tid = $('inv-accept-tenant').value.trim();
+        const r = await api('POST', '/auth/v1/tenants/' + encodeURIComponent(tid) + '/invitations/accept', {
+          invitation_id: $('inv-accept-id').value.trim(),
+          proof: $('inv-accept-proof').value.trim(),
+        });
+        if (r.ok) {
+          $('inv-activate-tenant').value = tid;
+          $('inv-activate-account').value = r.data.account_id || '';
+          $('grant-report-tenant').value = tid;
+          $('grant-report-account').value = r.data.account_id || '';
+          showToast('Invitation accepted. Inactive Account ID: ' + r.data.account_id, false);
+          await refreshAudit();
+        } else {
+          showToast('Accept failed: ' + (r.data.error_description || r.status), true);
+        }
+      });
+
+      $('form-invite-activate').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tid = $('inv-activate-tenant').value.trim();
+        const r = await api('POST', '/auth/v1/tenants/' + encodeURIComponent(tid) + '/invitations/activate', {
+          account_id: $('inv-activate-account').value.trim(),
+          password: $('inv-activate-password').value,
+        });
+        showToast(r.ok ? 'Account activated: ' + r.data.account_id : 'Activation failed: ' + (r.data.error_description || r.status), !r.ok);
+        await refreshAll();
+      });
+
+      $('form-members-list').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tid = $('members-tenant-id').value.trim();
+        const r = await api('GET', '/auth/v1/tenants/' + encodeURIComponent(tid) + '/members');
+        const container = $('members-list');
+        container.textContent = '';
+        if (!r.ok) {
+          container.textContent = 'Error: ' + (r.data.error_description || r.status);
+          return;
+        }
+        const members = r.data.members || [];
+        if (members.length === 0) {
+          container.textContent = 'No members in tenant ' + tid + '.';
+          return;
+        }
+        members.forEach((m) => {
+          const item = document.createElement('div');
+          item.className = 'list-item';
+          const head = document.createElement('div');
+          head.className = 'list-item-head';
+          const who = document.createElement('strong');
+          who.textContent = m.email + ' (' + m.role + ')';
+          const st = document.createElement('span');
+          st.className = 'badge ' + (m.state === 'active' ? 'ok' : 'warn');
+          st.textContent = m.state;
+          head.appendChild(who);
+          head.appendChild(st);
+          item.appendChild(head);
+
+          const meta = document.createElement('div');
+          meta.className = 'mono';
+          meta.textContent = 'Account: ' + m.account_id + ' · Methods: ' + (m.linked_methods || []).join(', ');
+          item.appendChild(meta);
+          container.appendChild(item);
+        });
+      });
+
+      $('form-cedar-authz').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tid = $('cedar-tenant-id').value.trim();
+        const action = $('cedar-action').value;
+        const resource = $('cedar-resource').value;
+        let payload = {};
+        if (action === 'read_report' && (resource === 'sales' || resource === 'payroll')) {
+          payload = { report: resource };
+        } else if (resource === 'central_admin') {
+          payload = { service: 'central_administration' };
+        } else if (resource === 'tenant_app') {
+          payload = { service: tid };
+        } else {
+          payload = { report: resource };
+        }
+        const r = await api('POST', '/auth/v1/tenants/' + encodeURIComponent(tid) + '/authorize', payload);
+        const banner = $('cedar-decision-banner');
+        const jsonEl = $('cedar-decision-json');
+        jsonEl.hidden = false;
+        jsonEl.textContent = JSON.stringify(r.data, null, 2);
+        if (r.ok && r.data.decision === 'allowed') {
+          banner.className = 'decision-banner allowed';
+          banner.textContent = 'ALLOWED — Cedar permitted ' + action + ' on ' + resource;
+        } else {
+          banner.className = 'decision-banner denied';
+          banner.textContent = 'DENIED — Cedar denied ' + action + ' on ' + resource;
+        }
+      });
+
+      $('form-grant-report').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tid = $('grant-report-tenant').value.trim();
+        const r = await api('POST', '/api/demo/tenants/' + encodeURIComponent(tid) + '/grant-report', {
+          account_id: $('grant-report-account').value.trim(),
+          report: $('grant-report-name').value,
+        });
+        showToast(r.ok ? 'Granted ' + r.data.report + ' report permission.' : 'Grant failed: ' + (r.data.error || r.status), !r.ok);
+      });
+
+      // Boot sequence: auto-verify ?magic_token= or ?token= if present.
+      (async function init() {
+        await refreshAll();
+        const params = new URLSearchParams(window.location.search);
+        const magic = params.get('magic_token') || params.get('token');
+        if (magic) {
+          $('magic-verify-token').value = magic;
+          await verifyMagicToken(magic);
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>

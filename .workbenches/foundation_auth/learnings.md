@@ -11,6 +11,7 @@
 | L6 | `foundation_http` `:id` path parameter syntax and debug Argon2 test timeout budget | wave-1 | 2026-12-30 |
 | L7 | Portable `foundation_auth` server core on Wasm via `default-features = false` on `foundation_http` and pure-Rust `shared::webauthn` | wave-2 | 2026-12-30 |
 | L8 | Turso lock re-entry on open `AsyncQueryStream` and Cedar `policy_text` vs `entities_json` storage | wave-3 | 2026-12-30 |
+| L9 | Full `foundation_auth` + `foundation_cedar` + `foundation_email` + `foundation_db` stack runs natively on Cloudflare Workers D1 in 4 ms | wave-4 | 2026-12-30 |
 
 See the [imported research findings](#research-findings) section below for prior decisions from `98-foundation-auth-platform`.
 Add new non-obvious findings as `## L1`, `## L2`, and so on using `cause -> effect` format.
@@ -133,3 +134,7 @@ Naive semicolon splitting in `foundation_db` D1 batch execution sends comment-on
 ## L8
 
 Holding an open `AsyncQueryStream` across a nested `foundation_cedar::load_from_store` call re-enters the Turso SQLite connection lock and deadlocks concurrent tests; storing custom JSON grants in `cedar_policies.entities_json` also fails Cedar entity deserialization -> drop every `AsyncQueryStream` before issuing subsequent `QueryStore` calls and encode report permits directly in `cedar_policies.policy_text` with `entities_json = NULL`.
+
+## L9
+
+`IdpHandlerCore`, `foundation_cedar`, `foundation_email`, and all 31 `foundation_db` `DB_CORE` migrations compile into one standalone Cloudflare Workers WebAssembly (Wasm) bundle (`cf-multitenant-auth-app`) and start in 4 ms on live Cloudflare D1 -> use `D1KvStore` with atomic `DELETE ... RETURNING` and `D1CapturedEmailSender` for demo inbox inspection, and always add `[hidden] { display: none !important; }` whenever badge classes set explicit `display: inline-flex`.

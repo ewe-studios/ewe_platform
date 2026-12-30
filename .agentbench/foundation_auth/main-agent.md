@@ -119,3 +119,15 @@ Reviewed impl-multitenancy-stories (62/62 multitenancy_specs pass, wasm32 pass, 
 ## 28 · active
 
 Reviewed verify-wave3 (179/179 pass, 0 problems). Committing and pushing Wave 3 now.
+
+## 29 · active
+
+Reviewed impl-cf-multitenant-app. Running live browser verification on https://cf-multitenant-auth-app.trinoxf.workers.dev before committing Wave 4.
+
+## 30 · active
+
+Reviewed fix-cf-multitenant-ui. Re-verifying live header and network panel in browser before committing Wave 4.
+
+## 31 · active
+
+All 4 waves verified end-to-end including live browser check on Version 6eeb6078-7fb9-479d-af5c-5dfdf2631e40 (zero console errors, zero 4xx/5xx load errors, SuperAdmin pill hidden while signed out). Committing Wave 4 now.
