@@ -16,12 +16,14 @@ use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
     AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
     CanonicalSigningPayload, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
-    LockTaskRequest, MemoryPromiseStore, PauseScheduleRequest, Promise, PromiseConfig, PromiseId,
-    PromiseTransport, QuarantineAlert, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
-    QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule,
-    ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, TickSchedulesReport, UpdateDocumentRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
+    DeadLetterQuery, DeleteScheduleRequest, LockTaskRequest, MemoryPromiseStore,
+    OperationalMetrics, OperationalMetricsQuery, PauseScheduleRequest, Promise, PromiseConfig,
+    PromiseId, PromiseTransport, QuarantineAlert, QuarantineAlertSink, QuarantineListQuery,
+    QuarantinePage, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
+    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest,
+    UpdateDocumentRequest,
 };
 use foundation_core::valtron::SimulatedClock;
 use foundation_durables::promises::{
@@ -747,6 +749,42 @@ pub trait PromiseTransportDriver: Send + Sync {
                 .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
                 .await
         })
+    }
+
+    /// Executes `trigger_promise` through this driver.
+    fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> DriverFuture<
+        '_,
+        Result<TriggerOutcome, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.trigger_promise(req).await })
+    }
+
+    /// Executes `get_operational_metrics` through this driver.
+    fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> DriverFuture<
+        '_,
+        Result<OperationalMetrics, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.get_operational_metrics(query).await })
+    }
+
+    /// Executes `list_dead_letters` through this driver.
+    fn list_dead_letters(
+        &self,
+        query: DeadLetterQuery,
+    ) -> DriverFuture<
+        '_,
+        Result<DeadLetterPage, foundation_core::durable::promises::shared::PromiseStoreError>,
+    > {
+        let transport = self.remote_transport();
+        Box::pin(async move { transport.list_dead_letters(query).await })
     }
 }
 

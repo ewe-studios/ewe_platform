@@ -69,6 +69,9 @@ const PROMISE_PROCEDURES: &[&str] = &[
     procedure::LIST_QUARANTINES,
     procedure::CLEAR_QUARANTINE,
     procedure::GET_ANCESTRY_LATEST,
+    procedure::TRIGGER_PROMISE,
+    procedure::GET_OPERATIONAL_METRICS,
+    procedure::LIST_DEAD_LETTERS,
 ];
 
 /// Protocol listener selection for [`PromiseNativeServer`].

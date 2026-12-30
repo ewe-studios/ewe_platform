@@ -45,6 +45,7 @@ enum AuditEventType {
   AUDIT_EVENT_TYPE_QUARANTINE_ENTERED = 12;
   AUDIT_EVENT_TYPE_QUARANTINE_RELAPSED = 13;
   AUDIT_EVENT_TYPE_QUARANTINE_CLEARED = 14;
+  AUDIT_EVENT_TYPE_PROMISE_TRIGGERED = 15;
 }
 
 enum PromiseErrorKind {
@@ -91,6 +92,9 @@ enum PromiseErrorKind {
   PROMISE_ERROR_KIND_INVALID_QUARANTINE_POLICY = 40;
   PROMISE_ERROR_KIND_QUARANTINED = 41;
   PROMISE_ERROR_KIND_INVALID_ANCESTRY_GROUP_ID = 42;
+  PROMISE_ERROR_KIND_AWAITING_TRIGGER = 43;
+  PROMISE_ERROR_KIND_INVALID_QUERY = 44;
+  PROMISE_ERROR_KIND_NOT_AWAITING_TRIGGER = 45;
 }
 
 enum ScheduleStatus {
@@ -347,6 +351,9 @@ message Promise {
   optional uint64 start_at = 20;
   QuarantinePolicy quarantine_policy = 21;
   optional string ancestry_group_id = 22;
+  bool awaiting_trigger = 23;
+  PromisePayload trigger_payload = 24;
+  optional uint64 triggered_at = 25;
 }
 
 message AncestrySnapshot {
@@ -369,6 +376,7 @@ message PromiseHandle {
   optional string task_id = 12;
   optional TaskStatus task_status = 13;
   optional string ancestry_group_id = 14;
+  bool awaiting_trigger = 15;
 }
 
 // Lossless typed error detail attached to ConnectRPC error responses.
@@ -403,6 +411,7 @@ message CreatePromiseRequest {
   optional uint64 start_at = 13;
   QuarantinePolicy quarantine_policy = 14;
   optional string ancestry_group_id = 15;
+  bool awaiting_trigger = 16;
 }
 
 message CreatePromiseResponse {
@@ -428,6 +437,7 @@ message CreateTaskRequest {
   RetryPolicy retry_policy = 14;
   QuarantinePolicy quarantine_policy = 15;
   optional string ancestry_group_id = 16;
+  bool awaiting_trigger = 17;
 }
 
 message CreateTaskResponse {
@@ -767,6 +777,82 @@ message GetAncestryLatestResponse {
   AncestrySnapshot snapshot = 1;
 }
 
+message TriggerPromiseRequest {
+  SignedEnvelope envelope = 1;
+  oneof target {
+    string promise_id = 2;
+    string unique_name = 3;
+  }
+  PromisePayload trigger_payload = 4;
+  optional string idempotency_key = 5;
+}
+
+message TriggerPromiseResponse {
+  bool triggered = 1;
+  Promise promise = 2;
+}
+
+message MetricsDateRange {
+  uint64 start_ms = 1;
+  uint64 end_ms = 2;
+}
+
+message MetricsTimeFilter {
+  oneof kind {
+    bool all = 1;
+    CalendarDate date = 2;
+    MetricsDateRange range = 3;
+  }
+}
+
+message GetOperationalMetricsRequest {
+  MetricsTimeFilter time_filter = 1;
+  optional string action_name = 2;
+  optional string root_scope = 3;
+  optional string ancestry_group_id = 4;
+}
+
+message ActionFailureCount {
+  string action_name = 1;
+  uint64 failed = 2;
+  uint64 timeout = 3;
+  uint64 cancelled = 4;
+}
+
+message OperationalMetrics {
+  uint64 pending = 1;
+  uint64 awaiting_trigger = 2;
+  uint64 locked = 3;
+  uint64 resolved = 4;
+  uint64 rejected_failed = 5;
+  uint64 rejected_timeout = 6;
+  uint64 rejected_cancelled = 7;
+  uint64 active_quarantines = 8;
+  uint64 total_dead_letters = 9;
+  repeated ActionFailureCount by_action = 10;
+}
+
+message GetOperationalMetricsResponse {
+  OperationalMetrics metrics = 1;
+}
+
+message ListDeadLettersRequest {
+  MetricsTimeFilter time_filter = 1;
+  optional string action_name = 2;
+  optional string root_scope = 3;
+  optional string ancestry_group_id = 4;
+  bool include_failed = 5;
+  bool include_timeout = 6;
+  bool include_cancelled = 7;
+  optional uint64 limit = 8;
+  optional string cursor = 9;
+}
+
+message ListDeadLettersResponse {
+  repeated Promise items = 1;
+  optional string next_cursor = 2;
+}
+
 service PromiseService {
   rpc CreatePromise(CreatePromiseRequest) returns (CreatePromiseResponse);
   rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);
@@ -816,6 +902,13 @@ service PromiseService {
   }
   rpc ClearQuarantine(ClearQuarantineRequest) returns (ClearQuarantineResponse);
   rpc GetAncestryLatest(GetAncestryLatestRequest) returns (GetAncestryLatestResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc TriggerPromise(TriggerPromiseRequest) returns (TriggerPromiseResponse);
+  rpc GetOperationalMetrics(GetOperationalMetricsRequest) returns (GetOperationalMetricsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListDeadLetters(ListDeadLettersRequest) returns (ListDeadLettersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }

@@ -4,12 +4,13 @@ use crate::promises::core::codec::{parse_promise_id, parse_schedule_id};
 use crate::promises::core::config::{PromiseServerError, RegisterWorkerPayload};
 use crate::promises::core::server::PromiseServer;
 use foundation_core::durable::promises::shared::{
-    AuditEventQuery, CancelPromiseRequest, ClearQuarantineRequest, CreatePromiseRequest,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    AuditEventQuery, CalendarDate, CancelPromiseRequest, ClearQuarantineRequest,
+    CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest, DeadLetterQuery,
+    DeleteScheduleRequest, LockTaskRequest, MetricsTimeFilter, OperationalMetricsQuery,
     PauseScheduleRequest, PromiseId, PromiseStore, PromiseStoreError, QuarantineListQuery,
     QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
     ScheduleListQuery, ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
-    UpdateDocumentRequest,
+    TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -22,7 +23,9 @@ pub const HTTP_JSON_ROUTES: &[&str] = &[
     "/healthz",
     "/v1/promises",
     "/v1/promises/by-name/:unique_name",
+    "/v1/promises/by-name/:unique_name/trigger",
     "/v1/promises/:id",
+    "/v1/promises/:id/trigger",
     "/v1/promises/:id/settle",
     "/v1/promises/:id/cancel",
     "/v1/promises/:id/expire-deadline",
@@ -48,6 +51,8 @@ pub const HTTP_JSON_ROUTES: &[&str] = &[
     "/v1/quarantines/clear",
     "/v1/quarantines/:action_name/:version/:scope_key",
     "/v1/ancestry/:group_id",
+    "/v1/metrics/operations",
+    "/v1/dead-letters",
 ];
 
 /// Structured response returned by [`PromiseJsonRouter::handle_request`].
@@ -332,6 +337,121 @@ fn parse_ancestry_exclude_query(
     Ok(None)
 }
 
+fn parse_bool_query_param(key: &str, value: &str) -> Result<bool, PromiseServerError> {
+    match value {
+        "true" | "1" => Ok(true),
+        "false" | "0" => Ok(false),
+        _ => Err(PromiseServerError::InvalidRequest(format!(
+            "invalid {key}: expected true or false"
+        ))),
+    }
+}
+
+fn build_metrics_time_filter(
+    date: Option<&str>,
+    start_ms: Option<&str>,
+    end_ms: Option<&str>,
+) -> Result<MetricsTimeFilter, PromiseServerError> {
+    if date.is_some() && (start_ms.is_some() || end_ms.is_some()) {
+        return Err(PromiseServerError::InvalidRequest(String::from(
+            "cannot combine date with start_ms or end_ms",
+        )));
+    }
+    if let Some(raw_date) = date {
+        let parsed = CalendarDate::parse(raw_date)
+            .map_err(|err| PromiseServerError::InvalidRequest(format!("invalid date: {err}")))?;
+        return Ok(MetricsTimeFilter::Date(parsed));
+    }
+    match (start_ms, end_ms) {
+        (Some(start_raw), Some(end_raw)) => {
+            let start = start_raw.parse::<u64>().map_err(|err| {
+                PromiseServerError::InvalidRequest(format!("invalid start_ms: {err}"))
+            })?;
+            let end = end_raw.parse::<u64>().map_err(|err| {
+                PromiseServerError::InvalidRequest(format!("invalid end_ms: {err}"))
+            })?;
+            Ok(MetricsTimeFilter::DateRange {
+                start_ms: start,
+                end_ms: end,
+            })
+        }
+        (Some(_), None) | (None, Some(_)) => Err(PromiseServerError::InvalidRequest(String::from(
+            "start_ms and end_ms must both be provided",
+        ))),
+        (None, None) => Ok(MetricsTimeFilter::All),
+    }
+}
+
+fn parse_operational_metrics_query(
+    query: Option<&str>,
+) -> Result<OperationalMetricsQuery, PromiseServerError> {
+    let mut date: Option<&str> = None;
+    let mut start_ms: Option<&str> = None;
+    let mut end_ms: Option<&str> = None;
+    let mut parsed = OperationalMetricsQuery::default();
+    if let Some(raw_query) = query {
+        for pair in raw_query.split('&').filter(|s| !s.is_empty()) {
+            let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+            if value.is_empty() {
+                continue;
+            }
+            match key {
+                "date" => date = Some(value),
+                "start_ms" => start_ms = Some(value),
+                "end_ms" => end_ms = Some(value),
+                "action_name" => parsed.action_name = Some(value.to_owned()),
+                "root_scope" => parsed.root_scope = Some(value.to_owned()),
+                "ancestry_group_id" => parsed.ancestry_group_id = Some(value.to_owned()),
+                _ => {}
+            }
+        }
+    }
+    parsed.time_filter = build_metrics_time_filter(date, start_ms, end_ms)?;
+    Ok(parsed)
+}
+
+fn parse_dead_letter_query(query: Option<&str>) -> Result<DeadLetterQuery, PromiseServerError> {
+    let mut date: Option<&str> = None;
+    let mut start_ms: Option<&str> = None;
+    let mut end_ms: Option<&str> = None;
+    let mut parsed = DeadLetterQuery::default();
+    if let Some(raw_query) = query {
+        for pair in raw_query.split('&').filter(|s| !s.is_empty()) {
+            let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+            if value.is_empty() {
+                continue;
+            }
+            match key {
+                "date" => date = Some(value),
+                "start_ms" => start_ms = Some(value),
+                "end_ms" => end_ms = Some(value),
+                "action_name" => parsed.action_name = Some(value.to_owned()),
+                "root_scope" => parsed.root_scope = Some(value.to_owned()),
+                "ancestry_group_id" => parsed.ancestry_group_id = Some(value.to_owned()),
+                "include_failed" => {
+                    parsed.include_failed = parse_bool_query_param("include_failed", value)?;
+                }
+                "include_timeout" => {
+                    parsed.include_timeout = parse_bool_query_param("include_timeout", value)?;
+                }
+                "include_cancelled" => {
+                    parsed.include_cancelled = parse_bool_query_param("include_cancelled", value)?;
+                }
+                "limit" => {
+                    let limit = value.parse::<usize>().map_err(|err| {
+                        PromiseServerError::InvalidRequest(format!("invalid limit: {err}"))
+                    })?;
+                    parsed.limit = limit;
+                }
+                "cursor" => parsed.cursor = Some(value.to_owned()),
+                _ => {}
+            }
+        }
+    }
+    parsed.time_filter = build_metrics_time_filter(date, start_ms, end_ms)?;
+    Ok(parsed)
+}
+
 /// Representational State Transfer (REST) JSON router backed by [`PromiseServer`].
 pub struct PromiseJsonRouter<S: PromiseStore + 'static> {
     server: Arc<PromiseServer<S>>,
@@ -408,6 +528,31 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                 }
             }
 
+            ("POST", ["v1", "promises", "by-name", unique_name, "trigger"]) => {
+                let req: SignedRequest<TriggerPromiseRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let matches_target = matches!(
+                    &req.payload.target,
+                    TriggerTarget::ByName(name) if name.eq_ignore_ascii_case(unique_name)
+                );
+                if !matches_target {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path unique_name does not match signed trigger target",
+                        )),
+                    );
+                }
+                match self.server.trigger_promise(req).await {
+                    Ok(outcome) => HttpJsonResponse::ok_json(&json!({
+                        "triggered": outcome.is_triggered(),
+                        "promise": outcome.into_promise(),
+                    })),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
             ("GET", ["v1", "promises", id_raw]) => {
                 let id = match parse_promise_id(id_raw) {
                     Ok(id) => id,
@@ -418,6 +563,31 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                     Ok(None) => HttpJsonResponse::from_server_error(&PromiseServerError::Store(
                         PromiseStoreError::NotFound,
                     )),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("POST", ["v1", "promises", id_raw, "trigger"]) => {
+                let path_id = match parse_promise_id(id_raw) {
+                    Ok(id) => id,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                let req: SignedRequest<TriggerPromiseRequest> = match decode_json_body(body) {
+                    Ok(v) => v,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                if req.payload.target != TriggerTarget::ById(path_id) {
+                    return HttpJsonResponse::from_server_error(
+                        &PromiseServerError::InvalidRequest(String::from(
+                            "path promise_id does not match signed trigger target",
+                        )),
+                    );
+                }
+                match self.server.trigger_promise(req).await {
+                    Ok(outcome) => HttpJsonResponse::ok_json(&json!({
+                        "triggered": outcome.is_triggered(),
+                        "promise": outcome.into_promise(),
+                    })),
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }
@@ -828,6 +998,28 @@ impl<S: PromiseStore + 'static> PromiseJsonRouter<S> {
                     .await
                 {
                     Ok(snapshot) => HttpJsonResponse::ok_json(&snapshot),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "metrics", "operations"]) => {
+                let parsed_query = match parse_operational_metrics_query(query) {
+                    Ok(q) => q,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.get_operational_metrics(parsed_query).await {
+                    Ok(metrics) => HttpJsonResponse::ok_json(&metrics),
+                    Err(err) => HttpJsonResponse::from_server_error(&err),
+                }
+            }
+
+            ("GET", ["v1", "dead-letters"]) => {
+                let parsed_query = match parse_dead_letter_query(query) {
+                    Ok(q) => q,
+                    Err(err) => return HttpJsonResponse::from_server_error(&err),
+                };
+                match self.server.list_dead_letters(parsed_query).await {
+                    Ok(page) => HttpJsonResponse::ok_json(&page),
                     Err(err) => HttpJsonResponse::from_server_error(&err),
                 }
             }

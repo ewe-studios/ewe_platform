@@ -23,6 +23,7 @@
 | L17 | Story 10 verbatim ancestry codec, create-time AncestrySnapshot wire responses, and GetAncestryLatest | Story 10 | 2026-12-29 |
 | L18 | Story 11 Durable Streams hosts, prefix stripping, DurableStreamDo state cloning, and Wasm timers | Story 11 | 2026-12-30 |
 | L19 | Story 12 cron holiday calendars wire codec, unspecified policy fallback, and active window completion | Story 12 | 2026-12-30 |
+| L20 | Story 13 external triggers, operational metrics, TriggerTarget serde fix, and DurableStream snapshot read fix | Story 13 | 2026-12-30 |
 
 ## L1
 
@@ -213,3 +214,13 @@ Story 12 (`12-cron-calendars-and-windows`) settles and verifies these wire and t
 - `core/codec.rs` decodes `CalendarDate` and `DateRange` fields verbatim without semantic date validation. This preserves client-signed bytes so the store returns typed `PromiseStoreError::InvalidSchedule` (Hypertext Transfer Protocol (HTTP) 400) for invalid ranges such as `start > end`.
 - Plain HTTP JavaScript Object Notation (JSON) `POST /v1/schedules` accepts payloads that omit `calendar` and `holiday_policy` because both fields use `#[serde(default)]` (`None` and `Skip`).
 - `HolidayCalendar::us_federal()` with an active date window skips observed holidays, returns exact `next_run_at` timestamps, and clears `next_run_at` to `None` after the final window tick across Connect Remote Procedure Call (ConnectRPC) and plain HTTP/JSON.
+
+## L20
+
+Story 13 (`13-external-triggers-and-metrics`) settles and verifies these server, stream, and serialization lessons:
+
+- Internally tagged `#[serde(tag = "kind")]` fails to serialize newtype enum variants that contain strings (`TriggerTarget::ById` and `TriggerTarget::ByName`). Adding `content = "value"` (`#[serde(tag = "kind", content = "value", rename_all = "snake_case")]`) fixes JavaScript Object Notation (JSON) serialization across plain Hypertext Transfer Protocol (HTTP) routes and `TriggerStreamMessage`.
+- `DurableStream::read` previously read from the virtual file system (VFS) without capping `read_at` to `meta.len - start`, then clamped `end` to `meta.len`. Under concurrent appends, that race returned new chunks while leaving `cursor.next` at the old offset. Capping `read_at` to `available = meta.len.saturating_sub(start.0)` keeps every read snapshot-consistent.
+- `TriggerStreamReader` registers the stream `Notifier` callback before re-checking `service.read` and stores its active `ResumeSignal` so `TriggerStreamHandle::stop()` wakes a parked reader immediately with zero lost wakeups.
+- `PromiseServer::trigger_promise` notifies `WorkerNotifier` only when `outcome.is_triggered()`, `!is_delayed`, and the linked task status is `Pending` or `Unlocked`.
+- `PromiseServerDo::should_sync_alarm` includes `procedure::TRIGGER_PROMISE` and `POST /v1/promises/.../trigger` so Cloudflare Durable Object (DO) alarms stay synchronized after external triggers.

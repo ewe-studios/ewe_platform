@@ -9,17 +9,18 @@ use foundation_compact::crypto::{ActorPublicKey, RequestSignature};
 use foundation_compact::uuid::UuidV8;
 use foundation_connectrpc::{Code, ConnectError, ErrorDetail};
 use foundation_core::durable::promises::shared::{
-    AncestrySnapshot, AuditEventPage, AuditEventQuery, AuditEventType, BackoffStrategy,
-    CalendarDate, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
+    ActionFailureCount, AncestrySnapshot, AuditEventPage, AuditEventQuery, AuditEventType,
+    BackoffStrategy, CalendarDate, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
     CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
-    DateRange, DeleteScheduleRequest, DocumentMetadata, HolidayCalendar, HolidayPolicy,
-    HolidayRule, LockTaskRequest, MisfirePolicy, ObservedRule, OverlapPolicy, PauseScheduleRequest,
+    DateRange, DeadLetterPage, DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata,
+    HolidayCalendar, HolidayPolicy, HolidayRule, LockTaskRequest, MetricsTimeFilter, MisfirePolicy,
+    ObservedRule, OperationalMetrics, OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest,
     Promise, PromiseAuditEvent, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
     PromiseStoreError, QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord,
     QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy,
     Schedule, ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest,
     SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport,
-    UpdateDocumentRequest, Weekday,
+    TriggerOutcome, TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest, Weekday,
 };
 use std::collections::BTreeMap;
 use std::hash::BuildHasher;
@@ -177,7 +178,7 @@ pub fn encode_audit_event_type(event_type: AuditEventType) -> EnumValue<v1::Audi
         AuditEventType::QuarantineEntered => v1::AuditEventType::QuarantineEntered,
         AuditEventType::QuarantineRelapsed => v1::AuditEventType::QuarantineRelapsed,
         AuditEventType::QuarantineCleared => v1::AuditEventType::QuarantineCleared,
-        AuditEventType::PromiseTriggered => todo!("Story 13 Step 3"),
+        AuditEventType::PromiseTriggered => v1::AuditEventType::PromiseTriggered,
     })
 }
 
@@ -204,6 +205,7 @@ pub fn decode_audit_event_type(
         Some(v1::AuditEventType::QuarantineEntered) => Ok(AuditEventType::QuarantineEntered),
         Some(v1::AuditEventType::QuarantineRelapsed) => Ok(AuditEventType::QuarantineRelapsed),
         Some(v1::AuditEventType::QuarantineCleared) => Ok(AuditEventType::QuarantineCleared),
+        Some(v1::AuditEventType::PromiseTriggered) => Ok(AuditEventType::PromiseTriggered),
         Some(v1::AuditEventType::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
             String::from("missing or unknown audit event type"),
         )),
@@ -777,6 +779,12 @@ pub fn encode_promise(promise: &Promise) -> Result<v1::Promise, PromiseServerErr
         .quarantine_policy
         .map(encode_quarantine_policy)
         .map_or_else(MessageField::none, MessageField::some);
+    let trigger_payload = promise
+        .trigger_payload
+        .as_ref()
+        .map(encode_payload)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
     Ok(v1::Promise {
         id: promise.id.to_string(),
         unique_name: promise.unique_name.clone(),
@@ -800,6 +808,9 @@ pub fn encode_promise(promise: &Promise) -> Result<v1::Promise, PromiseServerErr
         start_at: promise.start_at,
         quarantine_policy,
         ancestry_group_id: promise.ancestry_group_id.clone(),
+        awaiting_trigger: promise.awaiting_trigger,
+        trigger_payload,
+        triggered_at: promise.triggered_at,
         ..Default::default()
     })
 }
@@ -847,9 +858,13 @@ pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> 
         document_version: wire.document_version,
         quarantine_policy,
         ancestry_group_id: wire.ancestry_group_id,
-        awaiting_trigger: false,
-        trigger_payload: None,
-        triggered_at: None,
+        awaiting_trigger: wire.awaiting_trigger,
+        trigger_payload: wire
+            .trigger_payload
+            .into_option()
+            .map(decode_payload)
+            .transpose()?,
+        triggered_at: wire.triggered_at,
     })
 }
 
@@ -1162,6 +1177,7 @@ pub fn encode_create_promise_req(
             .map(encode_quarantine_policy)
             .map_or_else(MessageField::none, MessageField::some),
         ancestry_group_id: req.payload.ancestry_group_id.clone(),
+        awaiting_trigger: req.payload.awaiting_trigger,
         ..Default::default()
     })
 }
@@ -1210,7 +1226,7 @@ pub fn decode_create_promise_req(
             document,
             quarantine_policy,
             ancestry_group_id: wire.ancestry_group_id,
-            awaiting_trigger: false,
+            awaiting_trigger: wire.awaiting_trigger,
         },
     })
 }
@@ -1248,6 +1264,7 @@ pub fn encode_create_task_req(
             .map(encode_quarantine_policy)
             .map_or_else(MessageField::none, MessageField::some),
         ancestry_group_id: req.payload.ancestry_group_id.clone(),
+        awaiting_trigger: req.payload.awaiting_trigger,
         ..Default::default()
     })
 }
@@ -1302,7 +1319,7 @@ pub fn decode_create_task_req(
             retry_policy,
             quarantine_policy,
             ancestry_group_id: wire.ancestry_group_id,
-            awaiting_trigger: false,
+            awaiting_trigger: wire.awaiting_trigger,
         },
     })
 }
@@ -2629,9 +2646,21 @@ fn encode_error_parts(err: &PromiseServerError) -> (Code, v1::PromiseErrorDetail
                 detail.not_ready_start_at = Some(*start_at);
                 (Code::FailedPrecondition, v1::PromiseErrorKind::NotReadyYet)
             }
-            PromiseStoreError::AwaitingTrigger { .. }
-            | PromiseStoreError::NotAwaitingTrigger
-            | PromiseStoreError::InvalidQuery { .. } => todo!("Story 13 Step 3"),
+            PromiseStoreError::AwaitingTrigger { start_at } => {
+                detail.not_ready_start_at = *start_at;
+                (
+                    Code::FailedPrecondition,
+                    v1::PromiseErrorKind::AwaitingTrigger,
+                )
+            }
+            PromiseStoreError::NotAwaitingTrigger => (
+                Code::FailedPrecondition,
+                v1::PromiseErrorKind::NotAwaitingTrigger,
+            ),
+            PromiseStoreError::InvalidQuery { reason } => {
+                detail.message.clone_from(reason);
+                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidQuery)
+            }
             PromiseStoreError::InvalidSchedule { reason } => {
                 detail.message.clone_from(reason);
                 (Code::InvalidArgument, v1::PromiseErrorKind::InvalidSchedule)
@@ -2859,6 +2888,19 @@ fn decode_error_detail(detail: v1::PromiseErrorDetail) -> PromiseServerError {
                 start_at: detail.not_ready_start_at.unwrap_or(0),
             })
         }
+        Some(v1::PromiseErrorKind::AwaitingTrigger) => {
+            PromiseServerError::Store(PromiseStoreError::AwaitingTrigger {
+                start_at: detail.not_ready_start_at,
+            })
+        }
+        Some(v1::PromiseErrorKind::NotAwaitingTrigger) => {
+            PromiseServerError::Store(PromiseStoreError::NotAwaitingTrigger)
+        }
+        Some(v1::PromiseErrorKind::InvalidQuery) => {
+            PromiseServerError::Store(PromiseStoreError::InvalidQuery {
+                reason: detail.message,
+            })
+        }
         Some(v1::PromiseErrorKind::InvalidSchedule) => {
             PromiseServerError::Store(PromiseStoreError::InvalidSchedule {
                 reason: detail.message,
@@ -2946,4 +2988,316 @@ pub fn server_error_to_store(err: PromiseServerError) -> PromiseStoreError {
 #[must_use]
 pub fn empty_error_detail() -> v1::PromiseErrorDetail {
     v1::PromiseErrorDetail::default()
+}
+
+// ── External triggers, operational metrics, and dead-letter conversions ─────
+
+/// Encodes a signed [`TriggerPromiseRequest`] into [`v1::TriggerPromiseRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when payload encoding fails.
+pub fn encode_trigger_promise_req(
+    req: &SignedRequest<TriggerPromiseRequest>,
+) -> Result<v1::TriggerPromiseRequest, PromiseServerError> {
+    let target = match &req.payload.target {
+        TriggerTarget::ById(id) => v1::trigger_promise_request::Target::PromiseId(id.to_string()),
+        TriggerTarget::ByName(name) => {
+            v1::trigger_promise_request::Target::UniqueName(name.clone())
+        }
+    };
+    let trigger_payload = req
+        .payload
+        .trigger_payload
+        .as_ref()
+        .map(encode_payload)
+        .transpose()?
+        .map_or_else(MessageField::none, MessageField::some);
+    Ok(v1::TriggerPromiseRequest {
+        envelope: encode_envelope(req),
+        target: Some(target),
+        trigger_payload,
+        idempotency_key: req.payload.idempotency_key.clone(),
+        ..Default::default()
+    })
+}
+
+/// Decodes a [`v1::TriggerPromiseRequest`] into a signed [`TriggerPromiseRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when envelope, target, or payload is invalid.
+pub fn decode_trigger_promise_req(
+    wire: v1::TriggerPromiseRequest,
+) -> Result<SignedRequest<TriggerPromiseRequest>, PromiseServerError> {
+    let (actor, signature) = decode_envelope(wire.envelope)?;
+    let target = match wire.target {
+        Some(v1::trigger_promise_request::Target::PromiseId(raw)) => {
+            TriggerTarget::ById(parse_promise_id(&raw)?)
+        }
+        Some(v1::trigger_promise_request::Target::UniqueName(name)) => TriggerTarget::ByName(name),
+        None => {
+            return Err(PromiseServerError::InvalidRequest(String::from(
+                "trigger_promise request missing target",
+            )));
+        }
+    };
+    let trigger_payload = wire
+        .trigger_payload
+        .into_option()
+        .map(decode_payload)
+        .transpose()?;
+    Ok(SignedRequest {
+        actor,
+        signature,
+        payload: TriggerPromiseRequest {
+            target,
+            trigger_payload,
+            idempotency_key: wire.idempotency_key,
+        },
+    })
+}
+
+/// Encodes [`TriggerOutcome`] into `(triggered, v1::Promise)`.
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when promise encoding fails.
+pub fn encode_trigger_outcome(
+    outcome: &TriggerOutcome,
+) -> Result<(bool, v1::Promise), PromiseServerError> {
+    Ok((outcome.is_triggered(), encode_promise(outcome.promise())?))
+}
+
+/// Decodes `(triggered, Option<v1::Promise>)` into [`TriggerOutcome`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the promise is missing or malformed.
+pub fn decode_trigger_outcome(
+    triggered: bool,
+    promise: Option<v1::Promise>,
+) -> Result<TriggerOutcome, PromiseServerError> {
+    let wire = promise.ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from("trigger response missing promise"))
+    })?;
+    let domain = decode_promise(wire)?;
+    Ok(if triggered {
+        TriggerOutcome::Triggered(domain)
+    } else {
+        TriggerOutcome::AlreadyTriggered(domain)
+    })
+}
+
+/// Encodes [`MetricsTimeFilter`] into [`v1::MetricsTimeFilter`].
+#[must_use]
+pub fn encode_metrics_time_filter(filter: MetricsTimeFilter) -> v1::MetricsTimeFilter {
+    let kind = match filter {
+        MetricsTimeFilter::All => v1::metrics_time_filter::Kind::All(true),
+        MetricsTimeFilter::Date(date) => {
+            v1::metrics_time_filter::Kind::from(encode_calendar_date(date))
+        }
+        MetricsTimeFilter::DateRange { start_ms, end_ms } => {
+            v1::metrics_time_filter::Kind::from(v1::MetricsDateRange {
+                start_ms,
+                end_ms,
+                ..Default::default()
+            })
+        }
+    };
+    v1::MetricsTimeFilter {
+        kind: Some(kind),
+        ..Default::default()
+    }
+}
+
+/// Decodes an optional [`v1::MetricsTimeFilter`] into [`MetricsTimeFilter`].
+///
+/// Defaults to [`MetricsTimeFilter::All`] when omitted or empty.
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when a calendar date overflows integer bounds.
+pub fn decode_metrics_time_filter(
+    wire: Option<v1::MetricsTimeFilter>,
+) -> Result<MetricsTimeFilter, PromiseServerError> {
+    let Some(filter) = wire else {
+        return Ok(MetricsTimeFilter::All);
+    };
+    match filter.kind {
+        None | Some(v1::metrics_time_filter::Kind::All(_)) => Ok(MetricsTimeFilter::All),
+        Some(v1::metrics_time_filter::Kind::Date(date)) => {
+            Ok(MetricsTimeFilter::Date(decode_calendar_date(&date)?))
+        }
+        Some(v1::metrics_time_filter::Kind::Range(range)) => Ok(MetricsTimeFilter::DateRange {
+            start_ms: range.start_ms,
+            end_ms: range.end_ms,
+        }),
+    }
+}
+
+/// Encodes [`OperationalMetricsQuery`] into [`v1::GetOperationalMetricsRequest`].
+#[must_use]
+pub fn encode_operational_metrics_query(
+    query: &OperationalMetricsQuery,
+) -> v1::GetOperationalMetricsRequest {
+    v1::GetOperationalMetricsRequest {
+        time_filter: MessageField::some(encode_metrics_time_filter(query.time_filter)),
+        action_name: query.action_name.clone(),
+        root_scope: query.root_scope.clone(),
+        ancestry_group_id: query.ancestry_group_id.clone(),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::GetOperationalMetricsRequest`] into [`OperationalMetricsQuery`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `time_filter` is malformed.
+pub fn decode_operational_metrics_query(
+    wire: v1::GetOperationalMetricsRequest,
+) -> Result<OperationalMetricsQuery, PromiseServerError> {
+    Ok(OperationalMetricsQuery {
+        time_filter: decode_metrics_time_filter(wire.time_filter.into_option())?,
+        action_name: wire.action_name,
+        root_scope: wire.root_scope,
+        ancestry_group_id: wire.ancestry_group_id,
+    })
+}
+
+/// Encodes [`OperationalMetrics`] into [`v1::OperationalMetrics`].
+#[must_use]
+pub fn encode_operational_metrics(metrics: &OperationalMetrics) -> v1::OperationalMetrics {
+    v1::OperationalMetrics {
+        pending: metrics.pending,
+        awaiting_trigger: metrics.awaiting_trigger,
+        locked: metrics.locked,
+        resolved: metrics.resolved,
+        rejected_failed: metrics.rejected_failed,
+        rejected_timeout: metrics.rejected_timeout,
+        rejected_cancelled: metrics.rejected_cancelled,
+        active_quarantines: metrics.active_quarantines,
+        total_dead_letters: metrics.total_dead_letters,
+        by_action: metrics
+            .by_action
+            .iter()
+            .map(|item| v1::ActionFailureCount {
+                action_name: item.action_name.clone(),
+                failed: item.failed,
+                timeout: item.timeout,
+                cancelled: item.cancelled,
+                ..Default::default()
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::OperationalMetrics`] into [`OperationalMetrics`].
+#[must_use]
+pub fn decode_operational_metrics(wire: v1::OperationalMetrics) -> OperationalMetrics {
+    OperationalMetrics {
+        pending: wire.pending,
+        awaiting_trigger: wire.awaiting_trigger,
+        locked: wire.locked,
+        resolved: wire.resolved,
+        rejected_failed: wire.rejected_failed,
+        rejected_timeout: wire.rejected_timeout,
+        rejected_cancelled: wire.rejected_cancelled,
+        active_quarantines: wire.active_quarantines,
+        total_dead_letters: wire.total_dead_letters,
+        by_action: wire
+            .by_action
+            .into_iter()
+            .map(|item| ActionFailureCount {
+                action_name: item.action_name,
+                failed: item.failed,
+                timeout: item.timeout,
+                cancelled: item.cancelled,
+            })
+            .collect(),
+    }
+}
+
+/// Encodes [`DeadLetterQuery`] into [`v1::ListDeadLettersRequest`].
+#[must_use]
+pub fn encode_dead_letter_query(query: &DeadLetterQuery) -> v1::ListDeadLettersRequest {
+    v1::ListDeadLettersRequest {
+        time_filter: MessageField::some(encode_metrics_time_filter(query.time_filter)),
+        action_name: query.action_name.clone(),
+        root_scope: query.root_scope.clone(),
+        ancestry_group_id: query.ancestry_group_id.clone(),
+        include_failed: query.include_failed,
+        include_timeout: query.include_timeout,
+        include_cancelled: query.include_cancelled,
+        limit: Some(u64::try_from(query.limit).unwrap_or(u64::MAX)),
+        cursor: query.cursor.clone(),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::ListDeadLettersRequest`] into [`DeadLetterQuery`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `time_filter` or `limit` is invalid.
+pub fn decode_dead_letter_query(
+    wire: v1::ListDeadLettersRequest,
+) -> Result<DeadLetterQuery, PromiseServerError> {
+    let limit = match wire.limit {
+        Some(n) => usize::try_from(n)
+            .map_err(|_| PromiseServerError::InvalidRequest(String::from("limit out of range")))?,
+        None => DeadLetterQuery::default().limit,
+    };
+    Ok(DeadLetterQuery {
+        time_filter: decode_metrics_time_filter(wire.time_filter.into_option())?,
+        action_name: wire.action_name,
+        root_scope: wire.root_scope,
+        ancestry_group_id: wire.ancestry_group_id,
+        include_failed: wire.include_failed,
+        include_timeout: wire.include_timeout,
+        include_cancelled: wire.include_cancelled,
+        limit,
+        cursor: wire.cursor,
+    })
+}
+
+/// Encodes [`DeadLetterPage`] into [`v1::ListDeadLettersResponse`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when any promise fails to encode.
+pub fn encode_dead_letter_page(
+    page: &DeadLetterPage,
+) -> Result<v1::ListDeadLettersResponse, PromiseServerError> {
+    let items = page
+        .items
+        .iter()
+        .map(encode_promise)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(v1::ListDeadLettersResponse {
+        items,
+        next_cursor: page.next_cursor.clone(),
+        ..Default::default()
+    })
+}
+
+/// Decodes [`v1::ListDeadLettersResponse`] into [`DeadLetterPage`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when any promise fails to decode.
+pub fn decode_dead_letter_page(
+    wire: v1::ListDeadLettersResponse,
+) -> Result<DeadLetterPage, PromiseServerError> {
+    let items = wire
+        .items
+        .into_iter()
+        .map(decode_promise)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(DeadLetterPage {
+        items,
+        next_cursor: wire.next_cursor,
+    })
 }

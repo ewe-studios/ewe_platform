@@ -17,7 +17,8 @@ pub use client::{PromiseClientBuilder, PromiseClientProtocol};
 pub use client::{RemotePromiseTransport, RemotePromiseTransportConfig};
 pub use core::{
     promise_router, PromiseRpcService, PromiseServer, PromiseServerConfig, PromiseServerError,
-    RegisterWorkerPayload, WorkerNotifier, WorkerRegistration,
+    RegisterWorkerPayload, TriggerInboxBatchReport, TriggerInboxConfig, TriggerStreamHandle,
+    TriggerStreamMessage, TriggerStreamReader, WorkerNotifier, WorkerRegistration,
 };
 pub use http::{HttpJsonResponse, PromiseJsonRouter};
 

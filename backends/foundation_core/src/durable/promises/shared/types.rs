@@ -3160,7 +3160,7 @@ impl CanonicalSigningPayload for DeleteScheduleRequest {
 
 /// Target selector for `trigger_promise`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum TriggerTarget {
     /// Identifies the target promise by deterministic [`PromiseId`].
     ById(PromiseId),

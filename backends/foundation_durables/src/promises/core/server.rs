@@ -8,11 +8,13 @@ use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
     ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
+    DeleteScheduleRequest, LockTaskRequest, OperationalMetrics, OperationalMetricsQuery,
     PauseScheduleRequest, Promise, PromiseId, PromiseStore, PromiseStoreError, QuarantineListQuery,
     QuarantinePage, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
     Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, TickSchedulesReport, UpdateDocumentRequest,
+    SignedRequest, TaskStatus, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest,
+    UpdateDocumentRequest,
 };
 use futures::future::BoxFuture;
 use std::collections::BTreeMap;
@@ -151,7 +153,12 @@ impl<S: PromiseStore> PromiseServer<S> {
             .promise()
             .start_at
             .is_some_and(|start_at| self.now_ms().is_ok_and(|now| start_at > now));
-        if outcome.is_created() && !is_delayed {
+        let is_gated = outcome.promise().awaiting_trigger
+            && outcome
+                .promise()
+                .start_at
+                .is_none_or(|start_at| self.now_ms().is_ok_and(|now| start_at > now));
+        if outcome.is_created() && !is_delayed && !is_gated {
             if let Some(notifier) = &self.notifier {
                 let endpoint = self.pick_notify_endpoint(&action_name, &version);
                 if let Some(endpoint) = endpoint {
@@ -658,6 +665,74 @@ impl<S: PromiseStore> PromiseServer<S> {
     ) -> Result<AncestrySnapshot, PromiseServerError> {
         self.store
             .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Delivers a signed external trigger to a promise awaiting an external trigger.
+    ///
+    /// Notifies a matching worker only when this call newly triggers the promise, the promise is
+    /// not delayed, and its linked task status is `Pending` or `Unlocked`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when verification, validation, or storage fails.
+    pub async fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> Result<TriggerOutcome, PromiseServerError> {
+        let outcome = self
+            .store
+            .trigger_promise(req)
+            .await
+            .map_err(PromiseServerError::from)?;
+        let promise = outcome.promise();
+        let is_delayed = promise
+            .start_at
+            .is_some_and(|start_at| self.now_ms().is_ok_and(|now| start_at > now));
+        let has_claimable_task = promise
+            .task
+            .as_ref()
+            .is_some_and(|task| matches!(task.status, TaskStatus::Pending | TaskStatus::Unlocked));
+        if outcome.is_triggered() && !is_delayed && has_claimable_task {
+            if let Some(notifier) = &self.notifier {
+                if let Some(endpoint) =
+                    self.pick_notify_endpoint(&promise.action_name, &promise.version)
+                {
+                    notifier.notify_task_ready(&endpoint, promise.id).await;
+                }
+            }
+        }
+        Ok(outcome)
+    }
+
+    /// Computes operational promise and failure metrics matching `query`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when query validation or storage fails.
+    pub async fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> Result<OperationalMetrics, PromiseServerError> {
+        self.store
+            .get_operational_metrics(query)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Lists dead-letter promises matching `query` in deterministic `(settled_at DESC, id DESC)`
+    /// order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when query validation or storage fails.
+    pub async fn list_dead_letters(
+        &self,
+        query: DeadLetterQuery,
+    ) -> Result<DeadLetterPage, PromiseServerError> {
+        self.store
+            .list_dead_letters(query)
             .await
             .map_err(PromiseServerError::from)
     }

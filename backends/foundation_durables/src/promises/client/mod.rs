@@ -2,15 +2,18 @@
 
 use crate::promises::core::codec::{
     decode_ancestry_snapshot, decode_audit_page, decode_create_outcome,
-    decode_create_schedule_outcome, decode_promise, decode_quarantine_page,
-    decode_quarantine_record, decode_schedule, decode_schedule_page, decode_tick_schedules_report,
+    decode_create_schedule_outcome, decode_dead_letter_page, decode_operational_metrics,
+    decode_promise, decode_quarantine_page, decode_quarantine_record, decode_schedule,
+    decode_schedule_page, decode_tick_schedules_report, decode_trigger_outcome,
     decode_worker_registration, encode_audit_query, encode_cancel_promise_req,
     encode_clear_quarantine_req, encode_create_promise_req, encode_create_schedule_req,
-    encode_create_task_req, encode_delete_schedule_req, encode_heartbeat_task_req,
-    encode_lock_task_req, encode_pause_schedule_req, encode_quarantine_list_query,
+    encode_create_task_req, encode_dead_letter_query, encode_delete_schedule_req,
+    encode_heartbeat_task_req, encode_lock_task_req, encode_operational_metrics_query,
+    encode_pause_schedule_req, encode_quarantine_list_query,
     encode_register_worker_req_with_endpoint, encode_resume_schedule_req,
     encode_schedule_list_query, encode_settle_promise_req, encode_settle_task_req,
-    encode_unlock_task_req, encode_update_document_req, rpc_error_to_server, server_error_to_store,
+    encode_trigger_promise_req, encode_unlock_task_req, encode_update_document_req,
+    rpc_error_to_server, server_error_to_store,
 };
 use crate::promises::core::config::{
     PromiseServerError, RegisterWorkerPayload, WorkerRegistration,
@@ -32,12 +35,13 @@ use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
     ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest, NameLimits,
-    PauseScheduleRequest, Promise, PromiseFuture, PromiseId, PromiseStoreError, PromiseTransport,
-    QuarantineListQuery, QuarantinePage, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest,
-    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
-    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
-    UpdateDocumentRequest,
+    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
+    DeleteScheduleRequest, LockTaskRequest, NameLimits, OperationalMetrics,
+    OperationalMetricsQuery, PauseScheduleRequest, Promise, PromiseFuture, PromiseId,
+    PromiseStoreError, PromiseTransport, QuarantineListQuery, QuarantinePage, QuarantineRecord,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId,
+    ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest, UpdateDocumentRequest,
 };
 #[cfg(not(target_family = "wasm"))]
 use foundation_core::durable::promises::shared::{ClientConfig, DurableTaskClient};
@@ -818,22 +822,47 @@ impl PromiseTransport for RemotePromiseTransport {
 
     fn trigger_promise(
         &self,
-        _req: SignedRequest<foundation_core::durable::promises::shared::TriggerPromiseRequest>,
-    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::TriggerOutcome> {
-        Box::pin(SendWrapper::new(async move { todo!("Story 13 Step 3") }))
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, TriggerOutcome> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_trigger_promise_req(&req).map_err(server_error_to_store)?;
+            let resp = client
+                .trigger_promise(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            decode_trigger_outcome(resp.msg.triggered, resp.msg.promise.into_option())
+                .map_err(server_error_to_store)
+        }))
     }
 
     fn get_operational_metrics(
         &self,
-        _query: foundation_core::durable::promises::shared::OperationalMetricsQuery,
-    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::OperationalMetrics> {
-        Box::pin(SendWrapper::new(async move { todo!("Story 13 Step 3") }))
+        query: OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, OperationalMetrics> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_operational_metrics_query(&query);
+            let resp = client
+                .get_operational_metrics(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            match resp.msg.metrics.into_option() {
+                Some(wire) => Ok(decode_operational_metrics(wire)),
+                None => Ok(OperationalMetrics::default()),
+            }
+        }))
     }
 
-    fn list_dead_letters(
-        &self,
-        _query: foundation_core::durable::promises::shared::DeadLetterQuery,
-    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::DeadLetterPage> {
-        Box::pin(SendWrapper::new(async move { todo!("Story 13 Step 3") }))
+    fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage> {
+        Box::pin(SendWrapper::new(async move {
+            let client = self.client_for_store()?;
+            let wire_req = encode_dead_letter_query(&query);
+            let resp = client
+                .list_dead_letters(RpcCtx::background(), Request::new(wire_req))
+                .await
+                .map_err(map_rpc_store_err)?;
+            decode_dead_letter_page(resp.msg).map_err(server_error_to_store)
+        }))
     }
 }

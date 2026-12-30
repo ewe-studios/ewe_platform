@@ -3,13 +3,15 @@
 use crate::promises::core::codec::{
     decode_audit_query, decode_cancel_promise_req, decode_clear_quarantine_req,
     decode_create_promise_req, decode_create_schedule_req, decode_create_task_req,
-    decode_delete_schedule_req, decode_heartbeat_task_req, decode_lock_task_req,
-    decode_pause_schedule_req, decode_quarantine_list_query, decode_register_worker_req,
-    decode_resume_schedule_req, decode_schedule_list_query, decode_settle_promise_req,
-    decode_settle_task_req, decode_unlock_task_req, decode_update_document_req,
+    decode_dead_letter_query, decode_delete_schedule_req, decode_heartbeat_task_req,
+    decode_lock_task_req, decode_operational_metrics_query, decode_pause_schedule_req,
+    decode_quarantine_list_query, decode_register_worker_req, decode_resume_schedule_req,
+    decode_schedule_list_query, decode_settle_promise_req, decode_settle_task_req,
+    decode_trigger_promise_req, decode_unlock_task_req, decode_update_document_req,
     encode_ancestry_snapshot, encode_audit_page, encode_create_outcome,
-    encode_create_schedule_outcome, encode_promise, encode_quarantine_page,
-    encode_quarantine_record, encode_schedule, encode_schedule_page, encode_tick_schedules_report,
+    encode_create_schedule_outcome, encode_dead_letter_page, encode_operational_metrics,
+    encode_promise, encode_quarantine_page, encode_quarantine_record, encode_schedule,
+    encode_schedule_page, encode_tick_schedules_report, encode_trigger_outcome,
     encode_worker_registration, parse_promise_id, parse_schedule_id, server_error_to_rpc,
 };
 use crate::promises::core::config::PromiseServerError;
@@ -536,6 +538,53 @@ impl<S: PromiseStore + 'static> PromiseService for PromiseRpcService<S> {
             snapshot: MessageField::some(encoded),
             ..Default::default()
         }))
+    }
+
+    async fn trigger_promise(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::TriggerPromiseRequest>,
+    ) -> ConnectResult<Response<v1::TriggerPromiseResponse>> {
+        let req = decode_trigger_promise_req(request.msg).map_err(rpc_err)?;
+        let outcome = self.server.trigger_promise(req).await.map_err(rpc_err)?;
+        let (triggered, promise) = encode_trigger_outcome(&outcome).map_err(rpc_err)?;
+        Ok(Response::new(v1::TriggerPromiseResponse {
+            triggered,
+            promise: MessageField::some(promise),
+            ..Default::default()
+        }))
+    }
+
+    async fn get_operational_metrics(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::GetOperationalMetricsRequest>,
+    ) -> ConnectResult<Response<v1::GetOperationalMetricsResponse>> {
+        let query = decode_operational_metrics_query(request.msg).map_err(rpc_err)?;
+        let metrics = self
+            .server
+            .get_operational_metrics(query)
+            .await
+            .map_err(rpc_err)?;
+        Ok(Response::new(v1::GetOperationalMetricsResponse {
+            metrics: MessageField::some(encode_operational_metrics(&metrics)),
+            ..Default::default()
+        }))
+    }
+
+    async fn list_dead_letters(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<v1::ListDeadLettersRequest>,
+    ) -> ConnectResult<Response<v1::ListDeadLettersResponse>> {
+        let query = decode_dead_letter_query(request.msg).map_err(rpc_err)?;
+        let page = self
+            .server
+            .list_dead_letters(query)
+            .await
+            .map_err(rpc_err)?;
+        let resp = encode_dead_letter_page(&page).map_err(rpc_err)?;
+        Ok(Response::new(resp))
     }
 }
 

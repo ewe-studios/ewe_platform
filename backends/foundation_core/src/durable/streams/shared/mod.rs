@@ -1410,17 +1410,21 @@ impl DurableStreamStore for DurableStream {
             ReadFrom::Tail => VfsOffset(meta.len),
         };
         let is_json = meta.content_type.is_json();
-        let limit = req.limit.max_bytes.unwrap_or(usize::MAX);
-        let mut bytes = self.vfs.read_at(name, &start, limit).await?;
-        if is_json && limit != usize::MAX {
-            let remaining = meta.len.saturating_sub(start.0);
-            if (bytes.len() as u64) < remaining {
-                // Keep whole messages only. A window with no newline holds one
-                // message larger than the budget, so read the rest of it.
-                match bytes.iter().rposition(|byte| *byte == b'\n') {
-                    Some(position) => bytes.truncate(position + 1),
-                    None => bytes = self.vfs.read_at(name, &start, usize::MAX).await?,
-                }
+        let remaining = meta.len.saturating_sub(start.0);
+        let available = usize::try_from(remaining).unwrap_or(usize::MAX);
+        let requested_limit = req.limit.max_bytes.unwrap_or(usize::MAX);
+        let limit = requested_limit.min(available);
+        let mut bytes = if limit == 0 {
+            Vec::new()
+        } else {
+            self.vfs.read_at(name, &start, limit).await?
+        };
+        if is_json && requested_limit != usize::MAX && (bytes.len() as u64) < remaining {
+            // Keep whole messages only. A window with no newline holds one
+            // message larger than the budget, so read the rest of it up to `available`.
+            match bytes.iter().rposition(|byte| *byte == b'\n') {
+                Some(position) => bytes.truncate(position + 1),
+                None => bytes = self.vfs.read_at(name, &start, available).await?,
             }
         }
         let max_chunks = req.limit.max_chunks.unwrap_or(usize::MAX);
