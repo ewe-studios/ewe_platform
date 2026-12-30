@@ -1,0 +1,128 @@
+# Serialized mobile test suites and component groups for continuous integration (CI).
+
+runner:
+  lock_poll_millis: 25
+  lock_timeout_seconds: 1800
+
+defaults:
+  android:
+    device: emulator-5554
+    device_env: EWE_ANDROID_SERIAL
+    profile: uat
+  ios:
+    device: "3EB9B00E-CB1F-43CE-9112-87F089994590"
+    device_env: EWE_IOS_UDID
+    profile: uat
+
+suites:
+  android:
+    acceptance:
+      package: component_explorer
+      test: acceptance
+      features: "server,android-acceptance"
+      extra_args:
+        - "--test-threads=1"
+      filter_template: "{component}::android::"
+      component_filters:
+        alert_dialog: "alert_dialog_live::android::"
+        color_picker: "color_picker_sheet::"
+        shell: "shell_scroll_android::"
+    visuals:
+      package: component_explorer
+      test: visuals
+      features: "server,android-visuals"
+      extra_args:
+        - "--test-threads=1"
+      filter_template: "{component}::android::"
+      component_filters: {}
+  ios:
+    acceptance:
+      package: component_explorer
+      test: acceptance
+      features: "server,ios-acceptance"
+      extra_args:
+        - "--test-threads=1"
+      filter_template: "{component}::ios::"
+      component_filters:
+        alert_dialog: "alert_dialog_live::ios::"
+        color_picker: "color_picker_sheet::"
+    visuals:
+      package: component_explorer
+      test: visuals
+      features: "server,ios-visuals"
+      extra_args:
+        - "--test-threads=1"
+      filter_template: "{component}::ios::"
+      component_filters: {}
+
+groups:
+  tier1:
+    - diff
+    - editor
+    - editor_diff
+    - sheet
+    - message
+    - chart
+    - dialog
+    - alert_dialog
+    - combobox
+    - date_picker
+    - dropdown_button
+    - form
+    - radio
+    - accordion
+  tier2:
+    - button
+    - input
+    - checkbox
+    - switch
+    - menu
+    - tabs
+    - select
+    - slider
+    - alert
+    - color_picker
+    - shell
+    - notification
+    - popover
+    - tooltip
+    - carousel
+    - calendar
+    - table
+    - tree
+    - picker
+  tier3: []
+  all:
+    - diff
+    - editor
+    - editor_diff
+    - sheet
+    - message
+    - chart
+    - dialog
+    - alert_dialog
+    - combobox
+    - date_picker
+    - dropdown_button
+    - form
+    - radio
+    - accordion
+    - button
+    - input
+    - checkbox
+    - switch
+    - menu
+    - tabs
+    - select
+    - slider
+    - alert
+    - color_picker
+    - shell
+    - notification
+    - popover
+    - tooltip
+    - carousel
+    - calendar
+    - table
+    - tree
+    - picker
