@@ -102,24 +102,187 @@
       req.httpBody = bytes
       req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
       req.setValue(lock.withLock { handshake }, forHTTPHeaderField: "X-Ewe-Hello")
-      let (stream, response) = try await session.bytes(for: req)
-      guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status)
-      else {
-        throw CoreError.Transport(
-          detail:
-            "Action request failed with HTTP status \((response as? HTTPURLResponse)?.statusCode ?? 0)"
-        )
+      return try await BoundedHTTPStream.readSingleFrame(
+        session: session, request: req, limit: limit
+      )
+    }
+  }
+
+  /// Streams HTTP response chunks via a per-task delegate so large frames avoid byte-by-byte async iteration.
+  enum BoundedHTTPStream {
+    private final class TaskBox: @unchecked Sendable {
+      private let lock = NSLock()
+      private var task: URLSessionDataTask?
+      private var cancelled = false
+
+      func attach(_ task: URLSessionDataTask) {
+        let shouldCancel = lock.withLock { () -> Bool in
+          self.task = task
+          return cancelled
+        }
+        if shouldCancel { task.cancel() }
       }
-      if status == 204 { return nil }
+
+      func cancel() {
+        let active = lock.withLock { () -> URLSessionDataTask? in
+          cancelled = true
+          return task
+        }
+        active?.cancel()
+      }
+    }
+
+    private final class Delegate<Output: Sendable>: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+      private let lock = NSLock()
+      private var continuation: CheckedContinuation<Output, Error>?
+      private let onStatus: (Int) -> Error?
+      private let onChunk: (Data) throws -> Void
+      private let onFinish: (Int) throws -> Output
+      private var statusCode: Int = 0
+      private var finished = false
+
+      init(
+        continuation: CheckedContinuation<Output, Error>,
+        onStatus: @escaping (Int) -> Error?,
+        onChunk: @escaping (Data) throws -> Void,
+        onFinish: @escaping (Int) throws -> Output
+      ) {
+        self.continuation = continuation
+        self.onStatus = onStatus
+        self.onChunk = onChunk
+        self.onFinish = onFinish
+      }
+
+      private func complete(_ result: Result<Output, Error>) {
+        let active: CheckedContinuation<Output, Error>? = lock.withLock {
+          guard !finished else { return nil }
+          finished = true
+          let next = continuation
+          continuation = nil
+          return next
+        }
+        active?.resume(with: result)
+      }
+
+      func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+      ) {
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        statusCode = code
+        if let error = onStatus(code) {
+          completionHandler(.cancel)
+          complete(.failure(error))
+          return
+        }
+        completionHandler(.allow)
+      }
+
+      func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        do {
+          try lock.withLock {
+            guard !finished else { return }
+            try onChunk(data)
+          }
+        } catch {
+          dataTask.cancel()
+          complete(.failure(error))
+        }
+      }
+
+      func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error {
+          complete(.failure(error))
+          return
+        }
+        do {
+          let output = try lock.withLock { () -> Output? in
+            guard !finished else { return nil }
+            return try onFinish(statusCode)
+          }
+          if let output { complete(.success(output)) }
+        } catch {
+          complete(.failure(error))
+        }
+      }
+    }
+
+    static func readSingleFrame(
+      session: URLSession, request: URLRequest, limit: Int
+    ) async throws -> Data? {
       var parser = LengthPrefixedFrames(limit: limit)
       var reply: Data?
-      for try await byte in stream {
-        if reply != nil { throw CoreError.Transport(detail: "Expected one response frame") }
-        reply = try parser.next(byte)
+      let box = TaskBox()
+      return try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data?, Error>) in
+          let delegate = Delegate<Data?>(
+            continuation: continuation,
+            onStatus: { status in
+              guard (200..<300).contains(status) else {
+                return CoreError.Transport(detail: "Action request failed with HTTP status \(status)")
+              }
+              return nil
+            },
+            onChunk: { chunk in
+              try parser.append(chunk) { frame in
+                if reply != nil {
+                  throw CoreError.Transport(detail: "Expected one response frame")
+                }
+                reply = frame
+              }
+            },
+            onFinish: { status in
+              if status == 204 { return nil }
+              try parser.finish()
+              guard let reply else { throw CoreError.Transport(detail: "Missing response frame") }
+              return reply
+            }
+          )
+          let task = session.dataTask(with: request)
+          task.delegate = delegate
+          box.attach(task)
+          task.resume()
+        }
+      } onCancel: {
+        box.cancel()
       }
-      try parser.finish()
-      guard let reply else { throw CoreError.Transport(detail: "Missing response frame") }
-      return reply
+    }
+
+    static func readBoundedBody(
+      session: URLSession, request: URLRequest, limit: Int
+    ) async throws -> Data {
+      var buffer = Data()
+      let box = TaskBox()
+      return try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
+          let delegate = Delegate<Data>(
+            continuation: continuation,
+            onStatus: { status in
+              guard (200..<300).contains(status) else {
+                return URLError(.badServerResponse)
+              }
+              return nil
+            },
+            onChunk: { chunk in
+              guard buffer.count + chunk.count <= limit else {
+                throw URLError(.dataLengthExceedsMaximum)
+              }
+              buffer.append(chunk)
+            },
+            onFinish: { _ in
+              return buffer
+            }
+          )
+          let task = session.dataTask(with: request)
+          task.delegate = delegate
+          box.attach(task)
+          task.resume()
+        }
+      } onCancel: {
+        box.cancel()
+      }
     }
   }
 

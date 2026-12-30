@@ -81,11 +81,14 @@ impl MessagePanel for IosMessage<'_> {
 
     async fn text(&mut self, name: &str) -> Option<String> {
         let _ = self.scroll_to_element(name).await;
-        self.driver.read_element(name).await.ok().map(|state| {
-            if state.label.is_empty() {
-                state.value.unwrap_or_default()
+        self.driver.read_element(name).await.ok().and_then(|state| {
+            if !state.exists {
+                return None;
+            }
+            if let Some(value) = state.value.filter(|value| !value.is_empty()) {
+                Some(value)
             } else {
-                state.label
+                Some(state.label)
             }
         })
     }

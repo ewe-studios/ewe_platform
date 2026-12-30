@@ -251,14 +251,22 @@ final class ExplorerUITests: XCTestCase {
       guard let element = locate(id: id, in: app, timeout: timeout, maxScroll: maxScroll) else {
         return .failure("Element '\(id)' not found for type")
       }
-      safeTap(element: element, in: app)
-      element.typeText(text)
+      let target = resolveTextInput(from: element)
+      guard target.exists || target.waitForExistence(timeout: min(timeout, 2.0)) else {
+        return .failure("Text input '\(id)' did not exist before typing")
+      }
+      guard ensureKeyboardFocus(on: target, in: app) else {
+        return .failure("Text input '\(id)' did not acquire focus before typing")
+      }
+      target.typeText(text)
       // Verify typed text read-back and retry once if synthetic keystrokes dropped.
-      if element.elementType != .secureTextField && !text.isEmpty {
-        let observed = (element.value as? String) ?? ""
+      if !text.isEmpty && target.exists && target.elementType != .secureTextField {
+        let observed = (target.value as? String) ?? ""
         if !observed.contains(text) {
-          clearField(element: element, in: app)
-          element.typeText(text)
+          clearField(element: target, in: app)
+          if ensureKeyboardFocus(on: target, in: app) {
+            target.typeText(text)
+          }
         }
       }
       return .success()
@@ -271,7 +279,8 @@ final class ExplorerUITests: XCTestCase {
       guard let element = locate(id: id, in: app, timeout: timeout, maxScroll: maxScroll) else {
         return .failure("Element '\(id)' not found for clear")
       }
-      clearField(element: element, in: app)
+      let target = resolveTextInput(from: element)
+      clearField(element: target, in: app)
       return .success()
     }
 
@@ -502,17 +511,73 @@ final class ExplorerUITests: XCTestCase {
     RunLoop.current.run(until: Date().addingTimeInterval(0.08))
   }
 
+  /// Resolve an inner text input when the matched identifier belongs to a wrapper container.
+  private func resolveTextInput(from element: XCUIElement) -> XCUIElement {
+    guard element.exists else { return element }
+    switch element.elementType {
+    case .textField, .searchField, .secureTextField, .textView:
+      return element
+    default:
+      break
+    }
+    let textField = element.textFields.firstMatch
+    if textField.exists {
+      return textField
+    }
+    let searchField = element.searchFields.firstMatch
+    if searchField.exists {
+      return searchField
+    }
+    let secureField = element.secureTextFields.firstMatch
+    if secureField.exists {
+      return secureField
+    }
+    let textView = element.textViews.firstMatch
+    if textView.exists {
+      return textView
+    }
+    return element
+  }
+
+  /// Check whether an element currently owns keyboard focus without raising KVC exceptions.
+  private func hasKeyboardFocus(_ element: XCUIElement) -> Bool {
+    guard element.exists else { return false }
+    let selector = Selector(("hasKeyboardFocus"))
+    guard element.responds(to: selector) else { return false }
+    return (element.value(forKey: "hasKeyboardFocus") as? Bool) == true
+  }
+
+  /// Tap the input safely and wait for focus before sending synthetic keystrokes.
+  private func ensureKeyboardFocus(on target: XCUIElement, in app: XCUIApplication) -> Bool {
+    guard target.exists else { return false }
+    let canQueryFocus = target.responds(to: Selector(("hasKeyboardFocus")))
+    for attempt in 0..<2 {
+      safeTap(element: target, in: app)
+      let deadline = Date().addingTimeInterval(attempt == 0 ? 0.35 : 0.5)
+      while Date() < deadline {
+        if !target.exists { return false }
+        if hasKeyboardFocus(target) { return true }
+        if !canQueryFocus && app.keyboards.firstMatch.exists { return true }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+      }
+      if hasKeyboardFocus(target) { return true }
+    }
+    return target.exists && (!canQueryFocus || hasKeyboardFocus(target))
+  }
+
   private func clearField(element: XCUIElement, in app: XCUIApplication) {
-    let clearButton = element.buttons["Clear text"].firstMatch
+    let target = resolveTextInput(from: element)
+    guard target.exists else { return }
+    let clearButton = target.buttons["Clear text"].firstMatch
     if clearButton.exists && clearButton.isHittable {
       clearButton.tap()
       return
     }
-    safeTap(element: element, in: app)
-    let current = (element.value as? String) ?? ""
+    guard ensureKeyboardFocus(on: target, in: app) else { return }
+    let current = (target.value as? String) ?? ""
     if !current.isEmpty {
       let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count)
-      element.typeText(deletes)
+      target.typeText(deletes)
     }
   }
 

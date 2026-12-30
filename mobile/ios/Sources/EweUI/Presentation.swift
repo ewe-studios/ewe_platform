@@ -190,6 +190,15 @@
               }
               .accessibilityIdentifier(backButton.props[.id]?.description ?? "panel-back")
             }
+            if let titleText = title?.text, !titleText.isEmpty {
+              ToolbarItem(placement: .principal) {
+                Text(titleText)
+                  .font(.headline)
+                  .lineLimit(1)
+                  .accessibilityIdentifier("panel-title")
+                  .accessibilityAddTraits(.isHeader)
+              }
+            }
           }
           ToolbarItemGroup(placement: .primaryAction) {
             ForEach(children.filter { $0.kind == .toolbarButton && $0 !== backButton }, id: \.identity) { action in

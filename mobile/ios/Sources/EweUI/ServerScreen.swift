@@ -132,18 +132,10 @@
       }
     }
 
-    @MainActor private func readInitial(_ request: URLRequest, limit: Int) async throws -> Data {
-        let (bytes, response) = try await session.bytes(for: request)
-        guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status)
-        else {
-          throw URLError(.badServerResponse)
-        }
-        var first = Data()
-        for try await byte in bytes {
-          guard first.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
-          first.append(byte)
-        }
-        return first
+    private nonisolated func readInitial(_ request: URLRequest, limit: Int) async throws -> Data {
+      try await BoundedHTTPStream.readBoundedBody(
+        session: session, request: request, limit: limit
+      )
     }
 
     private func connect() async {

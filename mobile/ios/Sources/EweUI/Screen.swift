@@ -1338,29 +1338,48 @@ import SwiftUI
           Color.clear.frame(width: 0, height: 0).accessibilityElement(children: .ignore)
             .accessibilityLabel("Unsupported content"))
       }
-      let identified: AnyView
-      switch n.kind {
-      case .list, .stack, .overlay, .scroll, .bottomSheet, .toolbar, .select, .combobox, .command,
-        .rangeSlider:
-        identified = AnyView(content.accessibilityElement(children: .contain))
-      default: identified = content
-      }
-      let styled = identified.modifier(
+      let styledBase = content.modifier(
         EweNodeStyle(
           theme: screen.theme, node: n, sizeNode: !isGrowSpacer && !isCarouselViewport,
           applyPadding: n.kind != .button))
         .disabled(n.props[.enabled] == .bool(false))
+      let identified: AnyView
+      switch n.kind {
+      case .list, .stack, .overlay, .scroll, .bottomSheet, .toolbar, .select, .combobox, .command,
+        .rangeSlider:
+        identified = AnyView(styledBase.accessibilityElement(children: .contain))
+      default:
+        identified = AnyView(styledBase)
+      }
+      let styled = identified
         .accessibilityIdentifier(n.props[.id]?.description ?? "ewe-node-\(n.id)")
       let accessible: AnyView
       if case .text(let label) = n.props[.a11yLabel] {
+        let preservesVisibleText: String? = {
+          guard let visibleText = n.text, !visibleText.isEmpty, visibleText != label else {
+            return nil
+          }
+          switch n.kind {
+          case .button, .text:
+            return visibleText
+          default:
+            return nil
+          }
+        }()
+        let withVisibleValue: AnyView =
+          if let visibleText = preservesVisibleText {
+            AnyView(styled.accessibilityValue(visibleText))
+          } else {
+            AnyView(styled)
+          }
         #if os(iOS)
           if n.kind == .button {
-            accessible = AnyView(styled.modifier(CommandLabel(label: label)))
+            accessible = AnyView(withVisibleValue.modifier(CommandLabel(label: label)))
           } else {
-            accessible = AnyView(styled.accessibilityLabel(label))
+            accessible = AnyView(withVisibleValue.accessibilityLabel(label))
           }
         #else
-          accessible = AnyView(styled.accessibilityLabel(label))
+          accessible = AnyView(withVisibleValue.accessibilityLabel(label))
         #endif
       } else {
         accessible = AnyView(styled)
