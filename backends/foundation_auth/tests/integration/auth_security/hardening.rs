@@ -353,6 +353,7 @@ impl Harness {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 #[test]
 fn route_table_policies_are_explicit_and_default_deny() {
     for def in ROUTES {
@@ -394,7 +395,7 @@ fn route_table_policies_are_explicit_and_default_deny() {
                     require_self_or_admin: true,
                 }
             ),
-            Route::AdminListProviders | Route::AdminGetProvider => {
+            Route::AdminListProviders | Route::AdminGetProvider | Route::TenantsList => {
                 assert_eq!(
                     policy,
                     RouteAccessPolicy::Admin {
@@ -406,7 +407,11 @@ fn route_table_policies_are_explicit_and_default_deny() {
             Route::AdminCreateProvider
             | Route::AdminUpdateProvider
             | Route::AdminDeleteProvider
-            | Route::AdminSetProviderSecret => {
+            | Route::AdminSetProviderSecret
+            | Route::TenantsCreate
+            | Route::TenantSuspend
+            | Route::TenantOwner
+            | Route::TenantRoles => {
                 assert_eq!(
                     policy,
                     RouteAccessPolicy::Admin {
@@ -422,13 +427,54 @@ fn route_table_policies_are_explicit_and_default_deny() {
             Route::MagicLinkRequest
             | Route::MagicLinkVerify
             | Route::EmailOtpRequest
-            | Route::EmailOtpVerify => {
+            | Route::EmailOtpVerify
+            | Route::PlatformOwnershipStart
+            | Route::PlatformOwnershipClaim
+            | Route::TenantInvitationsAccept
+            | Route::TenantInvitationsActivate => {
                 assert_eq!(policy, RouteAccessPolicy::Public);
                 assert!(
                     def.route.audit_metadata().is_some(),
                     "{:?} must be audited",
                     def.route
                 );
+            }
+            Route::PlatformOwnershipStatus => {
+                assert_eq!(policy, RouteAccessPolicy::Public);
+                assert!(def.route.audit_metadata().is_none());
+            }
+            Route::TenantInvitationsCreate => {
+                assert_eq!(
+                    policy,
+                    RouteAccessPolicy::Authenticated {
+                        allow_bearer: false,
+                        required_scope: None,
+                        require_self_or_admin: false,
+                    }
+                );
+                assert!(def.route.audit_metadata().is_some());
+            }
+            Route::TenantMembersList => {
+                assert_eq!(
+                    policy,
+                    RouteAccessPolicy::Authenticated {
+                        allow_bearer: false,
+                        required_scope: None,
+                        require_self_or_admin: false,
+                    }
+                );
+                assert!(def.route.audit_metadata().is_none());
+            }
+            Route::TenantAuthorize => {
+                assert_eq!(
+                    policy,
+                    RouteAccessPolicy::Authenticated {
+                        allow_bearer: true,
+                        required_scope: None,
+                        require_self_or_admin: false,
+                    }
+                );
+                assert!(def.route.audit_metadata().is_none());
             }
             _ => {}
         }

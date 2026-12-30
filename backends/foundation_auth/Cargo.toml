@@ -19,6 +19,7 @@ foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-f
 foundation_db = { workspace = true }
 foundation_http = { path = "../foundation_http", version = "0.0.20", default-features = false, optional = true }
 foundation_email = { workspace = true, optional = true }
+foundation_cedar = { path = "../foundation_cedar", version = "0.0.8", optional = true, default-features = false, features = ["db"] }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", optional = true }
 # `crypto-chacha` gives the key store its sealed-blob cipher.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["crypto-chacha"] }
@@ -156,6 +157,7 @@ base64 = "0.22"
 serde_json = "1.0"
 serial_test = { workspace = true }
 ntest = { workspace = true }
+ewe_specs = { workspace = true }
 
 [lints]
 workspace = true
@@ -180,8 +182,8 @@ secret-rsa = ["secret", "dep:rsa", "dep:rand_chacha"]
 # The JSON Web Token (JWT) provider (`JwtAuth`). `jwt-simple` is always a
 # dependency for the application modules; this flag gates the server provider.
 jwt = []
-# IdP server module (pulls in foundation_http, foundation_email, and foundation_db for storage)
-server = ["dep:hex", "dep:foundation_http", "dep:foundation_email", "dep:futures-lite", "dep:foundation_errstacks", "dep:uuid", "webauthn"]
+# IdP server module (pulls in foundation_http, foundation_email, foundation_cedar, and foundation_db for storage)
+server = ["dep:hex", "dep:foundation_http", "dep:foundation_email", "dep:foundation_cedar", "dep:futures-lite", "dep:foundation_errstacks", "dep:uuid", "webauthn"]
 # Integration tests for IdP server (real TCP, thread pool)
 server-test = ["server", "foundation_core/multi", "foundation_netio/multi", "foundation_http/netio-defaults", "foundation_http/multi"]
 # Social login end-to-end tests against a local provider simulator (spec 57,
@@ -292,3 +294,9 @@ required-features = ["secret", "jwt"]
 name = "webauthn_tests"
 path = "tests/webauthn/mod.rs"
 required-features = ["webauthn"]
+
+# Multi-tenancy executable specifications (Stories 00, 02, and 03) and HTTP route checks.
+[[test]]
+name = "multitenancy_specs"
+path = "tests/multitenancy_specs.rs"
+required-features = ["server-test"]

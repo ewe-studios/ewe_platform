@@ -10,6 +10,7 @@ pub mod provider_service;
 pub mod provisioning_service;
 pub mod security_events_service;
 pub mod session_service;
+pub mod tenant_cedar;
 pub mod token_service;
 pub mod tos_service;
 pub mod user_service;

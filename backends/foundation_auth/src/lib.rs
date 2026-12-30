@@ -36,6 +36,30 @@ pub mod native;
 #[cfg(feature = "server")]
 pub mod server;
 
+/// Platform ownership first-time setup (Story 00).
+#[cfg(feature = "server")]
+pub mod ownership;
+
+/// Tenant role and ownership management (Story 02, Feature 00).
+#[cfg(feature = "server")]
+pub mod company_access;
+
+/// Tenant member invitation and linked method inspection (Story 02, Feature 01).
+#[cfg(feature = "server")]
+pub mod manage_company_members;
+
+/// Tenant invitation acceptance, setup, and suspension checks (Story 02, Feature 02).
+#[cfg(feature = "server")]
+pub mod accept_company_invitation;
+
+/// Tenant application sign-in and report authorization (Story 03, Feature 00).
+#[cfg(feature = "server")]
+pub mod application_sign_in;
+
+/// Tenant and central administration account boundaries (Story 03, Feature 01).
+#[cfg(feature = "server")]
+pub mod company_account_boundaries;
+
 #[cfg(all(
     target_family = "wasm",
     any(feature = "wasm-bindgen-oauth", feature = "wasm-bindgen-session")

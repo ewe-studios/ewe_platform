@@ -55,12 +55,12 @@ fn every_sql_file_is_a_core_migration() {
 }
 
 #[test]
-fn core_numbers_are_one_to_thirty() {
+fn core_numbers_are_one_to_thirty_one() {
     let numbers: Vec<u64> = MIGRATIONS
         .iter()
         .map(|migration| migration.id.split('_').next().unwrap().parse().unwrap())
         .collect();
-    assert_eq!(numbers, (1..=30).collect::<Vec<u64>>());
+    assert_eq!(numbers, (1..=31).collect::<Vec<u64>>());
 }
 
 #[test]

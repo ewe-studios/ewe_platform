@@ -107,3 +107,15 @@ Reviewed impl-auth-wasm-and-email. Launching verify-wave2 to fix foundation_emai
 ## 25 · active
 
 Reviewed verify-wave2 (100% pass). Committing and pushing Wave 2 now.
+
+## 26 · active
+
+Reviewed impl-db-multitenancy-migrations (62/62 pass, wasm32 pass). Starting Wave 3 Step 2 (impl-multitenancy-stories).
+
+## 27 · active
+
+Reviewed impl-multitenancy-stories (62/62 multitenancy_specs pass, wasm32 pass, placement 0 problems). Launching fresh verify-wave3 before committing Wave 3.
+
+## 28 · active
+
+Reviewed verify-wave3 (179/179 pass, 0 problems). Committing and pushing Wave 3 now.

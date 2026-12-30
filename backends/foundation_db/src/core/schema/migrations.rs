@@ -249,12 +249,19 @@ pub static MIGRATIONS: &[Migration] = &[
             "../../stores/auth/sqlite/migrations/auth_sqlite/0023_add_oauth_client_allowed_audiences.sql"
         ),
     },
+    Migration {
+        id: "031_create_multitenancy_tables",
+        name: "Create multitenancy and cedar_policies tables",
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0024_create_multitenancy_tables.sql"
+        ),
+    },
 ];
 
 /// The group name of the core migrations.
 pub const DB_CORE_GROUP: &str = "db_core";
 
-/// The core migrations of `foundation_db` as one group, numbered 1 to 30.
+/// The core migrations of `foundation_db` as one group, numbered 1 to 31.
 pub static DB_CORE: MigrationSet = MigrationSet {
     group: Cow::Borrowed(DB_CORE_GROUP),
     source: MigrationSource::Static(MIGRATIONS),

@@ -5893,6 +5893,8 @@ dependencies = [
  "chrono",
  "derive_more",
  "ed25519-compact",
+ "ewe_specs",
+ "foundation_cedar",
  "foundation_compact",
  "foundation_context",
  "foundation_core",

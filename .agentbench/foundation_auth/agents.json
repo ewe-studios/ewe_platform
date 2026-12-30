@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 106,
+  "revision": 118,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -763,6 +763,93 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "impl-db-multitenancy-migrations": {
+      "name": "impl-db-multitenancy-migrations",
+      "record": "workers/impl-db-multitenancy-migrations.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add multi-tenancy and cedar_policies migration (031/0024/0004) in foundation_db and update migration tests",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "027dc4d1-d4da-48a2-8f9c-8f56559e1953",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-multitenancy-stories": {
+      "name": "impl-multitenancy-stories",
+      "record": "workers/impl-multitenancy-stories.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement stories 00-platform-ownership, 02-company-access, and 03-company-application-sign-in in foundation_auth with foundation_cedar, foundation_email, HTTP API routes, and ewe_specs #[scenario] executable specifications",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "4abf4b83-515d-4748-9782-c68b16c81bb7",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-wave3": {
+      "name": "verify-wave3",
+      "record": "workers/verify-wave3.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run fresh Wave 3 verification across foundation_db and foundation_auth (fmt, clippy, Wasm, multitenancy_specs, idp_server, wave2, hardening, placement, and telemetry hygiene)",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "7dbb5d49-eb9d-465a-89de-ca6ed169d43e",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -777,9 +864,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 53,
-    "last_event": 26,
-    "reviewed_through": 26,
+    "sequence": 59,
+    "last_event": 29,
+    "reviewed_through": 29,
     "remaining_work": "ready",
     "events": []
   },
@@ -790,7 +877,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 25,
+    "revision": 28,
     "resume_required": true,
     "pending": false,
     "history": [],

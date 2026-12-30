@@ -1,4 +1,5 @@
 pub mod core;
+pub mod multitenancy;
 pub mod policy;
 pub mod provider_admin;
 pub mod routes;

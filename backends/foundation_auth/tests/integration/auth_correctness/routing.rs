@@ -122,6 +122,51 @@ fn cases() -> Vec<(SimpleMethod, &'static str, Route)> {
             "/auth/v1/admin/providers/google/secret",
             Route::AdminSetProviderSecret,
         ),
+        (
+            GET,
+            "/auth/v1/platform/ownership",
+            Route::PlatformOwnershipStatus,
+        ),
+        (
+            POST,
+            "/auth/v1/platform/ownership/start",
+            Route::PlatformOwnershipStart,
+        ),
+        (
+            POST,
+            "/auth/v1/platform/ownership/claim",
+            Route::PlatformOwnershipClaim,
+        ),
+        (GET, "/auth/v1/tenants", Route::TenantsList),
+        (POST, "/auth/v1/tenants", Route::TenantsCreate),
+        (POST, "/auth/v1/tenants/acme/suspend", Route::TenantSuspend),
+        (POST, "/auth/v1/tenants/acme/owner", Route::TenantOwner),
+        (POST, "/auth/v1/tenants/acme/roles", Route::TenantRoles),
+        (
+            POST,
+            "/auth/v1/tenants/acme/invitations",
+            Route::TenantInvitationsCreate,
+        ),
+        (
+            POST,
+            "/auth/v1/tenants/acme/invitations/accept",
+            Route::TenantInvitationsAccept,
+        ),
+        (
+            POST,
+            "/auth/v1/tenants/acme/invitations/activate",
+            Route::TenantInvitationsActivate,
+        ),
+        (
+            GET,
+            "/auth/v1/tenants/acme/members",
+            Route::TenantMembersList,
+        ),
+        (
+            POST,
+            "/auth/v1/tenants/acme/authorize",
+            Route::TenantAuthorize,
+        ),
     ]
 }
 

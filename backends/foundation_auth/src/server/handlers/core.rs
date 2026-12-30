@@ -5,6 +5,7 @@ use foundation_http::SimpleIncomingRequest;
 
 use crate::shared::clock::now_millis;
 
+use super::multitenancy;
 use super::policy::{CallerIdentity, CredentialKind, RouteAccessPolicy};
 use super::provider_admin::{self, CreateProviderRequest, SetSecretRequest};
 use super::routes::{route_for, Route};
@@ -3009,12 +3010,18 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 if route != Route::Logout && user.is_locked(&self.ctx) {
                     return Err(IdpError::Locked(user.locked_until.unwrap_or(0)));
                 }
+                let is_super_admin = crate::server::services::tenant_cedar::is_super_admin(
+                    self.storage.query_store.as_ref(),
+                    &user.id,
+                )
+                .await
+                .unwrap_or(false);
                 return Ok(CallerIdentity {
                     kind: CredentialKind::BrowserSession,
                     subject: user.id.clone(),
                     scopes: Vec::new(),
                     audience: None,
-                    is_admin: user.is_admin(&self.config),
+                    is_admin: user.is_admin(&self.config) || is_super_admin,
                     session_id: Some(session.id),
                 });
             }
@@ -3445,6 +3452,103 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 }))
                 .await
             }
+            Route::PlatformOwnershipStatus => {
+                multitenancy::platform_ownership_status(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &self.ctx,
+                )
+                .await
+            }
+            Route::PlatformOwnershipStart => {
+                let session_caller = self.authenticate_caller(req, route).await?;
+                self.check_csrf_for_cookie_mutation(req, &session_caller)?;
+                Box::pin(self.audit_door(route, &session_caller, req, || {
+                    multitenancy::platform_ownership_start(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &session_caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::PlatformOwnershipClaim => {
+                let session_caller = self.authenticate_caller(req, route).await?;
+                self.check_csrf_for_cookie_mutation(req, &session_caller)?;
+                Box::pin(self.audit_door(route, &session_caller, req, || {
+                    multitenancy::platform_ownership_claim(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &session_caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantsList => {
+                multitenancy::tenants_list(&self.storage, &caller, &self.ctx).await
+            }
+            Route::TenantsCreate => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenants_create(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantSuspend => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_suspend(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantOwner => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_owner(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantRoles => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_roles(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantInvitationsCreate => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_invitations_create(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantInvitationsAccept => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_invitations_accept(&self.storage, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantInvitationsActivate => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_invitations_activate(&self.storage, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantMembersList => {
+                multitenancy::tenant_members_list(&self.storage, &caller, req).await
+            }
+            Route::TenantAuthorize => {
+                multitenancy::tenant_authorize(&self.storage, &caller, req).await
+            }
         }
     }
 }
@@ -3507,6 +3611,14 @@ fn audit_resource_id(
         }
         Route::AdminUpdateProvider | Route::AdminDeleteProvider | Route::AdminSetProviderSecret => {
             extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
+        }
+        Route::TenantSuspend
+        | Route::TenantOwner
+        | Route::TenantRoles
+        | Route::TenantInvitationsCreate
+        | Route::TenantInvitationsAccept
+        | Route::TenantInvitationsActivate => {
+            extract_path_param(&req.request_url.url, "/auth/v1/tenants/")
         }
         Route::Logout => caller
             .session_id

@@ -72,9 +72,10 @@ async fn the_old_table_becomes_db_core_and_023_is_repaired() {
             (DB_CORE_GROUP.to_string(), 28),
             (DB_CORE_GROUP.to_string(), 29),
             (DB_CORE_GROUP.to_string(), 30),
+            (DB_CORE_GROUP.to_string(), 31),
         ]
     );
-    assert_eq!(count(&store, "SELECT COUNT(*) FROM _migrations").await, 30);
+    assert_eq!(count(&store, "SELECT COUNT(*) FROM _migrations").await, 31);
     let groups: Vec<String> = rows(&store, "SELECT DISTINCT group_name FROM _migrations")
         .await
         .iter()
@@ -86,7 +87,7 @@ async fn the_old_table_becomes_db_core_and_023_is_repaired() {
         .iter()
         .map(|row| row.get::<i64>(0).unwrap())
         .collect();
-    assert_eq!(numbers, (1..=30).collect::<Vec<i64>>());
+    assert_eq!(numbers, (1..=31).collect::<Vec<i64>>());
 }
 
 #[valtron_test]

@@ -297,6 +297,26 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/admin/providers/:id");
         app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/auth/v1/admin/providers/:id");
         app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/admin/providers/:id/secret");
+        // Platform ownership and multi-tenant management endpoints
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/platform/ownership");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/platform/ownership/start");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/platform/ownership/claim");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/tenants");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/suspend");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/owner");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/roles");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/invitations");
+        app.route::<ServeAdapter<KV>>(
+            SimpleMethod::POST,
+            "/auth/v1/tenants/:id/invitations/accept",
+        );
+        app.route::<ServeAdapter<KV>>(
+            SimpleMethod::POST,
+            "/auth/v1/tenants/:id/invitations/activate",
+        );
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/tenants/:id/members");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tenants/:id/authorize");
     }
 
     /// Register the routes that exist only in development mode

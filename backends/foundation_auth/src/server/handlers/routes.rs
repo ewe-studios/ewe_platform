@@ -64,6 +64,19 @@ pub enum Route {
     AdminUpdateProvider,
     AdminDeleteProvider,
     AdminSetProviderSecret,
+    PlatformOwnershipStatus,
+    PlatformOwnershipStart,
+    PlatformOwnershipClaim,
+    TenantsList,
+    TenantsCreate,
+    TenantSuspend,
+    TenantOwner,
+    TenantRoles,
+    TenantInvitationsCreate,
+    TenantInvitationsAccept,
+    TenantInvitationsActivate,
+    TenantMembersList,
+    TenantAuthorize,
 }
 
 impl Route {
@@ -95,7 +108,12 @@ impl Route {
             | Self::MagicLinkRequest
             | Self::MagicLinkVerify
             | Self::EmailOtpRequest
-            | Self::EmailOtpVerify => RouteAccessPolicy::Public,
+            | Self::EmailOtpVerify
+            | Self::PlatformOwnershipStatus
+            | Self::PlatformOwnershipStart
+            | Self::PlatformOwnershipClaim
+            | Self::TenantInvitationsAccept
+            | Self::TenantInvitationsActivate => RouteAccessPolicy::Public,
             Self::Token | Self::Introspect | Self::DeviceAuthorize => RouteAccessPolicy::ClientAuth,
             Self::Userinfo => RouteAccessPolicy::Authenticated {
                 allow_bearer: true,
@@ -112,7 +130,7 @@ impl Route {
                 required_scope: None,
                 require_self_or_admin: true,
             },
-            Self::TosAccept => RouteAccessPolicy::Authenticated {
+            Self::TosAccept | Self::TenantAuthorize => RouteAccessPolicy::Authenticated {
                 allow_bearer: true,
                 required_scope: None,
                 require_self_or_admin: false,
@@ -130,7 +148,9 @@ impl Route {
             | Self::WebauthnRegisterStart
             | Self::WebauthnRegisterFinish
             | Self::DeletePasskey
-            | Self::RenamePasskey => RouteAccessPolicy::Authenticated {
+            | Self::RenamePasskey
+            | Self::TenantInvitationsCreate
+            | Self::TenantMembersList => RouteAccessPolicy::Authenticated {
                 allow_bearer: false,
                 required_scope: None,
                 require_self_or_admin: false,
@@ -140,7 +160,12 @@ impl Route {
             | Self::AdminGetProvider
             | Self::AdminUpdateProvider
             | Self::AdminDeleteProvider
-            | Self::AdminSetProviderSecret => RouteAccessPolicy::Admin {
+            | Self::AdminSetProviderSecret
+            | Self::TenantsList
+            | Self::TenantsCreate
+            | Self::TenantSuspend
+            | Self::TenantOwner
+            | Self::TenantRoles => RouteAccessPolicy::Admin {
                 allow_bearer: false,
             },
         }
@@ -169,6 +194,15 @@ impl Route {
             Self::AdminUpdateProvider => Some(("provider.update", "provider")),
             Self::AdminDeleteProvider => Some(("provider.delete", "provider")),
             Self::AdminSetProviderSecret => Some(("provider.set_secret", "provider")),
+            Self::PlatformOwnershipStart => Some(("platform.ownership_start", "platform")),
+            Self::PlatformOwnershipClaim => Some(("platform.ownership_claim", "platform")),
+            Self::TenantsCreate => Some(("tenant.create", "tenant")),
+            Self::TenantSuspend => Some(("tenant.suspend", "tenant")),
+            Self::TenantOwner => Some(("tenant.owner", "tenant")),
+            Self::TenantRoles => Some(("tenant.roles", "tenant")),
+            Self::TenantInvitationsCreate => Some(("tenant.invitation_create", "tenant")),
+            Self::TenantInvitationsAccept => Some(("tenant.invitation_accept", "tenant")),
+            Self::TenantInvitationsActivate => Some(("tenant.invitation_activate", "tenant")),
             _ => None,
         }
     }
@@ -330,6 +364,53 @@ pub static ROUTES: &[RouteDef] = &[
         Put,
         "/auth/v1/admin/providers/{id}/secret",
         Route::AdminSetProviderSecret,
+    ),
+    // Platform ownership first-time setup
+    def(
+        Get,
+        "/auth/v1/platform/ownership",
+        Route::PlatformOwnershipStatus,
+    ),
+    def(
+        Post,
+        "/auth/v1/platform/ownership/start",
+        Route::PlatformOwnershipStart,
+    ),
+    def(
+        Post,
+        "/auth/v1/platform/ownership/claim",
+        Route::PlatformOwnershipClaim,
+    ),
+    // Multi-tenant management, invitations, members, and authorization
+    def(Get, "/auth/v1/tenants", Route::TenantsList),
+    def(Post, "/auth/v1/tenants", Route::TenantsCreate),
+    def(Post, "/auth/v1/tenants/{id}/suspend", Route::TenantSuspend),
+    def(Post, "/auth/v1/tenants/{id}/owner", Route::TenantOwner),
+    def(Post, "/auth/v1/tenants/{id}/roles", Route::TenantRoles),
+    def(
+        Post,
+        "/auth/v1/tenants/{id}/invitations",
+        Route::TenantInvitationsCreate,
+    ),
+    def(
+        Post,
+        "/auth/v1/tenants/{id}/invitations/accept",
+        Route::TenantInvitationsAccept,
+    ),
+    def(
+        Post,
+        "/auth/v1/tenants/{id}/invitations/activate",
+        Route::TenantInvitationsActivate,
+    ),
+    def(
+        Get,
+        "/auth/v1/tenants/{id}/members",
+        Route::TenantMembersList,
+    ),
+    def(
+        Post,
+        "/auth/v1/tenants/{id}/authorize",
+        Route::TenantAuthorize,
     ),
 ];
 

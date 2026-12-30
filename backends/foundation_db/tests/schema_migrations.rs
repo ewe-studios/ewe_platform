@@ -15,14 +15,14 @@ use foundation_db::stores::{
     KV_SQLITE_MIGRATIONS, RATE_LIMIT_POSTGRES_MIGRATIONS, RATE_LIMIT_SQLITE_MIGRATIONS,
 };
 use foundation_db::{
-    split_sql, EmptyFs, MigrationRunner, MigrationSet, MigrationSource, QueryStore, TursoStorage,
-    DB_CORE, MIGRATIONS,
+    split_sql, DataValue, EmptyFs, MigrationRunner, MigrationSet, MigrationSource, QueryStore,
+    TursoStorage, DB_CORE, MIGRATIONS,
 };
 
 #[test]
 fn test_migrations_defined() {
     assert_ne!(MIGRATIONS.len(), 0);
-    assert_eq!(MIGRATIONS.len(), 30);
+    assert_eq!(MIGRATIONS.len(), 31);
     for migration in MIGRATIONS {
         assert!(
             !migration.sql.trim().is_empty(),
@@ -69,6 +69,15 @@ fn test_oauth_client_allowed_audiences_migration_present() {
     assert!(
         ids.contains(&"030_add_oauth_client_allowed_audiences"),
         "030_add_oauth_client_allowed_audiences must be registered"
+    );
+}
+
+#[test]
+fn test_multitenancy_migration_present() {
+    let ids: Vec<&str> = MIGRATIONS.iter().map(|m| m.id).collect();
+    assert!(
+        ids.contains(&"031_create_multitenancy_tables"),
+        "031_create_multitenancy_tables must be registered"
     );
 }
 
@@ -157,7 +166,7 @@ async fn db_core_applies_cleanly_on_turso() {
         .run_async(&EmptyFs, &store)
         .await
         .unwrap();
-    assert_eq!(summary.applied.len(), 30);
+    assert_eq!(summary.applied.len(), 31);
 
     let tables = store
         .query(
@@ -229,6 +238,115 @@ async fn db_core_applies_cleanly_on_turso() {
         .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].get::<String>(0).unwrap(), "[]");
+}
+
+#[valtron_test]
+async fn multitenancy_tables_and_constraints_apply_on_turso() {
+    let store = TursoStorage::new(":memory:", Ctx::host()).await.unwrap();
+    let summary = MigrationRunner::from_static(&DB_CORE)
+        .run_async(&EmptyFs, &store)
+        .await
+        .unwrap();
+    assert_eq!(summary.applied.len(), 31);
+
+    let expected_tables = [
+        "super_admin",
+        "tenants",
+        "tenant_user_links",
+        "tenant_owner",
+        "tenant_memberships",
+        "tenant_invitations",
+        "cedar_policies",
+    ];
+    for table in expected_tables {
+        let rows = store
+            .query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+                &[DataValue::Text(table.to_string())],
+            )
+            .await
+            .unwrap()
+            .collect_all()
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1, "table {table} must exist after DB_CORE");
+    }
+
+    let cedar_columns: Vec<String> = store
+        .query("PRAGMA table_info('cedar_policies')", &[])
+        .await
+        .unwrap()
+        .collect_all()
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.get::<String>(1).unwrap())
+        .collect();
+    assert_eq!(
+        cedar_columns,
+        vec![
+            "namespace",
+            "policy_text",
+            "schema_text",
+            "entities_json",
+            "version",
+        ]
+    );
+
+    // super_admin rejects any singleton value other than 1 and rejects a second row.
+    store
+        .execute(
+            "INSERT INTO super_admin (singleton, main_user_id, email, established_at) VALUES (1, 'user-1', 'owner@example.com', 1000)",
+            &[],
+        )
+        .await
+        .unwrap();
+    let non_one = store
+        .execute(
+            "INSERT INTO super_admin (singleton, main_user_id, email, established_at) VALUES (2, 'user-2', 'other@example.com', 2000)",
+            &[],
+        )
+        .await;
+    assert!(
+        non_one.is_err(),
+        "super_admin CHECK (singleton = 1) must reject singleton = 2"
+    );
+    let duplicate_one = store
+        .execute(
+            "INSERT INTO super_admin (singleton, main_user_id, email, established_at) VALUES (1, 'user-3', 'third@example.com', 3000)",
+            &[],
+        )
+        .await;
+    assert!(
+        duplicate_one.is_err(),
+        "super_admin primary key must reject a second row"
+    );
+
+    // tenant_owner enforces one owner per tenant via its primary key.
+    store
+        .execute(
+            "INSERT INTO tenant_owner (tenant_id, account_id, appointed_at, updated_at) VALUES ('tenant-1', 'acct-1', 1000, 1000)",
+            &[],
+        )
+        .await
+        .unwrap();
+    let second_owner = store
+        .execute(
+            "INSERT INTO tenant_owner (tenant_id, account_id, appointed_at, updated_at) VALUES ('tenant-1', 'acct-2', 2000, 2000)",
+            &[],
+        )
+        .await;
+    assert!(
+        second_owner.is_err(),
+        "tenant_owner primary key must enforce one owner per tenant"
+    );
+    store
+        .execute(
+            "INSERT INTO tenant_owner (tenant_id, account_id, appointed_at, updated_at) VALUES ('tenant-2', 'acct-3', 2000, 2000)",
+            &[],
+        )
+        .await
+        .unwrap();
 }
 
 #[valtron_test]

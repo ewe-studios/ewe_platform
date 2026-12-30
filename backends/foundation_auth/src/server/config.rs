@@ -203,6 +203,17 @@ pub struct IdpConfig {
     pub email_otp_max_attempts: u32,
     /// Number of decimal digits in each generated email OTP. Default `6`.
     pub email_otp_length: u32,
+    /// Startup-only secret that authorizes first-time platform owner setup.
+    /// Never persisted in SQL storage.
+    pub platform_setup_secret: Option<String>,
+    /// Configured owner email address that receives the platform setup mailbox proof.
+    pub platform_owner_email: Option<String>,
+    /// Lifetime of a platform ownership mailbox proof token in seconds.
+    /// Default `900` (15 minutes).
+    pub ownership_proof_ttl_seconds: u64,
+    /// Lifetime of a pending tenant invitation in seconds.
+    /// Default `86400` (24 hours).
+    pub tenant_invitation_ttl_seconds: u64,
 }
 
 /// Default for [`IdpConfig::max_request_body_bytes`]: 1 MiB (nginx's
@@ -301,6 +312,11 @@ impl IdpConfig {
             email_otp_ttl_seconds: DEFAULT_EMAIL_OTP_TTL_SECONDS,
             email_otp_max_attempts: DEFAULT_EMAIL_OTP_MAX_ATTEMPTS,
             email_otp_length: DEFAULT_EMAIL_OTP_LENGTH,
+            platform_setup_secret: None,
+            platform_owner_email: None,
+            ownership_proof_ttl_seconds: crate::ownership::DEFAULT_OWNERSHIP_PROOF_TTL_SECONDS,
+            tenant_invitation_ttl_seconds:
+                crate::manage_company_members::DEFAULT_INVITATION_TTL_SECONDS,
         })
     }
 
@@ -561,6 +577,34 @@ impl IdpConfig {
         self
     }
 
+    /// Set the startup-only secret for first-time platform owner setup.
+    #[must_use]
+    pub fn with_platform_setup_secret(mut self, secret: impl Into<String>) -> Self {
+        self.platform_setup_secret = Some(secret.into());
+        self
+    }
+
+    /// Set the configured owner email address for first-time platform setup.
+    #[must_use]
+    pub fn with_platform_owner_email(mut self, email: impl Into<String>) -> Self {
+        self.platform_owner_email = Some(email.into().trim().to_ascii_lowercase());
+        self
+    }
+
+    /// Set the lifetime of platform ownership mailbox proof tokens in seconds.
+    #[must_use]
+    pub fn with_ownership_proof_ttl_seconds(mut self, seconds: u64) -> Self {
+        self.ownership_proof_ttl_seconds = seconds;
+        self
+    }
+
+    /// Set the lifetime of pending tenant invitations in seconds.
+    #[must_use]
+    pub fn with_tenant_invitation_ttl_seconds(mut self, seconds: u64) -> Self {
+        self.tenant_invitation_ttl_seconds = seconds;
+        self
+    }
+
     /// Return the configured sender email address or `noreply@<issuer-host>`.
     #[must_use]
     pub fn effective_email_from(&self) -> String {
@@ -620,6 +664,15 @@ impl core::fmt::Debug for IdpConfig {
             .field("email_otp_ttl_seconds", &self.email_otp_ttl_seconds)
             .field("email_otp_max_attempts", &self.email_otp_max_attempts)
             .field("email_otp_length", &self.email_otp_length)
+            .field("platform_owner_email", &self.platform_owner_email)
+            .field(
+                "ownership_proof_ttl_seconds",
+                &self.ownership_proof_ttl_seconds,
+            )
+            .field(
+                "tenant_invitation_ttl_seconds",
+                &self.tenant_invitation_ttl_seconds,
+            )
             .finish_non_exhaustive()
     }
 }
