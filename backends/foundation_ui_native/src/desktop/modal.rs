@@ -47,9 +47,7 @@ impl FocusScope {
     }
 
     fn contains(&self, node: u32) -> bool {
-        self.modal.id == node
-            || self.entries.contains(&node)
-            || self.escape_only.contains(&node)
+        self.modal.id == node || self.entries.contains(&node) || self.escape_only.contains(&node)
     }
 }
 
@@ -170,7 +168,9 @@ fn collect(
             opener: None,
         });
     } else if node.is_enabled() && (accepts_focus(node) || has_handle(node)) {
-        if super::keyboard::has_class(node, "modal-escape-only") {
+        if super::keyboard::has_class(node, "modal-escape-only")
+            || super::keyboard::has_class(node, "skip-tab")
+        {
             if let Some(index) = scope {
                 scopes[index].escape_only.push(node.id());
             }

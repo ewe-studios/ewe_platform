@@ -1,4 +1,4 @@
-//! Define the Dialog actions and observations used by both delivery modes.
+//! Define the Dialog actions and observations used by all delivery modes.
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Target {
@@ -15,6 +15,7 @@ pub(crate) enum Target {
     Compact,
     Content,
     Title,
+    HeaderClose,
     Draft,
     DraftStatus,
     Reply,
@@ -26,7 +27,45 @@ pub(crate) enum Target {
     Rows,
     Notes,
     Brief,
+    TableRow2,
     Message,
+    Options,
+    OptionsMenu,
+    OptOverlay,
+    OptClosable,
+    OptCloseButton,
+    OptKeyboard,
+    EntranceSlide,
+    EntranceFade,
+    EntranceFadeSlide,
+    EntranceNone,
+    RunAction,
+    ActionNotice,
+    ShareOpen,
+    ShareBody,
+    ShareFile,
+    ShareRecipient,
+    ShareAccess,
+    ShareChoices,
+    ShareView,
+    ShareEdit,
+    ShareNote,
+    ShareClose,
+    ShareCancel,
+    ShareConfirm,
+    ShareConfirmed,
+    ShareSavedNote,
+    ShareReset,
+    OpenHeading,
+    CustomHeading,
+    ScrollHeading,
+    TableHeading,
+    UntitledHeading,
+    PaddingHeading,
+    StyleHeading,
+    WidthHeading,
+    TextHeading,
+    FocusHeading,
 }
 
 #[derive(Clone, Copy)]
@@ -45,6 +84,7 @@ pub(crate) enum Key {
 pub(crate) enum Action {
     Enter(Target),
     Click(Target),
+    ClickBackdrop,
     Focus(Target),
     Type(Target, &'static str),
     Key(Key),
@@ -64,6 +104,7 @@ pub(crate) trait DialogPanel {
     async fn closed(&mut self) -> bool;
     async fn visible(&mut self, target: Target) -> bool;
     async fn focused(&mut self, target: Target) -> bool;
+    async fn checked(&mut self, target: Target) -> Option<bool>;
     async fn draft(&mut self, target: Target) -> Option<String>;
     async fn saved_draft_preserved(&mut self) -> bool;
     async fn text(&mut self, target: Target) -> Option<String>;

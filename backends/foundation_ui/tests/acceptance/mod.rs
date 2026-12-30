@@ -3,6 +3,7 @@ mod alert_dialog_notification;
 mod chart;
 mod combobox;
 mod date_picker;
+mod dialog;
 mod diff;
 mod dropdown_button;
 mod editor;
