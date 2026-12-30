@@ -998,7 +998,12 @@ fn translate_pseudo_and_tokens(name: &str, value: &str, buckets: &mut RuleBucket
         | "flow-muted-color"
         | "flow-growth-color"
         | "flow-decline-color"
-        | "shimmer-color" => {
+        | "shimmer-color"
+        | "clipboard-confirmation-icon"
+        | "clipboard-confirmation-ms"
+        | "clipboard-icon-name"
+        | "clipboard-notification-ms"
+        | "clipboard-notification-name" => {
             buckets.base.push(format!("--ewe-{name}:{value}"));
         }
         _ => {}

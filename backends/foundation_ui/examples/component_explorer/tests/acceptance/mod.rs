@@ -31,6 +31,9 @@ mod chart;
 #[path = "controls/checkbox/live.rs"]
 mod checkbox;
 #[cfg(feature = "server")]
+#[path = "controls/clipboard/live.rs"]
+mod clipboard;
+#[cfg(feature = "server")]
 mod collection;
 #[cfg(feature = "server")]
 #[path = "controls/color_picker/mod.rs"]

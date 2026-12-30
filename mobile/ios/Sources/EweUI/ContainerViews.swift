@@ -1,6 +1,8 @@
 import SwiftUI
 #if os(iOS)
   import UIKit
+#elseif os(macOS)
+  import AppKit
 #endif
 
 /// Configurable layout and auto-dismiss timing for hoisted floating notifications on Apple platforms.
@@ -1482,7 +1484,8 @@ extension EnvironmentValues {
 @MainActor extension EweScreen {
   func sendButton(_ button: NodeRecord, draft: SheetDraft?) {
     let classes = button.props[.utilityClasses]?.description ?? ""
-    if classes.split(whereSeparator: { $0.isWhitespace }).contains("external-link") {
+    let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
+    if classTokens.contains("external-link") {
       let candidate = button.props[.value]?.description ?? button.props[.source]?.description ?? ""
       if let url = URL(string: candidate),
         let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme)
@@ -1490,16 +1493,40 @@ extension EnvironmentValues {
         _ = store.commands?.run(.openUrl, args: ["url": .text(candidate)])
       }
     }
+    var copyAction: (@MainActor () -> Void)? = nil
+    if classTokens.contains("clipboard-copy-value") {
+      let value = button.props[.value]?.description ?? ""
+      copyAction = { EweScreen.writePasteboard(value) }
+    }
     guard let draft, button.kind == .submitButton else {
-      bridge.send(.tap, node: button.id, value: button.props[.value]?.description ?? "")
+      bridge.send(
+        .tap,
+        node: button.id,
+        value: button.props[.value]?.description ?? "",
+        onAccepted: copyAction
+      )
       return
     }
     let field = submitField(for: button)
     if button.actions[.tap] != nil {
-      bridge.send(.tap, node: button.id, value: field.map(draft.value(for:)) ?? "")
+      bridge.send(
+        .tap,
+        node: button.id,
+        value: field.map(draft.value(for:)) ?? "",
+        onAccepted: copyAction
+      )
     } else if let field {
       bridge.send(.submit, node: field.id, value: draft.value(for: field))
     }
+  }
+
+  static func writePasteboard(_ text: String) {
+    #if os(iOS)
+      UIPasteboard.general.string = text
+    #elseif os(macOS)
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
+    #endif
   }
 
   func submitField(for button: NodeRecord) -> NodeRecord? {

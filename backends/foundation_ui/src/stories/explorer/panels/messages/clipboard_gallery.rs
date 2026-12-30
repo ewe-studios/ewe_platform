@@ -66,7 +66,9 @@ pub(super) fn change<const SERVER: bool, T>(
     event: &Interaction<T>,
 ) -> ActionResult {
     let site = Site::Detail;
-    if event.event_name == "change" && site.owns(document, CLIPBOARD, event) {
+    if matches!(event.event_name.as_str(), "change" | "input")
+        && site.owns(document, CLIPBOARD, event)
+    {
         document.panel_state.messages.clipboard_gallery.input = Some(event.input_value.clone());
         return site.refresh::<SERVER>(ctx, document, "Clipboard", &[CLIPBOARD, SUFFIX]);
     }

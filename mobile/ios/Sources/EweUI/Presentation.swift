@@ -92,7 +92,16 @@
     }
 
     fileprivate func sendTap(_ node: NodeRecord) {
-      bridge.send(.tap, node: node.id, value: node.value)
+      let classes = node.props[.utilityClasses]?.description ?? ""
+      let isCopy = classes.split(whereSeparator: { $0.isWhitespace }).contains("clipboard-copy-value")
+      let value = node.value
+      if isCopy {
+        bridge.send(.tap, node: node.id, value: value) {
+          EweScreen.writePasteboard(value)
+        }
+      } else {
+        bridge.send(.tap, node: node.id, value: value)
+      }
     }
 
     fileprivate func presentationContent(_ node: NodeRecord) -> [NodeRecord] {

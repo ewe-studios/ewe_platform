@@ -738,6 +738,14 @@ impl Page<'_> {
         Ok(self.eval(&expr)?.as_bool().unwrap_or(false))
     }
 
+    /// Grant browser permissions such as `clipboardReadWrite` for `origin`.
+    ///
+    /// # Errors
+    /// Returns a protocol or unsupported-operation error.
+    pub fn grant_permissions(&self, origin: Option<&str>, permissions: &[&str]) -> Result<()> {
+        self.backend.grant_permissions(origin, permissions)
+    }
+
     /// Read the bounding boxes of many selectors in ONE layout pass. Returns a
     /// JSON object `{ selector: {x,y,width,height} | null }`.
     ///

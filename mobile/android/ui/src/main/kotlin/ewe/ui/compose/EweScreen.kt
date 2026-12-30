@@ -1,6 +1,9 @@
 package ewe.ui.compose
 
 import android.animation.ValueAnimator
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.view.View
@@ -1092,6 +1095,7 @@ private fun RenderContent(
                                 },
                             )
                         } else if (buttonTrigger != null) {
+                            val androidContext = LocalContext.current
                             val faceNodes = nodes.filter { it !== buttonTrigger }
                             val triggerClasses = buttonTrigger.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
                             val triggerAppearance = NodeAppearance(buttonTrigger, style, dark, narrow)
@@ -1106,10 +1110,15 @@ private fun RenderContent(
                                 ?: buttonTrigger.text.orEmpty()
                             val triggerName = buttonTrigger.props[PropId.ID]?.label
                             val onTriggerTap: () -> Unit = {
+                                val value = buttonTrigger.props[PropId.VALUE]?.label.orEmpty()
+                                val onAccepted: (() -> Unit)? = if ("clipboard-copy-value" in triggerClasses) {
+                                    { writeAndroidClipboard(androidContext, value) }
+                                } else null
                                 bridge.send(
                                     EventId.TAP,
                                     buttonTrigger.id,
-                                    buttonTrigger.props[PropId.VALUE]?.label.orEmpty(),
+                                    value,
+                                    onAccepted = onAccepted,
                                 )
                             }
                             val triggerHasFaceText = faceNodes.any { face ->
@@ -2014,11 +2023,16 @@ private fun RenderContent(
                     }
                 }
                 NodeKind.BUTTON, NodeKind.TOOLBAR_BUTTON, NodeKind.SUBMIT_BUTTON, NodeKind.CANCEL_BUTTON, NodeKind.DESTRUCTIVE_BUTTON, NodeKind.CHECKMARK_BUTTON -> {
+                    val androidContext = LocalContext.current
                     val onTap: () -> Unit = {
                         if (record.kind == NodeKind.SUBMIT_BUTTON && formInputs != null) {
                             formInputs.submit(record, parent, store::record, bridge)
                         } else {
-                            bridge.send(EventId.TAP, id, record.props[PropId.VALUE]?.label.orEmpty())
+                            val value = record.props[PropId.VALUE]?.label.orEmpty()
+                            val onAccepted: (() -> Unit)? = if ("clipboard-copy-value" in classes) {
+                                { writeAndroidClipboard(androidContext, value) }
+                            } else null
+                            bridge.send(EventId.TAP, id, value, onAccepted = onAccepted)
                         }
                     }
                     val label: @Composable () -> Unit = {
@@ -4522,4 +4536,9 @@ private fun formatMaterialDateTitle(raw: String?): String? {
     } catch (_: Throwable) {
         trimmed
     }
+}
+
+private fun writeAndroidClipboard(context: Context, text: String) {
+    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    manager.setPrimaryClip(ClipData.newPlainText("Copied text", text))
 }

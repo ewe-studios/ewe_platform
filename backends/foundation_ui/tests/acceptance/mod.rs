@@ -6,6 +6,7 @@ mod button;
 mod carousel;
 mod chart;
 mod checkbox;
+mod clipboard;
 mod color_picker;
 mod combobox;
 mod date_picker;
