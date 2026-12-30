@@ -18,6 +18,7 @@ mod menu;
 mod message;
 mod notification;
 mod radio;
+mod select;
 mod sheet;
 mod slider;
 mod switch;

@@ -76,6 +76,9 @@ mod order;
 #[path = "controls/radio/live.rs"]
 mod radio;
 #[cfg(feature = "server")]
+#[path = "controls/select/live.rs"]
+mod select;
+#[cfg(feature = "server")]
 mod settings;
 #[cfg(feature = "server")]
 #[path = "controls/sheet/live.rs"]
