@@ -1147,7 +1147,7 @@ async fn handle_head(
     }
     match head.expires {
         Some(Expiry::Ttl(ttl)) => {
-            headers.push((String::from(header::STREAM_TTL), ttl.as_secs().to_string()))
+            headers.push((String::from(header::STREAM_TTL), ttl.as_secs().to_string()));
         }
         Some(Expiry::Absolute(millis)) => {
             if let Some(value) = format_expires_at(millis) {

@@ -10,15 +10,16 @@ use foundation_compact::uuid::UuidV8;
 use foundation_connectrpc::{Code, ConnectError, ErrorDetail};
 use foundation_core::durable::promises::shared::{
     AncestrySnapshot, AuditEventPage, AuditEventQuery, AuditEventType, BackoffStrategy,
-    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
-    DocumentMetadata, LockTaskRequest, MisfirePolicy, OverlapPolicy, PauseScheduleRequest, Promise,
-    PromiseAuditEvent, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
+    CalendarDate, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
+    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
+    DateRange, DeleteScheduleRequest, DocumentMetadata, HolidayCalendar, HolidayPolicy,
+    HolidayRule, LockTaskRequest, MisfirePolicy, ObservedRule, OverlapPolicy, PauseScheduleRequest,
+    Promise, PromiseAuditEvent, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
     PromiseStoreError, QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord,
     QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy,
     Schedule, ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest,
     SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport,
-    UpdateDocumentRequest,
+    UpdateDocumentRequest, Weekday,
 };
 use std::collections::BTreeMap;
 use std::hash::BuildHasher;
@@ -1728,6 +1729,303 @@ pub fn decode_misfire_policy(wire: v1::MisfirePolicy) -> Result<MisfirePolicy, P
     }
 }
 
+/// Converts a domain [`HolidayPolicy`] to its wire enum value.
+#[must_use]
+pub fn encode_holiday_policy(policy: HolidayPolicy) -> EnumValue<v1::HolidayPolicy> {
+    EnumValue::from(match policy {
+        HolidayPolicy::Skip => v1::HolidayPolicy::Skip,
+        HolidayPolicy::ShiftNextBusinessDay => v1::HolidayPolicy::ShiftNextBusinessDay,
+        HolidayPolicy::ShiftPreviousBusinessDay => v1::HolidayPolicy::ShiftPreviousBusinessDay,
+    })
+}
+
+/// Converts a wire [`v1::HolidayPolicy`] to a domain [`HolidayPolicy`].
+///
+/// Maps `HOLIDAY_POLICY_UNSPECIFIED` to [`HolidayPolicy::Skip`] for older clients.
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the wire value is an unknown enum variant.
+pub fn decode_holiday_policy(
+    value: EnumValue<v1::HolidayPolicy>,
+) -> Result<HolidayPolicy, PromiseServerError> {
+    match value.as_known() {
+        Some(v1::HolidayPolicy::Unspecified | v1::HolidayPolicy::Skip) => Ok(HolidayPolicy::Skip),
+        Some(v1::HolidayPolicy::ShiftNextBusinessDay) => Ok(HolidayPolicy::ShiftNextBusinessDay),
+        Some(v1::HolidayPolicy::ShiftPreviousBusinessDay) => {
+            Ok(HolidayPolicy::ShiftPreviousBusinessDay)
+        }
+        None => Err(PromiseServerError::InvalidRequest(String::from(
+            "unknown holiday policy",
+        ))),
+    }
+}
+
+/// Converts a domain [`ObservedRule`] to its wire enum value.
+#[must_use]
+pub fn encode_observed_rule(rule: ObservedRule) -> EnumValue<v1::ObservedRule> {
+    EnumValue::from(match rule {
+        ObservedRule::None => v1::ObservedRule::None,
+        ObservedRule::NearestWeekday => v1::ObservedRule::NearestWeekday,
+        ObservedRule::FollowingMonday => v1::ObservedRule::FollowingMonday,
+    })
+}
+
+/// Converts a wire [`v1::ObservedRule`] to a domain [`ObservedRule`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the observed rule is unspecified or unknown.
+pub fn decode_observed_rule(
+    value: EnumValue<v1::ObservedRule>,
+) -> Result<ObservedRule, PromiseServerError> {
+    match value.as_known() {
+        Some(v1::ObservedRule::None) => Ok(ObservedRule::None),
+        Some(v1::ObservedRule::NearestWeekday) => Ok(ObservedRule::NearestWeekday),
+        Some(v1::ObservedRule::FollowingMonday) => Ok(ObservedRule::FollowingMonday),
+        Some(v1::ObservedRule::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
+            String::from("missing or unknown observed rule"),
+        )),
+    }
+}
+
+/// Converts a domain [`Weekday`] to its wire enum value.
+#[must_use]
+pub fn encode_weekday(weekday: Weekday) -> EnumValue<v1::Weekday> {
+    EnumValue::from(match weekday {
+        Weekday::Monday => v1::Weekday::Monday,
+        Weekday::Tuesday => v1::Weekday::Tuesday,
+        Weekday::Wednesday => v1::Weekday::Wednesday,
+        Weekday::Thursday => v1::Weekday::Thursday,
+        Weekday::Friday => v1::Weekday::Friday,
+        Weekday::Saturday => v1::Weekday::Saturday,
+        Weekday::Sunday => v1::Weekday::Sunday,
+    })
+}
+
+/// Converts a wire [`v1::Weekday`] to a domain [`Weekday`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the weekday is unspecified or unknown.
+pub fn decode_weekday(value: EnumValue<v1::Weekday>) -> Result<Weekday, PromiseServerError> {
+    match value.as_known() {
+        Some(v1::Weekday::Monday) => Ok(Weekday::Monday),
+        Some(v1::Weekday::Tuesday) => Ok(Weekday::Tuesday),
+        Some(v1::Weekday::Wednesday) => Ok(Weekday::Wednesday),
+        Some(v1::Weekday::Thursday) => Ok(Weekday::Thursday),
+        Some(v1::Weekday::Friday) => Ok(Weekday::Friday),
+        Some(v1::Weekday::Saturday) => Ok(Weekday::Saturday),
+        Some(v1::Weekday::Sunday) => Ok(Weekday::Sunday),
+        Some(v1::Weekday::Unspecified) | None => Err(PromiseServerError::InvalidRequest(
+            String::from("missing or unknown weekday"),
+        )),
+    }
+}
+
+/// Encodes [`CalendarDate`] into [`v1::CalendarDate`].
+#[must_use]
+pub fn encode_calendar_date(date: CalendarDate) -> v1::CalendarDate {
+    v1::CalendarDate {
+        year: i32::from(date.year),
+        month: i32::from(date.month),
+        day: i32::from(date.day),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::CalendarDate`] into [`CalendarDate`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when any field overflows its integer range.
+pub fn decode_calendar_date(wire: &v1::CalendarDate) -> Result<CalendarDate, PromiseServerError> {
+    let year = i16::try_from(wire.year).map_err(|_| {
+        PromiseServerError::InvalidRequest(format!(
+            "calendar date year out of range: {}",
+            wire.year
+        ))
+    })?;
+    let month = i8::try_from(wire.month).map_err(|_| {
+        PromiseServerError::InvalidRequest(format!(
+            "calendar date month out of range: {}",
+            wire.month
+        ))
+    })?;
+    let day = i8::try_from(wire.day).map_err(|_| {
+        PromiseServerError::InvalidRequest(format!("calendar date day out of range: {}", wire.day))
+    })?;
+    Ok(CalendarDate { year, month, day })
+}
+
+/// Encodes [`DateRange`] into [`v1::DateRange`].
+#[must_use]
+pub fn encode_date_range(range: DateRange) -> v1::DateRange {
+    v1::DateRange {
+        start: MessageField::some(encode_calendar_date(range.start)),
+        end: MessageField::some(encode_calendar_date(range.end)),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::DateRange`] into [`DateRange`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when `start` or `end` is missing or overflows.
+pub fn decode_date_range(wire: v1::DateRange) -> Result<DateRange, PromiseServerError> {
+    let start_wire = wire.start.into_option().ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from("date range missing start date"))
+    })?;
+    let end_wire = wire.end.into_option().ok_or_else(|| {
+        PromiseServerError::InvalidRequest(String::from("date range missing end date"))
+    })?;
+    Ok(DateRange {
+        start: decode_calendar_date(&start_wire)?,
+        end: decode_calendar_date(&end_wire)?,
+    })
+}
+
+/// Encodes [`HolidayRule`] into [`v1::HolidayRule`].
+#[must_use]
+pub fn encode_holiday_rule(rule: HolidayRule) -> v1::HolidayRule {
+    let kind = match rule {
+        HolidayRule::FixedDate {
+            month,
+            day,
+            observed,
+        } => v1::holiday_rule::Kind::from(v1::FixedDateRule {
+            month: i32::from(month),
+            day: i32::from(day),
+            observed: encode_observed_rule(observed),
+            ..Default::default()
+        }),
+        HolidayRule::NthWeekdayOfMonth {
+            month,
+            weekday,
+            nth,
+        } => v1::holiday_rule::Kind::from(v1::NthWeekdayOfMonthRule {
+            month: i32::from(month),
+            weekday: encode_weekday(weekday),
+            nth: i32::from(nth),
+            ..Default::default()
+        }),
+        HolidayRule::ExactDate(date) => v1::holiday_rule::Kind::from(encode_calendar_date(date)),
+        HolidayRule::DateRange(range) => v1::holiday_rule::Kind::from(encode_date_range(range)),
+    };
+    v1::HolidayRule {
+        kind: Some(kind),
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::HolidayRule`] into [`HolidayRule`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when the rule kind or fields are invalid.
+pub fn decode_holiday_rule(wire: v1::HolidayRule) -> Result<HolidayRule, PromiseServerError> {
+    match wire.kind {
+        Some(v1::holiday_rule::Kind::FixedDate(inner)) => {
+            let month = i8::try_from(inner.month).map_err(|_| {
+                PromiseServerError::InvalidRequest(format!(
+                    "fixed date rule month out of range: {}",
+                    inner.month
+                ))
+            })?;
+            let day = i8::try_from(inner.day).map_err(|_| {
+                PromiseServerError::InvalidRequest(format!(
+                    "fixed date rule day out of range: {}",
+                    inner.day
+                ))
+            })?;
+            let observed = decode_observed_rule(inner.observed)?;
+            Ok(HolidayRule::FixedDate {
+                month,
+                day,
+                observed,
+            })
+        }
+        Some(v1::holiday_rule::Kind::NthWeekdayOfMonth(inner)) => {
+            let month = i8::try_from(inner.month).map_err(|_| {
+                PromiseServerError::InvalidRequest(format!(
+                    "nth weekday rule month out of range: {}",
+                    inner.month
+                ))
+            })?;
+            let weekday = decode_weekday(inner.weekday)?;
+            let nth = i8::try_from(inner.nth).map_err(|_| {
+                PromiseServerError::InvalidRequest(format!(
+                    "nth weekday rule nth out of range: {}",
+                    inner.nth
+                ))
+            })?;
+            Ok(HolidayRule::NthWeekdayOfMonth {
+                month,
+                weekday,
+                nth,
+            })
+        }
+        Some(v1::holiday_rule::Kind::ExactDate(inner)) => {
+            Ok(HolidayRule::ExactDate(decode_calendar_date(&inner)?))
+        }
+        Some(v1::holiday_rule::Kind::DateRange(inner)) => {
+            Ok(HolidayRule::DateRange(decode_date_range(*inner)?))
+        }
+        None => Err(PromiseServerError::InvalidRequest(String::from(
+            "missing holiday rule kind",
+        ))),
+    }
+}
+
+/// Encodes [`HolidayCalendar`] into [`v1::HolidayCalendar`].
+#[must_use]
+pub fn encode_holiday_calendar(calendar: &HolidayCalendar) -> v1::HolidayCalendar {
+    v1::HolidayCalendar {
+        name: calendar.name.clone(),
+        rules: calendar
+            .rules
+            .iter()
+            .copied()
+            .map(encode_holiday_rule)
+            .collect(),
+        active_windows: calendar
+            .active_windows
+            .iter()
+            .copied()
+            .map(encode_date_range)
+            .collect(),
+        exclude_weekends: calendar.exclude_weekends,
+        ..Default::default()
+    }
+}
+
+/// Decodes [`v1::HolidayCalendar`] into [`HolidayCalendar`].
+///
+/// # Errors
+///
+/// Returns [`PromiseServerError::InvalidRequest`] when any rule or active window is malformed.
+pub fn decode_holiday_calendar(
+    wire: v1::HolidayCalendar,
+) -> Result<HolidayCalendar, PromiseServerError> {
+    let rules = wire
+        .rules
+        .into_iter()
+        .map(decode_holiday_rule)
+        .collect::<Result<Vec<_>, _>>()?;
+    let active_windows = wire
+        .active_windows
+        .into_iter()
+        .map(decode_date_range)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(HolidayCalendar {
+        name: wire.name,
+        rules,
+        active_windows,
+        exclude_weekends: wire.exclude_weekends,
+    })
+}
+
 /// Encodes [`Schedule`] into [`v1::Schedule`].
 ///
 /// # Errors
@@ -1764,6 +2062,12 @@ pub fn encode_schedule(schedule: &Schedule) -> Result<v1::Schedule, PromiseServe
             .map(encode_quarantine_policy)
             .map_or_else(MessageField::none, MessageField::some),
         ancestry_group_id: schedule.ancestry_group_id.clone(),
+        calendar: schedule
+            .calendar
+            .as_ref()
+            .map(encode_holiday_calendar)
+            .map_or_else(MessageField::none, MessageField::some),
+        holiday_policy: encode_holiday_policy(schedule.holiday_policy),
         ..Default::default()
     })
 }
@@ -1790,6 +2094,12 @@ pub fn decode_schedule(wire: v1::Schedule) -> Result<Schedule, PromiseServerErro
         .into_option()
         .as_ref()
         .map(decode_quarantine_policy);
+    let calendar = wire
+        .calendar
+        .into_option()
+        .map(decode_holiday_calendar)
+        .transpose()?;
+    let holiday_policy = decode_holiday_policy(wire.holiday_policy)?;
     Ok(Schedule {
         id: parse_schedule_id(&wire.id)?,
         unique_name: wire.unique_name,
@@ -1817,8 +2127,8 @@ pub fn decode_schedule(wire: v1::Schedule) -> Result<Schedule, PromiseServerErro
         retry_policy,
         quarantine_policy,
         ancestry_group_id: wire.ancestry_group_id,
-        calendar: None,
-        holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
+        calendar,
+        holiday_policy,
     })
 }
 
@@ -1886,6 +2196,13 @@ pub fn encode_create_schedule_req(
             .map(encode_quarantine_policy)
             .map_or_else(MessageField::none, MessageField::some),
         ancestry_group_id: req.payload.ancestry_group_id.clone(),
+        calendar: req
+            .payload
+            .calendar
+            .as_ref()
+            .map(encode_holiday_calendar)
+            .map_or_else(MessageField::none, MessageField::some),
+        holiday_policy: encode_holiday_policy(req.payload.holiday_policy),
         ..Default::default()
     })
 }
@@ -1921,6 +2238,12 @@ pub fn decode_create_schedule_req(
         .into_option()
         .as_ref()
         .map(decode_quarantine_policy);
+    let calendar = wire
+        .calendar
+        .into_option()
+        .map(decode_holiday_calendar)
+        .transpose()?;
+    let holiday_policy = decode_holiday_policy(wire.holiday_policy)?;
     Ok(SignedRequest {
         actor,
         signature,
@@ -1938,8 +2261,8 @@ pub fn decode_create_schedule_req(
             retry_policy,
             quarantine_policy,
             ancestry_group_id: wire.ancestry_group_id,
-            calendar: None,
-            holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
+            calendar,
+            holiday_policy,
         },
     })
 }

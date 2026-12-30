@@ -107,6 +107,70 @@ enum OverlapPolicy {
   OVERLAP_POLICY_CANCEL_PREVIOUS = 3;
 }
 
+enum HolidayPolicy {
+  HOLIDAY_POLICY_UNSPECIFIED = 0;
+  HOLIDAY_POLICY_SKIP = 1;
+  HOLIDAY_POLICY_SHIFT_NEXT_BUSINESS_DAY = 2;
+  HOLIDAY_POLICY_SHIFT_PREVIOUS_BUSINESS_DAY = 3;
+}
+
+enum ObservedRule {
+  OBSERVED_RULE_UNSPECIFIED = 0;
+  OBSERVED_RULE_NONE = 1;
+  OBSERVED_RULE_NEAREST_WEEKDAY = 2;
+  OBSERVED_RULE_FOLLOWING_MONDAY = 3;
+}
+
+enum Weekday {
+  WEEKDAY_UNSPECIFIED = 0;
+  WEEKDAY_MONDAY = 1;
+  WEEKDAY_TUESDAY = 2;
+  WEEKDAY_WEDNESDAY = 3;
+  WEEKDAY_THURSDAY = 4;
+  WEEKDAY_FRIDAY = 5;
+  WEEKDAY_SATURDAY = 6;
+  WEEKDAY_SUNDAY = 7;
+}
+
+message CalendarDate {
+  int32 year = 1;
+  int32 month = 2;
+  int32 day = 3;
+}
+
+message DateRange {
+  CalendarDate start = 1;
+  CalendarDate end = 2;
+}
+
+message FixedDateRule {
+  int32 month = 1;
+  int32 day = 2;
+  ObservedRule observed = 3;
+}
+
+message NthWeekdayOfMonthRule {
+  int32 month = 1;
+  Weekday weekday = 2;
+  int32 nth = 3;
+}
+
+message HolidayRule {
+  oneof kind {
+    FixedDateRule fixed_date = 1;
+    NthWeekdayOfMonthRule nth_weekday_of_month = 2;
+    CalendarDate exact_date = 3;
+    DateRange date_range = 4;
+  }
+}
+
+message HolidayCalendar {
+  string name = 1;
+  repeated HolidayRule rules = 2;
+  repeated DateRange active_windows = 3;
+  bool exclude_weekends = 4;
+}
+
 message FireOnceMisfire {}
 
 message SkipMissedMisfire {}
@@ -582,6 +646,8 @@ message Schedule {
   RetryPolicy retry_policy = 20;
   QuarantinePolicy quarantine_policy = 21;
   optional string ancestry_group_id = 22;
+  HolidayCalendar calendar = 23;
+  HolidayPolicy holiday_policy = 24;
 }
 
 message CreateScheduleRequest {
@@ -599,6 +665,8 @@ message CreateScheduleRequest {
   RetryPolicy retry_policy = 12;
   QuarantinePolicy quarantine_policy = 13;
   optional string ancestry_group_id = 14;
+  HolidayCalendar calendar = 15;
+  HolidayPolicy holiday_policy = 16;
 }
 
 message CreateScheduleResponse {

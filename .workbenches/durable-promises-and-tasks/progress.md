@@ -2,7 +2,7 @@
 
 ## Active unit
 
-Story 11 on branch `feat/story-11-durables-streams` implements `foundation_durables::streams` beside `foundation_durables::promises`. It adds `StreamHttpAdapter`, `NativeStreamServer`, Cloudflare Worker hosts (`StreamWorkerHost`, `DurableStreamDo`, `StreamEdgeRouter`), and `StreamClientBuilder`.
+Story 12 on branch `feat/story-12-cron-calendars-and-windows` adds deterministic holiday calendars, exclusion date ranges, and active date windows across `foundation_compact`, `foundation_core`, `foundation_db`, and `foundation_durables`.
 
 ## Pull Request Status
 
@@ -17,6 +17,17 @@ Story 11 on branch `feat/story-11-durables-streams` implements `foundation_durab
 9. **Story 9 (PR #3057)**: `feat/story-09-retries-and-quarantine` — Complete. This unit adds `ErrorTrace` retryability, `RetryPolicy` deterministic backoff, per-`(action_name, version, root_scope)` quarantine across stores, Protocol Buffers (Protobuf) and ConnectRPC bindings, HTTP JSON `/v1/quarantines` routes, `RemotePromiseTransport` quarantine methods, and DO alarm sync on `SettleTask`.
 10. **Story 10 (PR #3057)**: `feat/story-10-ancestry-group-id` — Complete. This unit adds flat `ancestry_group_id`, `AncestrySnapshot`, `get_ancestry_latest`, `TaskContext::ancestry_latest`, SQLite and PostgreSQL partial indexes, Protobuf and ConnectRPC bindings, HTTP JSON `/v1/ancestry/:group_id` routes, and `RemotePromiseTransport::get_ancestry_latest`.
 11. **Story 11**: `feat/story-11-durables-streams` — Step 1 (scaffolding and frozen acceptance tests) and Step 2 (full runtime implementation) are complete. This unit adds `foundation_durables::streams::{core, native, worker, client}` over `DurableService`, `DurableHandler`, `DurableWsHandler`, `ConnectRpcAdapter`, `DoSqlExecutor`, `D1Executor`, `R2BlockStore`, `NetioTransport`, `WasmFetchStreamTransport`, and `StubStreamTransport`.
+12. **Story 12**: `feat/story-12-cron-calendars-and-windows` — Steps 1, 2, and 3 are complete. This unit adds `HolidayCalendar`, `HolidayPolicy`, `HolidayRule`, `ObservedRule`, `CalendarDate`, `DateRange`, and `Weekday` in `foundation_compact::cron`, wires schedule calendar limits and evaluation into `foundation_core` and `foundation_db`, and exposes lossless Protocol Buffers (Protobuf), Connect Remote Procedure Call (ConnectRPC), and plain Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) support in `foundation_durables`.
+
+## Completed Verification (Story 12 Step 3)
+
+- Formatting: `cargo fmt -p foundation_durables -- --check` passes cleanly.
+- Linting: `cargo clippy --offline -p foundation_durables --features h3,testing,native-file-vfs,native-object-vfs --all-targets -- -D warnings` passes with zero warnings.
+- Promise server acceptance suite: `36/36` scenarios pass in `tests/promise_server/`, including `7` new `cron_calendars` scenarios over in-process ConnectRPC, HTTP/1.1, and plain HTTP/JSON.
+- Stream server acceptance suite: `7/7` scenarios pass in `tests/stream_server/`.
+- WebAssembly (Wasm) checks: `wasm-client`, `worker`, and `worker-r2` compile cleanly for `wasm32-unknown-unknown` with `RUSTFLAGS="-D warnings"`.
+- Cloudflare Worker release build: `worker-build --release -- --offline` builds `examples/cf-promise` cleanly.
+- Lockfile verification: `cargo run --offline --locked -p foundation_ci -- check-lockfiles` passes across all checked manifests.
 
 ## Completed Verification (Story 11 Step 2)
 

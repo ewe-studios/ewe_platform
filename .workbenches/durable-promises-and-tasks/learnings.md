@@ -22,6 +22,7 @@
 | L16 | Story 9 wire retry and quarantine codecs, HTTP/JSON routes, and DO alarm sync on SettleTask | Story 9 | 2026-12-29 |
 | L17 | Story 10 verbatim ancestry codec, create-time AncestrySnapshot wire responses, and GetAncestryLatest | Story 10 | 2026-12-29 |
 | L18 | Story 11 Durable Streams hosts, prefix stripping, DurableStreamDo state cloning, and Wasm timers | Story 11 | 2026-12-30 |
+| L19 | Story 12 cron holiday calendars wire codec, unspecified policy fallback, and active window completion | Story 12 | 2026-12-30 |
 
 ## L1
 
@@ -202,3 +203,13 @@ Story 11 (`11-durables-streams`) settles and verifies these implementation lesso
 - `foundation_context::timer` is native-only on `wasm32-unknown-unknown`. Use `ctx.try_timer()` with `Timer::sleep_until` in shared code so both native and WebAssembly (Wasm) targets compile with zero global timers.
 - `StreamWorkerHost` uses `foundation_netio::wasm::response::streaming_response_with` and `CfConn::set_response` to stream live Server-Sent Events (SSE) chunks over a pull-based JS `ReadableStream` without buffering the stream.
 - `WasmFetchStreamTransport` and `StubStreamTransport` share an incremental `ReadableStreamDefaultReader` SSE line parser over `SendWrapper` so browser and Worker clients stream events without full-response buffering.
+
+## L19
+
+Story 12 (`12-cron-calendars-and-windows`) settles and verifies these wire and transport lessons:
+
+- `core/codec.rs` validates integer width bounds (`i16::try_from`, `i8::try_from`) and rejects `OBSERVED_RULE_UNSPECIFIED` and `WEEKDAY_UNSPECIFIED` at decode time.
+- `core/codec.rs` maps `HOLIDAY_POLICY_UNSPECIFIED` to `HolidayPolicy::Skip` so older clients stay compatible.
+- `core/codec.rs` decodes `CalendarDate` and `DateRange` fields verbatim without semantic date validation. This preserves client-signed bytes so the store returns typed `PromiseStoreError::InvalidSchedule` (Hypertext Transfer Protocol (HTTP) 400) for invalid ranges such as `start > end`.
+- Plain HTTP JavaScript Object Notation (JSON) `POST /v1/schedules` accepts payloads that omit `calendar` and `holiday_policy` because both fields use `#[serde(default)]` (`None` and `Skip`).
+- `HolidayCalendar::us_federal()` with an active date window skips observed holidays, returns exact `next_run_at` timestamps, and clears `next_run_at` to `None` after the final window tick across Connect Remote Procedure Call (ConnectRPC) and plain HTTP/JSON.
