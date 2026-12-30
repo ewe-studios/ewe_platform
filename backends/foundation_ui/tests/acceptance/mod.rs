@@ -24,6 +24,7 @@ mod popover;
 mod radio;
 mod select;
 mod sheet;
+mod shell;
 mod slider;
 mod switch;
 mod tabs;
