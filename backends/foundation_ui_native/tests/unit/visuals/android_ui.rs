@@ -1,9 +1,17 @@
 //! Unit tests for Android UI hierarchy parsing, bounds math, input escaping, and configuration.
 
-use std::time::Duration;
+use std::{
+    collections::VecDeque,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
+    time::Duration,
+};
 
 use foundation_ui_native::inspect::visual::{
-    encode_adb_input_text, AndroidBounds, AndroidUiConfig, AndroidUiHierarchy,
+    encode_adb_input_text, AndroidBounds, AndroidShellTransport, AndroidUiConfig, AndroidUiDriver,
+    AndroidUiHierarchy,
 };
 
 #[test]
@@ -166,4 +174,306 @@ fn encode_adb_input_text_escapes_spaces_and_quotes() {
     assert_eq!(encode_adb_input_text("sVeLtE"), "'sVeLtE'");
     assert_eq!(encode_adb_input_text("Next js"), "'Next%sjs'");
     assert_eq!(encode_adb_input_text("O'Brien"), "'O'\"'\"'Brien'");
+}
+
+#[derive(Debug)]
+struct MockAndroidTransport {
+    responses: Mutex<VecDeque<Result<String, String>>>,
+    commands: Mutex<Vec<String>>,
+    png_bytes: Mutex<Vec<u8>>,
+    healthy: Mutex<bool>,
+    shutdown_count: AtomicUsize,
+}
+
+impl MockAndroidTransport {
+    fn new(responses: Vec<Result<String, String>>) -> Self {
+        Self {
+            responses: Mutex::new(responses.into()),
+            commands: Mutex::new(Vec::new()),
+            png_bytes: Mutex::new(b"\x89PNG\r\n\x1a\nMOCK".to_vec()),
+            healthy: Mutex::new(true),
+            shutdown_count: AtomicUsize::new(0),
+        }
+    }
+
+    fn commands(&self) -> Vec<String> {
+        self.commands.lock().expect("lock commands").clone()
+    }
+}
+
+impl AndroidShellTransport for MockAndroidTransport {
+    fn shell_exec(&self, command: &str, _timeout: Duration) -> Result<String, String> {
+        self.commands
+            .lock()
+            .expect("lock commands")
+            .push(command.to_string());
+        let mut queue = self.responses.lock().expect("lock responses");
+        match queue.pop_front() {
+            Some(result) => result,
+            None => Ok(String::new()),
+        }
+    }
+
+    fn exec_out(&self, _args: &[&str], _timeout: Duration) -> Result<Vec<u8>, String> {
+        Ok(self.png_bytes.lock().expect("lock png").clone())
+    }
+
+    fn health_check(&self) -> bool {
+        *self.healthy.lock().expect("lock healthy")
+    }
+
+    fn shutdown(&self) {
+        self.shutdown_count.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+fn sample_xml(node_id: &str, text: &str, bounds: &str) -> String {
+    format!(
+        r#"<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="io.ewe.test" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" selected="false" bounds="[0,0][1080,2400]">
+    <node index="0" text="{text}" resource-id="{node_id}" class="android.widget.TextView" package="io.ewe.test" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" selected="false" bounds="{bounds}" />
+  </node>
+</hierarchy>"#
+    )
+}
+
+#[test]
+fn android_ui_config_speedup_defaults_and_builders() {
+    let defaults = AndroidUiConfig::default();
+    assert!(defaults.use_persistent_shell);
+    assert_eq!(defaults.driver_endpoint, None);
+    assert_eq!(defaults.health_check_timeout, Duration::from_secs(3));
+    assert_eq!(defaults.poll_initial_interval, Duration::from_millis(50));
+    assert_eq!(defaults.stuck_settle_cap, Duration::from_millis(1500));
+    assert_eq!(defaults.diagnostic_id_limit, 24);
+    assert_eq!(defaults.max_shell_output_bytes, 16 * 1024 * 1024);
+    assert_eq!(defaults.shell_line_channel_capacity, 4096);
+    assert_eq!(defaults.max_http_response_bytes, 16 * 1024 * 1024);
+    assert_eq!(defaults.max_http_header_bytes, 16 * 1024);
+    assert_eq!(defaults.max_http_error_bytes, 4 * 1024);
+
+    let custom = defaults
+        .with_persistent_shell(false)
+        .with_driver_endpoint("http://127.0.0.1:6791")
+        .with_health_check_timeout(Duration::from_secs(5))
+        .with_poll_initial_interval(Duration::from_millis(20))
+        .with_stuck_settle_cap(Duration::from_millis(800))
+        .with_diagnostic_id_limit(12)
+        .with_max_shell_output_bytes(4 * 1024 * 1024)
+        .with_shell_line_channel_capacity(512)
+        .with_max_http_response_bytes(2 * 1024 * 1024)
+        .with_max_http_header_bytes(8 * 1024)
+        .with_max_http_error_bytes(1024);
+    assert!(!custom.use_persistent_shell);
+    assert_eq!(
+        custom.driver_endpoint.as_deref(),
+        Some("http://127.0.0.1:6791")
+    );
+    assert_eq!(custom.health_check_timeout, Duration::from_secs(5));
+    assert_eq!(custom.poll_initial_interval, Duration::from_millis(20));
+    assert_eq!(custom.stuck_settle_cap, Duration::from_millis(800));
+    assert_eq!(custom.diagnostic_id_limit, 12);
+    assert_eq!(custom.max_shell_output_bytes, 4 * 1024 * 1024);
+    assert_eq!(custom.shell_line_channel_capacity, 512);
+    assert_eq!(custom.max_http_response_bytes, 2 * 1024 * 1024);
+    assert_eq!(custom.max_http_header_bytes, 8 * 1024);
+    assert_eq!(custom.max_http_error_bytes, 1024);
+}
+
+#[test]
+fn android_dump_hierarchy_uses_single_compound_shell_command() {
+    let xml = sample_xml("primary-btn", "Save", "[100,200][400,300]");
+    let transport = Arc::new(MockAndroidTransport::new(vec![Ok(xml)]));
+    let driver = AndroidUiDriver::with_transport(AndroidUiConfig::default(), transport.clone());
+
+    let hierarchy = driver
+        .dump_hierarchy(Some("io.ewe.test"))
+        .expect("dump hierarchy");
+    assert!(hierarchy.by_id("primary-btn").is_some());
+
+    let commands = transport.commands();
+    assert_eq!(commands.len(), 1, "dump must run in one shell round-trip");
+    assert!(commands[0].contains("uiautomator dump"));
+    assert!(commands[0].contains("cat "));
+}
+
+#[test]
+fn android_scroll_until_visible_stops_early_when_hierarchy_stops_changing() {
+    let static_xml = sample_xml("visible-only", "Header", "[0,0][1080,200]");
+    // Provide enough responses for initial dump + 1 down swipe + 1 down dump (same) + 1 up swipe + 1 up dump (same).
+    let responses = vec![
+        Ok(static_xml.clone()), // initial dump
+        Ok(String::new()),      // swipe down
+        Ok(static_xml.clone()), // dump after swipe down (unchanged -> stop down!)
+        Ok(String::new()),      // swipe up
+        Ok(static_xml),         // dump after swipe up (unchanged -> stop up!)
+    ];
+    let transport = Arc::new(MockAndroidTransport::new(responses));
+    let config = AndroidUiConfig::default()
+        .with_max_scroll_steps(8)
+        .with_poll_interval(Duration::from_millis(1))
+        .with_poll_initial_interval(Duration::from_millis(1));
+    let driver = AndroidUiDriver::with_transport(config, transport.clone());
+
+    let err = driver
+        .scroll_until_visible(Some("io.ewe.test"), "missing-item")
+        .expect_err("missing item should fail fast");
+    assert!(err.contains("missing-item"), "error names target: {err}");
+    assert!(
+        err.contains("visible-only"),
+        "error includes active hierarchy diagnostics: {err}"
+    );
+    // Must NOT have executed 16 swipes (8 down + 8 up); early termination keeps commands small.
+    let swipe_count = transport
+        .commands()
+        .iter()
+        .filter(|cmd| cmd.contains("input swipe"))
+        .count();
+    assert_eq!(
+        swipe_count, 2,
+        "early termination stops after 1 unchanged swipe per direction"
+    );
+}
+
+#[test]
+fn android_wait_for_element_reports_matched_and_missing_diagnostics() {
+    let xml = sample_xml("status-label", "Loading", "[10,10][200,80]");
+    let responses = (0..10).map(|_| Ok(xml.clone())).collect();
+    let transport = Arc::new(MockAndroidTransport::new(responses));
+    let config = AndroidUiConfig::default()
+        .with_wait_timeout(Duration::from_millis(15))
+        .with_poll_initial_interval(Duration::from_millis(5))
+        .with_poll_interval(Duration::from_millis(10));
+    let driver = AndroidUiDriver::with_transport(config, transport);
+
+    let err = driver
+        .wait_for_element(Some("io.ewe.test"), "status-label", |node| {
+            node.effective_text() == "Ready"
+        })
+        .expect_err("predicate should time out");
+    assert!(err.contains("status-label"), "error names target: {err}");
+    assert!(err.contains("Loading"), "error shows observed text: {err}");
+}
+
+#[test]
+fn android_wait_until_settled_caps_spinning_hierarchy() {
+    let responses = (0..10)
+        .map(|i| {
+            Ok(sample_xml(
+                "spinner",
+                &format!("frame-{i}"),
+                "[0,0][100,100]",
+            ))
+        })
+        .collect();
+    let transport = Arc::new(MockAndroidTransport::new(responses));
+    let config = AndroidUiConfig::default()
+        .with_wait_timeout(Duration::from_secs(10))
+        .with_stuck_settle_cap(Duration::from_millis(20))
+        .with_settle_interval(Duration::from_millis(5))
+        .with_settle_stable_dumps(2);
+    let driver = AndroidUiDriver::with_transport(config, transport);
+
+    let hierarchy = driver
+        .wait_until_settled(Some("io.ewe.test"))
+        .expect("stuck cap returns latest hierarchy");
+    assert!(hierarchy.by_id("spinner").is_some());
+}
+
+#[test]
+fn android_session_health_and_shutdown_delegate_to_transport() {
+    let transport = Arc::new(MockAndroidTransport::new(vec![]));
+    let driver = AndroidUiDriver::with_transport(AndroidUiConfig::default(), transport.clone());
+    assert!(driver.is_session_healthy());
+    driver.shutdown_session();
+    assert_eq!(transport.shutdown_count.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn android_driver_prefers_foundation_mobile_in_process_bridge_and_falls_back_to_shell() {
+    use foundation_mobile::capture::{encode_base64, JsonInProcessBridge};
+
+    let png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89".to_vec();
+    let png_b64 = encode_base64(&png);
+    let clicks = Arc::new(AtomicUsize::new(0));
+    let clicks_ref = Arc::clone(&clicks);
+    let fail_tree = Arc::new(Mutex::new(false));
+    let fail_tree_ref = Arc::clone(&fail_tree);
+
+    let bridge = JsonInProcessBridge::new(move |command_json: &str| {
+        if command_json.contains("\"capture-control-tree\"") {
+            if *fail_tree_ref.lock().expect("lock fail flag") {
+                return Ok(r#"{"ok":false,"error":"system dialog active"}"#.to_owned());
+            }
+            return Ok(r#"{
+                "ok": true,
+                "control_tree": {
+                    "device": "android",
+                    "window": "main",
+                    "scale_factor": 2.0,
+                    "nodes": [{
+                        "id": "node-1",
+                        "author_id": "save-button",
+                        "accessible_label": "Save",
+                        "role": "button",
+                        "enabled": true,
+                        "bounds": { "x": 100.0, "y": 200.0, "width": 300.0, "height": 80.0 },
+                        "supported_actions": ["click"]
+                    }]
+                }
+            }"#
+            .to_owned());
+        }
+        if command_json.contains("\"perform-action\"") {
+            clicks_ref.fetch_add(1, Ordering::Relaxed);
+            return Ok(r#"{
+                "ok": true,
+                "receipt": {
+                    "device": "android",
+                    "target_id": "save-button",
+                    "action": "click",
+                    "applied": true,
+                    "revision": 1,
+                    "focus_preserved": true
+                }
+            }"#
+            .to_owned());
+        }
+        if command_json.contains("\"capture-lossless-png\"") {
+            return Ok(format!(
+                r#"{{"ok":true,"png_base64":"{png_b64}","width":1,"height":1,"encoding":"lossless-png"}}"#
+            ));
+        }
+        Ok(r#"{"ok":false,"error":"unexpected command"}"#.to_owned())
+    });
+
+    let fallback_xml = sample_xml("system-ok", "OK", "[20,20][200,80]");
+    let transport = Arc::new(MockAndroidTransport::new(vec![Ok(fallback_xml)]));
+    let driver = AndroidUiDriver::with_transport(AndroidUiConfig::default(), transport.clone())
+        .with_in_process_bridge(Arc::new(Mutex::new(bridge)));
+
+    // Primary path uses foundation_mobile in-process bridge with zero adb shell calls.
+    let node = driver
+        .tap_id(Some("io.ewe.test"), "save-button")
+        .expect("tap via in-process bridge");
+    assert_eq!(node.effective_text(), "Save");
+    assert_eq!(clicks.load(Ordering::Relaxed), 1);
+    assert!(
+        transport.commands().is_empty(),
+        "in-process path must not spawn adb shell"
+    );
+
+    let captured = driver
+        .capture_screenshot()
+        .expect("capture PNG via in-process bridge");
+    assert_eq!(captured, png);
+
+    // When the in-process bridge reports an error (for example a system dialog), fall back to adb shell.
+    *fail_tree.lock().expect("lock fail flag") = true;
+    let fallback = driver
+        .dump_hierarchy(Some("io.ewe.test"))
+        .expect("fallback hierarchy via shell");
+    assert!(fallback.by_id("system-ok").is_some());
+    assert_eq!(transport.commands().len(), 1);
 }

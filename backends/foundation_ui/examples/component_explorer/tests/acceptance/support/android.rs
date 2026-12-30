@@ -5,9 +5,10 @@
 //! at `10.0.2.2:<port>`).
 
 use std::{
+    collections::HashMap,
     env,
     path::Path,
-    sync::{Mutex, MutexGuard},
+    sync::{Mutex, MutexGuard, OnceLock},
     thread,
     time::Duration,
 };
@@ -20,6 +21,25 @@ use foundation_ui_native::inspect::visual::{
 use crate::browser::{serve_loopback, Loopback};
 
 static ANDROID_DEVICE_LOCK: Mutex<()> = Mutex::new(());
+static LAUNCHER_ACTIVITY_CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+
+fn cached_launcher_activity(ui: &AndroidUiDriver, package: &str) -> Result<String, String> {
+    let cache = LAUNCHER_ACTIVITY_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(component) = cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(package)
+        .cloned()
+    {
+        return Ok(component);
+    }
+    let resolved = ui.resolve_launcher_activity(package)?;
+    cache
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(package.to_string(), resolved.clone());
+    Ok(resolved)
+}
 
 /// Configuration for [`AndroidExplorerDriver`].
 ///
@@ -186,7 +206,8 @@ impl AndroidExplorerDriver {
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
             .collect();
-        ui.launch_package(&package, &extra_refs)?;
+        let component = cached_launcher_activity(&ui, &package)?;
+        ui.launch_component(&component, &extra_refs)?;
         thread::sleep(config.post_launch_settle);
 
         let driver = Self {
@@ -317,7 +338,12 @@ impl AndroidExplorerDriver {
 
     /// Scroll vertically until element `id` is visible.
     pub(crate) fn scroll_to(&self, id: &str) -> Result<AndroidUiNode, String> {
-        self.ui.scroll_to_id(Some(&self.package), id)
+        self.ui.scroll_until_visible(Some(&self.package), id)
+    }
+
+    /// Scroll vertically until element `id` is visible, stopping early when scroll stalls.
+    pub(crate) fn scroll_until_visible(&self, id: &str) -> Result<AndroidUiNode, String> {
+        self.ui.scroll_until_visible(Some(&self.package), id)
     }
 
     /// Scroll down one page within the active viewport.

@@ -11,8 +11,8 @@ pub use acceptance::{
     KEEP_STILLS_FLAG, UPDATE_REFERENCES_ENV,
 };
 pub use android_ui::{
-    encode_adb_input_text, AndroidBounds, AndroidUiConfig, AndroidUiDriver, AndroidUiHierarchy,
-    AndroidUiNode,
+    encode_adb_input_text, AndroidBounds, AndroidShellTransport, AndroidUiConfig, AndroidUiDriver,
+    AndroidUiHierarchy, AndroidUiNode,
 };
 pub use mobile::{AndroidVisualDriver, IosVisualDriver};
 

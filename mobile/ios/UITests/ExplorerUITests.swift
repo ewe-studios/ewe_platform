@@ -25,21 +25,33 @@ final class ExplorerUITests: XCTestCase {
     let frame: ElementFrame?
   }
 
+  private struct RelaunchPayload: Decodable {
+    let renderMode: String
+    let serverEndpoint: String?
+    let indexPath: String
+    let serverActions: [String]
+    let localBundleId: String?
+    let serverBundleId: String?
+  }
+
   private struct CommandResponse: Encodable {
     let ok: Bool
     let error: String?
     let elements: [ElementState]
     let screenshotPath: String?
+    let visibleIds: [String]
 
     static func success(
       elements: [ElementState] = [],
-      screenshotPath: String? = nil
+      screenshotPath: String? = nil,
+      visibleIds: [String] = []
     ) -> CommandResponse {
       CommandResponse(
         ok: true,
         error: nil,
         elements: elements,
-        screenshotPath: screenshotPath
+        screenshotPath: screenshotPath,
+        visibleIds: visibleIds
       )
     }
 
@@ -48,7 +60,8 @@ final class ExplorerUITests: XCTestCase {
         ok: false,
         error: message,
         elements: [],
-        screenshotPath: nil
+        screenshotPath: nil,
+        visibleIds: []
       )
     }
   }
@@ -75,7 +88,7 @@ final class ExplorerUITests: XCTestCase {
     let maxScrollAttempts = max(0, Int(env["EWE_EXPLORER_MAX_SCROLL"] ?? "") ?? 6)
     let renderMode = env["EWE_EXPLORER_RENDER_MODE"] ?? "server"
 
-    let app = try buildApplication(renderMode: renderMode)
+    var app = try buildApplication(renderMode: renderMode)
     app.launch()
 
     while true {
@@ -91,7 +104,7 @@ final class ExplorerUITests: XCTestCase {
 
       let response = execute(
         command: command,
-        app: app,
+        app: &app,
         timeout: timeoutSeconds,
         launchTimeout: launchTimeoutSeconds,
         maxScroll: maxScrollAttempts
@@ -129,23 +142,67 @@ final class ExplorerUITests: XCTestCase {
 
   private func execute(
     command: String,
-    app: XCUIApplication,
+    app: inout XCUIApplication,
     timeout: TimeInterval,
     launchTimeout: TimeInterval,
     maxScroll: Int
   ) -> CommandResponse {
-    if command == "launch" {
-      let search = app.searchFields.firstMatch
-      let accordion = app.buttons["Accordion"].firstMatch
-      let components = app.segmentedControls.buttons["Components"].firstMatch
-      let deadline = Date().addingTimeInterval(launchTimeout)
-      while Date() < deadline {
-        if search.exists || accordion.exists || components.exists {
-          return .success()
+    if command == "health" {
+      return .success()
+    }
+
+    if command == "dump_ids" {
+      let descendants = app.descendants(matching: .any).allElementsBoundByIndex
+      var ids: [String] = []
+      var seen: Set<String> = []
+      for element in descendants {
+        let identifier = element.identifier
+        if !identifier.isEmpty && seen.insert(identifier).inserted {
+          ids.append(identifier)
+          if ids.count >= 64 {
+            break
+          }
         }
-        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
       }
-      return .failure("Explorer catalog did not appear within \(Int(launchTimeout))s")
+      return .success(visibleIds: ids)
+    }
+
+    if let encodedPayload = command.stripPrefix("relaunch:") {
+      guard let jsonString = decodeBase64(encodedPayload),
+        let data = jsonString.data(using: .utf8),
+        let payload = try? JSONDecoder().decode(RelaunchPayload.self, from: data)
+      else {
+        return .failure("Invalid Base64 JSON payload in relaunch command")
+      }
+      app.terminate()
+      let nextApp: XCUIApplication
+      if payload.renderMode == "on-device" {
+        guard let bundleId = payload.localBundleId, !bundleId.isEmpty else {
+          return .failure("OnDevice relaunch requires localBundleId")
+        }
+        nextApp = XCUIApplication(bundleIdentifier: bundleId)
+      } else {
+        guard let server = payload.serverEndpoint, !server.isEmpty else {
+          return .failure("ServerRendered relaunch requires serverEndpoint")
+        }
+        if let serverBundle = payload.serverBundleId, !serverBundle.isEmpty {
+          nextApp = XCUIApplication(bundleIdentifier: serverBundle)
+        } else {
+          nextApp = XCUIApplication()
+        }
+        nextApp.launchEnvironment["EWE_SERVER"] = server
+        nextApp.launchEnvironment["EWE_INDEX_PATH"] = payload.indexPath
+        let actions = payload.serverActions.joined(separator: ",")
+        nextApp.launchEnvironment["EWE_SERVER_ACTIONS"] =
+          actions.isEmpty ? Self.defaultServerActions : actions
+      }
+      nextApp.launch()
+      app = nextApp
+      return waitForCatalogReady(app: app, launchTimeout: launchTimeout)
+    }
+
+    if command == "launch" {
+      return waitForCatalogReady(app: app, launchTimeout: launchTimeout)
     }
 
     if command == "back" {
@@ -324,6 +381,25 @@ final class ExplorerUITests: XCTestCase {
     return .failure("Unknown ExplorerUITests command: '\(command)'")
   }
 
+  private func waitForCatalogReady(
+    app: XCUIApplication,
+    launchTimeout: TimeInterval
+  ) -> CommandResponse {
+    let search = app.searchFields.firstMatch
+    let accordion = app.buttons["Accordion"].firstMatch
+    let components = app.segmentedControls.buttons["Components"].firstMatch
+    let deadline = Date().addingTimeInterval(launchTimeout)
+    var step = 0.025
+    while Date() < deadline {
+      if search.exists || accordion.exists || components.exists {
+        return .success()
+      }
+      RunLoop.current.run(until: Date().addingTimeInterval(step))
+      step = min(step * 2.0, 0.1)
+    }
+    return .failure("Explorer catalog did not appear within \(Int(launchTimeout))s")
+  }
+
   private func openPanel(
     title: String,
     app: XCUIApplication,
@@ -331,24 +407,20 @@ final class ExplorerUITests: XCTestCase {
     maxScroll: Int
   ) -> CommandResponse {
     let search = app.searchFields.firstMatch
-    if search.waitForExistence(timeout: timeout) {
+    if search.exists || search.waitForExistence(timeout: timeout) {
       search.tap()
-      RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-      let activeSearch = app.searchFields.firstMatch
-      if activeSearch.waitForExistence(timeout: timeout) {
-        let clear = activeSearch.buttons["Clear text"].firstMatch
-        if clear.exists && clear.isHittable {
-          clear.tap()
-          RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        }
-        activeSearch.typeText(title)
+      let clear = search.buttons["Clear text"].firstMatch
+      if clear.exists && clear.isHittable {
+        clear.tap()
       }
+      search.typeText(title)
     }
 
     let rowById = app.buttons[title].firstMatch
     let rowByTitle = app.staticTexts["gallery-title-\(title)"].firstMatch
     let filterDeadline = Date().addingTimeInterval(min(timeout, 8.0))
     var target: XCUIElement?
+    var filterStep = 0.03
     while Date() < filterDeadline {
       if rowById.exists && rowById.isHittable {
         target = rowById
@@ -358,7 +430,8 @@ final class ExplorerUITests: XCTestCase {
         target = rowByTitle
         break
       }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+      RunLoop.current.run(until: Date().addingTimeInterval(filterStep))
+      filterStep = min(filterStep * 2.0, 0.12)
     }
 
     if target == nil {
@@ -374,7 +447,7 @@ final class ExplorerUITests: XCTestCase {
             break
           }
           scroll.swipeUp()
-          RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+          RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
       }
     }
@@ -389,27 +462,22 @@ final class ExplorerUITests: XCTestCase {
     let backById = app.buttons["panel-back"].firstMatch
     let backByLabel = app.navigationBars.buttons["Back"].firstMatch
     let openDeadline = Date().addingTimeInterval(timeout)
+    var openStep = 0.03
     while Date() < openDeadline {
       if backById.exists || backByLabel.exists {
         return .success()
       }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+      RunLoop.current.run(until: Date().addingTimeInterval(openStep))
+      openStep = min(openStep * 2.0, 0.12)
     }
     return .failure("Panel '\(title)' did not open (missing panel-back)")
   }
 
   private func findElement(id: String, in app: XCUIApplication) -> XCUIElement? {
-    let candidates: [XCUIElement] = [
-      app.buttons[id].firstMatch,
-      app.textFields[id].firstMatch,
-      app.searchFields[id].firstMatch,
-      app.staticTexts[id].firstMatch,
-      app.switches[id].firstMatch,
-      app.sliders[id].firstMatch,
-      app.otherElements[id].firstMatch,
-    ]
-    for candidate in candidates where candidate.exists {
-      return candidate
+    // Query once across all element types instead of seven sequential XCUITest IPC snapshots.
+    let direct = app.descendants(matching: .any).matching(identifier: id).firstMatch
+    if direct.exists {
+      return direct
     }
     return nil
   }
@@ -420,31 +488,47 @@ final class ExplorerUITests: XCTestCase {
     timeout: TimeInterval,
     maxScroll: Int
   ) -> XCUIElement? {
-    let quickDeadline = Date().addingTimeInterval(min(timeout, 2.0))
+    if let immediate = findElement(id: id, in: app), immediate.isHittable {
+      return immediate
+    }
+
+    let quickDeadline = Date().addingTimeInterval(min(timeout, 0.35))
+    var step = 0.03
     while Date() < quickDeadline {
       if let element = findElement(id: id, in: app), element.isHittable {
         return element
       }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+      RunLoop.current.run(until: Date().addingTimeInterval(step))
+      step = min(step * 2.0, 0.1)
     }
 
     let scroll = app.scrollViews.firstMatch
     if scroll.exists {
+      var prevFrame: CGRect?
       for _ in 0..<maxScroll {
-        if let element = findElement(id: id, in: app), element.isHittable {
-          return element
+        if let element = findElement(id: id, in: app) {
+          if element.isHittable {
+            return element
+          }
+          let frame = element.frame
+          if let last = prevFrame, last == frame {
+            return element
+          }
+          prevFrame = frame
         }
         scroll.swipeUp()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
       }
     }
 
-    let finalDeadline = Date().addingTimeInterval(min(timeout, 4.0))
+    let finalDeadline = Date().addingTimeInterval(min(timeout, 2.0))
+    var finalStep = 0.05
     while Date() < finalDeadline {
       if let element = findElement(id: id, in: app) {
         return element
       }
-      RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+      RunLoop.current.run(until: Date().addingTimeInterval(finalStep))
+      finalStep = min(finalStep * 2.0, 0.15)
     }
     return nil
   }
