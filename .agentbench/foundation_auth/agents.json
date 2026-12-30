@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 5,
+  "revision": 48,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -32,6 +32,325 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "research-pi-roam": {
+      "name": "research-pi-roam",
+      "record": "workers/research-pi-roam.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Research Pi and Roam auth, identity, session, and secret patterns",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "e3ef7c07-3288-4a32-963d-dab939e6d59a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "research-remy-id": {
+      "name": "research-remy-id",
+      "record": "workers/research-remy-id.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Research remy-id identity, auth, tenancy, and storage architecture",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "9b03e954-f19e-4189-9b80-85a072072f11",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "research-sigillo-secrets": {
+      "name": "research-sigillo-secrets",
+      "record": "workers/research-sigillo-secrets.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Research upstream Sigillo and diff remy-secrets vs Sigillo for foundation_secrets",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "942e06e6-0eac-4791-b729-bcf0a96664f9",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "research-remy-rbac": {
+      "name": "research-remy-rbac",
+      "record": "workers/research-remy-rbac.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect remy-id (and src.Ged docs) on Cedar, RBAC, ReBAC, access control, and production authorization",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "78eb1e5c-3b6f-460d-a45d-bde6900b2484",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "research-cf-passkey": {
+      "name": "research-cf-passkey",
+      "record": "workers/research-cf-passkey.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect foundation_auth WebAuthn, Cargo features, foundation_db passkey schema, and cf-login-app build/test setup",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "5665b3a5-01de-4805-858e-86f39634e34e",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-passkeys-db": {
+      "name": "impl-passkeys-db",
+      "record": "workers/impl-passkeys-db.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add missing passkeys table migration to foundation_db DB_CORE, auth_sqlite, and auth_postgres (Issue #3065)",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "e20982e5-30c7-4def-adfb-2aec59248b91",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-pure-webauthn": {
+      "name": "impl-pure-webauthn",
+      "record": "workers/impl-pure-webauthn.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement pure-Rust Wasm-compatible WebAuthn verifier in foundation_auth::shared::webauthn with comprehensive tests",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "7d266637-2102-4c1f-82e3-511a605d22ea",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "plan-auth-hardening": {
+      "name": "plan-auth-hardening",
+      "record": "workers/plan-auth-hardening.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Map exact files, types, and test seams for the 6 foundation_auth production controls",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "5ca9a6f2-372d-4b97-8b9a-8f8b2ada8881",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "write-research-note": {
+      "name": "write-research-note",
+      "record": "workers/write-research-note.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Record approved external auth and secrets research note in .workbenches/foundation_auth",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "5fc575f2-03f3-40b1-b54d-5d2358938aba",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-cf-login-passkeys": {
+      "name": "impl-cf-login-passkeys",
+      "record": "workers/impl-cf-login-passkeys.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Wire pure-Rust WebAuthn email passkey registration and login into cf-login-app and verify end-to-end on Miniflare",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "0ef00c1e-4dcc-4c2f-9a4e-4b48de769699",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "audit-auth-specs": {
+      "name": "audit-auth-specs",
+      "record": "workers/audit-auth-specs.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Audit old foundation_auth specs and workbench stories against backends/foundation_auth for multi-tenancy and full Cloudflare login test app",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "fe1b1a71-6c07-4464-ba79-459466103535",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -46,9 +365,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 2,
-    "last_event": 1,
-    "reviewed_through": 1,
+    "sequence": 24,
+    "last_event": 12,
+    "reviewed_through": 12,
     "remaining_work": "ready",
     "events": []
   },
@@ -59,7 +378,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 1,
+    "revision": 11,
     "resume_required": true,
     "pending": false,
     "history": [],

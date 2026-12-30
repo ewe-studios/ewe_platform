@@ -223,6 +223,8 @@ wasm-bindgen-session = [
   "dep:uuid",
   "uuid/js",
 ]
+# Pure-Rust WebAuthn/FIDO2 verifier (zero OpenSSL, wasm32-compatible).
+webauthn = ["dep:p256", "dep:ed25519-compact", "dep:serde_cbor", "dep:url"]
 # Native server with WebAuthn (openssl dep, wasm-incompatible)
 server-native = ["server", "dep:webauthn-rs", "dep:openssl", "dep:url", "dep:serde_cbor"]
 
@@ -294,3 +296,9 @@ required-features = ["secret", "wasm-kek"]
 name = "client_auth_tests"
 path = "tests/client_auth/mod.rs"
 required-features = ["secret", "jwt"]
+
+# Pure-Rust WebAuthn Level 2/3 verifier tests (ES256, EdDSA, replay, negative paths).
+[[test]]
+name = "webauthn_tests"
+path = "tests/webauthn/mod.rs"
+required-features = ["webauthn"]

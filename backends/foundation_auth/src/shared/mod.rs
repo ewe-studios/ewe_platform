@@ -43,3 +43,5 @@ pub mod two_factor;
 pub mod types;
 pub mod upstream_client; // Feature 03: Unified Upstream OIDC/OAuth2 Client
 pub mod userinfo; // Feature 04: UserInfo Client
+#[cfg(feature = "webauthn")]
+pub mod webauthn; // Pure-Rust WebAuthn Level 2/3 verifier

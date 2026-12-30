@@ -14,7 +14,11 @@
         input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
         button { margin-top: 1.5rem; width: 100%; padding: 0.625rem; background: #2563eb; color: white; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; }
         button:hover { background: #1d4ed8; }
+        button.secondary { margin-top: 0.75rem; background: #0f172a; }
+        button.secondary:hover { background: #1e293b; }
         .error { color: #dc2626; font-size: 0.875rem; min-height: 1.25rem; margin-top: 0.5rem; }
+        .status { color: #16a34a; font-size: 0.875rem; margin-top: 0.5rem; }
+        .divider { text-align: center; margin-top: 1rem; color: #6b7280; font-size: 0.875rem; }
         .link { text-align: center; margin-top: 1rem; font-size: 0.875rem; }
         .link a { color: #2563eb; text-decoration: none; }
         .link a:hover { text-decoration: underline; }
@@ -23,7 +27,7 @@
 <body>
     <div class="card">
         <h1>Create Account</h1>
-        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+        <p id="feedback" class="error">{% if error %}{{ error }}{% endif %}</p>
         <form method="POST" action="/register">
             <label for="email">Email</label>
             <input type="email" id="email" name="email" required>
@@ -31,7 +35,114 @@
             <input type="password" id="password" name="password" required minlength="6">
             <button type="submit">Register</button>
         </form>
+        <p class="divider">or</p>
+        <label for="passkey-name">Passkey name (optional)</label>
+        <input type="text" id="passkey-name" placeholder="My device">
+        <button type="button" id="passkey-register-btn" class="secondary">Register with Passkey</button>
         <p class="link">Already have an account? <a href="/login">Sign in</a></p>
     </div>
+    <script>
+        function base64urlToArrayBuffer(input) {
+            const padded = input.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(input.length / 4) * 4, '=');
+            const binary = atob(padded);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function arrayBufferToBase64url(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function setFeedback(message, isOk) {
+            const el = document.getElementById('feedback');
+            el.textContent = message;
+            el.className = isOk ? 'status' : 'error';
+        }
+
+        document.getElementById('passkey-register-btn').addEventListener('click', async () => {
+            const email = document.getElementById('email').value.trim();
+            const name = document.getElementById('passkey-name').value.trim();
+            if (!email) {
+                setFeedback('Enter your email first.', false);
+                return;
+            }
+            if (!window.PublicKeyCredential || !navigator.credentials) {
+                setFeedback('Passkeys are not supported in this browser.', false);
+                return;
+            }
+
+            try {
+                setFeedback('Starting passkey registration...', true);
+                const startRes = await fetch('/api/passkey/register/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, name }),
+                });
+                const startData = await startRes.json();
+                if (!startRes.ok) {
+                    setFeedback(startData.error || 'Failed to start passkey registration.', false);
+                    return;
+                }
+
+                const options = startData.options;
+                const publicKey = {
+                    rp: options.rp,
+                    user: {
+                        id: base64urlToArrayBuffer(options.user.id),
+                        name: options.user.name,
+                        displayName: options.user.displayName,
+                    },
+                    challenge: base64urlToArrayBuffer(options.challenge),
+                    pubKeyCredParams: options.pubKeyCredParams,
+                    timeout: options.timeout,
+                    attestation: options.attestation,
+                    authenticatorSelection: options.authenticatorSelection,
+                    excludeCredentials: (options.excludeCredentials || []).map((item) => ({
+                        type: item.type,
+                        id: base64urlToArrayBuffer(item.id),
+                    })),
+                };
+
+                const cred = await navigator.credentials.create({ publicKey });
+                if (!cred) {
+                    setFeedback('Passkey registration was cancelled.', false);
+                    return;
+                }
+
+                const credential = {
+                    id: cred.id,
+                    rawId: arrayBufferToBase64url(cred.rawId),
+                    type: cred.type,
+                    response: {
+                        clientDataJSON: arrayBufferToBase64url(cred.response.clientDataJSON),
+                        attestationObject: arrayBufferToBase64url(cred.response.attestationObject),
+                    },
+                };
+
+                const finishRes = await fetch('/api/passkey/register/finish', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ challenge_id: startData.challenge_id, credential }),
+                });
+                const finishData = await finishRes.json();
+                if (!finishRes.ok) {
+                    setFeedback(finishData.error || 'Failed to finish passkey registration.', false);
+                    return;
+                }
+
+                window.location.href = '/dashboard';
+            } catch (err) {
+                setFeedback(err.message || 'Passkey registration failed.', false);
+            }
+        });
+    </script>
 </body>
 </html>

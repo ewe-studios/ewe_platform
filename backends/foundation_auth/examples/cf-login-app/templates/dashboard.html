@@ -12,29 +12,41 @@
         p { margin-bottom: 0.75rem; line-height: 1.6; }
         a { color: #dc2626; text-decoration: none; font-weight: 500; }
         a:hover { text-decoration: underline; }
-        .note-section { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #e5e5e5; }
-        .note-section h2 { font-size: 1.125rem; margin-bottom: 0.75rem; }
-        .note-section label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; }
-        .note-section textarea { display: block; width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 0.875rem; font-family: inherit; resize: vertical; min-height: 80px; }
-        .note-section button { margin-top: 0.5rem; padding: 0.5rem 1rem; background: #2563eb; color: white; border: none; border-radius: 4px; font-size: 0.875rem; cursor: pointer; }
-        .note-section button:hover { background: #1d4ed8; }
+        .section { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #e5e5e5; }
+        .section h2 { font-size: 1.125rem; margin-bottom: 0.75rem; }
+        .section label { display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.25rem; }
+        .section input, .section textarea { display: block; width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 0.875rem; font-family: inherit; }
+        .section textarea { resize: vertical; min-height: 80px; }
+        .section button { margin-top: 0.5rem; padding: 0.5rem 1rem; background: #2563eb; color: white; border: none; border-radius: 4px; font-size: 0.875rem; cursor: pointer; }
+        .section button:hover { background: #1d4ed8; }
         .note-display { margin-top: 0.75rem; padding: 0.75rem; background: #f0f9ff; border-radius: 4px; font-size: 0.875rem; white-space: pre-wrap; min-height: 2rem; }
+        .passkey-list { list-style: none; padding: 0; margin-bottom: 0.75rem; }
+        .passkey-item { padding: 0.625rem 0.75rem; border: 1px solid #e5e7eb; border-radius: 4px; margin-bottom: 0.5rem; font-size: 0.875rem; }
+        .passkey-meta { color: #6b7280; font-size: 0.75rem; margin-top: 0.25rem; }
         .status { font-size: 0.75rem; margin-top: 0.5rem; color: #666; }
         .status.ok { color: #16a34a; }
         .status.err { color: #dc2626; }
     </style>
 </head>
 <body>
-    <div class="card">
+    <div class="card" id="dashboard-root" data-user-email="{{ user }}">
         <h1>Dashboard</h1>
         <p>Welcome, <strong>{{ user }}</strong>!</p>
         <p>You are logged in to the Cloudflare Workers demo.</p>
-        <div class="note-section">
-            <h2>Valtron Test — Store a Note via D1</h2>
-            <p style="font-size:0.8rem;color:#666;">Uses sync <code>CredentialStore::set/get</code> (valtron JSThreadYielder path) inside an async handler.</p>
+        <div class="section">
+            <h2>Passkeys</h2>
+            <ul id="passkey-list" class="passkey-list"></ul>
+            <label for="new-passkey-name">Passkey name (optional)</label>
+            <input type="text" id="new-passkey-name" placeholder="Backup device">
+            <button type="button" id="add-passkey-btn">Add Passkey</button>
+            <div id="passkey-status" class="status"></div>
+        </div>
+        <div class="section">
+            <h2>Store a Note via D1</h2>
+            <p style="font-size:0.8rem;color:#666;">Stores and reads a per-user note through async D1 key-value storage.</p>
             <label for="note-input">Your Note</label>
-            <textarea id="note-input" placeholder="Type something to store in D1 via valtron..."></textarea>
-            <button onclick="saveNote()">Save Note (valtron path)</button>
+            <textarea id="note-input" placeholder="Type something to store in D1..."></textarea>
+            <button onclick="saveNote()">Save Note</button>
             <button onclick="loadNote()" style="background:#666;">Load Note</button>
             <div id="note-display" class="note-display" style="display:none;"></div>
             <div id="note-status" class="status"></div>
@@ -42,7 +54,140 @@
         <p style="margin-top:1.5rem;"><a href="/logout">Logout</a></p>
     </div>
     <script>
-        async function setStatus(msg, ok) {
+        function base64urlToArrayBuffer(input) {
+            const padded = input.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(input.length / 4) * 4, '=');
+            const binary = atob(padded);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function arrayBufferToBase64url(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function setPasskeyStatus(msg, ok) {
+            const el = document.getElementById('passkey-status');
+            el.textContent = msg;
+            el.className = 'status ' + (ok ? 'ok' : 'err');
+        }
+
+        function renderPasskeys(passkeys) {
+            const list = document.getElementById('passkey-list');
+            list.textContent = '';
+            if (!passkeys.length) {
+                const empty = document.createElement('li');
+                empty.className = 'passkey-item';
+                empty.textContent = 'No passkeys registered yet.';
+                list.appendChild(empty);
+                return;
+            }
+            for (const pk of passkeys) {
+                const item = document.createElement('li');
+                item.className = 'passkey-item';
+                const title = document.createElement('div');
+                title.textContent = pk.name;
+                const meta = document.createElement('div');
+                meta.className = 'passkey-meta';
+                const lastUsed = pk.last_used_at ? new Date(pk.last_used_at).toISOString() : 'never';
+                meta.textContent = 'Counter: ' + pk.counter + ' | Last used: ' + lastUsed;
+                item.appendChild(title);
+                item.appendChild(meta);
+                list.appendChild(item);
+            }
+        }
+
+        async function loadPasskeys() {
+            try {
+                const res = await fetch('/api/passkeys');
+                const data = await res.json();
+                if (!res.ok) {
+                    setPasskeyStatus('Error: ' + (data.error || res.statusText), false);
+                    return;
+                }
+                renderPasskeys(data.passkeys || []);
+            } catch (e) {
+                setPasskeyStatus('Failed to load passkeys: ' + e.message, false);
+            }
+        }
+
+        async function addPasskey() {
+            const email = document.getElementById('dashboard-root').dataset.userEmail;
+            const name = document.getElementById('new-passkey-name').value.trim();
+            if (!window.PublicKeyCredential || !navigator.credentials) {
+                setPasskeyStatus('Passkeys are not supported in this browser.', false);
+                return;
+            }
+            try {
+                setPasskeyStatus('Starting passkey registration...', true);
+                const startRes = await fetch('/api/passkey/register/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, name }),
+                });
+                const startData = await startRes.json();
+                if (!startRes.ok) {
+                    setPasskeyStatus('Error: ' + (startData.error || startRes.statusText), false);
+                    return;
+                }
+                const options = startData.options;
+                const publicKey = {
+                    rp: options.rp,
+                    user: {
+                        id: base64urlToArrayBuffer(options.user.id),
+                        name: options.user.name,
+                        displayName: options.user.displayName,
+                    },
+                    challenge: base64urlToArrayBuffer(options.challenge),
+                    pubKeyCredParams: options.pubKeyCredParams,
+                    timeout: options.timeout,
+                    attestation: options.attestation,
+                    authenticatorSelection: options.authenticatorSelection,
+                    excludeCredentials: (options.excludeCredentials || []).map((item) => ({
+                        type: item.type,
+                        id: base64urlToArrayBuffer(item.id),
+                    })),
+                };
+                const cred = await navigator.credentials.create({ publicKey });
+                if (!cred) {
+                    setPasskeyStatus('Passkey registration was cancelled.', false);
+                    return;
+                }
+                const credential = {
+                    id: cred.id,
+                    rawId: arrayBufferToBase64url(cred.rawId),
+                    type: cred.type,
+                    response: {
+                        clientDataJSON: arrayBufferToBase64url(cred.response.clientDataJSON),
+                        attestationObject: arrayBufferToBase64url(cred.response.attestationObject),
+                    },
+                };
+                const finishRes = await fetch('/api/passkey/register/finish', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ challenge_id: startData.challenge_id, credential }),
+                });
+                const finishData = await finishRes.json();
+                if (!finishRes.ok) {
+                    setPasskeyStatus('Error: ' + (finishData.error || finishRes.statusText), false);
+                    return;
+                }
+                document.getElementById('new-passkey-name').value = '';
+                setPasskeyStatus('Passkey added.', true);
+                await loadPasskeys();
+            } catch (e) {
+                setPasskeyStatus('Passkey registration failed: ' + e.message, false);
+            }
+        }
+
+        function setStatus(msg, ok) {
             const el = document.getElementById('note-status');
             el.textContent = msg;
             el.className = 'status ' + (ok ? 'ok' : 'err');
@@ -60,7 +205,7 @@
                 });
                 const data = await res.json();
                 if (!res.ok) { setStatus('Error: ' + (data.error || res.statusText), false); return; }
-                setStatus('Saved via valtron ✓', true);
+                setStatus('Saved.', true);
                 displayNote(data.note);
             } catch (e) { setStatus('Request failed: ' + e.message, false); }
         }
@@ -74,7 +219,7 @@
                 if (data.note) {
                     displayNote(data.note);
                     document.getElementById('note-input').value = data.note;
-                    setStatus('Loaded via valtron ✓', true);
+                    setStatus('Loaded.', true);
                 } else {
                     document.getElementById('note-display').style.display = 'none';
                     setStatus('No note found', false);
@@ -87,6 +232,9 @@
             el.textContent = text;
             el.style.display = 'block';
         }
+
+        document.getElementById('add-passkey-btn').addEventListener('click', addPasskey);
+        loadPasskeys();
     </script>
 </body>
 </html>

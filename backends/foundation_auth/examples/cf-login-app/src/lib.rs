@@ -4,18 +4,12 @@
 
 //! Cloudflare Workers login app demo.
 //!
-//! Uses foundation_auth types:
-//! - `SessionManager<CredentialStorage>` — session management via `CredentialStore`
-//! - `CredentialStorage` wraps `StorageProvider` backed by `D1WasmStorage`
+//! Uses `foundation_auth` types:
+//! - `SessionManager<CredentialStorage>` for session management.
+//! - `CredentialStorage` backed by `D1WasmStorage`.
+//! - `foundation_auth::webauthn` for pure-Rust passkey registration and login.
 //!
-//! All async handlers call `SessionManager::*_async` methods which delegate
-//! to `CredentialStore::get/set/list_keys` on
-//! `CredentialStorage`, which in turn calls `StorageProvider::*_async`,
-//! which delegates to `D1WasmStorage::*_async` — direct JS Promise resolution,
-//! no valtron stream involved.
-//!
-//! Raw SQL queries (`query_async`/`execute_async`) also call `D1WasmStorage`
-//! async methods directly.
+//! All async handlers call D1 JS Promises directly without valtron streams.
 
 use std::sync::Arc;
 
@@ -23,29 +17,62 @@ use argon2::{
     password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
 };
-use foundation_auth::{CredentialStorage, SessionConfig, SessionManager};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use foundation_auth::{webauthn, CredentialStorage, Session, SessionConfig, SessionManager};
+use foundation_context::Ctx;
 use foundation_db::{
+    core::errors::StorageResult,
     core::schema::{MigrationRunner, DB_CORE},
-    core::storage_provider::DataValue,
+    core::storage_provider::{AsyncQueryStream, DataValue, SqlRow},
     D1WasmStorage, KeyValueStore, QueryStore, StorageBackend, StorageProvider,
 };
+use serde::{Deserialize, Serialize};
+use url::Url;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use web_sys;
 
 // ===========================================================================
-// Signing key — CHANGE THIS to a random 32-byte value in production.
+// Signing key — change this to a random 32-byte value in production.
 // ===========================================================================
 
 const SIGNING_KEY: &[u8; 32] = b"CHANGE-ME-TO-32-RANDOM-BYTES!!!!";
+const RP_NAME: &str = "CF Login App";
+const DEFAULT_PASSKEY_NAME: &str = "Passkey";
+const CHALLENGE_ID_BYTES: usize = 32;
+const PASSKEY_REG_PREFIX: &str = "pk:reg:";
+const PASSKEY_AUTH_PREFIX: &str = "pk:auth:";
 
 // ===========================================================================
 // Lazy app initialization — runs once on first request (async).
 // ===========================================================================
 
+struct D1MigrationStore<'a>(&'a D1WasmStorage);
+
+#[async_trait::async_trait]
+impl QueryStore for D1MigrationStore<'_> {
+    async fn query(&self, sql: &str, params: &[DataValue]) -> StorageResult<AsyncQueryStream> {
+        self.0.query(sql, params).await
+    }
+
+    async fn execute(&self, sql: &str, params: &[DataValue]) -> StorageResult<u64> {
+        self.0.execute(sql, params).await
+    }
+
+    async fn execute_batch(&self, sql: &str) -> StorageResult<()> {
+        let cleaned = sql
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.0.execute_batch(&cleaned).await
+    }
+}
+
 struct LazyApp {
     session_mgr: Arc<SessionManager<CredentialStorage>>,
     storage: Arc<D1WasmStorage>,
+    ctx: Ctx,
 }
 
 static LAZY_APP: std::sync::OnceLock<Arc<LazyApp>> = std::sync::OnceLock::new();
@@ -58,15 +85,16 @@ async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, 
     let db = Arc::new(db);
     let storage = Arc::new(D1WasmStorage::new(Arc::clone(&db), "app"));
 
-    // Run migrations to create user tables.
+    // Run migrations to create user and passkey tables.
+    // Strip `--` comment lines because `D1WasmStorage::execute_batch` splits on `;` inside comments.
+    let migration_store = D1MigrationStore(&storage);
     let runner = MigrationRunner::from_static(&DB_CORE);
     runner
-        .run_async(&foundation_db::EmptyFs::new(), &*storage)
+        .run_async(&foundation_db::EmptyFs::new(), &migration_store)
         .await
         .map_err(|e| format!("migration failed: {e:?}"))?;
 
-    // CredentialStorage → StorageProvider → D1WasmStorage
-    // All SessionManager async calls go through StorageProvider → D1 JS API.
+    // All SessionManager async calls go through StorageProvider to the D1 JS API.
     let provider = StorageProvider::new(StorageBackend::D1Wasm {
         db: Arc::clone(&db),
         table_prefix: "app".to_string(),
@@ -74,8 +102,7 @@ async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, 
     .await
     .map_err(|e| format!("storage provider init failed: {e:?}"))?;
 
-    // Initialize KV table for session/credential storage (same `app_kv` table
-    // `storage` targets).
+    // Initialize the KV table that session and challenge storage use.
     provider
         .init_schema_async()
         .await
@@ -83,15 +110,15 @@ async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, 
 
     let cred_storage = CredentialStorage::new(provider);
 
-    // The worker entry point builds the host context once.
-    let ctx = foundation_context::Ctx::try_host()
-        .map_err(|e| format!("host context failed: {e:?}"))?;
-    let session_mgr = SessionManager::new(cred_storage, Default::default(), SIGNING_KEY, ctx)
+    // Build the host context once so ceremonies use injected clock and entropy.
+    let ctx = Ctx::try_host().map_err(|e| format!("host context failed: {e:?}"))?;
+    let session_mgr = SessionManager::new(cred_storage, Default::default(), SIGNING_KEY, ctx.clone())
         .map_err(|e| format!("session manager init failed: {e:?}"))?;
 
     let app = Arc::new(LazyApp {
         session_mgr: Arc::new(session_mgr),
         storage,
+        ctx,
     });
 
     LAZY_APP
@@ -101,19 +128,80 @@ async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, 
 }
 
 // ===========================================================================
+// Passkey request and storage types
+// ===========================================================================
+
+#[derive(Debug, Deserialize)]
+struct PasskeyRegisterStartRequest {
+    email: String,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PasskeyRegisterFinishRequest {
+    challenge_id: String,
+    credential: webauthn::RegistrationResponse,
+}
+
+#[derive(Debug, Deserialize)]
+struct PasskeyLoginStartRequest {
+    email: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct PasskeyLoginFinishRequest {
+    challenge_id: String,
+    credential: webauthn::AuthenticationResponse,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct StoredPendingRegistration {
+    user_id: String,
+    email: String,
+    passkey_name: String,
+    pending: webauthn::PendingRegistration,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct StoredPendingAuthentication {
+    user_id: String,
+    email: String,
+    pending: webauthn::PendingAuthentication,
+}
+
+#[derive(Debug)]
+struct PasskeyRecord {
+    id: String,
+    name: String,
+    credential_id: Vec<u8>,
+    credential_public_key: Vec<u8>,
+    counter: u32,
+    created_at: i64,
+    last_used_at: Option<i64>,
+}
+
+// ===========================================================================
 // Helpers
 // ===========================================================================
 
 fn extract_session_token_from_cookie(cookie_values: &[String]) -> Option<String> {
+    let prefix = format!("{}=", SessionConfig::default().token_cookie_name);
     for cookie_str in cookie_values {
         for cookie in cookie_str.split(';') {
             let cookie = cookie.trim();
-            if let Some(value) = cookie.strip_prefix(&format!("{}=", SessionConfig::default().token_cookie_name)) {
+            if let Some(value) = cookie.strip_prefix(&prefix) {
                 return Some(value.split(';').next()?.trim().to_string());
             }
         }
     }
     None
+}
+
+async fn authenticate_session(app: &LazyApp, req: &web_sys::Request) -> Option<Session> {
+    let cookie_values = get_cookie_header(req)?;
+    let token = extract_session_token_from_cookie(&[cookie_values])?;
+    app.session_mgr.get_session(&token).await.ok().flatten()
 }
 
 fn redirect_response(location: &str, body: &str) -> web_sys::Response {
@@ -141,17 +229,112 @@ fn error_response(msg: &str) -> web_sys::Response {
 }
 
 fn json_response(body: &serde_json::Value, status: u16) -> web_sys::Response {
+    json_response_with_cookies(body, status, &[])
+}
+
+fn json_response_with_cookies(
+    body: &serde_json::Value,
+    status: u16,
+    set_cookies: &[String],
+) -> web_sys::Response {
     let init = web_sys::ResponseInit::new();
     init.set_status(status);
     let headers = web_sys::Headers::new().unwrap();
     headers.set("Content-Type", "application/json").unwrap();
+    for cookie in set_cookies {
+        headers.append("Set-Cookie", cookie).unwrap();
+    }
     init.set_headers(&headers);
     let text = serde_json::to_string(body).unwrap();
     web_sys::Response::new_with_opt_str_and_init(Some(&text), &init).unwrap()
 }
 
+fn build_webauthn_config(req_url: &Url) -> Result<webauthn::WebAuthnConfig, String> {
+    let rp_id = req_url
+        .host_str()
+        .ok_or_else(|| "request URL has no host".to_string())?;
+    let origin = req_url.origin().ascii_serialization();
+    let config = webauthn::WebAuthnConfig::new(rp_id, RP_NAME).with_origin(origin);
+    config.validate().map_err(|e| e.to_string())?;
+    Ok(config)
+}
+
+fn random_challenge_id(ctx: &Ctx) -> Result<String, String> {
+    let env = ctx
+        .require_env()
+        .map_err(|e| format!("missing entropy context: {e}"))?;
+    let mut bytes = [0u8; CHALLENGE_ID_BYTES];
+    env.entropy()
+        .fill(&mut bytes)
+        .map_err(|e| format!("entropy fill failed: {e}"))?;
+    Ok(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+fn random_uuid(ctx: &Ctx) -> Result<String, String> {
+    let env = ctx
+        .require_env()
+        .map_err(|e| format!("missing entropy context: {e}"))?;
+    let id = env
+        .entropy()
+        .uuid_v4()
+        .map_err(|e| format!("uuid generation failed: {e}"))?;
+    Ok(id.to_string())
+}
+
+fn now_millis(ctx: &Ctx) -> i64 {
+    ctx.clock()
+        .wall_now()
+        .duration_since(foundation_context::SystemTime::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+        .unwrap_or(0)
+}
+
+fn read_blob_column(row: &SqlRow, name: &str) -> Result<Vec<u8>, String> {
+    if let Ok(bytes) = row.get_by_name::<Vec<u8>>(name) {
+        return Ok(bytes);
+    }
+    // `D1WasmStorage` serializes JS `Array<number>` BLOB values as JSON text.
+    let json = row
+        .get_by_name::<String>(name)
+        .map_err(|e| format!("missing blob column {name}: {e:?}"))?;
+    serde_json::from_str::<Vec<u8>>(&json)
+        .map_err(|e| format!("invalid blob column {name}: {e}"))
+}
+
+fn row_to_passkey(row: &SqlRow) -> Result<PasskeyRecord, String> {
+    let id = row
+        .get_by_name::<String>("id")
+        .map_err(|e| format!("missing id column: {e:?}"))?;
+    let name = row
+        .get_by_name::<String>("name")
+        .map_err(|e| format!("missing name column: {e:?}"))?;
+    let credential_id = read_blob_column(row, "credential_id")?;
+    let credential_public_key = read_blob_column(row, "credential_public_key")?;
+    let raw_counter = row
+        .get_by_name::<i64>("counter")
+        .map_err(|e| format!("missing counter column: {e:?}"))?;
+    let counter = u32::try_from(raw_counter)
+        .map_err(|_| format!("counter value out of range: {raw_counter}"))?;
+    let created_at = row
+        .get_by_name::<i64>("created_at")
+        .map_err(|e| format!("missing created_at column: {e:?}"))?;
+    let last_used_at = row
+        .get_by_name::<Option<i64>>("last_used_at")
+        .map_err(|e| format!("invalid last_used_at column: {e:?}"))?;
+
+    Ok(PasskeyRecord {
+        id,
+        name,
+        credential_id,
+        credential_public_key,
+        counter,
+        created_at,
+        last_used_at,
+    })
+}
+
 // ===========================================================================
-// User CRUD (async — calls D1 JS API directly)
+// User and passkey database helpers (async — calls D1 JS API directly)
 // ===========================================================================
 
 async fn user_exists_async(storage: &D1WasmStorage, email: &str) -> Result<bool, String> {
@@ -163,6 +346,50 @@ async fn user_exists_async(storage: &D1WasmStorage, email: &str) -> Result<bool,
         .await
         .map_err(|e| format!("query failed: {e:?}"))?;
     Ok(!rows.is_empty())
+}
+
+async fn find_user_id_by_email(storage: &D1WasmStorage, email: &str) -> Result<Option<String>, String> {
+    let rows = storage
+        .query(
+            "SELECT id FROM users WHERE email = ?",
+            &[DataValue::Text(email.to_string())],
+        )
+        .await
+        .map_err(|e| format!("query failed: {e:?}"))?
+        .collect_all()
+        .await
+        .map_err(|e| format!("query failed: {e:?}"))?;
+    for row in &rows {
+        if let Ok(id) = row.get_by_name::<String>("id") {
+            return Ok(Some(id));
+        }
+    }
+    Ok(None)
+}
+
+async fn find_or_create_passkey_user(
+    storage: &D1WasmStorage,
+    ctx: &Ctx,
+    email: &str,
+) -> Result<String, String> {
+    if let Some(id) = find_user_id_by_email(storage, email).await? {
+        return Ok(id);
+    }
+    let id = random_uuid(ctx)?;
+    storage
+        .execute(
+            "INSERT OR IGNORE INTO users (id, email, password_hash) VALUES (?, ?, ?)",
+            &[
+                DataValue::Text(id.clone()),
+                DataValue::Text(email.to_string()),
+                DataValue::Null,
+            ],
+        )
+        .await
+        .map_err(|e| format!("insert passkey user failed: {e:?}"))?;
+    find_user_id_by_email(storage, email)
+        .await?
+        .ok_or_else(|| "failed to load created passkey user".to_string())
 }
 
 async fn create_user_async(
@@ -200,11 +427,104 @@ async fn find_user_password_hash(
         .await
         .map_err(|e| format!("query failed: {e:?}"))?;
     for row in &rows {
-        if let Ok(hash) = row.get_by_name::<String>("password_hash") {
-            return Ok(Some(hash));
+        if let Ok(Some(hash)) = row.get_by_name::<Option<String>>("password_hash") {
+            if !hash.is_empty() {
+                return Ok(Some(hash));
+            }
         }
     }
     Ok(None)
+}
+
+async fn list_passkeys_for_user(
+    storage: &D1WasmStorage,
+    user_id: &str,
+) -> Result<Vec<PasskeyRecord>, String> {
+    let rows = storage
+        .query(
+            "SELECT id, name, credential_id, credential_public_key, counter, created_at, last_used_at \
+             FROM passkeys WHERE user_id = ? ORDER BY created_at DESC",
+            &[DataValue::Text(user_id.to_string())],
+        )
+        .await
+        .map_err(|e| format!("passkey query failed: {e:?}"))?
+        .collect_all()
+        .await
+        .map_err(|e| format!("passkey query failed: {e:?}"))?;
+    rows.iter().map(row_to_passkey).collect()
+}
+
+async fn find_passkey_for_user_by_credential_id(
+    storage: &D1WasmStorage,
+    user_id: &str,
+    credential_id: &[u8],
+) -> Result<Option<PasskeyRecord>, String> {
+    let rows = storage
+        .query(
+            "SELECT id, name, credential_id, credential_public_key, counter, created_at, last_used_at \
+             FROM passkeys WHERE user_id = ? AND credential_id = ?",
+            &[
+                DataValue::Text(user_id.to_string()),
+                DataValue::Blob(credential_id.to_vec()),
+            ],
+        )
+        .await
+        .map_err(|e| format!("passkey lookup failed: {e:?}"))?
+        .collect_all()
+        .await
+        .map_err(|e| format!("passkey lookup failed: {e:?}"))?;
+    match rows.first() {
+        Some(row) => row_to_passkey(row).map(Some),
+        None => Ok(None),
+    }
+}
+
+async fn insert_passkey(
+    storage: &D1WasmStorage,
+    id: &str,
+    user_id: &str,
+    name: &str,
+    credential: &webauthn::RegisteredCredential,
+    created_at_ms: i64,
+) -> Result<(), String> {
+    storage
+        .execute(
+            "INSERT INTO passkeys (id, user_id, name, credential_id, credential_public_key, counter, created_at, last_used_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            &[
+                DataValue::Text(id.to_string()),
+                DataValue::Text(user_id.to_string()),
+                DataValue::Text(name.to_string()),
+                DataValue::Blob(credential.credential_id.clone()),
+                DataValue::Blob(credential.public_key_cose.clone()),
+                DataValue::Integer(i64::from(credential.sign_count)),
+                DataValue::Integer(created_at_ms),
+                DataValue::Null,
+            ],
+        )
+        .await
+        .map_err(|e| format!("insert passkey failed: {e:?}"))?;
+    Ok(())
+}
+
+async fn update_passkey_usage(
+    storage: &D1WasmStorage,
+    passkey_id: &str,
+    sign_count: u32,
+    used_at_ms: i64,
+) -> Result<(), String> {
+    storage
+        .execute(
+            "UPDATE passkeys SET counter = ?, last_used_at = ? WHERE id = ?",
+            &[
+                DataValue::Integer(i64::from(sign_count)),
+                DataValue::Integer(used_at_ms),
+                DataValue::Text(passkey_id.to_string()),
+            ],
+        )
+        .await
+        .map_err(|e| format!("update passkey failed: {e:?}"))?;
+    Ok(())
 }
 
 // ===========================================================================
@@ -325,23 +645,18 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
         }
     };
 
-    let path = {
-        let u = req.url();
-        if let Some(pos) = u.find("//") {
-            let rest = &u[pos + 2..];
-            if let Some(pos2) = rest.find('/') {
-                rest[pos2..].to_string()
-            } else {
-                "/".to_string()
-            }
-        } else {
-            u
+    let req_url = match Url::parse(&req.url()) {
+        Ok(url) => url,
+        Err(e) => {
+            log::error!("Invalid request URL: {:?}", e);
+            return json_response(&serde_json::json!({ "error": "invalid request URL" }), 400);
         }
     };
 
+    let path = req_url.path();
     let method = req.method();
 
-    match (method.as_str(), path.as_str()) {
+    match (method.as_str(), path) {
         ("GET", "/") => handle_home(&app, &req),
         ("GET", "/register") => handle_get_register(),
         ("POST", "/register") => handle_post_register(&app, &req).await,
@@ -350,13 +665,463 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
         ("GET", "/dashboard") => handle_dashboard(&app, &req).await,
         ("POST", "/api/note") => handle_save_note(&app, &req).await,
         ("GET", "/api/note") => handle_get_note(&app, &req).await,
+        ("POST", "/api/passkey/register/start") => {
+            handle_passkey_register_start(&app, &req, &req_url).await
+        }
+        ("POST", "/api/passkey/register/finish") => {
+            handle_passkey_register_finish(&app, &req, &req_url).await
+        }
+        ("POST", "/api/passkey/login/start") => {
+            handle_passkey_login_start(&app, &req, &req_url).await
+        }
+        ("POST", "/api/passkey/login/finish") => {
+            handle_passkey_login_finish(&app, &req, &req_url).await
+        }
+        ("GET", "/api/passkeys") => handle_list_passkeys(&app, &req).await,
         ("GET", "/logout") => handle_logout(&app, &req).await,
         _ => html_response("Not Found", 404),
     }
 }
 
 // ===========================================================================
-// Route handlers (async)
+// Passkey route handlers (async)
+// ===========================================================================
+
+async fn handle_passkey_register_start(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    req_url: &Url,
+) -> web_sys::Response {
+    let body_text = read_body_text(req).await;
+    let payload: PasskeyRegisterStartRequest = match serde_json::from_str(&body_text) {
+        Ok(p) => p,
+        Err(e) => {
+            return json_response(&serde_json::json!({ "error": format!("invalid JSON: {e}") }), 400);
+        }
+    };
+
+    let email = payload.email.trim().to_string();
+    if email.is_empty() {
+        return json_response(&serde_json::json!({ "error": "email is required" }), 400);
+    }
+
+    let passkey_name = payload
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_PASSKEY_NAME)
+        .to_string();
+
+    let config = match build_webauthn_config(req_url) {
+        Ok(c) => c,
+        Err(e) => return json_response(&serde_json::json!({ "error": e }), 400),
+    };
+
+    // Production apps must authenticate before adding a passkey to an existing user.
+    let user_id = match find_or_create_passkey_user(&app.storage, &app.ctx, &email).await {
+        Ok(id) => id,
+        Err(e) => {
+            log::error!("Passkey user lookup failed: {}", e);
+            return json_response(&serde_json::json!({ "error": e }), 500);
+        }
+    };
+
+    let existing = match list_passkeys_for_user(&app.storage, &user_id).await {
+        Ok(rows) => rows,
+        Err(e) => {
+            log::error!("Failed to list existing passkeys: {}", e);
+            return json_response(&serde_json::json!({ "error": e }), 500);
+        }
+    };
+    let exclude_ids: Vec<Vec<u8>> = existing.into_iter().map(|pk| pk.credential_id).collect();
+
+    let user = webauthn::WebAuthnUser {
+        id: user_id.as_bytes().to_vec(),
+        name: email.clone(),
+        display_name: email.clone(),
+    };
+    let (options, pending) = match webauthn::start_registration(&config, &user, &exclude_ids, &app.ctx) {
+        Ok(result) => result,
+        Err(e) => {
+            log::error!("start_registration failed: {}", e);
+            return json_response(&serde_json::json!({ "error": e.to_string() }), 400);
+        }
+    };
+
+    let challenge_id = match random_challenge_id(&app.ctx) {
+        Ok(id) => id,
+        Err(e) => return json_response(&serde_json::json!({ "error": e }), 500),
+    };
+
+    let kv_key = format!("{PASSKEY_REG_PREFIX}{challenge_id}");
+    let stored = StoredPendingRegistration {
+        user_id,
+        email,
+        passkey_name,
+        pending,
+    };
+    if let Err(e) = KeyValueStore::set(app.storage.as_ref(), &kv_key, stored).await {
+        log::error!("Failed to store pending registration: {:?}", e);
+        return json_response(&serde_json::json!({ "error": "failed to store challenge" }), 500);
+    }
+
+    json_response(
+        &serde_json::json!({
+            "challenge_id": challenge_id,
+            "options": options,
+        }),
+        200,
+    )
+}
+
+async fn handle_passkey_register_finish(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    req_url: &Url,
+) -> web_sys::Response {
+    let body_text = read_body_text(req).await;
+    let payload: PasskeyRegisterFinishRequest = match serde_json::from_str(&body_text) {
+        Ok(p) => p,
+        Err(e) => {
+            return json_response(&serde_json::json!({ "error": format!("invalid JSON: {e}") }), 400);
+        }
+    };
+
+    let challenge_id = payload.challenge_id.trim();
+    if challenge_id.is_empty() {
+        return json_response(&serde_json::json!({ "error": "challenge_id is required" }), 400);
+    }
+
+    // Consume the challenge atomically before verification to stop replays.
+    let kv_key = format!("{PASSKEY_REG_PREFIX}{challenge_id}");
+    let stored_pending = match KeyValueStore::take::<StoredPendingRegistration>(
+        app.storage.as_ref(),
+        &kv_key,
+    )
+    .await
+    {
+        Ok(Some(value)) => value,
+        Ok(None) => {
+            return json_response(&serde_json::json!({ "error": "invalid or expired challenge" }), 401);
+        }
+        Err(e) => {
+            log::error!("Failed to consume pending registration: {:?}", e);
+            return json_response(&serde_json::json!({ "error": "challenge lookup failed" }), 500);
+        }
+    };
+
+    let config = match build_webauthn_config(req_url) {
+        Ok(c) => c,
+        Err(e) => return json_response(&serde_json::json!({ "error": e }), 400),
+    };
+
+    let registered = match webauthn::finish_registration(
+        &config,
+        &stored_pending.pending,
+        &payload.credential,
+        &app.ctx,
+    ) {
+        Ok(cred) => cred,
+        Err(e) => {
+            log::warn!("finish_registration rejected: {}", e);
+            return json_response(&serde_json::json!({ "error": e.to_string() }), 401);
+        }
+    };
+
+    let passkey_id = match random_uuid(&app.ctx) {
+        Ok(id) => id,
+        Err(e) => return json_response(&serde_json::json!({ "error": e }), 500),
+    };
+    let created_at_ms = now_millis(&app.ctx);
+    if let Err(e) = insert_passkey(
+        &app.storage,
+        &passkey_id,
+        &stored_pending.user_id,
+        &stored_pending.passkey_name,
+        &registered,
+        created_at_ms,
+    )
+    .await
+    {
+        log::error!("Failed to insert passkey: {}", e);
+        let status = if e.contains("UNIQUE") { 409 } else { 500 };
+        return json_response(&serde_json::json!({ "error": e }), status);
+    }
+
+    let (session, cookies) = match app
+        .session_mgr
+        .create_session(&stored_pending.email, None, None)
+        .await
+    {
+        Ok(result) => result,
+        Err(e) => {
+            log::error!("Session creation failed: {:?}", e);
+            return json_response(&serde_json::json!({ "error": "session creation failed" }), 500);
+        }
+    };
+
+    let set_cookies: Vec<String> = cookies.iter().map(|c| c.to_set_cookie_string()).collect();
+    let credential_id_b64 = URL_SAFE_NO_PAD.encode(&registered.credential_id);
+    json_response_with_cookies(
+        &serde_json::json!({
+            "status": "ok",
+            "email": stored_pending.email,
+            "credential_id": credential_id_b64,
+            "session_id": session.id,
+        }),
+        200,
+        &set_cookies,
+    )
+}
+
+async fn handle_passkey_login_start(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    req_url: &Url,
+) -> web_sys::Response {
+    let body_text = read_body_text(req).await;
+    let payload: PasskeyLoginStartRequest = match serde_json::from_str(&body_text) {
+        Ok(p) => p,
+        Err(e) => {
+            return json_response(&serde_json::json!({ "error": format!("invalid JSON: {e}") }), 400);
+        }
+    };
+
+    let email = payload.email.trim().to_string();
+    if email.is_empty() {
+        return json_response(&serde_json::json!({ "error": "email is required" }), 400);
+    }
+
+    let user_id = match find_user_id_by_email(&app.storage, &email).await {
+        Ok(Some(id)) => id,
+        Ok(None) => {
+            return json_response(&serde_json::json!({ "error": "no passkeys found for email" }), 404);
+        }
+        Err(e) => {
+            log::error!("User lookup failed: {}", e);
+            return json_response(&serde_json::json!({ "error": e }), 500);
+        }
+    };
+
+    let passkeys = match list_passkeys_for_user(&app.storage, &user_id).await {
+        Ok(rows) => rows,
+        Err(e) => {
+            log::error!("Passkey list failed: {}", e);
+            return json_response(&serde_json::json!({ "error": e }), 500);
+        }
+    };
+    if passkeys.is_empty() {
+        return json_response(&serde_json::json!({ "error": "no passkeys found for email" }), 404);
+    }
+
+    let config = match build_webauthn_config(req_url) {
+        Ok(c) => c,
+        Err(e) => return json_response(&serde_json::json!({ "error": e }), 400),
+    };
+
+    let allow_ids: Vec<Vec<u8>> = passkeys.into_iter().map(|pk| pk.credential_id).collect();
+    let (options, pending) = match webauthn::start_authentication(&config, &allow_ids, &app.ctx) {
+        Ok(result) => result,
+        Err(e) => {
+            log::error!("start_authentication failed: {}", e);
+            return json_response(&serde_json::json!({ "error": e.to_string() }), 400);
+        }
+    };
+
+    let challenge_id = match random_challenge_id(&app.ctx) {
+        Ok(id) => id,
+        Err(e) => return json_response(&serde_json::json!({ "error": e }), 500),
+    };
+
+    let kv_key = format!("{PASSKEY_AUTH_PREFIX}{challenge_id}");
+    let stored = StoredPendingAuthentication {
+        user_id,
+        email,
+        pending,
+    };
+    if let Err(e) = KeyValueStore::set(app.storage.as_ref(), &kv_key, stored).await {
+        log::error!("Failed to store pending authentication: {:?}", e);
+        return json_response(&serde_json::json!({ "error": "failed to store challenge" }), 500);
+    }
+
+    json_response(
+        &serde_json::json!({
+            "challenge_id": challenge_id,
+            "options": options,
+        }),
+        200,
+    )
+}
+
+async fn handle_passkey_login_finish(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    req_url: &Url,
+) -> web_sys::Response {
+    let body_text = read_body_text(req).await;
+    let payload: PasskeyLoginFinishRequest = match serde_json::from_str(&body_text) {
+        Ok(p) => p,
+        Err(e) => {
+            return json_response(&serde_json::json!({ "error": format!("invalid JSON: {e}") }), 400);
+        }
+    };
+
+    let challenge_id = payload.challenge_id.trim();
+    if challenge_id.is_empty() {
+        return json_response(&serde_json::json!({ "error": "challenge_id is required" }), 400);
+    }
+
+    // Consume the challenge atomically before verification to stop replays.
+    let kv_key = format!("{PASSKEY_AUTH_PREFIX}{challenge_id}");
+    let stored_pending = match KeyValueStore::take::<StoredPendingAuthentication>(
+        app.storage.as_ref(),
+        &kv_key,
+    )
+    .await
+    {
+        Ok(Some(value)) => value,
+        Ok(None) => {
+            return json_response(&serde_json::json!({ "error": "invalid or expired challenge" }), 401);
+        }
+        Err(e) => {
+            log::error!("Failed to consume pending authentication: {:?}", e);
+            return json_response(&serde_json::json!({ "error": "challenge lookup failed" }), 500);
+        }
+    };
+
+    let cred_id_b64 = payload
+        .credential
+        .raw_id
+        .as_deref()
+        .unwrap_or(&payload.credential.id);
+    let credential_id = match URL_SAFE_NO_PAD.decode(cred_id_b64) {
+        Ok(bytes) => bytes,
+        Err(_) => {
+            return json_response(&serde_json::json!({ "error": "invalid credential id" }), 401);
+        }
+    };
+
+    let passkey = match find_passkey_for_user_by_credential_id(
+        &app.storage,
+        &stored_pending.user_id,
+        &credential_id,
+    )
+    .await
+    {
+        Ok(Some(pk)) => pk,
+        Ok(None) => {
+            return json_response(&serde_json::json!({ "error": "unknown credential" }), 401);
+        }
+        Err(e) => {
+            log::error!("Passkey lookup failed: {}", e);
+            return json_response(&serde_json::json!({ "error": e }), 500);
+        }
+    };
+
+    let public_key = match webauthn::parse_cose_public_key(&passkey.credential_public_key) {
+        Ok(key) => key,
+        Err(e) => {
+            log::error!("Stored passkey key parse failed: {}", e);
+            return json_response(&serde_json::json!({ "error": "stored passkey is invalid" }), 500);
+        }
+    };
+    let stored_cred = webauthn::StoredCredential {
+        credential_id: passkey.credential_id,
+        public_key_cose: passkey.credential_public_key,
+        algorithm: public_key.algorithm(),
+        sign_count: passkey.counter,
+    };
+
+    let config = match build_webauthn_config(req_url) {
+        Ok(c) => c,
+        Err(e) => return json_response(&serde_json::json!({ "error": e }), 400),
+    };
+
+    let verified = match webauthn::finish_authentication(
+        &config,
+        &stored_pending.pending,
+        &stored_cred,
+        &payload.credential,
+        &app.ctx,
+    ) {
+        Ok(result) => result,
+        Err(e) => {
+            log::warn!("finish_authentication rejected: {}", e);
+            return json_response(&serde_json::json!({ "error": e.to_string() }), 401);
+        }
+    };
+
+    let used_at_ms = now_millis(&app.ctx);
+    if let Err(e) = update_passkey_usage(&app.storage, &passkey.id, verified.sign_count, used_at_ms).await {
+        log::error!("Failed to update passkey counter: {}", e);
+        return json_response(&serde_json::json!({ "error": e }), 500);
+    }
+
+    let (session, cookies) = match app
+        .session_mgr
+        .create_session(&stored_pending.email, None, None)
+        .await
+    {
+        Ok(result) => result,
+        Err(e) => {
+            log::error!("Session creation failed: {:?}", e);
+            return json_response(&serde_json::json!({ "error": "session creation failed" }), 500);
+        }
+    };
+
+    let set_cookies: Vec<String> = cookies.iter().map(|c| c.to_set_cookie_string()).collect();
+    json_response_with_cookies(
+        &serde_json::json!({
+            "status": "ok",
+            "email": stored_pending.email,
+            "session_id": session.id,
+            "sign_count": verified.sign_count,
+        }),
+        200,
+        &set_cookies,
+    )
+}
+
+async fn handle_list_passkeys(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
+    let Some(session) = authenticate_session(app, req).await else {
+        return json_response(&serde_json::json!({ "error": "not authenticated" }), 401);
+    };
+
+    let user_id = match find_user_id_by_email(&app.storage, &session.user_id).await {
+        Ok(Some(id)) => id,
+        Ok(None) => return json_response(&serde_json::json!({ "passkeys": [] }), 200),
+        Err(e) => {
+            log::error!("User lookup failed: {}", e);
+            return json_response(&serde_json::json!({ "error": e }), 500);
+        }
+    };
+
+    match list_passkeys_for_user(&app.storage, &user_id).await {
+        Ok(passkeys) => {
+            let items: Vec<serde_json::Value> = passkeys
+                .into_iter()
+                .map(|pk| {
+                    serde_json::json!({
+                        "id": pk.id,
+                        "name": pk.name,
+                        "counter": pk.counter,
+                        "created_at": pk.created_at,
+                        "last_used_at": pk.last_used_at,
+                    })
+                })
+                .collect();
+            json_response(&serde_json::json!({ "passkeys": items }), 200)
+        }
+        Err(e) => {
+            log::error!("Passkey list failed: {}", e);
+            json_response(&serde_json::json!({ "error": e }), 500)
+        }
+    }
+}
+
+// ===========================================================================
+// Existing page and note route handlers (async)
 // ===========================================================================
 
 fn handle_home(_app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
@@ -445,7 +1210,7 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
             hash
         }
         Ok(None) => {
-            log::info!("User not found");
+            log::info!("User not found or password not set");
             return html_response(&render_login(Some("Invalid credentials")), 401);
         }
         Err(e) => {
@@ -466,20 +1231,12 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
         .verify_password(password.as_bytes(), &parsed_hash)
         .is_err()
     {
-        log::info!("Argon2 verify failed for password={}", &password);
+        log::info!("Argon2 verify failed for password");
         return html_response(&render_login(Some("Invalid credentials")), 401);
     }
     log::info!("Argon2 verify OK");
 
-    // SessionManager async — calls CredentialStore → StorageProvider → D1WasmStorage async.
-    // All JS Promises, no valtron streams.
-    let (session, cookies) = match app.session_mgr.create_session(
-        &email,
-        None,
-        None,
-    )
-    .await
-    {
+    let (session, cookies) = match app.session_mgr.create_session(&email, None, None).await {
         Ok(result) => result,
         Err(e) => {
             log::error!("Session creation failed: {:?}", e);
@@ -503,39 +1260,15 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
 }
 
 async fn handle_dashboard(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
-    let cookie_values = get_cookie_header(req);
-    let Some(cookie_values) = cookie_values else {
-        return redirect_response("/login", "Redirecting to login...");
-    };
-
-    let token = extract_session_token_from_cookie(&[cookie_values]);
-    let Some(token) = token else {
-        return redirect_response("/login", "Redirecting to login...");
-    };
-
-    // SessionManager async — calls CredentialStore methods directly.
-    match app.session_mgr.get_session(&token).await {
-        Ok(Some(session)) => html_response(&render_dashboard(&session.user_id), 200),
-        Ok(None) => redirect_response("/login", "Redirecting to login..."),
-        Err(e) => {
-            log::error!("Session validation failed: {:?}", e);
-            redirect_response("/login", "Redirecting to login...")
-        }
+    match authenticate_session(app, req).await {
+        Some(session) => html_response(&render_dashboard(&session.user_id), 200),
+        None => redirect_response("/login", "Redirecting to login..."),
     }
 }
 
 async fn handle_logout(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
-    let cookie_values = get_cookie_header(req);
-    if let Some(cookie_values) = cookie_values {
-        let token = extract_session_token_from_cookie(&[cookie_values]);
-        if let Some(token) = token {
-            match app.session_mgr.get_session(&token).await {
-                Ok(Some(session)) => {
-                    let _ = app.session_mgr.revoke_session(&session.id).await;
-                }
-                _ => {}
-            }
-        }
+    if let Some(session) = authenticate_session(app, req).await {
+        let _ = app.session_mgr.revoke_session(&session.id).await;
     }
 
     let config = SessionConfig::default();
@@ -543,30 +1276,26 @@ async fn handle_logout(app: &LazyApp, req: &web_sys::Request) -> web_sys::Respon
     init.set_status(302);
     let headers = web_sys::Headers::new().unwrap();
     headers.set("Location", "/login").unwrap();
-    headers.append("Set-Cookie", &format!("{}=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax", config.token_cookie_name)).unwrap();
-    headers.append("Set-Cookie", &format!("{}=; Path=/; Max-Age=0", config.data_cookie_name)).unwrap();
+    headers
+        .append(
+            "Set-Cookie",
+            &format!("{}=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax", config.token_cookie_name),
+        )
+        .unwrap();
+    headers
+        .append("Set-Cookie", &format!("{}=; Path=/; Max-Age=0", config.data_cookie_name))
+        .unwrap();
     init.set_headers(&headers);
     web_sys::Response::new_with_opt_str_and_init(Some("Logged out. Redirecting..."), &init).unwrap()
 }
 
 // ===========================================================================
-// Note handlers — simple KV operations via D1WasmStorage async methods
+// Note handlers — KV operations via D1WasmStorage async methods
 // ===========================================================================
 
 async fn handle_save_note(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
-    let cookie_values = get_cookie_header(req);
-    let Some(cookie_values) = cookie_values else {
+    let Some(session) = authenticate_session(app, req).await else {
         return json_response(&serde_json::json!({"error": "not authenticated"}), 401);
-    };
-
-    let token = extract_session_token_from_cookie(&[cookie_values]);
-    let Some(token) = token else {
-        return json_response(&serde_json::json!({"error": "not authenticated"}), 401);
-    };
-
-    let session = match app.session_mgr.get_session(&token).await {
-        Ok(Some(s)) => s,
-        _ => return json_response(&serde_json::json!({"error": "not authenticated"}), 401),
     };
 
     let body = read_body_text(req).await;
@@ -580,7 +1309,6 @@ async fn handle_save_note(app: &LazyApp, req: &web_sys::Request) -> web_sys::Res
         return json_response(&serde_json::json!({"error": "note is required"}), 400);
     }
 
-    // Direct D1WasmStorage async — calls D1 JS API via JsFuture.
     let key = format!("note:{}", session.user_id);
     match KeyValueStore::set(app.storage.as_ref(), &key, note.clone()).await {
         Ok(()) => {
@@ -595,22 +1323,10 @@ async fn handle_save_note(app: &LazyApp, req: &web_sys::Request) -> web_sys::Res
 }
 
 async fn handle_get_note(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
-    let cookie_values = get_cookie_header(req);
-    let Some(cookie_values) = cookie_values else {
+    let Some(session) = authenticate_session(app, req).await else {
         return json_response(&serde_json::json!({"error": "not authenticated"}), 401);
     };
 
-    let token = extract_session_token_from_cookie(&[cookie_values]);
-    let Some(token) = token else {
-        return json_response(&serde_json::json!({"error": "not authenticated"}), 401);
-    };
-
-    let session = match app.session_mgr.get_session(&token).await {
-        Ok(Some(s)) => s,
-        _ => return json_response(&serde_json::json!({"error": "not authenticated"}), 401),
-    };
-
-    // Direct D1WasmStorage async — calls D1 JS API via JsFuture.
     let key = format!("note:{}", session.user_id);
     match KeyValueStore::get::<String>(app.storage.as_ref(), &key).await {
         Ok(Some(note)) => {

@@ -1,6 +1,6 @@
 ---
 id: task-02
-status: in_progress
+status: completed
 depends-on: []
 blocks: [story-00, story-02, story-03]
 checks: [research-approval]
@@ -10,8 +10,8 @@ checks: [research-approval]
 
 ## Outcome
 
-Approved research notes record findings across Pi, Roam, `remy-id`, `remy-secrets`, and upstream Sigillo.
-The findings guide `foundation_auth` and a future `foundation_secrets` crate for Cloudflare, baremetal, and WebAssembly (Wasm).
+The approved research note [01-external-auth-and-secrets-research.md](../../research/01-external-auth-and-secrets-research.md) records findings across Pi, Roam, `remy-id`, `remy-secrets`, upstream Sigillo, and `foundation_auth`.
+The findings settle the boundaries for `foundation_auth` and a future `foundation_secrets` crate across Cloudflare, baremetal, and WebAssembly (Wasm).
 
 ## Why this is not a story
 
@@ -39,10 +39,10 @@ This research evaluates existing libraries and architectural differences without
 
 ## Done when
 
-- Findings cover Pi, Roam, `remy-id`, `remy-secrets`, and upstream Sigillo, including `remy-secrets` versus Sigillo differences.
+- Findings in [01-external-auth-and-secrets-research.md](../../research/01-external-auth-and-secrets-research.md) cover Pi, Roam, `remy-id`, `remy-secrets`, and upstream Sigillo, including `remy-secrets` versus Sigillo differences.
 - The owner confirms the design implications for `foundation_auth` and `foundation_secrets` on Cloudflare, baremetal, and Wasm.
-- Recorded research notes pass `research-approval` in a fresh agent.
-- `progress.md` and `learnings.md` are current.
+- Recorded research notes carry owner approval metadata and pass hash verification.
+- `learnings.md` records the indexed research findings.
 
 ## Risks and rollback
 

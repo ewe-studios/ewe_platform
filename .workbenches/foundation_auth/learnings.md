@@ -3,6 +3,10 @@
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
 | Imported | Findings imported from `specifications/98-foundation-auth-platform/` | pre-workbench | 2026-12-30 |
+| L1 | Crate boundary between `foundation_auth` and `foundation_secrets` | task-02 | 2026-12-30 |
+| L2 | Simplified `foundation_secrets` architecture without Sigillo replay tables or `.env` files | task-02 | 2026-12-30 |
+| L3 | Six `remy-id` production controls and zero Cedar or RBAC/ReBAC inside the identity service | task-02 | 2026-12-30 |
+| L4 | Pure-Rust passkeys on Wasm via `shared::webauthn` and missing `foundation_db` migration | task-02 | 2026-12-30 |
 
 See the [imported research findings](#research-findings) section below for prior decisions from `98-foundation-auth-platform`.
 Add new non-obvious findings as `## L1`, `## L2`, and so on using `cause -> effect` format.
@@ -93,3 +97,19 @@ A step used by two scenarios lives in the shared layer. A scenario keeps a local
 The executable examples name roles. The protocol driver maps each role to an alias unique in the run. External systems have a port in `src/` and a stub in `tests/stubs/`.
 
 A sample protocol driver that implements the service is a fake system under test. It hides the system and lets the specification pass without it. The mutation check catches it: change a production operation and the locked specification must fail.
+
+## L1
+
+`foundation_auth` currently holds generic sealing, Key Encryption Key (KEK) and Data Encryption Key (DEK) envelopes, Key Management Service (KMS) backends, `WebCryptoSealer`, and memory zeroization inside `src/keystore/` -> move those primitives into a new `foundation_secrets` crate and make `foundation_auth` depend on `foundation_secrets`.
+
+## L2
+
+Sigillo's public routes, full-history replay table, and `.env` disk files add exposure and complexity -> restrict `foundation_secrets` to Cloudflare Service Bindings (`workers_dev = false`), store `(scope, name) -> sealed_blob` with Additional Authenticated Data (AAD) and Durable Stream audit logs, and inject secret-free Yet Another Markup Language (YAML) manifest variables in memory with Command-Line Interface (CLI) redaction and empty-allowlist revocation triggers.
+
+## L3
+
+`remy-id` contains zero Cedar code and forbids application-level Role-Based Access Control (RBAC) or Relationship-Based Access Control (ReBAC), relying on six hard authorization boundaries -> adopt default-deny route declarations with coverage tests, credential-kind caps blocking Model Context Protocol (MCP) and bearer tokens from admin deletes, fail-closed audit-before-mutation middleware, primary-database revocation and sole-owner lockout checks, per-client audience isolation with same-origin Cross-Site Request Forgery (CSRF) checks, and Request for Comments (RFC) 8417 Security Event Tokens (SETs) with a local `isRevoked` hook in `foundation_auth`.
+
+## L4
+
+`webauthn-rs` links native OpenSSL and fails on WebAssembly (Wasm), while `cf-login-app` runs only D1 password login today -> use pure-Rust `shared::webauthn` (`serde_cbor`, `p256`, `ed25519-compact`) on Wasm, add the missing `passkeys` migration in `foundation_db` (Issue #3065) to validate passkeys in `cf-login-app`, and keep live OpenID Connect (OIDC) social logins under the unverified runtime acceptance gate.

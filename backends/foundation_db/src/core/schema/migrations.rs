@@ -235,12 +235,19 @@ pub static MIGRATIONS: &[Migration] = &[
             "../../stores/auth/sqlite/migrations/auth_sqlite/0021_create_tos_acceptances.sql"
         ),
     },
+    Migration {
+        id: "029_create_passkeys",
+        name: "Create passkeys table for WebAuthn credentials",
+        sql: include_str!(
+            "../../stores/auth/sqlite/migrations/auth_sqlite/0022_create_passkeys.sql"
+        ),
+    },
 ];
 
 /// The group name of the core migrations.
 pub const DB_CORE_GROUP: &str = "db_core";
 
-/// The core migrations of `foundation_db` as one group, numbered 1 to 28.
+/// The core migrations of `foundation_db` as one group, numbered 1 to 29.
 pub static DB_CORE: MigrationSet = MigrationSet {
     group: Cow::Borrowed(DB_CORE_GROUP),
     source: MigrationSource::Static(MIGRATIONS),

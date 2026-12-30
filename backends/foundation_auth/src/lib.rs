@@ -102,6 +102,8 @@ pub use shared::session::{Session, SessionConfig, SessionError, SessionManager};
 pub use shared::two_factor::{
     BackupCodeSet, TOTPSecret, TotpAlgorithm, TwoFactorChallenge, TwoFactorError,
 };
+#[cfg(feature = "webauthn")]
+pub use shared::webauthn;
 
 // Auth primitives shared by every server (spec 86).
 pub use server_credential::{

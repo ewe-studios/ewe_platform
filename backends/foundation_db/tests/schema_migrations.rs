@@ -15,14 +15,14 @@ use foundation_db::stores::{
     KV_SQLITE_MIGRATIONS, RATE_LIMIT_POSTGRES_MIGRATIONS, RATE_LIMIT_SQLITE_MIGRATIONS,
 };
 use foundation_db::{
-    split_sql, EmptyFs, MigrationRunner, MigrationSet, MigrationSource, TursoStorage, DB_CORE,
-    MIGRATIONS,
+    split_sql, EmptyFs, MigrationRunner, MigrationSet, MigrationSource, QueryStore, TursoStorage,
+    DB_CORE, MIGRATIONS,
 };
 
 #[test]
 fn test_migrations_defined() {
     assert_ne!(MIGRATIONS.len(), 0);
-    assert_eq!(MIGRATIONS.len(), 28);
+    assert_eq!(MIGRATIONS.len(), 29);
     for migration in MIGRATIONS {
         assert!(
             !migration.sql.trim().is_empty(),
@@ -51,6 +51,15 @@ fn test_vectors_migration_present() {
     assert!(
         ids.contains(&"023_create_vectors"),
         "023_create_vectors must be registered: the upgrade repair needs it"
+    );
+}
+
+#[test]
+fn test_passkeys_migration_present() {
+    let ids: Vec<&str> = MIGRATIONS.iter().map(|m| m.id).collect();
+    assert!(
+        ids.contains(&"029_create_passkeys"),
+        "029_create_passkeys must be registered"
     );
 }
 
@@ -139,7 +148,43 @@ async fn db_core_applies_cleanly_on_turso() {
         .run_async(&EmptyFs, &store)
         .await
         .unwrap();
-    assert_eq!(summary.applied.len(), 28);
+    assert_eq!(summary.applied.len(), 29);
+
+    let tables = store
+        .query(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'passkeys'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .collect_all()
+        .await
+        .unwrap();
+    assert_eq!(tables.len(), 1, "passkeys table must exist after DB_CORE");
+
+    let columns: Vec<String> = store
+        .query("PRAGMA table_info('passkeys')", &[])
+        .await
+        .unwrap()
+        .collect_all()
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.get::<String>(1).unwrap())
+        .collect();
+    assert_eq!(
+        columns,
+        vec![
+            "id",
+            "user_id",
+            "name",
+            "credential_id",
+            "credential_public_key",
+            "counter",
+            "created_at",
+            "last_used_at",
+        ]
+    );
 }
 
 #[valtron_test]
