@@ -228,11 +228,13 @@ impl<'a> JsonParser<'a> {
 #[derive(Default)]
 struct RuleBuckets {
     base: Vec<String>,
+    default_insets: Vec<String>,
     hover: Vec<String>,
     active: Vec<String>,
     placeholder: Vec<String>,
     disabled: Vec<String>,
     content_wrapper: Vec<String>,
+    default_insets_content_wrapper: Vec<String>,
     checked_symbol: Option<String>,
     narrow: Vec<String>,
     wide: Vec<String>,
@@ -245,11 +247,13 @@ struct RuleBuckets {
 impl RuleBuckets {
     fn is_empty(&self) -> bool {
         self.base.is_empty()
+            && self.default_insets.is_empty()
             && self.hover.is_empty()
             && self.active.is_empty()
             && self.placeholder.is_empty()
             && self.disabled.is_empty()
             && self.content_wrapper.is_empty()
+            && self.default_insets_content_wrapper.is_empty()
             && self.checked_symbol.is_none()
             && self.narrow.is_empty()
             && self.wide.is_empty()
@@ -319,6 +323,22 @@ fn emit_manifest_css(manifest: &ThemeManifest, out: &mut String) {
 
 fn write_rule_set(out: &mut String, prefix: &str, class_name: &str, buckets: &RuleBuckets) {
     let scope = if prefix.is_empty() { "body " } else { prefix };
+    let where_scope = scope.trim_end();
+    if !buckets.default_insets.is_empty() {
+        // Keep zero-specificity defaults so explicit positional classes always win regardless of class order.
+        let _ = writeln!(
+            out,
+            ":where({where_scope} .{class_name}){{{}}}",
+            buckets.default_insets.join(";")
+        );
+    }
+    if !buckets.default_insets_content_wrapper.is_empty() {
+        let _ = writeln!(
+            out,
+            ":where({where_scope} .button-with-content:has(>.{class_name}.button-with-content-trigger)){{{}}}",
+            buckets.default_insets_content_wrapper.join(";")
+        );
+    }
     if !buckets.base.is_empty() {
         let _ = writeln!(out, "{scope}.{class_name}{{{}}}", buckets.base.join(";"));
     }
@@ -839,71 +859,76 @@ fn push_position_rule(buckets: &mut RuleBuckets, decl: &str) {
     buckets.content_wrapper.push(decl.to_owned());
 }
 
+fn push_default_inset_rule(buckets: &mut RuleBuckets, decl: &str) {
+    buckets.default_insets.push(decl.to_owned());
+    buckets.default_insets_content_wrapper.push(decl.to_owned());
+}
+
 fn translate_position(value: &str, edges: ExplicitEdges, buckets: &mut RuleBuckets) {
     match value {
         "absolute-fill" => {
             push_position_rule(buckets, "position:absolute");
             if !edges.top() && !edges.right() && !edges.bottom() && !edges.left() {
-                push_position_rule(buckets, "inset:0");
+                push_default_inset_rule(buckets, "inset:0");
             } else {
                 if !edges.top() {
-                    push_position_rule(buckets, "top:0");
+                    push_default_inset_rule(buckets, "top:0");
                 }
                 if !edges.right() {
-                    push_position_rule(buckets, "right:0");
+                    push_default_inset_rule(buckets, "right:0");
                 }
                 if !edges.bottom() {
-                    push_position_rule(buckets, "bottom:0");
+                    push_default_inset_rule(buckets, "bottom:0");
                 }
                 if !edges.left() {
-                    push_position_rule(buckets, "left:0");
+                    push_default_inset_rule(buckets, "left:0");
                 }
             }
         }
         "absolute-top-start" => {
             push_position_rule(buckets, "position:absolute");
             if !edges.top() {
-                push_position_rule(buckets, "inset-block-start:0");
+                push_default_inset_rule(buckets, "inset-block-start:0");
             }
             if !edges.left() {
-                push_position_rule(buckets, "inset-inline-start:0");
+                push_default_inset_rule(buckets, "inset-inline-start:0");
             }
         }
         "absolute-bottom" => {
             push_position_rule(buckets, "position:absolute");
             if !edges.bottom() {
-                push_position_rule(buckets, "inset-block-end:0");
+                push_default_inset_rule(buckets, "inset-block-end:0");
             }
             if !edges.left() && !edges.right() {
-                push_position_rule(buckets, "inset-inline:0");
+                push_default_inset_rule(buckets, "inset-inline:0");
             } else {
                 if !edges.left() {
-                    push_position_rule(buckets, "inset-inline-start:0");
+                    push_default_inset_rule(buckets, "inset-inline-start:0");
                 }
                 if !edges.right() {
-                    push_position_rule(buckets, "inset-inline-end:0");
+                    push_default_inset_rule(buckets, "inset-inline-end:0");
                 }
             }
         }
         "absolute-bottom-end" => {
             push_position_rule(buckets, "position:absolute");
             if !edges.bottom() {
-                push_position_rule(buckets, "inset-block-end:0");
+                push_default_inset_rule(buckets, "inset-block-end:0");
             }
             if !edges.right() {
-                push_position_rule(buckets, "inset-inline-end:0");
+                push_default_inset_rule(buckets, "inset-inline-end:0");
             }
         }
         "absolute-start" => {
             push_position_rule(buckets, "position:absolute");
             if !edges.left() {
-                push_position_rule(buckets, "inset-inline-start:0");
+                push_default_inset_rule(buckets, "inset-inline-start:0");
             }
         }
         "absolute-end" => {
             push_position_rule(buckets, "position:absolute");
             if !edges.right() {
-                push_position_rule(buckets, "inset-inline-end:0");
+                push_default_inset_rule(buckets, "inset-inline-end:0");
             }
         }
         "toast" => {
