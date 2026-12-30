@@ -177,12 +177,41 @@ fn three_tier_surface_separation() {
         let min_dl = if mode == 0 { Some(0.05) } else { None };
 
         for l0 in level_0 {
-            if let Err(error) = token_rgba(&manifest, l0, "background", mode) {
-                failures.push(format!("[{}] {error}", mode_name(mode)));
-                continue;
+            let l0_color = match token_rgba(&manifest, l0, "background", mode) {
+                Ok(color) => color,
+                Err(error) => {
+                    failures.push(format!("[{}] {error}", mode_name(mode)));
+                    continue;
+                }
+            };
+            if mode == 0 {
+                let lum = relative_luminance(l0_color);
+                if lum > 0.80 {
+                    let hex = token_hex(&manifest, l0, "background", mode).unwrap_or("?");
+                    failures.push(format!(
+                        "[Light] Level 0 canvas {l0} ({hex}) luminance {lum:.3} > 0.80 (must stay deeper than near-white)"
+                    ));
+                }
             }
             for l1 in level_1 {
                 check_surface_pair(&manifest, mode, l0, l1, min_ratio, min_dl, &mut failures);
+            }
+        }
+
+        if mode == 0 {
+            for l1 in level_1 {
+                match token_rgba(&manifest, l1, "background", mode) {
+                    Ok(color) => {
+                        let lum = relative_luminance(color);
+                        if lum >= 0.96 {
+                            let hex = token_hex(&manifest, l1, "background", mode).unwrap_or("?");
+                            failures.push(format!(
+                                "[Light] Level 1 card {l1} ({hex}) luminance {lum:.3} >= 0.96 (must avoid harsh pure white)"
+                            ));
+                        }
+                    }
+                    Err(error) => failures.push(format!("[Light] {error}")),
+                }
             }
         }
 

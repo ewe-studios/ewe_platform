@@ -613,23 +613,23 @@ private fun MobileExplorerHost(
 @Composable
 private fun explorerCanvasColor(designStyle: EweDesignStyle, darkTheme: Boolean): Color =
     if (designStyle == EweDesignStyle.GPUIKIT) {
-        if (darkTheme) Color(0xFF09090B) else Color(0xFFF4F4F5)
+        if (darkTheme) Color(0xFF09090B) else Color(0xFFE4E5EA)
     } else {
-        if (darkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+        if (darkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceDim
     }
 
 @Composable
 private fun explorerCardColor(designStyle: EweDesignStyle, darkTheme: Boolean): Color =
     if (designStyle == EweDesignStyle.GPUIKIT) {
-        if (darkTheme) Color(0xFF18181B) else Color(0xFFFFFFFF)
+        if (darkTheme) Color(0xFF18181B) else Color(0xFFF7F7FA)
     } else {
-        if (darkTheme) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest
+        MaterialTheme.colorScheme.surfaceContainerLow
     }
 
 @Composable
 private fun explorerCardBorderColor(designStyle: EweDesignStyle, darkTheme: Boolean): Color =
     if (designStyle == EweDesignStyle.GPUIKIT) {
-        if (darkTheme) Color(0xFF3F3F46) else Color(0xFFD4D4D8)
+        if (darkTheme) Color(0xFF3F3F46) else Color(0xFFC4C6CE)
     } else {
         MaterialTheme.colorScheme.outlineVariant
     }

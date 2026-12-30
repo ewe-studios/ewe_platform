@@ -74,9 +74,9 @@ body {
   --gallery-ink: #18181B;
   --gallery-muted: #52525B;
   --gallery-accent: #2457c5;
-  --gallery-surface: #FFFFFF;
-  --gallery-border: #D4D4D8;
-  --gallery-tint: #F4F4F5;
+  --gallery-surface: #F7F7FA;
+  --gallery-border: #C4C6CE;
+  --gallery-tint: #EAEBF0;
   --gallery-on-accent: #FFFFFF;
   box-sizing: border-box;
   background: transparent;
@@ -93,7 +93,7 @@ body:has(.explorer-shell) {
   margin: 0;
   padding: 0;
   border-block-start: 0.5rem solid #2457c5;
-  background: #F4F4F5;
+  background: #E4E5EA;
 }
 
 .explorer-shell #catalog-title {
@@ -498,7 +498,7 @@ html, body:has(.gallery-shell), body:has(.gallery-shell) #application {
 
 body:has(.gallery-shell) {
   overflow: hidden;
-  background: #F4F4F5;
+  background: #E4E5EA;
   color: #18181B;
 }
 
@@ -526,9 +526,9 @@ body:has(.gallery-shell) {
   --gallery-ink: #18181B;
   --gallery-muted: #52525B;
   --gallery-accent: #5844cc;
-  --gallery-surface: #FFFFFF;
-  --gallery-border: #D4D4D8;
-  --gallery-tint: #F4F4F5;
+  --gallery-surface: #F7F7FA;
+  --gallery-border: #C4C6CE;
+  --gallery-tint: #EAEBF0;
   --gallery-on-accent: #FFFFFF;
   --gallery-rail-active: #eceef4;
   --gallery-tab-ink: #52525B;
@@ -2011,7 +2011,6 @@ body:has(.gallery-shell) {
   box-sizing: border-box;
 }
 
-.gallery-shell .explorer-chart-case > .ewe-stack:has(> .chart-card-title),
 .gallery-shell .visitor-header {
   flex-wrap: wrap;
   row-gap: 6px;

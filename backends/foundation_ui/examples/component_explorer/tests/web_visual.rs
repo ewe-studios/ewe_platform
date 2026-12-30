@@ -615,8 +615,8 @@ mod browser_visual {
             || {
                 page.eval(
                     "document.getElementById('component-catalog')?.classList.contains('gallery-opposite') \
-                     && getComputedStyle(document.getElementById('component-catalog')).backgroundColor === 'rgb(244, 244, 245)' \
-                     && getComputedStyle(document.body).backgroundColor === 'rgb(244, 244, 245)'",
+                     && getComputedStyle(document.getElementById('component-catalog')).backgroundColor === 'rgb(228, 229, 234)' \
+                     && getComputedStyle(document.body).backgroundColor === 'rgb(228, 229, 234)'",
                 )
                 .map(|switched| (switched.as_bool() == Some(true)).then_some(()))
             },

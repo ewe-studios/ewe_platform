@@ -701,17 +701,18 @@ private fun RenderContent(
             appearance.background != null && appearance.background.alpha > 0f &&
             appearance.background.isNeutral() -> when {
                 "explorer-shell" in classes || "gallery-shell" in classes || "explorer-detail-body" in classes ->
-                    if (dark) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
-                "explorer-detail-sample" in classes || "explorer-card" in classes || "gallery-card" in classes ->
-                    if (dark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest
+                    if (dark) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceDim
+                "explorer-detail-sample" in classes || "explorer-card" in classes || "gallery-card" in classes ||
+                    "gallery-control-sample" in classes ->
+                    MaterialTheme.colorScheme.surfaceContainerLow
                 "bubble-muted" in classes || "msg-custom-surface" in classes ->
-                    MaterialTheme.colorScheme.surfaceContainerHighest
+                    if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
                 "example-frame" in classes || "kit-alert-frame" in classes || "att-frame" in classes ||
                     "att-file" in classes || "ms-chat-card" in classes || "ms-preview-box" in classes ||
-                    "explorer-chart-case" in classes || "gallery-preview" in classes ->
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                appearance.border != null -> MaterialTheme.colorScheme.surfaceContainerHigh
-                else -> if (dark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest
+                    "explorer-chart-case" in classes || "gallery-preview" in classes ||
+                    appearance.border != null ->
+                    if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHighest
+                else -> MaterialTheme.colorScheme.surfaceContainerLow
             }
         else -> appearance.background
     }
