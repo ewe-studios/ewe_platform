@@ -1,0 +1,226 @@
+//! Durable orchestration actions and built-in durable tool actions for `agentic_v2`.
+
+use crate::agentic_v2::descriptor::ToolActionDescriptor;
+use crate::agentic_v2::error::AgenticV2Error;
+use crate::agentic_v2::state::TurnStreamEvent;
+use crate::types::{Args, Messages};
+use foundation_auth::authorization::{ActionKind, AuthDecision, CapabilityRule};
+use foundation_core::durable::promises::shared::{
+    ActionFuture, ActionRegistry, DurableAction, PromisePayload,
+};
+
+macro_rules! define_orchestration_action {
+    ($struct_name:ident, $doc:literal, $action_name:literal, $version:literal) => {
+        #[doc = $doc]
+        #[derive(Clone, Copy, Debug, Default)]
+        pub struct $struct_name;
+
+        impl DurableAction for $struct_name {
+            fn action_name(&self) -> &str {
+                $action_name
+            }
+
+            fn version(&self) -> &str {
+                $version
+            }
+
+            fn run(&self, _payload: PromisePayload) -> ActionFuture<'_> {
+                Box::pin(async move { todo!("Story 17 Step 2") })
+            }
+        }
+    };
+}
+
+define_orchestration_action!(
+    GetOrCreateConversation,
+    "Durable action creating or opening a durable conversation.",
+    "agentic_v2.get_or_create_conversation",
+    "1"
+);
+define_orchestration_action!(
+    RunConversationTurn,
+    "Parent durable action orchestrating a single `turn_id`-tagged conversation turn.",
+    "agentic_v2.run_conversation_turn",
+    "1"
+);
+define_orchestration_action!(
+    RunModelStep,
+    "Child durable action executing one model inference step with lease renewal.",
+    "agentic_v2.run_model_step",
+    "1"
+);
+define_orchestration_action!(
+    DistillMemory,
+    "Inline child durable action compacting conversation memory before turn settlement.",
+    "agentic_v2.distill_memory",
+    "1"
+);
+define_orchestration_action!(
+    SpawnSubAgent,
+    "Durable action validating non-escalation and spawning a sub-agent conversation.",
+    "agentic_v2.spawn_sub_agent",
+    "1"
+);
+
+/// Assembles model context from `events` by grouping messages by `turn_id`
+/// in settlement order so model turn alternation stays valid.
+///
+/// # Errors
+///
+/// Returns [`AgenticV2Error`] if event grouping encounters corrupted payloads.
+pub fn assemble_turn_context(_events: &[TurnStreamEvent]) -> Result<Vec<Messages>, AgenticV2Error> {
+    todo!("Story 17 Step 2")
+}
+
+macro_rules! define_builtin_tool_action {
+    (
+        $struct_name:ident,
+        $doc:literal,
+        $action_name:literal,
+        $version:literal,
+        $description:literal,
+        $action_kind:expr
+    ) => {
+        #[doc = $doc]
+        #[derive(Clone, Debug)]
+        pub struct $struct_name {
+            schema: Args,
+            capability: CapabilityRule,
+        }
+
+        impl Default for $struct_name {
+            fn default() -> Self {
+                Self::new()
+            }
+        }
+
+        impl $struct_name {
+            /// Builds the default typed descriptor instance for this durable tool action.
+            #[must_use]
+            pub fn new() -> Self {
+                Self {
+                    schema: Args::empty(),
+                    capability: CapabilityRule::new(
+                        $action_name,
+                        vec![$action_kind],
+                        AuthDecision::Allow,
+                    ),
+                }
+            }
+        }
+
+        impl DurableAction for $struct_name {
+            fn action_name(&self) -> &str {
+                $action_name
+            }
+
+            fn version(&self) -> &str {
+                $version
+            }
+
+            fn run(&self, _payload: PromisePayload) -> ActionFuture<'_> {
+                Box::pin(async move { todo!("Story 17 Step 2") })
+            }
+        }
+
+        impl ToolActionDescriptor for $struct_name {
+            fn description(&self) -> &str {
+                $description
+            }
+
+            fn schema(&self) -> &Args {
+                &self.schema
+            }
+
+            fn capability(&self) -> &CapabilityRule {
+                &self.capability
+            }
+        }
+    };
+}
+
+define_builtin_tool_action!(
+    VfsReadAction,
+    "Built-in durable tool action for scoped VFS file reads.",
+    "vfs.read",
+    "1",
+    "Read a file inside the assigned VFS scope.",
+    ActionKind::Read
+);
+define_builtin_tool_action!(
+    VfsWriteAction,
+    "Built-in durable tool action for scoped VFS file writes.",
+    "vfs.write",
+    "1",
+    "Write a file inside the assigned VFS scope.",
+    ActionKind::Write
+);
+define_builtin_tool_action!(
+    VfsEditAction,
+    "Built-in durable tool action for scoped VFS file edits.",
+    "vfs.edit",
+    "1",
+    "Edit an existing file inside the assigned VFS scope.",
+    ActionKind::Write
+);
+define_builtin_tool_action!(
+    BashExecAction,
+    "Built-in durable tool action for scoped shell command execution.",
+    "shell.exec",
+    "1",
+    "Execute a shell command through the capability handle.",
+    ActionKind::Destructive
+);
+define_builtin_tool_action!(
+    SearchContextAction,
+    "Built-in durable tool action for conversation context search.",
+    "search.context",
+    "1",
+    "Search indexed conversation context.",
+    ActionKind::Read
+);
+define_builtin_tool_action!(
+    SearchFileAction,
+    "Built-in durable tool action for scoped VFS file search.",
+    "search.file",
+    "1",
+    "Search files inside the assigned VFS scope.",
+    ActionKind::Read
+);
+define_builtin_tool_action!(
+    MemoryAction,
+    "Built-in durable tool action for scoped memory queries and updates.",
+    "memory.access",
+    "1",
+    "Query or update conversation memory tiers.",
+    ActionKind::Write
+);
+define_builtin_tool_action!(
+    ShedDiscoverAction,
+    "Built-in durable tool action for discovering granted tool descriptors.",
+    "shed.discover",
+    "1",
+    "Discover available granted tool descriptors.",
+    ActionKind::Read
+);
+define_builtin_tool_action!(
+    FnToolAction,
+    "Built-in durable tool action wrapping custom function tools.",
+    "tool.fn",
+    "1",
+    "Execute a registered custom durable function tool.",
+    ActionKind::Write
+);
+define_builtin_tool_action!(
+    MockToolAction,
+    "Built-in durable tool action for deterministic testing and simulation.",
+    "tool.mock",
+    "1",
+    "Execute a deterministic mock durable tool.",
+    ActionKind::Read
+);
+
+/// Registers all core `agentic_v2` orchestration actions and built-in durable tools.
+pub fn register_builtin_agentic_v2_actions(_registry: &mut ActionRegistry) {
+    todo!("Story 17 Step 2")
+}

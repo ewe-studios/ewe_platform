@@ -110,6 +110,7 @@ tempfile.workspace = true
 # call time comes from the injected clock.
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
 foundation_testing = { path = "../foundation_testing", features = ["huggingface"] }
+ewe_specs = { workspace = true }
 serial_test = { workspace = true }
 tracing-test = { version = "0.2.5", features = ["no-env-filter"] }
 futures-lite = "2"
@@ -129,6 +130,11 @@ path = "tests/agentic_tests.rs"
 # inside mod.rs, which meant a run without `testing` reported "188 passed" while
 # silently skipping 44 — a suite that looks green while omitting the half that
 # drives real turns.
+required-features = ["testing"]
+
+[[test]]
+name = "agentic_v2"
+path = "tests/agentic_v2/main.rs"
 required-features = ["testing"]
 
 [[test]]
