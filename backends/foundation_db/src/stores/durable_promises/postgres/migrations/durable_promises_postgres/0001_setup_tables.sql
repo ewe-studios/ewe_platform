@@ -69,7 +69,9 @@ CREATE TABLE IF NOT EXISTS durable_schedules (
     updated_at         BIGINT NOT NULL,
     retry_policy       JSONB,
     quarantine_policy  JSONB,
-    ancestry_group_id  TEXT
+    ancestry_group_id  TEXT,
+    calendar_json      JSONB,
+    holiday_policy     TEXT NOT NULL DEFAULT 'skip'
 );
 
 CREATE INDEX IF NOT EXISTS idx_durable_schedules_due

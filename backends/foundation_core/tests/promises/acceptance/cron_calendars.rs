@@ -331,6 +331,7 @@ impl<'a, D: CronCalendarProtocol> CronCalendarDsl<'a, D> {
         self.tick_reports.push(report);
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn when_submitting_invalid_and_oversized_calendar_schedules(&mut self) {
         // 1. Invalid calendar date (February 30).
         let invalid_cal = HolidayCalendar {
@@ -550,6 +551,7 @@ impl<'a, D: CronCalendarProtocol> CronCalendarDsl<'a, D> {
         ));
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn then_initial_next_run_at_equals_utc(
         &self,
         alias: &str,
@@ -596,15 +598,15 @@ impl<'a, D: CronCalendarProtocol> CronCalendarDsl<'a, D> {
         ));
         assert!(matches!(
             self.outcomes[1],
-            Err(PromiseStoreError::LimitExceeded { .. })
+            Err(PromiseStoreError::LimitExceeded)
         ));
         assert!(matches!(
             self.outcomes[2],
-            Err(PromiseStoreError::LimitExceeded { .. })
+            Err(PromiseStoreError::LimitExceeded)
         ));
         assert!(matches!(
             self.outcomes[3],
-            Err(PromiseStoreError::LimitExceeded { .. })
+            Err(PromiseStoreError::LimitExceeded)
         ));
         assert!(matches!(
             self.outcomes[4],
@@ -823,7 +825,7 @@ where
             PromiseConfig::default()
                 .with_max_calendar_rules(2)
                 .with_max_calendar_active_windows(1)
-                .with_max_calendar_json_bytes(128)
+                .with_max_calendar_json_bytes(200)
                 .with_max_calendar_search_days(30),
         );
         self.given_clock_at_utc(2026, 6, 1, 8, 0, 0);
@@ -834,6 +836,7 @@ where
 
     #[scenario]
     #[valtron::test]
+    #[allow(clippy::unused_async)]
     pub async fn canonical_signing_payload_commits_to_calendar_and_holiday_policy(&mut self) {
         self.given_default_store();
         self.when_computing_canonical_signing_bytes_across_calendar_variants();

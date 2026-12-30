@@ -16,10 +16,10 @@ use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     decode_stored_document, normalize_ancestry_group_id, AuditEventType, CreateScheduleRequest,
-    MisfirePolicy, NameLimits, NameSegment, OverlapPolicy, Promise, PromiseAuditEvent,
-    PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError,
-    QuarantineAlert, QuarantineAlertKind, QuarantinePolicy, QuarantineRecord, QuarantineStatus,
-    RetryPolicy, Schedule, ScheduleId, ScheduleStatus, Task, TaskId, TaskStatus,
+    HolidayCalendar, HolidayPolicy, MisfirePolicy, NameLimits, NameSegment, OverlapPolicy, Promise,
+    PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
+    PromiseStoreError, QuarantineAlert, QuarantineAlertKind, QuarantinePolicy, QuarantineRecord,
+    QuarantineStatus, RetryPolicy, Schedule, ScheduleId, ScheduleStatus, Task, TaskId, TaskStatus,
 };
 use serde_json::json;
 use tracing::warn;
@@ -403,6 +403,24 @@ pub fn validate_schedule_request(
         .as_deref()
         .map(|raw| normalize_ancestry_group_id(raw, config.max_ancestry_group_id_bytes))
         .transpose()?;
+    if let Some(ref cal) = req.calendar {
+        cal.validate()
+            .map_err(|err| PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            })?;
+        if cal.rules.len() > config.max_calendar_rules {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+        if cal.active_windows.len() > config.max_calendar_active_windows {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+        let json = serde_json::to_string(cal).map_err(|err| {
+            PromiseStoreError::Storage(format!("calendar serialization failed: {err}"))
+        })?;
+        if json.len() > config.max_calendar_json_bytes {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+    }
     let cron = CronSchedule::parse(&req.cron, &req.timezone).map_err(|err| {
         PromiseStoreError::InvalidSchedule {
             reason: err.to_string(),
@@ -433,33 +451,69 @@ pub fn matches_idempotent_schedule(
         && existing.retry_policy == req.retry_policy
         && existing.quarantine_policy == req.quarantine_policy
         && existing.ancestry_group_id.as_deref() == normalized_ancestry_group_id
+        && existing.calendar == req.calendar
+        && existing.holiday_policy == req.holiday_policy
+}
+
+/// Computes the next schedule fire time after `after_ms`, honoring an optional [`HolidayCalendar`].
+///
+/// Returns `Ok(None)` when a holiday calendar has no valid working-day fire time within
+/// `max_search_days`.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidSchedule`] if cron or calendar evaluation fails.
+pub fn next_schedule_fire_time(
+    cron: &CronSchedule,
+    after_ms: u64,
+    calendar: Option<&HolidayCalendar>,
+    holiday_policy: HolidayPolicy,
+    max_search_days: u32,
+) -> Result<Option<u64>, PromiseStoreError> {
+    match calendar {
+        Some(cal) => cron
+            .next_after_ms_with_calendar(after_ms, cal, holiday_policy, max_search_days)
+            .map_err(|err| PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }),
+        None => cron.next_after_ms(after_ms).map(Some).map_err(|err| {
+            PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }
+        }),
+    }
 }
 
 /// Computes the due fire timestamps to execute for a schedule according to its [`MisfirePolicy`].
 ///
 /// # Errors
 ///
-/// Returns [`PromiseStoreError::InvalidSchedule`] if cron evaluation fails.
+/// Returns [`PromiseStoreError::InvalidSchedule`] if cron or calendar evaluation fails.
+#[allow(clippy::too_many_arguments)]
 pub fn select_misfire_slots(
     cron: &CronSchedule,
     first_due: u64,
     now: u64,
     policy: MisfirePolicy,
     max_catch_up_runs: u32,
+    calendar: Option<&HolidayCalendar>,
+    holiday_policy: HolidayPolicy,
+    max_calendar_search_days: u32,
 ) -> Result<Vec<u64>, PromiseStoreError> {
     match policy {
         MisfirePolicy::SkipMissed => Ok(Vec::new()),
         MisfirePolicy::FireOnce => {
             let mut latest = first_due;
             while latest < now {
-                match cron.next_after_ms(latest) {
-                    Ok(next) if next <= now => latest = next,
-                    Ok(_) => break,
-                    Err(err) => {
-                        return Err(PromiseStoreError::InvalidSchedule {
-                            reason: err.to_string(),
-                        });
-                    }
+                match next_schedule_fire_time(
+                    cron,
+                    latest,
+                    calendar,
+                    holiday_policy,
+                    max_calendar_search_days,
+                )? {
+                    Some(next) if next <= now => latest = next,
+                    Some(_) | None => break,
                 }
             }
             Ok(vec![latest])
@@ -472,16 +526,73 @@ pub fn select_misfire_slots(
             let mut slots = Vec::with_capacity(cap);
             slots.push(first_due);
             if cap > 1 && first_due < now {
-                let extra = cron
-                    .fire_times_between(first_due, now, cap - 1)
-                    .map_err(|err| PromiseStoreError::InvalidSchedule {
-                        reason: err.to_string(),
-                    })?;
+                let extra = match calendar {
+                    Some(cal) => cron
+                        .fire_times_between_with_calendar(
+                            first_due,
+                            now,
+                            cal,
+                            holiday_policy,
+                            max_calendar_search_days,
+                            cap - 1,
+                        )
+                        .map_err(|err| PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        })?,
+                    None => cron
+                        .fire_times_between(first_due, now, cap - 1)
+                        .map_err(|err| PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        })?,
+                };
                 slots.extend(extra);
             }
             Ok(slots)
         }
     }
+}
+
+/// Serializes an optional [`HolidayCalendar`] into a JSON text or null [`DataValue`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when JSON serialization fails.
+pub fn opt_calendar_param(
+    calendar: Option<&HolidayCalendar>,
+) -> Result<DataValue, PromiseStoreError> {
+    match calendar {
+        Some(cal) => serde_json::to_string(cal)
+            .map(DataValue::Text)
+            .map_err(|err| {
+                PromiseStoreError::Storage(format!("calendar serialization failed: {err}"))
+            }),
+        None => Ok(DataValue::Null),
+    }
+}
+
+/// Decodes an optional [`HolidayCalendar`] from a JSON text column.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when JSON parsing fails.
+pub fn decode_opt_calendar(
+    raw: Option<&str>,
+) -> Result<Option<HolidayCalendar>, PromiseStoreError> {
+    raw.map(|text| {
+        serde_json::from_str(text)
+            .map_err(|err| PromiseStoreError::Storage(format!("invalid calendar_json: {err}")))
+    })
+    .transpose()
+}
+
+/// Decodes a [`HolidayPolicy`] from its canonical text column value.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when `raw` is not a recognized policy string.
+pub fn decode_holiday_policy(raw: &str) -> Result<HolidayPolicy, PromiseStoreError> {
+    HolidayPolicy::from_str_name(raw)
+        .map_err(|err| PromiseStoreError::Storage(format!("invalid holiday_policy: {err}")))
 }
 
 /// Serializes a [`MisfirePolicy`] into canonical JSON text.
@@ -1373,7 +1484,7 @@ pub fn decode_ancestor_deadline_row(
     })
 }
 
-/// Decodes a 23-column [`Schedule`] row from `durable_schedules`.
+/// Decodes a 25-column [`Schedule`] row from `durable_schedules`.
 ///
 /// # Errors
 ///
@@ -1427,6 +1538,12 @@ pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> 
             .as_deref(),
     )?;
     let ancestry_group_id = row.get::<Option<String>>(22).map_err(map_storage_err)?;
+    let calendar = decode_opt_calendar(
+        row.get::<Option<String>>(23)
+            .map_err(map_storage_err)?
+            .as_deref(),
+    )?;
+    let holiday_policy = decode_holiday_policy(&row.get::<String>(24).map_err(map_storage_err)?)?;
 
     Ok(Schedule {
         id,
@@ -1451,8 +1568,8 @@ pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> 
         retry_policy,
         quarantine_policy,
         ancestry_group_id,
-        calendar: None,
-        holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
+        calendar,
+        holiday_policy,
     })
 }
 

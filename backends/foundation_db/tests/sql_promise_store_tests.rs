@@ -25,17 +25,18 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType, BackoffStrategy,
+    ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType, BackoffStrategy, CalendarDate,
     CancelPromiseRequest, ClearQuarantineRequest, ClientConfig, ClientError, CompactId,
-    CreateOutcome, CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest,
+    CreateOutcome, CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest, DateRange,
     DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask, DurableTaskClient,
-    DurableWorker, IntentKey, LocalStoreTransport, LockTaskRequest, MisfirePolicy, NameLimits,
-    NameSegment, OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
-    PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
-    PromiseStoreError, PromiseTransport, QuarantineListQuery, QuarantinePolicy, QuarantineStatus,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, ScheduleListQuery,
-    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext,
-    TaskRunFuture, TaskStatus, UpdateDocumentRequest, WorkerConfig, WorkerError,
+    DurableWorker, HolidayCalendar, HolidayPolicy, HolidayRule, IntentKey, LocalStoreTransport,
+    LockTaskRequest, MisfirePolicy, NameLimits, NameSegment, ObservedRule, OverlapPolicy,
+    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
+    PromiseName, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError, PromiseTransport,
+    QuarantineListQuery, QuarantinePolicy, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, RetryPolicy, ScheduleListQuery, ScheduleStatus, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskContext, TaskRunFuture, TaskStatus,
+    UpdateDocumentRequest, Weekday, WorkerConfig, WorkerError,
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
@@ -5086,6 +5087,11 @@ macro_rules! define_driver_suite {
             async fn ancestry() {
                 spec_ancestry::<$driver>().await;
             }
+
+            #[valtron_test]
+            async fn cron_calendars() {
+                spec_cron_calendars::<$driver>().await;
+            }
         }
     };
 }
@@ -6223,6 +6229,336 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
     );
 
     fx.cleanup().await;
+}
+
+fn utc_ms_for_calendar_spec(year: i64, month: i64, day: i64, hour: i64, min: i64, sec: i64) -> u64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let total_secs = days * 86_400 + hour * 3_600 + min * 60 + sec;
+    u64::try_from(total_secs * 1_000).expect("positive unix timestamp")
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_cron_calendars<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+
+    // Initial clock is 2026-01-01T00:00:00Z.
+    // 1. Custom calendar round-trip across get_schedule_by_id, get_schedule_by_name, and list_schedules.
+    let custom_cal = HolidayCalendar::new("acme_ops")
+        .with_rule(HolidayRule::FixedDate {
+            month: 1,
+            day: 1,
+            observed: ObservedRule::NearestWeekday,
+        })
+        .with_rule(HolidayRule::NthWeekdayOfMonth {
+            month: 1,
+            weekday: Weekday::Monday,
+            nth: 3,
+        })
+        .with_rule(HolidayRule::ExactDate(
+            CalendarDate::parse("2026-01-02").expect("exact"),
+        ))
+        .with_rule(HolidayRule::DateRange(
+            DateRange::new(
+                CalendarDate::parse("2026-12-24").expect("bstart"),
+                CalendarDate::parse("2026-12-26").expect("bend"),
+            )
+            .expect("blackout"),
+        ))
+        .with_active_window(
+            DateRange::new(
+                CalendarDate::parse("2026-01-01").expect("astart"),
+                CalendarDate::parse("2026-12-31").expect("aend"),
+            )
+            .expect("active"),
+        )
+        .with_exclude_weekends(true);
+
+    let custom_req = CreateScheduleRequest {
+        unique_name: "cal_roundtrip".to_owned(),
+        cron: "0 9 1 * *".to_owned(),
+        timezone: "UTC".to_owned(),
+        action_name: "payroll".to_owned(),
+        version: "1.0.0".to_owned(),
+        data: PromisePayload::text("run"),
+        metadata: BTreeMap::new(),
+        promise_timeout_ms: 60_000,
+        overlap_policy: OverlapPolicy::Allow,
+        misfire_policy: MisfirePolicy::FireOnce,
+        retry_policy: None,
+        quarantine_policy: None,
+        ancestry_group_id: None,
+        calendar: Some(custom_cal.clone()),
+        holiday_policy: HolidayPolicy::ShiftNextBusinessDay,
+    };
+    let created = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(&fx.requester, custom_req.clone()).expect("sign custom"),
+        )
+        .await
+        .expect("create custom calendar schedule")
+        .into_schedule();
+    assert_eq!(created.calendar.as_ref(), Some(&custom_cal));
+    assert_eq!(created.holiday_policy, HolidayPolicy::ShiftNextBusinessDay);
+    // 2026-01-01 is holiday, 2026-01-02 is ExactDate, 2026-01-03/04 weekend -> Monday 2026-01-05 09:00 UTC.
+    assert_eq!(
+        created.next_run_at,
+        Some(utc_ms_for_calendar_spec(2026, 1, 5, 9, 0, 0))
+    );
+
+    let by_id = fx
+        .store
+        .get_schedule_by_id(created.id)
+        .await
+        .expect("get_schedule_by_id")
+        .expect("schedule exists");
+    assert_eq!(by_id.calendar, Some(custom_cal.clone()));
+    assert_eq!(by_id.holiday_policy, HolidayPolicy::ShiftNextBusinessDay);
+
+    let by_name = fx
+        .store
+        .get_schedule_by_name("cal_roundtrip")
+        .await
+        .expect("get_schedule_by_name")
+        .expect("schedule exists");
+    assert_eq!(by_name.calendar, Some(custom_cal.clone()));
+    assert_eq!(by_name.holiday_policy, HolidayPolicy::ShiftNextBusinessDay);
+
+    let page = fx
+        .store
+        .list_schedules(ScheduleListQuery::default())
+        .await
+        .expect("list_schedules");
+    assert_eq!(page.schedules.len(), 1);
+    assert_eq!(page.schedules[0].calendar, Some(custom_cal.clone()));
+    assert_eq!(
+        page.schedules[0].holiday_policy,
+        HolidayPolicy::ShiftNextBusinessDay
+    );
+
+    // 2. Idempotent replay succeeds; mismatched calendar or holiday_policy returns ParameterConflict.
+    let replay = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(&fx.requester, custom_req.clone()).expect("sign replay"),
+        )
+        .await
+        .expect("idempotent replay");
+    assert!(replay.is_existing());
+
+    let mut wrong_policy = custom_req.clone();
+    wrong_policy.holiday_policy = HolidayPolicy::Skip;
+    let err_policy = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(&fx.requester, wrong_policy).expect("sign wrong policy"),
+        )
+        .await
+        .expect_err("wrong holiday_policy must conflict");
+    assert!(matches!(err_policy, PromiseStoreError::ParameterConflict));
+
+    let mut wrong_cal = custom_req;
+    wrong_cal.calendar = Some(HolidayCalendar::uk_bank());
+    let err_cal = fx
+        .store
+        .create_schedule(SignedRequest::sign(&fx.requester, wrong_cal).expect("sign wrong cal"))
+        .await
+        .expect_err("wrong calendar must conflict");
+    assert!(matches!(err_cal, PromiseStoreError::ParameterConflict));
+
+    // 3. Active window completion clears next_run_at cleanly during tick_schedules,
+    //    and MisfirePolicy::FireOnce handles an ended active window without error.
+    let two_day_cal = HolidayCalendar::new("two_day").with_active_window(
+        DateRange::new(
+            CalendarDate::parse("2026-01-01").expect("w1"),
+            CalendarDate::parse("2026-01-02").expect("w2"),
+        )
+        .expect("win"),
+    );
+    let win_sched = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateScheduleRequest {
+                    unique_name: "cal_window".to_owned(),
+                    cron: "0 9 * * *".to_owned(),
+                    timezone: "UTC".to_owned(),
+                    action_name: "window_act".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("win"),
+                    metadata: BTreeMap::new(),
+                    promise_timeout_ms: 60_000,
+                    overlap_policy: OverlapPolicy::Allow,
+                    misfire_policy: MisfirePolicy::FireOnce,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    calendar: Some(two_day_cal.clone()),
+                    holiday_policy: HolidayPolicy::Skip,
+                },
+            )
+            .expect("sign window schedule"),
+        )
+        .await
+        .expect("create window schedule")
+        .into_schedule();
+    assert_eq!(
+        win_sched.next_run_at,
+        Some(utc_ms_for_calendar_spec(2026, 1, 1, 9, 0, 0))
+    );
+
+    let misfire_win_sched = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateScheduleRequest {
+                    unique_name: "cal_misfire_window".to_owned(),
+                    cron: "0 9 * * *".to_owned(),
+                    timezone: "UTC".to_owned(),
+                    action_name: "window_misfire_act".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("misfire"),
+                    metadata: BTreeMap::new(),
+                    promise_timeout_ms: 60_000,
+                    overlap_policy: OverlapPolicy::Allow,
+                    misfire_policy: MisfirePolicy::FireOnce,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    calendar: Some(two_day_cal),
+                    holiday_policy: HolidayPolicy::Skip,
+                },
+            )
+            .expect("sign misfire window schedule"),
+        )
+        .await
+        .expect("create misfire window schedule")
+        .into_schedule();
+
+    // Advance past 2026-01-01 09:00 UTC -> fires both schedules, advances next_run_at to 2026-01-02 09:00 UTC.
+    let target_day1 = utc_ms_for_calendar_spec(2026, 1, 1, 9, 0, 0);
+    fx.advance_ms(target_day1 - fx.now_ms());
+    let tick1 = fx.store.tick_schedules().await.expect("tick day 1");
+    assert_eq!(tick1.fired_promise_ids.len(), 2);
+
+    let win_after_1 = fx
+        .store
+        .get_schedule_by_id(win_sched.id)
+        .await
+        .expect("get win_sched")
+        .expect("exists");
+    assert_eq!(
+        win_after_1.next_run_at,
+        Some(utc_ms_for_calendar_spec(2026, 1, 2, 9, 0, 0))
+    );
+
+    // Pause cal_window, advance past the active window end (2026-01-04 12:00 UTC),
+    // verify cal_misfire_window fires once and clears next_run_at to None,
+    // and verify resuming cal_window fails with InvalidSchedule.
+    fx.store
+        .pause_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                PauseScheduleRequest {
+                    schedule_id: win_sched.id,
+                },
+            )
+            .expect("sign pause"),
+        )
+        .await
+        .expect("pause win_sched");
+
+    let target_after_window = utc_ms_for_calendar_spec(2026, 1, 4, 12, 0, 0);
+    fx.advance_ms(target_after_window - fx.now_ms());
+    let tick2 = fx
+        .store
+        .tick_schedules()
+        .await
+        .expect("tick after window end");
+    assert_eq!(tick2.fired_promise_ids.len(), 1);
+
+    let misfire_after_2 = fx
+        .store
+        .get_schedule_by_id(misfire_win_sched.id)
+        .await
+        .expect("get misfire_win_sched")
+        .expect("exists");
+    assert_eq!(misfire_after_2.next_run_at, None);
+
+    let resume_err = fx
+        .store
+        .resume_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                ResumeScheduleRequest {
+                    schedule_id: win_sched.id,
+                },
+            )
+            .expect("sign resume"),
+        )
+        .await
+        .expect_err("resuming expired active window must fail");
+    assert!(matches!(
+        resume_err,
+        PromiseStoreError::InvalidSchedule { .. }
+    ));
+
+    // 4. Calendar validation and PromiseConfig limit enforcement.
+    fx.cleanup().await;
+    let tight_config = PromiseConfig::default()
+        .with_max_calendar_rules(1)
+        .with_max_calendar_active_windows(1)
+        .with_max_calendar_json_bytes(128);
+    let Some(fx_lim) = setup_driver_with_config::<D>(true, tight_config).await else {
+        return;
+    };
+
+    let too_many_rules = HolidayCalendar::new("two_rules")
+        .with_rule(HolidayRule::ExactDate(
+            CalendarDate::parse("2026-01-01").expect("r1"),
+        ))
+        .with_rule(HolidayRule::ExactDate(
+            CalendarDate::parse("2026-01-02").expect("r2"),
+        ));
+    let lim_err = fx_lim
+        .store
+        .create_schedule(
+            SignedRequest::sign(
+                &fx_lim.requester,
+                CreateScheduleRequest {
+                    unique_name: "cal_too_many_rules".to_owned(),
+                    cron: "0 9 * * *".to_owned(),
+                    timezone: "UTC".to_owned(),
+                    action_name: "act".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("x"),
+                    metadata: BTreeMap::new(),
+                    promise_timeout_ms: 60_000,
+                    overlap_policy: OverlapPolicy::Allow,
+                    misfire_policy: MisfirePolicy::FireOnce,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    calendar: Some(too_many_rules),
+                    holiday_policy: HolidayPolicy::Skip,
+                },
+            )
+            .expect("sign too_many_rules"),
+        )
+        .await
+        .expect_err("exceeding max_calendar_rules must fail");
+    assert!(matches!(lim_err, PromiseStoreError::LimitExceeded));
+
+    fx_lim.cleanup().await;
 }
 
 // =========================================================================

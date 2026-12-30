@@ -19,7 +19,7 @@ use crate::durable::promises::shared::types::{
 use core::future::Future;
 use core::pin::Pin;
 use core::task::{Context, Poll, Waker};
-use foundation_compact::cron::CronSchedule;
+use foundation_compact::cron::{CronSchedule, HolidayCalendar, HolidayPolicy};
 use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
 use foundation_compact::time::unix_millis;
 use foundation_context::sync::Mutex;
@@ -1646,6 +1646,24 @@ impl MemoryPromiseStore {
             .as_deref()
             .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
             .transpose()?;
+        if let Some(ref cal) = req.calendar {
+            cal.validate()
+                .map_err(|err| PromiseStoreError::InvalidSchedule {
+                    reason: err.to_string(),
+                })?;
+            if cal.rules.len() > self.config.max_calendar_rules {
+                return Err(PromiseStoreError::LimitExceeded);
+            }
+            if cal.active_windows.len() > self.config.max_calendar_active_windows {
+                return Err(PromiseStoreError::LimitExceeded);
+            }
+            let json = serde_json::to_string(cal).map_err(|err| {
+                PromiseStoreError::Storage(format!("calendar serialization failed: {err}"))
+            })?;
+            if json.len() > self.config.max_calendar_json_bytes {
+                return Err(PromiseStoreError::LimitExceeded);
+            }
+        }
         let cron = CronSchedule::parse(&req.cron, &req.timezone).map_err(|err| {
             PromiseStoreError::InvalidSchedule {
                 reason: err.to_string(),
@@ -1681,7 +1699,9 @@ impl MemoryPromiseStore {
                     && existing.misfire_policy == req.payload.misfire_policy
                     && existing.retry_policy == req.payload.retry_policy
                     && existing.quarantine_policy == req.payload.quarantine_policy
-                    && existing.ancestry_group_id == normalized_ancestry_group_id;
+                    && existing.ancestry_group_id == normalized_ancestry_group_id
+                    && existing.calendar == req.payload.calendar
+                    && existing.holiday_policy == req.payload.holiday_policy;
                 if matches {
                     return Ok(CreateScheduleOutcome::Existing(existing.clone()));
                 }
@@ -1689,11 +1709,16 @@ impl MemoryPromiseStore {
             }
         }
 
-        let next_run_at =
-            cron.next_after_ms(now)
-                .map_err(|err| PromiseStoreError::InvalidSchedule {
-                    reason: err.to_string(),
-                })?;
+        let next_run_at = next_schedule_fire_time(
+            &cron,
+            now,
+            req.payload.calendar.as_ref(),
+            req.payload.holiday_policy,
+            self.config.max_calendar_search_days,
+        )?
+        .ok_or_else(|| PromiseStoreError::InvalidSchedule {
+            reason: String::from("no matching fire time within max_calendar_search_days"),
+        })?;
 
         let schedule = Schedule {
             id: schedule_id,
@@ -1783,11 +1808,16 @@ impl MemoryPromiseStore {
                 reason: err.to_string(),
             }
         })?;
-        let next_run_at =
-            cron.next_after_ms(now)
-                .map_err(|err| PromiseStoreError::InvalidSchedule {
-                    reason: err.to_string(),
-                })?;
+        let next_run_at = next_schedule_fire_time(
+            &cron,
+            now,
+            schedule.calendar.as_ref(),
+            schedule.holiday_policy,
+            self.config.max_calendar_search_days,
+        )?
+        .ok_or_else(|| PromiseStoreError::InvalidSchedule {
+            reason: String::from("no matching fire time within max_calendar_search_days"),
+        })?;
         schedule.status = ScheduleStatus::Active;
         schedule.next_run_at = Some(next_run_at);
         schedule.updated_at = now;
@@ -1933,11 +1963,13 @@ impl MemoryPromiseStore {
                 reason: err.to_string(),
             }
         })?;
-        let next_future =
-            cron.next_after_ms(now)
-                .map_err(|err| PromiseStoreError::InvalidSchedule {
-                    reason: err.to_string(),
-                })?;
+        let next_future = next_schedule_fire_time(
+            &cron,
+            now,
+            sched.calendar.as_ref(),
+            sched.holiday_policy,
+            self.config.max_calendar_search_days,
+        )?;
 
         let slots = select_misfire_slots(
             &cron,
@@ -1945,6 +1977,9 @@ impl MemoryPromiseStore {
             now,
             sched.misfire_policy,
             self.config.max_schedule_catch_up_runs,
+            sched.calendar.as_ref(),
+            sched.holiday_policy,
+            self.config.max_calendar_search_days,
         )?;
 
         for fire_ts in slots {
@@ -1975,7 +2010,7 @@ impl MemoryPromiseStore {
             sched.last_promise_id = Some(promise_id);
         }
 
-        sched.next_run_at = Some(next_future);
+        sched.next_run_at = next_future;
         sched.updated_at = now;
         state.schedules_by_id.insert(sched_id, sched);
         Ok(())
@@ -2084,26 +2119,52 @@ fn populate_ready_and_next_wake(state: &MemoryState, now: u64, report: &mut Tick
     };
 }
 
+fn next_schedule_fire_time(
+    cron: &CronSchedule,
+    after_ms: u64,
+    calendar: Option<&HolidayCalendar>,
+    holiday_policy: HolidayPolicy,
+    max_search_days: u32,
+) -> Result<Option<u64>, PromiseStoreError> {
+    match calendar {
+        Some(cal) => cron
+            .next_after_ms_with_calendar(after_ms, cal, holiday_policy, max_search_days)
+            .map_err(|err| PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }),
+        None => cron.next_after_ms(after_ms).map(Some).map_err(|err| {
+            PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }
+        }),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn select_misfire_slots(
     cron: &CronSchedule,
     first_due: u64,
     now: u64,
     policy: MisfirePolicy,
     max_catch_up_runs: u32,
+    calendar: Option<&HolidayCalendar>,
+    holiday_policy: HolidayPolicy,
+    max_calendar_search_days: u32,
 ) -> Result<Vec<u64>, PromiseStoreError> {
     match policy {
         MisfirePolicy::SkipMissed => Ok(Vec::new()),
         MisfirePolicy::FireOnce => {
             let mut latest = first_due;
             while latest < now {
-                match cron.next_after_ms(latest) {
-                    Ok(next) if next <= now => latest = next,
-                    Ok(_) => break,
-                    Err(err) => {
-                        return Err(PromiseStoreError::InvalidSchedule {
-                            reason: err.to_string(),
-                        });
-                    }
+                match next_schedule_fire_time(
+                    cron,
+                    latest,
+                    calendar,
+                    holiday_policy,
+                    max_calendar_search_days,
+                )? {
+                    Some(next) if next <= now => latest = next,
+                    Some(_) | None => break,
                 }
             }
             Ok(vec![latest])
@@ -2116,11 +2177,25 @@ fn select_misfire_slots(
             let mut slots = Vec::with_capacity(cap);
             slots.push(first_due);
             if cap > 1 && first_due < now {
-                let extra = cron
-                    .fire_times_between(first_due, now, cap - 1)
-                    .map_err(|err| PromiseStoreError::InvalidSchedule {
-                        reason: err.to_string(),
-                    })?;
+                let extra = match calendar {
+                    Some(cal) => cron
+                        .fire_times_between_with_calendar(
+                            first_due,
+                            now,
+                            cal,
+                            holiday_policy,
+                            max_calendar_search_days,
+                            cap - 1,
+                        )
+                        .map_err(|err| PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        })?,
+                    None => cron
+                        .fire_times_between(first_due, now, cap - 1)
+                        .map_err(|err| PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        })?,
+                };
                 slots.extend(extra);
             }
             Ok(slots)

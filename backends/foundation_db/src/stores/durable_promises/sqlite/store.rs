@@ -35,13 +35,13 @@ use crate::stores::durable_promises::shared::{
     decode_audit_event_row, decode_promise_id, decode_promise_row, decode_quarantine_row,
     decode_schedule_row, default_deadline_ms, document_content_hash_hex, encode_opt_payload_params,
     evaluate_quarantine_gate, i64_to_u64, map_storage_err, matches_idempotent_schedule,
-    matches_idempotent_spec, now_ms, opt_actor_param, opt_blob_param, opt_promise_id_param,
-    opt_quarantine_policy_param, opt_retry_policy_param, opt_task_id_param, opt_text_param,
-    opt_u64_param, promise_id_param, promise_status_to_str, schedule_id_param,
-    select_misfire_slots, serialize_audit_details, serialize_metadata, serialize_misfire_policy,
-    serialize_quarantine_policy, task_id_param, task_status_to_str, u64_to_i64,
-    validate_create_limits, validate_result_limit, validate_schedule_request, AncestorDeadlineRow,
-    CreateSpec, ExpandedAncestor, QuarantineGateOutcome, WaiterRegistry,
+    matches_idempotent_spec, next_schedule_fire_time, now_ms, opt_actor_param, opt_blob_param,
+    opt_calendar_param, opt_promise_id_param, opt_quarantine_policy_param, opt_retry_policy_param,
+    opt_task_id_param, opt_text_param, opt_u64_param, promise_id_param, promise_status_to_str,
+    schedule_id_param, select_misfire_slots, serialize_audit_details, serialize_metadata,
+    serialize_misfire_policy, serialize_quarantine_policy, task_id_param, task_status_to_str,
+    u64_to_i64, validate_create_limits, validate_result_limit, validate_schedule_request,
+    AncestorDeadlineRow, CreateSpec, ExpandedAncestor, QuarantineGateOutcome, WaiterRegistry,
 };
 use crate::stores::durable_promises::sqlite::migrations::sqlite_promise_migrations;
 
@@ -110,7 +110,9 @@ SELECT \
     updated_at, \
     retry_policy, \
     quarantine_policy, \
-    ancestry_group_id \
+    ancestry_group_id, \
+    calendar_json, \
+    holiday_policy \
 FROM durable_schedules";
 
 const SELECT_QUARANTINE_COLUMNS: &str = "\
@@ -2628,11 +2630,16 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             return Err(PromiseStoreError::ParameterConflict);
         }
 
-        let next_run_at =
-            cron.next_after_ms(now)
-                .map_err(|err| PromiseStoreError::InvalidSchedule {
-                    reason: err.to_string(),
-                })?;
+        let next_run_at = next_schedule_fire_time(
+            &cron,
+            now,
+            req.payload.calendar.as_ref(),
+            req.payload.holiday_policy,
+            self.config.max_calendar_search_days,
+        )?
+        .ok_or_else(|| PromiseStoreError::InvalidSchedule {
+            reason: String::from("no matching fire time within max_calendar_search_days"),
+        })?;
 
         let schedule = Schedule {
             id: schedule_id,
@@ -2666,14 +2673,16 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
         let misfire_json = serialize_misfire_policy(schedule.misfire_policy)?;
         let retry_policy_param = opt_retry_policy_param(schedule.retry_policy)?;
         let quarantine_policy_param = opt_quarantine_policy_param(schedule.quarantine_policy)?;
+        let calendar_param = opt_calendar_param(schedule.calendar.as_ref())?;
         let insert_sql = String::from(
             "INSERT INTO durable_schedules (\
                 id, unique_name, cron, timezone, action_name, version, \
                 data, data_blob, data_hash, metadata, promise_timeout_ms, \
                 overlap_policy, misfire_policy, status, next_run_at, \
                 last_run_at, last_promise_id, requester_identity, created_at, updated_at, \
-                retry_policy, quarantine_policy, ancestry_group_id\
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                retry_policy, quarantine_policy, ancestry_group_id, \
+                calendar_json, holiday_policy\
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         );
         let statements = vec![(
             insert_sql,
@@ -2701,6 +2710,8 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                 retry_policy_param,
                 quarantine_policy_param,
                 opt_text_param(schedule.ancestry_group_id.clone()),
+                calendar_param,
+                DataValue::Text(schedule.holiday_policy.as_str().to_owned()),
             ],
         )];
         self.query_store
@@ -2783,11 +2794,16 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                 reason: err.to_string(),
             }
         })?;
-        let next_run_at =
-            cron.next_after_ms(now)
-                .map_err(|err| PromiseStoreError::InvalidSchedule {
-                    reason: err.to_string(),
-                })?;
+        let next_run_at = next_schedule_fire_time(
+            &cron,
+            now,
+            schedule.calendar.as_ref(),
+            schedule.holiday_policy,
+            self.config.max_calendar_search_days,
+        )?
+        .ok_or_else(|| PromiseStoreError::InvalidSchedule {
+            reason: String::from("no matching fire time within max_calendar_search_days"),
+        })?;
 
         schedule.status = ScheduleStatus::Active;
         schedule.next_run_at = Some(next_run_at);
@@ -3200,11 +3216,13 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
                 reason: err.to_string(),
             }
         })?;
-        let next_future =
-            cron.next_after_ms(now)
-                .map_err(|err| PromiseStoreError::InvalidSchedule {
-                    reason: err.to_string(),
-                })?;
+        let next_future = next_schedule_fire_time(
+            &cron,
+            now,
+            sched.calendar.as_ref(),
+            sched.holiday_policy,
+            self.config.max_calendar_search_days,
+        )?;
 
         let slots = select_misfire_slots(
             &cron,
@@ -3212,6 +3230,9 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             now,
             sched.misfire_policy,
             self.config.max_schedule_catch_up_runs,
+            sched.calendar.as_ref(),
+            sched.holiday_policy,
+            self.config.max_calendar_search_days,
         )?;
 
         for fire_ts in slots {
@@ -3229,7 +3250,7 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             sched.last_promise_id = Some(promise_id);
         }
 
-        sched.next_run_at = Some(next_future);
+        sched.next_run_at = next_future;
         sched.updated_at = now;
         let update_stmt = vec![(
             String::from(
