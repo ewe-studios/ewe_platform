@@ -216,6 +216,72 @@ pub enum PromiseStoreError {
     #[display("required context is missing")]
     MissingContext,
 
+    /// Action, worker, or approval target scope failed syntax or length validation.
+    #[display("invalid scope: {reason}")]
+    InvalidScope {
+        /// Explanation of the scope validation failure.
+        reason: String,
+    },
+
+    /// Worker attempted to access or claim a task outside its configured scope.
+    #[display("task scope does not match worker scope")]
+    ScopeMismatch,
+
+    /// Authorization boundary rejected the request.
+    #[display("authorization denied: {reason}")]
+    AuthorizationDenied {
+        /// Opaque non-empty denial reason.
+        reason: String,
+    },
+
+    /// Guarded mutation requires human approval before execution.
+    #[display("approval required ({approval_id}) for scope {target_scope}: {reason}")]
+    ApprovalRequired {
+        /// Unique identifier of the pending approval request.
+        approval_id: String,
+        /// Validated target scope for the approval request.
+        target_scope: String,
+        /// Reason approval is required.
+        reason: String,
+        /// Approval request expiry time in Coordinated Universal Time (UTC) unix milliseconds.
+        expires_at_ms: u64,
+    },
+
+    /// Requested approval identifier does not exist.
+    #[display("approval request not found: {_0}")]
+    ApprovalNotFound(#[error(ignore)] String),
+
+    /// Approval request or decision violates validation rules.
+    #[display("invalid approval request or decision: {reason}")]
+    ApprovalInvalid {
+        /// Explanation of the approval validation failure.
+        reason: String,
+    },
+
+    /// Approval request passed its expiry timestamp.
+    #[display("approval request expired: {_0}")]
+    ApprovalExpired(#[error(ignore)] String),
+
+    /// Approval request was already decided and cannot be decided again.
+    #[display("approval request already decided: {_0}")]
+    ApprovalAlreadyDecided(#[error(ignore)] String),
+
+    /// Approval request was already consumed and cannot be replayed.
+    #[display("approval request already consumed: {_0}")]
+    ApprovalConsumed(#[error(ignore)] String),
+
+    /// Requester attempted to approve their own approval request.
+    #[display("requester cannot approve their own approval request")]
+    SelfApprovalForbidden,
+
+    /// Worker or running durable action attempted to mutate shared routing rules.
+    #[display("workers and running durable actions cannot mutate shared routing rules")]
+    RoutingMutationForbidden,
+
+    /// Mandatory audit recording or post-mutation audit update failed.
+    #[display("audit failure: {_0}")]
+    AuditFailure(#[error(ignore)] String),
+
     /// Underlying storage failure.
     #[display("storage error: {_0}")]
     Storage(#[error(ignore)] String),

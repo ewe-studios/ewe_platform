@@ -8,6 +8,12 @@ use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::{
     CompactId, IntentKey, NameLimits, NameSegment, PromiseName,
 };
+use crate::durable::promises::shared::routing::{
+    ActionDescriptor, ActionRoutingTable, ExecutionTarget, ReadOnlyRoutingTable,
+};
+use crate::durable::promises::shared::scope::{
+    normalize_and_validate_action_scope, DEFAULT_MAX_SCOPE_BYTES,
+};
 use crate::durable::promises::shared::store::PromiseFuture;
 use crate::durable::promises::shared::types::{
     AncestrySnapshot, CancelPromiseRequest, CanonicalSigningPayload, CreateOutcome,
@@ -162,6 +168,7 @@ pub struct TaskContext {
     document_version: Arc<AtomicU64>,
     transport: Arc<dyn PromiseTransport>,
     signer: Arc<dyn ActorSigner>,
+    routing: ReadOnlyRoutingTable,
 }
 
 impl fmt::Debug for TaskContext {
@@ -214,7 +221,21 @@ impl TaskContext {
             document_version: Arc::new(AtomicU64::new(document_version)),
             transport,
             signer,
+            routing: ActionRoutingTable::default().read_only_view(),
         }
+    }
+
+    /// Attaches a read-only routing view to this task context.
+    #[must_use]
+    pub fn with_routing_view(mut self, routing: ReadOnlyRoutingTable) -> Self {
+        self.routing = routing;
+        self
+    }
+
+    /// Borrows this task's read-only routing view (mutations always fail with `RoutingMutationForbidden`).
+    #[must_use]
+    pub const fn routing_view(&self) -> &ReadOnlyRoutingTable {
+        &self.routing
     }
 
     /// Sets the normalized flat `ancestry_group_id` on this task context.
@@ -327,17 +348,19 @@ impl TaskContext {
         self.deadline
     }
 
-    /// Starts a [`ChildExecutionBuilder`] for a local memoized taskless child step.
+    /// Starts a [`ChildExecutionBuilder`] for any typed action or raw [`crate::durable::promises::shared::NamedAction`] child step.
     #[must_use]
-    pub fn create<A: DurableAction + 'static>(
+    pub fn create<A: ActionDescriptor + 'static>(
         &self,
         action: A,
         payload: PromisePayload,
     ) -> ChildExecutionBuilder<'_, A> {
+        let mut options = ChildBuilderOptions::new(payload);
+        options.scope = action.scope().map(ToOwned::to_owned);
         ChildExecutionBuilder {
             parent: self,
             action,
-            options: ChildBuilderOptions::new(payload),
+            options,
         }
     }
 
@@ -469,6 +492,8 @@ struct ChildBuilderOptions {
     quarantine_policy: Option<QuarantinePolicy>,
     ancestry_group_id: Option<String>,
     awaiting_trigger: bool,
+    scope: Option<String>,
+    execution_target: Option<ExecutionTarget>,
 }
 
 impl ChildBuilderOptions {
@@ -485,6 +510,8 @@ impl ChildBuilderOptions {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
+            execution_target: None,
         }
     }
 }
@@ -562,14 +589,14 @@ fn resolve_child_deadline(
     }
 }
 
-/// Builder for executing or scheduling a [`DurableAction`] child under a parent [`TaskContext`].
-pub struct ChildExecutionBuilder<'a, A: DurableAction> {
+/// Builder for executing or scheduling an [`ActionDescriptor`] child under a parent [`TaskContext`].
+pub struct ChildExecutionBuilder<'a, A: ActionDescriptor> {
     parent: &'a TaskContext,
     action: A,
     options: ChildBuilderOptions,
 }
 
-impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
+impl<'a, A: ActionDescriptor + 'static> ChildExecutionBuilder<'a, A> {
     /// Sets an explicit child segment identifier (last call wins with [`Self::with_intent_key`]).
     #[must_use]
     pub fn with_child_id(mut self, child_id: impl Into<String>) -> Self {
@@ -670,6 +697,41 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
         self
     }
 
+    /// Sets an optional dot-delimited action scope on this child promise or task.
+    #[must_use]
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Self {
+        self.options.scope = Some(scope.into());
+        self
+    }
+
+    /// Overrides the execution target for this individual child creation call only.
+    #[must_use]
+    pub const fn with_execution(mut self, target: ExecutionTarget) -> Self {
+        self.options.execution_target = Some(target);
+        self
+    }
+
+    /// Resolves the effective [`ExecutionTarget`] for this child creation call.
+    #[must_use]
+    pub fn resolved_execution_target(&self) -> ExecutionTarget {
+        self.parent
+            .routing
+            .resolve(self.action.action_name(), self.options.execution_target)
+    }
+
+    /// Schedules the action as a remote task-backed child promise and returns a [`ChildHandle`].
+    pub fn schedule(self) -> WorkerFuture<'a, ChildHandle> {
+        ChildScheduleBuilder {
+            parent: self.parent,
+            action_name: self.action.action_name().to_owned(),
+            version: self.action.version().to_owned(),
+            options: self.options,
+        }
+        .schedule()
+    }
+}
+
+impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
     /// Creates, runs, and settles the local taskless child promise.
     pub fn execute(self) -> WorkerFuture<'a, Promise> {
         let Self {
@@ -688,6 +750,8 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                     quarantine_policy,
                     ancestry_group_id,
                     awaiting_trigger,
+                    scope,
+                    execution_target: _,
                 },
         } = self;
         Box::pin(async move {
@@ -727,6 +791,7 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 quarantine_policy,
                 ancestry_group_id,
                 awaiting_trigger: false,
+                scope,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -751,17 +816,6 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
 
             finish_local_child_execution(parent, promise_id, version, race_outcome).await
         })
-    }
-
-    /// Schedules the action as a remote task-backed child promise and returns a [`ChildHandle`].
-    pub fn schedule(self) -> WorkerFuture<'a, ChildHandle> {
-        ChildScheduleBuilder {
-            parent: self.parent,
-            action_name: self.action.action_name().to_owned(),
-            version: self.action.version().to_owned(),
-            options: self.options,
-        }
-        .schedule()
     }
 }
 
@@ -873,6 +927,28 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
         self
     }
 
+    /// Sets an optional dot-delimited action scope on this child promise or task.
+    #[must_use]
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Self {
+        self.options.scope = Some(scope.into());
+        self
+    }
+
+    /// Overrides the execution target for this individual child creation call only.
+    #[must_use]
+    pub const fn with_execution(mut self, target: ExecutionTarget) -> Self {
+        self.options.execution_target = Some(target);
+        self
+    }
+
+    /// Resolves the effective [`ExecutionTarget`] for this child creation call.
+    #[must_use]
+    pub fn resolved_execution_target(&self) -> ExecutionTarget {
+        self.parent
+            .routing
+            .resolve(self.task.action_name(), self.options.execution_target)
+    }
+
     /// Creates, runs, and settles the task as a local memoized taskless child promise.
     pub fn execute(self) -> WorkerFuture<'a, Promise> {
         let Self {
@@ -891,6 +967,8 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                     quarantine_policy,
                     ancestry_group_id,
                     awaiting_trigger,
+                    scope,
+                    execution_target: _,
                 },
         } = self;
         Box::pin(async move {
@@ -930,6 +1008,7 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 quarantine_policy,
                 ancestry_group_id,
                 awaiting_trigger: false,
+                scope,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -1130,6 +1209,28 @@ impl<'a> ChildScheduleBuilder<'a> {
         self
     }
 
+    /// Sets an optional dot-delimited action scope on this scheduled child task.
+    #[must_use]
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Self {
+        self.options.scope = Some(scope.into());
+        self
+    }
+
+    /// Overrides the execution target for this individual child creation call only.
+    #[must_use]
+    pub const fn with_execution(mut self, target: ExecutionTarget) -> Self {
+        self.options.execution_target = Some(target);
+        self
+    }
+
+    /// Resolves the effective [`ExecutionTarget`] for this child creation call.
+    #[must_use]
+    pub fn resolved_execution_target(&self) -> ExecutionTarget {
+        self.parent
+            .routing
+            .resolve(&self.action_name, self.options.execution_target)
+    }
+
     /// Schedules the task-backed child promise and returns a [`ChildHandle`].
     pub fn schedule(self) -> WorkerFuture<'a, ChildHandle> {
         let Self {
@@ -1149,6 +1250,8 @@ impl<'a> ChildScheduleBuilder<'a> {
                     quarantine_policy,
                     ancestry_group_id,
                     awaiting_trigger,
+                    scope,
+                    execution_target: _,
                 },
         } = self;
         Box::pin(async move {
@@ -1182,6 +1285,7 @@ impl<'a> ChildScheduleBuilder<'a> {
                 quarantine_policy,
                 ancestry_group_id,
                 awaiting_trigger,
+                scope,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -1454,6 +1558,16 @@ pub struct WorkerConfig {
     ///
     /// Defaults to `16` concurrent tasks.
     pub max_concurrent_tasks: usize,
+
+    /// Optional validated dot-delimited worker scope restricting task visibility.
+    ///
+    /// Defaults to `None` (unscoped worker sees only unscoped tasks).
+    pub scope: Option<String>,
+
+    /// Maximum UTF-8 byte length allowed for `scope`.
+    ///
+    /// Defaults to [`DEFAULT_MAX_SCOPE_BYTES`] (`256` bytes).
+    pub max_scope_bytes: usize,
 }
 
 impl Default for WorkerConfig {
@@ -1462,6 +1576,8 @@ impl Default for WorkerConfig {
             default_lease_duration_ms: 30_000,
             poll_interval_ms: 10,
             max_concurrent_tasks: 16,
+            scope: None,
+            max_scope_bytes: DEFAULT_MAX_SCOPE_BYTES,
         }
     }
 }
@@ -1492,6 +1608,26 @@ impl WorkerConfig {
     pub const fn with_max_concurrent_tasks(mut self, max_concurrent_tasks: usize) -> Self {
         self.max_concurrent_tasks = max_concurrent_tasks;
         self
+    }
+
+    /// Sets the maximum scope byte length enforced by [`Self::with_scope`].
+    #[must_use]
+    pub const fn with_max_scope_bytes(mut self, max_scope_bytes: usize) -> Self {
+        self.max_scope_bytes = max_scope_bytes;
+        self
+    }
+
+    /// Validates and sets the worker scope using the shared scope validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WorkerError::Store`] wrapping [`PromiseStoreError::InvalidScope`] when invalid.
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Result<Self, ErrorTrace<WorkerError>> {
+        let raw = scope.into();
+        let validated = normalize_and_validate_action_scope(&raw, self.max_scope_bytes)
+            .map_err(map_store_err)?;
+        self.scope = Some(validated);
+        Ok(self)
     }
 }
 
@@ -1815,6 +1951,16 @@ impl DurableWorkerBuilder {
         self
     }
 
+    /// Validates and sets the worker scope on this builder's configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WorkerError::Store`] wrapping [`PromiseStoreError::InvalidScope`] when invalid.
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Result<Self, ErrorTrace<WorkerError>> {
+        self.config = self.config.with_scope(scope)?;
+        Ok(self)
+    }
+
     /// Builds the configured [`DurableWorker`].
     #[must_use]
     pub fn build(self) -> DurableWorker {
@@ -1892,6 +2038,31 @@ impl DurableWorker {
                 executor,
             }),
         }
+    }
+
+    /// Returns a worker handle with a validated dot-delimited scope filter.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`WorkerError::Store`] wrapping [`PromiseStoreError::InvalidScope`] when invalid.
+    pub fn with_scope(self, scope: impl Into<String>) -> Result<Self, ErrorTrace<WorkerError>> {
+        let config = self.inner.config.clone().with_scope(scope)?;
+        Ok(Self {
+            inner: Arc::new(DurableWorkerInner {
+                transport: Arc::clone(&self.inner.transport),
+                signer: Arc::clone(&self.inner.signer),
+                ctx: self.inner.ctx.fork(),
+                registry: self.inner.registry.clone(),
+                config,
+                executor: Arc::clone(&self.inner.executor),
+            }),
+        })
+    }
+
+    /// Borrows this worker's configured scope filter, if any.
+    #[must_use]
+    pub fn scope(&self) -> Option<&str> {
+        self.inner.config.scope.as_deref()
     }
 
     /// Loads, version-checks, locks, runs, and settles the task for `promise_id`.

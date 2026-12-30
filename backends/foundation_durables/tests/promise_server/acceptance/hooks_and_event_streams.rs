@@ -668,6 +668,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -704,6 +705,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -740,6 +742,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -776,6 +779,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -811,6 +815,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -856,6 +861,7 @@ impl HooksAndEventStreamsDsl {
                         quarantine_policy: None,
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 ))
                 .await
@@ -902,6 +908,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -951,6 +958,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await;
@@ -1012,6 +1020,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -1156,6 +1165,7 @@ impl HooksAndEventStreamsDsl {
                         quarantine_policy: None,
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 ))
                 .await
@@ -1226,6 +1236,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -1288,6 +1299,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -1354,6 +1366,7 @@ impl HooksAndEventStreamsDsl {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await

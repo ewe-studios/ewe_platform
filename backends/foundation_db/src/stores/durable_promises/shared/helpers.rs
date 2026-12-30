@@ -1712,6 +1712,7 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         awaiting_trigger,
         trigger_payload,
         triggered_at,
+        scope: None,
     })
 }
 

@@ -168,9 +168,39 @@ impl HttpJsonResponse {
                     "requests_rejected": requests_rejected,
                 }),
             ),
-            PromiseStoreError::MissingContext | PromiseStoreError::Storage(_) => {
-                (500, "internal", serde_json::Value::Null)
+            PromiseStoreError::InvalidScope { .. } | PromiseStoreError::ApprovalInvalid { .. } => {
+                (400, "invalid_argument", serde_json::Value::Null)
             }
+            PromiseStoreError::ScopeMismatch
+            | PromiseStoreError::AuthorizationDenied { .. }
+            | PromiseStoreError::SelfApprovalForbidden
+            | PromiseStoreError::RoutingMutationForbidden => {
+                (403, "permission_denied", serde_json::Value::Null)
+            }
+            PromiseStoreError::ApprovalNotFound(_) => (404, "not_found", serde_json::Value::Null),
+            PromiseStoreError::ApprovalRequired {
+                approval_id,
+                target_scope,
+                reason,
+                expires_at_ms,
+            } => (
+                412,
+                "approval_required",
+                json!({
+                    "approval_id": approval_id,
+                    "target_scope": target_scope,
+                    "reason": reason,
+                    "expires_at_ms": expires_at_ms,
+                }),
+            ),
+            PromiseStoreError::ApprovalExpired(_)
+            | PromiseStoreError::ApprovalAlreadyDecided(_)
+            | PromiseStoreError::ApprovalConsumed(_) => {
+                (409, "failed_precondition", serde_json::Value::Null)
+            }
+            PromiseStoreError::MissingContext
+            | PromiseStoreError::AuditFailure(_)
+            | PromiseStoreError::Storage(_) => (500, "internal", serde_json::Value::Null),
             PromiseStoreError::PastDeadline
             | PromiseStoreError::InvalidDeadline
             | PromiseStoreError::InvalidLeaseDuration

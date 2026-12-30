@@ -232,6 +232,7 @@ impl<D: CasDocumentsProtocol> CasDocumentsDsl<D> {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         }
     }
 

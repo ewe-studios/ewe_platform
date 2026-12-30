@@ -85,6 +85,7 @@ fn sign_root_promise(
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign root promise")
@@ -115,6 +116,7 @@ fn sign_root_task(
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign root task")
@@ -150,6 +152,7 @@ fn sign_child_task(
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign child task")
@@ -184,6 +187,7 @@ fn sign_child_promise(
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign child promise")
@@ -808,6 +812,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -839,6 +844,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -871,6 +877,7 @@ async fn edge_case_4_idempotent_replay_after_settlement() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");

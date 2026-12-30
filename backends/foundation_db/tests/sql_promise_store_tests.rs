@@ -363,6 +363,7 @@ fn sign_root_promise(
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign root promise")
@@ -393,6 +394,7 @@ fn sign_root_task(
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign root task")
@@ -428,6 +430,7 @@ fn sign_child_task(
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign child task")
@@ -462,6 +465,7 @@ fn sign_child_promise(
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign child promise")
@@ -1220,6 +1224,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -1250,6 +1255,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -1279,6 +1285,7 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -1993,6 +2000,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -2023,6 +2031,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -2054,6 +2063,7 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -2624,6 +2634,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign inline create");
@@ -2674,6 +2685,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign dup create");
@@ -2711,6 +2723,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign external create");
@@ -2753,6 +2766,7 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign cas create");
@@ -3121,6 +3135,7 @@ async fn spec_payload_variants_round_trip<D: PromiseStoreDriver>() {
                         quarantine_policy: None,
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign create_promise"),
@@ -4057,6 +4072,7 @@ async fn spec_child_steps_and_replay<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign worker_a pending child"),
@@ -4633,6 +4649,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign delayed_ok"),
@@ -4664,6 +4681,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign too_long"),
@@ -4693,6 +4711,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign bad_window"),
@@ -4722,6 +4741,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign conflict"),
@@ -4753,6 +4773,7 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign delayed_gate"),
@@ -5264,6 +5285,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign perm task");
@@ -5336,6 +5358,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign exp task");
@@ -5471,6 +5494,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign lease task");
@@ -5571,6 +5595,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                         quarantine_policy: Some(q_policy),
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign fail child"),
@@ -5634,6 +5659,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign scope_b child"),
@@ -5665,6 +5691,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign replay"),
@@ -5697,6 +5724,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                         quarantine_policy: Some(q_policy),
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign rej"),
@@ -5728,6 +5756,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign probe_fail"),
@@ -5794,6 +5823,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign rec");
@@ -5860,6 +5890,7 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                         quarantine_policy: Some(q_policy),
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign reenter"),
@@ -5956,6 +5987,7 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: Some("  Stream-Orders_01  ".to_owned()),
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign anc_norm_1"),
@@ -6005,6 +6037,7 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign anc_ungrouped"),
@@ -6040,6 +6073,7 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                         quarantine_policy: None,
                         ancestry_group_id: Some(bad.to_owned()),
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign bad ancestry"),
@@ -6085,6 +6119,7 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                         quarantine_policy: None,
                         ancestry_group_id: wrong_group,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign conflict replay"),
@@ -6118,6 +6153,7 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: Some(group.to_owned()),
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign anc_off_1"),
@@ -6159,6 +6195,7 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
         quarantine_policy: None,
         ancestry_group_id: Some(group.to_owned()),
         awaiting_trigger: false,
+        scope: None,
     };
     let p2 = fx
         .store
@@ -6204,6 +6241,7 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: Some(group.to_owned()),
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign anc_off_3"),
@@ -6747,6 +6785,7 @@ async fn spec_external_triggers_and_metrics<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: true,
+            scope: None,
         },
     )
     .expect("sign gated task");
@@ -6780,6 +6819,7 @@ async fn spec_external_triggers_and_metrics<D: PromiseStoreDriver>() {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign conflict task");
@@ -6914,6 +6954,7 @@ async fn spec_external_triggers_and_metrics<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: true,
+                    scope: None,
                 },
             )
             .expect("sign fallback task"),
@@ -6992,6 +7033,7 @@ async fn spec_external_triggers_and_metrics<D: PromiseStoreDriver>() {
                     quarantine_policy: q_pol,
                     ancestry_group_id: group.map(str::to_owned),
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign metric promise")
@@ -7301,6 +7343,7 @@ async fn spec_audit_streaming_and_pruning<D: PromiseStoreDriver>() {
                     quarantine_policy: None,
                     ancestry_group_id: ancestry_group_id.map(str::to_owned),
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign create");
@@ -7562,6 +7605,7 @@ async fn spec_quarantine_cursor_pagination<D: PromiseStoreDriver>() {
                         quarantine_policy: None,
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign root"),
@@ -7612,6 +7656,7 @@ async fn spec_quarantine_cursor_pagination<D: PromiseStoreDriver>() {
                         quarantine_policy: Some(q_policy),
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign child"),

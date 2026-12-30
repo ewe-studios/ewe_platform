@@ -180,6 +180,10 @@ pub fn encode_audit_event_type(event_type: AuditEventType) -> EnumValue<v1::Audi
         AuditEventType::QuarantineRelapsed => v1::AuditEventType::QuarantineRelapsed,
         AuditEventType::QuarantineCleared => v1::AuditEventType::QuarantineCleared,
         AuditEventType::PromiseTriggered => v1::AuditEventType::PromiseTriggered,
+        AuditEventType::ApprovalRequested
+        | AuditEventType::ApprovalGranted
+        | AuditEventType::ApprovalDenied
+        | AuditEventType::AuthorizationDenied => v1::AuditEventType::Unspecified,
     })
 }
 
@@ -916,6 +920,7 @@ pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> 
             .map(decode_payload)
             .transpose()?,
         triggered_at: wire.triggered_at,
+        scope: None,
     })
 }
 
@@ -1278,6 +1283,7 @@ pub fn decode_create_promise_req(
             quarantine_policy,
             ancestry_group_id: wire.ancestry_group_id,
             awaiting_trigger: wire.awaiting_trigger,
+            scope: None,
         },
     })
 }
@@ -1371,6 +1377,7 @@ pub fn decode_create_task_req(
             quarantine_policy,
             ancestry_group_id: wire.ancestry_group_id,
             awaiting_trigger: wire.awaiting_trigger,
+            scope: None,
         },
     })
 }
@@ -2761,6 +2768,54 @@ fn encode_error_parts(err: &PromiseServerError) -> (Code, v1::PromiseErrorDetail
             }
             PromiseStoreError::MissingContext => {
                 (Code::Internal, v1::PromiseErrorKind::MissingContext)
+            }
+            PromiseStoreError::InvalidScope { reason } => {
+                detail.message.clone_from(reason);
+                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidQuery)
+            }
+            PromiseStoreError::ScopeMismatch => (
+                Code::PermissionDenied,
+                v1::PromiseErrorKind::UnauthorizedCancel,
+            ),
+            PromiseStoreError::AuthorizationDenied { reason } => {
+                detail.message.clone_from(reason);
+                (
+                    Code::PermissionDenied,
+                    v1::PromiseErrorKind::UnauthorizedCancel,
+                )
+            }
+            PromiseStoreError::ApprovalRequired { reason, .. } => {
+                detail.message.clone_from(reason);
+                (Code::FailedPrecondition, v1::PromiseErrorKind::InvalidQuery)
+            }
+            PromiseStoreError::ApprovalNotFound(id) => {
+                detail.message.clone_from(id);
+                (Code::NotFound, v1::PromiseErrorKind::NotFound)
+            }
+            PromiseStoreError::ApprovalInvalid { reason } => {
+                detail.message.clone_from(reason);
+                (Code::InvalidArgument, v1::PromiseErrorKind::InvalidQuery)
+            }
+            PromiseStoreError::ApprovalExpired(id) => {
+                detail.message.clone_from(id);
+                (
+                    Code::FailedPrecondition,
+                    v1::PromiseErrorKind::DeadlineExpired,
+                )
+            }
+            PromiseStoreError::ApprovalAlreadyDecided(id)
+            | PromiseStoreError::ApprovalConsumed(id) => {
+                detail.message.clone_from(id);
+                (Code::FailedPrecondition, v1::PromiseErrorKind::InvalidQuery)
+            }
+            PromiseStoreError::SelfApprovalForbidden
+            | PromiseStoreError::RoutingMutationForbidden => (
+                Code::PermissionDenied,
+                v1::PromiseErrorKind::UnauthorizedCancel,
+            ),
+            PromiseStoreError::AuditFailure(msg) => {
+                detail.message.clone_from(msg);
+                (Code::Internal, v1::PromiseErrorKind::Storage)
             }
             PromiseStoreError::Storage(msg) => {
                 detail.message.clone_from(msg);

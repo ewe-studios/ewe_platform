@@ -6078,9 +6078,11 @@ version = "0.0.8"
 dependencies = [
  "async-trait",
  "cedar-policy",
+ "foundation_auth",
  "foundation_core",
  "foundation_db",
  "futures-lite",
+ "futures-util",
  "serde",
  "serde_json",
  "smol_str",

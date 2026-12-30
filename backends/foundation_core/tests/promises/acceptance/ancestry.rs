@@ -572,6 +572,7 @@ impl<'a, D: AncestryProtocol> AncestryDsl<'a, D> {
             quarantine_policy: None,
             ancestry_group_id,
             awaiting_trigger: false,
+            scope: None,
         }
     }
 
@@ -602,6 +603,7 @@ impl<'a, D: AncestryProtocol> AncestryDsl<'a, D> {
             quarantine_policy,
             ancestry_group_id,
             awaiting_trigger: false,
+            scope: None,
         }
     }
 
@@ -712,6 +714,7 @@ impl<'a, D: AncestryProtocol> AncestryDsl<'a, D> {
             quarantine_policy: Some(q_policy),
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         };
         let created = self
             .driver()
@@ -868,6 +871,7 @@ impl<'a, D: AncestryProtocol> AncestryDsl<'a, D> {
             quarantine_policy: None,
             ancestry_group_id: group_id.map(str::to_owned),
             awaiting_trigger: false,
+            scope: None,
         };
         match self
             .driver()
@@ -1153,6 +1157,7 @@ impl<'a, D: AncestryProtocol> AncestryDsl<'a, D> {
             quarantine_policy: None,
             ancestry_group_id: Some("group_a".to_owned()),
             awaiting_trigger: false,
+            scope: None,
         };
         let bytes_a = req_a.signing_bytes();
         req_a.ancestry_group_id = Some("group_b".to_owned());

@@ -7,6 +7,8 @@ pub mod client;
 pub mod error;
 pub mod memory;
 pub mod naming;
+pub mod routing;
+pub mod scope;
 pub mod store;
 pub mod types;
 pub mod worker;
@@ -22,16 +24,25 @@ pub use foundation_compact::cron::{
 pub use foundation_storage::cas::{CasDigest, CasDocumentRef};
 pub use memory::MemoryPromiseStore;
 pub use naming::{CompactId, IntentKey, NameLimits, NameSegment, PromiseName, TaskName};
+pub use routing::{
+    ActionDescriptor, ActionRoutingTable, ExecutionTarget, NamedAction, ReadOnlyRoutingTable,
+    RoutingRulesSnapshot,
+};
+pub use scope::{
+    is_scope_equal_or_narrower, normalize_and_validate_action_scope, scope_matches_filter,
+    DEFAULT_MAX_SCOPE_BYTES,
+};
 pub use store::{PromiseFuture, PromiseStore};
 pub use types::{
     decode_quarantine_cursor, decode_stored_document, encode_quarantine_cursor,
     normalize_ancestry_group_id, validate_and_normalize_document, ActionFailureCount,
-    AncestrySnapshot, AuditDeleteFilter, AuditEntryId, AuditEventPage, AuditEventQuery,
-    AuditEventType, AuditPage, AuditStreamFilter, BackoffStrategy, CancelPromiseRequest,
-    CanonicalSigningPayload, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
-    DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata, IntoTaskFailure, LockTaskRequest,
-    MetricsTimeFilter, MisfirePolicy, NoopQuarantineAlertSink, NormalizedDocument,
+    AncestrySnapshot, ApprovalDecision, ApprovalRequest, ApprovalStatus, AuditDeleteFilter,
+    AuditEntryId, AuditEventPage, AuditEventQuery, AuditEventType, AuditPage, AuditStreamFilter,
+    BackoffStrategy, CancelPromiseRequest, CanonicalSigningPayload, ClearQuarantineRequest,
+    ConsumeApprovalRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
+    DeleteScheduleRequest, DocumentMetadata, GuardAuditEntry, GuardAuditStatus, IntoTaskFailure,
+    LockTaskRequest, MetricsTimeFilter, MisfirePolicy, NoopQuarantineAlertSink, NormalizedDocument,
     OperationalMetrics, OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest, Promise,
     PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseHandle, PromiseId, PromisePage,
     PromisePayload, PromiseStatus, PromiseStreamFilter, QuarantineAlert, QuarantineAlertKind,

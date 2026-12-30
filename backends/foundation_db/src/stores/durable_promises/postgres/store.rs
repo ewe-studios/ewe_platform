@@ -1304,6 +1304,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             awaiting_trigger: spec.awaiting_trigger,
             trigger_payload: None,
             triggered_at: None,
+            scope: None,
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
@@ -3201,6 +3202,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             awaiting_trigger: false,
             trigger_payload: None,
             triggered_at: None,
+            scope: None,
         };
 
         let metadata_json = serialize_metadata(&promise.metadata)?;
@@ -4012,6 +4014,101 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
 
     fn delete_audit_logs(&self, filter: AuditDeleteFilter) -> PromiseFuture<'_, u64> {
         Box::pin(async move { self.delete_audit_logs_inner(filter).await })
+    }
+
+    fn poll_pending_task_scoped<'a>(
+        &'a self,
+        _capabilities: &'a [(String, String)],
+        _worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn get_by_id_scoped<'a>(
+        &'a self,
+        _id: PromiseId,
+        _worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn get_by_name_scoped<'a>(
+        &'a self,
+        _unique_name: &'a str,
+        _worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn lock_task_scoped<'a>(
+        &'a self,
+        _req: SignedRequest<LockTaskRequest>,
+        _worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Promise> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn create_approval_request(
+        &self,
+        _req: foundation_core::durable::promises::shared::ApprovalRequest,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::ApprovalRequest> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn delete_pending_approval_request<'a>(
+        &'a self,
+        _approval_id: &'a str,
+    ) -> PromiseFuture<'a, bool> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn get_approval_request<'a>(
+        &'a self,
+        _approval_id: &'a str,
+    ) -> PromiseFuture<'a, Option<foundation_core::durable::promises::shared::ApprovalRequest>>
+    {
+        todo!("Story 16 Step 2")
+    }
+
+    fn decide_approval<'a>(
+        &'a self,
+        _approval_id: &'a str,
+        _decider_subject: &'a str,
+        _decision: foundation_core::durable::promises::shared::ApprovalDecision,
+        _now_ms: u64,
+    ) -> PromiseFuture<'a, foundation_core::durable::promises::shared::ApprovalRequest> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn consume_approval(
+        &self,
+        _req: foundation_core::durable::promises::shared::ConsumeApprovalRequest,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::ApprovalRequest> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn record_guard_audit(
+        &self,
+        _entry: foundation_core::durable::promises::shared::GuardAuditEntry,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::GuardAuditEntry> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn update_guard_audit_outcome<'a>(
+        &'a self,
+        _audit_id: &'a str,
+        _status: foundation_core::durable::promises::shared::GuardAuditStatus,
+        _reason: Option<String>,
+        _updated_at_ms: u64,
+        _details: serde_json::Value,
+    ) -> PromiseFuture<'a, foundation_core::durable::promises::shared::GuardAuditEntry> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn list_guard_audit_entries(
+        &self,
+    ) -> PromiseFuture<'_, Vec<foundation_core::durable::promises::shared::GuardAuditEntry>> {
+        todo!("Story 16 Step 2")
     }
 }
 

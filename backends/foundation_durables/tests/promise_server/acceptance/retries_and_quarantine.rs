@@ -84,6 +84,7 @@ impl<D: PromiseTransportDriver> RetriesAndQuarantineDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let retry_promise = self
@@ -153,6 +154,7 @@ impl<D: PromiseTransportDriver> RetriesAndQuarantineDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let perm_promise = self
@@ -252,6 +254,7 @@ impl<D: PromiseTransportDriver> RetriesAndQuarantineDsl<D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -292,6 +295,7 @@ impl<D: PromiseTransportDriver> RetriesAndQuarantineDsl<D> {
                         quarantine_policy: Some(policy),
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 ))
                 .await
@@ -348,6 +352,7 @@ impl<D: PromiseTransportDriver> RetriesAndQuarantineDsl<D> {
                     quarantine_policy: Some(policy),
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await;
@@ -375,6 +380,7 @@ impl<D: PromiseTransportDriver> RetriesAndQuarantineDsl<D> {
                     quarantine_policy: Some(policy),
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -459,6 +465,7 @@ impl<D: PromiseTransportDriver> RetriesAndQuarantineDsl<D> {
                     quarantine_policy: Some(policy),
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -709,6 +716,7 @@ impl HttpJsonRetriesAndQuarantineDsl {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         ))
         .expect("serialize create retry task");
@@ -792,6 +800,7 @@ impl HttpJsonRetriesAndQuarantineDsl {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         ))
         .expect("serialize http root");
@@ -851,6 +860,7 @@ impl HttpJsonRetriesAndQuarantineDsl {
                 quarantine_policy: Some(quarantine_policy),
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         ))
         .expect("serialize q task");
@@ -932,6 +942,7 @@ impl HttpJsonRetriesAndQuarantineDsl {
                 quarantine_policy: Some(quarantine_policy),
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         ))
         .expect("serialize blocked");
@@ -991,6 +1002,7 @@ impl HttpJsonRetriesAndQuarantineDsl {
                 quarantine_policy: Some(quarantine_policy),
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         ))
         .expect("serialize post clear");

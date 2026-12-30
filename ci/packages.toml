@@ -249,6 +249,8 @@ timeout-minutes = 20
 
 [packages.foundation_cedar]
 fmt = "enforce"
+wasm = "enforce"
+wasm-runs = ["--no-default-features"]
 
 [packages.foundation_conditional]
 fmt = "enforce"

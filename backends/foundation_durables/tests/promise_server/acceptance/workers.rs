@@ -158,6 +158,7 @@ impl<D: PromiseTransportDriver> WorkersDsl<D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
         };
@@ -217,6 +218,7 @@ impl<D: PromiseTransportDriver> WorkersDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let _ = self.driver.create_task(create).await.expect("create_task");

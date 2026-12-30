@@ -160,6 +160,7 @@ impl<D: PromiseTransportDriver> ExternalTriggersRpcDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: true,
+                scope: None,
             },
         );
         let created = self
@@ -193,6 +194,7 @@ impl<D: PromiseTransportDriver> ExternalTriggersRpcDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: true,
+                scope: None,
             },
         );
         let delayed_created = self
@@ -232,6 +234,7 @@ impl<D: PromiseTransportDriver> ExternalTriggersRpcDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let normal_created = self
@@ -425,6 +428,7 @@ impl<D: PromiseTransportDriver> ExternalTriggersRpcDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let id = self
@@ -490,6 +494,7 @@ impl<D: PromiseTransportDriver> ExternalTriggersRpcDsl<D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: true,
+                    scope: None,
                 },
             ))
             .await
@@ -528,6 +533,7 @@ impl<D: PromiseTransportDriver> ExternalTriggersRpcDsl<D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -866,6 +872,7 @@ impl ExternalTriggersHttpJsonDsl {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: true,
+                scope: None,
             },
         );
         let resp = self
@@ -1014,6 +1021,7 @@ impl ExternalTriggersHttpJsonDsl {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let normal_resp = self
@@ -1104,6 +1112,7 @@ impl ExternalTriggersHttpJsonDsl {
                         quarantine_policy: None,
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 ))
                 .await
@@ -1331,6 +1340,7 @@ impl TriggerStreamReaderDsl {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: true,
+                    scope: None,
                 },
             ))
             .await

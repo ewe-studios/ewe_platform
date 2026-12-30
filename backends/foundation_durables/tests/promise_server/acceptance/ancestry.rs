@@ -75,6 +75,7 @@ impl<D: PromiseTransportDriver> AncestryDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: Some(String::from("  Orders-P0  ")),
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let first = self
@@ -122,6 +123,7 @@ impl<D: PromiseTransportDriver> AncestryDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: Some(String::from("  ORDERS-p0 ")),
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let second = self
@@ -183,6 +185,7 @@ impl<D: PromiseTransportDriver> AncestryDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: Some(String::from("orders-p0")),
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let third = self
@@ -258,6 +261,7 @@ impl<D: PromiseTransportDriver> AncestryDsl<D> {
                     quarantine_policy: None,
                     ancestry_group_id: Some(String::from("  Ledger-Sync  ")),
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -300,6 +304,7 @@ impl<D: PromiseTransportDriver> AncestryDsl<D> {
                     quarantine_policy: None,
                     ancestry_group_id: Some(String::from("ledger-sync")),
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -364,6 +369,7 @@ impl<D: PromiseTransportDriver> AncestryDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: Some(String::from("nested/group")),
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         self.invalid_create_err = self.driver.create_promise(bad_req).await.err();
@@ -590,6 +596,7 @@ impl HttpJsonAncestryDsl {
                 quarantine_policy: None,
                 ancestry_group_id: Some(String::from("  Orders-P0  ")),
                 awaiting_trigger: false,
+                scope: None,
             },
         ))
         .expect("serialize p1");
@@ -649,6 +656,7 @@ impl HttpJsonAncestryDsl {
                 quarantine_policy: None,
                 ancestry_group_id: Some(String::from("  ORDERS-p0 ")),
                 awaiting_trigger: false,
+                scope: None,
             },
         ))
         .expect("serialize t2");
@@ -733,6 +741,7 @@ impl HttpJsonAncestryDsl {
                 quarantine_policy: None,
                 ancestry_group_id: Some(String::from("orders-p0")),
                 awaiting_trigger: false,
+                scope: None,
             },
         ))
         .expect("serialize t3");
@@ -782,6 +791,7 @@ impl HttpJsonAncestryDsl {
                 quarantine_policy: None,
                 ancestry_group_id: Some(String::from("bad/group")),
                 awaiting_trigger: false,
+                scope: None,
             },
         ))
         .expect("serialize bad create");

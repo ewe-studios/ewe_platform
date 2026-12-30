@@ -459,6 +459,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -492,6 +493,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -552,6 +554,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -634,6 +637,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -660,6 +664,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -935,6 +940,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         };
         let first_p = self
             .driver
@@ -966,6 +972,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
             quarantine_policy: None,
             ancestry_group_id: None,
             awaiting_trigger: false,
+            scope: None,
         };
         let first_t = self
             .driver
@@ -1004,6 +1011,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -1030,6 +1038,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -1059,6 +1068,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -1088,6 +1098,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -1123,6 +1134,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -1148,6 +1160,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .await
@@ -1184,6 +1197,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                         quarantine_policy: None,
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .await,
@@ -1219,6 +1233,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                         quarantine_policy: None,
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .await,
@@ -1255,6 +1270,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                         quarantine_policy: None,
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .await,
@@ -1294,6 +1310,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                         quarantine_policy: None,
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .await,
@@ -1333,6 +1350,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                         quarantine_policy: None,
                         ancestry_group_id: None,
                         awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .await,
@@ -1731,6 +1749,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await
@@ -1782,6 +1801,7 @@ impl<'a, D: PromiseNamingProtocol> PromiseNamingDsl<'a, D> {
                     quarantine_policy: None,
                     ancestry_group_id: None,
                     awaiting_trigger: false,
+                    scope: None,
                 },
             ))
             .await

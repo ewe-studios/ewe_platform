@@ -112,6 +112,7 @@ impl<D: PromiseTransportDriver> SchedulesDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let outcome = self
@@ -562,6 +563,7 @@ impl HttpJsonSchedulesDsl {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let delayed_body =

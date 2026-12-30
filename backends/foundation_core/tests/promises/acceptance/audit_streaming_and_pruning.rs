@@ -278,6 +278,7 @@ impl<P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningDsl<P> {
                             quarantine_policy: None,
                             ancestry_group_id: None,
                             awaiting_trigger: false,
+                            scope: None,
                         };
                         let root_id = self
                             .protocol
@@ -319,6 +320,7 @@ impl<P: AuditStreamingAndPruningProtocol> AuditStreamingAndPruningDsl<P> {
             quarantine_policy: None,
             ancestry_group_id: ancestry_group_id.map(str::to_owned),
             awaiting_trigger: false,
+            scope: None,
         };
         let outcome = self
             .protocol

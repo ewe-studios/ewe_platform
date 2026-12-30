@@ -838,6 +838,7 @@ impl<'a, D: ExternalTriggersAndMetricsProtocol> ExternalTriggersAndMetricsDsl<'a
             quarantine_policy,
             ancestry_group_id: ancestry_group_id.map(str::to_owned),
             awaiting_trigger,
+            scope: None,
         }
     }
 
@@ -866,6 +867,7 @@ impl<'a, D: ExternalTriggersAndMetricsProtocol> ExternalTriggersAndMetricsDsl<'a
             quarantine_policy: None,
             ancestry_group_id: ancestry_group_id.map(str::to_owned),
             awaiting_trigger,
+            scope: None,
         }
     }
 
@@ -1148,6 +1150,7 @@ impl<'a, D: ExternalTriggersAndMetricsProtocol> ExternalTriggersAndMetricsDsl<'a
             quarantine_policy: existing.quarantine_policy,
             ancestry_group_id: existing.ancestry_group_id,
             awaiting_trigger: !existing.awaiting_trigger,
+            scope: None,
         };
         let res = self.driver.create_task(ActorRole::Requester, req).await;
         self.last_create_result = Some(res);

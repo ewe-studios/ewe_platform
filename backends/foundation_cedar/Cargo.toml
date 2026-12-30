@@ -11,6 +11,7 @@ keywords.workspace = true
 
 [dependencies]
 cedar-policy = "4.11"
+foundation_auth = { workspace = true, default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 smol_str = "0.3"
@@ -22,6 +23,7 @@ futures-lite = { version = "2", optional = true }
 [dev-dependencies]
 foundation_core = { path = "../foundation_core", version = "0.0.28" }
 foundation_db = { workspace = true, features = ["turso"] }
+futures-util = { workspace = true }
 tempfile = "3"
 
 [lints]

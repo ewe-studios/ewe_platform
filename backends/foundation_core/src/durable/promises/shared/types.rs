@@ -1624,6 +1624,9 @@ pub struct Promise {
     /// Coordinated Universal Time (UTC) unix millisecond timestamp when `trigger_promise` ran.
     #[serde(default)]
     pub triggered_at: Option<u64>,
+    /// Optional validated dot-delimited action scope (`None` by default).
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 /// Snapshot of the latest promises in one flat `ancestry_group_id`.
@@ -1738,6 +1741,9 @@ pub struct PromiseHandle {
     /// When `true`, the promise is awaiting an external trigger.
     #[serde(default)]
     pub awaiting_trigger: bool,
+    /// Optional validated dot-delimited action scope (`None` by default).
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 impl PromiseHandle {
@@ -1760,6 +1766,7 @@ impl PromiseHandle {
             task_status: promise.task.as_ref().map(|task| task.status),
             ancestry_group_id: promise.ancestry_group_id.clone(),
             awaiting_trigger: promise.awaiting_trigger,
+            scope: promise.scope.clone(),
         }
     }
 }
@@ -1993,6 +2000,10 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `500`, staying well below SQLite bind parameter limits.
     pub audit_delete_batch_size: usize,
+    /// Maximum UTF-8 byte length of an optional action, worker, or approval scope.
+    ///
+    /// Defaults to `256` bytes.
+    pub max_scope_bytes: usize,
 }
 
 impl Default for PromiseConfig {
@@ -2022,11 +2033,19 @@ impl Default for PromiseConfig {
             max_calendar_json_bytes: 65_536,
             max_list_limit: 100,
             audit_delete_batch_size: 500,
+            max_scope_bytes: 256,
         }
     }
 }
 
 impl PromiseConfig {
+    /// Sets the maximum UTF-8 byte length for action, worker, and approval scopes.
+    #[must_use]
+    pub const fn with_max_scope_bytes(mut self, bytes: usize) -> Self {
+        self.max_scope_bytes = bytes;
+        self
+    }
+
     /// Sets the default deadline duration.
     #[must_use]
     pub const fn with_default_deadline(mut self, duration: Duration) -> Self {
@@ -2232,6 +2251,14 @@ pub enum AuditEventType {
     QuarantineCleared,
     /// An external trigger unblocked a promise awaiting a trigger.
     PromiseTriggered,
+    /// A guarded mutation triggered a pending human approval request.
+    ApprovalRequested,
+    /// A human principal approved a pending approval request.
+    ApprovalGranted,
+    /// A human principal denied a pending approval request.
+    ApprovalDenied,
+    /// The authorization boundary denied a request before target existence checks.
+    AuthorizationDenied,
 }
 
 impl AuditEventType {
@@ -2254,6 +2281,10 @@ impl AuditEventType {
             Self::QuarantineRelapsed => "quarantine_relapsed",
             Self::QuarantineCleared => "quarantine_cleared",
             Self::PromiseTriggered => "promise_triggered",
+            Self::ApprovalRequested => "approval_requested",
+            Self::ApprovalGranted => "approval_granted",
+            Self::ApprovalDenied => "approval_denied",
+            Self::AuthorizationDenied => "authorization_denied",
         }
     }
 
@@ -2279,6 +2310,10 @@ impl AuditEventType {
             "quarantine_relapsed" => Ok(Self::QuarantineRelapsed),
             "quarantine_cleared" => Ok(Self::QuarantineCleared),
             "promise_triggered" => Ok(Self::PromiseTriggered),
+            "approval_requested" => Ok(Self::ApprovalRequested),
+            "approval_granted" => Ok(Self::ApprovalGranted),
+            "approval_denied" => Ok(Self::ApprovalDenied),
+            "authorization_denied" => Ok(Self::AuthorizationDenied),
             other => Err(PromiseStoreError::Storage(format!(
                 "unknown audit event type: {other}"
             ))),
@@ -2464,6 +2499,9 @@ pub struct CreatePromiseRequest {
     /// When `true`, the promise awaits an external trigger before becoming claimable.
     #[serde(default)]
     pub awaiting_trigger: bool,
+    /// Optional validated dot-delimited action scope (`None` by default).
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 /// Request payload for `create_task`.
@@ -2502,6 +2540,9 @@ pub struct CreateTaskRequest {
     /// When `true`, the task awaits an external trigger before becoming claimable.
     #[serde(default)]
     pub awaiting_trigger: bool,
+    /// Optional validated dot-delimited action scope (`None` by default).
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 /// Request payload for `update_document`.
@@ -2753,6 +2794,7 @@ impl CanonicalSigningPayload for CreatePromiseRequest {
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
         push_opt_str(&mut out, self.ancestry_group_id.as_deref());
         out.push(u8::from(self.awaiting_trigger));
+        push_opt_str(&mut out, self.scope.as_deref());
         out
     }
 }
@@ -2777,6 +2819,7 @@ impl CanonicalSigningPayload for CreateTaskRequest {
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
         push_opt_str(&mut out, self.ancestry_group_id.as_deref());
         out.push(u8::from(self.awaiting_trigger));
+        push_opt_str(&mut out, self.scope.as_deref());
         out
     }
 }
@@ -3777,4 +3820,197 @@ pub enum AuditDeleteFilter {
     ByIds(Vec<AuditEntryId>),
     /// Deletes audit log entries matching all predicates in the filter (`page_size` is ignored).
     Matching(AuditStreamFilter),
+}
+
+/// Lifecycle state of a human approval request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalStatus {
+    /// Awaiting a human decision.
+    Pending,
+    /// Approved by a human principal and ready for single-use consumption.
+    Approved,
+    /// Denied by a human principal.
+    Denied,
+    /// Consumed once by the original requester before executing the guarded action.
+    Consumed,
+    /// Expired before decision or before consumption.
+    Expired,
+}
+
+impl ApprovalStatus {
+    /// Returns the lowercase wire name for this approval status.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Approved => "approved",
+            Self::Denied => "denied",
+            Self::Consumed => "consumed",
+            Self::Expired => "expired",
+        }
+    }
+
+    /// Parses a lowercase approval status name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::Storage`] when `name` is not recognized.
+    pub fn from_str_name(name: &str) -> Result<Self, PromiseStoreError> {
+        match name {
+            "pending" => Ok(Self::Pending),
+            "approved" => Ok(Self::Approved),
+            "denied" => Ok(Self::Denied),
+            "consumed" => Ok(Self::Consumed),
+            "expired" => Ok(Self::Expired),
+            other => Err(PromiseStoreError::Storage(format!(
+                "unknown approval status: {other}"
+            ))),
+        }
+    }
+}
+
+/// Persisted approval request created when an authorizer returns `RequireApproval`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApprovalRequest {
+    /// Unique approval identifier.
+    pub approval_id: String,
+    /// Principal kind of the original requester (`"human"`, `"agent"`, or `"worker"`).
+    pub requester_kind: String,
+    /// Subject identity of the original requester.
+    pub requester_subject: String,
+    /// Guarded action name requiring approval.
+    pub action_name: String,
+    /// Validated dot-delimited target scope requested for approval.
+    pub target_scope: String,
+    /// Non-empty policy reason explaining why approval is required.
+    pub reason: String,
+    /// Requested expiry timestamp in Coordinated Universal Time (UTC) unix milliseconds.
+    pub expires_at_ms: u64,
+    /// Current lifecycle state.
+    pub status: ApprovalStatus,
+    /// Scope granted by the human approver (`Some` when `Approved` or `Consumed`).
+    pub granted_scope: Option<String>,
+    /// Expiry granted by the human approver in UTC unix milliseconds.
+    pub granted_expires_at_ms: Option<u64>,
+    /// Subject identity of the human approver who decided this request.
+    pub decided_by_subject: Option<String>,
+    /// Reason supplied with the decision (required on `Denied`, optional on `Approved`).
+    pub decision_reason: Option<String>,
+    /// Creation timestamp in UTC unix milliseconds.
+    pub created_at_ms: u64,
+    /// Last update timestamp in UTC unix milliseconds.
+    pub updated_at_ms: u64,
+}
+
+/// Human-only decision applied to a `Pending` [`ApprovalRequest`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "decision", rename_all = "snake_case")]
+pub enum ApprovalDecision {
+    /// Approve with a scope equal to or narrower than requested and expiry not later than requested.
+    Approved {
+        /// Granted dot-delimited scope.
+        granted_scope: String,
+        /// Granted expiry timestamp in UTC unix milliseconds.
+        granted_expires_at_ms: u64,
+        /// Optional human rationale.
+        reason: Option<String>,
+    },
+    /// Deny with a mandatory non-empty reason.
+    Denied {
+        /// Non-empty denial reason.
+        reason: String,
+    },
+}
+
+/// Parameters for atomically consuming an `Approved` [`ApprovalRequest`] once.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConsumeApprovalRequest {
+    /// Identifier of the approval request to consume.
+    pub approval_id: String,
+    /// Principal kind of the resubmitting caller.
+    pub requester_kind: String,
+    /// Subject identity of the resubmitting caller.
+    pub requester_subject: String,
+    /// Guarded action name being executed.
+    pub action_name: String,
+    /// Requested dot-delimited scope for this execution.
+    pub requested_scope: String,
+    /// Current wall-clock timestamp in UTC unix milliseconds.
+    pub now_ms: u64,
+}
+
+/// Lifecycle state of a server-boundary [`GuardAuditEntry`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuardAuditStatus {
+    /// Recorded before executing an authorized `Write` or `Destructive` mutation.
+    Pending,
+    /// Mutation completed successfully.
+    Succeeded,
+    /// Mutation failed during execution.
+    Failed,
+    /// Point-in-time event (`AuthorizationDenied`, `ApprovalRequested`, `ApprovalGranted`, `ApprovalDenied`).
+    Recorded,
+}
+
+impl GuardAuditStatus {
+    /// Returns the lowercase wire name for this audit status.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+            Self::Recorded => "recorded",
+        }
+    }
+
+    /// Parses a lowercase guard audit status name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::Storage`] when `name` is not recognized.
+    pub fn from_str_name(name: &str) -> Result<Self, PromiseStoreError> {
+        match name {
+            "pending" => Ok(Self::Pending),
+            "succeeded" => Ok(Self::Succeeded),
+            "failed" => Ok(Self::Failed),
+            "recorded" => Ok(Self::Recorded),
+            other => Err(PromiseStoreError::Storage(format!(
+                "unknown guard audit status: {other}"
+            ))),
+        }
+    }
+}
+
+/// Durable server-boundary audit record for authorization denials, mutations, and approvals.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuardAuditEntry {
+    /// Unique audit record identifier.
+    pub audit_id: String,
+    /// Audit event type (for example `authorization_denied`, `mutation_audit`, `approval_requested`).
+    pub event_type: String,
+    /// Lifecycle state of this audit entry.
+    pub status: GuardAuditStatus,
+    /// Caller principal kind (`"human"`, `"agent"`, `"worker"`, or `"anonymous"`).
+    pub principal_kind: String,
+    /// Caller subject identity (empty only when unauthenticated caller fails closed).
+    pub principal_subject: String,
+    /// Requested action name.
+    pub action_name: String,
+    /// Guarded action kind (`"read"`, `"write"`, or `"destructive"`).
+    pub action_kind: String,
+    /// Optional validated resource scope (never reveals target existence on `Deny`).
+    pub resource_scope: Option<String>,
+    /// Optional related approval identifier.
+    pub approval_id: Option<String>,
+    /// Optional denial or approval reason.
+    pub reason: Option<String>,
+    /// Event timestamp in UTC unix milliseconds.
+    pub occurred_at_ms: u64,
+    /// Last update timestamp in UTC unix milliseconds.
+    pub updated_at_ms: u64,
+    /// Structured JSON metadata (zero target existence details on `AuthorizationDenied`).
+    pub details: JsonValue,
 }

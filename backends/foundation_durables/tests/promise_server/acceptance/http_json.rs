@@ -104,6 +104,7 @@ impl HttpJsonDsl {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let create_promise_body =
@@ -150,6 +151,7 @@ impl HttpJsonDsl {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let task_body = serde_json::to_vec(&create_task).expect("serialize create_task");

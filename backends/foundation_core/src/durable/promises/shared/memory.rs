@@ -5,11 +5,12 @@ use crate::durable::promises::shared::naming::{NameLimits, NameSegment, PromiseN
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     decode_quarantine_cursor, encode_quarantine_cursor, normalize_ancestry_group_id,
-    validate_and_normalize_document, ActionFailureCount, AncestrySnapshot, AuditDeleteFilter,
-    AuditEntryId, AuditEventPage, AuditEventQuery, AuditEventType, AuditStreamFilter,
-    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
-    DeadLetterQuery, DeleteScheduleRequest, LockTaskRequest, MisfirePolicy,
+    validate_and_normalize_document, ActionFailureCount, AncestrySnapshot, ApprovalDecision,
+    ApprovalRequest, AuditDeleteFilter, AuditEntryId, AuditEventPage, AuditEventQuery,
+    AuditEventType, AuditStreamFilter, CancelPromiseRequest, ClearQuarantineRequest,
+    ConsumeApprovalRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
+    DeleteScheduleRequest, GuardAuditEntry, GuardAuditStatus, LockTaskRequest, MisfirePolicy,
     NoopQuarantineAlertSink, OperationalMetrics, OperationalMetricsQuery, OverlapPolicy,
     PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
     PromisePage, PromisePayload, PromiseStatus, PromiseStreamFilter, QuarantineAlert,
@@ -29,7 +30,7 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::sync::Mutex;
 use foundation_context::Ctx;
-use serde_json::json;
+use serde_json::{json, Value as JsonValue};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use tracing::{debug, info, warn};
@@ -199,6 +200,7 @@ struct CreateSpec {
     quarantine_policy: Option<QuarantinePolicy>,
     ancestry_group_id: Option<String>,
     awaiting_trigger: bool,
+    scope: Option<String>,
     is_task: bool,
 }
 
@@ -546,6 +548,7 @@ impl MemoryPromiseStore {
             awaiting_trigger: spec.awaiting_trigger,
             trigger_payload: None,
             triggered_at: None,
+            scope: spec.scope,
         };
 
         expand_ancestors_and_audit(
@@ -2287,6 +2290,7 @@ fn spawn_scheduled_task_in_state(
         awaiting_trigger: false,
         trigger_payload: None,
         triggered_at: None,
+        scope: None,
     };
 
     state.ids_by_name.insert(unique_name, promise_id);
@@ -3269,6 +3273,7 @@ impl PromiseStore for MemoryPromiseStore {
                 quarantine_policy: req.payload.quarantine_policy,
                 ancestry_group_id: req.payload.ancestry_group_id,
                 awaiting_trigger: req.payload.awaiting_trigger,
+                scope: req.payload.scope,
                 is_task: false,
             })
         })
@@ -3298,6 +3303,7 @@ impl PromiseStore for MemoryPromiseStore {
                 quarantine_policy: req.payload.quarantine_policy,
                 ancestry_group_id: req.payload.ancestry_group_id,
                 awaiting_trigger: req.payload.awaiting_trigger,
+                scope: req.payload.scope,
                 is_task: true,
             })
         })
@@ -3669,6 +3675,89 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn delete_audit_logs(&self, filter: AuditDeleteFilter) -> PromiseFuture<'_, u64> {
         Box::pin(async move { self.delete_audit_logs_inner(filter) })
+    }
+
+    fn poll_pending_task_scoped<'a>(
+        &'a self,
+        _capabilities: &'a [(String, String)],
+        _worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn get_by_id_scoped<'a>(
+        &'a self,
+        _id: PromiseId,
+        _worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn get_by_name_scoped<'a>(
+        &'a self,
+        _unique_name: &'a str,
+        _worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn lock_task_scoped<'a>(
+        &'a self,
+        _req: SignedRequest<LockTaskRequest>,
+        _worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Promise> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn create_approval_request(&self, _req: ApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn delete_pending_approval_request<'a>(
+        &'a self,
+        _approval_id: &'a str,
+    ) -> PromiseFuture<'a, bool> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn get_approval_request<'a>(
+        &'a self,
+        _approval_id: &'a str,
+    ) -> PromiseFuture<'a, Option<ApprovalRequest>> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn decide_approval<'a>(
+        &'a self,
+        _approval_id: &'a str,
+        _decider_subject: &'a str,
+        _decision: ApprovalDecision,
+        _now_ms: u64,
+    ) -> PromiseFuture<'a, ApprovalRequest> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn consume_approval(&self, _req: ConsumeApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn record_guard_audit(&self, _entry: GuardAuditEntry) -> PromiseFuture<'_, GuardAuditEntry> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn update_guard_audit_outcome<'a>(
+        &'a self,
+        _audit_id: &'a str,
+        _status: GuardAuditStatus,
+        _reason: Option<String>,
+        _updated_at_ms: u64,
+        _details: JsonValue,
+    ) -> PromiseFuture<'a, GuardAuditEntry> {
+        todo!("Story 16 Step 2")
+    }
+
+    fn list_guard_audit_entries(&self) -> PromiseFuture<'_, Vec<GuardAuditEntry>> {
+        todo!("Story 16 Step 2")
     }
 }
 

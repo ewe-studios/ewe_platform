@@ -350,6 +350,7 @@ impl<'a> PromiseClientDsl<'a> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             }))
             .await
             .expect("pre-create pending promise")

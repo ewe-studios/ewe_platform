@@ -124,6 +124,7 @@ impl CasDocumentsServerDsl {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let created = self
@@ -218,6 +219,7 @@ impl CasDocumentsServerDsl {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let create_body = serde_json::to_vec(&create_req).expect("serialize create_promise");

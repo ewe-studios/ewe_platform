@@ -125,6 +125,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let created = self
@@ -202,6 +203,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let task_created = self
@@ -292,6 +294,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let cancel_id = self
@@ -330,6 +333,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let expire_id = self
@@ -406,6 +410,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         self.recorded_errors.push(
@@ -434,6 +439,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         self.recorded_errors.push(
@@ -463,6 +469,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let created = self
@@ -492,6 +499,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         self.recorded_errors.push(
@@ -646,6 +654,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 quarantine_policy: None,
                 ancestry_group_id: None,
                 awaiting_trigger: false,
+                scope: None,
             },
         );
         let id = self.driver.create_promise(req).await.expect("create").id();
