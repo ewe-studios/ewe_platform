@@ -195,7 +195,10 @@ impl Gallery {
     }
 
     fn render_sheet<const SERVER: bool>(&self, scope: &str) -> Html {
-        let hex_digits = format!("{:06X}", self.sheet_color.as_u32());
+        let hex_full = self
+            .sheet_color
+            .to_uppercase_hex_with_alpha(self.sheet_alpha);
+        let hex_digits = hex_full.strip_prefix('#').unwrap_or(&hex_full).to_owned();
         let (hue, saturation, lightness) = rgb_to_hsl(self.sheet_color);
         let [_, red, green, blue] = self.sheet_color.as_u32().to_be_bytes();
         let alpha = self.sheet_alpha;
@@ -257,7 +260,7 @@ impl Gallery {
                 readout_cell(scope, "a", &format!("{alpha}%"), "A", false),
             ],
             SheetReadoutMode::Hex => vec![
-                readout_cell(scope, "hex", &format!("#{hex_digits}"), "HEX", true),
+                readout_cell(scope, "hex", &hex_full, "HEX", true),
                 readout_cell(scope, "a", &format!("{alpha}%"), "A", false),
             ],
         };

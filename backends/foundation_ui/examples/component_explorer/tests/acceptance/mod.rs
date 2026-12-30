@@ -27,6 +27,9 @@ mod chart;
 #[cfg(feature = "server")]
 mod collection;
 #[cfg(feature = "server")]
+#[path = "controls/color_picker/mod.rs"]
+mod color_picker;
+#[cfg(feature = "server")]
 #[path = "controls/color_picker_sheet/mod.rs"]
 mod color_picker_sheet;
 #[cfg(feature = "server")]

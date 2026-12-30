@@ -1874,7 +1874,7 @@ extension NodeRecord {
     if [
       .textInput, .searchInput, .toggle, .checkbox, .button, .stack, .scroll,
       .radio, .toggleButton, .textarea, .toolbar, .slider, .select, .combobox,
-      .command, .rangeSlider,
+      .command, .rangeSlider, .drawingSurface,
     ].contains(kind),
       case .text(let name) = props[.id] {
       return .namedControl(kind, name)

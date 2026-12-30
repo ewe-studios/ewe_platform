@@ -187,7 +187,7 @@ internal val NodeRecord.renderIdentity: Any
                 kind == NodeKind.TOGGLE || kind == NodeKind.CHECKBOX || kind == NodeKind.RADIO ||
                 kind == NodeKind.TOGGLE_BUTTON || kind == NodeKind.SLIDER || kind == NodeKind.RANGE_SLIDER ||
                 kind == NodeKind.SELECT || kind == NodeKind.COMBOBOX || kind == NodeKind.COMMAND ||
-                kind == NodeKind.TOOLBAR ||
+                kind == NodeKind.TOOLBAR || kind == NodeKind.DRAWING_SURFACE ||
                 kind == NodeKind.BUTTON || kind == NodeKind.STACK || kind == NodeKind.SCROLL ||
                 kind == NodeKind.MODAL)
         ) {
@@ -2858,8 +2858,17 @@ private fun ColorWheelCanvas(
             if (h != null && s != null) Pair(((h % 360f) + 360f) % 360f, s.coerceIn(0f, 100f)) else null
         } else null
     }
-    var hue by remember(parsed) { mutableStateOf(parsed?.first ?: 0f) }
-    var sat by remember(parsed) { mutableStateOf(parsed?.second ?: 0f) }
+    var isDragging by remember { mutableStateOf(false) }
+    var lastSent by remember { mutableStateOf<String?>(null) }
+    var hue by remember { mutableStateOf(parsed?.first ?: 0f) }
+    var sat by remember { mutableStateOf(parsed?.second ?: 0f) }
+    LaunchedEffect(parsed, isDragging) {
+        if (!isDragging && parsed != null) {
+            hue = parsed.first
+            sat = parsed.second
+            lastSent = "${kotlin.math.round(parsed.first).toInt()},${kotlin.math.round(parsed.second).toInt()}"
+        }
+    }
 
     fun updateAt(offset: Offset, size: IntSize) {
         val w = size.width.toFloat()
@@ -2877,7 +2886,11 @@ private fun ColorWheelCanvas(
         val nextSat = ((clamped / maxR) * 100f).coerceIn(0f, 100f)
         hue = nextHue
         sat = nextSat
-        onSelect("${kotlin.math.round(nextHue).toInt()},${kotlin.math.round(nextSat).toInt()}")
+        val payload = "${kotlin.math.round(nextHue).toInt()},${kotlin.math.round(nextSat).toInt()}"
+        if (payload != lastSent) {
+            lastSent = payload
+            onSelect(payload)
+        }
     }
 
     val insideVerticalScroll = LocalInsideVerticalScroll.current
@@ -2888,8 +2901,12 @@ private fun ColorWheelCanvas(
             yieldVerticalDrag = insideVerticalScroll,
             horizontalOnly = false,
             onTap = { offset -> updateAt(offset, size) },
-            onDragStart = { offset -> updateAt(offset, size) },
+            onDragStart = { offset ->
+                isDragging = true
+                updateAt(offset, size)
+            },
             onDrag = { position -> updateAt(position, size) },
+            onDragEnd = { isDragging = false },
         )
 
     Canvas(interactiveMod) {
@@ -4310,41 +4327,48 @@ private fun Modifier.scrollSafePointerInput(
     onTap: androidx.compose.ui.input.pointer.PointerInputScope.(Offset) -> Unit,
     onDragStart: androidx.compose.ui.input.pointer.PointerInputScope.(Offset) -> Unit,
     onDrag: androidx.compose.ui.input.pointer.PointerInputScope.(Offset) -> Unit,
+    onDragEnd: () -> Unit = {},
 ): Modifier = pointerInput(*keys) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         if (down.isConsumed) return@awaitEachGesture
         val slop = viewConfiguration.touchSlop
         var dragging = false
-        while (true) {
-            val event = awaitPointerEvent()
-            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            if (change.isConsumed) break
-            if (!change.pressed) {
-                if (!dragging && (change.position - down.position).getDistance() <= slop) {
-                    change.consume()
-                    onTap(change.position)
-                } else if (dragging) {
-                    change.consume()
-                }
-                break
-            }
-            val delta = change.position - down.position
-            if (!dragging) {
-                val dx = kotlin.math.abs(delta.x)
-                val dy = kotlin.math.abs(delta.y)
-                if (delta.getDistance() > slop) {
-                    if ((yieldVerticalDrag || horizontalOnly) && dy > dx) {
-                        // Leave vertical movement unconsumed so outer scroll containers scroll.
-                        break
+        try {
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (change.isConsumed) break
+                if (!change.pressed) {
+                    if (!dragging && (change.position - down.position).getDistance() <= slop) {
+                        change.consume()
+                        onTap(change.position)
+                    } else if (dragging) {
+                        change.consume()
                     }
-                    dragging = true
-                    change.consume()
-                    onDragStart(change.position)
+                    break
                 }
-            } else {
-                change.consume()
-                onDrag(change.position)
+                val delta = change.position - down.position
+                if (!dragging) {
+                    val dx = kotlin.math.abs(delta.x)
+                    val dy = kotlin.math.abs(delta.y)
+                    if (delta.getDistance() > slop) {
+                        if ((yieldVerticalDrag || horizontalOnly) && dy > dx) {
+                            // Leave vertical movement unconsumed so outer scroll containers scroll.
+                            break
+                        }
+                        dragging = true
+                        change.consume()
+                        onDragStart(change.position)
+                    }
+                } else {
+                    change.consume()
+                    onDrag(change.position)
+                }
+            }
+        } finally {
+            if (dragging) {
+                onDragEnd()
             }
         }
     }

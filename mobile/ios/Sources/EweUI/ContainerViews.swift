@@ -162,6 +162,8 @@ struct EwePercentMaxWidthLayout: Layout {
   let onSelect: (String) -> Void
   @State private var dragHue: Double? = nil
   @State private var dragSat: Double? = nil
+  @State private var isDragging = false
+  @State private var lastSent: String? = nil
 
   private var parsed: (Double, Double) {
     if let valueText {
@@ -190,7 +192,11 @@ struct EwePercentMaxWidthLayout: Layout {
     let sat = min(100.0, max(0.0, (clamped / maxR) * 100.0))
     dragHue = deg
     dragSat = sat
-    onSelect("\(Int(deg.rounded())),\(Int(sat.rounded()))")
+    let payload = "\(Int(deg.rounded())),\(Int(sat.rounded()))"
+    if payload != lastSent {
+      lastSent = payload
+      onSelect(payload)
+    }
   }
 
   var body: some View {
@@ -225,18 +231,28 @@ struct EwePercentMaxWidthLayout: Layout {
           .overlay(Circle().stroke(Color.black.opacity(0.28), lineWidth: 1).padding(-1.25))
           .shadow(color: .black.opacity(0.32), radius: 3, y: 1)
           .position(x: thumbX, y: thumbY)
+          .allowsHitTesting(false)
       }
       .frame(width: proxy.size.width, height: proxy.size.height)
       .contentShape(Rectangle())
       .gesture(
-        DragGesture(minimumDistance: 0)
-          .onChanged { value in update(location: value.location, size: proxy.size) }
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+          .onChanged { value in
+            isDragging = true
+            update(location: value.location, size: proxy.size)
+          }
           .onEnded { value in
             update(location: value.location, size: proxy.size)
-            dragHue = nil
-            dragSat = nil
+            isDragging = false
           }
       )
+      .onChange(of: valueText) { _, _ in
+        if !isDragging {
+          dragHue = nil
+          dragSat = nil
+          lastSent = nil
+        }
+      }
     }
   }
 }

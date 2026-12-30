@@ -195,6 +195,8 @@ function watchLatestPress(doc, frames, trigger) {
 
 export class WebActionManager {
   #busy = new Set();
+  #continuousPending = new Map();
+  #lastSliderValues = new WeakMap();
   #advertised;
   #structured = false;
   #next = 1n;
@@ -283,6 +285,11 @@ export class WebActionManager {
   #latest = new WeakMap();
 
   async trigger(reference, el, event = {}, type = event.type) {
+    if (el?.tagName === "INPUT" && el?.type === "range") {
+      const current = String(el.value ?? "");
+      if (type === "change" && this.#lastSliderValues.get(el) === current) return;
+      if (type === "input" || type === "change") this.#lastSliderValues.set(el, current);
+    }
     const submit = () => this.#submit(reference, el, event, type, undefined);
     if (type !== "click" || !el?.matches?.(latestButton)) return submit();
     const frames = this.deps.frames;
@@ -366,8 +373,27 @@ export class WebActionManager {
         return this.#submit(name, viewMount ?? el, {}, "", value, true, {viewMount});
       };
       const root = el?.closest("[data-ewe-root]") ?? el;
+      const continuous = !delivery && (
+        type === "input"
+        || (el?.tagName === "INPUT" && el?.type === "range")
+        || el?.classList?.contains?.("color-sheet-wheel")
+      );
       if (!delivery) {
-        if (this.#busy.has(root)) return fail({ code: "Busy" });
+        if (this.#busy.has(root)) {
+          if (continuous) {
+            this.#continuousPending.set(root, {
+              reference,
+              el,
+              id: el?.id || null,
+              doc: el?.ownerDocument ?? this.deps.document,
+              event,
+              type,
+              value: el?.value,
+            });
+            return;
+          }
+          return fail({ code: "Busy" });
+        }
         claimed = root;
         this.#busy.add(root);
       }
@@ -404,7 +430,23 @@ export class WebActionManager {
       if (parent) throw Object.assign(new Error(cause.message ?? String(cause)), {code: cause.code ?? fault});
       this.onError({ code: fault, detail: String(cause) });
     } finally {
-      if (claimed) this.#busy.delete(claimed);
+      if (claimed) {
+        this.#busy.delete(claimed);
+        const queued = this.#continuousPending.get(claimed);
+        if (queued) {
+          this.#continuousPending.delete(claimed);
+          this.deps.frames?.flush?.();
+          const target = (queued.el?.isConnected ? queued.el
+            : queued.id && queued.doc?.getElementById?.(queued.id)) ?? queued.el;
+          if (target && queued.value !== undefined && target.value !== queued.value) {
+            target.value = queued.value;
+          }
+          if (target?.isConnected !== false) {
+            const nextRef = target?.getAttribute?.("primal:on" + queued.type) ?? queued.reference;
+            await this.#submit(nextRef, target, queued.event, queued.type, undefined);
+          }
+        }
+      }
     }
   }
 }

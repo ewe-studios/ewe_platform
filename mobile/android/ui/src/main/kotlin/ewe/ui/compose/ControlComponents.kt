@@ -620,7 +620,7 @@ internal fun SliderControl(
         record.props[PropId.SLIDER_SCALE],
     ) { SliderSpec.fromNode(record) }
     val serverValue = spec.parseValue(record)
-    var lastSent by remember(record.renderIdentity, serverValue) { mutableStateOf(spec.formatValue(serverValue)) }
+    var lastSent by remember(record.renderIdentity) { mutableStateOf(spec.formatValue(serverValue)) }
     val sliderState = remember(record.renderIdentity, spec) {
         SliderState(
             value = spec.position(serverValue),
@@ -631,6 +631,7 @@ internal fun SliderControl(
         val target = spec.position(serverValue)
         if (!sliderState.isDragging && sliderState.value != target) {
             sliderState.value = target
+            lastSent = spec.formatValue(serverValue)
         }
     }
     val onSlide: (Float) -> Unit = { nextPosition ->

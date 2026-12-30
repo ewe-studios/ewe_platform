@@ -871,7 +871,7 @@ function syncLabeledInput(doc, input, text, labelClass) {
 const DEFAULT_COLOR_WHEEL_CONFIG = Object.freeze({
   radiusFraction: 0.48,
   indicatorRadiusFraction: 0.056,
-  dragThrottleMs: 40,
+  dragThrottleMs: 0,
 });
 
 function hsvToRgbBytes(hueDeg, sat, val) {
@@ -984,6 +984,7 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
   let lastDispatched = "";
   let lastDispatchAt = 0;
   let throttleTimer = null;
+  let pendingEmitMicrotask = false;
   let rafId = 0;
 
   const syncDataset = () => {
@@ -1094,6 +1095,7 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
     dragging = true;
+    canvas.__eweWheelDragging = true;
     activePointer = event.pointerId ?? null;
     lastDispatchAt = Date.now();
     try {
@@ -1105,14 +1107,24 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
   const onPointerMove = (event) => {
     if (!dragging) return;
     if (activePointer !== null && event.pointerId !== undefined && event.pointerId !== activePointer) return;
-    updateFromEvent(event, true, false);
+    updateFromEvent(event, false, false);
+    if (!pendingEmitMicrotask) {
+      pendingEmitMicrotask = true;
+      queueMicrotask(() => {
+        if (!pendingEmitMicrotask) return;
+        pendingEmitMicrotask = false;
+        emitChange(true);
+      });
+    }
   };
 
   const finishDrag = (event) => {
     if (!dragging) return;
     if (activePointer !== null && event.pointerId !== undefined && event.pointerId !== activePointer) return;
+    pendingEmitMicrotask = false;
     updateFromEvent(event, true, true);
     dragging = false;
+    canvas.__eweWheelDragging = false;
     try {
       if (activePointer !== null && canvas.releasePointerCapture) canvas.releasePointerCapture(activePointer);
     } catch (_) {}
@@ -1131,6 +1143,7 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
 
   return {
     disconnect() {
+      canvas.__eweWheelDragging = false;
       if (rafId && host.cancelAnimationFrame) host.cancelAnimationFrame(rafId);
       if (throttleTimer !== null) host.clearTimeout(throttleTimer);
       canvas.removeEventListener("pointerdown", onPointerDown);
@@ -1232,6 +1245,7 @@ function bindPortableDrawing(canvas, drawing) {
   const unsubTheme = subscribeThemeChanges(canvas.ownerDocument, schedule);
   portableDrawings.set(canvas, {
     disconnect() {
+      canvas.__eweWheelDragging = false;
       if (rafId && host.cancelAnimationFrame) host.cancelAnimationFrame(rafId);
       observer.disconnect();
       unsubTheme();
@@ -1765,6 +1779,9 @@ export class FrameApplicator {
     for (const attribute of Array.from(replacement.attributes ?? [])) {
       if (attribute.name !== "value" && attribute.name !== "primal-id") target.setAttribute(attribute.name, attribute.value);
     }
+    if (target !== this.document.activeElement && replacement.value !== target.value) {
+      target.value = replacement.value;
+    }
     target.className = replacement.className;
     for (const [prop, field] of [["disabled", "disabled"], ["hidden", "hidden"], ["checked", "checked"], ["readOnly", "readOnly"]]) {
       if (prop in target && replacement[field] !== target[field]) target[prop] = replacement[field];
@@ -1986,6 +2003,68 @@ export class FrameApplicator {
     try { this.applyPlacement(reader, index); }
     finally { this.registry = previous; }
   }
+  preserveInteractiveControls(mountTarget, mountReplacement) {
+    if (!mountTarget?.querySelectorAll || !mountReplacement?.querySelectorAll) return null;
+    const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;
+    const preserved = [];
+    const replacementById = new Map();
+    for (const node of mountReplacement.querySelectorAll("[id]")) {
+      const id = node.getAttribute?.("id");
+      if (id) replacementById.set(id, node);
+    }
+    const candidates = Array.from(mountTarget.querySelectorAll('canvas.color-sheet-wheel[id], input[type="range"][id]'));
+    for (const oldEl of candidates) {
+      const id = oldEl.getAttribute?.("id");
+      if (!id) continue;
+      const isWheel = oldEl.tagName === "CANVAS" && oldEl.__eweWheelDragging === true;
+      const isRange = oldEl.tagName === "INPUT" && oldEl.type === "range"
+        && (oldEl === this.document.activeElement || oldEl.__eweRangeActive === true || oldEl.matches?.(":active"));
+      if (!isWheel && !isRange) continue;
+      const newEl = replacementById.get(id);
+      if (!newEl || newEl.tagName !== oldEl.tagName) continue;
+      const hadFocus = oldEl === this.document.activeElement;
+      const oldId = Number(oldEl.getAttribute("primal-id"));
+      const newId = Number(newEl.getAttribute("primal-id"));
+      for (const attr of Array.from(oldEl.attributes ?? [])) {
+        if (attr.name.startsWith("primal:on") && !newEl.hasAttribute(attr.name)) {
+          oldEl.removeAttribute(attr.name);
+          dispatcher?.off?.(oldEl, attr.name.slice("primal:on".length));
+        }
+      }
+      for (const attr of Array.from(newEl.attributes ?? [])) {
+        if (isWheel && (attr.name === "data-wheel-x" || attr.name === "data-wheel-y")) continue;
+        if (isRange && attr.name === "value") continue;
+        oldEl.setAttribute(attr.name, attr.value);
+      }
+      if (isRange) {
+        for (const prop of ["--ewe-hsla-h", "--ewe-hsla-s", "--ewe-hsla-l"]) {
+          const val = newEl.style?.getPropertyValue?.(prop);
+          if (val) oldEl.style?.setProperty?.(prop, val);
+          else oldEl.style?.removeProperty?.(prop);
+        }
+        oldEl.disabled = newEl.disabled;
+      }
+      if (Number.isFinite(oldId) && this.registry.get(oldId) === oldEl) {
+        this.registry.unregister(oldId);
+      }
+      if (Number.isFinite(newId)) {
+        this.registry.register(newId, oldEl);
+        this.nodeIds.set(oldEl, newId);
+      }
+      this.drawingTargets = this.drawingTargets.filter(([target]) => target !== newEl);
+      dispatcher?.scanAndWire?.(oldEl);
+      newEl.replaceWith(oldEl);
+      this.discard(newEl);
+      if (hadFocus) preserved.push(oldEl);
+    }
+    return () => {
+      for (const el of preserved) {
+        if (el.isConnected && !el.disabled && this.document.activeElement !== el) {
+          el.focus({ preventScroll: true });
+        }
+      }
+    };
+  }
   applyPlacement(reader, index) {
     const kind = wire.PlacementKind[reader.kind()];
     if (kind === "FullView") {
@@ -2023,9 +2102,11 @@ export class FrameApplicator {
       const restoreInlineScroll = preserveInlineScroll(target, replacement);
       const mountTarget = mountedNode(target);
       const mountReplacement = mountedNode(replacement);
+      const restorePreservedFocus = this.preserveInteractiveControls(mountTarget, mountReplacement);
       this.discard(mountTarget);
       mountTarget.replaceWith(mountReplacement);
       restoreInlineScroll?.();
+      restorePreservedFocus?.();
       if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" &&
           nextFocus.getAttribute("role") === focused.getAttribute("role") &&
           !nextFocus.matches(":disabled") && !nextFocus.closest("[hidden], [inert]")) {
@@ -2057,6 +2138,12 @@ export class FrameApplicator {
         this.sharedKinds.set(el, wire.NodeKind[m.kind]);
         el.className = kind?.cls ?? "ewe-unknown";
         if (m.kind === wire.NodeKind.DRAWING_SURFACE) this.drawingTargets.push([el, m.nodeId]);
+        if (m.kind === wire.NodeKind.SLIDER && typeof el.addEventListener === "function") {
+          el.addEventListener("pointerdown", () => { el.__eweRangeActive = true; });
+          const clearRange = () => { el.__eweRangeActive = false; };
+          el.addEventListener("pointerup", clearRange);
+          el.addEventListener("pointercancel", clearRange);
+        }
         if (m.kind === wire.NodeKind.RANGE_SLIDER) this.rangeSliders.add(el);
         for (const [attr, value] of kind?.attrs ?? []) el.setAttribute(attr, value);
         el.setAttribute("primal-id", String(m.nodeId));
@@ -2203,18 +2290,23 @@ export class FrameApplicator {
       }
       case "BindAction": case "UnbindAction": {
         const el = this.node(m.nodeId);
+        const kind = this.sharedKinds.get(el);
         const liveEdit = m.event === wire.EventId.CHANGE
-          && ["SEARCH_INPUT", "TEXT_INPUT", "TEXTAREA"].includes(this.sharedKinds.get(el));
-        const event = liveEdit ? "input" : vocab.WEB_EVENTS[m.event];
-        if (!event) throw problem("UnknownOp");
-        if (m.event === wire.EventId.SCROLL_VIEWPORT) {
-          viewportBindings.get(el)?.();
-          if (name === "BindAction") bindViewport(el);
-        }
-        const attr = "primal:on" + event;
+          && ["SEARCH_INPUT", "TEXT_INPUT", "TEXTAREA"].includes(kind);
+        const events = m.event === wire.EventId.CHANGE && kind === "SLIDER"
+          ? ["input", "change"]
+          : [liveEdit ? "input" : vocab.WEB_EVENTS[m.event]];
         const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;
-        if (name === "BindAction") { el.setAttribute(attr, m.action); dispatcher?.scanAndWire?.(el); }
-        else { el.removeAttribute(attr); dispatcher?.off?.(el, event); }
+        for (const event of events) {
+          if (!event) throw problem("UnknownOp");
+          if (m.event === wire.EventId.SCROLL_VIEWPORT) {
+            viewportBindings.get(el)?.();
+            if (name === "BindAction") bindViewport(el);
+          }
+          const attr = "primal:on" + event;
+          if (name === "BindAction") { el.setAttribute(attr, m.action); dispatcher?.scanAndWire?.(el); }
+          else { el.removeAttribute(attr); dispatcher?.off?.(el, event); }
+        }
         break;
       }
       case "AttachState": this.node(m.rootNode).setAttribute("primal::state", base64urlEncode(m.state ?? [])); break;

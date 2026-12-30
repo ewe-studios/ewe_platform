@@ -37,8 +37,24 @@ impl<H: SheetHost> Steps<H> {
         self.0.drag_wheel(scope, from, to);
     }
 
+    pub fn press_wheel(&mut self, scope: &str, point: WheelPoint) {
+        self.0.press_wheel(scope, point);
+    }
+
+    pub fn move_wheel(&mut self, scope: &str, point: WheelPoint) {
+        self.0.move_wheel(scope, point);
+    }
+
+    pub fn release_wheel(&mut self, scope: &str, point: WheelPoint) {
+        self.0.release_wheel(scope, point);
+    }
+
     pub fn set_opacity(&mut self, scope: &str, value: u32) {
         self.0.set_opacity(scope, value);
+    }
+
+    pub fn slide_opacity_input(&mut self, scope: &str, value: u32) {
+        self.0.slide_opacity_input(scope, value);
     }
 
     pub fn step_next_mode(&mut self, scope: &str) {

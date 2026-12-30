@@ -3,6 +3,7 @@ mod accordion;
 mod alert_dialog_notification;
 mod button;
 mod chart;
+mod color_picker;
 mod combobox;
 mod date_picker;
 mod dialog;
