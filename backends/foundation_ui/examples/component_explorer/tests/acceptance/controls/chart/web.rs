@@ -38,8 +38,8 @@ const ALL_CHART_PROBES: &[ChartProbe] = &[
     },
     ChartProbe {
         id: "chart-pie-donut-plot",
-        p1: (0.58, 0.24),
-        p2: (0.36, 0.35),
+        p1: (0.54, 0.18),
+        p2: (0.46, 0.18),
     },
     ChartProbe {
         id: "chart-pie-pad-angle-plot",
@@ -596,6 +596,115 @@ fn chart_card_text_stays_inside_card_bounds() {
         assert!(
             failures.is_empty(),
             "Chart card text bound failures ({}):\n  - {}",
+            failures.len(),
+            failures
+                .iter()
+                .filter_map(|v| v.as_str())
+                .collect::<Vec<_>>()
+                .join("\n  - ")
+        );
+    });
+}
+
+#[test]
+fn all_chart_cards_render_non_blank_canvases_without_garbled_text_overlap() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        open_chart_gallery(page, address);
+        let result = page
+            .eval(
+                r#"(() => {
+                    const cards = Array.from(document.querySelectorAll('.explorer-chart-case'));
+                    const failures = [];
+                    if (cards.length !== 38) {
+                        failures.push(`Expected 38 .explorer-chart-case cards, found ${cards.length}`);
+                    }
+                    for (let idx = 0; idx < cards.length; idx++) {
+                        const card = cards[idx];
+                        const cardLabel = card.id || `card[${idx}]`;
+                        card.scrollIntoView({ block: 'center' });
+
+                        // Verify every chart canvas has non-zero dimensions and drawn pixels.
+                        const canvases = Array.from(card.querySelectorAll('canvas'));
+                        if (canvases.length === 0) {
+                            failures.push(`${cardLabel}: missing chart canvas`);
+                        }
+                        for (const c of canvases) {
+                            const cr = c.getBoundingClientRect();
+                            if (cr.width <= 0 || cr.height <= 0 || c.width <= 0 || c.height <= 0) {
+                                failures.push(`${cardLabel}: zero-size canvas ${c.id}`);
+                                continue;
+                            }
+                            const ctx2d = c.getContext('2d');
+                            if (!ctx2d) {
+                                failures.push(`${cardLabel}: missing 2d context on ${c.id}`);
+                                continue;
+                            }
+                            const data = ctx2d.getImageData(0, 0, c.width, c.height).data;
+                            let drawn = 0;
+                            for (let i = 3; i < data.length; i += 4) {
+                                if (data[i] > 0) {
+                                    drawn++;
+                                    break;
+                                }
+                            }
+                            if (drawn === 0) {
+                                failures.push(`${cardLabel}: blank canvas ${c.id}`);
+                            }
+                        }
+
+                        // Verify visible text labels inside the card do not collide.
+                        const boxes = [];
+                        const walker = document.createTreeWalker(card, NodeFilter.SHOW_ELEMENT);
+                        let node = walker.nextNode();
+                        while (node) {
+                            if (node.closest('.chart-readings') || node.closest('[hidden]')) {
+                                node = walker.nextNode();
+                                continue;
+                            }
+                            const hasDirectText = Array.from(node.childNodes).some(
+                                (c) => c.nodeType === Node.TEXT_NODE && c.textContent.trim().length > 0
+                            );
+                            if (hasDirectText) {
+                                const style = getComputedStyle(node);
+                                const r = node.getBoundingClientRect();
+                                if (style.display !== 'none' && style.visibility !== 'hidden' && r.width > 0 && r.height > 0) {
+                                    boxes.push({
+                                        text: node.textContent.trim(),
+                                        left: r.left,
+                                        top: r.top,
+                                        right: r.right,
+                                        bottom: r.bottom,
+                                    });
+                                }
+                            }
+                            node = walker.nextNode();
+                        }
+                        for (let i = 0; i < boxes.length; i++) {
+                            for (let j = i + 1; j < boxes.length; j++) {
+                                const a = boxes[i];
+                                const b = boxes[j];
+                                const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+                                const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+                                if (ox > 1.0 && oy > 2.5) {
+                                    failures.push(
+                                        `${cardLabel}: "${a.text}" overlaps "${b.text}" (${ox.toFixed(1)}x${oy.toFixed(1)}px)`
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    return failures;
+                })()"#,
+            )
+            .expect("Evaluate chart canvas and text overlap audit");
+        let failures = result
+            .as_array()
+            .expect("Expected array of chart canvas/overlap failures");
+        assert!(
+            failures.is_empty(),
+            "Chart canvas and text overlap failures ({}):\n  - {}",
             failures.len(),
             failures
                 .iter()

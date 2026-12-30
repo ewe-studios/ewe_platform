@@ -2722,6 +2722,13 @@ dialog.ewe-modal.sheet .sheet-body {
   transform: translateY(-50%);
 }
 
+/* Keep Web chart cards at a two-column minimum width matching Desktop GPUI
+ * so 12-month axis ticks and value labels do not crush or collide.
+ */
+body .explorer-chart-case {
+  flex-basis: max(420px, calc(50% - 8px));
+}
+
 /* Interactive chart surface focus ring and floating popover tooltip. */
 .solid-overlay,
 .round-center,
