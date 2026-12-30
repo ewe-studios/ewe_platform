@@ -111,15 +111,34 @@ impl DiffPanel for AndroidDiff {
     }
 }
 
-#[valtron_test]
-fn diff_android_on_device_and_server_rendered() {
-    for mode in VisualRenderMode::ALL {
-        block_on_future_scoped(async {
-            let mut driver = AndroidDiff::launch(mode);
-            let mut spec = DiffSpec::new(&mut driver);
-            spec.page_title_and_description().await;
-            spec.retry_patch_shows_the_old_and_new_lines_and_review()
-                .await;
-        });
+fn run_diff_android(mode: VisualRenderMode) {
+    block_on_future_scoped(async {
+        let mut driver = AndroidDiff::launch(mode);
+        let mut spec = DiffSpec::new(&mut driver);
+        spec.page_title_and_description().await;
+        spec.retry_patch_shows_the_old_and_new_lines_and_review()
+            .await;
+        driver
+            .driver
+            .close()
+            .expect("Close Android Component Explorer after Diff scenario");
+    });
+}
+
+mod server_rendered {
+    use super::*;
+
+    #[valtron_test]
+    fn diff_android() {
+        run_diff_android(VisualRenderMode::ServerRendered);
+    }
+}
+
+mod on_device {
+    use super::*;
+
+    #[valtron_test]
+    fn diff_android() {
+        run_diff_android(VisualRenderMode::OnDevice);
     }
 }

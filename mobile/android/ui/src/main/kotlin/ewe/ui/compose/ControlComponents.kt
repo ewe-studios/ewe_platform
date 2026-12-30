@@ -27,7 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -393,9 +395,13 @@ internal fun RadioControl(
             selected && isMaterial -> MaterialTheme.colorScheme.onSecondaryContainer
             else -> MaterialTheme.colorScheme.onSurface
         }
+        val rowSemantics = semanticsModifier.semantics(mergeDescendants = true) {
+            this.selected = selected
+            if (!enabled) disabled()
+        }
         Row(
             modifier = modifier
-                .then(semanticsModifier)
+                .then(rowSemantics)
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = if (isMaterial) 44.dp else 34.dp)
                 .clip(rowShape)
@@ -1017,6 +1023,7 @@ internal fun CommandControl(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun ControlText(
     node: NodeRecord,
@@ -1025,6 +1032,12 @@ internal fun ControlText(
     defaultStyle: TextStyle,
     decoration: TextDecoration? = null,
 ) {
+    val nodeId = node.props[PropId.ID]?.label
+    val taggedModifier = if (nodeId != null) {
+        modifier.testTag(nodeId).semantics { testTagsAsResourceId = true }
+    } else {
+        modifier
+    }
     val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
     val classes = node.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
     val keepColor = appearance.keepButtonPalette ||
@@ -1096,11 +1109,14 @@ internal fun ControlText(
         }
     }
     if (centerInBox) {
-        Box(modifier, contentAlignment = Alignment.Center) {
+        Box(
+            taggedModifier.semantics(mergeDescendants = true) {},
+            contentAlignment = Alignment.Center,
+        ) {
             textContent(Modifier)
         }
     } else {
-        textContent(modifier)
+        textContent(taggedModifier)
     }
 }
 

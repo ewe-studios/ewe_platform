@@ -1277,6 +1277,12 @@ private fun RenderContent(
                             resolvedTriggerBorder?.let { spec ->
                                 boxModifier = boxModifier.eweBorder(spec, triggerShape)
                             }
+                            val isMenuCheckbox = "menu-checkbox" in combinedTriggerClasses ||
+                                "kit-menu-checkable" in combinedTriggerClasses ||
+                                triggerAppearance.menuCheckedSymbol != null
+                            val isCheckedFlag = buttonTrigger.flag(PropId.CHECKED)
+                            val hasCheckedProp = buttonTrigger.props.containsKey(PropId.CHECKED)
+                            val triggerRole = if (isMenuCheckbox) Role.Checkbox else Role.Button
                             if (triggerName != null) {
                                 boxModifier = boxModifier.testTag(triggerName).semantics { testTagsAsResourceId = true }
                             }
@@ -1286,13 +1292,17 @@ private fun RenderContent(
                             val triggerClipShape = if (isTriggerDismiss) CircleShape else triggerShape
                             boxModifier = boxModifier
                                 .clip(triggerClipShape)
+                                .clickable(enabled = triggerEnabled, role = triggerRole, onClick = onTriggerTap)
                                 .semantics(mergeDescendants = true) {
                                     if (triggerLabel.isNotBlank()) contentDescription = triggerLabel
-                                    role = Role.Button
+                                    role = triggerRole
                                     if (!triggerEnabled) disabled()
-                                    if (buttonTrigger.flag(PropId.CHECKED)) selected = true
+                                    if (isMenuCheckbox) {
+                                        toggleableState = if (isCheckedFlag) ToggleableState.On else ToggleableState.Off
+                                    } else if (hasCheckedProp) {
+                                        selected = isCheckedFlag
+                                    }
                                 }
-                                .clickable(enabled = triggerEnabled, role = Role.Button, onClick = onTriggerTap)
                             if (triggerAppearance.paddingInsets.isNonZero) {
                                 val padValues = if (!triggerHasFaceText) {
                                     PaddingValues(4.dp)
@@ -2034,8 +2044,10 @@ private fun RenderContent(
                                         }
                                     } else {
                                         val gridCols = appearance.gridColumns?.takeIf { it > 1 }
+                                        val isVerticalAlertFooter = "alert-dialog-footer" in classes
+                                        val columnMod = if (isVerticalAlertFooter) flowMod.fillMaxWidth() else flowMod
                                         Column(
-                                            flowMod,
+                                            columnMod,
                                             verticalArrangement = effectiveVerticalArrangement,
                                             horizontalAlignment =
                                                 when {
@@ -2099,11 +2111,19 @@ private fun RenderContent(
                                                             idx += 2
                                                         } else {
                                                             val childAlignSelf = NodeAppearance(childRecord, style, dark, narrow).alignSelf
-                                                            val childMod = when (childAlignSelf?.lowercase()) {
+                                                            var childMod: Modifier = when (childAlignSelf?.lowercase()) {
                                                                 "start" -> Modifier.align(Alignment.Start)
                                                                 "center" -> Modifier.align(Alignment.CenterHorizontally)
                                                                 "end" -> Modifier.align(Alignment.End)
                                                                 else -> Modifier
+                                                            }
+                                                            if (isVerticalAlertFooter) {
+                                                                childMod = childMod.fillMaxWidth()
+                                                            } else if (!LocalInsideVerticalScroll.current &&
+                                                                childRecord.kind == NodeKind.SCROLL &&
+                                                                idx < orderedVerticalFlow.lastIndex
+                                                            ) {
+                                                                childMod = childMod.weight(1f, fill = false)
                                                             }
                                                             key(childRecord.renderIdentity) {
                                                                 RenderNode(store, bridge, childRecord.id, style, childMod)
@@ -2218,10 +2238,20 @@ private fun RenderContent(
                         }
                     }
                     val isTextLinkButton = "breadcrumb-route" in classes || "external-link" in classes
-                    val buttonModifier = if (record.flag(PropId.CHECKED)) {
-                        m.semantics { selected = true }
-                    } else {
-                        m
+                    val isMenuCheckbox = "menu-checkbox" in classes ||
+                        "kit-menu-checkable" in classes ||
+                        appearance.menuCheckedSymbol != null
+                    val isCheckedFlag = record.flag(PropId.CHECKED)
+                    val hasCheckedProp = record.props.containsKey(PropId.CHECKED)
+                    val buttonRole = if (isMenuCheckbox) Role.Checkbox else Role.Button
+                    val buttonModifier = m.semantics {
+                        if (!enabled) disabled()
+                        if (isMenuCheckbox) {
+                            role = Role.Checkbox
+                            toggleableState = if (isCheckedFlag) ToggleableState.On else ToggleableState.Off
+                        } else if (hasCheckedProp) {
+                            selected = isCheckedFlag
+                        }
                     }
                     if (parent?.kind == NodeKind.SEGMENTED_CONTROL) {
                         FilterChip(
@@ -2317,7 +2347,7 @@ private fun RenderContent(
                             buttonModifier
                                 .defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
                                 .clip(buttonClipShape)
-                                .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
+                                .clickable(enabled = enabled, role = buttonRole, onClick = onTap)
                                 .padding(effectivePadding),
                             contentAlignment = buttonAlign,
                         ) {

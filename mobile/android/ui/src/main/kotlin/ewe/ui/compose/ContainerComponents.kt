@@ -11,9 +11,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -76,6 +79,7 @@ fun EweNotificationHost(
 }
 
 /** Draw the supplied screen first. Overlay entries share the same bounds and input system. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun LayerHost(modifier: Modifier = Modifier, children: @Composable () -> Unit) {
     val layers = remember { mutableStateListOf<@Composable () -> Unit>() }
@@ -88,7 +92,7 @@ internal fun LayerHost(modifier: Modifier = Modifier, children: @Composable () -
         LocalDismissedModals provides dismissedModals,
         LocalHostScope provides hostScope,
     ) {
-        Box(modifier) {
+        Box(modifier.semantics { testTagsAsResourceId = true }) {
             children()
             layers.forEach { entry ->
                 key(entry) { Box(Modifier.matchParentSize()) { entry() } }

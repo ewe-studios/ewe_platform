@@ -10,7 +10,7 @@ use std::{
     path::Path,
     sync::{Mutex, MutexGuard, OnceLock},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use foundation_ui_native::inspect::visual::{
@@ -174,6 +174,17 @@ impl AndroidExplorerDriver {
         }
 
         ui.force_stop(&package)?;
+        let stop_deadline = Instant::now() + Duration::from_secs(2);
+        while Instant::now() < stop_deadline {
+            let still_running = ui
+                .shell(&["pidof", &package])
+                .map(|output| !output.trim().is_empty())
+                .unwrap_or(false);
+            if !still_running {
+                break;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
 
         let (server, extras) = match mode {
             VisualRenderMode::OnDevice => (None, Vec::new()),
@@ -222,6 +233,7 @@ impl AndroidExplorerDriver {
         driver.wait_for("Component Explorer catalog ready", |hierarchy| {
             let ready = hierarchy.by_text("Components").is_some()
                 || hierarchy.by_text("Find a component").is_some()
+                || hierarchy.by_text("Search components").is_some()
                 || hierarchy.by_id("component-search").is_some()
                 || hierarchy.by_id("mobile-catalog-search").is_some();
             ready.then_some(())
@@ -271,16 +283,44 @@ impl AndroidExplorerDriver {
         let (sx, sy) = search_node.bounds.center();
         self.ui.tap_point(sx, sy)?;
         thread::sleep(self.ui.config().poll_interval);
-        if !search_node.text.is_empty() && search_node.text != "Find a component" {
+        if !matches!(
+            search_node.text.as_str(),
+            "" | "Find a component" | "Search components" | "Search stories"
+        ) {
             self.ui
                 .clear_focused_text(search_node.text.chars().count())?;
         }
         self.ui.input_text(name)?;
+        let _ = self.ui.press_key("KEYCODE_ENTER");
         thread::sleep(self.config.search_settle);
 
-        let card = self.wait_for(&format!("catalog card {name:?}"), |hierarchy| {
+        let mobile_item_exact = format!("mobile-item-{name}");
+        let mobile_item_slug = format!("mobile-item-{}", name.to_lowercase().replace(' ', "-"));
+        let mut kebab = String::new();
+        for (idx, ch) in name.chars().enumerate() {
+            if ch == ' ' {
+                if !kebab.ends_with('-') {
+                    kebab.push('-');
+                }
+            } else if ch.is_uppercase() {
+                if idx > 0 && !kebab.ends_with('-') {
+                    kebab.push('-');
+                }
+                for lower in ch.to_lowercase() {
+                    kebab.push(lower);
+                }
+            } else {
+                kebab.push(ch);
+            }
+        }
+        let mobile_item_kebab = format!("mobile-item-{kebab}");
+
+        let find_card = |hierarchy: &AndroidUiHierarchy| {
             hierarchy
-                .by_id(name)
+                .by_id(&mobile_item_exact)
+                .or_else(|| hierarchy.by_id(&mobile_item_slug))
+                .or_else(|| hierarchy.by_id(&mobile_item_kebab))
+                .or_else(|| hierarchy.by_id(name))
                 .filter(|node| node.is_visible())
                 .or_else(|| {
                     hierarchy.nodes.iter().find(|node| {
@@ -290,7 +330,18 @@ impl AndroidExplorerDriver {
                     })
                 })
                 .cloned()
-        })?;
+        };
+
+        let card = if let Some(found) = self
+            .dump_hierarchy()
+            .ok()
+            .and_then(|hierarchy| find_card(&hierarchy))
+        {
+            found
+        } else {
+            let _ = self.ui.scroll_down(Some(&self.package));
+            self.wait_for(&format!("catalog card {name:?}"), find_card)?
+        };
         let (cx, cy) = card.bounds.center();
         self.ui.tap_point(cx, cy)?;
 

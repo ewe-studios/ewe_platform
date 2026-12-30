@@ -5,28 +5,46 @@ use foundation_ui_native::inspect::visual::VisualRenderMode;
 
 use crate::support::android::AndroidExplorerDriver;
 
-#[valtron_test]
-fn editor_android_on_device_and_server_rendered() {
-    for mode in VisualRenderMode::ALL {
-        let mut driver = AndroidExplorerDriver::launch(mode)
-            .unwrap_or_else(|e| panic!("Launch Android explorer ({}): {e}", mode.slug()));
-        driver
-            .open_component("Editor")
-            .unwrap_or_else(|e| panic!("Open Editor on Android ({}): {e}", mode.slug()));
-        assert!(driver.bounds("editor-content").ok().flatten().is_some());
-        assert!(driver.tap("editor-decorations").is_ok());
-        let _ = driver.wait_for_settled();
-        assert!(driver
-            .bounds("editor-decoration-content")
-            .ok()
-            .flatten()
-            .is_some());
-        assert!(driver.tap("editor-completions").is_ok());
-        let _ = driver.wait_for_settled();
-        assert!(driver
-            .bounds("editor-completion-content")
-            .ok()
-            .flatten()
-            .is_some());
+fn run_editor_android(mode: VisualRenderMode) {
+    let mut driver = AndroidExplorerDriver::launch(mode)
+        .unwrap_or_else(|e| panic!("Launch Android explorer ({}): {e}", mode.slug()));
+    driver
+        .open_component("Editor")
+        .unwrap_or_else(|e| panic!("Open Editor on Android ({}): {e}", mode.slug()));
+    assert!(driver.bounds("editor-content").ok().flatten().is_some());
+    assert!(driver.tap("editor-decorations").is_ok());
+    let _ = driver.wait_for_settled();
+    assert!(driver
+        .bounds("editor-decoration-content")
+        .ok()
+        .flatten()
+        .is_some());
+    assert!(driver.tap("editor-completions").is_ok());
+    let _ = driver.wait_for_settled();
+    assert!(driver
+        .bounds("editor-completion-content")
+        .ok()
+        .flatten()
+        .is_some());
+    driver
+        .close()
+        .expect("Close Android Component Explorer after Editor scenario");
+}
+
+mod server_rendered {
+    use super::*;
+
+    #[valtron_test]
+    fn editor_android() {
+        run_editor_android(VisualRenderMode::ServerRendered);
+    }
+}
+
+mod on_device {
+    use super::*;
+
+    #[valtron_test]
+    fn editor_android() {
+        run_editor_android(VisualRenderMode::OnDevice);
     }
 }
