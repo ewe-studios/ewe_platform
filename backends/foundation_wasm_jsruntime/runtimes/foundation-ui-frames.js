@@ -245,6 +245,7 @@ function applyClasses(node, classes) {
 const labeledInputWrappers = new WeakMap();
 const codeEditorWrappers = new WeakMap();
 const wiredRadioGroups = new WeakSet();
+const wiredTabStrips = new WeakSet();
 const wiredTimeFields = new WeakSet();
 const wiredCarouselViewports = new WeakSet();
 const carouselWheelState = new WeakMap();
@@ -839,6 +840,81 @@ function syncTimeFields(doc) {
         dispatchSegmentValue(`period:${period}`);
       }
     });
+  }
+}
+
+function tabStripButtons(strip) {
+  const buttons = [];
+  for (const child of strip.children) {
+    if (child.tagName === "BUTTON") {
+      buttons.push(child);
+    } else if (child.classList?.contains("button-with-content")) {
+      const trigger = child.querySelector("button.button-with-content-trigger");
+      if (trigger) buttons.push(trigger);
+    }
+  }
+  return buttons;
+}
+
+function isTabButtonEnabled(button) {
+  return !button.disabled
+    && button.getAttribute("aria-disabled") !== "true"
+    && !button.closest("[hidden], [inert]");
+}
+
+function isTabButtonSelected(button) {
+  return button.getAttribute("aria-pressed") === "true"
+    || button.getAttribute("aria-selected") === "true"
+    || button.getAttribute("data-checked") === "true"
+    || button.hasAttribute("data-checked")
+    || button.getAttribute("checked") === "true";
+}
+
+function syncTabStrips(doc) {
+  for (const strip of doc.querySelectorAll(".tabs-strip")) {
+    const buttons = tabStripButtons(strip);
+    if (buttons.length === 0) continue;
+    const enabled = buttons.filter(isTabButtonEnabled);
+    const active = enabled.find(btn => btn === doc.activeElement)
+      ?? enabled.find(isTabButtonSelected)
+      ?? enabled[0]
+      ?? null;
+    for (const button of buttons) {
+      button.tabIndex = button === active ? 0 : -1;
+    }
+    if (!wiredTabStrips.has(strip)) {
+      wiredTabStrips.add(strip);
+      strip.addEventListener("keydown", event => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+        const target = event.target?.closest?.("button");
+        if (!target || !strip.contains(target)) return;
+        const currentButtons = tabStripButtons(strip);
+        const currentEnabled = currentButtons.filter(isTabButtonEnabled);
+        const index = currentEnabled.indexOf(target);
+        if (index < 0 || currentEnabled.length === 0) return;
+        event.preventDefault();
+        const dir = doc.defaultView?.getComputedStyle?.(strip)?.direction
+          || strip.getAttribute("dir")
+          || "ltr";
+        const rtl = dir === "rtl";
+        let nextIndex;
+        if (event.key === "Home") {
+          nextIndex = 0;
+        } else if (event.key === "End") {
+          nextIndex = currentEnabled.length - 1;
+        } else {
+          const forward = event.key === "ArrowRight" ? !rtl : rtl;
+          const delta = forward ? 1 : -1;
+          nextIndex = (index + delta + currentEnabled.length) % currentEnabled.length;
+        }
+        const next = currentEnabled[nextIndex];
+        for (const button of currentButtons) {
+          button.tabIndex = button === next ? 0 : -1;
+        }
+        next.focus({ preventScroll: true });
+      });
+    }
   }
 }
 
@@ -1811,6 +1887,7 @@ export class FrameApplicator {
         upper.style.width = Math.max(0, Math.min(100, ((groupMax - upMin) / span) * 100)) + "%";
       }
       syncRadioGroups(this.document);
+      syncTabStrips(this.document);
       syncTimeFields(this.document);
       syncCarouselViewports(this.document);
       syncAnchoredPopovers(this.document);

@@ -97,6 +97,9 @@ pub(crate) mod support;
 #[path = "controls/switch/live.rs"]
 mod switch;
 #[cfg(feature = "server")]
+#[path = "controls/tabs/live.rs"]
+mod tabs;
+#[cfg(feature = "server")]
 mod workspace;
 
 #[cfg(feature = "overlap-acceptance")]
