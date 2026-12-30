@@ -394,6 +394,42 @@ fn route_table_policies_are_explicit_and_default_deny() {
                     require_self_or_admin: true,
                 }
             ),
+            Route::AdminListProviders | Route::AdminGetProvider => {
+                assert_eq!(
+                    policy,
+                    RouteAccessPolicy::Admin {
+                        allow_bearer: false,
+                    }
+                );
+                assert!(def.route.audit_metadata().is_none());
+            }
+            Route::AdminCreateProvider
+            | Route::AdminUpdateProvider
+            | Route::AdminDeleteProvider
+            | Route::AdminSetProviderSecret => {
+                assert_eq!(
+                    policy,
+                    RouteAccessPolicy::Admin {
+                        allow_bearer: false,
+                    }
+                );
+                assert!(
+                    def.route.audit_metadata().is_some(),
+                    "{:?} must be audited",
+                    def.route
+                );
+            }
+            Route::MagicLinkRequest
+            | Route::MagicLinkVerify
+            | Route::EmailOtpRequest
+            | Route::EmailOtpVerify => {
+                assert_eq!(policy, RouteAccessPolicy::Public);
+                assert!(
+                    def.route.audit_metadata().is_some(),
+                    "{:?} must be audited",
+                    def.route
+                );
+            }
             _ => {}
         }
     }
@@ -791,7 +827,7 @@ fn token_refresh_uses_user_id_and_rejects_disabled_user() {
     let ok = h.request(SimpleMethod::POST, "/idp/token", None, Some(&form), &[]);
     assert_eq!(ok.status, 200, "{}", ok.body);
     let second_raw = ok.body["refresh_token"].as_str().unwrap_or("");
-    assert!(!second_raw.is_empty());
+    assert_ne!(second_raw, "");
 
     // Disable user; subsequent refresh must fail even with a fresh valid RT.
     h.disable_user(&user_id);
@@ -1132,12 +1168,9 @@ fn authorize_list_sessions_and_password_reset_stubs_work_end_to_end() {
         .expect("dev reset code");
     let cache_clone = h.storage.cache.clone();
     let raw_key = format!("pwreset:{reset_code}");
-    assert!(
-        async move { cache_clone.exists(&raw_key).await }
-            .block()
-            .unwrap()
-            == false
-    );
+    assert!(!async move { cache_clone.exists(&raw_key).await }
+        .block()
+        .unwrap());
 
     let set_pw = h.request(
         SimpleMethod::PUT,

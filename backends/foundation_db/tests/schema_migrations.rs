@@ -22,7 +22,7 @@ use foundation_db::{
 #[test]
 fn test_migrations_defined() {
     assert_ne!(MIGRATIONS.len(), 0);
-    assert_eq!(MIGRATIONS.len(), 29);
+    assert_eq!(MIGRATIONS.len(), 30);
     for migration in MIGRATIONS {
         assert!(
             !migration.sql.trim().is_empty(),
@@ -60,6 +60,15 @@ fn test_passkeys_migration_present() {
     assert!(
         ids.contains(&"029_create_passkeys"),
         "029_create_passkeys must be registered"
+    );
+}
+
+#[test]
+fn test_oauth_client_allowed_audiences_migration_present() {
+    let ids: Vec<&str> = MIGRATIONS.iter().map(|m| m.id).collect();
+    assert!(
+        ids.contains(&"030_add_oauth_client_allowed_audiences"),
+        "030_add_oauth_client_allowed_audiences must be registered"
     );
 }
 
@@ -148,7 +157,7 @@ async fn db_core_applies_cleanly_on_turso() {
         .run_async(&EmptyFs, &store)
         .await
         .unwrap();
-    assert_eq!(summary.applied.len(), 29);
+    assert_eq!(summary.applied.len(), 30);
 
     let tables = store
         .query(
@@ -185,6 +194,41 @@ async fn db_core_applies_cleanly_on_turso() {
             "last_used_at",
         ]
     );
+
+    let oauth_columns: Vec<String> = store
+        .query("PRAGMA table_info('oauth_clients')", &[])
+        .await
+        .unwrap()
+        .collect_all()
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| row.get::<String>(1).unwrap())
+        .collect();
+    assert!(
+        oauth_columns.contains(&"allowed_audiences".to_string()),
+        "oauth_clients must include allowed_audiences after DB_CORE"
+    );
+
+    store
+        .execute(
+            "INSERT INTO oauth_clients (id, name, client_secret_hash, redirect_uris, grant_types, scopes) VALUES ('client-1', 'Client One', 'secret-hash', '[]', '[]', '[]')",
+            &[],
+        )
+        .await
+        .unwrap();
+    let rows = store
+        .query(
+            "SELECT allowed_audiences FROM oauth_clients WHERE id = 'client-1'",
+            &[],
+        )
+        .await
+        .unwrap()
+        .collect_all()
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].get::<String>(0).unwrap(), "[]");
 }
 
 #[valtron_test]

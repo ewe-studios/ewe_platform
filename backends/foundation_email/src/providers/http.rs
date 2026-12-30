@@ -44,6 +44,7 @@ pub(crate) fn validate_http_base_url(raw: &str, label: &str) -> Result<String, E
 }
 
 /// Validates an HTTP or HTTPS origin URL and returns `(origin, canonical_host)`.
+#[cfg(feature = "aws-ses")]
 pub(crate) fn validate_http_origin(raw: &str, label: &str) -> Result<(String, String), EmailError> {
     let origin = validate_http_base_url(raw, label)?;
     let uri = Uri::parse(&origin)

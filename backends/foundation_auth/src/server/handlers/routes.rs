@@ -54,6 +54,16 @@ pub enum Route {
     PasskeyLoginFinish,
     TosLatest,
     TosAccept,
+    MagicLinkRequest,
+    MagicLinkVerify,
+    EmailOtpRequest,
+    EmailOtpVerify,
+    AdminListProviders,
+    AdminCreateProvider,
+    AdminGetProvider,
+    AdminUpdateProvider,
+    AdminDeleteProvider,
+    AdminSetProviderSecret,
 }
 
 impl Route {
@@ -81,7 +91,11 @@ impl Route {
             | Self::WebauthnAuthFinish
             | Self::PasskeyLoginStart
             | Self::PasskeyLoginFinish
-            | Self::TosLatest => RouteAccessPolicy::Public,
+            | Self::TosLatest
+            | Self::MagicLinkRequest
+            | Self::MagicLinkVerify
+            | Self::EmailOtpRequest
+            | Self::EmailOtpVerify => RouteAccessPolicy::Public,
             Self::Token | Self::Introspect | Self::DeviceAuthorize => RouteAccessPolicy::ClientAuth,
             Self::Userinfo => RouteAccessPolicy::Authenticated {
                 allow_bearer: true,
@@ -121,6 +135,14 @@ impl Route {
                 required_scope: None,
                 require_self_or_admin: false,
             },
+            Self::AdminListProviders
+            | Self::AdminCreateProvider
+            | Self::AdminGetProvider
+            | Self::AdminUpdateProvider
+            | Self::AdminDeleteProvider
+            | Self::AdminSetProviderSecret => RouteAccessPolicy::Admin {
+                allow_bearer: false,
+            },
         }
     }
 
@@ -139,6 +161,14 @@ impl Route {
             Self::TosAccept => Some(("tos.accept", "tos")),
             Self::Logout => Some(("session.logout", "session")),
             Self::SetPassword => Some(("user.reset_password", "user")),
+            Self::MagicLinkRequest => Some(("magic_link.request", "magic_link")),
+            Self::MagicLinkVerify => Some(("magic_link.verify", "magic_link")),
+            Self::EmailOtpRequest => Some(("email_otp.request", "email_otp")),
+            Self::EmailOtpVerify => Some(("email_otp.verify", "email_otp")),
+            Self::AdminCreateProvider => Some(("provider.create", "provider")),
+            Self::AdminUpdateProvider => Some(("provider.update", "provider")),
+            Self::AdminDeleteProvider => Some(("provider.delete", "provider")),
+            Self::AdminSetProviderSecret => Some(("provider.set_secret", "provider")),
             _ => None,
         }
     }
@@ -273,6 +303,34 @@ pub static ROUTES: &[RouteDef] = &[
     // Terms of Service
     def(Get, "/auth/v1/tos/latest", Route::TosLatest),
     def(Post, "/auth/v1/tos/accept", Route::TosAccept),
+    // Passwordless email login (magic links and email OTPs)
+    def(Post, "/auth/v1/magic-link/request", Route::MagicLinkRequest),
+    def(Post, "/auth/v1/magic-link/verify", Route::MagicLinkVerify),
+    def(Post, "/auth/v1/email-otp/request", Route::EmailOtpRequest),
+    def(Post, "/auth/v1/email-otp/verify", Route::EmailOtpVerify),
+    // Upstream provider administration
+    def(Get, "/auth/v1/admin/providers", Route::AdminListProviders),
+    def(Post, "/auth/v1/admin/providers", Route::AdminCreateProvider),
+    def(
+        Get,
+        "/auth/v1/admin/providers/{id}",
+        Route::AdminGetProvider,
+    ),
+    def(
+        Put,
+        "/auth/v1/admin/providers/{id}",
+        Route::AdminUpdateProvider,
+    ),
+    def(
+        Delete,
+        "/auth/v1/admin/providers/{id}",
+        Route::AdminDeleteProvider,
+    ),
+    def(
+        Put,
+        "/auth/v1/admin/providers/{id}/secret",
+        Route::AdminSetProviderSecret,
+    ),
 ];
 
 /// True if `path` matches `pattern` as a whole (see the module docs).

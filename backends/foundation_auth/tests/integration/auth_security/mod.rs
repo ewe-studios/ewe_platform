@@ -11,3 +11,4 @@ mod session;
 mod single_use;
 mod social;
 mod totp;
+mod wave2;

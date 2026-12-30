@@ -63,13 +63,13 @@ fn set_sign_and_verify_roundtrip_without_exp() {
     assert!(payload.get("exp").is_none(), "SET must not contain exp");
 
     let verifier = verifier_for(&key, "https://auth.example.com", "https://app.example.com");
-    let verified = verifier
+    let token_claims = verifier
         .verify_security_event(&jwt, 1_700_000_010)
         .expect("verify SET");
-    assert_eq!(verified.jti, "evt-1");
-    assert_eq!(verified.subject_sub(), Some("user-1"));
+    assert_eq!(token_claims.jti, "evt-1");
+    assert_eq!(token_claims.subject_sub(), Some("user-1"));
     assert_eq!(
-        verified.event_kinds(),
+        token_claims.event_kinds(),
         vec![SecurityEventKind::AccountDisabled]
     );
 }
@@ -118,18 +118,15 @@ fn set_verifier_rejects_regular_jwt_and_exp_claim() {
     let JwtSigningKey::Ed25519(ref kp) = key else {
         panic!("expected Ed25519");
     };
-    use jwt_simple::prelude::EdDSAKeyPairLike;
-    let bad = kp
-        .clone()
-        .with_key_id("k1")
-        .sign_with_options(
-            with_exp,
-            &jwt_simple::common::HeaderOptions {
-                signature_type: Some(SECEVENT_TYP.into()),
-                ..Default::default()
-            },
-        )
-        .expect("sign bad set");
+    let bad = jwt_simple::prelude::EdDSAKeyPairLike::sign_with_options(
+        &kp.clone().with_key_id("k1"),
+        with_exp,
+        &jwt_simple::common::HeaderOptions {
+            signature_type: Some(SECEVENT_TYP.into()),
+            ..Default::default()
+        },
+    )
+    .expect("sign bad set");
     assert!(verifier.verify_security_event(&bad, 1_700_000_010).is_err());
 }
 

@@ -1,22 +1,28 @@
 use std::sync::Arc;
+#[cfg(not(target_family = "wasm"))]
 use std::time::Duration;
 
+#[cfg(not(target_family = "wasm"))]
 use foundation_core::valtron::{execute, from_future, sleep_async};
-use foundation_http::ShutdownSignal;
-
+#[cfg(not(target_family = "wasm"))]
 use foundation_http::native::serve::Serve;
+#[cfg(not(target_family = "wasm"))]
 use foundation_http::shared::app::HttpApp;
 use foundation_http::shared::context::Ctx;
-use foundation_http::SimpleMethod;
+#[cfg(not(target_family = "wasm"))]
+use foundation_http::{ShutdownSignal, SimpleMethod};
 
 use super::config::IdpConfig;
+#[cfg(not(target_family = "wasm"))]
 use super::handlers::serve_adapter::{RoutePrefix, SocialLoginEnabled};
-use super::handlers::IdpError;
+#[cfg(not(target_family = "wasm"))]
 use super::handlers::ServeAdapter;
+use super::handlers::{IdpError, IdpHandlerCore};
 use super::services::{AuditSink, ProviderService, SecurityEventPublisher};
 use super::storage::{HandlerStorage, StorageOpError};
 use crate::shared::auth_session::memory::MemoryAuthSessionStore;
 use foundation_db::{KeyValueStore, MemoryStorage, QueryStore};
+use foundation_email::EmailSender;
 
 /// The path prefix the OIDC routes use when none is given.
 pub const DEFAULT_ROUTE_PREFIX: &str = "/idp";
@@ -39,6 +45,9 @@ pub struct IdpServer<KV: KeyValueStore + Clone + 'static = MemoryStorage> {
     /// provider that has a secret cannot complete social login, and the
     /// handler answers with an error instead of a public-client exchange.
     provider_service: Option<Arc<ProviderService<dyn QueryStore>>>,
+    /// Optional transactional email sender for magic links, email one-time
+    /// passwords (OTPs), and password reset delivery.
+    email_sender: Option<Arc<dyn EmailSender>>,
 }
 
 impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
@@ -93,6 +102,7 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
             ctx,
             route_prefix: DEFAULT_ROUTE_PREFIX.to_string(),
             provider_service: None,
+            email_sender: None,
         })
     }
 
@@ -102,6 +112,14 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
     #[must_use]
     pub fn with_provider_service(mut self, service: Arc<ProviderService<dyn QueryStore>>) -> Self {
         self.provider_service = Some(service);
+        self
+    }
+
+    /// Set the transactional email sender used for magic links, email one-time
+    /// passwords (OTPs), and password reset emails.
+    #[must_use]
+    pub fn with_email_sender(mut self, sender: Arc<dyn EmailSender>) -> Self {
+        self.email_sender = Some(sender);
         self
     }
 
@@ -137,6 +155,7 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
     /// # Errors
     ///
     /// Returns [`IdpError::Internal`] if the valtron pool is not initialised.
+    #[cfg(not(target_family = "wasm"))]
     pub fn start_sweeper(&self, shutdown: Arc<ShutdownSignal>) -> Result<(), IdpError> {
         let storage = Arc::clone(&self.storage);
         let interval = self.config.sweep_interval;
@@ -192,6 +211,30 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         self
     }
 
+    /// Convert this server configuration into a platform-agnostic
+    /// [`IdpHandlerCore`] that handles requests on native and WebAssembly
+    /// (Wasm) hosts.
+    #[must_use]
+    pub fn into_handler_core(self) -> IdpHandlerCore<KV> {
+        let mut core = IdpHandlerCore::new(Arc::new(self.config), self.storage, self.ctx)
+            .with_route_prefix(self.route_prefix)
+            .with_social_login_enabled(self.social_enabled);
+        if let Some(sink) = self.audit_sink {
+            core = core.with_audit_sink(sink);
+        }
+        if let Some(publisher) = self.security_event_publisher {
+            core = core.with_security_event_publisher(publisher);
+        }
+        if let Some(service) = self.provider_service {
+            core = core.with_provider_service(service);
+        }
+        if let Some(sender) = self.email_sender {
+            core = core.with_email_sender(sender);
+        }
+        core
+    }
+
+    #[cfg(not(target_family = "wasm"))]
     pub fn register_routes(app: &mut HttpApp<Arc<dyn Serve>>, prefix: &str) {
         let p = prefix.trim_end_matches('/');
         app.route::<ServeAdapter<KV>>(
@@ -242,14 +285,28 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         // F07 — Terms of Service endpoints
         app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/tos/latest");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tos/accept");
+        // Passwordless email login endpoints
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/magic-link/request");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/magic-link/verify");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/email-otp/request");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/email-otp/verify");
+        // Upstream provider administration endpoints
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/admin/providers");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/admin/providers");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/admin/providers/:id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/admin/providers/:id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/auth/v1/admin/providers/:id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/admin/providers/:id/secret");
     }
 
     /// Register the routes that exist only in development mode
     /// ([`IdpConfig::dev_mode`]). `http_app` calls this when the flag is on.
+    #[cfg(not(target_family = "wasm"))]
     pub fn register_dev_routes(app: &mut HttpApp<Arc<dyn Serve>>) {
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/dev/register");
     }
 
+    #[cfg(not(target_family = "wasm"))]
     #[must_use]
     pub fn http_app(self) -> HttpApp<Arc<dyn Serve>> {
         let prefix = self.route_prefix.clone();
@@ -261,6 +318,7 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
     /// so the upstream callback URL uses the same prefix. Use it for a prefix
     /// other than [`DEFAULT_ROUTE_PREFIX`]; [`http_app`](Self::http_app) keeps
     /// the default.
+    #[cfg(not(target_family = "wasm"))]
     #[must_use]
     pub fn http_app_with_prefix(self, prefix: impl Into<String>) -> HttpApp<Arc<dyn Serve>> {
         let prefix = prefix.into();
@@ -287,6 +345,9 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
             // looks up exactly that type.
             app.ctx.store(service);
         }
+        if let Some(sender) = self.email_sender {
+            app.ctx.store(sender);
+        }
         // The handlers build the upstream callback URL from this prefix.
         app.ctx.store(RoutePrefix(prefix.clone()));
         Self::register_routes(&mut app, &prefix);
@@ -300,11 +361,13 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         app
     }
 
+    #[cfg(not(target_family = "wasm"))]
     #[must_use]
     pub fn server(self, addr: &str) -> foundation_http::native::server::HttpServer {
         self.http_app().server(addr)
     }
 
+    #[cfg(not(target_family = "wasm"))]
     pub fn server_with_config(
         self,
         addr: &str,

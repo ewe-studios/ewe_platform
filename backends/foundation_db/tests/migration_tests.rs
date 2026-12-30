@@ -8,9 +8,9 @@ use foundation_vfs::EmptyFs;
 async fn old_rate_limit_table_is_rebuilt() {
     // Simulate a deployed database whose `rate_limits` table has the old shape
     // (`key` is the primary key; no `id` and no `window_end`) and whose earlier
-    // migrations are already recorded. Only 027, 028, and 029 are pending, so
-    // the runner must not re-run 014 (which would fail on the old shape) and
-    // must rebuild.
+    // migrations are already recorded. Only 027, 028, 029, and 030 are pending,
+    // so the runner does not re-run 014 (which fails on the old shape) and
+    // rebuilds the table.
     let store = TursoStorage::new(":memory:", foundation_context::Ctx::host())
         .await
         .unwrap();
@@ -27,7 +27,11 @@ async fn old_rate_limit_table_is_rebuilt() {
         m.id != "027_rebuild_rate_limits"
             && m.id != "028_create_tos_acceptances"
             && m.id != "029_create_passkeys"
+            && m.id != "030_add_oauth_client_allowed_audiences"
     }) {
+        if migration.id == "016_create_oauth_clients" {
+            store.execute_batch(migration.sql).await.unwrap();
+        }
         store
             .execute(
                 "INSERT INTO _migrations (id, name) VALUES (?, ?)",
@@ -55,8 +59,8 @@ async fn old_rate_limit_table_is_rebuilt() {
         .unwrap();
     assert_eq!(
         summary.applied.len(),
-        3,
-        "only 027, 028, and 029 should be pending"
+        4,
+        "only 027, 028, 029, and 030 should be pending"
     );
 
     // The documented columns must now exist: an insert with all of them

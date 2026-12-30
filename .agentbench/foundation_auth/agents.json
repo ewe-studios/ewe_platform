@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 86,
+  "revision": 106,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -618,6 +618,151 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "wave2-planner": {
+      "name": "wave2-planner",
+      "record": "workers/wave2-planner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect exact Cargo features, migrations, WebAuthnService, ProviderCrypto, ProvisioningService, provider_admin, TOTP, and email OTP/magic-link tables to produce exact Wave 2 implementation briefs",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "c36d9b59-2f0f-450e-9d3a-89f7ed31a8fe",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-db-audiences-migration": {
+      "name": "impl-db-audiences-migration",
+      "record": "workers/impl-db-audiences-migration.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add oauth_clients.allowed_audiences migration (030/0023/0003) in foundation_db and update migration tests",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "19ba5a78-fbe2-453d-9ec2-898ddf422585",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-auth-wasm-and-email": {
+      "name": "impl-auth-wasm-and-email",
+      "record": "workers/impl-auth-wasm-and-email.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Unblock foundation_auth server core on Wasm, replace webauthn-rs with shared::webauthn, fix ProviderCrypto/ProvisioningService, mount provider_admin, persist allowed_audiences, and wire foundation_email for magic link, email OTP, and password reset",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "70ad338b-8da7-406e-bb71-35e92eb706d7",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "wave3-planner": {
+      "name": "wave3-planner",
+      "record": "workers/wave3-planner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect stories 00-platform-ownership, 02-company-access, and 03-company-application-sign-in specs, service traits, laws, and DB schemas for Wave 3 implementation",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "1aef38c5-3d96-4a3c-ae8b-ca21385bbe04",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-wave2": {
+      "name": "verify-wave2",
+      "record": "workers/verify-wave2.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix dead_code lint in foundation_email http.rs under --no-default-features and run fresh Wave 2 fmt, clippy, Wasm, CI plan, hygiene, and test verification",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "40187083-bd17-4429-808f-0694a35cd70c",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -632,9 +777,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 43,
-    "last_event": 21,
-    "reviewed_through": 21,
+    "sequence": 53,
+    "last_event": 26,
+    "reviewed_through": 26,
     "remaining_work": "ready",
     "events": []
   },
@@ -645,7 +790,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 20,
+    "revision": 25,
     "resume_required": true,
     "pending": false,
     "history": [],

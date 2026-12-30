@@ -576,6 +576,8 @@ wasm-runs = [
   # The async session manager (D1 path). `turso` stays on to keep the
   # native-only Turso gates excluded on wasm32 (issue #2071).
   "--no-default-features --features wasm-bindgen-session,turso",
+  # The portable identity provider server core and pure-Rust WebAuthn verifier.
+  "--no-default-features --features server,wasm,webauthn",
 ]
 
 [packages.foundation_email]

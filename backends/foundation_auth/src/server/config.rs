@@ -187,6 +187,22 @@ pub struct IdpConfig {
     pub password_reset_ttl: Duration,
     /// Lifetime of a pending upstream social login session. Default 10 minutes.
     pub social_auth_ttl: Duration,
+    /// Sender email address for transactional authentication messages.
+    /// When `None`, the server uses `noreply@<issuer-host>`.
+    pub email_from: Option<String>,
+    /// Lifetime of a magic link token in seconds. Default `900` (15 minutes).
+    pub magic_link_ttl_seconds: u64,
+    /// Base Uniform Resource Locator (URL) for magic links.
+    /// When `None`, the server uses [`issuer_url`](Self::issuer_url).
+    pub magic_link_base_url: Option<String>,
+    /// Lifetime of an email one-time password (OTP) in seconds.
+    /// Default `600` (10 minutes).
+    pub email_otp_ttl_seconds: u64,
+    /// Maximum failed verification attempts allowed for one email OTP.
+    /// Default `5`.
+    pub email_otp_max_attempts: u32,
+    /// Number of decimal digits in each generated email OTP. Default `6`.
+    pub email_otp_length: u32,
 }
 
 /// Default for [`IdpConfig::max_request_body_bytes`]: 1 MiB (nginx's
@@ -195,6 +211,18 @@ pub const DEFAULT_MAX_REQUEST_BODY_BYTES: usize = 1024 * 1024;
 
 /// Default maximum error length recorded in audit logs.
 pub const DEFAULT_MAX_AUDIT_ERROR_CHARS: usize = 512;
+
+/// Default lifetime of a magic link token in seconds (15 minutes).
+pub const DEFAULT_MAGIC_LINK_TTL_SECONDS: u64 = 900;
+
+/// Default lifetime of an email one-time password (OTP) in seconds (10 minutes).
+pub const DEFAULT_EMAIL_OTP_TTL_SECONDS: u64 = 600;
+
+/// Default maximum failed verification attempts for an email OTP.
+pub const DEFAULT_EMAIL_OTP_MAX_ATTEMPTS: u32 = 5;
+
+/// Default decimal digit length for an email OTP.
+pub const DEFAULT_EMAIL_OTP_LENGTH: u32 = 6;
 
 /// Normalize an HTTP or HTTPS origin string to `scheme://host[:port]`.
 ///
@@ -267,6 +295,12 @@ impl IdpConfig {
             strict_csrf_headers: false,
             password_reset_ttl: Duration::from_mins(15),
             social_auth_ttl: Duration::from_secs(600),
+            email_from: None,
+            magic_link_ttl_seconds: DEFAULT_MAGIC_LINK_TTL_SECONDS,
+            magic_link_base_url: None,
+            email_otp_ttl_seconds: DEFAULT_EMAIL_OTP_TTL_SECONDS,
+            email_otp_max_attempts: DEFAULT_EMAIL_OTP_MAX_ATTEMPTS,
+            email_otp_length: DEFAULT_EMAIL_OTP_LENGTH,
         })
     }
 
@@ -484,6 +518,74 @@ impl IdpConfig {
         self.social_auth_ttl = ttl;
         self
     }
+
+    /// Set the sender address for transactional authentication emails.
+    #[must_use]
+    pub fn with_email_from(mut self, email_from: impl Into<String>) -> Self {
+        self.email_from = Some(email_from.into());
+        self
+    }
+
+    /// Set the magic link lifetime in seconds.
+    #[must_use]
+    pub fn with_magic_link_ttl_seconds(mut self, seconds: u64) -> Self {
+        self.magic_link_ttl_seconds = seconds;
+        self
+    }
+
+    /// Set the base URL used to build magic links.
+    #[must_use]
+    pub fn with_magic_link_base_url(mut self, base_url: impl Into<String>) -> Self {
+        self.magic_link_base_url = Some(base_url.into());
+        self
+    }
+
+    /// Set the email one-time password (OTP) lifetime in seconds.
+    #[must_use]
+    pub fn with_email_otp_ttl_seconds(mut self, seconds: u64) -> Self {
+        self.email_otp_ttl_seconds = seconds;
+        self
+    }
+
+    /// Set the maximum failed verification attempts for one email OTP.
+    #[must_use]
+    pub fn with_email_otp_max_attempts(mut self, max_attempts: u32) -> Self {
+        self.email_otp_max_attempts = max_attempts;
+        self
+    }
+
+    /// Set the decimal digit length for generated email OTP codes.
+    #[must_use]
+    pub fn with_email_otp_length(mut self, length: u32) -> Self {
+        self.email_otp_length = length;
+        self
+    }
+
+    /// Return the configured sender email address or `noreply@<issuer-host>`.
+    #[must_use]
+    pub fn effective_email_from(&self) -> String {
+        if let Some(from) = self.email_from.as_deref().map(str::trim) {
+            if !from.is_empty() {
+                return from.to_string();
+            }
+        }
+        let host = url::Url::parse(&self.issuer_url)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_string))
+            .filter(|h| !h.is_empty())
+            .unwrap_or_else(|| "localhost".to_string());
+        format!("noreply@{host}")
+    }
+
+    /// Return the magic link base URL without a trailing slash.
+    #[must_use]
+    pub fn effective_magic_link_base_url(&self) -> &str {
+        self.magic_link_base_url
+            .as_deref()
+            .filter(|u| !u.trim().is_empty())
+            .unwrap_or(&self.issuer_url)
+            .trim_end_matches('/')
+    }
 }
 
 impl core::fmt::Debug for IdpConfig {
@@ -512,6 +614,12 @@ impl core::fmt::Debug for IdpConfig {
             .field("strict_csrf_headers", &self.strict_csrf_headers)
             .field("password_reset_ttl", &self.password_reset_ttl)
             .field("social_auth_ttl", &self.social_auth_ttl)
+            .field("email_from", &self.email_from)
+            .field("magic_link_ttl_seconds", &self.magic_link_ttl_seconds)
+            .field("magic_link_base_url", &self.magic_link_base_url)
+            .field("email_otp_ttl_seconds", &self.email_otp_ttl_seconds)
+            .field("email_otp_max_attempts", &self.email_otp_max_attempts)
+            .field("email_otp_length", &self.email_otp_length)
             .finish_non_exhaustive()
     }
 }

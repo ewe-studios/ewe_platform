@@ -7,6 +7,7 @@ use foundation_http::{SimpleHeader, SimpleMethod};
 use crate::integration::tos_login_gate::{config, start};
 
 /// Every route, with a concrete request that must reach it.
+#[allow(clippy::too_many_lines)]
 fn cases() -> Vec<(SimpleMethod, &'static str, Route)> {
     use SimpleMethod::{DELETE, GET, POST, PUT};
     vec![
@@ -95,6 +96,32 @@ fn cases() -> Vec<(SimpleMethod, &'static str, Route)> {
         ),
         (GET, "/auth/v1/tos/latest", Route::TosLatest),
         (POST, "/auth/v1/tos/accept", Route::TosAccept),
+        (POST, "/auth/v1/magic-link/request", Route::MagicLinkRequest),
+        (POST, "/auth/v1/magic-link/verify", Route::MagicLinkVerify),
+        (POST, "/auth/v1/email-otp/request", Route::EmailOtpRequest),
+        (POST, "/auth/v1/email-otp/verify", Route::EmailOtpVerify),
+        (GET, "/auth/v1/admin/providers", Route::AdminListProviders),
+        (POST, "/auth/v1/admin/providers", Route::AdminCreateProvider),
+        (
+            GET,
+            "/auth/v1/admin/providers/google",
+            Route::AdminGetProvider,
+        ),
+        (
+            PUT,
+            "/auth/v1/admin/providers/google",
+            Route::AdminUpdateProvider,
+        ),
+        (
+            DELETE,
+            "/auth/v1/admin/providers/google",
+            Route::AdminDeleteProvider,
+        ),
+        (
+            PUT,
+            "/auth/v1/admin/providers/google/secret",
+            Route::AdminSetProviderSecret,
+        ),
     ]
 }
 

@@ -87,3 +87,23 @@ Reviewed verify-wave1: all 4 crates build/lint/wasm-check clean; foundation_emai
 ## 20 · active
 
 Reviewed fix-wave1-polish (all 3 session tests pass, zero eprintln!, fmt and clippy exit 0). Committing and pushing Wave 1 now.
+
+## 21 · active
+
+Reviewed wave2-planner report. Starting Step 2.1 (oauth_clients.allowed_audiences migration in foundation_db) before Step 2.2 (foundation_auth Wasm unblock and email login wiring).
+
+## 22 · active
+
+Reviewed impl-db-audiences-migration (55/55 pass, wasm32 pass). Starting Wave 2 Step 2 (impl-auth-wasm-and-email).
+
+## 23 · active
+
+Reviewed wave3-planner report. Waiting for impl-auth-wasm-and-email (Wave 2 Step 2) to finish before Wave 2 verification/commit and Wave 3 start.
+
+## 24 · active
+
+Reviewed impl-auth-wasm-and-email. Launching verify-wave2 to fix foundation_email --no-default-features dead_code lint and run fresh Wave 2 verification before committing.
+
+## 25 · active
+
+Reviewed verify-wave2 (100% pass). Committing and pushing Wave 2 now.

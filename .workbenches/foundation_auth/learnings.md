@@ -9,6 +9,7 @@
 | L4 | Pure-Rust passkeys on Wasm via `shared::webauthn` and missing `foundation_db` migration | task-02 | 2026-12-30 |
 | L5 | Cloudflare D1 batch SQL comment splitting and JS byte-array BLOB decoding | wave-1 | 2026-12-30 |
 | L6 | `foundation_http` `:id` path parameter syntax and debug Argon2 test timeout budget | wave-1 | 2026-12-30 |
+| L7 | Portable `foundation_auth` server core on Wasm via `default-features = false` on `foundation_http` and pure-Rust `shared::webauthn` | wave-2 | 2026-12-30 |
 
 See the [imported research findings](#research-findings) section below for prior decisions from `98-foundation-auth-platform`.
 Add new non-obvious findings as `## L1`, `## L2`, and so on using `cause -> effect` format.
@@ -123,3 +124,7 @@ Naive semicolon splitting in `foundation_db` D1 batch execution sends comment-on
 ## L6
 
 `foundation_http` routes use `:id` parameter syntax while eight routes in `idp_server.rs` used `{id}` and silently failed to match parameterized requests; multi-attempt Argon2 debug tests also exceed 60 seconds under parallel load -> register all `idp_server.rs` dynamic routes with `:id` and give multi-Argon2 debug tests in `session.rs` a 180-second timeout without weakening production Argon2 defaults.
+
+## L7
+
+`foundation_auth`'s `server` feature pulled native `foundation_http` defaults (`netio-defaults`, `multi`), `webauthn-rs`/OpenSSL, and native-only `argon2` -> set `default-features = false` on `foundation_http`, move `argon2` to shared dependencies, gate native HTTP adapters behind `not(target_family = "wasm")`, replace `webauthn-rs` with `shared::webauthn`, and wire `foundation_email::EmailSender` so the complete OpenID Connect (OIDC), passkey, magic link, and email one-time passcode (OTP) server core compiles cleanly on `wasm32-unknown-unknown`.

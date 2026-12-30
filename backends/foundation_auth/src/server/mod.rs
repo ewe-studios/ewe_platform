@@ -6,18 +6,20 @@ pub mod services;
 pub mod storage;
 
 pub use config::{normalize_origin, IdpConfig, PasswordPolicy, TotpKeyRing};
+#[cfg(not(target_family = "wasm"))]
+pub use handlers::ServeAdapter;
 pub use handlers::{
     CallerIdentity, CredentialKind, DeviceAuthResponse, HandlerResponse, IdpError, IdpHandlerCore,
-    OidcDiscoveryDocument, RouteAccessPolicy, ServeAdapter,
+    OidcDiscoveryDocument, RouteAccessPolicy,
 };
 pub use idp_server::IdpServer;
 pub use models::{AuthorizationCode, DeviceCode, OAuthClient, RefreshToken, User};
 pub use services::{
     create_client_record, hash_password, validate_password, verify_password, AuditError,
-    AuditOutcome, AuditRecord, AuditSink, ClientServiceError, InMemorySecurityEventPublisher,
-    MemoryAuditSink, NoopAuditSink, NoopSecurityEventPublisher, PendingSignInStore,
-    SecurityEventError, SecurityEventPublisher, SecurityEventsService, SessionService,
-    SessionServiceError, SqlAuditSink, TokenPair, TokenService, TokenServiceError,
+    AuditOutcome, AuditRecord, AuditSink, ClientServiceError, EmailLoginError, EmailLoginService,
+    InMemorySecurityEventPublisher, MemoryAuditSink, NoopAuditSink, NoopSecurityEventPublisher,
+    PendingSignInStore, SecurityEventError, SecurityEventPublisher, SecurityEventsService,
+    SessionService, SessionServiceError, SqlAuditSink, TokenPair, TokenService, TokenServiceError,
     UserServiceError,
 };
 pub use storage::{

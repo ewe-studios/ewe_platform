@@ -2,6 +2,7 @@
 
 pub mod audit_service;
 pub mod client_service;
+pub mod email_login_service;
 pub mod mfa_service;
 pub mod pending_sign_in_store;
 pub mod pow_service;
@@ -18,6 +19,7 @@ pub use audit_service::{
     AuditError, AuditOutcome, AuditRecord, AuditSink, MemoryAuditSink, NoopAuditSink, SqlAuditSink,
 };
 pub use client_service::{create_client_record, ClientServiceError};
+pub use email_login_service::{EmailLoginError, EmailLoginService};
 pub use mfa_service::{EncryptedSecret, MfaChallengeRecord, MfaService, TotpEnrollment};
 pub use pending_sign_in_store::{PendingSignInStore, PENDING_SIGN_IN_PREFIX};
 pub use pow_service::{PowChallenge, PowService, PowSolution};

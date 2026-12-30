@@ -107,7 +107,7 @@ pub async fn find_client_by_id(
     store: &dyn QueryStore,
     client_id: &str,
 ) -> Result<Option<OAuthClient>, StorageOpError> {
-    let sql = "SELECT id, name, client_secret_hash, redirect_uris, grant_types, scopes, is_public, created_at FROM oauth_clients WHERE id = ?";
+    let sql = "SELECT id, name, client_secret_hash, redirect_uris, grant_types, scopes, allowed_audiences, is_public, created_at FROM oauth_clients WHERE id = ?";
     match query_one(store, sql, &[DataValue::Text(client_id.to_string())]).await? {
         Some(row) => Ok(Some(parse_client_row(&row)?)),
         None => Ok(None),
@@ -123,7 +123,7 @@ pub async fn store_oauth_client(
     store: &dyn QueryStore,
     client: &OAuthClient,
 ) -> Result<(), StorageOpError> {
-    let sql = "INSERT INTO oauth_clients (id, name, client_secret_hash, redirect_uris, grant_types, scopes, is_public, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    let sql = "INSERT INTO oauth_clients (id, name, client_secret_hash, redirect_uris, grant_types, scopes, allowed_audiences, is_public, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
     let json = |v: &Vec<String>| {
         serde_json::to_string(v).map_err(|e| StorageOpError::Parse(e.to_string()))
     };
@@ -137,6 +137,7 @@ pub async fn store_oauth_client(
             DataValue::Text(json(&client.redirect_uris)?),
             DataValue::Text(json(&client.grant_types)?),
             DataValue::Text(json(&client.scopes)?),
+            DataValue::Text(json(&client.allowed_audiences)?),
             DataValue::Integer(i64::from(client.is_public)),
             DataValue::Integer(client.created_at),
         ],
@@ -334,6 +335,12 @@ fn parse_client_row(row: &SqlRow) -> Result<OAuthClient, StorageOpError> {
     let redirect_uris: String = row.get_by_name("redirect_uris").map_err(parse_err)?;
     let grant_types: String = row.get_by_name("grant_types").map_err(parse_err)?;
     let scopes: String = row.get_by_name("scopes").map_err(parse_err)?;
+    let allowed_audiences: Option<String> =
+        row.get_by_name("allowed_audiences").map_err(parse_err)?;
+    let allowed_audiences = match allowed_audiences.as_deref() {
+        Some(raw) if !raw.trim().is_empty() => parse_json_vec(raw)?,
+        _ => Vec::new(),
+    };
     Ok(OAuthClient {
         id: row.get_by_name("id").map_err(parse_err)?,
         name: row.get_by_name("name").map_err(parse_err)?,
@@ -341,7 +348,7 @@ fn parse_client_row(row: &SqlRow) -> Result<OAuthClient, StorageOpError> {
         redirect_uris: parse_json_vec(&redirect_uris)?,
         grant_types: parse_json_vec(&grant_types)?,
         scopes: parse_json_vec(&scopes)?,
-        allowed_audiences: Vec::new(),
+        allowed_audiences,
         is_public: row.get_by_name("is_public").map_err(parse_err)?,
         created_at: row.get_by_name("created_at").map_err(parse_err)?,
     })
@@ -942,6 +949,257 @@ fn parse_tos_acceptance_row(row: &SqlRow) -> Result<TosAcceptance, StorageOpErro
     })
 }
 
+// ─── Magic Links & Email OTPs ───────────────────────────────────────────────
+
+/// Hashed magic link row stored in the `magic_links` table.
+#[derive(Debug, Clone)]
+pub struct MagicLinkRecord {
+    pub id: String,
+    pub email: String,
+    /// Lowercase hexadecimal Secure Hash Algorithm 256-bit (SHA-256) digest of
+    /// the plaintext token. Plaintext tokens are never persisted.
+    pub token_hash: String,
+    pub expires_at: i64,
+    pub created_at: i64,
+    pub consumed_at: Option<i64>,
+    pub ip_address: Option<String>,
+    pub user_agent: Option<String>,
+}
+
+/// Hashed email one-time password (OTP) row stored in the `email_otps` table.
+#[derive(Debug, Clone)]
+pub struct EmailOtpRecord {
+    pub id: String,
+    pub email: String,
+    /// Lowercase hexadecimal SHA-256 digest of the plaintext OTP code.
+    pub otp_hash: String,
+    pub otp_type: String,
+    pub expires_at: i64,
+    pub created_at: i64,
+    pub consumed_at: Option<i64>,
+    pub attempts: u32,
+}
+
+/// Store a hashed magic link token.
+///
+/// # Errors
+///
+/// Returns [`StorageOpError`] if the insert fails.
+pub async fn store_magic_link(
+    store: &dyn QueryStore,
+    record: &MagicLinkRecord,
+) -> Result<(), StorageOpError> {
+    let sql = "INSERT INTO magic_links (id, email, token, expires_at, created_at, consumed_at, ip_address, user_agent) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)";
+    let ip_val = record
+        .ip_address
+        .as_deref()
+        .map_or(DataValue::Null, |v| DataValue::Text(v.to_string()));
+    let ua_val = record
+        .user_agent
+        .as_deref()
+        .map_or(DataValue::Null, |v| DataValue::Text(v.to_string()));
+    execute(
+        store,
+        sql,
+        &[
+            DataValue::Text(record.id.clone()),
+            DataValue::Text(record.email.clone()),
+            DataValue::Text(record.token_hash.clone()),
+            DataValue::Integer(record.expires_at),
+            DataValue::Integer(record.created_at),
+            ip_val,
+            ua_val,
+        ],
+    )
+    .await
+}
+
+/// Atomically consume a magic link by its SHA-256 token hash.
+///
+/// Returns the associated email address only when exactly one unconsumed,
+/// unexpired row is updated.
+///
+/// # Errors
+///
+/// Returns [`StorageOpError`] if the update or follow-up lookup fails.
+pub async fn consume_magic_link(
+    store: &dyn QueryStore,
+    token_hash: &str,
+    now_ms: i64,
+) -> Result<Option<String>, StorageOpError> {
+    let update_sql = "UPDATE magic_links SET consumed_at = ? WHERE token = ? AND consumed_at IS NULL AND expires_at > ?";
+    let affected = store
+        .execute(
+            update_sql,
+            &[
+                DataValue::Integer(now_ms),
+                DataValue::Text(token_hash.to_string()),
+                DataValue::Integer(now_ms),
+            ],
+        )
+        .await
+        .map_err(query_err)?;
+    if affected != 1 {
+        return Ok(None);
+    }
+    let select_sql = "SELECT email FROM magic_links WHERE token = ?";
+    let Some(row) = query_one(
+        store,
+        select_sql,
+        &[DataValue::Text(token_hash.to_string())],
+    )
+    .await?
+    else {
+        return Ok(None);
+    };
+    let email: String = row.get_by_name("email").map_err(parse_err)?;
+    Ok(Some(email))
+}
+
+/// Store a hashed email OTP record.
+///
+/// # Errors
+///
+/// Returns [`StorageOpError`] if the insert fails.
+pub async fn store_email_otp(
+    store: &dyn QueryStore,
+    record: &EmailOtpRecord,
+) -> Result<(), StorageOpError> {
+    let sql = "INSERT INTO email_otps (id, email, otp, type, expires_at, created_at, consumed_at, attempts) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)";
+    execute(
+        store,
+        sql,
+        &[
+            DataValue::Text(record.id.clone()),
+            DataValue::Text(record.email.clone()),
+            DataValue::Text(record.otp_hash.clone()),
+            DataValue::Text(record.otp_type.clone()),
+            DataValue::Integer(record.expires_at),
+            DataValue::Integer(record.created_at),
+            DataValue::Integer(i64::from(record.attempts)),
+        ],
+    )
+    .await
+}
+
+/// Mark prior unconsumed OTPs for `email` and `otp_type` as consumed.
+///
+/// # Errors
+///
+/// Returns [`StorageOpError`] if the update fails.
+pub async fn invalidate_email_otps(
+    store: &dyn QueryStore,
+    email: &str,
+    otp_type: &str,
+    now_ms: i64,
+) -> Result<(), StorageOpError> {
+    let sql = "UPDATE email_otps SET consumed_at = ? WHERE LOWER(email) = LOWER(?) AND type = ? AND consumed_at IS NULL";
+    execute(
+        store,
+        sql,
+        &[
+            DataValue::Integer(now_ms),
+            DataValue::Text(email.to_string()),
+            DataValue::Text(otp_type.to_string()),
+        ],
+    )
+    .await
+}
+
+/// Find the latest unconsumed, unexpired email OTP for `email` and `otp_type`.
+///
+/// # Errors
+///
+/// Returns [`StorageOpError`] if the query or row decoding fails.
+pub async fn find_active_email_otp(
+    store: &dyn QueryStore,
+    email: &str,
+    otp_type: &str,
+    now_ms: i64,
+) -> Result<Option<EmailOtpRecord>, StorageOpError> {
+    let sql = "SELECT id, email, otp, type, expires_at, created_at, consumed_at, attempts FROM email_otps WHERE LOWER(email) = LOWER(?) AND type = ? AND consumed_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1";
+    let params = [
+        DataValue::Text(email.to_string()),
+        DataValue::Text(otp_type.to_string()),
+        DataValue::Integer(now_ms),
+    ];
+    match query_one(store, sql, &params).await? {
+        Some(row) => Ok(Some(parse_email_otp_row(&row)?)),
+        None => Ok(None),
+    }
+}
+
+/// Increment failed attempts on an unconsumed email OTP and return the new count.
+///
+/// # Errors
+///
+/// Returns [`StorageOpError`] if the update or lookup fails.
+pub async fn increment_email_otp_attempts(
+    store: &dyn QueryStore,
+    id: &str,
+) -> Result<u32, StorageOpError> {
+    let update_sql =
+        "UPDATE email_otps SET attempts = attempts + 1 WHERE id = ? AND consumed_at IS NULL";
+    execute(store, update_sql, &[DataValue::Text(id.to_string())]).await?;
+    let select_sql = "SELECT attempts FROM email_otps WHERE id = ?";
+    let Some(row) = query_one(store, select_sql, &[DataValue::Text(id.to_string())]).await? else {
+        return Err(StorageOpError::NotFound("email OTP not found".into()));
+    };
+    int_to_u32(
+        row.get_by_name::<i64>("attempts").map_err(parse_err)?,
+        "attempts",
+    )
+}
+
+/// Atomically consume an email OTP when the hash matches, it has not expired,
+/// and attempts remain below `max_attempts`.
+///
+/// # Errors
+///
+/// Returns [`StorageOpError`] if the update fails.
+pub async fn consume_email_otp(
+    store: &dyn QueryStore,
+    id: &str,
+    otp_hash: &str,
+    max_attempts: u32,
+    now_ms: i64,
+) -> Result<bool, StorageOpError> {
+    let sql = "UPDATE email_otps SET consumed_at = ? WHERE id = ? AND otp = ? AND consumed_at IS NULL AND expires_at > ? AND attempts < ?";
+    let affected = store
+        .execute(
+            sql,
+            &[
+                DataValue::Integer(now_ms),
+                DataValue::Text(id.to_string()),
+                DataValue::Text(otp_hash.to_string()),
+                DataValue::Integer(now_ms),
+                DataValue::Integer(i64::from(max_attempts)),
+            ],
+        )
+        .await
+        .map_err(query_err)?;
+    Ok(affected == 1)
+}
+
+fn parse_email_otp_row(row: &SqlRow) -> Result<EmailOtpRecord, StorageOpError> {
+    let consumed_at_val: i64 = row.get_by_name("consumed_at").map_err(parse_err)?;
+    let attempts_val: i64 = row.get_by_name("attempts").map_err(parse_err)?;
+    Ok(EmailOtpRecord {
+        id: row.get_by_name("id").map_err(parse_err)?,
+        email: row.get_by_name("email").map_err(parse_err)?,
+        otp_hash: row.get_by_name("otp").map_err(parse_err)?,
+        otp_type: row.get_by_name("type").map_err(parse_err)?,
+        expires_at: row.get_by_name("expires_at").map_err(parse_err)?,
+        created_at: row.get_by_name("created_at").map_err(parse_err)?,
+        consumed_at: if consumed_at_val == 0 {
+            None
+        } else {
+            Some(consumed_at_val)
+        },
+        attempts: int_to_u32(attempts_val, "attempts")?,
+    })
+}
+
 // ─── HandlerStorage ─────────────────────────────────────────────────────────
 
 /// The `IdP` server's storage: an async SQL store plus a key-value cache.
@@ -970,6 +1228,8 @@ pub const EXPIRING_CACHE_PREFIXES: &[&str] = &[
     "pow:challenge:",
     "pwreset:",
     "social:pending:",
+    "wa:reg:",
+    "wa:auth:",
 ];
 
 impl<KV: KeyValueStore> HandlerStorage<KV> {

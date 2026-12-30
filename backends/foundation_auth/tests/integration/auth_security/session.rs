@@ -60,7 +60,7 @@ fn logout_revokes_the_session() {
     assert_eq!(unknown.status, 401);
 }
 
-#[valtron_test(threads = 8, timeout = 180000)]
+#[valtron_test(threads = 8, timeout = 180_000)]
 fn successful_login_resets_failed_attempts() {
     let env = start(config());
     env.register("attempts@example.com");
@@ -83,7 +83,7 @@ fn successful_login_resets_failed_attempts() {
     );
 }
 
-#[valtron_test(threads = 8, timeout = 180000)]
+#[valtron_test(threads = 8, timeout = 180_000)]
 fn mfa_login_resets_failed_attempts_only_after_the_code() {
     let env = start(config());
     let user = env.register("mfaattempts@example.com");

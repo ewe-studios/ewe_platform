@@ -6,19 +6,23 @@ use foundation_http::SimpleIncomingRequest;
 use crate::shared::clock::now_millis;
 
 use super::policy::{CallerIdentity, CredentialKind, RouteAccessPolicy};
+use super::provider_admin::{self, CreateProviderRequest, SetSecretRequest};
 use super::routes::{route_for, Route};
 use crate::shared::credential_store::KvCredentialStore;
+use foundation_email::{EmailAddress, EmailMessage, EmailSender};
 use foundation_netio::shared::http::SendSafeBody;
 use serde::{Deserialize, Serialize};
 use tracing::{debug, error, info, warn};
 
 use super::super::config::{normalize_origin, IdpConfig};
 use super::super::models::{DeviceCode, PendingLogin, User};
+use super::super::services::provisioning_service::ProvisioningService;
 use super::super::services::user_service;
 use super::super::services::{
-    AuditOutcome, AuditRecord, AuditSink, MfaService, NoopSecurityEventPublisher,
-    PendingSignInStore, ProviderService, SecurityEventPublisher, SecurityEventsService,
-    SessionService, SqlAuditSink, TosAcceptError, TosService, WebAuthnService,
+    AuditOutcome, AuditRecord, AuditSink, EmailLoginError, EmailLoginService, MfaService,
+    NoopSecurityEventPublisher, PendingSignInStore, ProviderService, SecurityEventPublisher,
+    SecurityEventsService, SessionService, SqlAuditSink, TosAcceptError, TosService,
+    WebAuthnService,
 };
 use super::super::services::{
     PasskeyLoginFinishRequest, PasskeyLoginStartRequest, WebAuthnAuthFinishRequest,
@@ -225,6 +229,9 @@ pub enum IdpError {
     PayloadTooLarge(usize),
     /// Required audit logging failed before executing a mutation.
     AuditUnavailable(String),
+    /// An optional backing service (for example email delivery or provider
+    /// management) is unavailable or not configured.
+    ServiceUnavailable(String),
 }
 
 impl core::fmt::Display for IdpError {
@@ -240,11 +247,30 @@ impl core::fmt::Display for IdpError {
             Self::TooManyRequests(ts) => write!(f, "Too many requests, retry after {ts}"),
             Self::PayloadTooLarge(limit) => write!(f, "Request body larger than {limit} bytes"),
             Self::AuditUnavailable(s) => write!(f, "Audit log unavailable: {s}"),
+            Self::ServiceUnavailable(s) => write!(f, "Service unavailable: {s}"),
         }
     }
 }
 
 impl std::error::Error for IdpError {}
+
+impl From<EmailLoginError> for IdpError {
+    fn from(err: EmailLoginError) -> Self {
+        match err {
+            EmailLoginError::InvalidInput(msg) => Self::BadRequest(msg),
+            EmailLoginError::EmailUnavailable(msg) => Self::ServiceUnavailable(msg),
+            EmailLoginError::InvalidOrExpired => {
+                Self::Unauthorized("Invalid or expired token or code".into())
+            }
+            EmailLoginError::MaxAttemptsExceeded(ts) => Self::TooManyRequests(ts),
+            EmailLoginError::AccountDisabled => {
+                Self::Unauthorized("Account is disabled or deleted".into())
+            }
+            EmailLoginError::AccountLocked(ts) => Self::Locked(ts),
+            EmailLoginError::Internal(msg) => Self::Internal(msg),
+        }
+    }
+}
 
 impl From<StorageOpError> for IdpError {
     fn from(e: StorageOpError) -> Self {
@@ -290,6 +316,9 @@ pub struct IdpHandlerCore<KV: KeyValueStore + Clone = MemoryStorage> {
     /// Decrypts an upstream client secret at the token exchange. A provider
     /// with a secret needs it; a public client works without it.
     provider_service: Option<Arc<ProviderService<dyn QueryStore>>>,
+    /// Optional transactional email sender for magic links, email one-time
+    /// passwords (OTPs), and password reset delivery.
+    email_sender: Option<Arc<dyn EmailSender>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -301,7 +330,7 @@ struct PasswordResetRecord {
 impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// The context this core reads its time and resources from.
     #[must_use]
-    pub(crate) fn ctx(&self) -> Ctx {
+    pub fn ctx(&self) -> Ctx {
         self.ctx.clone()
     }
 
@@ -368,6 +397,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             security_events,
             route_prefix: crate::server::idp_server::DEFAULT_ROUTE_PREFIX.to_string(),
             provider_service: None,
+            email_sender: None,
         }
     }
 
@@ -412,6 +442,14 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     #[must_use]
     pub fn with_provider_service(mut self, service: Arc<ProviderService<dyn QueryStore>>) -> Self {
         self.provider_service = Some(service);
+        self
+    }
+
+    /// Set the transactional email sender used for magic links, email one-time
+    /// passwords (OTPs), and password reset emails.
+    #[must_use]
+    pub fn with_email_sender(mut self, sender: Arc<dyn EmailSender>) -> Self {
+        self.email_sender = Some(sender);
         self
     }
 
@@ -1573,7 +1611,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let reset_code = URL_SAFE_NO_PAD.encode(raw);
 
         // Always return 202 whether or not the user exists (prevents email
-        // enumeration); a storage failure is still an error.
+        // enumeration); a storage or email delivery failure is still an error.
         if let Some(user) =
             storage::find_user_by_email(self.storage.query_store.as_ref(), &email).await?
         {
@@ -1582,7 +1620,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 let ttl_ms =
                     i64::try_from(self.config.password_reset_ttl.as_millis()).unwrap_or(i64::MAX);
                 let record = PasswordResetRecord {
-                    user_id: user.id,
+                    user_id: user.id.clone(),
                     expires_at: now_millis(&self.ctx).saturating_add(ttl_ms),
                 };
                 self.storage
@@ -1591,6 +1629,35 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                     .await
                     .map_err(|e| IdpError::Internal(format!("cache set: {e}")))?;
                 debug!("stored hashed password reset token");
+
+                if let Some(sender) = self.email_sender.as_ref() {
+                    let base = self.config.effective_magic_link_base_url();
+                    let reset_url = format!(
+                        "{base}/auth/v1/users/{}/reset?code={}",
+                        urlencoding::encode(&user.id),
+                        urlencoding::encode(&reset_code)
+                    );
+                    let ttl_minutes = self.config.password_reset_ttl.as_secs().div_ceil(60);
+                    let message = EmailMessage::new(
+                        EmailAddress::new(self.config.effective_email_from()),
+                        [EmailAddress::new(user.email.clone())],
+                        "Password reset instructions",
+                    )
+                    .with_text(format!(
+                        "Use this reset code to set a new password (valid for {ttl_minutes} minutes):\n\n\
+                         Code: {reset_code}\nLink: {reset_url}\n"
+                    ))
+                    .with_html(format!(
+                        "<p>Use this reset code to set a new password (valid for {ttl_minutes} minutes):</p>\
+                         <p>Code: <strong>{reset_code}</strong></p>\
+                         <p><a href=\"{reset_url}\">Reset password</a></p>"
+                    ));
+                    sender.send(&message, ctx).await.map_err(|e| {
+                        warn!(error = %e, "password reset email delivery failed");
+                        IdpError::ServiceUnavailable(format!("email delivery failed: {e}"))
+                    })?;
+                    info!(user_id = %user.id, "sent password reset email");
+                }
             }
         }
 
@@ -2627,10 +2694,13 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             }
         }
 
-        let user_id =
-            provision_from_upstream_profile(self.storage.query_store.as_ref(), &profile, &self.ctx)
-                .await
-                .map_err(|e| IdpError::Internal(format!("provisioning: {e}")))?;
+        let provisioning =
+            ProvisioningService::new(Arc::clone(&self.storage.query_store), self.ctx.clone());
+        let provisioned = provisioning
+            .provision(&provider, &profile)
+            .await
+            .map_err(|e| IdpError::Internal(format!("provisioning: {e}")))?;
+        let user_id = provisioned.user_id().to_string();
 
         let pending = PendingLogin {
             auth_method: "social".into(),
@@ -2640,6 +2710,272 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             nonce: session.nonce.clone(),
         };
         self.complete_login(&user_id, pending, req).await
+    }
+
+    // ── Passwordless email login (magic links and email OTPs) ─────────────
+
+    /// Build the passwordless email login service for this handler core.
+    fn email_login_service(&self) -> EmailLoginService {
+        EmailLoginService::new(
+            Arc::clone(&self.storage.query_store),
+            Arc::clone(&self.config),
+            self.email_sender.clone(),
+            self.ctx.clone(),
+        )
+    }
+
+    /// Request a single-use magic link: `POST /auth/v1/magic-link/request`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError`] if the request body is invalid, email delivery is
+    /// unavailable, or storage fails.
+    #[tracing::instrument(skip_all)]
+    pub async fn magic_link_request(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let body = extract_body_text(req.body.as_ref());
+        let payload: serde_json::Value = serde_json::from_str(&body)
+            .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let email = payload
+            .get("email")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| IdpError::BadRequest("Missing email".into()))?;
+        let ip =
+            request_header(req, "x-forwarded-for").or_else(|| request_header(req, "x-real-ip"));
+        let ua = request_header(req, "user-agent");
+
+        self.email_login_service()
+            .request_magic_link(email, ip.as_deref(), ua.as_deref())
+            .await?;
+
+        Ok(HandlerResponse::accepted(serde_json::json!({
+            "status": "magic_link_requested",
+            "message": "If the email exists, a sign-in link has been sent.",
+        })))
+    }
+
+    /// Verify a single-use magic link: `POST /auth/v1/magic-link/verify`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError`] if the token is missing, invalid, expired, already
+    /// consumed, or the user is inactive.
+    #[tracing::instrument(skip_all)]
+    pub async fn magic_link_verify(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let body = extract_body_text(req.body.as_ref());
+        let token = if body.trim().is_empty() {
+            let query = extract_query(&req.request_url.url);
+            query_param(&query, "token").map(String::from)
+        } else {
+            let payload: serde_json::Value = serde_json::from_str(&body)
+                .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+            payload
+                .get("token")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+        }
+        .ok_or_else(|| IdpError::BadRequest("Missing token".into()))?;
+
+        let user = self.email_login_service().verify_magic_link(&token).await?;
+
+        self.complete_login(&user.id, passkey_pending("magic_link"), req)
+            .await
+    }
+
+    /// Request an email one-time password (OTP): `POST /auth/v1/email-otp/request`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError`] if the request body is invalid, email delivery is
+    /// unavailable, or storage fails.
+    #[tracing::instrument(skip_all)]
+    pub async fn email_otp_request(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let body = extract_body_text(req.body.as_ref());
+        let payload: serde_json::Value = serde_json::from_str(&body)
+            .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let email = payload
+            .get("email")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| IdpError::BadRequest("Missing email".into()))?;
+
+        self.email_login_service().request_email_otp(email).await?;
+
+        Ok(HandlerResponse::accepted(serde_json::json!({
+            "status": "email_otp_requested",
+            "message": "If the email exists, a verification code has been sent.",
+        })))
+    }
+
+    /// Verify an email OTP: `POST /auth/v1/email-otp/verify`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError`] if fields are missing, attempts are exhausted, the
+    /// code is invalid or expired, or the user is inactive.
+    #[tracing::instrument(skip_all)]
+    pub async fn email_otp_verify(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let body = extract_body_text(req.body.as_ref());
+        let payload: serde_json::Value = serde_json::from_str(&body)
+            .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let email = payload
+            .get("email")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| IdpError::BadRequest("Missing email".into()))?;
+        let code = payload
+            .get("code")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| IdpError::BadRequest("Missing code".into()))?;
+
+        let user = self
+            .email_login_service()
+            .verify_email_otp(email, code)
+            .await?;
+
+        self.complete_login(&user.id, passkey_pending("email_otp"), req)
+            .await
+    }
+
+    // ── Upstream provider administration ──────────────────────────────────
+
+    fn require_provider_service(&self) -> Result<&ProviderService<dyn QueryStore>, IdpError> {
+        self.provider_service.as_deref().ok_or_else(|| {
+            IdpError::ServiceUnavailable("provider service is not configured".into())
+        })
+    }
+
+    /// List all upstream providers: `GET /auth/v1/admin/providers`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] on storage failure.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_list_providers(
+        &self,
+        _ctx: &Ctx,
+        _req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        provider_admin::list_all(svc).await
+    }
+
+    /// Create an upstream provider: `POST /auth/v1/admin/providers`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] on invalid body or storage failure.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_create_provider(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        let body = req
+            .body
+            .as_ref()
+            .ok_or_else(|| IdpError::BadRequest("empty body".into()))?;
+        let parsed: CreateProviderRequest = provider_admin::parse_body(body)?;
+        provider_admin::create(svc, parsed).await
+    }
+
+    /// Get one upstream provider: `GET /auth/v1/admin/providers/{id}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] if missing or storage fails.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_get_provider(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        let id = extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
+            .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        provider_admin::get_one(svc, &id).await
+    }
+
+    /// Update an upstream provider: `PUT /auth/v1/admin/providers/{id}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] on invalid body or storage failure.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_update_provider(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        let id = extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
+            .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        let body = req
+            .body
+            .as_ref()
+            .ok_or_else(|| IdpError::BadRequest("empty body".into()))?;
+        let parsed: CreateProviderRequest = provider_admin::parse_body(body)?;
+        provider_admin::update(svc, &id, parsed).await
+    }
+
+    /// Delete an upstream provider: `DELETE /auth/v1/admin/providers/{id}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] on storage failure.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_delete_provider(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        let id = extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
+            .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        provider_admin::delete(svc, &id).await
+    }
+
+    /// Rotate an upstream provider client secret:
+    /// `PUT /auth/v1/admin/providers/{id}/secret`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] on invalid body or storage failure.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_set_provider_secret(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        let id = extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
+            .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        let body = req
+            .body
+            .as_ref()
+            .ok_or_else(|| IdpError::BadRequest("empty body".into()))?;
+        let parsed: SetSecretRequest = provider_admin::parse_body(body)?;
+        provider_admin::set_secret(svc, &id, parsed).await
     }
 
     /// Authenticate the caller from a session cookie or bearer access token.
@@ -2963,6 +3299,8 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     ///
     /// Returns [`IdpError`] if the request is not valid, unauthorized,
     /// forbidden, audit storage is unavailable, or a storage/service call fails.
+    // Single top-to-bottom dispatch match over every `Route` variant.
+    #[allow(clippy::too_many_lines)]
     #[tracing::instrument(skip_all, fields(method = %req.method, path = %req.request_url.url))]
     pub async fn dispatch(
         &self,
@@ -3065,6 +3403,48 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             Route::TosAccept => {
                 Box::pin(self.audit_door(route, &caller, req, || self.tos_accept(ctx, req))).await
             }
+            Route::MagicLinkRequest => {
+                Box::pin(self.audit_door(route, &caller, req, || self.magic_link_request(ctx, req)))
+                    .await
+            }
+            Route::MagicLinkVerify => {
+                Box::pin(self.audit_door(route, &caller, req, || self.magic_link_verify(ctx, req)))
+                    .await
+            }
+            Route::EmailOtpRequest => {
+                Box::pin(self.audit_door(route, &caller, req, || self.email_otp_request(ctx, req)))
+                    .await
+            }
+            Route::EmailOtpVerify => {
+                Box::pin(self.audit_door(route, &caller, req, || self.email_otp_verify(ctx, req)))
+                    .await
+            }
+            Route::AdminListProviders => self.admin_list_providers(ctx, req).await,
+            Route::AdminCreateProvider => {
+                Box::pin(
+                    self.audit_door(route, &caller, req, || self.admin_create_provider(ctx, req)),
+                )
+                .await
+            }
+            Route::AdminGetProvider => self.admin_get_provider(ctx, req).await,
+            Route::AdminUpdateProvider => {
+                Box::pin(
+                    self.audit_door(route, &caller, req, || self.admin_update_provider(ctx, req)),
+                )
+                .await
+            }
+            Route::AdminDeleteProvider => {
+                Box::pin(
+                    self.audit_door(route, &caller, req, || self.admin_delete_provider(ctx, req)),
+                )
+                .await
+            }
+            Route::AdminSetProviderSecret => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    self.admin_set_provider_secret(ctx, req)
+                }))
+                .await
+            }
         }
     }
 }
@@ -3124,6 +3504,9 @@ fn audit_resource_id(
         }
         Route::DeletePasskey | Route::RenamePasskey => {
             extract_path_param(&req.request_url.url, "/auth/v1/webauthn/")
+        }
+        Route::AdminUpdateProvider | Route::AdminDeleteProvider | Route::AdminSetProviderSecret => {
+            extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
         }
         Route::Logout => caller
             .session_id
@@ -3259,64 +3642,8 @@ fn parse_provider_row(row: &SqlRow) -> Result<Option<UpstreamProvider>, String> 
     }))
 }
 
-/// Minimal provisioning: find user by email, or create a new row.
-async fn provision_from_upstream_profile(
-    qs: &dyn QueryStore,
-    profile: &crate::shared::upstream_client::UpstreamProfile,
-    ctx: &Ctx,
-) -> Result<String, String> {
-    if let (Some(email), true) = (&profile.email, profile.email_verified) {
-        if let Some(user_id) = find_user_by_email_lax(qs, email).await? {
-            return Ok(user_id);
-        }
-    }
-    let user_id = ctx
-        .require_env()
-        .map_err(|e| e.to_string())?
-        .ids()
-        .next_id()
-        .to_string();
-    let name = profile.name.as_deref().unwrap_or(&profile.sub);
-    let email = profile.email.as_deref().unwrap_or("");
-    let now = now_millis(ctx);
-    qs.execute(
-        "INSERT INTO users (id, email, username, password_hash, \
-         created_at, updated_at) VALUES (?, ?, ?, '', ?, ?)",
-        &[
-            DataValue::Text(user_id.clone()),
-            DataValue::Text(email.to_string()),
-            DataValue::Text(name.to_string()),
-            DataValue::Integer(now),
-            DataValue::Integer(now),
-        ],
-    )
-    .await
-    .map_err(|e| e.to_string())?;
-    Ok(user_id)
-}
-
-async fn find_user_by_email_lax(
-    qs: &dyn QueryStore,
-    email: &str,
-) -> Result<Option<String>, String> {
-    let mut stream = qs
-        .query(
-            "SELECT id FROM users WHERE email = ?",
-            &[DataValue::Text(email.to_lowercase())],
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    match stream.next().await {
-        Some(Ok(row)) => row
-            .get_by_name::<String>("id")
-            .map(Some)
-            .map_err(|e| format!("{e}")),
-        Some(Err(e)) => Err(format!("db: {e}")),
-        None => Ok(None),
-    }
-}
-
-/// The `PendingLogin` for a passkey or WebAuthn login (no client data).
+/// The `PendingLogin` for a passkey, WebAuthn, or passwordless email login
+/// (no client data).
 fn passkey_pending(method: &str) -> PendingLogin {
     PendingLogin {
         auth_method: method.to_string(),

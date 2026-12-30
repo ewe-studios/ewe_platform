@@ -248,6 +248,16 @@ impl<KV: KeyValueStore + Clone + 'static> Serve for ServeAdapter<KV> {
                     Err(e) => ConnectionResult::Close(Some(e)),
                 }
             }
+            Err(IdpError::ServiceUnavailable(msg)) => {
+                let err = serde_json::json!({
+                    "error": "service_unavailable",
+                    "error_description": msg,
+                });
+                match json_with_headers(&mut conn, 503, &err, &[]) {
+                    Ok(()) => ConnectionResult::Keep,
+                    Err(e) => ConnectionResult::Close(Some(e)),
+                }
+            }
         }
     }
 }
@@ -291,6 +301,9 @@ impl<KV: KeyValueStore + Clone + 'static> ServeFactory for ServeAdapter<KV> {
         }
         if let Some(service) = ctx.get::<Arc<ProviderService<dyn QueryStore>>>() {
             core = core.with_provider_service(Arc::clone(&*service));
+        }
+        if let Some(sender) = ctx.get::<Arc<dyn foundation_email::EmailSender>>() {
+            core = core.with_email_sender(Arc::clone(&*sender));
         }
         Self {
             core: Arc::new(core),

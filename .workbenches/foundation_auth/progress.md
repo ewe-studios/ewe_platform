@@ -4,30 +4,32 @@ Updated: 2026-12-30
 
 ## Active unit
 
-Wave 2: WebAssembly (Wasm) OpenID Connect (OIDC) issuer unblock, email login flows, and multi-tenancy stories (`00-platform-ownership`, `02-company-access`, `03-company-application-sign-in`).
+Wave 3: Multi-tenancy workbench stories (`00-platform-ownership`, `02-company-access`, `03-company-application-sign-in`) with `ewe_specs` executable specifications and `foundation_cedar` authorization.
 
 ## Current step
 
-Wave 1 is complete and verified across `foundation_auth`, `foundation_db`, `foundation_cedar`, `foundation_email`, and `cf-login-app`.
-Wave 2 starts next to enable the full `foundation_auth` issuer core on Wasm and wire `foundation_email` into magic link, email one-time passcode (OTP), and password reset delivery.
+Wave 2 is complete and verified across `foundation_db`, `foundation_email`, and `foundation_auth`.
+Wave 3 starts next to add multi-tenancy database migrations and implement stories `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in`.
 
 ## Done
 
 - Moved `specifications/98-foundation-auth-platform/` into `.workbenches/foundation_auth/`.
 - Completed `tasks/02-external-auth-and-secrets-research` with owner-approved research note `research/01-external-auth-and-secrets-research.md`.
-- Added missing `passkeys` database migration across `DB_CORE`, `auth_sqlite`, and `auth_postgres` (closed GitHub Issue #3065).
-- Built pure-Rust Web Authentication (WebAuthn) verifier at `backends/foundation_auth/src/shared/webauthn/` with 12 tests and Wasm support.
-- Implemented all six `remy-id` authorization controls and replaced four server handler stubs (`authorize`, `list_sessions`, password reset, KV-backed `PendingSignInStore` social login) in `foundation_auth` (fixes Issues #3066 and #3067).
-- Fixed Cloudflare D1 batch SQL statement splitting and binary blob decoding, added D1 session bookmarks, added atomic Durable Object `take` and `insert_if_absent_async` in `foundation_db`, and enabled Wasm compilation for `foundation_cedar` (fixes Issues #3068 and #3069).
-- Created `backends/foundation_email` with `MemoryEmailSender`, Cloudflare Workers `send_email` binding, Cloudflare REST API sender, and Amazon Web Services (AWS) Simple Email Service (SES) v2 sender, wired into `ci/packages.toml`.
-- Updated `backends/foundation_auth/examples/cf-login-app/` to remove D1 workarounds, support passkey-first and password-first bidirectional account credential flows on `/dashboard`, enable HTML auto-escaping, pass Miniflare end-to-end tests, and deploy live at `https://cf-login-app.trinoxf.workers.dev` (Version `d0135213-0ac2-412c-905a-7e5cef7cb9d3`).
-- Completed earlier domain groundwork: [discovery records](discovery/index.md), [story map](stories/context-map.md), [GOAL.md](GOAL.md), [RELEASE.md](RELEASE.md), and story specifications for `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in`.
+- Wave 1 (commit `6cfedc587d8a408713b2922802cecfd8cb130c31`, closed Issues `#3065` through `#3069`):
+  - Added `passkeys` migration (`029`/`0022`/`0002`), pure-Rust Web Authentication (WebAuthn) verifier, six `remy-id` production controls, four server handler fixes, Cloudflare D1 SQL batch splitter and BLOB decoder, D1 session bookmarks, Durable Object atomic `take`/`insert_if_absent_async`, `foundation_cedar` WebAssembly (Wasm) support, `foundation_email` crate, and live `cf-login-app` passkey/password bidirectional flows (`https://cf-login-app.trinoxf.workers.dev`, Version `d0135213-0ac2-412c-905a-7e5cef7cb9d3`).
+- Wave 2:
+  - Added `oauth_clients.allowed_audiences` migration (`030`/`0023`/`0003`) in `foundation_db` and persisted it in `foundation_auth/src/server/storage.rs`.
+  - Unblocked the full `foundation_auth` OpenID Connect (OIDC) server core on `wasm32-unknown-unknown` (`--no-default-features --features server,wasm,webauthn`), moved `argon2` to shared dependencies, gated native HTTP adapters, and added the Wasm check to `ci/packages.toml`.
+  - Replaced `webauthn-rs` and vendored OpenSSL with pure-Rust `crate::shared::webauthn` in `WebAuthnService` across native and Wasm.
+  - Added `ProviderCrypto::from_key_bytes`, fixed `ProvisioningService` timestamps and `password_hash`, wired `social_callback` through `ProvisioningService`, and mounted six `/auth/v1/admin/providers` routes behind `Admin { allow_bearer: false }`.
+  - Wired `foundation_email::EmailSender` into `IdpHandlerCore`, `IdpServer`, and `IdpConfig` for magic link login (`/auth/v1/magic-link/*`), 6-digit email one-time passcode (OTP) login (`/auth/v1/email-otp/*`), and password reset delivery.
+  - Fixed `dead_code` lint on `validate_http_origin` in `foundation_email/src/providers/http.rs` under `--no-default-features`.
+- Completed Wave 3 technical planning (`wave3-planner`) across stories `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in`.
 
 ## Next
 
-- Wave 2: Move `argon2` to shared dependencies, gate native HTTP server adapters for Wasm, replace `webauthn-rs` in `WebAuthnService` with `shared::webauthn`, refactor `ProviderCrypto` for injected keys, wire `social_callback` to `ProvisioningService`, mount `provider_admin` behind admin policy, add `oauth_clients.allowed_audiences` migration, and wire `foundation_email` into magic link, email OTP, password reset, and Time-Based One-Time Password (TOTP) routes.
-- Wave 3: Implement multi-tenancy stories `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in` with `#[scenario]` executable specifications and protocol drivers.
-- Wave 4: Build a new end-to-end multi-tenant showcase application and user interface (UI) under `backends/foundation_auth/examples/` with service and UI acceptance tests on Cloudflare Workers.
+- Wave 3: Add multi-tenancy migrations (`super_admin` singleton, `tenants`, `tenant_user_links`, `tenant_owner` singleton, `tenant_memberships`, `tenant_invitations`) in `foundation_db`, add `foundation_cedar` + `ewe_specs` to `foundation_auth`, and implement stories `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in` with `#[scenario]` executable specifications and protocol drivers.
+- Wave 4: Build a new end-to-end multi-tenant showcase application and user interface (UI) under `backends/foundation_auth/examples/` with service and UI acceptance tests on Cloudflare Workers and live browser verification.
 - Map `backends/foundation_auth` feature flags for GitHub Issue #1549 in `tasks/01-map-the-feature-matrix/task.md`.
 
 ## Blockers
@@ -36,10 +38,10 @@ Wave 2 starts next to enable the full `foundation_auth` issuer core on Wasm and 
 
 ## Last check report
 
-- Check: Wave 1 verification (`verify-wave1` + `fix-wave1-polish` + live browser check)
+- Check: Wave 2 verification (`verify-wave2`)
 - Result: pass
 - Evidence:
-  - `cargo fmt -p foundation_email -p foundation_auth -p foundation_db -p foundation_cedar -- --check` exits 0.
-  - `foundation_email` 16/16 passed; `foundation_db` 32/32 passed; `foundation_cedar` 25/25 passed; `foundation_auth` `webauthn_tests` 12/12, `auth_manager_tests` 22/22, `auth_primitives_tests` 15/15, `client_auth` 25/25, `credential_store_tests` 5/5, `foundation_auth_tests` 262/262 passed (including all 3 `integration::auth_security::session` tests after raising debug Argon2 timeout to 180000 ms).
-  - `cargo clippy -- -D warnings` and `wasm32-unknown-unknown` checks exit 0 across all four crates.
-  - `cf-login-app` Miniflare `node test.mjs` exits 0 and live browser checks on `https://cf-login-app.trinoxf.workers.dev` pass with zero console errors.
+  - `cargo fmt -p foundation_email -p foundation_auth -p foundation_db -- --check` exits 0.
+  - `cargo clippy -p foundation_email --no-default-features -- -D warnings`, `cargo clippy -p foundation_email --all-targets -- -D warnings`, and `cargo clippy -p foundation_auth --all-targets --features server-test -- -D warnings` exit 0.
+  - `wasm32-unknown-unknown` checks exit 0 for `foundation_auth` (`server,wasm,webauthn`), `foundation_email` (`wasm,wasm-cf-binding,aws-ses`), and `foundation_db` (`wasm,workers-rs,do-sql`).
+  - `foundation_email` 16/16, `foundation_db` migrations 55/55, `webauthn_tests` 12/12, `wave2` 7/7, and `hardening` 11/11 pass; `./target/uat/foundation-ci plan` exits 0.
