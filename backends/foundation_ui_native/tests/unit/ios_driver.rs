@@ -390,6 +390,57 @@ fn phase3_xctestrun_keepnever_patching_and_opt_in_retention() {
 }
 
 #[test]
+fn prepare_xctestrun_and_find_prebuilt_are_idempotent_across_30_sessions() {
+    let sample_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>ExplorerUITests</key>
+    <dict>
+        <key>SystemAttachmentLifetime</key>
+        <string>keepAlways</string>
+        <key>TestHostPath</key>
+        <string>__TESTROOT__/Explorer.app</string>
+    </dict>
+</dict>
+</plist>"#;
+
+    let temp = tempfile::tempdir().expect("temp dir");
+    let products = temp.path().join("Build/Products");
+    fs::create_dir_all(&products).expect("create products dir");
+    let original = products.join("component_explorer_iphonesimulator27.3-arm64.xctestrun");
+    let expected_patched =
+        products.join("component_explorer_iphonesimulator27.3-arm64.keepnever.xctestrun");
+    fs::write(&original, sample_xml).expect("write original xctestrun");
+
+    for _ in 0..30 {
+        let found = Simulator::find_prebuilt_xctestrun(temp.path(), "component_explorer")
+            .expect("find original xctestrun");
+        assert_eq!(
+            found, original,
+            "find_prebuilt_xctestrun must ignore .keepnever.xctestrun files"
+        );
+        let patched =
+            prepare_xctestrun_for_session(&found, false, 1024 * 1024).expect("patch xctestrun");
+        assert_eq!(patched, expected_patched);
+
+        let repatched = prepare_xctestrun_for_session(&patched, false, 1024 * 1024)
+            .expect("repatch existing keepnever xctestrun");
+        assert_eq!(
+            repatched, expected_patched,
+            "prepare_xctestrun_for_session must be idempotent"
+        );
+    }
+
+    let xctestruns: Vec<PathBuf> = fs::read_dir(&products)
+        .expect("read products dir")
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(|ext| ext.to_str()) == Some("xctestrun"))
+        .collect();
+    assert_eq!(xctestruns.len(), 2);
+}
+
+#[test]
 fn phase3_ips_crash_and_jetsam_parser() {
     let modern_crash = concat!(
         r#"{"app_name":"ComponentExplorer","bug_type":"309"}"#,

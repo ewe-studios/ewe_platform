@@ -78,6 +78,9 @@ impl Simulator {
             let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
                 continue;
             };
+            if name.ends_with(".keepnever.xctestrun") || name.contains(".keepnever.") {
+                continue;
+            }
             if !name.starts_with(&prefix) && name != format!("{scheme}.xctestrun") {
                 continue;
             }

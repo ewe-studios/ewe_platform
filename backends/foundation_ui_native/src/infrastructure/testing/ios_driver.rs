@@ -804,6 +804,7 @@ pub struct IosAcceptanceBridge {
     action_revision: AtomicU64,
     config: IosDriverConfig,
     result_bundle: PathBuf,
+    transport_failed: bool,
 }
 
 impl IosAcceptanceBridge {
@@ -820,6 +821,7 @@ impl IosAcceptanceBridge {
             action_revision: AtomicU64::new(1),
             config,
             result_bundle: PathBuf::new(),
+            transport_failed: false,
         }
     }
 
@@ -999,9 +1001,16 @@ impl IosAcceptanceBridge {
             action_revision: AtomicU64::new(1),
             config,
             result_bundle,
+            transport_failed: false,
         };
         bridge.send(IosCommand::Launch).await?;
         Ok(bridge)
+    }
+
+    /// Return `true` when the underlying `XCTest` runner transport failed.
+    #[must_use]
+    pub const fn has_transport_failure(&self) -> bool {
+        self.transport_failed
     }
 
     /// Return the active driver configuration.
@@ -1033,7 +1042,13 @@ impl IosAcceptanceBridge {
             )));
         };
         let encoded = command.encode();
-        let response = session.request(&encoded).await?;
+        let response = match session.request(&encoded).await {
+            Ok(response) => response,
+            Err(error) => {
+                self.transport_failed = true;
+                return Err(error);
+            }
+        };
         if !response.ok {
             let detail = response
                 .error
@@ -1742,10 +1757,13 @@ pub fn prepare_xctestrun_for_session(
         return Ok(source.to_path_buf());
     };
     let patched = patch_xctestrun_attachment_policy(&xml, false);
-    let stem = source
+    let mut stem = source
         .file_stem()
         .and_then(|s| s.to_str())
         .unwrap_or("patched");
+    while let Some(stripped) = stem.strip_suffix(".keepnever") {
+        stem = stripped;
+    }
     let dest_dir = source.parent().unwrap_or_else(|| Path::new("."));
     let dest = dest_dir.join(format!("{stem}.keepnever.xctestrun"));
     fs::write(&dest, patched).map_err(|error| {

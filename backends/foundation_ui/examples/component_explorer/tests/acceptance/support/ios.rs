@@ -125,12 +125,31 @@ fn env_flag_enabled(name: &str, default: bool) -> bool {
 /// Component owners write only thin `controls/<name>/ios.rs` glue calling this
 /// driver; zero per-component Swift code is required.
 pub(crate) struct IosExplorerDriver {
-    bridge: IosAcceptanceBridge,
+    bridge: Option<IosAcceptanceBridge>,
     udid: String,
     in_process_endpoint: Option<String>,
     reuse_session: bool,
     _server: Option<Loopback>,
     _simulator_lease: SimulatorLease,
+}
+
+impl Drop for IosExplorerDriver {
+    fn drop(&mut self) {
+        if !self.reuse_session {
+            return;
+        }
+        let Some(bridge) = self.bridge.take() else {
+            return;
+        };
+        if bridge.has_transport_failure() {
+            return;
+        }
+        return_pooled_bridge(PooledIosBridge {
+            udid: std::mem::take(&mut self.udid),
+            in_process_endpoint: self.in_process_endpoint.take(),
+            bridge,
+        });
+    }
 }
 
 impl IosExplorerDriver {
@@ -249,7 +268,7 @@ impl IosExplorerDriver {
                         if pooled.bridge.relaunch(relaunch).await.is_ok() {
                             pooled.bridge.set_screenshot_dir(screenshot_dir);
                             return Ok(Self {
-                                bridge: pooled.bridge,
+                                bridge: Some(pooled.bridge),
                                 udid,
                                 in_process_endpoint,
                                 reuse_session,
@@ -274,7 +293,7 @@ impl IosExplorerDriver {
         .await?;
 
         Ok(Self {
-            bridge,
+            bridge: Some(bridge),
             udid,
             in_process_endpoint,
             reuse_session,
@@ -283,12 +302,16 @@ impl IosExplorerDriver {
         })
     }
 
+    fn bridge_mut(&mut self) -> &mut IosAcceptanceBridge {
+        self.bridge.as_mut().expect("active iOS acceptance bridge")
+    }
+
     /// Open a component panel by its catalog title (for example `"Combobox"`).
     ///
     /// # Errors
     /// Returns an error when catalog navigation or panel opening fails.
     pub(crate) async fn open_panel(&mut self, title: &str) -> Result<(), TaskError> {
-        self.bridge.open_panel(title).await
+        self.bridge_mut().open_panel(title).await
     }
 
     /// Tap `panel-back` and return to the catalog screen.
@@ -297,7 +320,7 @@ impl IosExplorerDriver {
     /// Returns an error when the back button is missing or navigation fails.
     #[allow(dead_code)]
     pub(crate) async fn go_back(&mut self) -> Result<(), TaskError> {
-        self.bridge.go_back().await
+        self.bridge_mut().go_back().await
     }
 
     /// Tap an element by its accessibility identifier.
@@ -305,7 +328,7 @@ impl IosExplorerDriver {
     /// # Errors
     /// Returns an error when the element cannot be found or tapped.
     pub(crate) async fn tap(&mut self, id: &str) -> Result<(), TaskError> {
-        self.bridge.tap(id).await
+        self.bridge_mut().tap(id).await
     }
 
     /// Focus a text field by `id` and type `text`.
@@ -313,7 +336,7 @@ impl IosExplorerDriver {
     /// # Errors
     /// Returns an error when the element cannot be found or typed into.
     pub(crate) async fn type_text(&mut self, id: &str, text: &str) -> Result<(), TaskError> {
-        self.bridge.type_text(id, text).await
+        self.bridge_mut().type_text(id, text).await
     }
 
     /// Clear text from the field with `id`.
@@ -322,7 +345,7 @@ impl IosExplorerDriver {
     /// Returns an error when the field cannot be found or cleared.
     #[allow(dead_code)]
     pub(crate) async fn clear_text(&mut self, id: &str) -> Result<(), TaskError> {
-        self.bridge.clear_text(id).await
+        self.bridge_mut().clear_text(id).await
     }
 
     /// Dispatch a named keyboard key event.
@@ -331,7 +354,7 @@ impl IosExplorerDriver {
     /// Returns an error when the key event fails.
     #[allow(dead_code)]
     pub(crate) async fn press_key(&mut self, key: &str) -> Result<(), TaskError> {
-        self.bridge.press_key(key).await
+        self.bridge_mut().press_key(key).await
     }
 
     /// Scroll a scroll view in `direction` (`up`, `down`, `left`, `right`).
@@ -344,7 +367,7 @@ impl IosExplorerDriver {
         direction: &str,
         id: Option<&str>,
     ) -> Result<(), TaskError> {
-        self.bridge.scroll(direction, id).await
+        self.bridge_mut().scroll(direction, id).await
     }
 
     /// Read one element's state by accessibility identifier.
@@ -353,7 +376,7 @@ impl IosExplorerDriver {
     /// Returns an error when the runner query fails.
     #[allow(dead_code)]
     pub(crate) async fn read_element(&mut self, id: &str) -> Result<IosElementState, TaskError> {
-        self.bridge.read_element(id).await
+        self.bridge_mut().read_element(id).await
     }
 
     /// Read multiple elements' states in one round-trip.
@@ -365,7 +388,7 @@ impl IosExplorerDriver {
         &mut self,
         ids: &[&str],
     ) -> Result<Vec<IosElementState>, TaskError> {
-        self.bridge.read_elements(ids).await
+        self.bridge_mut().read_elements(ids).await
     }
 
     /// Wait for the configured settle delay inside the simulator runner.
@@ -374,7 +397,7 @@ impl IosExplorerDriver {
     /// Returns an error when the runner fails.
     #[allow(dead_code)]
     pub(crate) async fn wait_settled(&mut self) -> Result<(), TaskError> {
-        self.bridge.wait_settled().await
+        self.bridge_mut().wait_settled().await
     }
 
     /// Poll one element until `predicate` returns `true` or the settle timeout expires.
@@ -387,7 +410,7 @@ impl IosExplorerDriver {
         description: &str,
         predicate: impl FnMut(&IosElementState) -> bool,
     ) -> Result<IosElementState, TaskError> {
-        self.bridge
+        self.bridge_mut()
             .wait_for_element(id, description, predicate)
             .await
     }
@@ -402,7 +425,7 @@ impl IosExplorerDriver {
         description: &str,
         predicate: impl FnMut(&[IosElementState]) -> bool,
     ) -> Result<Vec<IosElementState>, TaskError> {
-        self.bridge
+        self.bridge_mut()
             .wait_for_elements(ids, description, predicate)
             .await
     }
@@ -416,7 +439,7 @@ impl IosExplorerDriver {
         &mut self,
         ids: &[&str],
     ) -> Result<Vec<IosElementState>, TaskError> {
-        self.bridge.wait_until_settled(ids).await
+        self.bridge_mut().wait_until_settled(ids).await
     }
 
     /// Scroll in `direction` until element `id` is visible on screen.
@@ -429,7 +452,7 @@ impl IosExplorerDriver {
         id: &str,
         direction: &str,
     ) -> Result<IosElementState, TaskError> {
-        self.bridge.scroll_until_visible(id, direction).await
+        self.bridge_mut().scroll_until_visible(id, direction).await
     }
 
     /// Capture a PNG screenshot from the simulator.
@@ -438,7 +461,7 @@ impl IosExplorerDriver {
     /// Returns an error when screenshot capture fails.
     #[allow(dead_code)]
     pub(crate) async fn capture_screenshot(&mut self, name: &str) -> Result<Vec<u8>, TaskError> {
-        self.bridge.capture_screenshot(name).await
+        self.bridge_mut().capture_screenshot(name).await
     }
 
     /// Return a healthy `ExplorerUITests` runner to the session pool when `reuse_session` is
@@ -447,15 +470,21 @@ impl IosExplorerDriver {
     /// # Errors
     /// Returns an error when the simulator runner reports a failure.
     pub(crate) async fn finish(mut self) -> TaskResult {
-        if self.reuse_session && self.bridge.health_check().await.unwrap_or(false) {
+        let Some(mut bridge) = self.bridge.take() else {
+            return Ok(());
+        };
+        if self.reuse_session
+            && !bridge.has_transport_failure()
+            && bridge.health_check().await.unwrap_or(false)
+        {
             return_pooled_bridge(PooledIosBridge {
-                udid: self.udid,
-                in_process_endpoint: self.in_process_endpoint,
-                bridge: self.bridge,
+                udid: std::mem::take(&mut self.udid),
+                in_process_endpoint: self.in_process_endpoint.take(),
+                bridge,
             });
             return Ok(());
         }
-        self.bridge.finish().await
+        bridge.finish().await
     }
 }
 

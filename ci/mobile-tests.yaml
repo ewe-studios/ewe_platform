@@ -40,6 +40,16 @@ suites:
         alert_dialog: "alert_dialog_live::android::"
         color_picker: "color_picker_sheet::"
         shell: "shell_scroll_android::"
+      component_skips:
+        diff:
+          - "editor_diff::"
+        sheet:
+          - "color_picker_sheet::"
+        button:
+          - "dropdown_button::"
+        picker:
+          - "date_picker::"
+          - "color_picker::"
     visuals:
       package: component_explorer
       test: visuals
@@ -48,6 +58,16 @@ suites:
         - "--test-threads=1"
       filter_template: "{component}::android::"
       component_filters: {}
+      component_skips:
+        diff:
+          - "editor_diff::"
+        sheet:
+          - "color_picker_sheet::"
+        button:
+          - "dropdown_button::"
+        picker:
+          - "date_picker::"
+          - "color_picker::"
   ios:
     acceptance:
       package: component_explorer
@@ -59,6 +79,16 @@ suites:
       component_filters:
         alert_dialog: "alert_dialog_live::ios::"
         color_picker: "color_picker_sheet::"
+      component_skips:
+        diff:
+          - "editor_diff::"
+        sheet:
+          - "color_picker_sheet::"
+        button:
+          - "dropdown_button::"
+        picker:
+          - "date_picker::"
+          - "color_picker::"
     visuals:
       package: component_explorer
       test: visuals
@@ -67,6 +97,16 @@ suites:
         - "--test-threads=1"
       filter_template: "{component}::ios::"
       component_filters: {}
+      component_skips:
+        diff:
+          - "editor_diff::"
+        sheet:
+          - "color_picker_sheet::"
+        button:
+          - "dropdown_button::"
+        picker:
+          - "date_picker::"
+          - "color_picker::"
 
 groups:
   tier1:

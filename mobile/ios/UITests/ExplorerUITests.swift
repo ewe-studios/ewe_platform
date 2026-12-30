@@ -406,6 +406,16 @@ final class ExplorerUITests: XCTestCase {
     timeout: TimeInterval,
     maxScroll: Int
   ) -> CommandResponse {
+    let existingTitle = readElement(id: "panel-title", in: app)
+    if existingTitle.exists && existingTitle.label == title {
+      return .success()
+    }
+    let existingBack = app.buttons["panel-back"].firstMatch
+    if existingBack.exists && existingBack.isHittable {
+      existingBack.tap()
+      _ = app.searchFields.firstMatch.waitForExistence(timeout: min(timeout, 5.0))
+    }
+
     let search = app.searchFields.firstMatch
     if search.exists || search.waitForExistence(timeout: timeout) {
       search.tap()

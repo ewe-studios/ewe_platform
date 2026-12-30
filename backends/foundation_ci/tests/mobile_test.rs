@@ -59,10 +59,18 @@ fn config_parses_and_validates_groups_and_overrides() {
     assert_eq!(android.steps[0].filter, "alert_dialog_live::android::");
     assert_eq!(android.steps[1].filter, "color_picker_sheet::");
     assert_eq!(android.steps[2].filter, "diff::android::");
+    assert_eq!(
+        android.steps[2].extra_args,
+        vec!["--test-threads=1", "--skip", "editor_diff::"]
+    );
     assert_eq!(android.steps[3].suite, MobileSuite::Visuals);
     assert_eq!(android.steps[3].filter, "alert_dialog::android::");
     assert_eq!(android.steps[4].filter, "color_picker::android::");
     assert_eq!(android.steps[5].filter, "diff::android::");
+    assert_eq!(
+        android.steps[5].extra_args,
+        vec!["--test-threads=1", "--skip", "editor_diff::"]
+    );
 
     let ios = &plan[1];
     assert_eq!(ios.platform, MobilePlatform::Ios);
@@ -70,6 +78,10 @@ fn config_parses_and_validates_groups_and_overrides() {
     assert_eq!(ios.steps[0].filter, "alert_dialog_live::ios::");
     assert_eq!(ios.steps[1].filter, "color_picker_sheet::");
     assert_eq!(ios.steps[2].filter, "diff::ios::");
+    assert_eq!(
+        ios.steps[2].extra_args,
+        vec!["--test-threads=1", "--skip", "editor_diff::"]
+    );
     assert_eq!(ios.steps[3].filter, "alert_dialog::ios::");
 }
 
@@ -254,7 +266,7 @@ fn dry_run_and_serialized_execution_match_expected_commands() {
     );
     assert_eq!(
         lines[1],
-        "ENV=emulator-5558 ARGS=test --offline --locked --profile uat -p component_explorer --features server,android-acceptance --test acceptance -- diff::android:: --test-threads=1"
+        "ENV=emulator-5558 ARGS=test --offline --locked --profile uat -p component_explorer --features server,android-acceptance --test acceptance -- diff::android:: --test-threads=1 --skip editor_diff::"
     );
     assert_eq!(
         lines[2],
@@ -262,7 +274,7 @@ fn dry_run_and_serialized_execution_match_expected_commands() {
     );
     assert_eq!(
         lines[3],
-        "ENV=emulator-5558 ARGS=test --offline --locked --profile uat -p component_explorer --features server,android-visuals --test visuals -- diff::android:: --test-threads=1"
+        "ENV=emulator-5558 ARGS=test --offline --locked --profile uat -p component_explorer --features server,android-visuals --test visuals -- diff::android:: --test-threads=1 --skip editor_diff::"
     );
 
     let stdout_ok = String::from_utf8_lossy(&run_ok.stdout);
@@ -792,9 +804,9 @@ echo "BIN ENV=$EWE_ANDROID_SERIAL ARGS=$*" >> "$TEST_BIN_LOG"
         bin_lines,
         vec![
             "BIN ENV=emulator-5558 ARGS=alert_dialog_live::android:: --test-threads=1",
-            "BIN ENV=emulator-5558 ARGS=diff::android:: --test-threads=1",
+            "BIN ENV=emulator-5558 ARGS=diff::android:: --test-threads=1 --skip editor_diff::",
             "BIN ENV=emulator-5558 ARGS=alert_dialog::android:: --test-threads=1",
-            "BIN ENV=emulator-5558 ARGS=diff::android:: --test-threads=1",
+            "BIN ENV=emulator-5558 ARGS=diff::android:: --test-threads=1 --skip editor_diff::",
         ]
     );
 }

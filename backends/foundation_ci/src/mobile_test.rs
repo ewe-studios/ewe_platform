@@ -387,6 +387,9 @@ pub struct SuiteConfig {
     /// Explicit filter overrides keyed by component name.
     #[serde(default)]
     pub component_filters: BTreeMap<String, String>,
+    /// Test name substrings passed as `--skip <pattern>` keyed by component name.
+    #[serde(default)]
+    pub component_skips: BTreeMap<String, Vec<String>>,
 }
 
 impl SuiteConfig {
@@ -400,6 +403,26 @@ impl SuiteConfig {
             return custom.clone();
         }
         self.filter_template.replace("{component}", component)
+    }
+
+    /// Resolve extra arguments for one component, appending `--skip` exclusions when no
+    /// explicit CLI filter override is active.
+    #[must_use]
+    pub fn resolve_extra_args(
+        &self,
+        component: &str,
+        override_filter: Option<&str>,
+    ) -> Vec<String> {
+        let mut args = self.extra_args.clone();
+        if override_filter.is_none() {
+            if let Some(skips) = self.component_skips.get(component) {
+                for skip in skips {
+                    args.push("--skip".to_owned());
+                    args.push(skip.clone());
+                }
+            }
+        }
+        args
     }
 }
 
@@ -609,6 +632,8 @@ impl MobileTestsConfig {
                 })?;
                 for component in &components {
                     let filter = suite_cfg.resolve_filter(component, request.filter.as_deref());
+                    let extra_args =
+                        suite_cfg.resolve_extra_args(component, request.filter.as_deref());
                     steps.push(PlannedStep {
                         component: component.clone(),
                         suite,
@@ -616,7 +641,7 @@ impl MobileTestsConfig {
                         test_target: suite_cfg.test.clone(),
                         features: suite_cfg.features.clone(),
                         filter,
-                        extra_args: suite_cfg.extra_args.clone(),
+                        extra_args,
                     });
                 }
             }
