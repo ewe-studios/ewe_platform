@@ -3085,6 +3085,8 @@ name = "foundation_storage"
 version = "0.0.1"
 dependencies = [
  "foundation_vfs",
+ "futures-core",
+ "serde",
 ]
 
 [[package]]

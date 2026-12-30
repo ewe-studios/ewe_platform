@@ -599,6 +599,10 @@ wasm-runs = ["--no-default-features --features wasm"]
 clippy-deny-warnings = true
 wasm = "enforce"
 
+[packages.foundation_storage_cas]
+clippy-deny-warnings = true
+wasm = "enforce"
+
 [packages.foundation_db]
 # Test the storage providers and fault injection helpers together.
 # Keep `rusqlite` separate because its native SQLite symbol set conflicts with `turso`/`libsql`.

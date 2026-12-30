@@ -245,6 +245,7 @@ derive_more = { version = ">=2.0", features = ["full"] }
 
 # Async stream combinators (bounded concurrency in the migration fleet runner).
 futures-channel = "0.3"
+futures-core = { version = "0.3", default-features = false }
 futures-util = "0.3"
 
 # Classless Inter-Domain Routing (CIDR) networks and address membership. The
@@ -267,6 +268,7 @@ time = "0.3"
 # delta stores that depend on `foundation_db`.
 foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.3" }
 foundation_storage = { path = "backends/foundation_storage", version = "0.0.1" }
+foundation_storage_cas = { path = "backends/foundation_storage_cas", version = "0.0.1" }
 foundation_resources = { path = "backends/foundation_resources", version = "0.2.1", default-features = false }
 # Publish the Apple observer source package before foundation_ui.
 ewe_mobile_ios = { path = "mobile/ios", version = "0.1.0" }

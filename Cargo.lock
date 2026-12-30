@@ -8178,6 +8178,21 @@ dependencies = [
  "foundation_core",
  "foundation_nativeapis",
  "foundation_vfs",
+ "futures-core",
+ "serde",
+]
+
+[[package]]
+name = "foundation_storage_cas"
+version = "0.0.1"
+dependencies = [
+ "ewe_specs",
+ "foundation_compact",
+ "foundation_core",
+ "foundation_storage",
+ "futures-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
