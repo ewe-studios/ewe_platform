@@ -2083,6 +2083,28 @@ export class FrameApplicator {
               triggerCancel();
             }, options);
             el.addEventListener("keydown", event => {
+              if (event.key === "Tab" && el.open) {
+                const selector = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]';
+                const tabbable = Array.from(el.querySelectorAll(selector)).filter(node => {
+                  if (node.tabIndex < 0 || node.closest("[hidden], [inert]")) return false;
+                  if (node.closest("dialog") !== el) return false;
+                  const r = node.getBoundingClientRect();
+                  return r.width > 0 && r.height > 0;
+                });
+                if (tabbable.length > 0) {
+                  const first = tabbable[0];
+                  const last = tabbable[tabbable.length - 1];
+                  const active = d.activeElement;
+                  if (event.shiftKey && (active === first || !el.contains(active))) {
+                    event.preventDefault();
+                    last.focus({ preventScroll: true });
+                  } else if (!event.shiftKey && (active === last || !el.contains(active))) {
+                    event.preventDefault();
+                    first.focus({ preventScroll: true });
+                  }
+                }
+                return;
+              }
               if (event.key !== "Escape") return;
               if (event.target?.closest?.("dialog") !== el) return;
               event.preventDefault();
@@ -2091,7 +2113,11 @@ export class FrameApplicator {
             }, options);
             if (m.kind === wire.NodeKind.MODAL) {
               el.addEventListener("click", event => {
-                if (event.target !== el || el.classList.contains("sheet-overlay-locked")) return;
+                if (
+                  event.target !== el
+                  || el.classList.contains("sheet-overlay-locked")
+                  || el.classList.contains("alert-dialog")
+                ) return;
                 const rect = el.getBoundingClientRect();
                 const syntheticZero = !event.isTrusted && event.clientX === 0 && event.clientY === 0;
                 const outside = syntheticZero

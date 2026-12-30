@@ -139,7 +139,8 @@ internal object ModalComponent {
     ) {
         val sheet = record.children.singleOrNull()?.let(store::record)
         val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
-        val overlayLocked = "sheet-overlay-locked" in classes
+        val isAlertDialog = "alert-dialog" in classes
+        val overlayLocked = "sheet-overlay-locked" in classes || isAlertDialog
         val noOverlay = "sheet-no-overlay" in classes
         val sheetPlacement = when {
             sheet?.kind == NodeKind.BOTTOM_SHEET || "sheet-bottom" in classes -> SheetPlacement.BOTTOM
@@ -156,7 +157,7 @@ internal object ModalComponent {
         val dismissedModals = LocalDismissedModals.current
         val hostScope = LocalHostScope.current
         if (dismissedModals?.get(modalKey) == true) return
-        val dismiss: (() -> Unit)? = if (overlayLocked) {
+        val dismiss: (() -> Unit)? = if (overlayLocked && !(isAlertDialog && cancel != null)) {
             null
         } else {
             {

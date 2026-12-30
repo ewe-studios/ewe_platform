@@ -992,6 +992,10 @@ extension View {
       || Self.hasClassToken("sheet-overlay-locked", in: node, children: screen.records(node))
   }
 
+  private var isAlertDialog: Bool {
+    Self.hasClassToken("alert-dialog", in: node, children: screen.records(node))
+  }
+
   private var hasNoOverlay: Bool {
     Self.hasClassToken("sheet-no-overlay", in: node, children: screen.records(node))
   }
@@ -1047,8 +1051,17 @@ extension View {
   }
 
   private func dismiss() {
-    guard !isLocked else { return }
+    guard !isLocked && !isAlertDialog else { return }
     guard let control = cancelControl(in: node) ?? singleActionFallback(in: node) else { return }
+    screen.bridge.send(.tap, node: control.id, value: control.props[.value]?.description ?? "")
+  }
+
+  private func escapeDismiss() {
+    guard !isLocked else { return }
+    let control = isAlertDialog
+      ? cancelControl(in: node)
+      : (cancelControl(in: node) ?? singleActionFallback(in: node))
+    guard let control else { return }
     screen.bridge.send(.tap, node: control.id, value: control.props[.value]?.description ?? "")
   }
 
@@ -1139,7 +1152,7 @@ extension View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .accessibilityAction(.escape, dismiss)
+    .accessibilityAction(.escape, escapeDismiss)
   }
 
   @ViewBuilder private var panel: some View {
