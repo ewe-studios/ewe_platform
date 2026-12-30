@@ -384,6 +384,13 @@ reason = "4 pedantic warnings; clear them and delete this override (#441)"
 # ---------------------------------------------------------------------------
 # Packages that need specific features for their tests.
 
+[packages.foundation_ai_js_providers]
+fmt = "enforce"
+clippy-deny-warnings = true
+runs = ["", "--no-default-features"]
+wasm = "enforce"
+wasm-runs = ["--no-default-features"]
+
 [packages.foundation_ai]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
 windows-tests = "none"

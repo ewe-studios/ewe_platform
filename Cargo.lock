@@ -5903,6 +5903,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_ai_js_providers"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "deno_core",
+ "deno_error",
+ "deno_fetch",
+ "deno_net",
+ "deno_permissions",
+ "deno_web",
+ "deno_webidl",
+ "derive_more",
+ "ewe_specs",
+ "foundation_ai",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "futures-lite",
+ "idna",
+ "js-sys",
+ "proptest",
+ "rustls 0.23.48",
+ "serde",
+ "serde_json",
+ "sys_traits",
+ "tokio",
+ "tracing",
+ "url",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "zeroize",
+]
+
+[[package]]
 name = "foundation_api_common"
 version = "0.0.4"
 dependencies = [

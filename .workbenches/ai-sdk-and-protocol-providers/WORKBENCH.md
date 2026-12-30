@@ -57,4 +57,4 @@ Use **Valtron** (`#[valtron::test]` or `#[valtron_test]`) for asynchronous execu
 
 ## Current focus
 
-Task 01 (`01-map-the-feature-matrix`) is complete; confirm the first focus story (default: Story 01 `01-js-provider-runtime`) with the owner and start Story 01 domain exploration. See [progress](progress.md).
+Story 01 (`01-js-provider-runtime`) passed all fresh verification gates and is ready for Story 02 (`02-official-js-sdk-providers`). See [progress](progress.md).
