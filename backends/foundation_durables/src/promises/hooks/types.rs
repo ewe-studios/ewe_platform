@@ -165,7 +165,7 @@ pub struct PromiseLifecycleEvent {
 
 /// Typed event persisted as JavaScript Object Notation (JSON) chunks in `PromiseServer` durable event streams.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", content = "payload", rename_all = "snake_case")]
 pub enum ServerEvent {
     /// Append-only audit event written to the `"audit"` stream.
     Audit(PromiseAuditEvent),

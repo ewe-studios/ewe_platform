@@ -3,11 +3,15 @@
 use crate::promises::core::config::{
     PromiseServerConfig, PromiseServerError, RegisterWorkerPayload, WorkerRegistration,
 };
+use crate::promises::hooks::driver::{drain_quarantine_bridge, json_content_type};
 use crate::promises::hooks::handle::PromiseServerHandleBackend;
 use crate::promises::hooks::{
-    HookConfig, HookError, HookRuntimeHandle, PromiseServerHandle, QuarantineAlertBridge,
-    ServerHook, StreamEventHook,
+    DurableEventStreams, HookConfig, HookError, HookRuntimeHandle, HookSignal, PrefixRouter,
+    PromiseLifecycleEvent, PromiseServerHandle, QuarantineAlertBridge, ServerEvent, ServerHook,
+    ServerHookContext, StreamEventHook,
 };
+#[cfg(feature = "multi")]
+use crate::promises::hooks::{QuarantineAlertDrainer, StreamEventHookDriver};
 use foundation_compact::crypto::SignatureVerifier;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
@@ -21,11 +25,14 @@ use foundation_core::durable::promises::shared::{
     ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
     TaskStatus, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest, UpdateDocumentRequest,
 };
-use foundation_core::durable::streams::shared::{DurableStreamVfs, StreamName};
+use foundation_core::durable::streams::shared::{
+    AppendRequest, Chunk, CreateSpec, DurableService, DurableStream, DurableStreamVfs, MemoryVfs,
+    StreamName,
+};
 use futures::future::BoxFuture;
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 type WorkerKey = (String, Vec<u8>);
 
@@ -37,6 +44,27 @@ pub trait WorkerNotifier: Send + Sync + 'static {
         notify_endpoint: &'a str,
         promise_id: PromiseId,
     ) -> BoxFuture<'a, ()>;
+}
+
+struct AttachedHooksRuntime {
+    streams: DurableEventStreams,
+    router: Arc<PrefixRouter>,
+    audit_pump_lock: futures::lock::Mutex<u64>,
+    quarantine_drain_lock: Arc<futures::lock::Mutex<()>>,
+    quarantine_bridge: Option<Arc<QuarantineAlertBridge>>,
+}
+
+struct AttachResetGuard<'a> {
+    flag: &'a AtomicBool,
+    armed: bool,
+}
+
+impl Drop for AttachResetGuard<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            self.flag.store(false, Ordering::Release);
+        }
+    }
 }
 
 /// Authoritative, WebAssembly-safe durable promise server core.
@@ -56,6 +84,8 @@ pub struct PromiseServer<S: PromiseStore> {
     quarantine_alert_bridge: Option<Arc<QuarantineAlertBridge>>,
     registered_hooks: Vec<Arc<dyn ServerHook>>,
     registered_stream_hooks: Vec<Arc<dyn StreamEventHook>>,
+    attaching_hooks: AtomicBool,
+    attached_hooks: OnceLock<Arc<AttachedHooksRuntime>>,
 }
 
 impl<S: PromiseStore> PromiseServer<S> {
@@ -83,6 +113,8 @@ impl<S: PromiseStore> PromiseServer<S> {
             quarantine_alert_bridge: None,
             registered_hooks: Vec::new(),
             registered_stream_hooks: Vec::new(),
+            attaching_hooks: AtomicBool::new(false),
+            attached_hooks: OnceLock::new(),
         }
     }
 
@@ -187,6 +219,131 @@ impl<S: PromiseStore> PromiseServer<S> {
         workers.retain(|_, reg| reg.expires_at_ms > now_ms);
     }
 
+    fn has_active_hooks(&self) -> bool {
+        self.attached_hooks.get().is_some()
+    }
+
+    async fn emit_prefix_lifecycle_event(
+        &self,
+        runtime: &AttachedHooksRuntime,
+        event: &foundation_core::durable::promises::shared::PromiseAuditEvent,
+        content_type: &foundation_core::durable::streams::shared::ContentType,
+    ) {
+        let Ok(Some(promise)) = self.store.get_by_id(event.promise_id).await else {
+            return;
+        };
+        let matched = runtime.router.matching_streams(&promise.unique_name);
+        if matched.is_empty() {
+            return;
+        }
+        let lifecycle = PromiseLifecycleEvent {
+            seq: event.seq,
+            event_type: event.event_type,
+            promise_id: event.promise_id,
+            unique_name: promise.unique_name,
+            root_scope: promise.root_scope,
+            action_name: promise.action_name,
+            version: promise.version,
+            status: promise.status,
+            ancestry_group_id: promise.ancestry_group_id,
+            occurred_at: event.occurred_at,
+        };
+        let Ok(bytes) = serde_json::to_vec(&ServerEvent::PromiseLifecycle(lifecycle)) else {
+            return;
+        };
+        for stream_name in matched {
+            if let Some(service) = runtime.streams.service_for(&stream_name) {
+                let req = AppendRequest {
+                    chunk: Chunk::new(bytes.clone()),
+                    content_type: Some(content_type.clone()),
+                    stream_seq: None,
+                    producer: None,
+                    close: false,
+                };
+                if service.append(&stream_name, req).await.is_ok() {
+                    runtime.router.notify_prefix(&stream_name);
+                }
+            }
+        }
+    }
+
+    async fn pump_hooks_after_mutation(&self) {
+        let Some(runtime) = self.attached_hooks.get() else {
+            return;
+        };
+
+        if runtime.router.has_quarantine_subscribers() {
+            if let (Some(bridge), Some(service)) = (
+                runtime.quarantine_bridge.as_ref(),
+                runtime
+                    .streams
+                    .service_for(&DurableEventStreams::quarantine_stream_name()),
+            ) {
+                drain_quarantine_bridge(
+                    bridge,
+                    &service,
+                    &runtime.router,
+                    &runtime.quarantine_drain_lock,
+                )
+                .await;
+            }
+        }
+
+        let need_audit = runtime.router.has_audit_subscribers();
+        let need_prefix = runtime.router.has_prefix_streams();
+        if !need_audit && !need_prefix {
+            return;
+        }
+
+        let mut last_seq = runtime.audit_pump_lock.lock().await;
+        let audit_name = DurableEventStreams::audit_stream_name();
+        let audit_service = if need_audit {
+            runtime.streams.service_for(&audit_name)
+        } else {
+            None
+        };
+        let content_type = json_content_type();
+        let mut after_seq = Some(*last_seq);
+
+        loop {
+            let Ok(page) = self
+                .store
+                .list_audit_page(AuditStreamFilter::default(), after_seq)
+                .await
+            else {
+                break;
+            };
+            if page.events.is_empty() {
+                break;
+            }
+            for event in page.events {
+                if let Some(service) = &audit_service {
+                    if let Ok(bytes) = serde_json::to_vec(&ServerEvent::Audit(event.clone())) {
+                        let req = AppendRequest {
+                            chunk: Chunk::new(bytes),
+                            content_type: Some(content_type.clone()),
+                            stream_seq: None,
+                            producer: None,
+                            close: false,
+                        };
+                        if service.append(&audit_name, req).await.is_ok() {
+                            runtime.router.notify_audit();
+                        }
+                    }
+                }
+                if need_prefix {
+                    self.emit_prefix_lifecycle_event(runtime, &event, &content_type)
+                        .await;
+                }
+                *last_seq = event.seq;
+            }
+            if page.next_after_seq.is_none() {
+                break;
+            }
+            after_seq = page.next_after_seq;
+        }
+    }
+
     /// Creates a taskless promise idempotently from a signed request.
     ///
     /// # Errors
@@ -196,10 +353,15 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<CreatePromiseRequest>,
     ) -> Result<CreateOutcome, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .create_promise(req)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Atomically creates a task-backed promise idempotently from a signed request.
@@ -232,11 +394,23 @@ impl<S: PromiseStore> PromiseServer<S> {
         }
         let action_name = req.payload.action_name.clone();
         let version = req.payload.version.clone();
-        let outcome = self
+        let outcome = match self
             .store
             .create_task(req)
             .await
-            .map_err(PromiseServerError::from)?;
+            .map_err(PromiseServerError::from)
+        {
+            Ok(outcome) => outcome,
+            Err(err) => {
+                if self.has_active_hooks() {
+                    self.pump_hooks_after_mutation().await;
+                }
+                return Err(err);
+            }
+        };
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
         let is_delayed = outcome
             .promise()
             .start_at
@@ -313,10 +487,15 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<LockTaskRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .lock_task(req)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Renews the active lease of a locked task for the owning worker.
@@ -328,10 +507,15 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<RenewLeaseRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .renew_lease(req)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Voluntarily releases the active lock held by the owning worker.
@@ -343,10 +527,15 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<ReleaseLockRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .release_lock(req)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Runs server-clock lease expiry for one promise identifier.
@@ -355,10 +544,15 @@ impl<S: PromiseStore> PromiseServer<S> {
     ///
     /// Returns [`PromiseServerError`] when storage fails.
     pub async fn expire_lease(&self, id: PromiseId) -> Result<Promise, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .expire_lease(id)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Settles a taskless promise into `Resolved` or `RejectedFailed`.
@@ -370,10 +564,15 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<SettlePromiseRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .settle_promise(req)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Atomically settles a locked task and its linked promise.
@@ -385,10 +584,15 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<SettleTaskRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .settle_task(req)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Cancels a promise and cascades to pending descendants.
@@ -400,10 +604,15 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<CancelPromiseRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .cancel(req)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Runs server-clock deadline expiry for one promise identifier.
@@ -412,10 +621,15 @@ impl<S: PromiseStore> PromiseServer<S> {
     ///
     /// Returns [`PromiseServerError`] when storage fails.
     pub async fn expire_deadline(&self, id: PromiseId) -> Result<Promise, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .expire_deadline(id)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Updates or clears the attached document on a pending promise.
@@ -427,10 +641,15 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<UpdateDocumentRequest>,
     ) -> Result<Promise, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .update_document(req)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Lists append-only audit events matching `query` in strict ascending `seq` order.
@@ -670,11 +889,23 @@ impl<S: PromiseStore> PromiseServer<S> {
     ///
     /// Returns [`PromiseServerError`] when storage fails.
     pub async fn tick_schedules(&self) -> Result<TickSchedulesReport, PromiseServerError> {
-        let report = self
+        let report = match self
             .store
             .tick_schedules()
             .await
-            .map_err(PromiseServerError::from)?;
+            .map_err(PromiseServerError::from)
+        {
+            Ok(report) => report,
+            Err(err) => {
+                if self.has_active_hooks() {
+                    self.pump_hooks_after_mutation().await;
+                }
+                return Err(err);
+            }
+        };
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
         if let Some(notifier) = &self.notifier {
             for promise_id in report
                 .fired_promise_ids
@@ -734,10 +965,15 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<ClearQuarantineRequest>,
     ) -> Result<Option<QuarantineRecord>, PromiseServerError> {
-        self.store
+        let result = self
+            .store
             .clear_quarantine(req)
             .await
-            .map_err(PromiseServerError::from)
+            .map_err(PromiseServerError::from);
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
+        result
     }
 
     /// Reads the current [`AncestrySnapshot`] for `ancestry_group_id`, optionally excluding
@@ -769,11 +1005,23 @@ impl<S: PromiseStore> PromiseServer<S> {
         &self,
         req: SignedRequest<TriggerPromiseRequest>,
     ) -> Result<TriggerOutcome, PromiseServerError> {
-        let outcome = self
+        let outcome = match self
             .store
             .trigger_promise(req)
             .await
-            .map_err(PromiseServerError::from)?;
+            .map_err(PromiseServerError::from)
+        {
+            Ok(outcome) => outcome,
+            Err(err) => {
+                if self.has_active_hooks() {
+                    self.pump_hooks_after_mutation().await;
+                }
+                return Err(err);
+            }
+        };
+        if self.has_active_hooks() {
+            self.pump_hooks_after_mutation().await;
+        }
         let promise = outcome.promise();
         let is_delayed = promise
             .start_at
@@ -882,23 +1130,208 @@ impl<S: PromiseStore + 'static> PromiseServer<S> {
         PromiseServerHandle::new(backend)
     }
 
+    fn resolve_vfs_for_stream(&self, stream_name: &StreamName) -> Arc<dyn DurableStreamVfs> {
+        if stream_name == &DurableEventStreams::audit_stream_name() {
+            self.audit_stream_vfs
+                .clone()
+                .or_else(|| self.default_event_stream_vfs.clone())
+                .unwrap_or_else(|| Arc::new(MemoryVfs::new()))
+        } else if stream_name == &DurableEventStreams::quarantine_stream_name() {
+            self.quarantine_stream_vfs
+                .clone()
+                .or_else(|| self.default_event_stream_vfs.clone())
+                .unwrap_or_else(|| Arc::new(MemoryVfs::new()))
+        } else {
+            self.prefix_stream_vfs
+                .get(stream_name)
+                .cloned()
+                .or_else(|| self.default_event_stream_vfs.clone())
+                .unwrap_or_else(|| Arc::new(MemoryVfs::new()))
+        }
+    }
+
+    async fn read_current_max_audit_seq(&self) -> Result<u64, HookError> {
+        let mut max_seq = 0_u64;
+        let mut after_seq = None;
+        loop {
+            let page = self
+                .store
+                .list_audit_page(AuditStreamFilter::default(), after_seq)
+                .await
+                .map_err(PromiseServerError::from)?;
+            if let Some(last) = page.events.last() {
+                max_seq = last.seq;
+            }
+            if page.next_after_seq.is_none() {
+                break;
+            }
+            after_seq = page.next_after_seq;
+        }
+        Ok(max_seq)
+    }
+
+    async fn init_subscribed_streams(
+        &self,
+        router: &PrefixRouter,
+    ) -> Result<DurableEventStreams, HookError> {
+        let mut services = BTreeMap::new();
+        let json_type = json_content_type();
+        for stream_name in router.subscribed_stream_names() {
+            let vfs = self.resolve_vfs_for_stream(&stream_name);
+            let service = Arc::new(DurableService::new(DurableStream::new(vfs, &self.ctx)));
+            let spec = CreateSpec {
+                content_type: Some(json_type.clone()),
+                ..CreateSpec::default()
+            };
+            let _ = service
+                .create(stream_name.clone(), spec)
+                .await
+                .map_err(|err| HookError::Stream(err.to_string()))?;
+            services.insert(stream_name, service);
+        }
+        Ok(DurableEventStreams::new(services))
+    }
+
+    #[cfg(feature = "multi")]
+    fn schedule_hook_drivers(
+        &self,
+        stream_hook_entries: Vec<(Arc<dyn StreamEventHook>, StreamName, HookSignal)>,
+        hook_ctx: &ServerHookContext,
+        router: &Arc<PrefixRouter>,
+        event_streams: &DurableEventStreams,
+        quarantine_bridge: Option<&Arc<QuarantineAlertBridge>>,
+        quarantine_drain_lock: &Arc<futures::lock::Mutex<()>>,
+    ) -> Result<(), HookError> {
+        for (hook, stream_name, signal) in stream_hook_entries {
+            let driver = StreamEventHookDriver::new(
+                hook,
+                hook_ctx.clone(),
+                stream_name,
+                signal,
+                self.hook_config.clone(),
+            );
+            foundation_core::valtron::send(driver)
+                .map_err(|err| HookError::Runtime(format!("schedule stream hook driver: {err}")))?;
+        }
+        if router.has_quarantine_subscribers() {
+            if let (Some(bridge), Some(service)) = (
+                quarantine_bridge,
+                event_streams.service_for(&DurableEventStreams::quarantine_stream_name()),
+            ) {
+                let drainer = QuarantineAlertDrainer::new(
+                    Arc::clone(bridge),
+                    service,
+                    Arc::clone(router),
+                    Arc::clone(quarantine_drain_lock),
+                    self.hook_config.clone(),
+                );
+                foundation_core::valtron::send(drainer).map_err(|err| {
+                    HookError::Runtime(format!("schedule quarantine drainer: {err}"))
+                })?;
+            }
+        }
+        Ok(())
+    }
+
     /// Validates subscriptions, initializes subscribed durable streams, and attaches registered hooks.
     ///
     /// # Errors
     ///
     /// Returns [`HookError`] when validation fails, hooks are already attached, or stream setup fails.
-    #[allow(clippy::unused_async)]
     pub async fn attach_hooks(self: &Arc<Self>) -> Result<HookRuntimeHandle, HookError> {
-        let _ = (
-            &self.default_event_stream_vfs,
-            &self.audit_stream_vfs,
-            &self.quarantine_stream_vfs,
-            &self.prefix_stream_vfs,
-            &self.quarantine_alert_bridge,
-            &self.registered_hooks,
-            &self.registered_stream_hooks,
+        if self.attached_hooks.get().is_some() || self.attaching_hooks.swap(true, Ordering::AcqRel)
+        {
+            return Err(HookError::AlreadyAttached);
+        }
+        let mut reset_guard = AttachResetGuard {
+            flag: &self.attaching_hooks,
+            armed: true,
+        };
+
+        let mut router = PrefixRouter::new(self.hook_config.max_prefix_streams);
+        let mut all_signals = Vec::with_capacity(
+            self.registered_hooks
+                .len()
+                .saturating_add(self.registered_stream_hooks.len()),
         );
-        todo!("Story 14 Step 3")
+        let mut server_hook_entries = Vec::with_capacity(self.registered_hooks.len());
+        let mut stream_hook_entries = Vec::with_capacity(self.registered_stream_hooks.len());
+
+        for hook in &self.registered_hooks {
+            let signal = HookSignal::bounded(self.hook_config.notification_queue_capacity);
+            for subscription in hook.subscriptions() {
+                router.register_server_hook_subscription(&subscription, signal.clone())?;
+            }
+            all_signals.push(signal.clone());
+            server_hook_entries.push((Arc::clone(hook), signal));
+        }
+        for hook in &self.registered_stream_hooks {
+            let signal = HookSignal::bounded(self.hook_config.notification_queue_capacity);
+            let stream_name =
+                router.register_stream_hook_subscription(&hook.subscription(), signal.clone())?;
+            all_signals.push(signal.clone());
+            stream_hook_entries.push((Arc::clone(hook), stream_name, signal));
+        }
+
+        let event_streams = self.init_subscribed_streams(&router).await?;
+        let initial_seq = if router.has_audit_subscribers() || router.has_prefix_streams() {
+            self.read_current_max_audit_seq().await?
+        } else {
+            0
+        };
+
+        let router = Arc::new(router);
+        let quarantine_drain_lock = Arc::new(futures::lock::Mutex::new(()));
+        let quarantine_bridge = if router.has_quarantine_subscribers() {
+            if let Some(bridge) = &self.quarantine_alert_bridge {
+                bridge.set_active(true);
+            }
+            self.quarantine_alert_bridge.clone()
+        } else {
+            None
+        };
+
+        let runtime = Arc::new(AttachedHooksRuntime {
+            streams: event_streams.clone(),
+            router: Arc::clone(&router),
+            audit_pump_lock: futures::lock::Mutex::new(initial_seq),
+            quarantine_drain_lock: Arc::clone(&quarantine_drain_lock),
+            quarantine_bridge: quarantine_bridge.clone(),
+        });
+        if self.attached_hooks.set(runtime).is_err() {
+            return Err(HookError::AlreadyAttached);
+        }
+        reset_guard.armed = false;
+
+        let hook_ctx = ServerHookContext {
+            server: self.handle(),
+            streams: event_streams.clone(),
+        };
+        for (hook, signal) in server_hook_entries {
+            if let Err(err) = hook.on_attach(hook_ctx.clone(), signal) {
+                for sig in &all_signals {
+                    sig.close();
+                }
+                if let Some(bridge) = &quarantine_bridge {
+                    bridge.close();
+                }
+                return Err(err);
+            }
+        }
+
+        #[cfg(feature = "multi")]
+        self.schedule_hook_drivers(
+            stream_hook_entries,
+            &hook_ctx,
+            &router,
+            &event_streams,
+            quarantine_bridge.as_ref(),
+            &quarantine_drain_lock,
+        )?;
+        #[cfg(not(feature = "multi"))]
+        let _ = (&stream_hook_entries, &hook_ctx, &quarantine_drain_lock);
+
+        Ok(HookRuntimeHandle::new(all_signals, quarantine_bridge))
     }
 }
 

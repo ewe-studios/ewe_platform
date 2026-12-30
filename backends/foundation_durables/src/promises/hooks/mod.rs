@@ -3,12 +3,14 @@
 pub mod bridge;
 pub mod driver;
 pub mod handle;
+pub mod router;
 pub mod streams;
 pub mod types;
 
 pub use bridge::QuarantineAlertBridge;
-pub use driver::HookRuntimeHandle;
+pub use driver::{HookRuntimeHandle, QuarantineAlertDrainer, StreamEventHookDriver};
 pub use handle::{AuditPageStream, PromisePageStream, PromiseServerHandle};
+pub use router::{normalize_and_validate_prefix, PrefixRouter};
 pub use streams::DurableEventStreams;
 pub use types::{
     HookConfig, HookError, HookNotification, HookSignal, HookSubscription, PromiseLifecycleEvent,

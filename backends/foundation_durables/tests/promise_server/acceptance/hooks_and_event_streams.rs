@@ -531,17 +531,162 @@ impl HooksAndEventStreamsDsl {
                     .with_stream_hook(Arc::clone(&orders_hook) as Arc<dyn StreamEventHook>),
             );
 
-        // Create a pre-attach promise so attach_hooks initializes last_emitted_seq past it.
+        // Create and lock root parent tasks before attach_hooks so child promises satisfy lineage rules.
         let now = self.env.now_ms();
-        let _ = server
-            .create_promise(self.env.sign(
+        let parent_lease_ms = i64::try_from(DEFAULT_DEADLINE_MS).expect("lease ms");
+        let orders_root_created = server
+            .create_task(self.env.sign(
                 ActorRole::Requester,
-                CreatePromiseRequest {
-                    unique_name: String::from("orders.preattach"),
+                CreateTaskRequest {
+                    unique_name: String::from("orders"),
                     root_scope: String::from("orders"),
                     parent: None,
                     parent_fence: None,
                     detached: false,
+                    action_name: String::from("root"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::json(json!({ "root": "orders" })),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(now + DEFAULT_DEADLINE_MS),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    awaiting_trigger: false,
+                },
+            ))
+            .await
+            .expect("create orders root");
+        let orders_root = server
+            .lock_task(self.env.sign(
+                ActorRole::WorkerA,
+                LockTaskRequest {
+                    promise_id: orders_root_created.id(),
+                    lease_duration_ms: parent_lease_ms,
+                },
+            ))
+            .await
+            .expect("lock orders root");
+        let orders_root_fence = orders_root.task.as_ref().expect("orders root task").fence;
+
+        let orders_eu_created = server
+            .create_task(self.env.sign(
+                ActorRole::WorkerA,
+                CreateTaskRequest {
+                    unique_name: String::from("orders.eu"),
+                    root_scope: String::from("orders"),
+                    parent: Some(orders_root.id),
+                    parent_fence: Some(orders_root_fence),
+                    detached: true,
+                    action_name: String::from("region"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::json(json!({ "region": "eu" })),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(now + DEFAULT_DEADLINE_MS),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    awaiting_trigger: false,
+                },
+            ))
+            .await
+            .expect("create orders.eu parent");
+        let orders_eu = server
+            .lock_task(self.env.sign(
+                ActorRole::WorkerA,
+                LockTaskRequest {
+                    promise_id: orders_eu_created.id(),
+                    lease_duration_ms: parent_lease_ms,
+                },
+            ))
+            .await
+            .expect("lock orders.eu parent");
+        let orders_eu_fence = orders_eu.task.as_ref().expect("orders.eu task").fence;
+
+        let alt_orders_created = server
+            .create_task(self.env.sign(
+                ActorRole::Requester,
+                CreateTaskRequest {
+                    unique_name: String::from("orders2"),
+                    root_scope: String::from("orders2"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("root"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::json(json!({ "root": "orders2" })),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(now + DEFAULT_DEADLINE_MS),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    awaiting_trigger: false,
+                },
+            ))
+            .await
+            .expect("create orders2 root");
+        let alt_orders = server
+            .lock_task(self.env.sign(
+                ActorRole::WorkerA,
+                LockTaskRequest {
+                    promise_id: alt_orders_created.id(),
+                    lease_duration_ms: parent_lease_ms,
+                },
+            ))
+            .await
+            .expect("lock orders2 root");
+        let alt_orders_fence = alt_orders.task.as_ref().expect("orders2 root task").fence;
+
+        let billing_root_created = server
+            .create_task(self.env.sign(
+                ActorRole::Requester,
+                CreateTaskRequest {
+                    unique_name: String::from("billing"),
+                    root_scope: String::from("billing"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("root"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::json(json!({ "root": "billing" })),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(now + DEFAULT_DEADLINE_MS),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    awaiting_trigger: false,
+                },
+            ))
+            .await
+            .expect("create billing root");
+        let billing_root = server
+            .lock_task(self.env.sign(
+                ActorRole::WorkerA,
+                LockTaskRequest {
+                    promise_id: billing_root_created.id(),
+                    lease_duration_ms: parent_lease_ms,
+                },
+            ))
+            .await
+            .expect("lock billing root");
+        let billing_root_fence = billing_root.task.as_ref().expect("billing root task").fence;
+
+        let _ = server
+            .create_promise(self.env.sign(
+                ActorRole::WorkerA,
+                CreatePromiseRequest {
+                    unique_name: String::from("orders.preattach"),
+                    root_scope: String::from("orders"),
+                    parent: Some(orders_root.id),
+                    parent_fence: Some(orders_root_fence),
+                    detached: true,
                     action_name: String::from("charge"),
                     version: Some(String::from("1.0.0")),
                     data: PromisePayload::json(json!({ "stage": "pre" })),
@@ -556,24 +701,37 @@ impl HooksAndEventStreamsDsl {
             ))
             .await
             .expect("create pre-attach promise");
-        self.watermark_seq_before_attach = 1;
+        let pre_audit = server
+            .list_audit_page(AuditStreamFilter::default(), None)
+            .await
+            .expect("read pre-attach audit watermark");
+        self.watermark_seq_before_attach = pre_audit.events.last().map_or(0, |event| event.seq);
 
         let handle = server.attach_hooks().await.expect("attach hooks");
 
         // Create matching ("orders.100", "orders.eu::123") and non-matching ("orders2.100", "billing.200") promises.
-        for name in ["orders.100", "orders.eu::123", "orders2.100", "billing.200"] {
+        for (name, root_scope, parent_id, parent_fence) in [
+            ("orders.100", "orders", orders_root.id, orders_root_fence),
+            ("orders.eu::123", "orders", orders_eu.id, orders_eu_fence),
+            ("orders2.100", "orders2", alt_orders.id, alt_orders_fence),
+            (
+                "billing.200",
+                "billing",
+                billing_root.id,
+                billing_root_fence,
+            ),
+        ] {
             self.env.advance_ms(100);
             let now = self.env.now_ms();
-            let root_scope = name.split('.').next().unwrap_or(name).to_owned();
             let created = server
                 .create_promise(self.env.sign(
-                    ActorRole::Requester,
+                    ActorRole::WorkerA,
                     CreatePromiseRequest {
                         unique_name: name.to_owned(),
-                        root_scope,
-                        parent: None,
-                        parent_fence: None,
-                        detached: false,
+                        root_scope: root_scope.to_owned(),
+                        parent: Some(parent_id),
+                        parent_fence: Some(parent_fence),
+                        detached: true,
                         action_name: String::from("charge"),
                         version: Some(String::from("1.0.0")),
                         data: PromisePayload::json(json!({ "name": name })),
@@ -590,7 +748,7 @@ impl HooksAndEventStreamsDsl {
                 .expect("create promise");
             let _ = server
                 .settle_promise(self.env.sign(
-                    ActorRole::Requester,
+                    ActorRole::WorkerA,
                     SettlePromiseRequest {
                         promise_id: created.id(),
                         version: String::from("1.0.0"),
@@ -612,13 +770,13 @@ impl HooksAndEventStreamsDsl {
         let now = self.env.now_ms();
         let q_task = server
             .create_task(self.env.sign(
-                ActorRole::Requester,
+                ActorRole::WorkerA,
                 CreateTaskRequest {
                     unique_name: String::from("billing.q1"),
                     root_scope: String::from("billing"),
-                    parent: None,
-                    parent_fence: None,
-                    detached: false,
+                    parent: Some(billing_root.id),
+                    parent_fence: Some(billing_root_fence),
+                    detached: true,
                     action_name: String::from("flaky_action"),
                     version: String::from("1.0.0"),
                     data: PromisePayload::json(json!({})),
@@ -661,13 +819,13 @@ impl HooksAndEventStreamsDsl {
 
         let blocked = server
             .create_task(self.env.sign(
-                ActorRole::Requester,
+                ActorRole::WorkerA,
                 CreateTaskRequest {
                     unique_name: String::from("billing.q2"),
                     root_scope: String::from("billing"),
-                    parent: None,
-                    parent_fence: None,
-                    detached: false,
+                    parent: Some(billing_root.id),
+                    parent_fence: Some(billing_root_fence),
+                    detached: true,
                     action_name: String::from("flaky_action"),
                     version: String::from("1.0.0"),
                     data: PromisePayload::json(json!({})),
@@ -723,13 +881,13 @@ impl HooksAndEventStreamsDsl {
         let now = self.env.now_ms();
         let _ = server2
             .create_promise(self.env.sign(
-                ActorRole::Requester,
+                ActorRole::WorkerA,
                 CreatePromiseRequest {
                     unique_name: String::from("orders.300"),
                     root_scope: String::from("orders"),
-                    parent: None,
-                    parent_fence: None,
-                    detached: false,
+                    parent: Some(orders_root.id),
+                    parent_fence: Some(orders_root_fence),
+                    detached: true,
                     action_name: String::from("charge"),
                     version: Some(String::from("1.0.0")),
                     data: PromisePayload::json(json!({ "resumed": true })),
@@ -869,8 +1027,8 @@ impl HooksAndEventStreamsDsl {
                 .create_promise(self.env.sign(
                     ActorRole::Requester,
                     CreatePromiseRequest {
-                        unique_name: format!("bg.item.{idx}"),
-                        root_scope: String::from("bg"),
+                        unique_name: format!("bg-item-{idx}"),
+                        root_scope: format!("bg-item-{idx}"),
                         parent: None,
                         parent_fence: None,
                         detached: false,
@@ -919,7 +1077,7 @@ impl HooksAndEventStreamsDsl {
     fn then_background_hook_streamed_resolved_promises_and_pruned_audit_logs(&self) {
         let hook = self.background_hook.as_ref().expect("background hook");
         assert!(hook.is_done());
-        assert_eq!(hook.promise_names(), vec!["bg.item.1", "bg.item.3"]);
+        assert_eq!(hook.promise_names(), vec!["bg-item-1", "bg-item-3"]);
         assert_eq!(hook.archived_count(), 5);
         assert_eq!(hook.pruned_count(), 5);
         assert_eq!(self.remaining_audit_after_prune, 0);
@@ -939,8 +1097,8 @@ impl HooksAndEventStreamsDsl {
             .create_promise(self.env.sign(
                 ActorRole::Requester,
                 CreatePromiseRequest {
-                    unique_name: String::from("zero.overhead.1"),
-                    root_scope: String::from("zero"),
+                    unique_name: String::from("zero-overhead-1"),
+                    root_scope: String::from("zero-overhead-1"),
                     parent: None,
                     parent_fence: None,
                     detached: false,
@@ -1048,8 +1206,7 @@ impl<'a> HooksAndEventStreamsSpec<'a> {
     pub async fn routes_prefix_audit_and_quarantine_events_with_per_stream_vfs_and_resume(
         &mut self,
     ) {
-        self.when_running_full_event_stream_routing_and_resume_flow()
-            .await;
+        Box::pin(self.when_running_full_event_stream_routing_and_resume_flow()).await;
         self.then_event_streams_routed_isolated_vfs_and_resumed_cleanly()
             .await;
     }

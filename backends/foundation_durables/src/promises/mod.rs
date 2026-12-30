@@ -22,10 +22,11 @@ pub use core::{
     TriggerStreamMessage, TriggerStreamReader, WorkerNotifier, WorkerRegistration,
 };
 pub use hooks::{
-    AuditPageStream, DurableEventStreams, HookConfig, HookError, HookNotification,
-    HookRuntimeHandle, HookSignal, HookSubscription, PromiseLifecycleEvent, PromisePageStream,
-    PromiseServerHandle, QuarantineAlertBridge, ServerEvent, ServerHook, ServerHookContext,
-    StreamEventHook,
+    normalize_and_validate_prefix, AuditPageStream, DurableEventStreams, HookConfig, HookError,
+    HookNotification, HookRuntimeHandle, HookSignal, HookSubscription, PrefixRouter,
+    PromiseLifecycleEvent, PromisePageStream, PromiseServerHandle, QuarantineAlertBridge,
+    QuarantineAlertDrainer, ServerEvent, ServerHook, ServerHookContext, StreamEventHook,
+    StreamEventHookDriver,
 };
 pub use http::{HttpJsonResponse, PromiseJsonRouter};
 

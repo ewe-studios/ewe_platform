@@ -2,7 +2,7 @@
 
 ## Active unit
 
-Story 13 on branch `feat/story-13-external-triggers-and-metrics` adds external-trigger promises, `TriggerStreamReader`, operational failure metrics, and dead-letter listing across `foundation_compact`, `foundation_core`, `foundation_db`, and `foundation_durables`.
+Story 14 on branch `feat/story-14-hooks-and-event-streams` adds paginated store streaming, audit-log pruning, server hooks, `QuarantineAlertBridge`, per-stream durable event streams, and segment-safe prefix routing across `foundation_core`, `foundation_db`, and `foundation_durables`.
 
 ## Pull Request Status
 
@@ -19,6 +19,17 @@ Story 13 on branch `feat/story-13-external-triggers-and-metrics` adds external-t
 11. **Story 11**: `feat/story-11-durables-streams` — Step 1 (scaffolding and frozen acceptance tests) and Step 2 (full runtime implementation) are complete. This unit adds `foundation_durables::streams::{core, native, worker, client}` over `DurableService`, `DurableHandler`, `DurableWsHandler`, `ConnectRpcAdapter`, `DoSqlExecutor`, `D1Executor`, `R2BlockStore`, `NetioTransport`, `WasmFetchStreamTransport`, and `StubStreamTransport`.
 12. **Story 12**: `feat/story-12-cron-calendars-and-windows` — Steps 1, 2, and 3 are complete. This unit adds `HolidayCalendar`, `HolidayPolicy`, `HolidayRule`, `ObservedRule`, `CalendarDate`, `DateRange`, and `Weekday` in `foundation_compact::cron`, wires schedule calendar limits and evaluation into `foundation_core` and `foundation_db`, and exposes lossless Protocol Buffers (Protobuf), Connect Remote Procedure Call (ConnectRPC), and plain Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) support in `foundation_durables`.
 13. **Story 13**: `feat/story-13-external-triggers-and-metrics` — Steps 1, 2, and 3 are complete. This unit adds `CalendarDate::utc_day_bounds_ms`, trigger-gated promises and tasks, signed `trigger_promise`, operational metrics, dead-letter listing, SQLite and PostgreSQL schema and store support, Protocol Buffers (Protobuf), ConnectRPC, plain HTTP/JSON routes, Cloudflare Durable Object (DO) alarm sync, and `TriggerStreamReader`.
+14. **Story 14**: `feat/story-14-hooks-and-event-streams` — Steps 1, 2, and 3 are complete. This unit adds `PromiseStore::{list_promises_page, list_audit_page, delete_audit_logs}` with monotonic `durable_promise_audit_seq`, type-erased `PromiseServerHandle`, `QuarantineAlertBridge`, segment-safe `PrefixRouter`, per-stream `DurableStreamVfs` wiring, serialized audit-tail pumping, and Valtron `EventQueue`-backed `StreamEventHookDriver` and `QuarantineAlertDrainer`.
+
+## Completed Verification (Story 14 Step 3)
+
+- Formatting: `cargo fmt -p foundation_durables -- --check` passes cleanly.
+- Linting: `cargo clippy --offline -p foundation_durables --features h3,testing,native-file-vfs,native-object-vfs --all-targets -- -D warnings` passes with zero warnings.
+- Promise server acceptance suite: `47/47` scenarios pass in `tests/promise_server/`, including `4` new `hooks_and_event_streams` scenarios covering invalid subscription rejection, per-stream VFS routing and offset resume, background audit pruning, and zero-overhead operation.
+- Stream server acceptance suite: `7/7` scenarios pass in `tests/stream_server/`.
+- WebAssembly (Wasm) checks: `wasm-client`, `worker`, and `worker-r2` compile cleanly for `wasm32-unknown-unknown` with `RUSTFLAGS="-D warnings"`.
+- Cloudflare Worker release build: `worker-build --release -- --offline` builds `examples/cf-promise` cleanly.
+- Lockfile verification: `cargo run --offline --locked -p foundation_ci -- check-lockfiles` passes across all checked manifests.
 
 ## Completed Verification (Story 13 Step 3)
 

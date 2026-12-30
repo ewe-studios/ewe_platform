@@ -24,6 +24,7 @@
 | L18 | Story 11 Durable Streams hosts, prefix stripping, DurableStreamDo state cloning, and Wasm timers | Story 11 | 2026-12-30 |
 | L19 | Story 12 cron holiday calendars wire codec, unspecified policy fallback, and active window completion | Story 12 | 2026-12-30 |
 | L20 | Story 13 external triggers, operational metrics, TriggerTarget serde fix, and DurableStream snapshot read fix | Story 13 | 2026-12-30 |
+| L21 | Story 14 hooks, ServerEvent adjacent serde tagging, PrefixRouter boundaries, and EventQueue drivers | Story 14 | 2026-12-30 |
 
 ## L1
 
@@ -224,3 +225,12 @@ Story 13 (`13-external-triggers-and-metrics`) settles and verifies these server,
 - `TriggerStreamReader` registers the stream `Notifier` callback before re-checking `service.read` and stores its active `ResumeSignal` so `TriggerStreamHandle::stop()` wakes a parked reader immediately with zero lost wakeups.
 - `PromiseServer::trigger_promise` notifies `WorkerNotifier` only when `outcome.is_triggered()`, `!is_delayed`, and the linked task status is `Pending` or `Unlocked`.
 - `PromiseServerDo::should_sync_alarm` includes `procedure::TRIGGER_PROMISE` and `POST /v1/promises/.../trigger` so Cloudflare Durable Object (DO) alarms stay synchronized after external triggers.
+
+## L21
+
+Story 14 (`14-hooks-and-event-streams`) settles and verifies these hook and event-stream lessons:
+
+- Internally tagged `#[serde(tag = "kind")]` on `ServerEvent` collides with `QuarantineAlert::kind` during JavaScript Object Notation (JSON) serialization and deserialization. Adjacently tagged `#[serde(tag = "kind", content = "payload", rename_all = "snake_case")]` eliminates the field collision for all event variants.
+- `PrefixRouter` separates open separator-terminated prefixes (`orders.`, `orders.eu::`) from bare boundary prefixes (`orders`, `orders.eu`). Boundary targets match only at end-of-name or before `.` or `::`, so `orders` matches `orders.100` and `orders.eu::123` and never matches `orders2.100`.
+- `PromiseServer` pumps the audit tail and drains `QuarantineAlertBridge` on both `Ok` and `Err` store mutation paths when hooks are active. This delivers `QuarantineAlert` entries on `Err(Quarantined)` rejections while keeping a single `OnceLock::get()` fast path when no hooks attach.
+- `StreamEventHookDriver` drains `HookSignal` before calling `DurableEventStreams::read` and parks on `TaskStatus::Depends(share_readiness(signal.readiness()))`. Any append during the read pushes into Valtron's `EventQueue` and wakes the driver immediately with zero lost wakeups.
