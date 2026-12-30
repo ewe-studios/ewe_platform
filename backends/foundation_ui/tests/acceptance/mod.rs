@@ -28,6 +28,7 @@ mod sheet;
 mod shell;
 mod slider;
 mod switch;
+mod table;
 mod tabs;
 mod theme_contrast;
 mod tooltip;

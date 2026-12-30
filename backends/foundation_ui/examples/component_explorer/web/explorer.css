@@ -18804,3 +18804,81 @@ dialog.ewe-modal.sheet .sheet-body {
 :root[data-theme="light"] .gallery-shell.gallery-opposite .kit-tree-frame .button-with-content:has(> .tree-file-row[aria-pressed="true"]) {
   background: rgb(255 255 255 / 0.12);
 }
+
+/* Grouped Table layout alignment, density padding, and row hover highlight matching Desktop GPUI. */
+.gallery-shell .grouped-table .grouped-table-head,
+.gallery-shell .grouped-table .grouped-table-cell {
+  box-sizing: border-box;
+}
+
+.gallery-shell .grouped-table:has(.table-col-invoice-default) .static-table-row {
+  display: grid;
+  grid-template-columns: 100px repeat(4, minmax(0, 1fr));
+  align-items: center;
+}
+
+.gallery-shell .grouped-table:has(.table-col-invoice-bordered) .static-table-row {
+  display: grid;
+  grid-template-columns: 100px repeat(3, minmax(0, 1fr));
+  align-items: center;
+}
+
+.gallery-shell .grouped-table .table-col-invoice-default,
+.gallery-shell .grouped-table .table-col-invoice-bordered {
+  width: 100%;
+}
+
+.gallery-shell .grouped-table .table-span-2 {
+  grid-column: span 2;
+  width: auto;
+}
+
+.gallery-shell .grouped-table .table-span-3 {
+  grid-column: span 3;
+  width: auto;
+}
+
+.gallery-shell .grouped-table .grouped-table-head.accordion-tool-open,
+.gallery-shell .grouped-table .grouped-table-cell.accordion-tool-open {
+  padding-inline: 9px;
+  padding-block: 1px;
+}
+
+.gallery-shell .grouped-table .grouped-table-head.description-pad-small,
+.gallery-shell .grouped-table .grouped-table-cell.description-pad-small {
+  padding-inline: 4px;
+  padding-block: 2px;
+}
+
+.gallery-shell .grouped-table .grouped-table-head.description-pad-medium,
+.gallery-shell .grouped-table .grouped-table-cell.description-pad-medium {
+  padding-inline: 8px;
+  padding-block: 4px;
+}
+
+.gallery-shell .grouped-table .grouped-table-head.accordion-header-Medium,
+.gallery-shell .grouped-table .grouped-table-cell.accordion-header-Medium {
+  padding-inline: 12px;
+  padding-block: 8px;
+}
+
+.gallery-shell .grouped-table .dropdown-ghost[data-ewe-color-fill]:hover {
+  background-color: #f5f5f5 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .grouped-table .dropdown-ghost[data-ewe-color-fill]:hover {
+    background-color: #262626 !important;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .grouped-table .dropdown-ghost[data-ewe-color-fill]:hover {
+    background-color: #262626 !important;
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .grouped-table .dropdown-ghost[data-ewe-color-fill]:hover,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .grouped-table .dropdown-ghost[data-ewe-color-fill]:hover {
+  background-color: #262626 !important;
+}

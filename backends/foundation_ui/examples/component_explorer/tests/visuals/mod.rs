@@ -34,6 +34,7 @@ mod sheet;
 mod shell;
 mod slider;
 mod switch;
+mod table;
 mod tabs;
 mod tooltip;
 mod tree;
