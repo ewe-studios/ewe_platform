@@ -246,7 +246,7 @@ impl MockA2aServer {
                             let frame = format!("data: {ev}\n\n");
                             let _ = stream.write_all(frame.as_bytes());
                             let _ = stream.flush();
-                            std::thread::sleep(Duration::from_millis(5));
+                            std::thread::yield_now();
                         }
                     }
                     "tasks/get" => {

@@ -57,4 +57,4 @@ Use **Valtron** (`#[valtron::test]` or `#[valtron_test]`) for asynchronous execu
 
 ## Current focus
 
-Stories 01 through 04 passed all checks; committing Stories 02–04 to Pull Request (PR) #3063 and starting Story 05 (`05-auth-compliance-and-router-presets`). See [progress](progress.md).
+All five stories (`01` through `05`) passed fresh independent verification (`workbench-final-verifier-2`: PASS across all 21 gates) and are published on Pull Request (PR) #3063. See [progress](progress.md).

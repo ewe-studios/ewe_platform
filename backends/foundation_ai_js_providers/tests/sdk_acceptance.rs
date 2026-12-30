@@ -841,21 +841,17 @@ mod native_host_driver {
     impl LocalSseServer {
         fn start() -> Self {
             let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
-            listener.set_nonblocking(true).expect("nonblocking");
             let addr = listener.local_addr().expect("addr");
             let stop = Arc::new(AtomicBool::new(false));
             let stop_flag = Arc::clone(&stop);
 
             let handle = std::thread::spawn(move || {
-                while !stop_flag.load(Ordering::SeqCst) {
-                    match listener.accept() {
-                        Ok((stream, _)) => {
-                            let _ = std::thread::spawn(move || serve_once(stream));
-                        }
-                        Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
-                            std::thread::sleep(Duration::from_millis(5));
-                        }
-                        Err(_) => break,
+                for incoming in listener.incoming() {
+                    if stop_flag.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    if let Ok(stream) = incoming {
+                        let _ = std::thread::spawn(move || serve_once(stream));
                     }
                 }
             });

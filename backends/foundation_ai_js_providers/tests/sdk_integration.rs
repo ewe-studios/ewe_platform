@@ -36,23 +36,17 @@ mod native_sdk_e2e {
     impl LoopbackVendorServer {
         fn start() -> Self {
             let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
-            listener
-                .set_nonblocking(true)
-                .expect("set nonblocking listener");
             let addr = listener.local_addr().expect("local addr");
             let stop = Arc::new(AtomicBool::new(false));
             let stop_flag = Arc::clone(&stop);
 
             let handle = std::thread::spawn(move || {
-                while !stop_flag.load(Ordering::SeqCst) {
-                    match listener.accept() {
-                        Ok((stream, _)) => {
-                            let _ = std::thread::spawn(move || handle_connection(stream));
-                        }
-                        Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
-                            std::thread::sleep(Duration::from_millis(5));
-                        }
-                        Err(_) => break,
+                for incoming in listener.incoming() {
+                    if stop_flag.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    if let Ok(stream) = incoming {
+                        let _ = std::thread::spawn(move || handle_connection(stream));
                     }
                 }
             });
@@ -284,7 +278,19 @@ mod native_sdk_e2e {
         let mut total_tokens = None;
 
         loop {
-            match stream.next() {
+            let item = std::future::poll_fn(|cx| match stream.next() {
+                Some(Stream::Wait) => {
+                    let waker = cx.waker().clone();
+                    let _ = stream.wake_send(Box::new(move || waker.wake()));
+                    match stream.next() {
+                        Some(Stream::Wait) => std::task::Poll::Pending,
+                        other => std::task::Poll::Ready(other),
+                    }
+                }
+                other => std::task::Poll::Ready(other),
+            })
+            .await;
+            match item {
                 Some(Stream::Next(Messages::Assistant { content, .. })) => match content {
                     ModelOutput::Text(t) => text.push_str(&t.content),
                     ModelOutput::ToolCall {
@@ -307,10 +313,6 @@ mod native_sdk_e2e {
                 }
                 Some(Stream::Pending(ModelState::Error(err))) => {
                     panic!("unexpected model stream error: {err}");
-                }
-                Some(Stream::Wait) => {
-                    futures_lite::future::yield_now().await;
-                    std::thread::sleep(Duration::from_millis(2));
                 }
                 Some(_) => {}
                 None => break,

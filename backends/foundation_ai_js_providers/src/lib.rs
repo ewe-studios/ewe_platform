@@ -25,6 +25,7 @@ pub mod native_deno;
 pub mod permissions;
 pub mod providers;
 pub mod redaction;
+pub mod routing;
 pub mod state;
 pub mod stream;
 
@@ -60,6 +61,9 @@ pub use providers::{
     OFFICIAL_SDK_BUNDLE_NAME, OFFICIAL_SDK_BUNDLE_SOURCE,
 };
 pub use redaction::SecretRedactor;
+pub use routing::{
+    descriptor_from_js_auth, BuiltMultiLayerRouter, JsRouterPreset, MultiLayerRouterBuilder,
+};
 pub use state::{
     AbortFuture, AbortToken, DiagnosticLog, EmitOutcome, ExecutionChannel, ExecutionState,
     NetworkHandleGuard, ResourceSnapshot, RuntimeResourceCounters, StreamEvent, StreamEventPayload,

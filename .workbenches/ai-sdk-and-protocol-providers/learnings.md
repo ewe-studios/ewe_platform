@@ -11,6 +11,9 @@
 | L5 | Outbound HTTP and SSE clients live in `foundation_netio`, not `foundation_http` | task-01 | 2026-12-30 |
 | L6 | `03-scenario-parity/check.py` rejects Gherkin `Background:` blocks | story-01 | 2026-12-30 |
 | L7 | `deno_core 0.414.0` aborts V8 with `SIGABRT` unless `tokio::Runtime::enter()` precedes `JsRuntime::new` | story-01 | 2026-12-30 |
+| L8 | Check `Array.isArray` before `typeof x.forEach === "function"` when normalizing JavaScript Fetch `HeadersInit` | story-01 | 2026-12-30 |
+| L9 | Gate non-`Send` `SendWrapper` wake callbacks to `cfg(all(not(feature = "multi"), target_family = "wasm"))` | story-03 | 2026-12-30 |
+| L10 | Escape trailing whitespace in minified `esbuild` template literals so `git diff --check` passes | story-02 | 2026-12-30 |
 
 An agent reads the index first. It reads only the rows that the current unit needs.
 
@@ -55,3 +58,21 @@ Source: `.workbenches/ai-sdk-and-protocol-providers/checks/03-scenario-parity/ch
 Creating `deno_core::JsRuntime::new` outside an entered Tokio runtime causes V8 to abort with `SIGABRT` on any delayed task → hold `let _guard = tokio_rt.enter();` across `JsRuntime::new` through `drop(runtime)`.
 
 Source: `backends/foundation_ai_js_providers/src/native_deno.rs` and `tests/integration.rs`.
+
+## L8
+
+`Array.prototype.forEach` is a function in JavaScript (JS) → checking `typeof headers.forEach === "function"` before `Array.isArray(headers)` corrupts `[name, value]` Fetch `HeadersInit` tuples into index strings; always check `Array.isArray` first.
+
+Source: `backends/foundation_ai_js_providers/src/native_deno.rs`.
+
+## L9
+
+`foundation_compact::SendWrapper<T>` is `!Send` on native targets when `T` is `!Send` → gating local non-`Send` wake callbacks with `cfg(not(feature = "multi"))` alone breaks native `--no-default-features` builds; gate with `cfg(all(not(feature = "multi"), target_family = "wasm"))`.
+
+Source: `backends/foundation_ai/src/backends/acp/transport.rs`.
+
+## L10
+
+Minified `esbuild` output from `openai` includes a raw space before a newline inside a template literal → `git diff --check` rejects trailing whitespace, so `js/scripts/build.mjs` rewrites `` ` \n `` to `` `\x20\n `` and enforces zero trailing-whitespace lines.
+
+Source: `backends/foundation_ai_js_providers/js/scripts/build.mjs`.

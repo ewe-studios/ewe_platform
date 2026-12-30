@@ -13,10 +13,10 @@ use foundation_ai::types::{
     ProviderRouter, ToolDeclarations,
 };
 use foundation_context::Ctx;
-use foundation_core::valtron::{SimulatedClock, Stream};
+use foundation_core::valtron::{SimulatedClock, Stream, WakeableStream};
 
 const MOCK_ACP_SERVER_NDJSON: &str = r#"
-import json, os, sys, time
+import json, os, sys
 
 def send(obj):
     sys.stdout.write(json.dumps(obj) + "\n")
@@ -43,8 +43,7 @@ for raw in sys.stdin:
             sys.exit(2)
         if mode == "stall":
             send({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": "real-sess-1", "kind": "text_delta", "text": "partial"}})
-            time.sleep(30)
-            sys.exit(0)
+            continue
         if mode == "env_echo":
             leaked = "AMBIENT_LEAK_TOKEN" in os.environ
             explicit = os.environ.get("ALLOWED_VAR", "")
@@ -294,27 +293,29 @@ fn real_stdio_acp_cancel_and_timeout_leave_zero_zombie_processes() {
         .open_stream(&sample_interaction("wait"), None)
         .expect("open");
 
-    // Wait for first partial chunk before cancelling.
-    let mut got_partial = false;
-    for _ in 0..200 {
-        match stream.next() {
-            Some(Stream::Next(_)) => {
-                got_partial = true;
-                break;
+    // Wait for first partial chunk via WakeableStream waker before cancelling.
+    let got_partial =
+        futures_lite::future::block_on(std::future::poll_fn(|cx| match stream.next() {
+            Some(Stream::Next(_)) => std::task::Poll::Ready(true),
+            Some(Stream::Wait) => {
+                let waker = cx.waker().clone();
+                let _ = stream.wake_send(Box::new(move || waker.wake()));
+                match stream.next() {
+                    Some(Stream::Next(_)) => std::task::Poll::Ready(true),
+                    Some(Stream::Wait) => std::task::Poll::Pending,
+                    _ => std::task::Poll::Ready(false),
+                }
             }
-            Some(Stream::Wait) => std::thread::sleep(Duration::from_millis(10)),
-            _ => break,
-        }
-    }
+            _ => std::task::Poll::Ready(false),
+        }));
     assert!(got_partial, "expected partial chunk from stalled child");
     stream.cancel();
     drop(stream);
 
-    for _ in 0..100 {
-        if cancel_provider.active_process_count() == 0 {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
+    let real_clock = Ctx::host().clock();
+    let reap_deadline = real_clock.now() + Duration::from_secs(5);
+    while cancel_provider.active_process_count() > 0 && real_clock.now() < reap_deadline {
+        std::thread::yield_now();
     }
     assert_eq!(
         cancel_provider.active_process_count(),
@@ -355,11 +356,9 @@ fn real_stdio_acp_cancel_and_timeout_leave_zero_zombie_processes() {
         err_msg.contains("timed out"),
         "expected timeout error, got: {err_msg}"
     );
-    for _ in 0..100 {
-        if timeout_provider.active_process_count() == 0 {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
+    let timeout_reap_deadline = real_clock.now() + Duration::from_secs(5);
+    while timeout_provider.active_process_count() > 0 && real_clock.now() < timeout_reap_deadline {
+        std::thread::yield_now();
     }
     assert_eq!(timeout_provider.active_process_count(), 0);
 }
