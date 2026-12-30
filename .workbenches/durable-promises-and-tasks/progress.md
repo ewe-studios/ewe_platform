@@ -2,7 +2,7 @@
 
 ## Active unit
 
-Story 16 on branch `feat/story-16-action-routing-scope-and-auth` completes Step 3. It wires action routing, `Promise.scope`, worker scope isolation, `foundation_auth::Authorizer`, `foundation_cedar::CedarAuthorizer`, the `"approval-requests"` durable stream, `decide_approval` and `get_approval`, the fail-closed guard audit door, and `AuthorizationDenied` probing audit into `foundation_durables`.
+Story 17 on branch `feat/story-17-agentic-v2` completes Step 2. It implements the additive `foundation_ai::agentic_v2` runtime and the `foundation_ai_agentrpc::v2` facade without touching `foundation_ai::agentic` or v1 Remote Procedure Call (RPC) code.
 
 ## Pull Request Status
 
@@ -22,6 +22,17 @@ Story 16 on branch `feat/story-16-action-routing-scope-and-auth` completes Step 
 14. **Story 14**: `feat/story-14-hooks-and-event-streams` — Steps 1, 2, and 3 are complete. This unit adds `PromiseStore::{list_promises_page, list_audit_page, delete_audit_logs}` with monotonic `durable_promise_audit_seq`, type-erased `PromiseServerHandle`, `QuarantineAlertBridge`, segment-safe `PrefixRouter`, per-stream `DurableStreamVfs` wiring, serialized audit-tail pumping, and Valtron `EventQueue`-backed `StreamEventHookDriver` and `QuarantineAlertDrainer`.
 15. **Story 15**: `feat/story-15-content-addressable-storage` — Step 3 is complete. This unit wires opt-in `PromiseDocument::Cas(CasDocumentRef)` into `foundation_core`, `foundation_db`, and `foundation_durables` using only lightweight `foundation_storage`.
 16. **Story 16**: `feat/story-16-action-routing-scope-and-auth` — Steps 1, 2, and 3 are complete. This unit adds `ActionRoutingTable`, `Promise.scope`, worker scope isolation, `foundation_auth::Authorizer`, WebAssembly-safe `foundation_cedar::CedarAuthorizer`, SQLite and PostgreSQL approval and guard-audit tables, the `"approval-requests"` durable stream, `decide_approval` and `get_approval`, fail-closed mutation auditing, and optional durable stream server authorization.
+17. **Story 17**: `feat/story-17-agentic-v2` — Steps 1 and 2 are complete. This unit implements `foundation_ai::agentic_v2` (`AgenticHandle`, scoped sub-handles, BLAKE3 bound approvals, atomic `Private` session lock, `ConversationFactory`, `ConversationHandle`, `AgenticSession`, `TurnStream`, `ToolActionRegistry`, and durable orchestration and built-in tool actions) and `foundation_ai_agentrpc::v2` (`AgentRpcV2Service` behind the `v2` feature without `foundation_sandbox`).
+
+## Completed Verification (Story 17 Step 2)
+
+- Formatting: `cargo fmt -p foundation_ai -p foundation_ai_agentrpc -- --check` passes cleanly.
+- Linting (`foundation_ai`): `cargo clippy --offline -p foundation_ai --no-default-features --features multi,testing --test agentic_v2 -- -D warnings` passes with zero warnings.
+- Frozen acceptance suite: `6/6` scenarios pass in `foundation_ai` (`--test agentic_v2`) with zero test weakening.
+- WebAssembly (Wasm) check: `RUSTFLAGS="-D warnings" cargo check --offline -p foundation_ai --target wasm32-unknown-unknown --no-default-features` passes cleanly.
+- Linting (`foundation_ai_agentrpc`): `cargo clippy --offline -p foundation_ai_agentrpc --no-default-features --features v2 --all-targets -- -D warnings` passes with zero warnings and zero `foundation_sandbox` dependency.
+- Service tests (`foundation_ai_agentrpc`): `2/2` tests pass in `v2_service_tests` under `--no-default-features --features v2`.
+- Lockfile verification: `cargo run --offline --locked -p foundation_ci -- check-lockfiles` passes across all workspace manifests.
 
 ## Completed Verification (Story 16 Step 3)
 

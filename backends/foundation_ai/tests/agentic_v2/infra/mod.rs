@@ -17,10 +17,7 @@ use foundation_core::durable::promises::shared::{
     ClientConfig, LocalStoreTransport, MemoryPromiseStore, PromiseConfig, PromiseDocument,
     PromisePayload, PromiseTransport,
 };
-use foundation_core::durable::streams::shared::{
-    AppendOutcome, AppendRequest, CreateOutcome, CreateSpec, ReadPage, ReadRequest, StoreError,
-    StreamHead, StreamName,
-};
+use foundation_core::durable::streams::shared::{DurableStream, MemoryVfs};
 use foundation_core::valtron::SimulatedClock;
 use foundation_db::MemoryStorage;
 use std::collections::BTreeMap;
@@ -86,51 +83,6 @@ impl Authorizer for ConfigurableAuthorizer {
     }
 }
 
-/// Minimal in-memory durable stream store stub for Step 1 acceptance harness wiring.
-#[derive(Default)]
-pub struct InMemoryAgenticStreamStore;
-
-impl InMemoryAgenticStreamStore {
-    /// Creates an empty in-memory stream store stub.
-    #[must_use]
-    pub const fn new() -> Self {
-        Self
-    }
-}
-
-impl AgenticStreamStore for InMemoryAgenticStreamStore {
-    fn create(
-        &self,
-        _name: StreamName,
-        _spec: CreateSpec,
-    ) -> foundation_ai::agentic_v2::context::StreamStoreFuture<'_, CreateOutcome> {
-        Box::pin(async move { Err(StoreError::NotFound) })
-    }
-
-    fn head<'a>(
-        &'a self,
-        _name: &'a StreamName,
-    ) -> foundation_ai::agentic_v2::context::StreamStoreFuture<'a, StreamHead> {
-        Box::pin(async move { Err(StoreError::NotFound) })
-    }
-
-    fn append<'a>(
-        &'a self,
-        _name: &'a StreamName,
-        _req: AppendRequest,
-    ) -> foundation_ai::agentic_v2::context::StreamStoreFuture<'a, AppendOutcome> {
-        Box::pin(async move { Err(StoreError::NotFound) })
-    }
-
-    fn read<'a>(
-        &'a self,
-        _name: &'a StreamName,
-        _req: ReadRequest,
-    ) -> foundation_ai::agentic_v2::context::StreamStoreFuture<'a, ReadPage> {
-        Box::pin(async move { Err(StoreError::NotFound) })
-    }
-}
-
 /// Shared host harness bundling `Ctx`, `AgenticContext`, and test handles.
 pub struct TestHostEnv {
     pub ctx: Ctx,
@@ -152,7 +104,8 @@ impl TestHostEnv {
         let promise_transport: Arc<dyn PromiseTransport> =
             Arc::new(LocalStoreTransport::new(promise_store));
         let client_config = ClientConfig::default();
-        let streams: Arc<dyn AgenticStreamStore> = Arc::new(InMemoryAgenticStreamStore::new());
+        let streams: Arc<dyn AgenticStreamStore> =
+            Arc::new(DurableStream::new(Arc::new(MemoryVfs::new()), &base_ctx));
         let router = Arc::new(ProviderRouter::builder().build());
         let kv: Arc<dyn AgenticKvStore> = Arc::new(MemoryStorage::new());
         let authorizer = Arc::new(ConfigurableAuthorizer::new());

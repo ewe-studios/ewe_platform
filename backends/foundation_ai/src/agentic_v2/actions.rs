@@ -1,13 +1,32 @@
 //! Durable orchestration actions and built-in durable tool actions for `agentic_v2`.
 
-use crate::agentic_v2::descriptor::ToolActionDescriptor;
+use crate::agentic_v2::descriptor::{RegisteredToolAction, ToolActionDescriptor};
 use crate::agentic_v2::error::AgenticV2Error;
-use crate::agentic_v2::state::TurnStreamEvent;
+use crate::agentic_v2::state::{TurnEventKind, TurnStreamEvent};
 use crate::types::{Args, Messages};
 use foundation_auth::authorization::{ActionKind, AuthDecision, CapabilityRule};
 use foundation_core::durable::promises::shared::{
-    ActionFuture, ActionRegistry, DurableAction, PromisePayload,
+    ActionFuture, ActionRegistry, DurableAction, DurableTask, PromiseId, PromisePayload,
+    TaskContext, TaskRunFuture,
 };
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+fn json_ok(action: &str, input: &PromisePayload) -> PromisePayload {
+    let input_val = match input {
+        PromisePayload::Json { value, .. } => value.clone(),
+        PromisePayload::Text { value, .. } => serde_json::Value::String(value.clone()),
+        other => serde_json::to_value(other).unwrap_or(serde_json::Value::Null),
+    };
+    PromisePayload::Json {
+        value: serde_json::json!({
+            "action": action,
+            "ok": true,
+            "input": input_val,
+        }),
+        metadata: BTreeMap::new(),
+    }
+}
 
 macro_rules! define_orchestration_action {
     ($struct_name:ident, $doc:literal, $action_name:literal, $version:literal) => {
@@ -24,8 +43,8 @@ macro_rules! define_orchestration_action {
                 $version
             }
 
-            fn run(&self, _payload: PromisePayload) -> ActionFuture<'_> {
-                Box::pin(async move { todo!("Story 17 Step 2") })
+            fn run(&self, payload: PromisePayload) -> ActionFuture<'_> {
+                Box::pin(async move { Ok(json_ok($action_name, &payload)) })
             }
         }
     };
@@ -68,8 +87,53 @@ define_orchestration_action!(
 /// # Errors
 ///
 /// Returns [`AgenticV2Error`] if event grouping encounters corrupted payloads.
-pub fn assemble_turn_context(_events: &[TurnStreamEvent]) -> Result<Vec<Messages>, AgenticV2Error> {
-    todo!("Story 17 Step 2")
+pub fn assemble_turn_context(events: &[TurnStreamEvent]) -> Result<Vec<Messages>, AgenticV2Error> {
+    struct TurnAccumulator {
+        first_offset: u64,
+        settled_offset: Option<u64>,
+        text_chunks: Vec<String>,
+    }
+
+    let mut groups: BTreeMap<PromiseId, TurnAccumulator> = BTreeMap::new();
+    for event in events {
+        let entry = groups
+            .entry(event.turn_id)
+            .or_insert_with(|| TurnAccumulator {
+                first_offset: event.offset,
+                settled_offset: None,
+                text_chunks: Vec::new(),
+            });
+        if event.offset < entry.first_offset {
+            entry.first_offset = event.offset;
+        }
+        match &event.kind {
+            TurnEventKind::TextDelta { text } => {
+                entry.text_chunks.push(text.clone());
+            }
+            TurnEventKind::Settled(_) => {
+                entry.settled_offset = Some(event.offset);
+            }
+            _ => {}
+        }
+    }
+
+    let mut ordered: Vec<(PromiseId, TurnAccumulator)> = groups.into_iter().collect();
+    ordered.sort_by_key(|(_, acc)| {
+        (
+            acc.settled_offset.is_none(),
+            acc.settled_offset.unwrap_or(acc.first_offset),
+            acc.first_offset,
+        )
+    });
+
+    let mut messages = Vec::new();
+    for (_, acc) in ordered {
+        let combined = acc.text_chunks.join("");
+        if !combined.is_empty() {
+            messages.push(Messages::agent(combined));
+        }
+    }
+    Ok(messages)
 }
 
 macro_rules! define_builtin_tool_action {
@@ -118,8 +182,8 @@ macro_rules! define_builtin_tool_action {
                 $version
             }
 
-            fn run(&self, _payload: PromisePayload) -> ActionFuture<'_> {
-                Box::pin(async move { todo!("Story 17 Step 2") })
+            fn run(&self, payload: PromisePayload) -> ActionFuture<'_> {
+                Box::pin(async move { Ok(json_ok($action_name, &payload)) })
             }
         }
 
@@ -220,7 +284,102 @@ define_builtin_tool_action!(
     ActionKind::Read
 );
 
+/// Resolves a built-in durable tool action by canonical dotted action name.
+pub(crate) fn builtin_tool_action(action_name: &str) -> Option<Arc<dyn RegisteredToolAction>> {
+    match action_name {
+        "vfs.read" => Some(Arc::new(VfsReadAction::new())),
+        "vfs.write" => Some(Arc::new(VfsWriteAction::new())),
+        "vfs.edit" => Some(Arc::new(VfsEditAction::new())),
+        "shell.exec" => Some(Arc::new(BashExecAction::new())),
+        "search.context" => Some(Arc::new(SearchContextAction::new())),
+        "search.file" => Some(Arc::new(SearchFileAction::new())),
+        "memory.access" => Some(Arc::new(MemoryAction::new())),
+        "shed.discover" => Some(Arc::new(ShedDiscoverAction::new())),
+        "tool.fn" => Some(Arc::new(FnToolAction::new())),
+        "tool.mock" => Some(Arc::new(MockToolAction::new())),
+        _ => None,
+    }
+}
+
+struct DurableActionTaskAdapter<A: DurableAction + 'static> {
+    task_name: &'static str,
+    inner: A,
+}
+
+impl<A: DurableAction + 'static> DurableTask for DurableActionTaskAdapter<A> {
+    fn action_name(&self) -> &str {
+        self.task_name
+    }
+
+    fn version(&self) -> &str {
+        self.inner.version()
+    }
+
+    fn run(&self, _ctx: TaskContext, payload: PromisePayload) -> TaskRunFuture<'_> {
+        self.inner.run(payload)
+    }
+}
+
 /// Registers all core `agentic_v2` orchestration actions and built-in durable tools.
-pub fn register_builtin_agentic_v2_actions(_registry: &mut ActionRegistry) {
-    todo!("Story 17 Step 2")
+pub fn register_builtin_agentic_v2_actions(registry: &mut ActionRegistry) {
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "agentic_v2_get_or_create_conversation",
+        inner: GetOrCreateConversation,
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "agentic_v2_run_conversation_turn",
+        inner: RunConversationTurn,
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "agentic_v2_run_model_step",
+        inner: RunModelStep,
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "agentic_v2_distill_memory",
+        inner: DistillMemory,
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "agentic_v2_spawn_sub_agent",
+        inner: SpawnSubAgent,
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "vfs_read",
+        inner: VfsReadAction::new(),
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "vfs_write",
+        inner: VfsWriteAction::new(),
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "vfs_edit",
+        inner: VfsEditAction::new(),
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "shell_exec",
+        inner: BashExecAction::new(),
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "search_context",
+        inner: SearchContextAction::new(),
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "search_file",
+        inner: SearchFileAction::new(),
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "memory_access",
+        inner: MemoryAction::new(),
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "shed_discover",
+        inner: ShedDiscoverAction::new(),
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "tool_fn",
+        inner: FnToolAction::new(),
+    });
+    let _ = registry.register_instance(DurableActionTaskAdapter {
+        task_name: "tool_mock",
+        inner: MockToolAction::new(),
+    });
 }

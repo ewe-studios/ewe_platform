@@ -383,8 +383,15 @@ pub struct ApprovalBinding {
 impl ApprovalBinding {
     /// Computes the canonical lowercase hex BLAKE3 digest for tool input bytes.
     #[must_use]
-    pub fn compute_input_hash(_canonical_input_json: &[u8]) -> String {
-        todo!("Story 17 Step 2")
+    pub fn compute_input_hash(canonical_input_json: &[u8]) -> String {
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let digest = foundation_compact::crypto::Blake3Hasher::hash_bytes(canonical_input_json);
+        let mut out = String::with_capacity(64);
+        for byte in digest {
+            out.push(HEX[(byte >> 4) as usize] as char);
+            out.push(HEX[(byte & 0x0f) as usize] as char);
+        }
+        out
     }
 
     /// Verifies that all six binding fields match `other` exactly.
@@ -392,8 +399,86 @@ impl ApprovalBinding {
     /// # Errors
     ///
     /// Returns [`AgenticV2Error::ApprovalBindingMismatch`] if any field differs.
-    pub fn verify_match(&self, _other: &Self) -> Result<(), AgenticV2Error> {
-        todo!("Story 17 Step 2")
+    pub fn verify_match(&self, other: &Self) -> Result<(), AgenticV2Error> {
+        if self.conversation_id != other.conversation_id {
+            return Err(AgenticV2Error::ApprovalBindingMismatch {
+                reason: format!(
+                    "conversation_id mismatch: expected '{}', got '{}'",
+                    self.conversation_id, other.conversation_id
+                ),
+            });
+        }
+        if self.caller_principal != other.caller_principal {
+            return Err(AgenticV2Error::ApprovalBindingMismatch {
+                reason: String::from("caller_principal mismatch"),
+            });
+        }
+        if self.agent_principal != other.agent_principal {
+            return Err(AgenticV2Error::ApprovalBindingMismatch {
+                reason: String::from("agent_principal mismatch"),
+            });
+        }
+        if self.action_name != other.action_name {
+            return Err(AgenticV2Error::ApprovalBindingMismatch {
+                reason: format!(
+                    "action_name mismatch: expected '{}', got '{}'",
+                    self.action_name, other.action_name
+                ),
+            });
+        }
+        if self.target_scope != other.target_scope {
+            return Err(AgenticV2Error::ApprovalBindingMismatch {
+                reason: format!(
+                    "target_scope mismatch: expected '{}', got '{}'",
+                    self.target_scope, other.target_scope
+                ),
+            });
+        }
+        if self.input_hash != other.input_hash {
+            return Err(AgenticV2Error::ApprovalBindingMismatch {
+                reason: format!(
+                    "input_hash mismatch: expected '{}', got '{}'",
+                    self.input_hash, other.input_hash
+                ),
+            });
+        }
+        Ok(())
+    }
+}
+
+fn canonicalize_json(value: &serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Object(map) => {
+            let mut sorted: std::collections::BTreeMap<&String, serde_json::Value> =
+                std::collections::BTreeMap::new();
+            for (k, v) in map {
+                sorted.insert(k, canonicalize_json(v));
+            }
+            let mut out = serde_json::Map::new();
+            for (k, v) in sorted {
+                out.insert(k.clone(), v);
+            }
+            serde_json::Value::Object(out)
+        }
+        serde_json::Value::Array(items) => {
+            serde_json::Value::Array(items.iter().map(canonicalize_json).collect())
+        }
+        other => other.clone(),
+    }
+}
+
+/// Serializes `payload` to canonical bytes for deterministic BLAKE3 approval hashing.
+pub(crate) fn canonical_payload_bytes(payload: &PromisePayload) -> Result<Vec<u8>, AgenticV2Error> {
+    match payload {
+        PromisePayload::Json { value, .. } => {
+            let canonical = canonicalize_json(value);
+            serde_json::to_vec(&canonical).map_err(|err| AgenticV2Error::Internal {
+                reason: format!("failed to serialize canonical JSON payload: {err}"),
+            })
+        }
+        other => serde_json::to_vec(other).map_err(|err| AgenticV2Error::Internal {
+            reason: format!("failed to serialize canonical payload: {err}"),
+        }),
     }
 }
 

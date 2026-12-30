@@ -6,11 +6,14 @@ use crate::types::ProviderRouter;
 use core::future::Future;
 use core::pin::Pin;
 use foundation_auth::authorization::Authorizer;
+use foundation_compact::crypto::{ActorSigner, Blake3Hasher, Ed25519ActorSigner};
+use foundation_compact::rng::Rng;
+use foundation_compact::time::unix_millis;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{ClientConfig, PromiseTransport};
 use foundation_core::durable::streams::shared::{
-    AppendOutcome, AppendRequest, CreateOutcome, CreateSpec, ReadPage, ReadRequest, StoreError,
-    StreamHead, StreamName,
+    AppendOutcome, AppendRequest, CreateOutcome, CreateSpec, DurableStream, DurableStreamStore,
+    ReadPage, ReadRequest, StoreError, StreamHead, StreamName,
 };
 use foundation_db::KeyValueStore;
 use serde_json::Value as JsonValue;
@@ -45,6 +48,32 @@ pub trait AgenticStreamStore: Send + Sync {
         name: &'a StreamName,
         req: ReadRequest,
     ) -> StreamStoreFuture<'a, ReadPage>;
+}
+
+impl AgenticStreamStore for DurableStream {
+    fn create(&self, name: StreamName, spec: CreateSpec) -> StreamStoreFuture<'_, CreateOutcome> {
+        Box::pin(async move { DurableStreamStore::create(self, name, spec).await })
+    }
+
+    fn head<'a>(&'a self, name: &'a StreamName) -> StreamStoreFuture<'a, StreamHead> {
+        Box::pin(async move { DurableStreamStore::head(self, name).await })
+    }
+
+    fn append<'a>(
+        &'a self,
+        name: &'a StreamName,
+        req: AppendRequest,
+    ) -> StreamStoreFuture<'a, AppendOutcome> {
+        Box::pin(async move { DurableStreamStore::append(self, name, req).await })
+    }
+
+    fn read<'a>(
+        &'a self,
+        name: &'a StreamName,
+        req: ReadRequest,
+    ) -> StreamStoreFuture<'a, ReadPage> {
+        Box::pin(async move { DurableStreamStore::read(self, name, req).await })
+    }
 }
 
 /// Object-safe key-value storage boundary backing persisted sessions and conversations.
@@ -146,4 +175,36 @@ impl AgenticContext {
                 reason: String::from("AgenticContext is not registered in Ctx"),
             })
     }
+}
+
+/// Returns the current wall-clock timestamp in Coordinated Universal Time (UTC)
+/// Unix milliseconds from the injected clock in `ctx`.
+pub(crate) fn now_ms(ctx: &Ctx) -> u64 {
+    u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0)
+}
+
+/// Generates a deterministic lowercase identifier from the injected RNG in `ctx`.
+pub(crate) fn next_id(ctx: &Ctx, prefix: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut bytes = [0_u8; 16];
+    {
+        let rng_lock = ctx.rng();
+        #[allow(clippy::redundant_closure_for_method_calls)]
+        let mut rng = rng_lock.lock().unwrap_or_else(|err| err.into_inner());
+        rng.fill_bytes(&mut bytes);
+    }
+    let mut out = String::with_capacity(prefix.len() + 1 + 32);
+    out.push_str(prefix);
+    out.push('-');
+    for byte in bytes {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    out
+}
+
+/// Builds a deterministic Ed25519 [`ActorSigner`] derived from `subject`.
+pub(crate) fn signer_for_subject(subject: &str) -> Arc<dyn ActorSigner> {
+    let seed = Blake3Hasher::hash_bytes(subject.as_bytes());
+    Arc::new(Ed25519ActorSigner::from_seed(seed))
 }

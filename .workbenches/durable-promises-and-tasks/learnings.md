@@ -27,6 +27,7 @@
 | L21 | Story 14 hooks, ServerEvent adjacent serde tagging, PrefixRouter boundaries, and EventQueue drivers | Story 14 | 2026-12-30 |
 | L22 | Story 15 opt-in PromiseDocument::Cas wiring, zero-migration metadata decoding, and lockfile updates | Story 15 | 2026-12-30 |
 | L23 | Story 16 action routing, unscoped worker wire sentinel, approval stream rollback, and Wasm mutex guards | Story 16 | 2026-12-30 |
+| L24 | Story 17 durable agentic_v2 runtime, DurableStream adapter, and sandbox-free agentrpc v2 feature | Story 17 | 2026-12-30 |
 
 ## L1
 
@@ -256,3 +257,12 @@ Story 16 (`16-action-routing-scope-and-auth`) Step 3 settles and verifies these 
 - `PromiseServer::with_approval_stream_vfs` shares a lazy `OnceLock<Arc<DurableService<DurableStream>>>` with `attach_hooks`, so `RequireApproval` publishes to `"approval-requests"` both with and without attached hooks and rolls back `Pending` rows on audit or stream failure.
 - On `wasm32-unknown-unknown`, `ctx.rng().lock()` returns `foundation_nostd::primitives::poison::PoisonError`, so shared code unwraps it with a closure (`|err| err.into_inner()`) rather than `std::sync::PoisonError::into_inner`.
 - Adding `Option<String>` to `WorkerConfig` makes it non-`const`-droppable on the pinned nightly compiler, so `PromiseWorkerDo::with_worker_config` uses `pub fn` instead of `pub const fn`.
+
+## L24
+
+Story 17 (`17-durable-agentic-v2`) Step 2 settles and verifies these implementation lessons:
+
+- Implementing `AgenticStreamStore` directly for `foundation_core::durable::streams::shared::DurableStream` lets `agentic_v2` tests and hosts reuse real `DurableStream<MemoryVfs>` without custom stream stubs.
+- `ActionRegistry::register_instance` rejects dots in task names, so `register_builtin_agentic_v2_actions` maps canonical dotted tool names (`vfs.read`) to underscored task names (`vfs_read`) via a thin `DurableTask` adapter.
+- Gating `foundation_ai_agentrpc::v2` on an explicit `v2 = ["dep:foundation_ai", "dep:foundation_db"]` feature keeps `AgentRpcV2Service` independent of `foundation_sandbox` and `agent-storage`.
+- Explicit `foundation_compact` features (`crypto-blake3`, `crypto-ed25519`) in `foundation_ai/Cargo.toml` make BLAKE3 approval hashing and deterministic Ed25519 request signing available on both native and WebAssembly (Wasm) targets without adding lockfile dependencies.

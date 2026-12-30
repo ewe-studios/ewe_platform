@@ -5,6 +5,7 @@ use crate::types::Args;
 use foundation_auth::authorization::CapabilityRule;
 use foundation_core::durable::promises::shared::client::DurableAction;
 use foundation_core::durable::promises::shared::routing::ActionDescriptor;
+use foundation_core::durable::promises::shared::scope::normalize_and_validate_action_scope;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{Arc, PoisonError, RwLock};
@@ -52,10 +53,14 @@ impl ToolActionRegistry {
     /// Returns [`AgenticV2Error::InvalidToolDescriptor`] if validation fails.
     pub fn register<T: RegisteredToolAction + 'static>(
         &self,
-        _tool: Arc<T>,
-        _max_scope_bytes: usize,
+        tool: Arc<T>,
+        max_scope_bytes: usize,
     ) -> Result<ToolDescriptor, AgenticV2Error> {
-        todo!("Story 17 Step 2")
+        let descriptor = ToolDescriptor::from_action(tool.as_ref());
+        descriptor.validate(max_scope_bytes)?;
+        let mut guard = self.entries.write().unwrap_or_else(PoisonError::into_inner);
+        guard.insert(descriptor.action_name.clone(), (descriptor.clone(), tool));
+        Ok(descriptor)
     }
 
     /// Looks up the registered [`ToolDescriptor`] for `action_name`.
@@ -117,7 +122,58 @@ impl ToolDescriptor {
     ///
     /// Returns [`AgenticV2Error::InvalidToolDescriptor`] when any required field is empty
     /// or a scope string fails grammar validation.
-    pub fn validate(&self, _max_scope_bytes: usize) -> Result<(), AgenticV2Error> {
-        todo!("Story 17 Step 2")
+    pub fn validate(&self, max_scope_bytes: usize) -> Result<(), AgenticV2Error> {
+        if self.action_name.trim().is_empty() {
+            return Err(AgenticV2Error::InvalidToolDescriptor {
+                reason: String::from("action_name must not be empty"),
+            });
+        }
+        if self.version.trim().is_empty() {
+            return Err(AgenticV2Error::InvalidToolDescriptor {
+                reason: format!("version must not be empty for tool '{}'", self.action_name),
+            });
+        }
+        if self.description.trim().is_empty() {
+            return Err(AgenticV2Error::InvalidToolDescriptor {
+                reason: format!(
+                    "description must not be empty for tool '{}'",
+                    self.action_name
+                ),
+            });
+        }
+        if let Some(scope) = self.scope.as_deref() {
+            normalize_and_validate_action_scope(scope, max_scope_bytes).map_err(|err| {
+                AgenticV2Error::InvalidToolDescriptor {
+                    reason: format!("invalid tool scope for '{}': {err}", self.action_name),
+                }
+            })?;
+        }
+        if self.capability.action_pattern.trim().is_empty() {
+            return Err(AgenticV2Error::InvalidToolDescriptor {
+                reason: format!(
+                    "capability action_pattern must not be empty for tool '{}'",
+                    self.action_name
+                ),
+            });
+        }
+        if self.capability.action_kinds.is_empty() {
+            return Err(AgenticV2Error::InvalidToolDescriptor {
+                reason: format!(
+                    "capability action_kinds must not be empty for tool '{}'",
+                    self.action_name
+                ),
+            });
+        }
+        if let Some(prefix) = self.capability.scope_prefix.as_deref() {
+            normalize_and_validate_action_scope(prefix, max_scope_bytes).map_err(|err| {
+                AgenticV2Error::InvalidToolDescriptor {
+                    reason: format!(
+                        "invalid capability scope_prefix for '{}': {err}",
+                        self.action_name
+                    ),
+                }
+            })?;
+        }
+        Ok(())
     }
 }

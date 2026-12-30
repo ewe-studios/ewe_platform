@@ -65,7 +65,12 @@ pub mod server;
 pub mod service;
 #[cfg(feature = "multi")]
 pub mod trust;
-#[cfg(feature = "foundation_ai")]
+#[cfg(any(
+    feature = "v2",
+    feature = "multi",
+    feature = "worker",
+    feature = "model"
+))]
 pub mod v2;
 
 pub use core::model::{Device, ModelKind};
