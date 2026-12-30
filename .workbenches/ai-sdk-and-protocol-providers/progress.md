@@ -4,26 +4,25 @@ Updated: 2026-12-30
 
 ## Active unit
 
-Story 01 (`01-js-provider-runtime`) — verified, locking specification, and delivering to Pull Request (PR) #3063.
+Committing verified Stories 02, 03, and 04 to branch `ai-sdk-and-protocol-providers`, then implementing Story 05 (`05-auth-compliance-and-router-presets`).
 
 ## Current step
 
-Commit Story 01 (`backends/foundation_ai_js_providers`, tests, plans, and records), generate and verify `.workbenches/ai-sdk-and-protocol-providers/spec-lock.json`, push to `origin/ai-sdk-and-protocol-providers`, and confirm moving into Story 02 (`02-official-js-sdk-providers`).
+Commit Stories 02, 03, and 04 to Pull Request (PR) #3063 and launch `story-05-compliance-router-builder` for unified `AuthMode` preflight validation, `RouterPreset` helpers, and cross-layer end-to-end verification across all three provider layers.
 
 ## Done
 
-- Passed fresh independent verification agent `story-01-verifier` with `PASS` verdict and zero gaps across all 15 checks:
-  - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` (default and `--no-default-features`), and `cargo check --target wasm32-unknown-unknown --no-default-features`: all exit `0`.
-  - Determinism: two consecutive full `cargo test -p foundation_ai_js_providers` runs pass (`114` acceptance + `45` unit + `9` real V8 integration = `168` passed, `0` failed, `0` ignored crate tests).
-  - Non-native suite: `cargo test -p foundation_ai_js_providers --no-default-features` passes (`57` edge acceptance + `45` unit = `102` passed, `0` failed).
-  - Zero `thread::sleep`, `time::sleep`, `#[ignore]`, `println!`, `eprintln!`, `dbg!`, `todo!`, `unimplemented!`, or inline `#[cfg(test)]`.
-  - Telemetry verified across `lib.rs`, `host.rs`, `edge_worker.rs`, `native_deno.rs`, `permissions.rs`, `state.rs`, and `stream.rs`.
-  - Workbench checks pass: `02-docs` (`5` files, `0` problems), `03-scenario-parity` (`1` feature file, `0` problems), `05-placement` (`0` problems), `research-approval` SHA-256 match, and `Cargo.lock` adds only `foundation_ai_js_providers`.
+- **Story 01 (`01-js-provider-runtime`)**: Verified and pushed (`feb639eabd`, 168 tests).
+- **Story 02 (`02-official-js-sdk-providers`)**: Implemented DNS-pinned `tokio-rustls` + `webpki-roots` native TLS, incremental `ReadableStream` fetch ops, shared host-agnostic TypeScript (TS) bundle with real `@anthropic-ai/sdk` `1.25.0`, `openai` `7.82.1`, and `@google/genai` `3.12.0`, Rust providers (`AnthropicJsProvider`, `OpenAiJsProvider`, `GeminiJsProvider`), and `JsProviderRouterExt`. Passed `204/204` Rust tests (`123/123` `--no-default-features`), `10/10` real Cloudflare `miniflare` (`workerd`) tests, `tsc --noEmit`, Clippy `-D warnings`, and `wasm32-unknown-unknown` check.
+- **Story 03 (`03-acp-harness-provider`)**: Implemented pure-Rust Agent Client Protocol (ACP) JSON-RPC 2.0 `stdio` provider in `foundation_ai::backends::acp` (`22/22` tests passing, including 5 real child-process `stdio` integration tests).
+- **Story 04 (`04-a2a-remote-agent-provider`)**: Implemented pure-Rust Agent2Agent (A2A) remote agent provider in `foundation_ai::backends::a2a` on `foundation_netio` and `foundation_connectrpc` (`18/18` tests passing, including real loopback HTTP/SSE integration tests).
+- **Scenario parity**: `03-scenario-parity/check.py` passes across all 4 feature files (`checked 4 feature files; 0 problems`).
 
 ## Next
 
-- Commit and lock Story 01 specification in `spec-lock.json`, push to `origin/ai-sdk-and-protocol-providers`, and run `letsagent verify-remote`.
-- Start Story 02 (`02-official-js-sdk-providers`): wire native `rustls` Transport Layer Security (TLS) into `NativeHttpTransport` and validate the real bundled `openai`, `@anthropic-ai/sdk`, and `@google/genai` Software Development Kits (SDKs) on embedded V8 and Cloudflare `miniflare`.
+- Commit and push Stories 02, 03, and 04 to `origin/ai-sdk-and-protocol-providers` (PR #3063).
+- Build Story 05 (`05-auth-compliance-and-router-presets`) with unified `AuthMode` preflight validation, `RouterPreset` helpers, and cross-layer end-to-end verification.
+- Run fresh independent verification across all five stories before final commit and push.
 
 ## Blockers
 
@@ -31,6 +30,6 @@ Commit Story 01 (`backends/foundation_ai_js_providers`, tests, plans, and record
 
 ## Last check report
 
-- Check: story-01-verifier (15-gate fresh verification)
-- Result: PASS
-- Evidence: 168/168 tests pass across two consecutive runs; 102/102 no-default-features tests pass; `wasm32-unknown-unknown` check, Clippy `-D warnings`, fmt, docs, placement, telemetry, and scenario parity all exit `0`.
+- Check: Stories 01–04 build, parity, V8, `miniflare`, ACP, A2A, and `wasm32`
+- Result: pass
+- Evidence: `204` `foundation_ai_js_providers` tests + `10` `miniflare` tests + `40` `foundation_ai` ACP/A2A tests pass (`0 failed`); `03-scenario-parity` reports `checked 4 feature files; 0 problems`.

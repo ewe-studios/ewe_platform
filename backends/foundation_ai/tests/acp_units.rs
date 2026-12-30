@@ -1,0 +1,220 @@
+//! Unit and property tests for the pure-Rust Agent Client Protocol (ACP) provider.
+
+use foundation_ai::backends::acp::{
+    AcpAuthMode, AcpConfig, AcpError, AcpFramingMode, AcpHarnessKind, AcpRedactor,
+    AcpSessionUpdate, FrameEncoder, IncrementalFrameDecoder, JsonRpcId, JsonRpcMessage,
+    JsonRpcNotification, JsonRpcRequest, JsonRpcResponse,
+};
+use proptest::prelude::*;
+use serde_json::json;
+
+proptest! {
+    #[test]
+    fn proptest_ndjson_roundtrip_under_arbitrary_chunking(
+        text in "[a-zA-Z0-9 _\\-.,!?]{0,200}",
+        chunk_size in 1usize..=37,
+        id in 1i64..=10_000,
+    ) {
+        let req = JsonRpcMessage::Request(JsonRpcRequest::new(
+            JsonRpcId::Number(id),
+            "session/prompt",
+            Some(json!({ "text": text })),
+        ));
+        let framed = FrameEncoder::encode(AcpFramingMode::Ndjson, &req, 8192).expect("encode");
+        let mut decoder = IncrementalFrameDecoder::new(AcpFramingMode::Ndjson, 8192);
+        let mut out = Vec::new();
+        for chunk in framed.chunks(chunk_size) {
+            out.extend(decoder.push_bytes(chunk).expect("decode chunk"));
+        }
+        prop_assert_eq!(out, vec![req]);
+        prop_assert_eq!(decoder.buffered_len(), 0);
+    }
+
+    #[test]
+    fn proptest_content_length_roundtrip_under_arbitrary_chunking(
+        text in "[a-zA-Z0-9 _\\-.,!?]{0,200}",
+        chunk_size in 1usize..=29,
+        id in "[a-z0-9]{1,12}",
+    ) {
+        let resp = JsonRpcMessage::Response(JsonRpcResponse {
+            jsonrpc: String::from("2.0"),
+            id: JsonRpcId::String(id),
+            result: Some(json!({ "stopReason": "end_turn", "echo": text })),
+            error: None,
+        });
+        let framed = FrameEncoder::encode(AcpFramingMode::ContentLength, &resp, 8192).expect("encode");
+        let mut decoder = IncrementalFrameDecoder::new(AcpFramingMode::ContentLength, 8192);
+        let mut out = Vec::new();
+        for chunk in framed.chunks(chunk_size) {
+            out.extend(decoder.push_bytes(chunk).expect("decode chunk"));
+        }
+        prop_assert_eq!(out, vec![resp]);
+        prop_assert_eq!(decoder.buffered_len(), 0);
+    }
+}
+
+#[test]
+fn auth_preflight_forbids_missing_empty_and_cli_credential_scraping() {
+    let missing = AcpConfig::new(AcpHarnessKind::GeminiCli);
+    assert!(matches!(
+        missing.validate(),
+        Err(AcpError::InvalidAuth { .. })
+    ));
+
+    let empty_key = AcpConfig::new(AcpHarnessKind::ClaudeCode)
+        .with_auth_mode(AcpAuthMode::explicit_api_key("ANTHROPIC_API_KEY", "  "));
+    assert!(matches!(
+        empty_key.validate(),
+        Err(AcpError::InvalidAuth { .. })
+    ));
+
+    let scraped_claude = AcpConfig::new(AcpHarnessKind::ClaudeCode)
+        .with_auth_mode(AcpAuthMode::HarnessManagedSubscription)
+        .with_env("TOKEN_PATH", "/Users/dev/.claude/.credentials.json");
+    assert!(matches!(
+        scraped_claude.validate(),
+        Err(AcpError::ForbiddenCredentialRead { .. })
+    ));
+
+    let scraped_codex = AcpConfig::new(AcpHarnessKind::Codex)
+        .with_auth_mode(AcpAuthMode::HarnessManagedSubscription)
+        .with_args(vec![
+            String::from("--read"),
+            String::from("/Users/dev/.codex/auth.json"),
+        ]);
+    assert!(matches!(
+        scraped_codex.validate(),
+        Err(AcpError::ForbiddenCredentialRead { .. })
+    ));
+
+    let keychain_mode = AcpAuthMode::explicit_api_key("MACOS_KEYCHAIN_TOKEN", "secret-val");
+    assert!(matches!(
+        keychain_mode.validate_preflight(),
+        Err(AcpError::ForbiddenCredentialRead { .. })
+    ));
+}
+
+#[test]
+fn config_rejects_every_zero_limit_and_redacts_debug() {
+    let valid = AcpConfig::new(AcpHarnessKind::Custom {
+        name: String::from("demo"),
+        command: String::from("demo-cli"),
+        default_args: vec![String::from("--acp")],
+    })
+    .with_auth_mode(AcpAuthMode::explicit_api_key(
+        "DEMO_API_KEY",
+        "sk-super-secret-value-1234",
+    ));
+    assert!(valid.validate().is_ok());
+
+    let debug_str = format!("{valid:?}");
+    assert!(!debug_str.contains("sk-super-secret-value-1234"));
+    assert!(debug_str.contains("<redacted>"));
+
+    assert!(matches!(
+        valid.clone().with_initialize_timeout_ms(0).validate(),
+        Err(AcpError::InvalidConfig { .. })
+    ));
+    assert!(matches!(
+        valid.clone().with_prompt_timeout_ms(0).validate(),
+        Err(AcpError::InvalidConfig { .. })
+    ));
+    assert!(matches!(
+        valid.clone().with_cancel_grace_ms(0).validate(),
+        Err(AcpError::InvalidConfig { .. })
+    ));
+    assert!(matches!(
+        valid.clone().with_max_frame_bytes(0).validate(),
+        Err(AcpError::InvalidConfig { .. })
+    ));
+    assert!(matches!(
+        valid.clone().with_queue_capacity(0).validate(),
+        Err(AcpError::InvalidConfig { .. })
+    ));
+    assert!(matches!(
+        valid.clone().with_max_stderr_bytes(0).validate(),
+        Err(AcpError::InvalidConfig { .. })
+    ));
+    assert!(matches!(
+        valid.with_min_redaction_secret_len(0).validate(),
+        Err(AcpError::InvalidConfig { .. })
+    ));
+}
+
+#[test]
+fn frame_decoder_rejects_oversized_ndjson_and_content_length_before_buffering() {
+    let mut nd = IncrementalFrameDecoder::new(AcpFramingMode::Ndjson, 16);
+    let err = nd
+        .push_bytes(b"{\"jsonrpc\":\"2.0\",\"method\":\"session/update\"}")
+        .unwrap_err();
+    assert!(matches!(err, AcpError::FrameTooLarge { limit: 16, .. }));
+    assert_eq!(nd.buffered_len(), 0);
+
+    let mut cl = IncrementalFrameDecoder::new(AcpFramingMode::ContentLength, 16);
+    let err = cl.push_bytes(b"Content-Length: 9999\r\n\r\n").unwrap_err();
+    assert!(matches!(
+        err,
+        AcpError::FrameTooLarge {
+            actual: 9999,
+            limit: 16
+        }
+    ));
+}
+
+#[test]
+fn redactor_scrubs_raw_encoded_headers_and_query_params() {
+    let secret = "sk-live/secret+token=42";
+    let mut redactor = AcpRedactor::new(6);
+    redactor.add_secret(secret);
+
+    let input = format!(
+        "raw={secret} url=sk-live%2Fsecret%2Btoken%3D42 Authorization: Bearer other-secret ?api_key=abc12345"
+    );
+    let cleaned = redactor.redact(&input);
+    assert!(!cleaned.contains(secret));
+    assert!(!cleaned.contains("sk-live%2Fsecret%2Btoken%3D42"));
+    assert!(!cleaned.contains("other-secret"));
+    assert!(!cleaned.contains("abc12345"));
+    assert!(cleaned.contains("<redacted>"));
+}
+
+#[test]
+fn session_update_parses_flat_and_nested_acp_variants() {
+    let text_note = JsonRpcNotification::new(
+        "session/update",
+        Some(json!({
+            "sessionId": "s1",
+            "update": {
+                "sessionUpdate": "agent_message_chunk",
+                "content": { "type": "text", "text": "chunk" }
+            }
+        })),
+    );
+    assert_eq!(
+        AcpSessionUpdate::from_notification(&text_note).unwrap(),
+        AcpSessionUpdate::TextDelta {
+            session_id: String::from("s1"),
+            text: String::from("chunk"),
+        }
+    );
+
+    let tool_note = JsonRpcNotification::new(
+        "session/update",
+        Some(json!({
+            "sessionId": "s1",
+            "kind": "tool_call",
+            "id": "call-7",
+            "name": "bash",
+            "arguments": { "cmd": "ls" }
+        })),
+    );
+    assert_eq!(
+        AcpSessionUpdate::from_notification(&tool_note).unwrap(),
+        AcpSessionUpdate::ToolCall {
+            session_id: String::from("s1"),
+            id: String::from("call-7"),
+            name: String::from("bash"),
+            arguments: Some(json!({ "cmd": "ls" })),
+        }
+    );
+}

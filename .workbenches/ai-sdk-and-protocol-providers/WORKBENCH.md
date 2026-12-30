@@ -57,4 +57,4 @@ Use **Valtron** (`#[valtron::test]` or `#[valtron_test]`) for asynchronous execu
 
 ## Current focus
 
-Story 01 (`01-js-provider-runtime`) passed all fresh verification gates and is ready for Story 02 (`02-official-js-sdk-providers`). See [progress](progress.md).
+Stories 01 through 04 passed all checks; committing Stories 02–04 to Pull Request (PR) #3063 and starting Story 05 (`05-auth-compliance-and-router-presets`). See [progress](progress.md).

@@ -4,38 +4,46 @@
 //! timers, or credentials. Forbidden host extensions (`deno_fs`, `deno_process`,
 //! `deno_ffi`, `deno_webstorage`, `deno_crypto`) are omitted by construction,
 //! and custom `#[op2]` operations enforce permission snapshots, secret
-//! redaction, bounded backpressure, and preemptive V8 termination.
+//! redaction, incremental Hypertext Transfer Protocol (HTTP) and Transport
+//! Layer Security (TLS) streaming, bounded backpressure, and preemptive V8
+//! termination.
 
 #![cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::net::SocketAddr;
+use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, Once};
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use deno_core::{
     op2, Extension, JsRuntime, ModuleLoadOptions, ModuleLoadReferrer, ModuleLoadResponse,
     ModuleLoader, ModuleSpecifier, OpState, PollEventLoopOptions, ResolutionKind, RuntimeOptions,
+    ToJsBuffer,
 };
 use deno_error::JsErrorBox;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use rustls::pki_types::ServerName;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::TcpStream;
+use tokio_rustls::TlsConnector;
 
-use crate::config::RuntimeConfig;
+use crate::config::{RedactionConfig, RuntimeConfig};
 use crate::error::{parse_retry_after_ms_i64, ErrorCategory, StructuredError};
 use crate::host::{
     AdapterSource, DnsResolver, ExecutionPlan, GuardedHttpClient, HttpRequest, HttpResponse,
     NetworkTransport, RuntimeBackend, SystemDnsResolver,
 };
-use crate::permissions::PermissionSnapshot;
+use crate::permissions::{PermissionSnapshot, ValidatedTarget};
+use crate::redaction::SecretRedactor;
 use crate::state::{
-    AbortToken, ExecutionChannel, ResourceSnapshot, RuntimeResourceCounters, StreamEventPayload,
-    TimerGuard,
+    AbortToken, ExecutionChannel, NetworkHandleGuard, ResourceSnapshot, RuntimeResourceCounters,
+    StreamEventPayload, TimerGuard,
 };
 use crate::stream::JsExecutionStream;
 
@@ -47,10 +55,22 @@ fn install_crypto_provider() {
     });
 }
 
+/// Builds a rustls client configuration backed by Mozilla `WebPKI` root certificates.
+fn build_tls_client_config() -> Arc<rustls::ClientConfig> {
+    install_crypto_provider();
+    let roots = rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let config = rustls::ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    Arc::new(config)
+}
+
 /// Bootstrap script installed into every fresh native V8 isolate.
 ///
-/// Loads allowed Web globals, replaces `fetch` and `console` with guarded ops,
-/// exposes `globalThis.__eweProvider`, and blocks forbidden dynamic evaluation,
+/// Loads allowed Web globals including `ReadableStream`, `TransformStream`,
+/// `Headers`, `Request`, `Response`, `AbortController`, and `AbortSignal`.
+/// Replaces `fetch` and `console` with guarded ops, exposes
+/// `globalThis.__eweProvider`, and blocks forbidden dynamic evaluation,
 /// storage, worker, filesystem, subprocess, FFI, socket, and keychain APIs.
 const NATIVE_BOOTSTRAP_JS: &str = r#"
 ((globalThis) => {
@@ -58,10 +78,17 @@ const NATIVE_BOOTSTRAP_JS: &str = r#"
   const load = core.loadExtScript;
   const ops = core.ops;
 
+  const domEx = load("ext:deno_web/01_dom_exception.js");
+  const eventMod = load("ext:deno_web/02_event.js");
   const enc = load("ext:deno_web/08_text_encoding.js");
   const timers = load("ext:deno_web/02_timers.js");
   const url = load("ext:deno_web/00_url.js");
   const abortMod = load("ext:deno_web/03_abort_signal.js");
+  const base64Mod = load("ext:deno_web/05_base64.js");
+  const streamsMod = load("ext:deno_web/06_streams.js");
+  const fileMod = load("ext:deno_web/09_file.js");
+  const perfMod = load("ext:deno_web/15_performance.js");
+  const cloneMod = load("ext:deno_web/02_structured_clone.js");
 
   const internals = globalThis.__bootstrap.internals;
   internals.__telemetry ??= {
@@ -79,13 +106,65 @@ const NATIVE_BOOTSTRAP_JS: &str = r#"
   };
 
   const headersMod = load("ext:deno_fetch/20_headers.js");
+  const formDataMod = load("ext:deno_fetch/21_formdata.js");
   const requestMod = load("ext:deno_fetch/23_request.js");
   const responseMod = load("ext:deno_fetch/23_response.js");
 
   const rawContext = JSON.parse(ops.op_provider_context());
   const abortController = new abortMod.AbortController();
+  const utf8Decoder = new enc.TextDecoder();
+  const utf8Encoder = new enc.TextEncoder();
+
+  function makeAbortError(reason) {
+    if (reason instanceof Error) {
+      return reason;
+    }
+    return new domEx.DOMException(
+      typeof reason === "string" && reason.length > 0
+        ? reason
+        : "The operation was aborted.",
+      "AbortError",
+    );
+  }
+
+  async function serializeFetchBody(input, init) {
+    let rawBody = init && init.body !== undefined ? init.body : undefined;
+    if (rawBody === undefined && input && typeof input === "object" && "body" in input && input.body !== null) {
+      if (typeof input.text === "function") {
+        return await input.text();
+      }
+      rawBody = input.body;
+    }
+    if (rawBody === undefined || rawBody === null) {
+      return null;
+    }
+    if (typeof rawBody === "string") {
+      return rawBody;
+    }
+    if (rawBody instanceof url.URLSearchParams) {
+      return rawBody.toString();
+    }
+    if (rawBody instanceof Uint8Array) {
+      return utf8Decoder.decode(rawBody);
+    }
+    if (ArrayBuffer.isView(rawBody)) {
+      return utf8Decoder.decode(new Uint8Array(rawBody.buffer, rawBody.byteOffset, rawBody.byteLength));
+    }
+    if (rawBody instanceof ArrayBuffer) {
+      return utf8Decoder.decode(new Uint8Array(rawBody));
+    }
+    if (typeof rawBody.text === "function") {
+      return await rawBody.text();
+    }
+    return String(rawBody);
+  }
 
   async function guardedFetch(input, init = {}) {
+    const signal = (init && init.signal) || (input && typeof input === "object" ? input.signal : undefined);
+    if (signal && signal.aborted) {
+      throw makeAbortError(signal.reason);
+    }
+
     const reqUrl = typeof input === "string"
       ? input
       : (input && typeof input.url === "string" ? input.url : String(input));
@@ -105,30 +184,103 @@ const NATIVE_BOOTSTRAP_JS: &str = r#"
         rawHeaders.forEach((v, k) => hdrPairs.push([String(k), String(v)]));
       } else if (typeof rawHeaders === "object") {
         for (const [k, v] of Object.entries(rawHeaders)) {
-          hdrPairs.push([String(k), String(v)]);
+          if (v !== undefined && v !== null) {
+            hdrPairs.push([String(k), String(v)]);
+          }
         }
       }
     }
-    let bodyText = null;
-    if (init && init.body !== undefined && init.body !== null) {
-      bodyText = typeof init.body === "string" ? init.body : String(init.body);
-    }
+    const bodyText = await serializeFetchBody(input, init);
 
-    const resJson = await ops.op_provider_fetch(JSON.stringify({
+    const startJson = await ops.op_provider_fetch_start(JSON.stringify({
       url: reqUrl,
       method,
       headers: hdrPairs,
       body: bodyText,
     }));
-    const res = JSON.parse(resJson);
-    const respHeaders = new headersMod.Headers(res.headers || []);
-    return {
-      status: res.status,
-      ok: res.status >= 200 && res.status < 300,
-      headers: respHeaders,
-      async text() { return res.body; },
-      async json() { return JSON.parse(res.body); },
+    const meta = JSON.parse(startJson);
+    const streamId = meta.streamId;
+
+    if (signal && signal.aborted) {
+      ops.op_provider_fetch_cancel(streamId);
+      throw makeAbortError(signal.reason);
+    }
+
+    const respHeaders = new headersMod.Headers(meta.headers || []);
+    const isNullBodyStatus = meta.status === 204 || meta.status === 205 || meta.status === 304;
+    let closed = false;
+    const onAbort = () => {
+      if (!closed) {
+        closed = true;
+        ops.op_provider_fetch_cancel(streamId);
+      }
     };
+    if (signal && typeof signal.addEventListener === "function") {
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+
+    let bodyStream = null;
+    if (isNullBodyStatus) {
+      closed = true;
+      ops.op_provider_fetch_cancel(streamId);
+    } else {
+      bodyStream = new streamsMod.ReadableStream({
+        async pull(controller) {
+          if (signal && signal.aborted) {
+            onAbort();
+            controller.error(makeAbortError(signal.reason));
+            return;
+          }
+          try {
+            const chunk = await ops.op_provider_fetch_read(streamId);
+            if (chunk === null || chunk === undefined) {
+              closed = true;
+              if (signal && typeof signal.removeEventListener === "function") {
+                signal.removeEventListener("abort", onAbort);
+              }
+              controller.close();
+              return;
+            }
+            const bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
+            if (bytes.byteLength > 0) {
+              controller.enqueue(bytes);
+            }
+          } catch (err) {
+            closed = true;
+            if (signal && typeof signal.removeEventListener === "function") {
+              signal.removeEventListener("abort", onAbort);
+            }
+            controller.error(err);
+          }
+        },
+        cancel() {
+          if (!closed) {
+            closed = true;
+            ops.op_provider_fetch_cancel(streamId);
+          }
+          if (signal && typeof signal.removeEventListener === "function") {
+            signal.removeEventListener("abort", onAbort);
+          }
+        },
+      });
+    }
+
+    const response = new responseMod.Response(bodyStream, {
+      status: meta.status,
+      statusText: meta.statusText || "",
+      headers: respHeaders,
+    });
+    try {
+      Object.defineProperty(response, "url", {
+        value: meta.url || reqUrl,
+        writable: false,
+        enumerable: true,
+        configurable: true,
+      });
+    } catch {
+      // Response URL getter may be non-configurable in some builds; preserve default.
+    }
+    return response;
   }
 
   function makeLogFn(level) {
@@ -150,6 +302,23 @@ const NATIVE_BOOTSTRAP_JS: &str = r#"
   });
 
   Object.assign(globalThis, {
+    DOMException: domEx.DOMException,
+    Event: eventMod.Event,
+    EventTarget: eventMod.EventTarget,
+    CustomEvent: eventMod.CustomEvent,
+    atob: base64Mod.atob,
+    btoa: base64Mod.btoa,
+    ReadableStream: streamsMod.ReadableStream,
+    WritableStream: streamsMod.WritableStream,
+    TransformStream: streamsMod.TransformStream,
+    ByteLengthQueuingStrategy: streamsMod.ByteLengthQueuingStrategy,
+    CountQueuingStrategy: streamsMod.CountQueuingStrategy,
+    Blob: fileMod.Blob,
+    File: fileMod.File,
+    FormData: formDataMod.FormData,
+    performance: perfMod.performance,
+    Performance: perfMod.Performance,
+    structuredClone: cloneMod.structuredClone,
     TextEncoder: enc.TextEncoder,
     TextDecoder: enc.TextDecoder,
     TextEncoderStream: enc.TextEncoderStream,
@@ -158,6 +327,7 @@ const NATIVE_BOOTSTRAP_JS: &str = r#"
     setInterval: timers.setInterval,
     clearTimeout: timers.clearTimeout,
     clearInterval: timers.clearInterval,
+    queueMicrotask: globalThis.queueMicrotask || ((fn) => Promise.resolve().then(fn)),
     URL: url.URL,
     URLSearchParams: url.URLSearchParams,
     AbortController: abortMod.AbortController,
@@ -169,7 +339,7 @@ const NATIVE_BOOTSTRAP_JS: &str = r#"
     console: guardedConsole,
   });
 
-  // Web Crypto getRandomValues backed by injected entropy (without deno_crypto).
+  // Web Crypto getRandomValues and randomUUID backed by injected entropy (without deno_crypto).
   const cryptoObj = {
     getRandomValues(view) {
       if (
@@ -185,6 +355,14 @@ const NATIVE_BOOTSTRAP_JS: &str = r#"
       }
       ops.op_provider_get_random_values(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
       return view;
+    },
+    randomUUID() {
+      const bytes = new Uint8Array(16);
+      ops.op_provider_get_random_values(bytes);
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
     },
   };
   Object.defineProperty(globalThis, "crypto", {
@@ -306,6 +484,9 @@ const NATIVE_BOOTSTRAP_JS: &str = r#"
     });
   }
 
+  // Silence unused encoder warning while ensuring utf8Encoder is warm.
+  void utf8Encoder;
+
   // Expose the adapter host bridge.
   const providerBridge = Object.freeze({
     providerId: rawContext.providerId,
@@ -353,8 +534,16 @@ impl ModuleLoader for DenyModuleLoader {
         &self,
         specifier: &str,
         _referrer: &str,
-        _kind: ResolutionKind,
+        kind: ResolutionKind,
     ) -> Result<ModuleSpecifier, deno_core::error::ModuleLoaderError> {
+        if kind == ResolutionKind::MainModule {
+            return ModuleSpecifier::parse(specifier).map_err(|err| {
+                JsErrorBox::new(
+                    "PermissionDenied",
+                    format!("invalid main module specifier '{specifier}': {err}"),
+                )
+            });
+        }
         record_first_error(
             &self.recorded_error,
             StructuredError::permission_denial(format!(
@@ -386,15 +575,308 @@ impl ModuleLoader for DenyModuleLoader {
     }
 }
 
+/// Active socket underlying an incremental HTTP/1.1 or HTTPS response stream.
+enum NativeSocket {
+    Plain(TcpStream),
+    Tls(Box<tokio_rustls::client::TlsStream<TcpStream>>),
+}
+
+impl AsyncRead for NativeSocket {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_read(cx, buf),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_read(cx, buf),
+        }
+    }
+}
+
+impl AsyncWrite for NativeSocket {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_write(cx, buf),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_write(cx, buf),
+        }
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_flush(cx),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_flush(cx),
+        }
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_shutdown(cx),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_shutdown(cx),
+        }
+    }
+}
+
+/// Body framing strategy parsed from HTTP/1.1 response headers.
+enum BodyFraming {
+    /// `Transfer-Encoding: chunked` decoded incrementally.
+    Chunked {
+        remaining_in_chunk: usize,
+        expect_chunk_crlf: bool,
+        finished: bool,
+    },
+    /// Fixed `Content-Length` byte count.
+    Fixed { remaining: usize },
+    /// Stream until remote socket closes.
+    UntilEof,
+}
+
+/// Live incremental HTTP/1.1 body reader backed by a plain or TLS socket.
+struct LiveHttpBodyStream {
+    socket: NativeSocket,
+    pending: Vec<u8>,
+    framing: BodyFraming,
+    total_read: usize,
+    max_response_bytes: usize,
+    read_chunk_bytes: usize,
+    abort: AbortToken,
+    _handle_guard: NetworkHandleGuard,
+}
+
+impl LiveHttpBodyStream {
+    async fn read_socket_more(&mut self) -> Result<usize, StructuredError> {
+        let mut buf = vec![0u8; self.read_chunk_bytes];
+        let n = tokio::select! {
+            () = self.abort.aborted() => {
+                return Err(StructuredError::cancellation("HTTP body read cancelled"));
+            }
+            res = self.socket.read(&mut buf) => {
+                res.map_err(|err| {
+                    StructuredError::network_transport(format!("HTTP body read failed: {err}"))
+                })?
+            }
+        };
+        if n > 0 {
+            self.pending.extend_from_slice(&buf[..n]);
+        }
+        Ok(n)
+    }
+
+    fn check_limit(&mut self, added: usize) -> Result<(), StructuredError> {
+        let next = self.total_read.saturating_add(added);
+        if next > self.max_response_bytes {
+            return Err(StructuredError::resource_limit(format!(
+                "HTTP response exceeded configured {} byte limit",
+                self.max_response_bytes
+            )));
+        }
+        self.total_read = next;
+        Ok(())
+    }
+
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, StructuredError> {
+        if self.abort.is_aborted() {
+            return Err(StructuredError::cancellation("HTTP body read cancelled"));
+        }
+
+        match &mut self.framing {
+            BodyFraming::UntilEof => {
+                if !self.pending.is_empty() {
+                    let out = std::mem::take(&mut self.pending);
+                    self.check_limit(out.len())?;
+                    return Ok(Some(out));
+                }
+                let n = self.read_socket_more().await?;
+                if n == 0 {
+                    return Ok(None);
+                }
+                let out = std::mem::take(&mut self.pending);
+                self.check_limit(out.len())?;
+                Ok(Some(out))
+            }
+            BodyFraming::Fixed { remaining } => {
+                let left = *remaining;
+                if left == 0 {
+                    return Ok(None);
+                }
+                if self.pending.is_empty() {
+                    let n = self.read_socket_more().await?;
+                    if n == 0 {
+                        self.framing = BodyFraming::Fixed { remaining: 0 };
+                        return Ok(None);
+                    }
+                }
+                let take = left.min(self.pending.len());
+                let out: Vec<u8> = self.pending.drain(..take).collect();
+                self.framing = BodyFraming::Fixed {
+                    remaining: left - out.len(),
+                };
+                self.check_limit(out.len())?;
+                Ok(Some(out))
+            }
+            BodyFraming::Chunked { .. } => self.next_chunked_piece().await,
+        }
+    }
+
+    async fn next_chunked_piece(&mut self) -> Result<Option<Vec<u8>>, StructuredError> {
+        loop {
+            let BodyFraming::Chunked {
+                remaining_in_chunk,
+                expect_chunk_crlf: expect_crlf,
+                finished,
+            } = self.framing
+            else {
+                return Ok(None);
+            };
+            if finished {
+                return Ok(None);
+            }
+
+            if expect_crlf {
+                while self.pending.len() < 2 {
+                    if self.read_socket_more().await? == 0 {
+                        self.framing = BodyFraming::Chunked {
+                            remaining_in_chunk: 0,
+                            expect_chunk_crlf: false,
+                            finished: true,
+                        };
+                        return Ok(None);
+                    }
+                }
+                if &self.pending[..2] == b"\r\n" {
+                    self.pending.drain(..2);
+                }
+                self.framing = BodyFraming::Chunked {
+                    remaining_in_chunk: 0,
+                    expect_chunk_crlf: false,
+                    finished: false,
+                };
+                continue;
+            }
+
+            if remaining_in_chunk > 0 {
+                if self.pending.is_empty() && self.read_socket_more().await? == 0 {
+                    return Err(StructuredError::network_transport(
+                        "unexpected EOF while reading chunked HTTP body",
+                    ));
+                }
+                let take = remaining_in_chunk.min(self.pending.len());
+                let out: Vec<u8> = self.pending.drain(..take).collect();
+                let left = remaining_in_chunk - out.len();
+                self.framing = BodyFraming::Chunked {
+                    remaining_in_chunk: left,
+                    expect_chunk_crlf: left == 0,
+                    finished: false,
+                };
+                self.check_limit(out.len())?;
+                return Ok(Some(out));
+            }
+
+            // Read next chunk size header line ending in \r\n.
+            let line_end = loop {
+                if let Some(pos) = self.pending.windows(2).position(|w| w == b"\r\n") {
+                    break pos;
+                }
+                if self.pending.len() > 4096 {
+                    return Err(StructuredError::network_transport(
+                        "malformed chunked HTTP size line",
+                    ));
+                }
+                if self.read_socket_more().await? == 0 {
+                    self.framing = BodyFraming::Chunked {
+                        remaining_in_chunk: 0,
+                        expect_chunk_crlf: false,
+                        finished: true,
+                    };
+                    return Ok(None);
+                }
+            };
+
+            let line_bytes: Vec<u8> = self.pending.drain(..line_end).collect();
+            self.pending.drain(..2);
+            let line_str = std::str::from_utf8(&line_bytes).map_err(|err| {
+                StructuredError::network_transport(format!(
+                    "invalid UTF-8 in chunked size line: {err}"
+                ))
+            })?;
+            let hex_part = line_str.split(';').next().unwrap_or("").trim();
+            let chunk_size = usize::from_str_radix(hex_part, 16).map_err(|err| {
+                StructuredError::network_transport(format!(
+                    "invalid chunk size '{hex_part}': {err}"
+                ))
+            })?;
+
+            if chunk_size == 0 {
+                self.framing = BodyFraming::Chunked {
+                    remaining_in_chunk: 0,
+                    expect_chunk_crlf: false,
+                    finished: true,
+                };
+                return Ok(None);
+            }
+
+            self.framing = BodyFraming::Chunked {
+                remaining_in_chunk: chunk_size,
+                expect_chunk_crlf: false,
+                finished: false,
+            };
+        }
+    }
+}
+
+/// Active response body stream stored in V8 `OpState` while JS reads chunks.
+enum ActiveFetchStream {
+    Live(LiveHttpBodyStream),
+    Buffered(Option<Vec<u8>>),
+}
+
+impl ActiveFetchStream {
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, StructuredError> {
+        match self {
+            Self::Live(live) => live.next_chunk().await,
+            Self::Buffered(slot) => Ok(slot.take().filter(|bytes| !bytes.is_empty())),
+        }
+    }
+}
+
+/// Response metadata returned immediately to V8 before body streaming begins.
+struct OpenedHttpStream {
+    status: u16,
+    status_text: String,
+    url: String,
+    headers: Vec<(String, String)>,
+    body: ActiveFetchStream,
+}
+
+impl OpenedHttpStream {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
+}
+
 /// Per-execution state stored inside V8 `OpState` for `#[op2]` host callbacks.
 #[derive(Clone)]
 struct ExecutionOpState {
     channel: Arc<ExecutionChannel>,
     permissions: PermissionSnapshot,
+    dns: Arc<dyn DnsResolver>,
     http_client: GuardedHttpClient,
+    streaming_transport: Option<NativeHttpTransport>,
+    redaction_config: RedactionConfig,
+    redactor: Arc<SecretRedactor>,
+    counters: Arc<RuntimeResourceCounters>,
     recorded_error: Arc<Mutex<Option<StructuredError>>>,
     context_json: String,
     ctx: foundation_context::Ctx,
+    next_stream_id: Arc<AtomicU32>,
+    active_streams: Arc<Mutex<HashMap<u32, Arc<tokio::sync::Mutex<ActiveFetchStream>>>>>,
 }
 
 fn record_first_error(slot: &Arc<Mutex<Option<StructuredError>>>, err: StructuredError) {
@@ -429,10 +911,13 @@ fn default_get() -> String {
 }
 
 #[derive(serde::Serialize)]
-struct JsFetchResponse {
+#[serde(rename_all = "camelCase")]
+struct JsFetchStartResponse {
+    stream_id: u32,
     status: u16,
+    status_text: String,
+    url: String,
     headers: Vec<(String, String)>,
-    body: String,
 }
 
 #[op2(fast)]
@@ -580,24 +1065,20 @@ async fn op_provider_emit(
 #[op2]
 #[string]
 #[allow(clippy::needless_pass_by_value, clippy::await_holding_refcell_ref)]
-async fn op_provider_fetch(
+async fn op_provider_fetch_start(
     state: Rc<RefCell<OpState>>,
     #[string] req_json: String,
 ) -> Result<String, JsErrorBox> {
-    let (http_client, abort, recorded_error) = {
+    let exec = {
         let borrowed = state.borrow();
-        let exec = borrowed.borrow::<ExecutionOpState>();
-        (
-            exec.http_client.clone(),
-            exec.channel.abort_token(),
-            Arc::clone(&exec.recorded_error),
-        )
+        borrowed.borrow::<ExecutionOpState>().clone()
     };
+    let abort = exec.channel.abort_token();
 
     let req: JsFetchRequest = serde_json::from_str(&req_json).map_err(|err| {
         let structured =
             StructuredError::adapter_runtime(format!("invalid fetch request JSON: {err}"));
-        record_first_error(&recorded_error, structured.clone());
+        record_first_error(&exec.recorded_error, structured.clone());
         JsErrorBox::new("AdapterRuntime", structured.message)
     })?;
 
@@ -609,18 +1090,187 @@ async fn op_provider_fetch(
         resolved_ips: Vec::new(),
     };
 
-    let response = http_client.execute(http_req, abort).await.map_err(|err| {
-        record_first_error(&recorded_error, err.clone());
-        JsErrorBox::new(err.category.as_code(), err.message)
+    let opened = if let Some(native_transport) = &exec.streaming_transport {
+        execute_guarded_streaming(
+            &exec.permissions,
+            &exec.dns,
+            native_transport,
+            &exec.redaction_config,
+            &exec.redactor,
+            &exec.counters,
+            http_req,
+            abort,
+        )
+        .await
+    } else {
+        let target_url = http_req.url.clone();
+        exec.http_client
+            .execute(http_req, abort)
+            .await
+            .map(|response| OpenedHttpStream {
+                status: response.status,
+                status_text: String::new(),
+                url: target_url,
+                headers: response.headers,
+                body: ActiveFetchStream::Buffered(Some(response.body)),
+            })
+    }
+    .map_err(|err| {
+        record_first_error(&exec.recorded_error, err.clone());
+        let name = if err.category == ErrorCategory::PermissionDenial {
+            "PermissionDenied"
+        } else {
+            err.category.as_code()
+        };
+        JsErrorBox::new(name, err.message)
     })?;
 
-    let body_text = String::from_utf8_lossy(&response.body).into_owned();
-    let payload = JsFetchResponse {
-        status: response.status,
-        headers: response.headers,
-        body: body_text,
+    let stream_id = exec.next_stream_id.fetch_add(1, Ordering::SeqCst);
+    {
+        let mut streams = recover_lock!(exec.active_streams.lock());
+        streams.insert(stream_id, Arc::new(tokio::sync::Mutex::new(opened.body)));
+    }
+
+    let payload = JsFetchStartResponse {
+        stream_id,
+        status: opened.status,
+        status_text: opened.status_text,
+        url: opened.url,
+        headers: opened.headers,
     };
     serde_json::to_string(&payload).map_err(|err| JsErrorBox::generic(err.to_string()))
+}
+
+#[op2]
+#[serde]
+#[allow(clippy::await_holding_refcell_ref)]
+async fn op_provider_fetch_read(
+    state: Rc<RefCell<OpState>>,
+    #[smi] stream_id: u32,
+) -> Result<Option<ToJsBuffer>, JsErrorBox> {
+    let (active_streams, redactor, recorded_error) = {
+        let borrowed = state.borrow();
+        let exec = borrowed.borrow::<ExecutionOpState>();
+        (
+            Arc::clone(&exec.active_streams),
+            Arc::clone(&exec.redactor),
+            Arc::clone(&exec.recorded_error),
+        )
+    };
+
+    let stream_arc = {
+        let streams = recover_lock!(active_streams.lock());
+        streams.get(&stream_id).cloned()
+    };
+
+    let Some(stream_arc) = stream_arc else {
+        return Ok(None);
+    };
+
+    let mut guard = stream_arc.lock().await;
+    match guard.next_chunk().await {
+        Ok(Some(bytes)) => Ok(Some(bytes.into())),
+        Ok(None) => {
+            drop(guard);
+            let mut streams = recover_lock!(active_streams.lock());
+            streams.remove(&stream_id);
+            Ok(None)
+        }
+        Err(err) => {
+            drop(guard);
+            let mut streams = recover_lock!(active_streams.lock());
+            streams.remove(&stream_id);
+            let redacted = redactor.redact_error(err);
+            record_first_error(&recorded_error, redacted.clone());
+            Err(JsErrorBox::new(
+                redacted.category.as_code(),
+                redacted.message,
+            ))
+        }
+    }
+}
+
+#[op2(fast)]
+fn op_provider_fetch_cancel(state: &mut OpState, #[smi] stream_id: u32) {
+    let exec = state.borrow::<ExecutionOpState>();
+    let mut streams = recover_lock!(exec.active_streams.lock());
+    streams.remove(&stream_id);
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn execute_guarded_streaming(
+    permissions: &PermissionSnapshot,
+    dns: &Arc<dyn DnsResolver>,
+    transport: &NativeHttpTransport,
+    redaction_config: &RedactionConfig,
+    redactor: &Arc<SecretRedactor>,
+    counters: &Arc<RuntimeResourceCounters>,
+    mut request: HttpRequest,
+    abort: AbortToken,
+) -> Result<OpenedHttpStream, StructuredError> {
+    if abort.is_aborted() {
+        return Err(StructuredError::cancellation(
+            "HTTP request cancelled before dispatch",
+        ));
+    }
+
+    let mut target: ValidatedTarget = permissions
+        .validate_url(&request.url)
+        .map_err(|err| redactor.redact_error(err))?;
+
+    let mut hop: usize = 0;
+    loop {
+        if abort.is_aborted() {
+            return Err(StructuredError::cancellation(
+                "HTTP request cancelled before send",
+            ));
+        }
+
+        let resolved_ips = dns
+            .resolve(&target.canonical_host, target.port)
+            .await
+            .map_err(|err| redactor.redact_error(err))?;
+
+        permissions
+            .validate_resolved_ips(&target, &resolved_ips)
+            .map_err(|err| redactor.redact_error(err))?;
+
+        request.url = target.url.to_string();
+        request.resolved_ips = resolved_ips;
+
+        let handle_guard = NetworkHandleGuard::acquire(Arc::clone(counters));
+        let opened = transport
+            .open_stream(request.clone(), abort.clone(), handle_guard)
+            .await
+            .map_err(|err| redactor.redact_error(err))?;
+
+        if matches!(opened.status, 301 | 302 | 303 | 307 | 308) {
+            let Some(location) = opened.header("location").map(str::to_string) else {
+                return Ok(opened);
+            };
+            let status = opened.status;
+            drop(opened);
+            let next_target = permissions
+                .validate_redirect(
+                    &target,
+                    &location,
+                    hop,
+                    &mut request.headers,
+                    &redaction_config.sensitive_headers,
+                )
+                .map_err(|err| redactor.redact_error(err))?;
+
+            if status == 303 {
+                request.method = "GET".to_string();
+                request.body = None;
+            }
+            target = next_target;
+            hop = hop.saturating_add(1);
+            continue;
+        }
+
+        return Ok(opened);
+    }
 }
 
 deno_core::extension!(
@@ -633,7 +1283,9 @@ deno_core::extension!(
         op_provider_forbidden,
         op_provider_fail,
         op_provider_emit,
-        op_provider_fetch,
+        op_provider_fetch_start,
+        op_provider_fetch_read,
+        op_provider_fetch_cancel,
     ],
     options = { exec: ExecutionOpState },
     state = |state, options| {
@@ -641,14 +1293,29 @@ deno_core::extension!(
     },
 );
 
-/// Default native HTTP/1.1 transport connecting directly to DNS-pinned addresses.
+/// Native HTTP/1.1 and HTTPS transport connecting directly to DNS-pinned addresses.
 ///
-/// Supports plain HTTP for loopback test servers (already gated by
-/// `GuardedHttpClient`) and enforces configurable response size bounds plus
-/// immediate cancellation on `AbortToken`.
-#[derive(Debug, Clone)]
+/// Uses `tokio-rustls` and `webpki-roots` for `https://` with Server Name
+/// Indication (SNI) bound to the validated canonical host while connecting to
+/// the DNS-pinned IP address. Supports loopback `http://` only after
+/// `PermissionSnapshot` validation. Enforces configurable header, chunk, and
+/// response size bounds plus immediate cancellation on `AbortToken`.
+#[derive(Clone)]
 pub struct NativeHttpTransport {
     max_response_bytes: usize,
+    max_header_bytes: usize,
+    read_chunk_bytes: usize,
+    tls_config: Arc<rustls::ClientConfig>,
+}
+
+impl std::fmt::Debug for NativeHttpTransport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NativeHttpTransport")
+            .field("max_response_bytes", &self.max_response_bytes)
+            .field("max_header_bytes", &self.max_header_bytes)
+            .field("read_chunk_bytes", &self.read_chunk_bytes)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for NativeHttpTransport {
@@ -656,6 +1323,11 @@ impl Default for NativeHttpTransport {
         Self {
             // Default 4 mebibytes matching ExecutionLimits::default().max_payload_bytes.
             max_response_bytes: 4 * 1024 * 1024,
+            // Default 64 kibibytes matching nginx/Go net/http header limits.
+            max_header_bytes: 64 * 1024,
+            // Default 8 kibibytes per incremental socket read.
+            read_chunk_bytes: 8 * 1024,
+            tls_config: build_tls_client_config(),
         }
     }
 }
@@ -663,18 +1335,80 @@ impl Default for NativeHttpTransport {
 impl NativeHttpTransport {
     /// Creates a native transport with a configurable maximum response body size.
     #[must_use]
-    pub const fn with_max_response_bytes(max_response_bytes: usize) -> Self {
-        Self { max_response_bytes }
+    pub fn with_max_response_bytes(max_response_bytes: usize) -> Self {
+        Self {
+            max_response_bytes,
+            ..Self::default()
+        }
     }
-}
 
-#[async_trait]
-impl NetworkTransport for NativeHttpTransport {
-    async fn send(
+    /// Sets the maximum HTTP response header block size in bytes.
+    #[must_use]
+    pub const fn with_max_header_bytes(mut self, max_header_bytes: usize) -> Self {
+        self.max_header_bytes = max_header_bytes;
+        self
+    }
+
+    /// Sets the socket read buffer size in bytes for incremental body streaming.
+    #[must_use]
+    pub const fn with_read_chunk_bytes(mut self, read_chunk_bytes: usize) -> Self {
+        self.read_chunk_bytes = read_chunk_bytes;
+        self
+    }
+
+    async fn connect_socket(
+        &self,
+        parsed: &url::Url,
+        addr: SocketAddr,
+        abort: &AbortToken,
+    ) -> Result<NativeSocket, StructuredError> {
+        let tcp = tokio::select! {
+            () = abort.aborted() => {
+                return Err(StructuredError::cancellation("HTTP connect cancelled"));
+            }
+            conn = TcpStream::connect(addr) => {
+                conn.map_err(|err| {
+                    StructuredError::network_transport(format!("TCP connect to {addr} failed: {err}"))
+                })?
+            }
+        };
+
+        match parsed.scheme() {
+            "http" => Ok(NativeSocket::Plain(tcp)),
+            "https" => {
+                let host = parsed.host_str().ok_or_else(|| {
+                    StructuredError::network_transport("HTTPS URL missing hostname for TLS SNI")
+                })?;
+                let server_name = ServerName::try_from(host.to_string()).map_err(|err| {
+                    StructuredError::network_transport(format!(
+                        "invalid TLS server name '{host}': {err}"
+                    ))
+                })?;
+                let connector = TlsConnector::from(Arc::clone(&self.tls_config));
+                let tls_stream = tokio::select! {
+                    () = abort.aborted() => {
+                        return Err(StructuredError::cancellation("TLS handshake cancelled"));
+                    }
+                    hs = connector.connect(server_name, tcp) => {
+                        hs.map_err(|err| {
+                            StructuredError::network_transport(format!("TLS handshake with '{host}' failed: {err}"))
+                        })?
+                    }
+                };
+                Ok(NativeSocket::Tls(Box::new(tls_stream)))
+            }
+            other => Err(StructuredError::network_transport(format!(
+                "unsupported URL scheme '{other}' in native transport"
+            ))),
+        }
+    }
+
+    async fn open_stream(
         &self,
         request: HttpRequest,
         abort: AbortToken,
-    ) -> Result<HttpResponse, StructuredError> {
+        handle_guard: NetworkHandleGuard,
+    ) -> Result<OpenedHttpStream, StructuredError> {
         let parsed = url::Url::parse(&request.url).map_err(|err| {
             StructuredError::network_transport(format!("invalid URL in transport: {err}"))
         })?;
@@ -686,118 +1420,194 @@ impl NetworkTransport for NativeHttpTransport {
         })?;
         let addr = SocketAddr::new(ip, port);
 
-        if parsed.scheme() != "http" {
-            return Err(StructuredError::network_transport(format!(
-                "default loopback transport requires an injected TLS transport for scheme '{}'",
-                parsed.scheme()
-            )));
-        }
-
-        let mut stream = tokio::select! {
-            () = abort.aborted() => {
-                return Err(StructuredError::cancellation("HTTP connect cancelled"));
-            }
-            conn = TcpStream::connect(addr) => {
-                conn.map_err(|err| {
-                    StructuredError::network_transport(format!("TCP connect to {addr} failed: {err}"))
-                })?
-            }
-        };
-
-        let host_header = parsed.host_str().unwrap_or("localhost");
-        let path_and_query = match parsed.query() {
-            Some(q) => format!("{}?{q}", parsed.path()),
-            None => parsed.path().to_string(),
-        };
+        let mut socket = self.connect_socket(&parsed, addr, &abort).await?;
         let body_bytes = request.body.unwrap_or_default();
-
-        let mut raw_req = format!(
-            "{} {} HTTP/1.1\r\nHost: {host_header}:{port}\r\nConnection: close\r\n",
-            request.method, path_and_query
+        let raw_req = format_http1_request_head(
+            &parsed,
+            port,
+            &request.method,
+            &request.headers,
+            body_bytes.len(),
         );
-        let mut has_content_len = false;
-        for (name, value) in &request.headers {
-            if name.eq_ignore_ascii_case("content-length") {
-                has_content_len = true;
-            }
-            raw_req.push_str(name);
-            raw_req.push_str(": ");
-            raw_req.push_str(value);
-            raw_req.push_str("\r\n");
-        }
-        if !body_bytes.is_empty() && !has_content_len {
-            let _ = write!(raw_req, "Content-Length: {}\r\n", body_bytes.len());
-        }
-        raw_req.push_str("\r\n");
 
-        tokio::select! {
-            () = abort.aborted() => {
-                return Err(StructuredError::cancellation("HTTP write cancelled"));
-            }
-            res = async {
-                stream.write_all(raw_req.as_bytes()).await?;
-                if !body_bytes.is_empty() {
-                    stream.write_all(&body_bytes).await?;
-                }
-                stream.flush().await
-            } => {
-                res.map_err(|err| {
-                    StructuredError::network_transport(format!("HTTP write failed: {err}"))
-                })?;
-            }
-        }
+        write_http1_request(&mut socket, &raw_req, &body_bytes, &abort).await?;
+        let (head_bytes, pending) = self.read_http1_head(&mut socket, &abort).await?;
+        let (status, status_text, headers) = parse_http1_head(&head_bytes)?;
+        let framing = detect_body_framing(&headers);
 
-        let mut raw_resp = Vec::new();
-        let mut chunk = [0u8; 4096];
-        let max_total = self.max_response_bytes.saturating_add(65_536);
-        loop {
+        let body = ActiveFetchStream::Live(LiveHttpBodyStream {
+            socket,
+            pending,
+            framing,
+            total_read: 0,
+            max_response_bytes: self.max_response_bytes,
+            read_chunk_bytes: self.read_chunk_bytes,
+            abort,
+            _handle_guard: handle_guard,
+        });
+
+        Ok(OpenedHttpStream {
+            status,
+            status_text,
+            url: request.url,
+            headers,
+            body,
+        })
+    }
+
+    async fn read_http1_head(
+        &self,
+        socket: &mut NativeSocket,
+        abort: &AbortToken,
+    ) -> Result<(Vec<u8>, Vec<u8>), StructuredError> {
+        let mut head_buf = Vec::new();
+        let mut tmp = vec![0u8; self.read_chunk_bytes.clamp(512, 4096)];
+        let header_end = loop {
+            if let Some(pos) = head_buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                break pos;
+            }
+            if head_buf.len() > self.max_header_bytes {
+                return Err(StructuredError::resource_limit(format!(
+                    "HTTP response headers exceeded configured {} byte limit",
+                    self.max_header_bytes
+                )));
+            }
             let n = tokio::select! {
                 () = abort.aborted() => {
-                    return Err(StructuredError::cancellation("HTTP read cancelled"));
+                    return Err(StructuredError::cancellation("HTTP header read cancelled"));
                 }
-                read_res = stream.read(&mut chunk) => {
+                read_res = socket.read(&mut tmp) => {
                     read_res.map_err(|err| {
                         StructuredError::network_transport(format!("HTTP read failed: {err}"))
                     })?
                 }
             };
             if n == 0 {
-                break;
+                return Err(StructuredError::network_transport(
+                    "malformed HTTP response: EOF before header terminator",
+                ));
             }
-            if raw_resp.len().saturating_add(n) > max_total {
-                return Err(StructuredError::resource_limit(format!(
-                    "HTTP response exceeded configured {} byte limit",
-                    self.max_response_bytes
-                )));
-            }
-            raw_resp.extend_from_slice(&chunk[..n]);
-        }
-
-        parse_http1_response(&raw_resp)
+            head_buf.extend_from_slice(&tmp[..n]);
+        };
+        let pending = head_buf[header_end + 4..].to_vec();
+        head_buf.truncate(header_end);
+        Ok((head_buf, pending))
     }
 }
 
-fn parse_http1_response(raw: &[u8]) -> Result<HttpResponse, StructuredError> {
-    let header_end = raw
-        .windows(4)
-        .position(|w| w == b"\r\n\r\n")
-        .ok_or_else(|| {
-            StructuredError::network_transport("malformed HTTP response: missing header terminator")
-        })?;
-    let head_str = std::str::from_utf8(&raw[..header_end]).map_err(|err| {
+#[async_trait]
+impl NetworkTransport for NativeHttpTransport {
+    async fn send(
+        &self,
+        request: HttpRequest,
+        abort: AbortToken,
+    ) -> Result<HttpResponse, StructuredError> {
+        let counters = Arc::new(RuntimeResourceCounters::new());
+        let guard = NetworkHandleGuard::acquire(counters);
+        let mut opened = self.open_stream(request, abort, guard).await?;
+        let mut body = Vec::new();
+        while let Some(chunk) = opened.body.next_chunk().await? {
+            body.extend_from_slice(&chunk);
+        }
+        Ok(HttpResponse {
+            status: opened.status,
+            headers: opened.headers,
+            body,
+        })
+    }
+}
+
+type ParsedHttpHead = (u16, String, Vec<(String, String)>);
+
+fn format_http1_request_head(
+    parsed: &url::Url,
+    port: u16,
+    method: &str,
+    headers: &[(String, String)],
+    body_len: usize,
+) -> String {
+    let host_str = parsed.host_str().unwrap_or("localhost");
+    let is_default_port =
+        (parsed.scheme() == "https" && port == 443) || (parsed.scheme() == "http" && port == 80);
+    let host_header = if is_default_port {
+        host_str.to_string()
+    } else {
+        format!("{host_str}:{port}")
+    };
+    let path_and_query = match parsed.query() {
+        Some(q) => format!("{}?{q}", parsed.path()),
+        None => parsed.path().to_string(),
+    };
+
+    let mut raw_req = format!(
+        "{method} {path_and_query} HTTP/1.1\r\nHost: {host_header}\r\nConnection: close\r\n"
+    );
+    let mut has_content_len = false;
+    let mut has_accept_encoding = false;
+    for (name, value) in headers {
+        if name.eq_ignore_ascii_case("host") || name.eq_ignore_ascii_case("connection") {
+            continue;
+        }
+        if name.eq_ignore_ascii_case("content-length") {
+            has_content_len = true;
+        }
+        if name.eq_ignore_ascii_case("accept-encoding") {
+            has_accept_encoding = true;
+        }
+        raw_req.push_str(name);
+        raw_req.push_str(": ");
+        raw_req.push_str(value);
+        raw_req.push_str("\r\n");
+    }
+    if !has_accept_encoding {
+        raw_req.push_str("Accept-Encoding: identity\r\n");
+    }
+    if body_len > 0 && !has_content_len {
+        let _ = write!(raw_req, "Content-Length: {body_len}\r\n");
+    }
+    raw_req.push_str("\r\n");
+    raw_req
+}
+
+async fn write_http1_request(
+    socket: &mut NativeSocket,
+    raw_req: &str,
+    body_bytes: &[u8],
+    abort: &AbortToken,
+) -> Result<(), StructuredError> {
+    tokio::select! {
+        () = abort.aborted() => Err(StructuredError::cancellation("HTTP write cancelled")),
+        res = async {
+            socket.write_all(raw_req.as_bytes()).await?;
+            if !body_bytes.is_empty() {
+                socket.write_all(body_bytes).await?;
+            }
+            socket.flush().await
+        } => {
+            res.map_err(|err| {
+                StructuredError::network_transport(format!("HTTP write failed: {err}"))
+            })
+        }
+    }
+}
+
+fn parse_http1_head(head_bytes: &[u8]) -> Result<ParsedHttpHead, StructuredError> {
+    let head_str = std::str::from_utf8(head_bytes).map_err(|err| {
         StructuredError::network_transport(format!("invalid UTF-8 in HTTP headers: {err}"))
     })?;
     let mut lines = head_str.split("\r\n");
     let status_line = lines
         .next()
         .ok_or_else(|| StructuredError::network_transport("empty HTTP status line"))?;
-    let status = status_line
-        .split_whitespace()
-        .nth(1)
+    let mut parts = status_line.splitn(3, ' ');
+    let _version = parts.next();
+    let status = parts
+        .next()
         .and_then(|code| code.parse::<u16>().ok())
         .ok_or_else(|| {
             StructuredError::network_transport(format!("invalid HTTP status line '{status_line}'"))
         })?;
+    let status_text = parts.next().unwrap_or("").trim().to_string();
 
     let mut headers = Vec::new();
     for line in lines {
@@ -805,12 +1615,29 @@ fn parse_http1_response(raw: &[u8]) -> Result<HttpResponse, StructuredError> {
             headers.push((name.trim().to_string(), value.trim().to_string()));
         }
     }
-    let body = raw[header_end + 4..].to_vec();
-    Ok(HttpResponse {
-        status,
-        headers,
-        body,
-    })
+    Ok((status, status_text, headers))
+}
+
+fn detect_body_framing(headers: &[(String, String)]) -> BodyFraming {
+    for (name, value) in headers {
+        if name.eq_ignore_ascii_case("transfer-encoding")
+            && value.to_ascii_lowercase().contains("chunked")
+        {
+            return BodyFraming::Chunked {
+                remaining_in_chunk: 0,
+                expect_chunk_crlf: false,
+                finished: false,
+            };
+        }
+    }
+    for (name, value) in headers {
+        if name.eq_ignore_ascii_case("content-length") {
+            if let Ok(len) = value.trim().parse::<usize>() {
+                return BodyFraming::Fixed { remaining: len };
+            }
+        }
+    }
+    BodyFraming::UntilEof
 }
 
 /// Native embedded `deno_core` runtime backend.
@@ -822,6 +1649,7 @@ pub struct NativeDenoBackend {
     config: RuntimeConfig,
     dns: Arc<dyn DnsResolver>,
     transport: Arc<dyn NetworkTransport>,
+    streaming_transport: Option<NativeHttpTransport>,
     counters: Arc<RuntimeResourceCounters>,
 }
 
@@ -835,14 +1663,16 @@ impl std::fmt::Debug for NativeDenoBackend {
 }
 
 impl NativeDenoBackend {
-    /// Creates a native Deno backend using system DNS and default loopback HTTP transport.
+    /// Creates a native Deno backend using system DNS and streaming HTTP/HTTPS transport.
     #[must_use]
     pub fn new(config: RuntimeConfig) -> Self {
         let max_resp = config.default_limits.max_payload_bytes;
+        let native_transport = NativeHttpTransport::with_max_response_bytes(max_resp);
         Self {
             config,
             dns: Arc::new(SystemDnsResolver),
-            transport: Arc::new(NativeHttpTransport::with_max_response_bytes(max_resp)),
+            transport: Arc::new(native_transport.clone()),
+            streaming_transport: Some(native_transport),
             counters: Arc::new(RuntimeResourceCounters::new()),
         }
     }
@@ -858,6 +1688,7 @@ impl NativeDenoBackend {
             config,
             dns,
             transport,
+            streaming_transport: None,
             counters: Arc::new(RuntimeResourceCounters::new()),
         }
     }
@@ -912,6 +1743,11 @@ impl RuntimeBackend for NativeDenoBackend {
 
         let config = self.config.clone();
         let permissions = plan.permissions;
+        let redaction_config = plan.redaction_config;
+        let redactor = plan.redactor;
+        let dns = Arc::clone(&self.dns);
+        let streaming_transport = self.streaming_transport.clone();
+        let counters = Arc::clone(&self.counters);
         let ctx = plan.ctx;
         let worker_channel = Arc::clone(&channel);
 
@@ -921,7 +1757,12 @@ impl RuntimeBackend for NativeDenoBackend {
                 run_isolated_v8_execution(
                     &worker_channel,
                     permissions,
+                    dns,
                     http_client,
+                    streaming_transport,
+                    redaction_config,
+                    redactor,
+                    counters,
                     context_json,
                     script_name,
                     script_source,
@@ -969,7 +1810,12 @@ unsafe extern "C" fn on_v8_near_heap_limit(
 fn run_isolated_v8_execution(
     channel: &Arc<ExecutionChannel>,
     permissions: PermissionSnapshot,
+    dns: Arc<dyn DnsResolver>,
     http_client: GuardedHttpClient,
+    streaming_transport: Option<NativeHttpTransport>,
+    redaction_config: RedactionConfig,
+    redactor: Arc<SecretRedactor>,
+    counters: Arc<RuntimeResourceCounters>,
     context_json: String,
     script_name: String,
     script_source: String,
@@ -981,6 +1827,8 @@ fn run_isolated_v8_execution(
     let recorded_error: Arc<Mutex<Option<StructuredError>>> = Arc::new(Mutex::new(None));
     let heap_limit_hit = Arc::new(AtomicBool::new(false));
     let watchdog_done = Arc::new(AtomicBool::new(false));
+    let active_streams: Arc<Mutex<HashMap<u32, Arc<tokio::sync::Mutex<ActiveFetchStream>>>>> =
+        Arc::new(Mutex::new(HashMap::new()));
 
     let tokio_rt = match tokio::runtime::Builder::new_current_thread()
         .enable_io()
@@ -1002,10 +1850,17 @@ fn run_isolated_v8_execution(
             ExecutionOpState {
                 channel: Arc::clone(channel),
                 permissions,
+                dns,
                 http_client,
+                streaming_transport,
+                redaction_config,
+                redactor,
+                counters,
                 recorded_error: Arc::clone(&recorded_error),
                 context_json,
                 ctx,
+                next_stream_id: Arc::new(AtomicU32::new(1)),
+                active_streams: Arc::clone(&active_streams),
             },
             Arc::clone(&recorded_error),
             config.max_v8_heap_bytes,
@@ -1034,27 +1889,18 @@ fn run_isolated_v8_execution(
             config.watchdog_poll_interval_ms,
         );
 
-        let run_result: Result<(), String> = async {
-            runtime
-                .execute_script(
-                    "ext:foundation_ai_js_providers/bootstrap.js",
-                    NATIVE_BOOTSTRAP_JS,
-                )
-                .map_err(|err| err.to_string())?;
-            runtime
-                .execute_script(script_name, script_source)
-                .map_err(|err| err.to_string())?;
-            runtime
-                .run_event_loop(PollEventLoopOptions::default())
-                .await
-                .map_err(|err| err.to_string())?;
-            Ok(())
-        }
-        .await;
+        let run_result: Result<(), String> =
+            execute_script_or_module(&mut runtime, script_name, script_source).await;
 
         watchdog_done.store(true, Ordering::SeqCst);
         if let Ok(handle) = watchdog_thread {
             let _ = handle.join();
+        }
+
+        // Release any unclosed streaming fetch handles before dropping the runtime.
+        {
+            let mut streams = recover_lock!(active_streams.lock());
+            streams.clear();
         }
 
         // Drop V8 runtime inside Tokio context before releasing heap_guard_box.
@@ -1066,6 +1912,51 @@ fn run_isolated_v8_execution(
 
     finalize_v8_outcome(channel, &heap_limit_hit, &recorded_error, outcome);
     channel.mark_isolate_reclaimed();
+}
+
+async fn execute_script_or_module(
+    runtime: &mut JsRuntime,
+    script_name: String,
+    script_source: String,
+) -> Result<(), String> {
+    runtime
+        .execute_script(
+            "ext:foundation_ai_js_providers/bootstrap.js",
+            NATIVE_BOOTSTRAP_JS,
+        )
+        .map_err(|err| err.to_string())?;
+
+    let is_esm = std::path::Path::new(&script_name)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("mjs"));
+
+    if is_esm {
+        let sanitized = script_name.trim_start_matches('/');
+        let specifier =
+            ModuleSpecifier::parse(&format!("file:///{sanitized}")).unwrap_or_else(|_| {
+                ModuleSpecifier::parse("file:///provider.mjs")
+                    .expect("static fallback module specifier must parse")
+            });
+        let mod_id = runtime
+            .load_main_es_module_from_code(&specifier, script_source)
+            .await
+            .map_err(|err| err.to_string())?;
+        let eval_fut = runtime.mod_evaluate(mod_id);
+        runtime
+            .run_event_loop(PollEventLoopOptions::default())
+            .await
+            .map_err(|err| err.to_string())?;
+        eval_fut.await.map_err(|err| err.to_string())?;
+    } else {
+        runtime
+            .execute_script(script_name, script_source)
+            .map_err(|err| err.to_string())?;
+        runtime
+            .run_event_loop(PollEventLoopOptions::default())
+            .await
+            .map_err(|err| err.to_string())?;
+    }
+    Ok(())
 }
 
 fn build_isolated_js_runtime(

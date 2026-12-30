@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 50,
+  "revision": 59,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -325,6 +325,50 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "story-02-sdk-builder": {
+      "name": "story-02-sdk-builder",
+      "record": "workers/story-02-sdk-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build Story 02: native TLS, real bundled openai/@anthropic-ai/sdk/@google/genai TS adapters, Rust providers, V8 + miniflare tests",
+      "status": "completed",
+      "revision": 3,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "c6ee7ca2-f7d4-4487-b2ff-4f5020958409",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "story-03-04-protocol-builder": {
+      "name": "story-03-04-protocol-builder",
+      "record": "workers/story-03-04-protocol-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build Story 03 (pure-Rust ACP stdio harness provider) and Story 04 (pure-Rust A2A remote agent provider) in foundation_ai with full tests",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "bc3cb23e-fbfa-45c4-a177-87c063d758a3",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -339,10 +383,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 26,
-    "last_event": 13,
-    "reviewed_through": 13,
-    "remaining_work": "none",
+    "sequence": 30,
+    "last_event": 15,
+    "reviewed_through": 15,
+    "remaining_work": "ready",
     "events": []
   },
   "main_agent": {
@@ -352,7 +396,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 16,
+    "revision": 19,
     "resume_required": true,
     "pending": false,
     "history": [],

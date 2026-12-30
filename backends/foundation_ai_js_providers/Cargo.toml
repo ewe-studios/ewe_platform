@@ -22,6 +22,8 @@ native-deno = [
   "dep:sys_traits",
   "dep:rustls",
   "dep:tokio",
+  "dep:tokio-rustls",
+  "dep:webpki-roots",
 ]
 
 [dependencies]
@@ -29,6 +31,7 @@ async-trait = { workspace = true }
 base64 = { workspace = true }
 derive_more = { workspace = true }
 foundation_ai = { workspace = true }
+foundation_auth = { path = "../foundation_auth", version = "0.0.20", default-features = false }
 foundation_compact = { workspace = true, features = ["std"] }
 foundation_context = { workspace = true }
 foundation_core = { workspace = true }
@@ -51,6 +54,8 @@ deno_error = { workspace = true, optional = true }
 sys_traits = { workspace = true, optional = true }
 rustls = { workspace = true, features = ["aws_lc_rs"], optional = true }
 tokio = { workspace = true, features = ["rt", "time", "net", "io-util", "sync"], optional = true }
+tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"], optional = true }
+webpki-roots = { version = "1", optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = { workspace = true }

@@ -23,6 +23,7 @@ pub mod host;
 #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
 pub mod native_deno;
 pub mod permissions;
+pub mod providers;
 pub mod redaction;
 pub mod state;
 pub mod stream;
@@ -51,6 +52,12 @@ pub use native_deno::{NativeDenoBackend, NativeHttpTransport};
 pub use permissions::{
     is_disallowed_ip, AllowedHost, PermissionProfile, PermissionSnapshot, ProviderConfig,
     ProviderRegistry, ValidatedTarget,
+};
+pub use providers::{
+    official_sdk_adapter_source, register_js_provider, AnthropicJsConfig, AnthropicJsModel,
+    AnthropicJsProvider, GeminiJsConfig, GeminiJsModel, GeminiJsProvider, JsProviderRouterExt,
+    OfficialProviderKind, OpenAiJsConfig, OpenAiJsModel, OpenAiJsProvider,
+    OFFICIAL_SDK_BUNDLE_NAME, OFFICIAL_SDK_BUNDLE_SOURCE,
 };
 pub use redaction::SecretRedactor;
 pub use state::{

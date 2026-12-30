@@ -71,3 +71,15 @@ All 168 Story 01 tests pass (114 acceptance + 45 unit + 9 real V8 integration). 
 ## 16 · active
 
 Reviewed story-01-verifier PASS verdict across all 15 gates. Committing Story 01, locking spec-lock.json, and pushing to origin/ai-sdk-and-protocol-providers.
+
+## 17 · active
+
+Owner approved all remaining stories ('just finish them all, dont wait for my approval, its all approved'). Running Story 02 (official JS SDKs on V8 + miniflare) and Stories 03+04 (pure-Rust ACP + A2A in foundation_ai) in parallel, followed by Story 05 and full fresh verification.
+
+## 18 · active
+
+Reviewed Story 03 and Story 04 green delivery. Resumed story-02-sdk-builder to complete Story 02 Rust V8 + WASM verification.
+
+## 19 · active
+
+Reviewed Story 02, 03, and 04 green results. Committing Stories 02-04 and launching Story 05.
