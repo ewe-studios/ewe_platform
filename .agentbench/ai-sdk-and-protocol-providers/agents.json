@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "revision": 2,
+  "workbench": "ai-sdk-and-protocol-providers",
+  "status": "active",
+  "agents": {},
+  "coordination": {
+    "schedule": {
+      "strategy": "repeating_backoff",
+      "intervals_minutes": [
+        5,
+        10,
+        15
+      ],
+      "reset_on_worker_start": true,
+      "reset_on_resume": true,
+      "cancel_when_complete": true
+    },
+    "sequence": 0,
+    "last_event": 0,
+    "reviewed_through": 0,
+    "remaining_work": "none",
+    "events": []
+  },
+  "main_agent": {
+    "name": "main-agent",
+    "record": "main-agent.md",
+    "parent": null,
+    "role": "main-agent",
+    "assignment": "Coordinate ai-sdk-and-protocol-providers.",
+    "status": "active",
+    "revision": 1,
+    "resume_required": true,
+    "pending": false,
+    "history": [],
+    "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+    "worktree_owned": false,
+    "agent_id": null,
+    "resume_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+    "worktree_history": [],
+    "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+    "worktree_name": "ai-sdk-and-protocol-providers",
+    "branch": "ai-sdk-and-protocol-providers",
+    "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+    "harness": "antigravity"
+  }
+}

@@ -60,6 +60,8 @@ Require each worker to verify its findings and return evidence.
 
 1. Select the least costly available model that can perform each assignment.
 2. Give each worker a clear brief with scope, files, checkout, skills, checks and completion criteria.
+   Include `tracing` instrumentation (`tracing::{info!, error!, debug!, warn!, instrument}` and `#[tracing::instrument]`) and telemetry hooks in every applicable brief and check.
+   Confirm that operators can collect logs, traces, and metrics when telemetry is enabled.
 3. Check the brief for missing instructions. Resolve worker questions before dependent work continues.
 4. Require the worker to read and follow each assigned skill in full.
 5. Assign each shared file to one editor at a time. Agree on the order of changes.
@@ -148,6 +150,7 @@ Check registration again when new work starts. Never start another coordinator t
 Only you control acceptance, commits, pushes and closure.
 Check your worktree and branch before publication or cleanup. Never remove your own checkout.
 Commit each verified unit promptly. Include pending changes in `.workbenches/` and `.agentbench/` with the project changes.
+Verify `tracing` instrumentation and telemetry hooks across changed crates before commit and closure.
 Never add `.worktrees/` or another checkout to the parent repository.
 Push to the assigned branch. Verify the remote commit and its files. Report the result to the owner.
 Verify each story with fresh verification agents. Check that its features and checks are complete, if its UI related, perform a screenshot side by side review of the target and the current state of your own implementation to ensure minimal difference, if missing ensure to ask the user for references to guide the targeting or work with the user to generate one that meets their needs so we can visually check that we match expectation whereever possible, else we find other means of measurement, like performance, speed, latency, time to reveal, etc. Visuals parity and metrics are always a good way to measure how solid we are on the goals and targets.
