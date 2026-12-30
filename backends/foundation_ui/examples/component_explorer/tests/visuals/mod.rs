@@ -4,6 +4,7 @@
 //! `references/` directory. Local capture runs write temporary files into
 //! `.scans/`, which Git ignores.
 
+mod accordion;
 mod alert;
 mod alert_dialog;
 mod button;
