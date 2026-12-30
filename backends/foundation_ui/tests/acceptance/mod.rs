@@ -18,5 +18,6 @@ mod menu;
 mod message;
 mod radio;
 mod sheet;
+mod slider;
 mod switch;
 mod theme_contrast;
