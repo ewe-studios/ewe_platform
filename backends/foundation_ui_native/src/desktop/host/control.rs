@@ -261,7 +261,10 @@ impl DesktopControl {
         let position = self.with_surface(|surface, _, _| {
             let handle = surface
                 .scroll_handles
-                .get(&named(surface, name)?.id())
+                .get(&super::viewport::ScrollKey::in_tree(
+                    surface.view.root(),
+                    named(surface, name)?,
+                ))
                 .ok_or_else(|| failure("The control has no scroll handle"))?;
             let bounds = handle.bounds();
             if bounds.size.height <= gpui::px(0.0) {
@@ -295,7 +298,10 @@ impl DesktopControl {
         self.with_surface(|surface, _, _| {
             let handle = surface
                 .scroll_handles
-                .get(&named(surface, name)?.id())
+                .get(&super::viewport::ScrollKey::in_tree(
+                    surface.view.root(),
+                    named(surface, name)?,
+                ))
                 .ok_or_else(|| failure("The control has no scroll handle"))?;
             Ok(((-handle.offset().y).into(), handle.max_offset().y.into()))
         })
@@ -309,7 +315,10 @@ impl DesktopControl {
         self.with_surface(|surface, _, _| {
             let handle = surface
                 .scroll_handles
-                .get(&named(surface, name)?.id())
+                .get(&super::viewport::ScrollKey::in_tree(
+                    surface.view.root(),
+                    named(surface, name)?,
+                ))
                 .ok_or_else(|| failure("The control has no scroll handle"))?;
             Ok(handle.bounds().size.height.into())
         })

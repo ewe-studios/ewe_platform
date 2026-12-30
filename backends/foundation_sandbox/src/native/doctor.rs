@@ -99,6 +99,16 @@ pub fn ready(reports: &[HostReport], required: Option<DriverId>) -> bool {
 mod installation;
 
 #[cfg(feature = "cli")]
+#[cfg_attr(
+    not(any(
+        all(target_os = "linux", feature = "firecracker"),
+        all(unix, feature = "installer-runtime", feature = "images")
+    )),
+    allow(
+        clippy::unused_async,
+        reason = "the Linux firecracker and installer-runtime branches await"
+    )
+)]
 pub(crate) async fn complete(
     ctx: &Ctx,
     reports: &mut [HostReport],

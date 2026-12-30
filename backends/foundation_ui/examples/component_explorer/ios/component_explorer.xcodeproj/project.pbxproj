@@ -10,8 +10,10 @@
         BB3000000000000000000002 = {isa = PBXBuildFile; fileRef = BB3000000000000000000001; };
         BB2000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../tests/acceptance/ios/LanguageUITests.swift"; sourceTree = SOURCE_ROOT; };
         BB2000000000000000000002 = {isa = PBXBuildFile; fileRef = BB2000000000000000000001; };
+        BB2000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "../../../../../mobile/ios/UITests/ExplorerUITests.swift"; sourceTree = SOURCE_ROOT; };
+        BB2000000000000000000011 = {isa = PBXBuildFile; fileRef = BB2000000000000000000010; };
         BB2000000000000000000003 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = LanguageUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-        BB2000000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (BB2000000000000000000002,); runOnlyForDeploymentPostprocessing = 0; };
+        BB2000000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (BB2000000000000000000002, BB2000000000000000000011,); runOnlyForDeploymentPostprocessing = 0; };
         BB2000000000000000000005 = {isa = PBXTargetDependency; target = 5605D0C308ED74A66B45D2B8; };
         BB2000000000000000000006 = {
             isa = PBXNativeTarget;
@@ -103,6 +105,7 @@
 			isa = PBXGroup;
 			children = (
 				BB2000000000000000000001,
+				BB2000000000000000000010,
 				E945484177DCC359E8FA2D89 /* Products */,
 				912078FD1C48D65F9DA4B5C5 /* Frameworks */,
 				E8A4A909EB4D1B663377AD07 /* App */,

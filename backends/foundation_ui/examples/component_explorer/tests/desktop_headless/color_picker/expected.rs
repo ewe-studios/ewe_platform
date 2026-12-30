@@ -1,11 +1,11 @@
-// Kit default-colors.json, in the display order of color_picker.rs.
-pub(super) const DARK: [&str; 12] = [
+// Kit default-colors.json, aligned to the 11-column shade grid.
+pub(super) const DARK: [&str; 11] = [
     "#F87171", "#FCA5A5", "#60A5FA", "#93C5FD", "#4ADE80", "#86EFAC", "#FACC15", "#FDE047",
-    "#22D3EE", "#67E8F9", "#C084FC", "#D8B4FE",
+    "#22D3EE", "#67E8F9", "#C084FC",
 ];
-pub(super) const LIGHT: [&str; 12] = [
+pub(super) const LIGHT: [&str; 11] = [
     "#DC2626", "#F87171", "#2563EB", "#60A5FA", "#16A34A", "#4ADE80", "#CA8A04", "#FACC15",
-    "#0891B2", "#22D3EE", "#9333EA", "#C084FC",
+    "#0891B2", "#22D3EE", "#9333EA",
 ];
 pub(super) const SHADES: [[&str; 11]; 9] = [
     [

@@ -162,7 +162,27 @@ async fn provision_direct(
             .map_err(&failed)?;
     let live = prepared.api.worker_tag(&name).await.map_err(&failed)?;
     let saved = journal.reservation().await;
-    if live != saved {
+    let reservation_matches = match (&live, &saved) {
+        (None, None) => true,
+        (Some(live_tag), Some(saved_tag)) => live_tag == saved_tag,
+        (None, Some(saved_tag)) => {
+            let undeployed = !prepared
+                .api
+                .personal_worker_deployed(saved_tag)
+                .await
+                .map_err(&failed)?;
+            if undeployed {
+                journal
+                    .clear_confirmed_undeployed_worker()
+                    .await
+                    .map_err(storage_error)
+                    .map_err(&failed)?;
+            }
+            undeployed
+        }
+        (Some(_), None) => false,
+    };
+    if !reservation_matches {
         return Err(CloudflareDeploymentError::Input(
             "the Worker name has no matching verified reservation",
         ));

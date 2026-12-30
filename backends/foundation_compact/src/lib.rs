@@ -40,6 +40,11 @@ pub use std::*;
 pub mod time;
 pub mod timestamp;
 
+// ─── Cron ───────────────────────────────────────────────────────────────────────
+
+#[cfg(feature = "cron")]
+pub mod cron;
+
 // ─── Entropy ────────────────────────────────────────────────────────────────────
 
 pub mod entropy;

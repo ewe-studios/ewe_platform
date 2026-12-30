@@ -4,8 +4,8 @@ use foundation_core::valtron::valtron_test;
 
 use crate::{
     button::variants::protocol::{
-        ButtonSize, Control, Example, GalleryOption, GroupChoice, Variant, ADDITIONAL_ACTIONS,
-        PROGRESS, SIZES, VARIANTS,
+        ADDITIONAL_ACTIONS, ButtonSize, Control, Example, GalleryOption, GroupChoice, PROGRESS,
+        SIZES, VARIANTS, Variant,
     },
     simulated_button::{Rect, ReferenceGallery, ReviewWindow, Section},
 };
@@ -48,18 +48,18 @@ impl ReferenceSteps {
     fn then_all_sections_match_the_reference(&self) {
         // The continuation image scrolls the detail up by 961 pixels.
         for (section, top, height) in [
-            (Section::Pressed, 232., 66.),
-            (Section::Variants, 397., 114.),
-            (Section::Icons, 610., 66.),
-            (Section::Progress, 775., 66.),
-            (Section::Outline, 940., 149.),
-            (Section::Dropdown, 1188., 114.),
-            (Section::Horizontal, 1382., 66.),
-            (Section::Vertical, 1528., 130.),
-            (Section::Selection, 1757., 66.),
-            (Section::IconOnly, 1922., 66.),
-            (Section::CustomSize, 2087., 58.),
-            (Section::CustomColor, 2225., 66.),
+            (Section::Pressed, 264., 66.),
+            (Section::Variants, 429., 114.),
+            (Section::Icons, 642., 66.),
+            (Section::Progress, 807., 66.),
+            (Section::Outline, 972., 149.),
+            (Section::Dropdown, 1220., 114.),
+            (Section::Horizontal, 1414., 66.),
+            (Section::Vertical, 1560., 130.),
+            (Section::Selection, 1789., 66.),
+            (Section::IconOnly, 1954., 66.),
+            (Section::CustomSize, 2119., 58.),
+            (Section::CustomColor, 2257., 66.),
         ] {
             let region = self.0.frame(section);
             assert_eq!(
@@ -77,32 +77,47 @@ impl ReferenceSteps {
 
     fn then_icons_share_the_reference_row(&self) {
         use Example::*;
+        let section = self.0.frame(Section::Icons);
+        let mut first_x = None;
         let mut previous = None;
-        for (example, x, width) in [
-            (IconConfirm, 307., 98.),
-            (IconAbort, 421., 83.),
-            (IconMaximize, 520., 107.),
-            (IconCustomChild, 643., 153.),
-            (IconGhostConfirm, 812., 96.),
-            (IconLink, 924., 51.),
-            (IconText, 991., 98.),
+        for (example, width) in [
+            (IconConfirm, 98.),
+            (IconAbort, 83.),
+            (IconMaximize, 107.),
+            (IconCustomChild, 153.),
+            (IconGhostConfirm, 96.),
+            (IconLink, 51.),
+            (IconText, 98.),
         ] {
             let bounds = self.0.example(example);
-            assert_eq!(
-                (bounds.x, bounds.width, bounds.center()[1]),
-                (x, width, 643.),
-                "{example:?}"
+            assert_eq!(bounds.center()[1], 675., "{example:?}");
+            assert!(
+                bounds.x >= section.x && bounds.right() <= section.right(),
+                "{example:?} fits in {section:?}: {bounds:?}"
+            );
+            // Allow small width differences from platform font metrics across macOS and Linux.
+            assert!(
+                (bounds.width - width).abs() <= 10.,
+                "{example:?}: expected width near {width}, got {}",
+                bounds.width
             );
             if let Some(right) = previous {
                 assert_eq!(bounds.x.to_bits(), f32::to_bits(right + 16.), "{example:?}");
+            } else {
+                first_x = Some(bounds.x);
             }
             previous = Some(bounds.right());
         }
+        let row_center = f32::midpoint(first_x.unwrap(), previous.unwrap());
+        assert!(
+            (row_center - section.center()[0]).abs() <= 1.,
+            "Icon row stays centered in {section:?}: {row_center}"
+        );
     }
 
     fn then_the_search_icon_is_centered(&self) {
         let first = self.0.example(Example::Search);
-        assert_eq!(first.center(), [578., 1955.]);
+        assert_eq!(first.center(), [578., 1987.]);
     }
     fn then_all_variants_fit(&self) {
         let panel = self.0.panel();

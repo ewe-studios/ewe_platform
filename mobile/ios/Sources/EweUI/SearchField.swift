@@ -6,17 +6,23 @@
   @MainActor struct EweSearchField: UIViewRepresentable {
     let node: NodeRecord
     let bridge: EventBridge
+    @Environment(\.eweDesignStyle) private var designStyle
+    @Environment(\.colorScheme) private var colorScheme
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> UISearchBar {
       let bar = UISearchBar()
       bar.searchBarStyle = .minimal
+      bar.backgroundImage = UIImage()
+      bar.backgroundColor = .clear
+      bar.isTranslucent = true
       bar.autocapitalizationType = .none
       bar.returnKeyType = .search
       bar.searchTextField.font = .preferredFont(forTextStyle: .body)
       bar.searchTextField.adjustsFontForContentSizeCategory = true
       bar.delegate = context.coordinator
+      applyAppearance(to: bar)
       return bar
     }
 
@@ -26,10 +32,35 @@
       bar.placeholder = node.props[.placeholder]?.description
       bar.searchTextField.accessibilityLabel = node.props[.a11yLabel]?.description
       bar.searchTextField.isEnabled = node.isEnabled
+      applyAppearance(to: bar)
       if coordinator.edits.apply(node.value, editing: bar.searchTextField.isFirstResponder),
         bar.text != node.value
       {
         bar.text = node.value
+      }
+    }
+
+    private func applyAppearance(to bar: UISearchBar) {
+      bar.searchBarStyle = .minimal
+      bar.backgroundImage = UIImage()
+      bar.backgroundColor = .clear
+      let field = bar.searchTextField
+      if designStyle == .appleIOS {
+        field.backgroundColor = .tertiarySystemFill
+        field.layer.borderWidth = 0
+        field.layer.borderColor = nil
+        field.layer.cornerRadius = 0
+      } else {
+        let dark = colorScheme == .dark
+        field.backgroundColor = dark
+          ? UIColor(red: 0x18 / 255.0, green: 0x18 / 255.0, blue: 0x1B / 255.0, alpha: 1)
+          : UIColor(red: 0xF7 / 255.0, green: 0xF7 / 255.0, blue: 0xFA / 255.0, alpha: 1)
+        field.layer.cornerRadius = 12
+        field.layer.masksToBounds = true
+        field.layer.borderWidth = 1
+        field.layer.borderColor = (dark
+          ? UIColor(red: 0x27 / 255.0, green: 0x27 / 255.0, blue: 0x2A / 255.0, alpha: 1)
+          : UIColor(red: 0xC4 / 255.0, green: 0xC6 / 255.0, blue: 0xCE / 255.0, alpha: 1)).cgColor
       }
     }
 

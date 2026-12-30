@@ -349,6 +349,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "blake3"
+version = "1.8.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6d9e454fc11f76977dc803893aff6304ed33d6a26efae8696573bea74baa27ae"
+dependencies = [
+ "arrayvec",
+ "cc",
+ "cfg-if",
+ "constant_time_eq",
+ "cpufeatures 0.3.1",
+]
+
+[[package]]
 name = "block-buffer"
 version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1216,14 +1229,18 @@ dependencies = [
 name = "foundation_compact"
 version = "0.2.7"
 dependencies = [
+ "blake3",
  "cfg-if",
  "chacha20poly1305",
+ "ed25519-compact",
  "foldhash 0.2.0",
  "fstr",
+ "jiff",
  "js-sys",
  "libc",
  "rand_chacha",
  "rand_core 0.10.1",
+ "serde",
  "tracing",
  "tracing-subscriber",
  "uuid",
@@ -1307,6 +1324,7 @@ dependencies = [
  "foundation_buildtools",
  "foundation_compact",
  "foundation_context",
+ "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
  "futures-core",
@@ -1315,7 +1333,7 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
- "toml_datetime 0.7.5+spec-1.1.0",
+ "toml_datetime 1.1.3+spec-1.1.0",
  "tracing",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -1376,6 +1394,7 @@ dependencies = [
  "foundation_iogate",
  "foundation_macros",
  "foundation_netio",
+ "foundation_nostd",
  "regex",
  "serde",
  "serde_json",
@@ -1486,7 +1505,7 @@ dependencies = [
  "sha1",
  "socket2",
  "toml",
- "toml_datetime 0.7.5+spec-1.1.0",
+ "toml_datetime 1.1.3+spec-1.1.0",
  "tracing",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -1517,6 +1536,9 @@ dependencies = [
 [[package]]
 name = "foundation_theme"
 version = "0.0.6"
+dependencies = [
+ "phf",
+]
 
 [[package]]
 name = "foundation_ui_template"
@@ -2011,6 +2033,47 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "jiff-tzdb",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
+
+[[package]]
 name = "jobserver"
 version = "0.1.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2486,6 +2549,21 @@ dependencies = [
  "cpufeatures 0.3.1",
  "universal-hash 0.6.1",
  "zeroize",
+]
+
+[[package]]
+name = "portable-atomic"
+version = "1.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
+
+[[package]]
+name = "portable-atomic-util"
+version = "0.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715"
+dependencies = [
+ "portable-atomic",
 ]
 
 [[package]]

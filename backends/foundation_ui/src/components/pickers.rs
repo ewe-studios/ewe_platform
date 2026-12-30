@@ -1,8 +1,34 @@
 //! Controlled desktop selection and command controls.
 
+pub mod combobox;
+pub mod command;
+pub mod native_picker;
+pub mod select;
+
+pub use combobox::{
+    Combobox, ComboboxFooterAction, ComboboxGroup, ComboboxIcons, ComboboxOption,
+    ComboboxSelectionMode, ComboboxState, ComboboxTriggerMode,
+};
+pub use command::{
+    CommandEventResult, CommandGroup, CommandIcons, CommandItem, CommandItemLayout, CommandPalette,
+    CommandQuote, CommandScroll, CommandState,
+};
+pub use native_picker::{
+    NATIVE_DROPDOWN_CLASS, NATIVE_PICKER_CLASS, NATIVE_PICKER_COLOR_CLASS,
+    NATIVE_PICKER_FONT_CLASS, NATIVE_PICKER_OPEN_FILE_CLASS, NATIVE_PICKER_OPEN_FILES_CLASS,
+    NATIVE_PICKER_OPEN_FOLDER_CLASS, NATIVE_PICKER_OPEN_IMAGE_CLASS, NATIVE_PICKER_SAVE_FILE_CLASS,
+    NativePicker, NativePickerKind,
+};
+pub use select::{
+    Select, SelectActions, SelectClearButton, SelectDismissButton, SelectGroup, SelectOption,
+    SelectSize, SelectState,
+};
+
 use alloc::{
     borrow::{Cow, ToOwned},
-    format, vec,
+    format,
+    string::ToString,
+    vec,
     vec::Vec,
 };
 
@@ -10,7 +36,112 @@ use core::num::NonZeroU32;
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{Button, Radio};
+use super::{Button, Radio, TextInput, visuals::Icon};
+
+/// Presentation mode for a dropdown or picker control.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum PickerPresentation {
+    /// Render the custom built-in popup surface.
+    #[default]
+    BuiltIn,
+    /// Mark the control for native operating system picker or menu binding.
+    Native,
+}
+
+/// Alias for [`PickerPresentation`] used by dropdown controls.
+pub type DropdownMode = PickerPresentation;
+
+pub(super) fn named_text(
+    id: impl Into<HtmlText>,
+    value: impl Into<HtmlText>,
+    class: impl Into<HtmlText>,
+) -> Html {
+    let mut node = Html::view_element(
+        "Text",
+        vec![("id".into(), id.into()), ("class".into(), class.into())],
+        false,
+    );
+    node.children.push(Html {
+        text: Some(value.into()),
+        ..Html::new()
+    });
+    node
+}
+
+pub(super) fn sized_icon(
+    id: impl Into<Cow<'static, str>>,
+    classes: impl Into<Cow<'static, str>>,
+    asset: impl Into<HtmlText>,
+    size: u8,
+) -> Html {
+    let mut item = Icon::new(id, "")
+        .with_utility_classes(classes)
+        .render(asset);
+    let dimension = size.to_string();
+    for key in ["width", "height"] {
+        item.attributes.push((key.into(), dimension.clone().into()));
+    }
+    item
+}
+
+pub(super) fn with_class(mut node: Html, classes: &str) -> Html {
+    if let Some((_, current)) = node
+        .attributes
+        .iter_mut()
+        .find(|(name, _)| name.name() == Some("class"))
+    {
+        *current = format!("{} {classes}", current.as_ref()).into();
+    } else {
+        node.attributes
+            .push(("class".into(), classes.to_owned().into()));
+    }
+    node
+}
+
+pub(super) fn picker_button(
+    id: impl Into<Cow<'static, str>>,
+    label: impl Into<HtmlText>,
+    action: impl Into<Cow<'static, str>>,
+    class: impl Into<Cow<'static, str>>,
+    attach_state: bool,
+) -> Button {
+    let id = id.into();
+    let button = Button::new(id.clone(), label, action)
+        .with_value(id)
+        .with_utility_classes(class);
+    if attach_state {
+        button.with_action_state()
+    } else {
+        button
+    }
+}
+
+pub(super) fn fill_spacer() -> Html {
+    Html::view_element(
+        "Stack",
+        vec![("class".into(), "kit-combo-fill".into())],
+        false,
+    )
+}
+
+pub(super) fn horizontal_row(
+    items: Vec<Html>,
+    class: impl Into<HtmlText>,
+    spacing: &'static str,
+) -> Html {
+    let mut row = Html::view_element(
+        "Stack",
+        vec![
+            ("axis".into(), "horizontal".into()),
+            ("class".into(), class.into()),
+            ("spacing".into(), spacing.into()),
+            ("align".into(), "center".into()),
+        ],
+        false,
+    );
+    row.children = items;
+    row
+}
 
 /// The named actions used by a choice control.
 #[derive(Clone, Debug)]
@@ -219,16 +350,11 @@ impl ChoicePicker {
         if !open {
             return control;
         }
-        control.children.push(Html::view_element(
-            "SearchInput",
-            vec![
-                ("id".into(), format!("{}-query", self.name).into()),
-                ("a11y_label".into(), self.label.clone()),
-                ("value".into(), HtmlText::from(query.to_owned())),
-                ("ewe:on:change".into(), self.actions.query.clone().into()),
-            ],
-            false,
-        ));
+        control.children.push(
+            TextInput::search(format!("{}-query", self.name), self.label.clone())
+                .with_change(self.actions.query.clone())
+                .render(query.to_owned()),
+        );
         let query = query.to_lowercase();
         let mut matches = self.matching_options(&self.options, &query, selected);
         for group in &self.groups {

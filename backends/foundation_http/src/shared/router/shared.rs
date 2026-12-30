@@ -78,7 +78,7 @@ impl<S: Clone> SharedRouter<S> {
     ///
     /// # Errors
     /// Returns a route error when the path is invalid.
-    pub fn at<H: IntoHandler<K, Stored = S>, K>(
+    pub fn at<H: IntoHandler<K, S>, K>(
         &mut self,
         path: &str,
         handler: MethodHandler<H>,
@@ -93,7 +93,7 @@ impl<S: Clone> SharedRouter<S> {
     ///
     /// # Errors
     /// Returns a route error when a declared path is invalid.
-    pub fn mount<H: Route + IntoHandler<K, Stored = S>, K>(
+    pub fn mount<H: Route + IntoHandler<K, S>, K>(
         &mut self,
         handler: H,
     ) -> RouteResult<()> {

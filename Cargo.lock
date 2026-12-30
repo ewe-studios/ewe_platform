@@ -2261,7 +2261,7 @@ dependencies = [
  "cap-primitives",
  "cap-std",
  "io-lifetimes",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2290,7 +2290,7 @@ dependencies = [
  "maybe-owned",
  "rustix 1.1.6",
  "rustix-linux-procfs",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
  "winx",
 ]
 
@@ -2850,22 +2850,21 @@ dependencies = [
  "chrono",
  "ewe_specs",
  "foundation_browser",
- "foundation_compact",
  "foundation_context",
  "foundation_core",
  "foundation_errstacks",
- "foundation_i18n",
- "foundation_i18n_build",
  "foundation_netio",
  "foundation_resources",
  "foundation_tasks",
  "foundation_ui",
  "foundation_ui_http",
  "foundation_ui_native",
+ "foundation_ui_project",
  "foundation_ui_runtime",
  "foundation_ui_wire",
  "foundation_wasm_jsruntime",
  "gpui",
+ "image",
  "num-traits",
  "serde",
  "serde_json",
@@ -3333,7 +3332,7 @@ dependencies = [
  "serde_derive",
  "serde_json",
  "tinytemplate",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -3358,7 +3357,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tinytemplate",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -3627,7 +3626,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "thiserror 2.0.21",
- "walkdir",
+ "walkdir 2.5.1",
  "which 7.0.3",
 ]
 
@@ -4641,7 +4640,7 @@ checksum = "263c0ccfc6b3b6a93e959edad4f985779e76c0b36dbb2e13e3d27c690974adf1"
 dependencies = [
  "cfg-if",
  "libc",
- "socket2 0.5.10",
+ "socket2 0.6.5",
  "windows-sys 0.61.2",
 ]
 
@@ -5098,7 +5097,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5393,7 +5392,7 @@ checksum = "0ce92ff622d6dadf7349484f42c93271a0d49b7cc4d466a936405bacbe10aa78"
 dependencies = [
  "cfg-if",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -6049,10 +6048,12 @@ version = "0.0.10"
 dependencies = [
  "base64 0.22.1",
  "derive_more",
+ "ewe_specs",
  "foundation_compact",
  "foundation_context",
  "foundation_core",
  "foundation_http",
+ "foundation_inspect",
  "foundation_macros",
  "foundation_netio",
  "foundation_ui_http",
@@ -6062,6 +6063,7 @@ dependencies = [
  "foundation_wasm_ui",
  "serde",
  "serde_json",
+ "tempfile",
  "tracing",
  "zeroize",
 ]
@@ -6757,7 +6759,7 @@ dependencies = [
  "syn 2.0.119",
  "tempfile",
  "toml 0.9.6",
- "walkdir",
+ "walkdir 3.1.1",
  "wasmprinter 0.207.0",
  "wat",
 ]
@@ -6786,17 +6788,21 @@ dependencies = [
 name = "foundation_compact"
 version = "0.2.7"
 dependencies = [
+ "blake3",
  "cfg-if",
  "chacha20poly1305 0.10.1",
+ "ed25519-compact",
  "foldhash 0.2.0",
  "forkguard",
  "fstr",
+ "jiff 1.1.1",
  "js-sys",
  "libc",
  "rand_chacha 0.10.0",
  "rand_core 0.10.1",
  "serde",
  "serde_test",
+ "sha2 0.11.1",
  "tracing",
  "tracing-subscriber",
  "uuid",
@@ -6897,11 +6903,14 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "concurrent-queue",
+ "criterion 0.5.1",
  "derive_more",
+ "ewe_specs",
  "fastrand",
  "foundation_buildtools",
  "foundation_compact",
  "foundation_context",
+ "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
  "foundation_wasm",
@@ -6917,7 +6926,7 @@ dependencies = [
  "smol",
  "tokio",
  "toml 0.9.6",
- "toml_datetime 0.7.1",
+ "toml_datetime 1.1.3+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
  "tracing-test",
@@ -6973,6 +6982,7 @@ dependencies = [
  "libc",
  "libsql",
  "ntest",
+ "postgres",
  "rusqlite",
  "serde",
  "serde-wasm-bindgen",
@@ -7429,6 +7439,7 @@ dependencies = [
  "foundation_macros",
  "foundation_nativeapis",
  "foundation_netio",
+ "foundation_nostd",
  "foundation_testing",
  "foundation_wireguard",
  "js-sys",
@@ -7510,7 +7521,6 @@ name = "foundation_inspect"
 version = "0.1.0"
 dependencies = [
  "ewe_specs",
- "foundation_browser",
  "foundation_wasm",
  "serde",
  "serde_json",
@@ -7761,7 +7771,7 @@ dependencies = [
  "smol",
  "socket2 0.6.5",
  "toml 0.9.6",
- "toml_datetime 0.7.1",
+ "toml_datetime 1.1.3+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
  "wasm-bindgen",
@@ -7846,6 +7856,41 @@ dependencies = [
  "tauri-build",
  "tracing",
  "wat",
+]
+
+[[package]]
+name = "foundation_promise"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "buffa",
+ "buffa-build",
+ "derive_more",
+ "ewe_specs",
+ "foundation_compact",
+ "foundation_connectrpc",
+ "foundation_connectrpc_codegen",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_errstacks",
+ "foundation_http",
+ "foundation_netio",
+ "foundation_nostd",
+ "futures",
+ "futures-lite",
+ "futures-util",
+ "js-sys",
+ "prost 0.14.1",
+ "prost-types",
+ "serde",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "worker",
 ]
 
 [[package]]
@@ -8237,7 +8282,19 @@ dependencies = [
 name = "foundation_theme"
 version = "0.0.6"
 dependencies = [
+ "criterion 0.5.1",
+ "phf 0.14.0",
  "serde_json",
+]
+
+[[package]]
+name = "foundation_theme_build"
+version = "0.0.1"
+dependencies = [
+ "foundation_theme",
+ "phf_codegen 0.14.0",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -8275,12 +8332,23 @@ dependencies = [
  "async-process",
  "atspi",
  "blocking",
+ "chrono",
+ "criterion 0.5.1",
  "ewe_mobile_ios",
  "foundation_browser",
+ "foundation_compact",
  "foundation_context",
  "foundation_core",
+ "foundation_errstacks",
+ "foundation_i18n",
+ "foundation_i18n_build",
  "foundation_inspect",
+ "foundation_macros",
+ "foundation_nostd",
  "foundation_signals",
+ "foundation_theme",
+ "foundation_theme_build",
+ "foundation_ui_runtime",
  "foundation_ui_traits",
  "foundation_ui_wire",
  "foundation_wasm_ui",
@@ -8288,13 +8356,18 @@ dependencies = [
  "gpui",
  "image",
  "libm",
+ "num-traits",
  "serde",
  "serde_json",
  "serial_test",
+ "skrifa 0.44.0",
  "tempfile",
  "toml 0.9.6",
  "tracing",
  "tracing-test",
+ "unicode-properties",
+ "unicode-segmentation",
+ "wuff",
 ]
 
 [[package]]
@@ -8377,6 +8450,7 @@ dependencies = [
  "base64 0.22.1",
  "blocking",
  "clap",
+ "criterion 0.5.1",
  "derive_more",
  "ewe_specs",
  "foundation_browser",
@@ -8403,6 +8477,7 @@ dependencies = [
  "foundation_wasm",
  "foundation_wasm_jsruntime",
  "foundation_wasm_ui",
+ "futures-channel",
  "futures-lite",
  "futures-util",
  "gpui",
@@ -8703,7 +8778,7 @@ checksum = "94e7099f6313ecacbe1256e8ff9d617b75d1bcb16a6fddef94866d225a01a14a"
 dependencies = [
  "io-lifetimes",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -9263,7 +9338,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 9.0.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9781,6 +9856,7 @@ dependencies = [
  "find-msvc-tools",
  "gpui",
  "gpui_util",
+ "image",
  "itertools 0.14.0",
  "log",
  "parking_lot",
@@ -9798,6 +9874,7 @@ dependencies = [
  "etagere",
  "gpui",
  "gpui_util",
+ "image",
  "itertools 0.14.0",
  "js-sys",
  "log",
@@ -10594,7 +10671,7 @@ dependencies = [
  "rust-embed",
  "thiserror 1.0.69",
  "unic-langid",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -11032,7 +11109,7 @@ dependencies = [
  "memchr",
  "regex-automata",
  "same-file",
- "walkdir",
+ "walkdir 2.5.1",
  "winapi-util",
 ]
 
@@ -11145,7 +11222,7 @@ dependencies = [
  "cmake",
  "find_cuda_helper",
  "glob",
- "walkdir",
+ "walkdir 3.1.1",
 ]
 
 [[package]]
@@ -11278,7 +11355,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2285ddfe3054097ef4b2fe909ef8c3bcd1ea52a8f0d274416caebeef39f04a65"
 dependencies = [
  "io-lifetimes",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -11377,7 +11454,7 @@ checksum = "3640c1c38b8e4e43584d8df18be5fc6b0aa314ce6ebf51b53313d4306cca8e46"
 dependencies = [
  "hermit-abi",
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -11499,6 +11576,7 @@ checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
 dependencies = [
  "jiff-core 1.1.1",
  "jiff-static 1.1.1",
+ "jiff-tzdb",
  "jiff-tzdb-platform",
  "js-sys",
  "log",
@@ -11578,7 +11656,7 @@ dependencies = [
  "jni-sys 0.3.0",
  "log",
  "thiserror 1.0.69",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -11593,7 +11671,7 @@ dependencies = [
  "jni-sys 0.3.0",
  "log",
  "thiserror 1.0.69",
- "walkdir",
+ "walkdir 2.5.1",
  "windows-sys 0.45.0",
 ]
 
@@ -11612,7 +11690,7 @@ dependencies = [
  "log",
  "simd_cesu8",
  "thiserror 2.0.21",
- "walkdir",
+ "walkdir 2.5.1",
  "windows-link 0.2.1",
 ]
 
@@ -11866,7 +11944,7 @@ dependencies = [
  "string_cache 0.8.9",
  "term",
  "unicode-xid",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -12652,7 +12730,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4869b6a491569605d66d3952bcdf03df789e5b536e5f0cf7758a7f08a55ae24d"
 dependencies = [
  "cc",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -13138,7 +13216,7 @@ dependencies = [
  "notify-types",
  "objc2-core-foundation",
  "objc2-core-services",
- "walkdir",
+ "walkdir 2.5.1",
  "windows-sys 0.101.0",
  "xxhash-rust",
 ]
@@ -13154,7 +13232,7 @@ dependencies = [
  "notify",
  "notify-types",
  "rustc-hash 2.1.3",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -14789,6 +14867,49 @@ dependencies = [
 ]
 
 [[package]]
+name = "postgres"
+version = "0.19.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1a55372887678206509240ec3c7dccea84d15752ed5a08a5c39ab7c73726def"
+dependencies = [
+ "bytes",
+ "fallible-iterator 0.2.0",
+ "futures-util",
+ "log",
+ "tokio",
+ "tokio-postgres",
+]
+
+[[package]]
+name = "postgres-protocol"
+version = "0.6.13"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66fa7b6325c7a79f4910bff926c57c858fd5fcd64ce0d8e8da19ab0719466ce0"
+dependencies = [
+ "base64 0.23.1",
+ "byteorder",
+ "bytes",
+ "fallible-iterator 0.2.0",
+ "hmac 0.13.0",
+ "md-5",
+ "memchr",
+ "rand 0.10.5",
+ "sha2 0.11.1",
+ "stringprep",
+]
+
+[[package]]
+name = "postgres-types"
+version = "0.2.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3902ad2ac8331c9df9985aeeb2f8b194fbbdae9d9ad5f00c33e9cf6aa1536a08"
+dependencies = [
+ "bytes",
+ "fallible-iterator 0.2.0",
+ "postgres-protocol",
+]
+
+[[package]]
 name = "potential_utf"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -14993,7 +15114,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac6c3320f9abac597dcbc668774ef006702672474aad53c6d596b62e487b40b1"
 dependencies = [
  "heck",
- "itertools 0.10.5",
+ "itertools 0.14.0",
  "log",
  "multimap",
  "once_cell",
@@ -15026,7 +15147,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9120690fafc389a67ba3803df527d0ec9cbbc9cc45e4cc20b332996dfb672425"
 dependencies = [
  "anyhow",
- "itertools 0.10.5",
+ "itertools 0.14.0",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -15192,7 +15313,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash 2.1.3",
  "rustls 0.23.48",
- "socket2 0.5.10",
+ "socket2 0.6.5",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -15232,9 +15353,9 @@ dependencies = [
  "cfg_aliases",
  "libc",
  "once_cell",
- "socket2 0.5.10",
+ "socket2 0.6.5",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -15646,6 +15767,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709"
 dependencies = [
  "bytemuck",
+ "core_maths",
  "font-types 0.12.7",
  "once_cell",
 ]
@@ -16080,7 +16202,7 @@ checksum = "04113cb9355a377d83f06ef1f0a45b8ab8cd7d8b1288160717d66df5c7988d27"
 dependencies = [
  "rust-embed-impl",
  "rust-embed-utils",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -16094,7 +16216,7 @@ dependencies = [
  "quote",
  "rust-embed-utils",
  "syn 2.0.119",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -16104,7 +16226,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "42ffa149f6aa81b58a5b3011d01a857c4ed12c7a732d2c51947a4c7c692185f0"
 dependencies = [
  "sha2 0.11.1",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -16175,7 +16297,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -16188,7 +16310,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -16293,7 +16415,7 @@ dependencies = [
  "security-framework 3.6.0",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -17179,6 +17301,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68"
 dependencies = [
  "bytemuck",
+ "core_maths",
  "read-fonts 0.41.0",
 ]
 
@@ -17672,6 +17795,17 @@ name = "stringcase"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "72abeda133c49d7bddece6c154728f83eec8172380c80ab7096da9487e20d27c"
+
+[[package]]
+name = "stringprep"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b4df3d392d81bd458a8a621b8bffbd2302a12ffe288a9d931670948749463b1"
+dependencies = [
+ "unicode-bidi",
+ "unicode-normalization",
+ "unicode-properties",
+]
 
 [[package]]
 name = "strsim"
@@ -18365,7 +18499,7 @@ dependencies = [
  "enum-as-inner",
  "libc",
  "thiserror 1.0.69",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -18427,7 +18561,7 @@ dependencies = [
  "fd-lock",
  "io-lifetimes",
  "rustix 0.38.44",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
  "winx",
 ]
 
@@ -18598,7 +18732,7 @@ dependencies = [
  "strsim",
  "tauri-utils",
  "tauri-winres",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -18622,7 +18756,7 @@ dependencies = [
  "tauri-utils",
  "thiserror 2.0.21",
  "uuid",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -18724,7 +18858,7 @@ dependencies = [
  "url",
  "urlpattern 0.6.0",
  "uuid",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -18759,7 +18893,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -18939,9 +19073,9 @@ dependencies = [
 
 [[package]]
 name = "time"
-version = "0.3.54"
+version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e1d5e639ff6bab73cb6885cc7e7b1de96c3f32c68ec55f3952614bec1092244"
+checksum = "cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134"
 dependencies = [
  "deranged",
  "libc",
@@ -19169,6 +19303,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-postgres"
+version = "0.7.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe2abe36f278f336bb3c4204c0e700afe15769872a68df39d4c1351e33a2cf69"
+dependencies = [
+ "async-trait",
+ "byteorder",
+ "bytes",
+ "fallible-iterator 0.2.0",
+ "futures-channel",
+ "futures-util",
+ "log",
+ "parking_lot",
+ "percent-encoding",
+ "phf 0.13.1",
+ "pin-project-lite",
+ "postgres-protocol",
+ "postgres-types",
+ "rand 0.10.5",
+ "socket2 0.6.5",
+ "tokio",
+ "tokio-util",
+ "whoami",
+]
+
+[[package]]
 name = "tokio-rustls"
 version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -19269,7 +19429,7 @@ dependencies = [
  "indexmap 2.14.2",
  "serde_core",
  "serde_spanned 1.1.3",
- "toml_datetime 0.7.1",
+ "toml_datetime 0.7.5+spec-1.1.0",
  "toml_parser",
  "toml_writer",
  "winnow 0.7.15",
@@ -19301,9 +19461,9 @@ dependencies = [
 
 [[package]]
 name = "toml_datetime"
-version = "0.7.1"
+version = "0.7.5+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a197c0ec7d131bfc6f7e82c8442ba1595aeab35da7adbf05b6b73cd06a16b6be"
+checksum = "92e1cfed4a3038bc5a127e35a2d360f145e1f4b971b551a2ba5fd7aedf7e1347"
 dependencies = [
  "serde_core",
 ]
@@ -19710,9 +19870,9 @@ checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
 name = "trybuild"
-version = "1.0.125"
+version = "1.0.128"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9838b494ee14d28f1eeea490e8f4f10248fa6dd371d4bc874b635de499408245"
+checksum = "0bd7cc68bc02c186badf1590aeb00882eb8349d397f952517ffb4d2273d38db1"
 dependencies = [
  "glob",
  "serde",
@@ -20681,12 +20841,24 @@ checksum = "317211a0dc0ceedd78fb2ca9a44aed3d7b9b26f81870d485c07122b4350673b7"
 
 [[package]]
 name = "walkdir"
-version = "2.5.0"
+version = "2.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29790946404f91d9c5d06f9874efddea1dc06c5efe94541a7d6863108e3a5e4b"
+checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
 dependencies = [
  "same-file",
  "winapi-util",
+]
+
+[[package]]
+name = "walkdir"
+version = "3.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d99cfc326f8bdfc7d9b8db9c2f02873a493eb56853f75a568893b4a9eaa843c2"
+dependencies = [
+ "cc",
+ "libc",
+ "same-file",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -22164,7 +22336,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -22692,7 +22864,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f3fd376f71958b862e7afb20cfe5a22830e1963462f3a17f49d82a6c1d1f42d"
 dependencies = [
  "bitflags 2.13.2",
- "windows-sys 0.52.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -22882,6 +23054,17 @@ dependencies = [
  "windows-core",
  "windows-version",
  "x11-dl",
+]
+
+[[package]]
+name = "wuff"
+version = "0.2.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6a992b57b3d1ee972b2e3fd9225e44793104d49818836dd812d5459187712dd"
+dependencies = [
+ "brotli-decompressor 6.4.2",
+ "bytes",
+ "flate2",
 ]
 
 [[package]]
@@ -23359,7 +23542,7 @@ dependencies = [
  "log",
  "pathfinder_geometry",
  "pathfinder_simd",
- "walkdir",
+ "walkdir 2.5.1",
  "winapi",
  "yeslogic-fontconfig-sys",
 ]
@@ -23607,27 +23790,27 @@ dependencies = [
 
 [[package]]
 name = "zstd"
-version = "0.14.3"
+version = "0.14.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db3ae9bf90af6e40197bef767eeefc46ad6397420fe873830bd85e5fbbfb3c70"
+checksum = "465cb081cac3a28a84ef547702dba1fe0f4a9f22e4e57a0b675ceee028c2af80"
 dependencies = [
  "zstd-safe",
 ]
 
 [[package]]
 name = "zstd-safe"
-version = "8.2.0"
+version = "8.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ded520f16b29e1a9b771c722221b2b0a0398c2316d9bb3c42b458a5414d7434b"
+checksum = "0f95732a2aa71ff534f91aeeab9563307c63f6cf74e84c6dac899e6bcdec8fcc"
 dependencies = [
  "zstd-sys",
 ]
 
 [[package]]
 name = "zstd-sys"
-version = "2.1.2+zstd.1.5.7"
+version = "2.2.1+zstd.1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "481ada9c543b2323cbb7bbdbb5249177fbf0188ed959ed2c15e4b22421c84ed3"
+checksum = "f2942abde77c8e89708627091e1001f664c8f50e4979ca99d0d30a4ee5f40127"
 dependencies = [
  "cc",
  "pkg-config",

@@ -140,4 +140,20 @@ impl<'a, D: RadioPanel> RadioSpec<'a, D> {
         RadioDsl::<D>::then_activation_succeeds(activated, Control::Reset);
         RadioDsl::<D>::then_the_groups_show(&groups, Choice::Standard, Choice::Yearly);
     }
+
+    pub(super) async fn headings_and_descriptions_match_radio_cards(&mut self) {
+        self.steps.given_the_detail_is_open().await;
+        let copy = self.steps.when_i_read_the_section_copy().await;
+        RadioDsl::<D>::then_section_copy_matches(&copy);
+    }
+
+    pub(super) async fn reset_in_detail_restores_both_defaults(&mut self) {
+        self.steps.given_detail_selections_changed().await;
+        let (activated, groups) = self
+            .steps
+            .when_i_activate_detail_control(Control::Reset)
+            .await;
+        RadioDsl::<D>::then_activation_succeeds(activated, Control::Reset);
+        RadioDsl::<D>::then_the_groups_show(&groups, Choice::Standard, Choice::Yearly);
+    }
 }

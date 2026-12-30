@@ -1,6 +1,10 @@
-use super::protocol::{Gallery, Rect};
+//! Provide reusable assertion steps for the `AlertDialog` specification.
 
+use super::protocol::{Action, AlertDialogPanel, Gallery, Layout, Rect, Target};
+
+#[allow(dead_code)]
 pub(super) struct Steps<D>(pub D);
+#[allow(dead_code)]
 pub(super) struct Example {
     pub id: &'static str,
     pub heading: &'static str,
@@ -12,6 +16,7 @@ pub(super) struct Example {
     pub action: &'static str,
 }
 
+#[allow(dead_code)]
 pub(super) fn near(actual: f32, expected: f32) {
     assert!(
         (actual - expected).abs() <= 2.,
@@ -19,6 +24,7 @@ pub(super) fn near(actual: f32, expected: f32) {
     );
 }
 
+#[allow(dead_code)]
 impl<D: Gallery> Steps<D> {
     pub fn rect(&self, id: &str) -> Rect {
         let r = self.0.bounds(id).unwrap_or_else(|| panic!("Measure {id}"));
@@ -49,7 +55,7 @@ impl<D: Gallery> Steps<D> {
         // Dialog applies its width property after the story style.
         near(modal.width, 448.);
         near(modal.middle(), 1141. / 2.);
-        near(modal.y, 200.);
+        near(modal.y + modal.height / 2., 2000. / 2.);
         assert!(modal.bottom() <= 2000.);
         self.optional("alert-dialog-title", e.title);
         let body = self.read("alert-dialog-message", e.body);
@@ -147,5 +153,92 @@ impl<D: Gallery> Steps<D> {
     pub fn remains(&mut self, e: &Example, result: Option<&str>) {
         self.prompt(e);
         self.optional("alert-dialog-result", result);
+    }
+}
+
+/// Observe the outcome of each `AlertDialog` step on live hosts.
+#[allow(dead_code)]
+#[derive(Clone, Copy)]
+pub(super) enum Observation {
+    Closed(Target, Option<&'static str>),
+    Visible(Target, bool),
+    Text(Target, &'static str),
+    Layout(Layout),
+}
+
+#[allow(dead_code)]
+pub(super) struct Step {
+    pub name: Option<&'static str>,
+    pub action: Action,
+    pub then: &'static [Observation],
+}
+
+#[allow(dead_code)]
+pub(super) struct AlertDialogExample {
+    pub steps: &'static [Step],
+}
+
+#[allow(dead_code)]
+pub(super) struct AlertDialogSteps<'a, D> {
+    panel: &'a mut D,
+}
+
+#[allow(dead_code)]
+impl<'a, D: AlertDialogPanel> AlertDialogSteps<'a, D> {
+    pub(super) fn new(panel: &'a mut D) -> Self {
+        Self { panel }
+    }
+
+    pub(super) async fn given(&mut self, prefix: &[Step]) {
+        for step in prefix {
+            self.when(step).await;
+            self.then(step.then).await;
+        }
+    }
+
+    pub(super) async fn when(&mut self, step: &Step) {
+        self.panel.act(step.action).await;
+    }
+
+    pub(super) async fn then(&mut self, observations: &[Observation]) {
+        for observation in observations {
+            match *observation {
+                Observation::Closed(opener, result) => {
+                    assert!(self.panel.closed().await, "Hide alert dialog modal");
+                    assert!(
+                        self.panel.opener_restored(opener).await,
+                        "Restore opener {opener:?}"
+                    );
+                    match result {
+                        Some(expected) => {
+                            assert_eq!(
+                                self.panel.text(Target::Result).await.as_deref(),
+                                Some(expected),
+                                "Expected result text {expected:?}"
+                            );
+                        }
+                        None => {
+                            assert!(
+                                !self.panel.visible(Target::Result).await,
+                                "Expected no alert-dialog-result"
+                            );
+                        }
+                    }
+                }
+                Observation::Visible(target, expected) => {
+                    assert_eq!(self.panel.visible(target).await, expected, "{target:?}");
+                }
+                Observation::Text(target, value) => {
+                    assert_eq!(
+                        self.panel.text(target).await.as_deref(),
+                        Some(value),
+                        "{target:?}"
+                    );
+                }
+                Observation::Layout(layout) => {
+                    assert!(self.panel.layout(layout).await, "{layout:?}");
+                }
+            }
+        }
     }
 }

@@ -8,8 +8,8 @@ use foundation_deployment_cloudflare::deploy::wrangler::{
     prepare_wrangler_output, WranglerOutputLimits,
 };
 use foundation_deployment_cloudflare::deploy::{
-    Binding, CommandRunner, CommandSpec, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
-    PreparedWorkerBundle, PreparedWorkerModule, WorkerModuleKind,
+    Binding, CommandRunner, CommandSpec, DeployError, DeploymentPlan, DoMigration,
+    FoundationCloudflareDeployer, PreparedWorkerBundle, PreparedWorkerModule, WorkerModuleKind,
 };
 use foundation_nativeapis::native::vfs::{
     native_fs::{NativeFile, NativeStagingDirectory},
@@ -35,6 +35,7 @@ pub struct PreparedWorkloadModules {
     pub(super) tool: WorkerBase,
     pub(super) compatibility_date: String,
     pub(super) bindings: Vec<Binding>,
+    pub(super) migrations: Vec<DoMigration>,
 }
 
 /// Verified metadata for staging prepared modules.
@@ -46,6 +47,18 @@ pub struct DescribedWorkloadModules {
 }
 
 impl PreparedWorkloadModules {
+    /// Returns the parsed Worker bindings carried by this prepared build.
+    #[must_use]
+    pub fn bindings(&self) -> &[Binding] {
+        &self.bindings
+    }
+
+    /// Returns the parsed Durable Object migrations carried by this prepared build.
+    #[must_use]
+    pub fn migrations(&self) -> &[DoMigration] {
+        &self.migrations
+    }
+
     /// Open one ordered byte stream through the prepared module set.
     /// The stream retains the private build output until readers finish.
     pub fn bytes(&self, files: &NativeFs, chunk: NonZeroUsize) -> BoxByteStream {
@@ -262,6 +275,7 @@ pub async fn prepare_ewe_project(
         tool: WorkerBase::Ewe(version.to_owned()),
         compatibility_date: plan.worker.compatibility_date.clone(),
         bindings: plan.bindings.clone(),
+        migrations: plan.migrations.clone(),
     })
 }
 
@@ -385,6 +399,7 @@ pub async fn prepare_wrangler_project(
         tool: WorkerBase::Wrangler(version.to_owned()),
         compatibility_date: plan.worker.compatibility_date.clone(),
         bindings: plan.bindings.clone(),
+        migrations: plan.migrations.clone(),
     })
 }
 

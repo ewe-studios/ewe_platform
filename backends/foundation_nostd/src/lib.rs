@@ -1,7 +1,6 @@
 #![cfg_attr(not(feature = "std"), no_std)]
 
-#[cfg(not(feature = "std"))]
-extern crate alloc;
+pub extern crate alloc;
 
 /// A perfect hash map type that needs no `std`.
 ///
@@ -14,8 +13,11 @@ pub mod comp;
 pub mod embeddable;
 pub mod macros;
 pub mod mobile;
+pub mod path;
 pub mod primitives;
 pub mod raw_parts;
 pub mod spin_mutex;
 #[cfg(feature = "trace")]
 pub mod trace;
+
+pub use path::{PurePath, PurePathBuf};

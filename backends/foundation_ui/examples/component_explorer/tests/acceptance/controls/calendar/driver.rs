@@ -366,7 +366,7 @@ fn today_face(d: &mut HeadlessDesktop, example: Example, selected: Option<u8>) {
     reveal(d, &format!("{}-heading", example.prefix()));
     // Kit default-theme.json supplies the accent and primary color pairs.
     let (accent, primary) = if d.is_dark() {
-        ((0x26_2626, "#fafafa"), (0xfa_fafa, "#171717"))
+        ((0x22_2222, "#fafafa"), (0xfa_fafa, "#171717"))
     } else {
         ((0xf5_f5f5, "#171717"), (0x17_1717, "#fafafa"))
     };

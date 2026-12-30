@@ -30,6 +30,12 @@ extern crate libsql_backend as libsql;
 // Shared — always compiled
 pub mod core;
 
+// Low-level storage engine drivers
+pub mod engines;
+
+// Purpose-scoped storage backends organized by shared logic, dialect, and engine
+pub mod stores;
+
 // Central storage provider (wraps all backends)
 pub mod storage_provider;
 
@@ -84,8 +90,9 @@ pub use storage_provider::{BackendCtx, StorageBackend, StorageProvider};
 pub use core::storage_provider::{
     AsyncListStream, AsyncQueryStream, AsyncStorageItemStream, BlobStore, DataValue, Document,
     DocumentStore, FromDataValue, KeyValueStore, PromotableDocument, QueryStore, RateLimiterStore,
-    SqlRow,
+    SqlDialect, SqlRow,
 };
+pub use stores::durable_promises::{PostgresPromiseStore, SqlitePromiseStore};
 
 // Native and WASI re-exports
 #[cfg(json_file_backend)]

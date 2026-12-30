@@ -55,9 +55,9 @@ const PANELS: &[(&str, &[Step])] = &[
     (
         "Tree",
         &[
-            Tap("tree-open-documents"),
-            Tap("tree-select-brief"),
-            Tap("tree-reset"),
+            Tap("tree-select-src"),
+            Tap("tree-select-tree-rs"),
+            Tap("tree-select-src"),
         ],
     ),
     (

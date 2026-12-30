@@ -132,6 +132,40 @@ impl<'a, D: RadioPanel> RadioDsl<'a, D> {
             .await;
     }
 
+    pub(super) async fn given_detail_selections_changed(&mut self) {
+        self.given_the_detail_is_open().await;
+        self.activate(Control::Choice(Choice::Express)).await;
+        self.activate(Control::Choice(Choice::Monthly)).await;
+        self.check_current_groups(Choice::Express, Choice::Monthly)
+            .await;
+    }
+
+    pub(super) async fn when_i_read_the_section_copy(&mut self) -> [Option<String>; 4] {
+        [
+            self.panel.section_text("radio-delivery-sec-heading").await,
+            self.panel
+                .section_text("radio-delivery-sec-description")
+                .await,
+            self.panel.section_text("radio-billing-sec-heading").await,
+            self.panel
+                .section_text("radio-billing-sec-description")
+                .await,
+        ]
+    }
+
+    pub(super) fn then_section_copy_matches(copy: &[Option<String>; 4]) {
+        assert_eq!(copy[0].as_deref(), Some("Delivery"));
+        assert_eq!(
+            copy[1].as_deref(),
+            Some("Choose one option from a clearly described set.")
+        );
+        assert_eq!(copy[2].as_deref(), Some("Billing cycle"));
+        assert_eq!(
+            copy[3].as_deref(),
+            Some("Horizontal groups work for short, related choices.")
+        );
+    }
+
     pub(super) async fn when_i_read_the_descriptions(&mut self) -> [Description; 3] {
         self.panel.descriptions().await
     }

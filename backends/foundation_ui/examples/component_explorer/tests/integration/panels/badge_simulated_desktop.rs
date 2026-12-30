@@ -2,7 +2,7 @@
 
 use crate::simulated_badge::{accessible_names, open, preview};
 use foundation_core::valtron::valtron_test;
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
 
 fn expose_once(app: &HeadlessDesktop, expected: &[&str]) {
     let names = accessible_names(app);
@@ -127,7 +127,7 @@ async fn size_changes_keep_the_two_indicators_apart() {
             );
             assert_eq!(
                 app.named_bounds("badge-green-dot").unwrap().size,
-                size(px(6.), px(6.))
+                size(px(4.), px(4.))
             );
             for (name, side) in [
                 ("badge-first-avatar", portrait),
@@ -345,12 +345,12 @@ async fn medium_gallery_places_six_examples_in_the_kit_column() {
             "Size {button:?}"
         );
         for (section, y, height) in [
-            ("icon", 220., 50.),
-            ("count", 338., 82.),
-            ("badge-icon", 488., 82.),
-            ("dot", 638., 82.),
-            ("color", 788., 82.),
-            ("nested", 938., 114.),
+            ("icon", 252., 50.),
+            ("count", 370., 82.),
+            ("badge-icon", 520., 82.),
+            ("dot", 670., 82.),
+            ("color", 820., 82.),
+            ("nested", 970., 114.),
         ] {
             let heading = app
                 .named_bounds(&format!("badge-{section}-heading"))
@@ -418,8 +418,8 @@ fn check_glyphs(app: &mut HeadlessDesktop, choice: &str) {
     let scale = app.scale_factor();
     let sprites = app.painted_monochrome_sprites();
     for (id, source, diameter, color) in [
-        ("bell-art", "bell", side, 0x0017_1717),
-        ("inbox-art", "inbox", side, 0x0017_1717),
+        ("bell-art", "bell", side, 0x000a_0a0a),
+        ("inbox-art", "inbox", side, 0x000a_0a0a),
         ("check-glyph", "check", symbol, 0x00ff_ffff),
         ("star-glyph", "star", symbol, 0x00ff_ffff),
         ("nested-check-glyph", "check", symbol, 0x00ff_ffff),

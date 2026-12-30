@@ -891,7 +891,7 @@ fn doctor_verifies_release_guests_presets_and_matching_kernel() {
         crate::pool::block_on(diagnose(
             ctx.clone(),
             DoctorSelection::Libkrun,
-            Default::default(),
+            foundation_sandbox::shared::limits::SandboxLimits::default(),
         ))
         .remove(0)
         .checks

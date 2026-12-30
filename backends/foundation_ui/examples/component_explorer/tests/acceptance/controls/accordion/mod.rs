@@ -1,4 +1,4 @@
-//! Check the Kit Accordion examples on both simulated desktop routes.
+//! Verify Accordion behavior on the simulated desktop host.
 
 mod desktop;
 #[path = "../../../infra/simulated_accordion.rs"]

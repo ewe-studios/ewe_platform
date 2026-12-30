@@ -1,7 +1,8 @@
 // Adapt command-line input and output to the macOS window observation library.
+import Foundation
+#if os(macOS)
 import EweMacOSObservations
 import EweObservationSupport
-import Foundation
 
 func fail(_ message: String) -> Never {
   FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -25,3 +26,4 @@ do {
 } catch {
   fail("Cannot observe the desktop window: \(error)")
 }
+#endif

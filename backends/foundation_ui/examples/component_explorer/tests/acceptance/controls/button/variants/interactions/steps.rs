@@ -848,6 +848,16 @@ fn then_heights_match(d: &Desktop, height: f32) {
 fn then_outlines_use_the_kit_palette(d: &mut Desktop) {
     let dark = d.dark();
     for (name, light_color, dark_color) in [
+        (Control::Variant(Variant::Default), "#18181b", "#f4f4f5"),
+        (Control::Variant(Variant::Primary), "#fafafa", "#171717"),
+        (Control::Variant(Variant::Secondary), "#0a0a0a", "#ffffff"),
+        (Control::Variant(Variant::Danger), "#991b1b", "#fecaca"),
+        (Control::Variant(Variant::Warning), "#92400e", "#fde68a"),
+        (Control::Variant(Variant::Success), "#166534", "#bbf7d0"),
+        (Control::Variant(Variant::Info), "#0e7490", "#a5f3fc"),
+        (Control::Variant(Variant::Ghost), "#171717", "#ffffff"),
+        (Control::Variant(Variant::Link), "#0a0a0a", "#ffffff"),
+        (Control::Variant(Variant::Text), "#0a0a0a", "#e0e0e0"),
         (
             Control::Variant(Variant::OutlinePrimary),
             "#171717",
@@ -859,11 +869,22 @@ fn then_outlines_use_the_kit_palette(d: &mut Desktop) {
             "#f87171",
         ),
         (
+            Control::Variant(Variant::OutlineWarning),
+            "#eab308",
+            "#facc15",
+        ),
+        (
+            Control::Variant(Variant::OutlineSuccess),
+            "#22c55e",
+            "#4ade80",
+        ),
+        (Control::Variant(Variant::OutlineInfo), "#06b6d4", "#22d3ee"),
+        (
             Control::Variant(Variant::OutlineGhost),
             "#171717",
-            "#fafafa",
+            "#ffffff",
         ),
-        (Control::Variant(Variant::OutlineLink), "#0a0a0a", "#fafafa"),
+        (Control::Variant(Variant::OutlineLink), "#0a0a0a", "#ffffff"),
     ] {
         let expected = if dark { dark_color } else { light_color };
         assert_eq!(
@@ -871,6 +892,49 @@ fn then_outlines_use_the_kit_palette(d: &mut Desktop) {
             expected,
             "{name:?}"
         );
+    }
+    then_variant_fills_use_the_kit_palette(d, dark);
+}
+
+fn then_variant_fills_use_the_kit_palette(d: &mut Desktop, dark: bool) {
+    for (variant, light_fill, dark_fill) in [
+        (
+            Variant::Secondary,
+            [225., 225., 225., 255.],
+            [34., 34., 34., 255.],
+        ),
+        (
+            Variant::Danger,
+            [254., 226., 226., 255.],
+            [69., 10., 10., 255.],
+        ),
+        (
+            Variant::Warning,
+            [254., 243., 199., 255.],
+            [69., 26., 3., 255.],
+        ),
+        (
+            Variant::Success,
+            [220., 252., 231., 255.],
+            [20., 83., 45., 255.],
+        ),
+        (
+            Variant::Info,
+            [207., 250., 254., 255.],
+            [22., 78., 99., 255.],
+        ),
+    ] {
+        let paint = d.paint(Control::Variant(variant));
+        let expected = if dark { dark_fill } else { light_fill };
+        assert_eq!(paint.fills.len(), 1, "{variant:?}");
+        assert!(paint.edges.is_empty(), "{variant:?} has no border");
+        for (actual, target) in paint.fills[0].into_iter().zip(expected) {
+            assert!(
+                (actual * 255. - target).abs() <= 1.,
+                "{variant:?}: expected fill {expected:?}, got {:?}",
+                paint.fills[0]
+            );
+        }
     }
     let mut accents = std::collections::BTreeSet::new();
     for name in [

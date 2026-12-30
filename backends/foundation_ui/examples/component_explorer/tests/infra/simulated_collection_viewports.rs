@@ -44,8 +44,8 @@ fn control_name(control: Control) -> &'static str {
         Control::List => "List",
         Control::GoToItemFifty => "list-go-to",
         Control::Tree => "Tree",
-        Control::ToggleDocuments => "tree-open-documents",
-        Control::SelectProjectBrief => "tree-select-brief",
+        Control::ToggleDocuments => "tree-select-src",
+        Control::SelectProjectBrief => "tree-select-tree-rs",
         Control::CloseFileMenu => "tree-close-menu",
     }
 }
@@ -75,6 +75,13 @@ pub(crate) fn wheel_wide_rows(host: &mut HeadlessDesktop) {
 impl CollectionPanel for SimulatedCollection {
     fn act(&mut self, input: Input) -> impl Future<Output = Result<(), InputRejected>> {
         match input {
+            Input::Activate(Control::ToggleDocuments) => {
+                crate::simulated_tree::click(&mut self.host, control_name(Control::ToggleDocuments));
+            }
+            Input::Activate(Control::CloseFileMenu) => {
+                self.host.press_key("escape");
+                self.host.redraw();
+            }
             Input::Activate(control) => {
                 if !self.host.enter_named(control_name(control)) {
                     return ready(Err(InputRejected));
@@ -130,7 +137,7 @@ impl CollectionPanel for SimulatedCollection {
             Report::VirtualSelection => "virtual-list-current",
             Report::ProjectSearch => "empty-search-status",
             Report::ListSelection => "list-current",
-            Report::FileMenuTitle => "tree-menu-target",
+            Report::FileMenuTitle => "tree-open",
         };
         ready(self.host.named_text(name))
     }

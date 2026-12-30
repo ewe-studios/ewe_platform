@@ -107,6 +107,13 @@ pub(super) async fn details(ctx: &Ctx, limits: &SandboxLimits, report: &mut Host
 }
 
 #[cfg(feature = "cli")]
+#[cfg_attr(
+    not(feature = "installer-runtime"),
+    allow(
+        clippy::unused_async,
+        reason = "the installer-runtime feature awaits the jailer check"
+    )
+)]
 async fn check_jail(ctx: &Ctx, host: &SandboxHost, report: &mut HostReport) {
     #[cfg(not(feature = "installer-runtime"))]
     let _ = host;

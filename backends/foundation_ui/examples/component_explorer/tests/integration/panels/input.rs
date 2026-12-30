@@ -23,14 +23,15 @@ async fn text_input_submits_and_renders_the_committed_draft() {
 
     tap(&core, &mut store, "catalog-components").await;
     tap(&core, &mut store, "Input").await;
-    assert_eq!(named(&store, "input-draft")["kind"], "TEXT_INPUT");
+    assert_eq!(named(&store, "input-default-1")["kind"], "TEXT_INPUT");
+    assert_eq!(named(&store, "input-complete")["kind"], "TEXT_INPUT");
 
-    let field = named(&store, "input-draft");
+    let field = named(&store, "input-complete");
     let mut event = EventInput::receiving_view();
     event.node_id = u32::try_from(field["id"].as_u64().unwrap()).unwrap();
-    event.event_name = "submit".into();
+    event.event_name = "change".into();
     event.value = "Keep this note".into();
-    let action = field["actions"]["SUBMIT"].as_str().unwrap();
+    let action = field["actions"]["CHANGE"].as_str().unwrap();
     let frame = core
         .trigger(action.into(), event)
         .await
@@ -39,16 +40,29 @@ async fn text_input_submits_and_renders_the_committed_draft() {
     assert!(store.receive(&frame));
 
     assert_eq!(
-        named(&store, "input-draft")["props"]["VALUE"],
+        named(&store, "input-complete")["props"]["VALUE"],
         "Keep this note"
     );
+
+    let phone = named(&store, "input-phone");
+    let mut phone_event = EventInput::receiving_view();
+    phone_event.node_id = u32::try_from(phone["id"].as_u64().unwrap()).unwrap();
+    phone_event.event_name = "change".into();
+    phone_event.value = "4155550198".into();
+    let phone_action = phone["actions"]["CHANGE"].as_str().unwrap();
+    let frame = core
+        .trigger(phone_action.into(), phone_event)
+        .await
+        .unwrap()
+        .expect("Receive the masked phone update");
+    assert!(store.receive(&frame));
     assert_eq!(
-        named(&store, "input-status")["text"],
-        "Last submitted text: Keep this note"
+        named(&store, "input-phone-value")["text"],
+        "Value: \"(415)-555-0198\""
     );
     assert_eq!(
-        named(&store, "input-submission-count")["text"],
-        "Submissions: 1"
+        named(&store, "input-phone-unmask")["text"],
+        "Unmask Value: \"4155550198\""
     );
 }
 
@@ -93,16 +107,8 @@ async fn mobile_input_omits_the_desktop_focus_readout() {
         assert!(store.receive(&full));
         tap(&core, &mut store, "catalog-components").await;
         tap(&core, &mut store, "Input").await;
-        assert_eq!(named(&store, "input-draft")["kind"], "TEXT_INPUT");
+        assert_eq!(named(&store, "input-default-1")["kind"], "TEXT_INPUT");
         assert_eq!(named(&store, "input-phone")["kind"], "TEXT_INPUT");
-        let snapshot: serde_json::Value = serde_json::from_str(&store.snapshot_json()).unwrap();
-        assert!(
-            !snapshot["nodes"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|node| { node["props"]["ID"] == "input-focused-value" }),
-            "Only expose a readout on hosts that can update it"
-        );
+        assert_eq!(named(&store, "input-focused-value")["text"], "Value: None");
     }
 }

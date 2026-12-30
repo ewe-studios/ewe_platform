@@ -171,7 +171,15 @@ impl Desktop {
             focused_action,
             title: self.host.named_text("command-dialog-title"),
             count: self.host.named_text("command-dialog-count"),
-            hints: self.host.named_text("command-dialog-hints"),
+            hints: self.host.named_text("command-dialog-hints").or_else(|| {
+                let parts: Vec<_> = self
+                    .host
+                    .displayed_descendants("command-dialog-hints")
+                    .into_iter()
+                    .filter_map(|(id, _)| self.host.named_text(&id))
+                    .collect();
+                (!parts.is_empty()).then(|| parts.join(" "))
+            }),
             page_top: self
                 .host
                 .named_bounds(&format!("{base}-frame"))

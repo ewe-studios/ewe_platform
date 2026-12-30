@@ -14,7 +14,7 @@ keywords = ["database", "storage", "turso", "foundation"]
 # Multi-threaded support is optional - enable with `multi` feature
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["std"] }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
-foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["crypto-chacha"] }
+foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["crypto-chacha", "crypto-blake3", "cron"] }
 # `embed_migrations!` and `embed_migration_layout!` are re-exported from here.
 foundation_macros = { workspace = true }
 # The VFS trait that reads a migration directory. `vfs` builds on wasm too.
@@ -42,6 +42,7 @@ futures-core = "0.3"
 futures-lite = "2"
 futures-util = { workspace = true }
 async-trait = "0.1"
+async-lock = "3"
 async-channel = { workspace = true, optional = true }
 
 # workers-rs interop (the `workers-rs` feature; wasm-only code).
@@ -74,8 +75,6 @@ serde-wasm-bindgen = { workspace = true, optional = true }
 foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false, features = ["standard", "std", "compression", "wire-native"] }
 foundation_cloudflare_types = { path = "../cloudflare/types", version = "0.1.5" }
 async-stream = "0.3"
-# Connection gate for the single-connection SQL stores (already in the tree via foundation_netio).
-async-lock = "3"
 
 # Native-only storage backends — excluded on wasm32 to avoid
 # transitive deps (e.g. tracing-appender → symlink) that don't compile.
@@ -83,6 +82,7 @@ async-lock = "3"
 turso = { version = "0.8.3", optional = true, default-features = false }
 libsql_backend = { workspace = true, optional = true }
 rusqlite = { workspace = true, optional = true, features = ["bundled"] }
+postgres = { version = "0.19", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"  # flock for FileStateStore::set_if_version
@@ -124,6 +124,8 @@ rusqlite-browser = [
   "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "foundation_context/wasm-bindgen",
 ]
 rusqlite-worker = ["rusqlite", "dep:sqlite-wasm-rs", "dep:sqlite-wasm-vfs"]
+# Native PostgreSQL backend (non-wasm only; not enabled by default).
+postgres = ["dep:postgres", "dep:async-channel"]
 # Use the local backend without libsql network support.
 libsql-local = ["dep:libsql_backend", "libsql_backend/core"]
 # Preserve the full backend for callers that use embedded replicas.

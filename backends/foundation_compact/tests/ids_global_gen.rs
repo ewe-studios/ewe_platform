@@ -16,7 +16,7 @@ fn generates_no_ids_sharing_same_timestamp_and_counters_under_multithreading(
                     tx.send(foundation_compact::ids::new()).unwrap();
                 }
             })
-            .map_err(|err| format!("failed to spawn thread: {:?}", err))?;
+            .map_err(|err| format!("failed to spawn thread: {err:?}"))?;
     }
     drop(tx);
 

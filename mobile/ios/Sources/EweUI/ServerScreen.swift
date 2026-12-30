@@ -93,9 +93,11 @@
     public var body: some View {
       Group {
         if let connection {
-          EweScreen(store: connection.store, bridge: connection, theme: theme).safeAreaInset(edge: .bottom) {
-            if let issue { connectionIssue(issue) }
-          }
+          EweScreen(store: connection.store, bridge: connection, theme: theme)
+            .environment(\.eweServerBaseURL, base)
+            .safeAreaInset(edge: .bottom) {
+              if let issue { connectionIssue(issue) }
+            }
         } else {
           EweStartupView("Connecting", issue: issue, retryTitle: "Reconnect") {
             issue = nil
@@ -113,12 +115,19 @@
       VStack {
         Text(message)
         Button("Reconnect") {
+          issue = nil
           if let recovery = connection?.store.recovery {
             Task {
               do { try await recovery.retry(); issue = nil }
-              catch { issue = error.localizedDescription }
+              catch {
+                connection = nil
+                attempt += 1
+              }
             }
-          } else { attempt += 1 }
+          } else {
+            connection = nil
+            attempt += 1
+          }
         }
       }
     }

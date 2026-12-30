@@ -1,7 +1,8 @@
+//! Define the actions and outcomes for every `AlertDialog` example.
+
 use super::{
-    dsl::{near, Example, Steps},
-    protocol::Gallery,
-    protocol::Rect,
+    dsl::{near, AlertDialogExample, AlertDialogSteps, Example, Steps},
+    protocol::{AlertDialogPanel, Gallery, Rect},
 };
 const DRAFT: Example = Example {
     id: "alert-dialog-draft",
@@ -122,6 +123,7 @@ const SECTIONS: [Example; 10] = [
     SYNC,
 ];
 
+#[allow(dead_code)]
 impl<D: Gallery> Steps<D> {
     pub(super) fn open_alertdialog(&mut self) {
         self.launcher_layout();
@@ -212,7 +214,7 @@ impl<D: Gallery> Steps<D> {
         let e = &SYNC;
         self.open(e);
         self.0.click("alert-dialog-confirm");
-        self.remains(e, Some("Cannot close: Process still running"));
+        self.closed(e, Some("Sync cancelled"));
     }
     pub(super) fn choose_wait(&mut self) {
         let e = &SYNC;
@@ -309,13 +311,13 @@ impl<D: Gallery> Steps<D> {
         let e = &SYNC;
         self.open(e);
         self.0.key("escape");
-        self.remains(e, Some("Waiting..."));
+        self.closed(e, Some("Sync cancelled"));
     }
     pub(super) fn click_the_close_cross_while_syncing(&mut self) {
         let e = &SYNC;
         self.open(e);
         self.0.click("alert-dialog-cross");
-        self.remains(e, Some("Waiting..."));
+        self.closed(e, Some("Sync cancelled"));
     }
     pub(super) fn click_outside_the_confirmation(&mut self) {
         let e = &CONFIRMATION;
@@ -340,9 +342,9 @@ impl<D: Gallery> Steps<D> {
     pub(super) fn scroll_from_default_to_prevent_close(&mut self) {
         self.0.resize(1141., 1399.);
         let first = self.read(DRAFT.id, DRAFT.trigger);
-        near(first.y, 220.);
+        near(first.y, 252.);
         near(first.middle(), 698.);
-        near(self.rect("alert-dialog-notice-frame").y, 1358.);
+        near(self.rect("alert-dialog-notice-frame").y, 1390.);
         assert!(self.0.bounds(SYNC.id).is_none_or(|r| r.y >= 1370.));
         self.0
             .scroll(first.middle(), first.y + first.height / 2., -660.);
@@ -445,7 +447,7 @@ impl<D: Gallery> Steps<D> {
             if let Some(y) = previous {
                 near(frame.y - y, 165.);
             } else {
-                near(frame.y, 203.);
+                near(frame.y, 235.);
             }
             previous = Some(frame.y);
             if e.trigger == "Delete Account" {
@@ -455,3 +457,283 @@ impl<D: Gallery> Steps<D> {
         assert!(self.0.bounds("alert-dialog-modal").is_none());
     }
 }
+
+/// Run one named step from an `AlertDialogExample` after its prior steps.
+#[allow(dead_code)]
+pub(super) struct AlertDialogSpec<'a, D> {
+    driver: &'a mut D,
+}
+
+#[allow(dead_code)]
+impl<'a, D: AlertDialogPanel> AlertDialogSpec<'a, D> {
+    pub(super) fn new(driver: &'a mut D) -> Self {
+        Self { driver }
+    }
+
+    pub(super) async fn act_and_observe(&mut self, example: &AlertDialogExample, name: &str) {
+        let index = example
+            .steps
+            .iter()
+            .position(|step| step.name == Some(name))
+            .expect("Find the named AlertDialog example step");
+        let (prior, remaining) = example.steps.split_at(index);
+        let step = &remaining[0];
+        let mut dsl = AlertDialogSteps::new(self.driver);
+        dsl.given(prior).await;
+        dsl.when(step).await;
+        dsl.then(step.then).await;
+    }
+}
+
+// Name each checked action beside its observations. An underscore marks setup.
+#[allow(unused_macros)]
+macro_rules! alert_dialog_examples {
+    ($register:ident) => {
+        use super::{
+            dsl::Observation::{Closed, Layout as CheckLayout, Text, Visible},
+            protocol::{
+                Action::{Click, ClickBackdrop, Key},
+                Key::Escape,
+                Layout::{
+                    CrossInHeader, FullWidthConfirm, HeaderIconLeading, HeaderIconTopCentered,
+                    HorizontalActions, VerticalActions,
+                },
+                Target::{
+                    Account, AccountDescription, AccountHeading, Cancel, Confirm, Confirmation,
+                    ConfirmationDescription, ConfirmationHeading, Cross, Draft, DraftDescription,
+                    DraftHeading, File, FileDescription, FileHeading, Icon, Message, Modal, Notice,
+                    NoticeDescription, NoticeHeading, Notification, PanelDescription, PanelTitle,
+                    Permission, PermissionDescription, PermissionHeading, Reset, Result, Session,
+                    SessionDescription, SessionHeading, Sync, SyncDescription, SyncHeading, Title,
+                    Untitled, UntitledDescription, UntitledHeading, Update, UpdateDescription,
+                    UpdateHeading,
+                },
+            },
+        };
+
+        $register! {
+            SECTIONS {
+                all_section_headings_descriptions_and_triggers_render => Click(Reset),
+                    [
+                        Text(PanelTitle, "AlertDialog"),
+                        Text(PanelDescription, "Require a response before the user can continue."),
+                        Text(DraftHeading, "Default"),
+                        Text(DraftDescription, "Compose the header, message, and footer actions."),
+                        Text(Draft, "Discard Draft"),
+                        Text(FileHeading, "Imperative API"),
+                        Text(FileDescription, "Open an alert directly from the window."),
+                        Text(File, "Delete File"),
+                        Text(PermissionHeading, "Icon"),
+                        Text(PermissionDescription, "Add a visual cue above the title."),
+                        Text(Permission, "Request Permission"),
+                        Text(AccountHeading, "Destructive"),
+                        Text(AccountDescription, "Use a destructive action for irreversible choices."),
+                        Text(Account, "Delete Account"),
+                        Text(UntitledHeading, "Without title"),
+                        Text(UntitledDescription, "Render content without a heading."),
+                        Text(Untitled, "Continue without Title"),
+                        Text(SessionHeading, "Custom footer"),
+                        Text(SessionDescription, "Replace the default action row."),
+                        Text(Session, "Show Session Expiry"),
+                        Text(UpdateHeading, "Custom content"),
+                        Text(UpdateDescription, "Style header and footer regions independently."),
+                        Text(Update, "Install Update"),
+                        Text(NoticeHeading, "Keyboard"),
+                        Text(NoticeDescription, "Disable keyboard dismissal when required."),
+                        Text(Notice, "Review Notice"),
+                        Text(ConfirmationHeading, "Confirm mode"),
+                        Text(ConfirmationDescription, "Provide standard OK and Cancel actions."),
+                        Text(Confirmation, "Open Confirmation"),
+                        Text(SyncHeading, "Prevent close"),
+                        Text(SyncDescription, "Callbacks can keep the dialog open."),
+                        Text(Sync, "Close During Sync"),
+                        Text(Reset, "Reset sample"),
+                    ],
+            }
+            DRAFT {
+                default_draft_opens_with_copy_and_horizontal_actions => Click(Draft),
+                    [
+                        Visible(Modal, true),
+                        Text(Title, "Discard unsaved changes?"),
+                        Text(Message, "Your edits since the last save will be permanently lost."),
+                        Text(Cancel, "Cancel"),
+                        Text(Confirm, "Discard"),
+                        CheckLayout(HorizontalActions),
+                    ],
+                default_draft_cancel_shows_feedback => Click(Cancel),
+                    [Closed(Draft, Some("Continuing to edit"))],
+                reset_clears_draft_cancel_feedback => Click(Reset),
+                    [Visible(Notification, false), Visible(Result, false)],
+                _ => Click(Draft), [Visible(Modal, true)],
+                default_draft_discard_shows_feedback => Click(Confirm),
+                    [Closed(Draft, Some("Draft discarded"))],
+                reset_clears_draft_discard_feedback => Click(Reset),
+                    [Visible(Notification, false), Visible(Result, false)],
+                _ => Click(Draft), [Visible(Modal, true)],
+                default_draft_escape_cancels => Key(Escape),
+                    [Closed(Draft, Some("Continuing to edit"))],
+                _ => Click(Reset), [Visible(Result, false)],
+            }
+            IMPERATIVE_FILE {
+                imperative_file_opens_with_leading_icon => Click(File),
+                    [
+                        Visible(Modal, true),
+                        Visible(Icon, true),
+                        Text(Title, "Delete File"),
+                        Text(Message, "Are you sure you want to delete this file? This action cannot be undone."),
+                        Text(Cancel, "Cancel"),
+                        Text(Confirm, "Delete"),
+                        CheckLayout(HeaderIconLeading),
+                    ],
+                imperative_file_cancel_closes_without_result => Click(Cancel),
+                    [Closed(File, None)],
+                _ => Click(File), [Visible(Modal, true)],
+                imperative_file_delete_shows_feedback => Click(Confirm),
+                    [Closed(File, Some("File deleted"))],
+                _ => Click(Reset), [Visible(Result, false)],
+            }
+            ICON_PERMISSION {
+                permission_opens_with_top_icon_and_vertical_actions => Click(Permission),
+                    [
+                        Visible(Modal, true),
+                        Visible(Icon, true),
+                        Text(Title, "Network Permission Required"),
+                        Text(Message, "We need your permission to access the network to provide better services. Please allow network access in your system settings."),
+                        Text(Cancel, "Deny"),
+                        Text(Confirm, "Allow"),
+                        CheckLayout(HeaderIconTopCentered),
+                        CheckLayout(VerticalActions),
+                    ],
+                permission_deny_closes_without_result => Click(Cancel),
+                    [Closed(Permission, None)],
+                _ => Click(Permission), [Visible(Modal, true)],
+                permission_allow_shows_feedback => Click(Confirm),
+                    [Closed(Permission, Some("Thank you for allowing network access"))],
+                _ => Click(Reset), [Visible(Result, false)],
+            }
+            DESTRUCTIVE_ACCOUNT {
+                destructive_account_opens => Click(Account),
+                    [
+                        Visible(Modal, true),
+                        Text(Title, "Delete Account"),
+                        Text(Message, "This will permanently delete your account and all associated data. This action cannot be undone."),
+                        Text(Cancel, "Cancel"),
+                        Text(Confirm, "Delete"),
+                    ],
+                destructive_account_cancel_closes_without_result => Click(Cancel),
+                    [Closed(Account, None)],
+                _ => Click(Account), [Visible(Modal, true)],
+                destructive_account_delete_shows_feedback => Click(Confirm),
+                    [Closed(Account, Some("Your account has been deleted"))],
+                _ => Click(Reset), [Visible(Result, false)],
+            }
+            WITHOUT_TITLE {
+                untitled_opens_without_title => Click(Untitled),
+                    [
+                        Visible(Modal, true),
+                        Visible(Title, false),
+                        Text(Message, "Continue with this action?"),
+                        Text(Cancel, "Cancel"),
+                        Text(Confirm, "OK"),
+                    ],
+                untitled_cancel_closes_without_result => Click(Cancel),
+                    [Closed(Untitled, None)],
+                _ => Click(Untitled), [Visible(Modal, true)],
+                untitled_confirm_closes_without_result => Click(Confirm),
+                    [Closed(Untitled, None)],
+            }
+            CUSTOM_FOOTER_SESSION {
+                custom_footer_renders_single_full_width_action => Click(Session),
+                    [
+                        Visible(Modal, true),
+                        Visible(Cancel, false),
+                        Text(Title, "Session Expired"),
+                        Text(Message, "Your session has expired due to inactivity.Please log in again to continue."),
+                        Text(Confirm, "Sign in"),
+                        CheckLayout(FullWidthConfirm),
+                    ],
+                custom_footer_sign_in_shows_feedback => Click(Confirm),
+                    [Closed(Session, Some("Redirecting to login..."))],
+                _ => Click(Reset), [Visible(Result, false)],
+            }
+            CUSTOM_CONTENT_UPDATE {
+                custom_content_update_opens => Click(Update),
+                    [
+                        Visible(Modal, true),
+                        Text(Title, "Update Available"),
+                        Text(Message, "A new version (v2.0.0) is available.This update includes new features and bug fixes."),
+                        Text(Cancel, "Later"),
+                        Text(Confirm, "Update"),
+                        CheckLayout(HorizontalActions),
+                    ],
+                custom_content_later_shows_feedback => Click(Cancel),
+                    [Closed(Update, Some("Update postponed"))],
+                _ => Click(Reset), [Visible(Result, false)],
+                _ => Click(Update), [Visible(Modal, true)],
+                custom_content_update_shows_feedback => Click(Confirm),
+                    [Closed(Update, Some("Starting update..."))],
+                _ => Click(Reset), [Visible(Result, false)],
+            }
+            KEYBOARD_NOTICE {
+                keyboard_notice_opens_without_cancel => Click(Notice),
+                    [
+                        Visible(Modal, true),
+                        Visible(Cancel, false),
+                        Text(Title, "Important Notice"),
+                        Text(Message, "Please read this important notice carefully before proceeding."),
+                        Text(Confirm, "Got It"),
+                    ],
+                keyboard_notice_ignores_escape => Key(Escape),
+                    [Visible(Modal, true), Visible(Result, false)],
+                keyboard_notice_got_it_closes => Click(Confirm),
+                    [Closed(Notice, None)],
+            }
+            CONFIRM_MODE {
+                confirm_mode_opens_with_ok_and_cancel => Click(Confirmation),
+                    [
+                        Visible(Modal, true),
+                        Text(Title, "Are you sure?"),
+                        Text(Message, "Continue with this action?"),
+                        Text(Cancel, "Cancel"),
+                        Text(Confirm, "OK"),
+                    ],
+                confirm_mode_ignores_backdrop_click => ClickBackdrop,
+                    [Visible(Modal, true), Visible(Result, false)],
+                confirm_mode_cancel_closes => Click(Cancel),
+                    [Closed(Confirmation, None)],
+                _ => Click(Confirmation), [Visible(Modal, true)],
+                confirm_mode_ok_closes => Click(Confirm),
+                    [Closed(Confirmation, None)],
+            }
+            PREVENT_CLOSE_SYNC {
+                prevent_close_sync_opens_with_header_cross => Click(Sync),
+                    [
+                        Visible(Modal, true),
+                        Visible(Cross, true),
+                        Text(Title, "Sync in progress"),
+                        Text(Message, "Your changes are still syncing. The dialog remains open until syncing finishes."),
+                        Text(Cancel, "Wait"),
+                        Text(Confirm, "Close"),
+                        CheckLayout(CrossInHeader),
+                    ],
+                prevent_close_wait_keeps_dialog_open => Click(Cancel),
+                    [Visible(Modal, true), Text(Result, "Waiting...")],
+                prevent_close_close_dismisses_sync => Click(Confirm),
+                    [Closed(Sync, Some("Sync cancelled"))],
+                reset_clears_sync_feedback => Click(Reset),
+                    [Visible(Notification, false), Visible(Result, false)],
+                _ => Click(Sync), [Visible(Modal, true)],
+                prevent_close_cross_dismisses_sync => Click(Cross),
+                    [Closed(Sync, Some("Sync cancelled"))],
+                _ => Click(Reset), [Visible(Result, false)],
+                _ => Click(Sync), [Visible(Modal, true)],
+                prevent_close_escape_dismisses_sync => Key(Escape),
+                    [Closed(Sync, Some("Sync cancelled"))],
+                _ => Click(Reset), [Visible(Result, false)],
+            }
+        }
+    };
+}
+
+#[allow(unused_imports)]
+pub(super) use alert_dialog_examples;

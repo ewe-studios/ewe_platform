@@ -63,6 +63,14 @@ pub enum DesktopDirection {
     RightToLeft,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum VirtualJump {
+    Legacy(usize),
+    Row(usize, u64),
+    Center(usize, u64),
+    Bottom(u64),
+}
+
 #[derive(Clone, Copy)]
 pub(super) struct VirtualViewport {
     pub height: f32,
@@ -70,7 +78,7 @@ pub(super) struct VirtualViewport {
     pub start: usize,
     pub end: usize,
     pub limit: usize,
-    pub jump: Option<usize>,
+    pub jump: Option<VirtualJump>,
 }
 
 /// A renderable node from a verified Foundation desktop view.
@@ -134,27 +142,29 @@ pub(super) fn set_live_region_accessibility(node: &mut accesskit::Node, priority
     node.set_live_atomic();
 }
 
-fn focus_reveal_target<'a>(
+fn focus_reveal_chain<'a>(
     node: &'a DesktopNode,
     focused_id: u32,
-    scope: Option<(&'a DesktopNode, usize)>,
-) -> Option<(&'a DesktopNode, usize)> {
+    chain: &mut Vec<(&'a DesktopNode, usize)>,
+) -> bool {
     if node.id() == focused_id {
-        return scope;
+        return true;
     }
     let tracks_reveal = node.tracks_focus_reveal();
-    node.children()
+    for (index, child) in node
+        .children()
         .iter()
         .filter(|child| !child.is_hidden())
         .enumerate()
-        .find_map(|(index, child)| {
-            let scope = if tracks_reveal {
-                Some((node, index))
-            } else {
-                scope
-            };
-            focus_reveal_target(child, focused_id, scope)
-        })
+    {
+        if focus_reveal_chain(child, focused_id, chain) {
+            if tracks_reveal {
+                chain.push((node, index));
+            }
+            return true;
+        }
+    }
+    false
 }
 
 impl DesktopView {
@@ -224,11 +234,22 @@ impl DesktopView {
         self.apply(DesktopUpdate::from_frame(frame, limits)?, None)
     }
 
+    /// Find all enclosing marked scroll regions and visible rows that contain a focused node,
+    /// ordered from innermost to outermost.
+    #[must_use]
+    pub fn focus_reveal_chain(&self, focused_id: u32) -> Vec<(&DesktopNode, usize)> {
+        if self.0.is_hidden() {
+            return Vec::new();
+        }
+        let mut chain = Vec::new();
+        focus_reveal_chain(&self.0, focused_id, &mut chain);
+        chain
+    }
+
     /// Find the marked scroll region and visible row that contain a focused node.
     #[must_use]
     pub fn focus_reveal_target(&self, focused_id: u32) -> Option<(&DesktopNode, usize)> {
-        (!self.0.is_hidden()).then_some(())?;
-        focus_reveal_target(&self.0, focused_id, None)
+        self.focus_reveal_chain(focused_id).into_iter().next()
     }
 
     /// Resolve a system menu action through its matching enabled command in the current frame.
@@ -241,6 +262,84 @@ impl DesktopView {
         let (reference, input) = target.tap_action()?;
         (reference == command.reference() && input.value == command.value())
             .then_some((reference, input))
+    }
+
+    /// Project the mounted `AppMenuBar`, if present, into GPUI system menus.
+    #[must_use]
+    pub fn app_menu_bar_menus(&self) -> Option<Vec<gpui::Menu>> {
+        let bar = find_by_class(&self.0, "app-menu-bar")?;
+        let mut menus = Vec::new();
+        collect_app_bar_menus(bar, &mut menus);
+        Some(menus)
+    }
+
+    /// Project a visible `native-dropdown` popup into a native menu request.
+    ///
+    /// Returns `None` when the enclosing control does not carry `native-dropdown`,
+    /// when the popup contains a search text field, or when no menu items exist.
+    #[must_use]
+    pub fn native_dropdown_request(
+        &self,
+        popup_id: u32,
+    ) -> Option<super::native_picker::NativeMenuRequest> {
+        let path = find_path(&self.0, &Selector::Node(popup_id))?;
+        let mut current = &self.0;
+        let mut has_native_dropdown =
+            has_token(current, super::native_picker::NATIVE_DROPDOWN_CLASS);
+        for &index in &path {
+            if current.is_hidden() {
+                return None;
+            }
+            current = &current.children[index];
+            if has_token(current, super::native_picker::NATIVE_DROPDOWN_CLASS) {
+                has_native_dropdown = true;
+            }
+        }
+        let popup = current;
+        if popup.is_hidden() || !has_native_dropdown {
+            return None;
+        }
+        if has_token(popup, "menu-branch") || has_token(popup, "app-menu-subpopup") {
+            return None;
+        }
+        let anchor = popup.popup_anchor()?.to_owned();
+        if contains_text_field(popup) {
+            return None;
+        }
+
+        let mut items = Vec::new();
+        if has_token(popup, "menu-entries") || contains_menu_item(popup) {
+            collect_dropdown_menu_entries(popup, &mut items);
+        } else {
+            collect_dropdown_option_items(popup, &mut items);
+        }
+        if items.is_empty() {
+            return None;
+        }
+
+        let dismiss_action = find_cancel_action(popup).or_else(|| {
+            find_path(&self.0, &Selector::Named(anchor.clone())).and_then(|anchor_path| {
+                let node = anchor_path
+                    .iter()
+                    .fold(&self.0, |n, &index| &n.children[index]);
+                node.tap_action().map(|(action, _)| action.to_owned())
+            })
+        });
+
+        Some(super::native_picker::NativeMenuRequest {
+            anchor,
+            origin: (0.0, 0.0),
+            items,
+            dismiss_action,
+        })
+    }
+
+    /// Resolve a keyboard shortcut token (such as `"primary-o"`) from the mounted `AppMenuBar`.
+    #[must_use]
+    pub(super) fn app_menu_shortcut_action(&self, stroke: &str) -> Option<(&str, EventInput)> {
+        let bar = find_by_class(&self.0, "app-menu-bar")?;
+        let class = format!("menu-shortcut-{stroke}");
+        find_enabled_shortcut(bar, &class)
     }
 
     pub(crate) fn region_instance(&self, name: &str) -> Option<Arc<()>> {
@@ -752,7 +851,8 @@ fn apply(
                     node.tap = Some(reference);
                 }
                 (
-                    NodeKind::TEXT_INPUT
+                    NodeKind::STACK
+                    | NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
                     | NodeKind::TOGGLE
                     | NodeKind::CHECKBOX
@@ -785,6 +885,12 @@ fn apply(
                 {
                     return Err(malformed(
                         "A radio accepts only one text description or one icon",
+                    ));
+                }
+            } else if parent.node.kind == NodeKind::TOGGLE_BUTTON {
+                if !matches!(kind, NodeKind::IMAGE | NodeKind::DRAWING_SURFACE) {
+                    return Err(malformed(
+                        "A toggle button accepts only image or drawing surface icons",
                     ));
                 }
             } else if !is_container(parent.node.kind) {
@@ -949,6 +1055,7 @@ fn set_property(
                 node.kind,
                 NodeKind::BUTTON
                     | NodeKind::STACK
+                    | NodeKind::DRAWING_SURFACE
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
                     | NodeKind::TEXTAREA
@@ -1189,7 +1296,9 @@ impl DesktopNode {
     }
 
     pub(super) fn virtual_viewport(&self) -> Option<VirtualViewport> {
-        use foundation_ui::shared::rows::{VIRTUAL_JUMP_CLASS, VIRTUAL_VIEWPORT_CLASS};
+        use foundation_ui::shared::rows::{
+            VIRTUAL_BOTTOM_CLASS, VIRTUAL_CENTER_CLASS, VIRTUAL_JUMP_CLASS, VIRTUAL_VIEWPORT_CLASS,
+        };
 
         self.viewport_action()?;
         let classes = self.classes();
@@ -1206,10 +1315,26 @@ impl DesktopNode {
             return None;
         }
         let jump = classes.split_ascii_whitespace().find_map(|class| {
-            class
-                .strip_prefix(VIRTUAL_JUMP_CLASS)?
-                .parse::<usize>()
-                .ok()
+            if let Some(rest) = class.strip_prefix(VIRTUAL_CENTER_CLASS) {
+                let (row, generation) = rest.split_once('-')?;
+                return Some(VirtualJump::Center(
+                    row.parse().ok()?,
+                    generation.parse().ok()?,
+                ));
+            }
+            if let Some(rest) = class.strip_prefix(VIRTUAL_BOTTOM_CLASS) {
+                return Some(VirtualJump::Bottom(rest.parse().ok()?));
+            }
+            if let Some(rest) = class.strip_prefix(VIRTUAL_JUMP_CLASS) {
+                if let Some((row, generation)) = rest.split_once('-') {
+                    return Some(VirtualJump::Row(
+                        row.parse().ok()?,
+                        generation.parse().ok()?,
+                    ));
+                }
+                return Some(VirtualJump::Legacy(rest.parse().ok()?));
+            }
+            None
         });
         #[expect(
             clippy::cast_precision_loss,
@@ -1253,7 +1378,8 @@ impl DesktopNode {
             self.enabled
                 && (self.kind != NodeKind::RADIO
                     || !self.checked
-                    || super::keyboard::has_class(self, "rating-star"))
+                    || super::keyboard::has_class(self, "rating-star")
+                    || super::keyboard::has_class(self, "kit-alert-choice"))
         })?;
         Some((
             reference,
@@ -1352,12 +1478,17 @@ impl DesktopNode {
         if self.slider_value()? == value {
             return None;
         }
+        self.change_value_action(value.to_string())
+    }
+
+    #[must_use]
+    pub fn change_value_action(&self, value: String) -> Option<(&str, EventInput)> {
         Some((
             self.change_action()?,
             EventInput {
                 node_id: self.id,
                 event_name: "change".into(),
-                value: value.to_string(),
+                value,
                 checked: false,
                 parent_node: self.parent,
                 state: self.state.clone(),
@@ -1501,4 +1632,213 @@ impl DesktopNode {
     pub fn children(&self) -> &[Self] {
         &self.children
     }
+}
+
+fn has_token(node: &DesktopNode, token: &str) -> bool {
+    node.classes()
+        .split_ascii_whitespace()
+        .any(|class| class == token)
+}
+
+fn find_by_class<'a>(node: &'a DesktopNode, class: &str) -> Option<&'a DesktopNode> {
+    if has_token(node, class) {
+        return Some(node);
+    }
+    node.children()
+        .iter()
+        .find_map(|child| find_by_class(child, class))
+}
+
+fn collect_app_bar_menus(node: &DesktopNode, out: &mut Vec<gpui::Menu>) {
+    if has_token(node, "app-menu-group") {
+        out.push(project_menu_node(node));
+        return;
+    }
+    for child in node.children() {
+        collect_app_bar_menus(child, out);
+    }
+}
+
+fn project_menu_node(node: &DesktopNode) -> gpui::Menu {
+    let trigger = node
+        .children()
+        .first()
+        .filter(|child| has_token(child, "menu-trigger"));
+    let title = node
+        .label()
+        .or_else(|| trigger.and_then(DesktopNode::text))
+        .unwrap_or_default()
+        .to_owned();
+    let entries = node
+        .children()
+        .iter()
+        .find(|child| has_token(child, "menu-entries"));
+    let disabled = !node.is_enabled()
+        || trigger.is_some_and(|button| !button.is_enabled())
+        || entries.is_none_or(|container| container.children().is_empty());
+    let items = entries.map_or_else(Vec::new, |container| {
+        container
+            .children()
+            .iter()
+            .filter_map(project_menu_entry)
+            .collect()
+    });
+    gpui::Menu::new(title).disabled(disabled).items(items)
+}
+
+fn project_menu_entry(node: &DesktopNode) -> Option<gpui::MenuItem> {
+    if has_token(node, "menu-separator") {
+        return Some(gpui::MenuItem::separator());
+    }
+    if has_token(node, "menu") {
+        return Some(gpui::MenuItem::submenu(project_menu_node(node)));
+    }
+    if has_token(node, "menu-item") {
+        let label = node
+            .text()
+            .or_else(|| node.label())
+            .unwrap_or_default()
+            .to_owned();
+        let name = node.name().unwrap_or_default().to_owned();
+        let (reference, value) = match node.tap_action() {
+            Some((action, input)) => (action.to_owned(), input.value),
+            None => (String::new(), node.value().unwrap_or_default().to_owned()),
+        };
+        return Some(
+            gpui::MenuItem::action(label, NativeMenuCommand::new(name, reference, value))
+                .checked(node.tab_selected().unwrap_or(false))
+                .disabled(!node.is_enabled()),
+        );
+    }
+    None
+}
+
+fn find_enabled_shortcut<'a>(node: &'a DesktopNode, class: &str) -> Option<(&'a str, EventInput)> {
+    if has_token(node, "menu-item") && has_token(node, class) {
+        if let Some(action) = node.tap_action() {
+            return Some(action);
+        }
+    }
+    node.children()
+        .iter()
+        .find_map(|child| find_enabled_shortcut(child, class))
+}
+
+fn contains_text_field(node: &DesktopNode) -> bool {
+    if node.is_hidden() {
+        return false;
+    }
+    if node.is_text_field() {
+        return true;
+    }
+    node.children().iter().any(contains_text_field)
+}
+
+fn contains_menu_item(node: &DesktopNode) -> bool {
+    if node.is_hidden() {
+        return false;
+    }
+    if has_token(node, "menu-item") {
+        return true;
+    }
+    node.children().iter().any(contains_menu_item)
+}
+
+fn collect_dropdown_menu_entries(node: &DesktopNode, out: &mut Vec<gpui::MenuItem>) {
+    for child in node.children() {
+        if child.is_hidden() {
+            continue;
+        }
+        if has_token(child, "menu-separator") || has_token(child, "kit-menu-rule") {
+            out.push(gpui::MenuItem::separator());
+            continue;
+        }
+        if let Some(item) = project_menu_entry(child) {
+            out.push(item);
+            continue;
+        }
+        collect_dropdown_menu_entries(child, out);
+    }
+}
+
+fn collect_dropdown_option_items(node: &DesktopNode, out: &mut Vec<gpui::MenuItem>) {
+    for child in node.children() {
+        if child.is_hidden() || child.kind() == NodeKind::CANCEL_BUTTON {
+            continue;
+        }
+        if has_token(child, "menu-separator") || has_token(child, "kit-menu-rule") {
+            out.push(gpui::MenuItem::separator());
+            continue;
+        }
+        if child.kind() == NodeKind::RADIO {
+            let label = child
+                .text()
+                .or_else(|| child.label())
+                .map(str::to_owned)
+                .or_else(|| collect_visible_text(child))
+                .unwrap_or_default();
+            let name = child.name().unwrap_or_default().to_owned();
+            let checked = child.is_checked() || child.tab_selected().unwrap_or(false);
+            let (reference, value) = match child.tap_action() {
+                Some((action, input)) => (action.to_owned(), input.value),
+                None => (
+                    child.tap.clone().unwrap_or_default(),
+                    child.value().unwrap_or_default().to_owned(),
+                ),
+            };
+            out.push(
+                gpui::MenuItem::action(label, NativeMenuCommand::new(name, reference, value))
+                    .checked(checked)
+                    .disabled(!child.is_enabled()),
+            );
+            continue;
+        }
+        if child.kind() == NodeKind::BUTTON {
+            if let Some((action, input)) = child.tap_action() {
+                let label = child
+                    .text()
+                    .or_else(|| child.label())
+                    .map(str::to_owned)
+                    .or_else(|| collect_visible_text(child))
+                    .unwrap_or_default();
+                let name = child.name().unwrap_or_default().to_owned();
+                let checked = child.tab_selected().unwrap_or(false) || child.is_checked();
+                out.push(
+                    gpui::MenuItem::action(
+                        label,
+                        NativeMenuCommand::new(name, action.to_owned(), input.value),
+                    )
+                    .checked(checked)
+                    .disabled(!child.is_enabled()),
+                );
+                continue;
+            }
+        }
+        collect_dropdown_option_items(child, out);
+    }
+}
+
+fn collect_visible_text(node: &DesktopNode) -> Option<String> {
+    if node.is_hidden() {
+        return None;
+    }
+    if let Some(text) = node.text().filter(|text| !text.is_empty()) {
+        return Some(text.to_owned());
+    }
+    for child in node.children() {
+        if let Some(text) = collect_visible_text(child) {
+            return Some(text);
+        }
+    }
+    None
+}
+
+fn find_cancel_action(node: &DesktopNode) -> Option<String> {
+    if node.is_hidden() {
+        return None;
+    }
+    if node.kind() == NodeKind::CANCEL_BUTTON {
+        return node.tap_action().map(|(action, _)| action.to_owned());
+    }
+    node.children().iter().find_map(find_cancel_action)
 }

@@ -1,0 +1,100 @@
+[package]
+name = "foundation_promise"
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Authoritative durable promise server, remote ConnectRPC transport, plain HTTP/JSON router, native server host, and Cloudflare Worker host"
+keywords = ["promises", "durable", "tasks", "connectrpc", "foundation"]
+
+[dependencies]
+foundation_core = { path = "../foundation_core", version = "0.0.28", default-features = false, features = ["std", "valtron"] }
+foundation_db = { workspace = true, optional = true, default-features = false }
+foundation_connectrpc = { workspace = true, default-features = false, features = ["rpc"] }
+foundation_http = { path = "../foundation_http", version = "0.0.20", default-features = false }
+foundation_context = { workspace = true }
+foundation_compact = { workspace = true, features = ["crypto-blake3", "serde"] }
+foundation_errstacks = { workspace = true }
+foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
+buffa = { workspace = true, features = ["json"] }
+futures = "0.3"
+futures-util = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+derive_more = { workspace = true }
+tracing = { workspace = true }
+async-trait = { workspace = true }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_netio = { workspace = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+foundation_netio = { workspace = true, optional = true }
+worker = { version = "0.8.3", optional = true, default-features = false }
+wasm-bindgen = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
+web-sys = { workspace = true, optional = true, features = [
+    "Headers",
+    "Request",
+    "RequestInit",
+    "Response",
+    "ResponseInit",
+    "ReadableStream",
+    "ReadableStreamDefaultReader",
+] }
+js-sys = { workspace = true, optional = true }
+
+[build-dependencies]
+buffa-build = { workspace = true }
+foundation_connectrpc_codegen = { workspace = true }
+prost = { workspace = true }
+prost-types = { workspace = true }
+
+[dev-dependencies]
+ewe_specs = { workspace = true }
+futures-lite = { workspace = true }
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tracing-subscriber = { workspace = true }
+
+[features]
+default = ["multi"]
+multi = [
+    "foundation_core/multi",
+    "foundation_http/multi",
+    "foundation_connectrpc/rpc_multi",
+]
+h3 = [
+    "multi",
+    "foundation_http/quic",
+    "foundation_connectrpc/h3",
+]
+wasm-client = [
+    "foundation_connectrpc/wasm-fetch",
+]
+worker = [
+    "dep:foundation_db",
+    "dep:foundation_netio",
+    "dep:worker",
+    "dep:wasm-bindgen",
+    "dep:wasm-bindgen-futures",
+    "dep:web-sys",
+    "dep:js-sys",
+    "foundation_http/wasm-bindgen-http",
+    "foundation_db/do-sql",
+    "foundation_connectrpc/wasm-fetch",
+]
+testing = [
+    "foundation_core/test-clock",
+    "foundation_connectrpc/testing",
+]
+
+[[test]]
+name = "promise_server"
+path = "tests/promise_server/main.rs"
+required-features = ["multi", "testing"]
+
+[lints]
+workspace = true

@@ -375,3 +375,167 @@ fn versioned_program_presets_keep_their_selector_separate_from_local_image_tags(
         assert_eq!(recipe.print(), source);
     }
 }
+
+#[test]
+fn parses_and_prints_ewe_cloudflare_inline_directives() {
+    use foundation_sandbox::shared::sandboxfile::{
+        DurableObjectBind, DurableObjectMigrate, EweCloudflareConfig, MigrationKind,
+    };
+
+    let source = "\
+FROM ewe/Cloudflare:0.5.0
+COMPATIBILITY_DATE 2025-05-01
+MAIN build/worker/shim.mjs
+BIND DO PROMISE_SERVER PromiseServerDo
+BIND DO PROMISE_WORKERS PromiseWorkerDo external-worker
+MIGRATE v1 sqlite PromiseServerDo PromiseWorkerDo
+MIGRATE v2 class LegacyDo
+ADD src ./src
+";
+    let recipe = Sandboxfile::parse(source).expect("inline ewe/Cloudflare recipe parses");
+    assert_eq!(recipe.print(), source);
+    assert_eq!(
+        recipe.worker_tool(),
+        Some(&WorkerBase::Ewe("0.5.0".to_string()))
+    );
+    assert_eq!(
+        recipe.base(),
+        Some(&BaseRef::Worker(WorkerBase::Ewe("0.5.0".to_string())))
+    );
+    assert_eq!(recipe.copies(), vec![("src", "./src", None)]);
+
+    let Some(EweCloudflareConfig::Inline(inline)) = recipe.ewe_cloudflare_config() else {
+        panic!("expected inline ewe/Cloudflare configuration");
+    };
+    assert_eq!(inline.compatibility_date.as_deref(), Some("2025-05-01"));
+    assert_eq!(
+        inline.main.as_deref(),
+        Some(std::path::Path::new("build/worker/shim.mjs"))
+    );
+    assert_eq!(
+        inline.bindings,
+        vec![
+            DurableObjectBind {
+                name: "PROMISE_SERVER".to_string(),
+                class_name: "PromiseServerDo".to_string(),
+                script_name: None,
+            },
+            DurableObjectBind {
+                name: "PROMISE_WORKERS".to_string(),
+                class_name: "PromiseWorkerDo".to_string(),
+                script_name: Some("external-worker".to_string()),
+            },
+        ]
+    );
+    assert_eq!(
+        inline.migrations,
+        vec![
+            DurableObjectMigrate {
+                tag: "v1".to_string(),
+                kind: MigrationKind::Sqlite,
+                classes: vec!["PromiseServerDo".to_string(), "PromiseWorkerDo".to_string()],
+            },
+            DurableObjectMigrate {
+                tag: "v2".to_string(),
+                kind: MigrationKind::Class,
+                classes: vec!["LegacyDo".to_string()],
+            },
+        ]
+    );
+}
+
+#[test]
+fn parses_and_prints_ewe_cloudflare_config_file_mode() {
+    use foundation_sandbox::shared::sandboxfile::EweCloudflareConfig;
+
+    let source = "FROM ewe/Cloudflare:0.5.0\nCONFIG cloudflare.toml\n";
+    let recipe = Sandboxfile::parse(source).expect("CONFIG recipe parses");
+    assert_eq!(recipe.print(), source);
+    assert_eq!(
+        recipe.ewe_cloudflare_config(),
+        Some(EweCloudflareConfig::ConfigFile(std::path::PathBuf::from(
+            "cloudflare.toml"
+        )))
+    );
+
+    // Duplicate CONFIG and escaping paths are rejected.
+    assert!(
+        reason("FROM ewe/Cloudflare:0.5.0\nCONFIG a.toml\nCONFIG b.toml\n")
+            .contains("more than one CONFIG")
+    );
+    assert!(reason("FROM ewe/Cloudflare:0.5.0\nCONFIG /etc/cf.toml\n").contains("relative"));
+    assert!(reason("FROM ewe/Cloudflare:0.5.0\nCONFIG ../cf.toml\n").contains("relative"));
+}
+
+#[test]
+fn rejects_mixing_config_and_inline_ewe_cloudflare_directives() {
+    let inline_lines = [
+        "COMPATIBILITY_DATE 2025-05-01",
+        "MAIN build/worker/shim.mjs",
+        "BIND DO PROMISE_SERVER PromiseServerDo",
+        "MIGRATE v1 sqlite PromiseServerDo",
+    ];
+    for directive in inline_lines {
+        let config_first =
+            format!("FROM ewe/Cloudflare:0.5.0\nCONFIG cloudflare.toml\n{directive}\n");
+        assert!(
+            reason(&config_first).contains("cannot be combined with CONFIG"),
+            "expected conflict for {config_first}"
+        );
+        let inline_first =
+            format!("FROM ewe/Cloudflare:0.5.0\n{directive}\nCONFIG cloudflare.toml\n");
+        assert!(
+            reason(&inline_first).contains("cannot be combined with inline"),
+            "expected conflict for {inline_first}"
+        );
+    }
+}
+
+#[test]
+fn rejects_ewe_cloudflare_directives_on_other_bases() {
+    let bases = [
+        "FROM Cloudflare/wrangler:4.170.0",
+        "FROM alpine:3.22",
+        "FROM ewe/http-identity:1.0.0",
+    ];
+    let directives = [
+        "CONFIG cloudflare.toml",
+        "COMPATIBILITY_DATE 2025-05-01",
+        "MAIN build/worker/shim.mjs",
+        "BIND DO PROMISE_SERVER PromiseServerDo",
+        "MIGRATE v1 sqlite PromiseServerDo",
+    ];
+    for base in bases {
+        for directive in directives {
+            let source = format!("{base}\n{directive}\n");
+            let error = reason(&source);
+            assert!(
+                error.contains("only valid with FROM ewe/Cloudflare:<version>"),
+                "unexpected error for `{source}`: {error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn validates_ewe_cloudflare_directive_arguments_and_multiplicity() {
+    assert!(
+        reason("FROM ewe/Cloudflare:0.5.0\nCOMPATIBILITY_DATE 2025-13-01\n").contains("YYYY-MM-DD")
+    );
+    assert!(reason(
+        "FROM ewe/Cloudflare:0.5.0\nCOMPATIBILITY_DATE 2025-05-01\nCOMPATIBILITY_DATE 2025-05-02\n"
+    )
+    .contains("more than one COMPATIBILITY_DATE"));
+    assert!(reason("FROM ewe/Cloudflare:0.5.0\nMAIN /abs/shim.mjs\n").contains("relative"));
+    assert!(reason("FROM ewe/Cloudflare:0.5.0\nMAIN ../shim.mjs\n").contains("relative"));
+    assert!(
+        reason("FROM ewe/Cloudflare:0.5.0\nMAIN a.mjs\nMAIN b.mjs\n")
+            .contains("more than one MAIN")
+    );
+    assert!(reason("FROM ewe/Cloudflare:0.5.0\nBIND KV MY_KV id\n").contains("only supports DO"));
+    assert!(
+        reason("FROM ewe/Cloudflare:0.5.0\nMIGRATE v1 invalid MyDo\n").contains("sqlite or class")
+    );
+    assert!(reason("FROM ewe/Cloudflare:0.5.0\nMIGRATE v1 sqlite\n")
+        .contains("at least one class name"));
+}

@@ -76,7 +76,7 @@ fn is_popup_control(node: &DesktopNode) -> bool {
     is_picker(node) || is_menu(node) || is_disclosure(node)
 }
 
-fn is_tabs_strip(node: &DesktopNode) -> bool {
+pub(super) fn is_tabs_strip(node: &DesktopNode) -> bool {
     has_class(node, "tabs-strip")
 }
 
@@ -89,12 +89,26 @@ pub(super) fn tab_choice(child: &DesktopNode) -> Option<&DesktopNode> {
     (button.kind() == NodeKind::BUTTON).then_some(button)
 }
 
-fn enabled_tabs(strip: &DesktopNode) -> impl Iterator<Item = &DesktopNode> + Clone {
+pub(super) fn enabled_tabs(strip: &DesktopNode) -> impl Iterator<Item = &DesktopNode> + Clone {
     strip
         .children()
         .iter()
         .filter_map(tab_choice)
         .filter(|tab| tab.is_enabled() && !tab.is_hidden())
+}
+
+pub(super) fn tabs_strip_tab_stop_id(strip: &DesktopNode) -> Option<u32> {
+    enabled_tabs(strip)
+        .find(|tab| tab.tab_selected() == Some(true))
+        .or_else(|| enabled_tabs(strip).next())
+        .map(DesktopNode::id)
+}
+
+pub(super) fn radio_group_tab_stop_id(group: &DesktopNode) -> Option<u32> {
+    radios(group)
+        .find(|node| node.is_checked())
+        .or_else(|| radios(group).next())
+        .map(DesktopNode::id)
 }
 
 fn is_picker(node: &DesktopNode) -> bool {
@@ -114,10 +128,20 @@ fn picker_trigger(picker: &DesktopNode) -> Option<&DesktopNode> {
     if has_class(picker, "split-menu") {
         return tab_choice(picker.children().first()?).filter(|button| !button.is_hidden());
     }
-    picker
-        .children()
-        .first()
-        .filter(|node| node.kind() == NodeKind::BUTTON && !node.is_hidden())
+    let first = picker.children().first().filter(|node| !node.is_hidden())?;
+    if has_class(first, "button-with-content") {
+        tab_choice(first)
+            .filter(|button| button.kind() == NodeKind::BUTTON && !button.is_hidden())
+    } else if first.kind() == NodeKind::BUTTON {
+        Some(first)
+    } else if first.kind() == NodeKind::STACK {
+        first
+            .children()
+            .first()
+            .filter(|node| node.kind() == NodeKind::BUTTON && !node.is_hidden())
+    } else {
+        None
+    }
 }
 
 fn menu_commands(menu: &DesktopNode) -> impl Iterator<Item = &DesktopNode> {
@@ -222,30 +246,6 @@ impl DesktopView {
         )?;
         let forward = key.forward(Axis::Horizontal, direction)?;
         adjacent(&enabled_tabs(strip).collect::<Vec<_>>(), focused, forward).map(DesktopNode::id)
-    }
-
-    pub(super) fn tab_group_tab_stop(&self, id: u32, narrow: bool) -> Option<bool> {
-        if let Some((tabs, _)) = self.responsive_tabs(id) {
-            use super::responsive_tabs::preferred;
-            if id == tabs.more.id() || tabs.menu_contains(id) {
-                return None;
-            }
-            let selected = if !narrow {
-                preferred(tabs.wide_choices())
-            } else if tabs.is_overflow(id) {
-                preferred(enabled_tabs(tabs.overflow))
-            } else {
-                preferred(enabled_tabs(tabs.strip))
-            };
-            return Some(selected.is_some_and(|tab| tab.id() == id));
-        }
-        let (strip, target, _) =
-            find_scope(self.root(), id, DesktopDirection::default(), is_tabs_strip)?;
-        tab_choice(target)?;
-        let selected = enabled_tabs(strip)
-            .find(|tab| tab.tab_selected() == Some(true))
-            .or_else(|| enabled_tabs(strip).next());
-        Some(selected.is_some_and(|tab| tab.id() == id))
     }
 
     pub(super) fn responsive_tab_focus(
@@ -433,6 +433,12 @@ fn collect_toolbar_commands<'a>(node: &'a DesktopNode, entries: &mut Vec<&'a Des
     {
         if toolbar_command(child) {
             entries.push(child);
+        } else if is_picker(child) {
+            if let Some(trigger) = picker_trigger(child)
+                .filter(|trigger| trigger.is_enabled() && !trigger.is_hidden())
+            {
+                entries.push(trigger);
+            }
         } else if child.kind() == NodeKind::STACK && !is_radio_group(child) {
             collect_toolbar_commands(child, entries);
         }
@@ -477,18 +483,17 @@ impl DesktopPickerFocus {
         let mut current = Vec::new();
         collect_pickers(view.root(), &mut current);
         let focus = focused.and_then(|id| {
-            self.previous
-                .iter()
-                .rev()
-                .filter(|picker| picker.members.contains(&id))
-                .find_map(|before| {
-                    let after = current.iter().find(|picker| picker.name == before.name)?;
-                    match (before.open, after.open) {
-                        (false, true) => Some(after.focus_on_open),
-                        (true, false) => Some(after.trigger),
-                        _ => None,
-                    }
-                })
+            self.previous.iter().rev().find_map(|before| {
+                let after = current.iter().find(|picker| picker.name == before.name)?;
+                if !before.members.contains(&id) && !after.members.contains(&id) {
+                    return None;
+                }
+                match (before.open, after.open) {
+                    (false, true) => Some(after.focus_on_open),
+                    (true, false) => Some(after.trigger),
+                    _ => None,
+                }
+            })
         });
         self.previous = current;
         focus
@@ -506,11 +511,7 @@ fn collect_pickers(node: &DesktopNode, scopes: &mut Vec<PickerScope>) {
             let first = if is_menu(node) {
                 menu_commands(node).next()
             } else {
-                node.children().iter().find(|child| {
-                    child.kind() == NodeKind::SEARCH_INPUT
-                        && child.is_enabled()
-                        && !child.is_hidden()
-                })
+                first_search_input(node)
             };
             let focus_on_open = first.map_or(trigger.id(), DesktopNode::id);
             scopes.push(PickerScope {
@@ -529,6 +530,21 @@ fn collect_pickers(node: &DesktopNode, scopes: &mut Vec<PickerScope>) {
     for child in node.children() {
         collect_pickers(child, scopes);
     }
+}
+
+fn first_search_input(node: &DesktopNode) -> Option<&DesktopNode> {
+    for child in node.children() {
+        if child.is_hidden() || !child.is_enabled() || is_popup_control(child) {
+            continue;
+        }
+        if child.kind() == NodeKind::SEARCH_INPUT {
+            return Some(child);
+        }
+        if let Some(found) = first_search_input(child) {
+            return Some(found);
+        }
+    }
+    None
 }
 
 fn collect_members(node: &DesktopNode, members: &mut Vec<u32>) {

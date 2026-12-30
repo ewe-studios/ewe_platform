@@ -6,7 +6,7 @@ use std::sync::Arc;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
 use foundation_deployment_cloudflare::deploy::{
-    CommandRunner, DeployError, DeploymentPlan, WorkerDeployment,
+    Binding, CommandRunner, DeployError, DeploymentPlan, DoMigration, WorkerDeployment,
 };
 use foundation_nativeapis::native::vfs::NativeFs;
 use serde::Deserialize;
@@ -14,7 +14,10 @@ use sha2::{Digest, Sha256};
 
 use crate::native::workload::PreparedWorkerUpload;
 use crate::shared::limits::SandboxLimits;
-use crate::shared::sandboxfile::WorkerBase;
+use crate::shared::sandboxfile::{
+    DurableObjectBind, DurableObjectMigrate, EweCloudflareConfig, EweCloudflareInlineConfig,
+    MigrationKind, Sandboxfile, WorkerBase,
+};
 use crate::shared::worker_workload::WorkerPublicationTarget;
 
 use super::{
@@ -23,9 +26,301 @@ use super::{
 };
 
 #[derive(Deserialize)]
+struct CloudflareWorkerConfig {
+    main: PathBuf,
+    compatibility_date: String,
+    #[serde(default)]
+    cpu_ms: Option<u32>,
+    #[serde(default)]
+    bindings: Vec<Binding>,
+    #[serde(default)]
+    migrations: Vec<MigrationSettings>,
+}
+
+#[derive(Deserialize)]
 struct WorkerSettings {
     main: PathBuf,
     compatibility_date: String,
+    #[serde(default)]
+    durable_objects: Option<DurableObjectsSettings>,
+    #[serde(default)]
+    migrations: Vec<MigrationSettings>,
+}
+
+#[derive(Deserialize)]
+struct DurableObjectsSettings {
+    #[serde(default)]
+    bindings: Vec<DurableObjectBindingSettings>,
+}
+
+#[derive(Deserialize)]
+struct DurableObjectBindingSettings {
+    name: String,
+    class_name: String,
+    #[serde(default)]
+    script_name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct MigrationSettings {
+    tag: String,
+    #[serde(default)]
+    new_classes: Vec<String>,
+    #[serde(default)]
+    new_sqlite_classes: Vec<String>,
+    #[serde(default)]
+    deleted_classes: Vec<String>,
+    #[serde(default)]
+    renamed_classes: Vec<RenamedClassSettings>,
+}
+
+#[derive(Deserialize)]
+struct RenamedClassSettings {
+    from: String,
+    to: String,
+}
+
+fn parse_durable_object_bindings(
+    settings: Option<DurableObjectsSettings>,
+) -> Result<Vec<Binding>, DeployError> {
+    let Some(durable_objects) = settings else {
+        return Ok(Vec::new());
+    };
+    let mut bindings = Vec::with_capacity(durable_objects.bindings.len());
+    for entry in durable_objects.bindings {
+        if entry
+            .script_name
+            .as_deref()
+            .is_some_and(|name| !name.trim().is_empty())
+        {
+            return Err(DeployError::InvalidPlan {
+                field: "durable_objects.bindings.script_name".into(),
+                reason: "cross-script Durable Object bindings are not supported".into(),
+            });
+        }
+        bindings.push(Binding::DurableObject {
+            name: entry.name,
+            class_name: entry.class_name,
+        });
+    }
+    Ok(bindings)
+}
+
+fn parse_migrations(entries: Vec<MigrationSettings>) -> Result<Vec<DoMigration>, DeployError> {
+    let mut migrations = Vec::with_capacity(entries.len());
+    for entry in entries {
+        if !entry.new_classes.is_empty() {
+            return Err(DeployError::InvalidPlan {
+                field: "migrations.new_classes".into(),
+                reason: "use new_sqlite_classes for Durable Object migrations".into(),
+            });
+        }
+        if !entry.deleted_classes.is_empty() {
+            return Err(DeployError::InvalidPlan {
+                field: "migrations.deleted_classes".into(),
+                reason: "deleted_classes migrations are not supported".into(),
+            });
+        }
+        let renamed_classes = entry
+            .renamed_classes
+            .into_iter()
+            .map(|item| (item.from, item.to))
+            .collect();
+        migrations.push(DoMigration {
+            tag: entry.tag,
+            new_sqlite_classes: entry.new_sqlite_classes,
+            renamed_classes,
+        });
+    }
+    Ok(migrations)
+}
+
+fn parse_inline_bindings(entries: Vec<DurableObjectBind>) -> Result<Vec<Binding>, DeployError> {
+    let mut bindings = Vec::with_capacity(entries.len());
+    for entry in entries {
+        if entry
+            .script_name
+            .as_deref()
+            .is_some_and(|name| !name.trim().is_empty())
+        {
+            return Err(DeployError::InvalidPlan {
+                field: "durable_objects.bindings.script_name".into(),
+                reason: "cross-script Durable Object bindings are not supported".into(),
+            });
+        }
+        bindings.push(Binding::DurableObject {
+            name: entry.name,
+            class_name: entry.class_name,
+        });
+    }
+    Ok(bindings)
+}
+
+fn parse_inline_migrations(
+    entries: Vec<DurableObjectMigrate>,
+) -> Result<Vec<DoMigration>, DeployError> {
+    let mut migrations = Vec::with_capacity(entries.len());
+    for entry in entries {
+        match entry.kind {
+            MigrationKind::Sqlite => {
+                migrations.push(DoMigration {
+                    tag: entry.tag,
+                    new_sqlite_classes: entry.classes,
+                    renamed_classes: Vec::new(),
+                });
+            }
+            MigrationKind::Class => {
+                return Err(DeployError::InvalidPlan {
+                    field: "migrations.new_classes".into(),
+                    reason: "use new_sqlite_classes for Durable Object migrations".into(),
+                });
+            }
+        }
+    }
+    Ok(migrations)
+}
+
+async fn load_wrangler_plan(
+    files: &NativeFs,
+    snapshot: &Path,
+    target: &WorkerPublicationTarget,
+    limit: usize,
+) -> Result<DeploymentPlan, DeployError> {
+    let settings = read_small(files, snapshot.join("wrangler.toml"), limit).await?;
+    let settings = std::str::from_utf8(&settings).map_err(|_| invalid_configuration())?;
+    let settings: WorkerSettings = toml::from_str(settings).map_err(|_| invalid_configuration())?;
+    let main = match &target.tool {
+        WorkerBase::Ewe(_) => settings.main,
+        WorkerBase::Wrangler(_) => settings
+            .main
+            .file_name()
+            .map(PathBuf::from)
+            .ok_or_else(invalid_configuration)?,
+    };
+    let bindings = parse_durable_object_bindings(settings.durable_objects)?;
+    let migrations = parse_migrations(settings.migrations)?;
+    Ok(DeploymentPlan {
+        worker: WorkerDeployment {
+            name: target.name.to_string(),
+            main,
+            compatibility_date: settings.compatibility_date,
+            cpu_ms: None,
+        },
+        bindings,
+        migrations,
+        containers: Vec::new(),
+        routes: Vec::new(),
+        secrets: Vec::new(),
+    })
+}
+
+async fn load_ewe_config_file_plan(
+    files: &NativeFs,
+    snapshot: &Path,
+    config_path: &Path,
+    target: &WorkerPublicationTarget,
+    limit: usize,
+) -> Result<DeploymentPlan, DeployError> {
+    let bytes = read_small(files, snapshot.join(config_path), limit)
+        .await
+        .map_err(|_| DeployError::InvalidPlan {
+            field: config_path.display().to_string(),
+            reason: "cannot read the Cloudflare configuration file".into(),
+        })?;
+    let text = std::str::from_utf8(&bytes).map_err(|_| DeployError::InvalidPlan {
+        field: config_path.display().to_string(),
+        reason: "the Cloudflare configuration file is not valid UTF-8".into(),
+    })?;
+    let config: CloudflareWorkerConfig =
+        toml::from_str(text).map_err(|error| DeployError::InvalidPlan {
+            field: config_path.display().to_string(),
+            reason: format!("the Cloudflare configuration file is invalid: {error}"),
+        })?;
+    let migrations = parse_migrations(config.migrations)?;
+    Ok(DeploymentPlan {
+        worker: WorkerDeployment {
+            name: target.name.to_string(),
+            main: config.main,
+            compatibility_date: config.compatibility_date,
+            cpu_ms: config.cpu_ms,
+        },
+        bindings: config.bindings,
+        migrations,
+        containers: Vec::new(),
+        routes: Vec::new(),
+        secrets: Vec::new(),
+    })
+}
+
+fn build_ewe_inline_plan(
+    inline: EweCloudflareInlineConfig,
+    target: &WorkerPublicationTarget,
+) -> Result<DeploymentPlan, DeployError> {
+    let main = inline.main.ok_or_else(|| DeployError::InvalidPlan {
+        field: "Sandboxfile".into(),
+        reason: "inline ewe/Cloudflare configuration requires MAIN <relative-path>".into(),
+    })?;
+    let compatibility_date = inline
+        .compatibility_date
+        .ok_or_else(|| DeployError::InvalidPlan {
+            field: "Sandboxfile".into(),
+            reason: "inline ewe/Cloudflare configuration requires COMPATIBILITY_DATE <YYYY-MM-DD>"
+                .into(),
+        })?;
+    let bindings = parse_inline_bindings(inline.bindings)?;
+    let migrations = parse_inline_migrations(inline.migrations)?;
+    Ok(DeploymentPlan {
+        worker: WorkerDeployment {
+            name: target.name.to_string(),
+            main,
+            compatibility_date,
+            cpu_ms: None,
+        },
+        bindings,
+        migrations,
+        containers: Vec::new(),
+        routes: Vec::new(),
+        secrets: Vec::new(),
+    })
+}
+
+async fn load_ewe_plan(
+    files: &NativeFs,
+    snapshot: &Path,
+    recipe: &[u8],
+    target: &WorkerPublicationTarget,
+    limit: usize,
+) -> Result<DeploymentPlan, DeployError> {
+    let text = std::str::from_utf8(recipe).map_err(|_| DeployError::InvalidPlan {
+        field: "Sandboxfile".into(),
+        reason: "the Sandboxfile is not valid UTF-8".into(),
+    })?;
+    let parsed = Sandboxfile::parse(text).map_err(|error| DeployError::InvalidPlan {
+        field: "Sandboxfile".into(),
+        reason: error.to_string(),
+    })?;
+    match parsed.ewe_cloudflare_config() {
+        Some(EweCloudflareConfig::ConfigFile(path)) => {
+            load_ewe_config_file_plan(files, snapshot, &path, target, limit).await
+        }
+        Some(EweCloudflareConfig::Inline(inline)) => build_ewe_inline_plan(inline, target),
+        None => {
+            if files
+                .inspect_path_async(snapshot.join("wrangler.toml"))
+                .await
+                .is_ok()
+            {
+                load_wrangler_plan(files, snapshot, target, limit).await
+            } else {
+                Err(DeployError::InvalidPlan {
+                    field: "Sandboxfile".into(),
+                    reason:
+                        "ewe/Cloudflare requires CONFIG <path> or inline MAIN and COMPATIBILITY_DATE"
+                            .into(),
+                })
+            }
+        }
+    }
 }
 
 /// Copy the authored project and build the exact selected Worker modules.
@@ -49,37 +344,25 @@ pub async fn build_project_worker(
         limits.max_message_bytes,
     )
     .await?;
-    let settings = read_small(
-        &files,
-        snapshot.join("wrangler.toml"),
-        limits.max_message_bytes,
-    )
-    .await?;
-    let settings = std::str::from_utf8(&settings).map_err(|_| invalid_configuration())?;
-    let settings: WorkerSettings = toml::from_str(settings).map_err(|_| invalid_configuration())?;
-    let main = match &target.tool {
-        WorkerBase::Ewe(_) => settings.main,
-        WorkerBase::Wrangler(_) => settings
-            .main
-            .file_name()
-            .map(PathBuf::from)
-            .ok_or_else(invalid_configuration)?,
-    };
-    let plan = DeploymentPlan {
-        worker: WorkerDeployment {
-            name: target.name.to_string(),
-            main,
-            compatibility_date: settings.compatibility_date,
-            cpu_ms: None,
-        },
-        bindings: Vec::new(),
-        migrations: Vec::new(),
-        containers: Vec::new(),
-        routes: Vec::new(),
-        secrets: Vec::new(),
+    let plan = match &target.tool {
+        WorkerBase::Ewe(_) => {
+            load_ewe_plan(
+                &files,
+                &snapshot,
+                &recipe,
+                &target,
+                limits.max_message_bytes,
+            )
+            .await?
+        }
+        WorkerBase::Wrangler(_) => {
+            load_wrangler_plan(&files, &snapshot, &target, limits.max_message_bytes).await?
+        }
     };
     let prepared = match &target.tool {
         WorkerBase::Ewe(version) => {
+            resolve_relative_cargo_paths(&files, project, &snapshot, limits.max_message_bytes)
+                .await?;
             prepare_ewe_project(
                 ctx,
                 &*commands,
@@ -107,7 +390,9 @@ pub async fn build_project_worker(
     let described = prepared
         .describe(&files, target, source_sha256, &recipe, build_limits)
         .await?;
-    let bytes = prepared.bytes(&files, build_limits.read_chunk_bytes);
+    let chunk =
+        std::num::NonZeroUsize::new(limits.chunk_bytes).unwrap_or(build_limits.read_chunk_bytes);
+    let bytes = prepared.bytes(&files, chunk);
     drop(custody);
     Ok(PreparedWorkerUpload {
         manifest: described.manifest,
@@ -203,6 +488,89 @@ async fn copy_project(
         }
     }
     Ok(format!("{:x}", hash.finalize()))
+}
+
+async fn resolve_relative_cargo_paths(
+    files: &NativeFs,
+    project: &Path,
+    snapshot: &Path,
+    limit: usize,
+) -> Result<(), DeployError> {
+    let manifest_path = snapshot.join("Cargo.toml");
+    let Ok(bytes) = read_small(files, manifest_path.clone(), limit).await else {
+        return Ok(());
+    };
+    let Ok(text) = std::str::from_utf8(&bytes) else {
+        return Ok(());
+    };
+    let Ok(mut doc) = toml::from_str::<toml::Value>(text) else {
+        return Ok(());
+    };
+    let mut changed = false;
+    let Some(root) = doc.as_table_mut() else {
+        return Ok(());
+    };
+    let project_root = files
+        .canonicalize_path_async(project.to_path_buf())
+        .await
+        .unwrap_or_else(|_| project.to_path_buf());
+    for section in ["dependencies", "dev-dependencies", "build-dependencies"] {
+        if let Some(table) = root.get_mut(section).and_then(toml::Value::as_table_mut) {
+            rewrite_dep_table(files, &project_root, table, &mut changed).await;
+        }
+    }
+    if let Some(targets) = root.get_mut("target").and_then(toml::Value::as_table_mut) {
+        for (_, target_cfg) in targets.iter_mut() {
+            if let Some(target_table) = target_cfg.as_table_mut() {
+                for section in ["dependencies", "dev-dependencies", "build-dependencies"] {
+                    if let Some(table) = target_table
+                        .get_mut(section)
+                        .and_then(toml::Value::as_table_mut)
+                    {
+                        rewrite_dep_table(files, &project_root, table, &mut changed).await;
+                    }
+                }
+            }
+        }
+    }
+    if changed {
+        let encoded = toml::to_string(&doc).map_err(|_| file_error())?;
+        files
+            .write_path_async(manifest_path, encoded.into_bytes())
+            .await
+            .map_err(|_| file_error())?;
+    }
+    Ok(())
+}
+
+async fn rewrite_dep_table(
+    files: &NativeFs,
+    project_root: &Path,
+    table: &mut toml::map::Map<String, toml::Value>,
+    changed: &mut bool,
+) {
+    for (_, spec) in table.iter_mut() {
+        let Some(entry) = spec.as_table_mut() else {
+            continue;
+        };
+        let Some(path_value) = entry.get_mut("path") else {
+            continue;
+        };
+        let Some(raw) = path_value.as_str() else {
+            continue;
+        };
+        let rel = Path::new(raw);
+        if !rel.is_relative() {
+            continue;
+        }
+        let candidate = project_root.join(rel);
+        if let Ok(resolved) = files.canonicalize_path_async(candidate).await {
+            if let Some(resolved_str) = resolved.to_str() {
+                *path_value = toml::Value::String(resolved_str.to_owned());
+                *changed = true;
+            }
+        }
+    }
 }
 
 fn invalid_configuration() -> DeployError {

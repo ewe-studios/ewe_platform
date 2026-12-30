@@ -162,6 +162,22 @@ This file contains project rules. The shared agent configuration is in `.agents/
     Verify the documented steps against the implementation and record the platform and result.
     Keep the workflow open until its guide and matching verification exist.
 
+21. **Never bootstrap golden visual references from the platform under test.**
+    Never run `EWE_VISUAL_UPDATE_REFERENCES=1` to capture unverified Web, Android, or iPhone Operating System (iOS) output as its own golden reference.
+    Self-captured baselines lock broken rendering into tests and let broken user interface (UI) pass visual checks.
+    Enforce golden reference provenance across all platforms:
+    - Web and `GPUIKit` references must come from audited Desktop Graphical Processing Unit Interface (GPUI) goldens or explicit owner-approved references.
+    - Android Material Design 3 references must come from the audited Material Design 3 Figma or mobile-references golden set.
+      Use audited Desktop GPUI goldens for Android Material Design 3 only when no Material equivalent exists.
+    - iOS Apple Human Interface Guidelines (HIG) references must come from the audited Apple HIG Figma or mobile-references golden set.
+      Use audited Desktop GPUI goldens for iOS Apple HIG only when no Apple HIG equivalent exists.
+    If you do not know the golden reference source for a component or variant, stop immediately.
+    Ask the owner where to get or approve the true golden reference.
+    Never self-capture a golden reference to make a test pass.
+    An intentional, owner-approved theme or token change can refresh existing regression baselines.
+    Inspect 100% of updated Portable Network Graphics (PNG) files against the true golden reference before committing.
+    Never inspect only a two-image sample when multiple baseline images change.
+
 ---
 
 ## Migration Notice

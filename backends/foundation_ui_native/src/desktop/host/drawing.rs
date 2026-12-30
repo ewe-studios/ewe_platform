@@ -1,10 +1,12 @@
 //! Paint named drawing marks in the desktop scene.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{cell::Cell, collections::BTreeMap, rc::Rc, sync::Arc};
 
+use foundation_theme::compiled::KnownProp;
 use foundation_ui_wire::drawing::{Drawing, DrawingCommand, DrawingFit, DrawingMark};
 use gpui::{
-    canvas, point, Bounds, Context, Div, IntoElement, ParentElement, PathBuilder, Pixels, Point,
+    canvas, point, Bounds, Context, Div, InteractiveElement, IntoElement, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, PathBuilder, Pixels, Point,
     Stateful, StatefulInteractiveElement, Styled,
 };
 
@@ -21,7 +23,7 @@ mod highlight;
 mod sector;
 mod stack;
 pub(super) use entrance::Clocks;
-pub(super) use guide::prune;
+pub(super) use guide::{collect_text, prune};
 pub(super) type PlotGuides = BTreeMap<String, guide::Selection>;
 
 #[cfg(feature = "desktop-headless-tests")]
@@ -38,20 +40,19 @@ pub(super) struct PaintedMark {
 pub(super) type PaintedPlots =
     std::rc::Rc<std::cell::RefCell<std::collections::BTreeMap<(String, String), PaintedMark>>>;
 
-pub(super) fn render(
+pub(super) fn render<'a>(
     mut view: Stateful<Div>,
     node: &DesktopNode,
     drawing: &Arc<Drawing>,
-    surface: &Surface,
+    surface: &'a Surface,
+    cache: &'a super::render_context::RenderCache<'a>,
     cx: &Context<Surface>,
     dark: bool,
 ) -> gpui::AnyElement {
     let is_icon = super::super::keyboard::has_class(node, "icon");
     view = icon_role(view, node, is_icon);
     let limit = stack::limit(node, surface, dark);
-    let guides = (!is_icon)
-        .then(|| guide::Guides::new(node, drawing, surface, limit))
-        .flatten();
+    let guides = resolve_guides(is_icon, node, drawing, surface, cache, limit);
     let selected = guides.as_ref().and_then(|guides| guides.selected(surface));
     let highlight = guides.as_ref().and_then(|g| g.highlight.clone());
     let bars = guides.as_ref().and_then(|g| g.bars.clone());
@@ -62,10 +63,10 @@ pub(super) fn render(
     let outline = stroke_setting(node, surface, dark);
     let radius = plot::dot_radius(node, surface, dark);
     let fade = super::super::keyboard::has_class(node, "area-fade");
-    let tint = drawing_tint(node, surface, dark, "drawing-color");
+    let tint = drawing_tint(node, surface, dark, KnownProp::DrawingColor);
     let labels = captions::Labels::new(node, surface, dark, guides.as_ref());
     let ribbons = flow::RibbonStyle::new(node, surface, dark, selected.as_ref());
-    let grid = drawing_tint(node, surface, dark, "drawing-grid-color");
+    let grid = drawing_tint(node, surface, dark, KnownProp::DrawingGridColor);
     let entrance = entrance::Entrance::new(node, drawing, &surface.drawing_clocks);
     let shading = bar_shading::Shading::new(node, surface, dark);
     let drawing = Arc::clone(drawing);
@@ -73,11 +74,14 @@ pub(super) fn render(
     let name = node.name().map(str::to_owned);
     #[cfg(feature = "desktop-headless-tests")]
     let measured = surface.painted_plots.clone();
+    let wheel_bounds = is_color_wheel_surface(node).then(|| Rc::new(Cell::new(None)));
+    let wheel_slot = wheel_bounds.clone();
     let view = view.child(
         canvas(
             plot_layout(node, surface, dark, guides.as_ref()),
             move |_, bounds, window, cx| {
                 let bounds = drawing_bounds(bounds, drawing.fit);
+                record_wheel_bounds(wheel_slot.as_deref(), bounds);
                 if let Some(grid) = &rules {
                     grid.paint(bounds, window);
                 }
@@ -143,7 +147,170 @@ pub(super) fn render(
         )
         .size_full(),
     );
+    attach_wheel_and_guides(wheel_bounds, guides, view, node, surface, cx, dark)
+}
+
+fn attach_wheel_and_guides(
+    wheel_bounds: Option<Rc<Cell<Option<Bounds<Pixels>>>>>,
+    guides: Option<guide::Guides>,
+    mut view: Stateful<Div>,
+    node: &DesktopNode,
+    surface: &Surface,
+    cx: &Context<Surface>,
+    dark: bool,
+) -> gpui::AnyElement {
+    if let Some(bounds) = wheel_bounds {
+        view = attach_color_wheel_handlers(view, node, bounds, cx);
+    }
     attach_guides(guides, view, node, surface, cx, dark)
+}
+
+fn record_wheel_bounds(slot: Option<&Cell<Option<Bounds<Pixels>>>>, bounds: Bounds<Pixels>) {
+    if let Some(slot) = slot {
+        slot.set(Some(bounds));
+    }
+}
+
+fn is_color_wheel_surface(node: &DesktopNode) -> bool {
+    super::super::keyboard::has_class(node, "color-sheet-wheel") && node.change_action().is_some()
+}
+
+fn color_wheel_payload(bounds: Option<Bounds<Pixels>>, position: Point<Pixels>) -> Option<String> {
+    let bounds = bounds?;
+    let width: f32 = bounds.size.width.into();
+    let height: f32 = bounds.size.height.into();
+    if width <= 0.0 || height <= 0.0 {
+        return None;
+    }
+    let pos_x: f32 = (position.x - bounds.origin.x).into();
+    let pos_y: f32 = (position.y - bounds.origin.y).into();
+    let offset_x = (pos_x / width) - 0.5;
+    let offset_y = (pos_y / height) - 0.5;
+    let max_radius = 0.48_f32;
+    let dist = offset_x.hypot(offset_y);
+    let clamped = dist.min(max_radius);
+    let scale = if dist > 1e-6 { clamped / dist } else { 0.0 };
+    let dx = offset_x * scale;
+    let dy = offset_y * scale;
+    let hue = (dy.atan2(dx).to_degrees() + 90.0).rem_euclid(360.0);
+    let sat = ((clamped / max_radius) * 100.0).clamp(0.0, 100.0);
+    Some(format!("{hue:.0},{sat:.0}"))
+}
+
+fn find_node(root: &DesktopNode, node_id: u32) -> Option<&DesktopNode> {
+    if root.id() == node_id {
+        return Some(root);
+    }
+    root.children()
+        .iter()
+        .find_map(|child| find_node(child, node_id))
+}
+
+fn dispatch_wheel_change(
+    surface: &mut Surface,
+    node_id: u32,
+    bounds: Option<Bounds<Pixels>>,
+    position: Point<Pixels>,
+    window: &mut gpui::Window,
+    cx: &mut Context<Surface>,
+) {
+    let Some(payload) = color_wheel_payload(bounds, position) else {
+        return;
+    };
+    let Some((action, input)) = find_node(surface.view.root(), node_id)
+        .and_then(|target| target.change_value_action(payload))
+        .map(|(action, input)| (action.to_owned(), input))
+    else {
+        return;
+    };
+    surface.activate(action, input, window, cx);
+}
+
+fn attach_color_wheel_handlers(
+    view: Stateful<Div>,
+    node: &DesktopNode,
+    wheel_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    cx: &Context<Surface>,
+) -> Stateful<Div> {
+    let node_id = node.id();
+    let dragging = Rc::new(Cell::new(false));
+    let down_bounds = Rc::clone(&wheel_bounds);
+    let down_drag = Rc::clone(&dragging);
+    let move_bounds = Rc::clone(&wheel_bounds);
+    let move_drag = Rc::clone(&dragging);
+    let up_bounds = wheel_bounds;
+    let up_drag = dragging;
+
+    view.cursor_crosshair()
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |surface, event: &MouseDownEvent, window, cx| {
+                down_drag.set(true);
+                dispatch_wheel_change(
+                    surface,
+                    node_id,
+                    down_bounds.get(),
+                    event.position,
+                    window,
+                    cx,
+                );
+            }),
+        )
+        .on_mouse_move(
+            cx.listener(move |surface, event: &MouseMoveEvent, window, cx| {
+                if !move_drag.get() || !event.dragging() {
+                    if !event.dragging() {
+                        move_drag.set(false);
+                    }
+                    return;
+                }
+                dispatch_wheel_change(
+                    surface,
+                    node_id,
+                    move_bounds.get(),
+                    event.position,
+                    window,
+                    cx,
+                );
+            }),
+        )
+        .on_mouse_up(
+            MouseButton::Left,
+            cx.listener(move |surface, event: &MouseUpEvent, window, cx| {
+                if !up_drag.replace(false) {
+                    return;
+                }
+                dispatch_wheel_change(
+                    surface,
+                    node_id,
+                    up_bounds.get(),
+                    event.position,
+                    window,
+                    cx,
+                );
+            }),
+        )
+}
+
+fn resolve_guides<'a>(
+    is_icon: bool,
+    node: &DesktopNode,
+    drawing: &Drawing,
+    surface: &'a Surface,
+    cache: &super::render_context::RenderCache<'a>,
+    limit: Option<f32>,
+) -> Option<guide::Guides> {
+    (!is_icon)
+        .then(|| {
+            guide::Guides::new(
+                node,
+                drawing,
+                surface,
+                cache.plot_labels(surface.view.root()),
+                limit,
+            )
+        })
+        .flatten()
 }
 
 fn paint_mark(
@@ -266,10 +433,13 @@ fn mark_color(
     }
 }
 
-fn drawing_tint(node: &DesktopNode, surface: &Surface, dark: bool, property: &str) -> Option<u32> {
-    super::style::value(node, &surface.utilities, property, dark)
-        .and_then(|color| gpui::Rgba::try_from(color).ok())
-        .map(u32::from)
+fn drawing_tint(
+    node: &DesktopNode,
+    surface: &Surface,
+    dark: bool,
+    property: KnownProp,
+) -> Option<u32> {
+    super::style::color(node, &surface.utilities, property, dark).map(u32::from)
 }
 
 fn drawing_path(
@@ -293,8 +463,7 @@ fn drawing_path(
 }
 
 fn stroke_setting(node: &DesktopNode, surface: &Surface, dark: bool) -> Option<Pixels> {
-    super::style::value(node, &surface.utilities, "plot-stroke-width", dark)
-        .and_then(super::style::points)
+    super::style::points(node, &surface.utilities, KnownProp::PlotStrokeWidth, dark)
         .filter(|width| *width > gpui::px(0.))
 }
 

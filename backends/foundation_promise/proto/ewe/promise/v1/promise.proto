@@ -1,0 +1,753 @@
+syntax = "proto3";
+
+package ewe.promise.v1;
+
+// Signed request envelope carrying the caller public key and signature bytes.
+message SignedEnvelope {
+  bytes actor_public_key = 1;
+  bytes signature = 2;
+}
+
+enum PromiseStatus {
+  PROMISE_STATUS_UNSPECIFIED = 0;
+  PROMISE_STATUS_PENDING = 1;
+  PROMISE_STATUS_RESOLVED = 2;
+  PROMISE_STATUS_REJECTED_FAILED = 3;
+  PROMISE_STATUS_REJECTED_TIMEOUT = 4;
+  PROMISE_STATUS_REJECTED_CANCELLED = 5;
+}
+
+enum TaskStatus {
+  TASK_STATUS_UNSPECIFIED = 0;
+  TASK_STATUS_PENDING = 1;
+  TASK_STATUS_LOCKED = 2;
+  TASK_STATUS_UNLOCKED = 3;
+  TASK_STATUS_BLOCKED = 4;
+  TASK_STATUS_FULFILLED = 5;
+  TASK_STATUS_FAILED = 6;
+  TASK_STATUS_EXPIRED = 7;
+  TASK_STATUS_CANCELLED = 8;
+}
+
+enum AuditEventType {
+  AUDIT_EVENT_TYPE_UNSPECIFIED = 0;
+  AUDIT_EVENT_TYPE_CREATED = 1;
+  AUDIT_EVENT_TYPE_LOCKED = 2;
+  AUDIT_EVENT_TYPE_HEARTBEATED = 3;
+  AUDIT_EVENT_TYPE_UNLOCKED = 4;
+  AUDIT_EVENT_TYPE_LEASE_EXPIRED = 5;
+  AUDIT_EVENT_TYPE_DOCUMENT_UPDATED = 6;
+  AUDIT_EVENT_TYPE_DEADLINE_EXPANDED = 7;
+  AUDIT_EVENT_TYPE_SETTLED = 8;
+  AUDIT_EVENT_TYPE_CANCELLED = 9;
+  AUDIT_EVENT_TYPE_EXPIRED = 10;
+  AUDIT_EVENT_TYPE_RETRY_SCHEDULED = 11;
+  AUDIT_EVENT_TYPE_QUARANTINE_ENTERED = 12;
+  AUDIT_EVENT_TYPE_QUARANTINE_RELAPSED = 13;
+  AUDIT_EVENT_TYPE_QUARANTINE_CLEARED = 14;
+}
+
+enum PromiseErrorKind {
+  PROMISE_ERROR_KIND_UNSPECIFIED = 0;
+  PROMISE_ERROR_KIND_PARAMETER_CONFLICT = 1;
+  PROMISE_ERROR_KIND_PAST_DEADLINE = 2;
+  PROMISE_ERROR_KIND_INVALID_DEADLINE = 3;
+  PROMISE_ERROR_KIND_INVALID_LEASE_DURATION = 4;
+  PROMISE_ERROR_KIND_NOT_FOUND = 5;
+  PROMISE_ERROR_KIND_NOT_LOCKED = 6;
+  PROMISE_ERROR_KIND_NOT_OWNER = 7;
+  PROMISE_ERROR_KIND_FENCE_MISMATCH = 8;
+  PROMISE_ERROR_KIND_LEASE_EXPIRED = 9;
+  PROMISE_ERROR_KIND_DEADLINE_EXPIRED = 10;
+  PROMISE_ERROR_KIND_BLOCKED_BY_PENDING_CHILDREN = 11;
+  PROMISE_ERROR_KIND_VERSION_MISMATCH = 12;
+  PROMISE_ERROR_KIND_DIRECT_TASKLESS_SETTLE_FORBIDDEN = 13;
+  PROMISE_ERROR_KIND_ALREADY_SETTLED = 14;
+  PROMISE_ERROR_KIND_UNAUTHORIZED_CANCEL = 15;
+  PROMISE_ERROR_KIND_INVALID_SIGNATURE = 16;
+  PROMISE_ERROR_KIND_INVALID_LINEAGE = 17;
+  PROMISE_ERROR_KIND_INVALID_NAME_LIMITS = 18;
+  PROMISE_ERROR_KIND_RESERVED_TASK_PREFIX = 19;
+  PROMISE_ERROR_KIND_INVALID_PROMISE_NAME = 20;
+  PROMISE_ERROR_KIND_INVALID_SEGMENT = 21;
+  PROMISE_ERROR_KIND_SEGMENT_TOO_LONG = 22;
+  PROMISE_ERROR_KIND_NAME_TOO_LONG = 23;
+  PROMISE_ERROR_KIND_NESTING_DEPTH_EXCEEDED = 24;
+  PROMISE_ERROR_KIND_INVALID_COMPACT_ID_LENGTH = 25;
+  PROMISE_ERROR_KIND_INVALID_SETTLEMENT_STATUS = 26;
+  PROMISE_ERROR_KIND_LIMIT_EXCEEDED = 27;
+  PROMISE_ERROR_KIND_INVALID_PAYLOAD = 28;
+  PROMISE_ERROR_KIND_INVALID_DOCUMENT = 29;
+  PROMISE_ERROR_KIND_DOCUMENT_VERSION_CONFLICT = 30;
+  PROMISE_ERROR_KIND_MISSING_CONTEXT = 31;
+  PROMISE_ERROR_KIND_STORAGE = 32;
+  PROMISE_ERROR_KIND_UNREGISTERED_ACTION = 33;
+  PROMISE_ERROR_KIND_WORKER_LIMIT_EXCEEDED = 34;
+  PROMISE_ERROR_KIND_NOT_READY_YET = 35;
+  PROMISE_ERROR_KIND_INVALID_SCHEDULE = 36;
+  PROMISE_ERROR_KIND_SCHEDULE_NOT_FOUND = 37;
+  PROMISE_ERROR_KIND_UNAUTHORIZED_SCHEDULE_ACTION = 38;
+  PROMISE_ERROR_KIND_INVALID_RETRY_POLICY = 39;
+  PROMISE_ERROR_KIND_INVALID_QUARANTINE_POLICY = 40;
+  PROMISE_ERROR_KIND_QUARANTINED = 41;
+  PROMISE_ERROR_KIND_INVALID_ANCESTRY_GROUP_ID = 42;
+}
+
+enum ScheduleStatus {
+  SCHEDULE_STATUS_UNSPECIFIED = 0;
+  SCHEDULE_STATUS_ACTIVE = 1;
+  SCHEDULE_STATUS_PAUSED = 2;
+  SCHEDULE_STATUS_DELETED = 3;
+}
+
+enum OverlapPolicy {
+  OVERLAP_POLICY_UNSPECIFIED = 0;
+  OVERLAP_POLICY_SKIP = 1;
+  OVERLAP_POLICY_ALLOW = 2;
+  OVERLAP_POLICY_CANCEL_PREVIOUS = 3;
+}
+
+message FireOnceMisfire {}
+
+message SkipMissedMisfire {}
+
+message CatchUpMisfire {
+  uint32 max_runs = 1;
+}
+
+message MisfirePolicy {
+  oneof kind {
+    FireOnceMisfire fire_once = 1;
+    SkipMissedMisfire skip_missed = 2;
+    CatchUpMisfire catch_up = 3;
+  }
+}
+
+message FixedBackoff {
+  uint64 delay_ms = 1;
+}
+
+message ExponentialBackoff {
+  uint64 initial_delay_ms = 1;
+  uint32 multiplier_bps = 2;
+  uint64 max_delay_ms = 3;
+}
+
+message BackoffStrategy {
+  oneof kind {
+    FixedBackoff fixed = 1;
+    ExponentialBackoff exponential = 2;
+  }
+}
+
+message RetryPolicy {
+  uint32 max_attempts = 1;
+  BackoffStrategy backoff = 2;
+  uint32 jitter_bps = 3;
+}
+
+message QuarantinePolicy {
+  uint32 failure_threshold = 1;
+  uint32 probe_every_n = 2;
+  uint32 recovery_successes = 3;
+  optional uint64 window_ms = 4;
+}
+
+enum QuarantineStatus {
+  QUARANTINE_STATUS_UNSPECIFIED = 0;
+  QUARANTINE_STATUS_ACTIVE = 1;
+  QUARANTINE_STATUS_QUARANTINED = 2;
+}
+
+message QuarantineRecord {
+  string action_name = 1;
+  string version = 2;
+  string scope_key = 3;
+  QuarantineStatus status = 4;
+  QuarantinePolicy policy = 5;
+  uint32 consecutive_failures = 6;
+  uint32 quarantine_level = 7;
+  uint32 requests_since_probe = 8;
+  uint64 requests_rejected = 9;
+  bool probe_in_flight = 10;
+  optional string probe_promise_id = 11;
+  optional uint64 last_failure_at = 12;
+  optional uint64 quarantined_at = 13;
+  uint64 updated_at = 14;
+}
+
+// Raw canonical JSON string preserves bit-for-bit signature verification.
+message JsonPayload {
+  string raw_json = 1;
+  map<string, string> metadata = 2;
+}
+
+message TextPayload {
+  string value = 1;
+  optional string content_type = 2;
+  map<string, string> metadata = 3;
+}
+
+message BinaryPayload {
+  bytes data = 1;
+  optional string content_type = 2;
+  map<string, string> metadata = 3;
+}
+
+message ProtobufPayload {
+  string schema = 1;
+  bytes data = 2;
+  map<string, string> metadata = 3;
+}
+
+message FlatbuffersPayload {
+  string schema = 1;
+  bytes data = 2;
+  map<string, string> metadata = 3;
+}
+
+message ArrowPayload {
+  optional string schema = 1;
+  bytes data = 2;
+  map<string, string> metadata = 3;
+}
+
+message PromisePayload {
+  oneof kind {
+    JsonPayload json = 1;
+    TextPayload text = 2;
+    BinaryPayload binary = 3;
+    ProtobufPayload protobuf = 4;
+    FlatbuffersPayload flatbuffers = 5;
+    ArrowPayload arrow = 6;
+  }
+}
+
+message DocumentMetadata {
+  string content_type = 1;
+  uint64 byte_length = 2;
+  optional bytes content_hash = 3;
+  optional string storage_uri = 4;
+  map<string, string> attributes = 5;
+}
+
+message EmptyDocument {}
+
+message InlineDocument {
+  bytes blob = 1;
+  DocumentMetadata metadata = 2;
+}
+
+message PromiseDocument {
+  oneof kind {
+    EmptyDocument none = 1;
+    DocumentMetadata external = 2;
+    InlineDocument inline = 3;
+  }
+}
+
+message Task {
+  string id = 1;
+  string task_name = 2;
+  TaskStatus status = 3;
+  uint64 fence = 4;
+  optional bytes locked_by = 5;
+  optional uint64 lock_expires_at = 6;
+  optional bytes settled_by = 7;
+  uint32 attempt = 8;
+  uint32 max_attempts = 9;
+  RetryPolicy retry_policy = 10;
+  PromisePayload last_error = 11;
+}
+
+message Promise {
+  string id = 1;
+  string unique_name = 2;
+  string root_scope = 3;
+  optional string root = 4;
+  optional string parent = 5;
+  bool detached = 6;
+  string action_name = 7;
+  string version = 8;
+  PromisePayload data = 9;
+  bytes data_hash = 10;
+  map<string, string> metadata = 11;
+  bytes requester_identity = 12;
+  optional bytes settled_by = 13;
+  PromisePayload result = 14;
+  uint64 deadline = 15;
+  PromiseStatus status = 16;
+  Task task = 17;
+  PromiseDocument document = 18;
+  uint64 document_version = 19;
+  optional uint64 start_at = 20;
+  QuarantinePolicy quarantine_policy = 21;
+  optional string ancestry_group_id = 22;
+}
+
+message AncestrySnapshot {
+  Promise latest = 1;
+  Promise latest_resolved = 2;
+}
+
+message PromiseHandle {
+  string id = 1;
+  string unique_name = 2;
+  string root_scope = 3;
+  optional string root = 4;
+  optional string parent = 5;
+  string action_name = 6;
+  string version = 7;
+  bool detached = 8;
+  optional uint64 start_at = 9;
+  uint64 deadline = 10;
+  PromiseStatus status = 11;
+  optional string task_id = 12;
+  optional TaskStatus task_status = 13;
+  optional string ancestry_group_id = 14;
+}
+
+// Lossless typed error detail attached to ConnectRPC error responses.
+message PromiseErrorDetail {
+  PromiseErrorKind kind = 1;
+  string message = 2;
+  Promise settled_promise = 3;
+  optional uint64 expected_document_version = 4;
+  optional uint64 actual_document_version = 5;
+  optional uint64 not_ready_start_at = 6;
+  optional string schedule_id = 7;
+  optional string action_name = 8;
+  optional string version = 9;
+  optional string scope_key = 10;
+  optional uint32 quarantine_level = 11;
+  optional uint64 requests_rejected = 12;
+}
+
+message CreatePromiseRequest {
+  SignedEnvelope envelope = 1;
+  string unique_name = 2;
+  string root_scope = 3;
+  optional string parent = 4;
+  optional uint64 parent_fence = 5;
+  bool detached = 6;
+  string action_name = 7;
+  optional string version = 8;
+  PromisePayload data = 9;
+  map<string, string> metadata = 10;
+  optional uint64 deadline = 11;
+  PromiseDocument document = 12;
+  optional uint64 start_at = 13;
+  QuarantinePolicy quarantine_policy = 14;
+  optional string ancestry_group_id = 15;
+}
+
+message CreatePromiseResponse {
+  bool created = 1;
+  Promise promise = 2;
+  AncestrySnapshot ancestry = 3;
+}
+
+message CreateTaskRequest {
+  SignedEnvelope envelope = 1;
+  string unique_name = 2;
+  string root_scope = 3;
+  optional string parent = 4;
+  optional uint64 parent_fence = 5;
+  bool detached = 6;
+  string action_name = 7;
+  string version = 8;
+  PromisePayload data = 9;
+  map<string, string> metadata = 10;
+  optional uint64 deadline = 11;
+  PromiseDocument document = 12;
+  optional uint64 start_at = 13;
+  RetryPolicy retry_policy = 14;
+  QuarantinePolicy quarantine_policy = 15;
+  optional string ancestry_group_id = 16;
+}
+
+message CreateTaskResponse {
+  bool created = 1;
+  Promise promise = 2;
+  AncestrySnapshot ancestry = 3;
+}
+
+message GetByIdRequest {
+  string promise_id = 1;
+}
+
+message GetByIdResponse {
+  Promise promise = 1;
+}
+
+message GetByNameRequest {
+  string unique_name = 1;
+}
+
+message GetByNameResponse {
+  Promise promise = 1;
+}
+
+message LockTaskRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  int64 lease_duration_ms = 3;
+}
+
+message LockTaskResponse {
+  Promise promise = 1;
+}
+
+message HeartbeatTaskRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  uint64 fence = 3;
+  int64 lease_duration_ms = 4;
+}
+
+message HeartbeatTaskResponse {
+  Promise promise = 1;
+}
+
+message UnlockTaskRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  uint64 fence = 3;
+}
+
+message UnlockTaskResponse {
+  Promise promise = 1;
+}
+
+message ExpireLeaseRequest {
+  string promise_id = 1;
+}
+
+message ExpireLeaseResponse {
+  Promise promise = 1;
+}
+
+message SettlePromiseRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  string version = 3;
+  PromiseStatus status = 4;
+  PromisePayload result = 5;
+}
+
+message SettlePromiseResponse {
+  Promise promise = 1;
+}
+
+message SettleTaskRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  uint64 fence = 3;
+  string version = 4;
+  TaskStatus status = 5;
+  PromisePayload result = 6;
+  bool retryable = 7;
+}
+
+message SettleTaskResponse {
+  Promise promise = 1;
+}
+
+message CancelPromiseRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  optional uint64 fence = 3;
+  PromisePayload result = 4;
+}
+
+message CancelPromiseResponse {
+  Promise promise = 1;
+}
+
+message ExpireDeadlineRequest {
+  string promise_id = 1;
+}
+
+message ExpireDeadlineResponse {
+  Promise promise = 1;
+}
+
+message UpdateDocumentRequest {
+  SignedEnvelope envelope = 1;
+  string promise_id = 2;
+  optional uint64 expected_fence = 3;
+  uint64 expected_document_version = 4;
+  PromiseDocument document = 5;
+}
+
+message UpdateDocumentResponse {
+  Promise promise = 1;
+}
+
+message AuditEvent {
+  uint64 seq = 1;
+  string event_id = 2;
+  string promise_id = 3;
+  string root_scope = 4;
+  optional string task_id = 5;
+  AuditEventType event_type = 6;
+  optional bytes actor_identity = 7;
+  optional uint64 fence = 8;
+  optional string from_status = 9;
+  string to_status = 10;
+  uint64 occurred_at = 11;
+  string details_json = 12;
+}
+
+message ListAuditEventsRequest {
+  optional string promise_id = 1;
+  optional string root_scope = 2;
+  optional uint64 after_seq = 3;
+  optional uint64 limit = 4;
+}
+
+message ListAuditEventsResponse {
+  repeated AuditEvent events = 1;
+  optional uint64 next_after_seq = 2;
+}
+
+message WorkerCapability {
+  string action_name = 1;
+  string version = 2;
+}
+
+message WorkerRegistration {
+  string worker_id = 1;
+  bytes actor_public_key = 2;
+  repeated WorkerCapability capabilities = 3;
+  uint64 registered_at_ms = 4;
+  uint64 expires_at_ms = 5;
+  optional string notify_endpoint = 6;
+}
+
+message RegisterWorkerRequest {
+  SignedEnvelope envelope = 1;
+  string worker_id = 2;
+  repeated WorkerCapability capabilities = 3;
+  optional uint64 ttl_ms = 4;
+  optional string notify_endpoint = 5;
+}
+
+message RegisterWorkerResponse {
+  WorkerRegistration registration = 1;
+}
+
+message ListWorkerCapabilitiesRequest {}
+
+message ListWorkerCapabilitiesResponse {
+  repeated WorkerRegistration workers = 1;
+}
+
+message PollPendingTaskRequest {
+  repeated WorkerCapability capabilities = 1;
+}
+
+message PollPendingTaskResponse {
+  Promise promise = 1;
+}
+
+message WatchPromiseRequest {
+  string promise_id = 1;
+}
+
+message WatchPromiseEvent {
+  Promise promise = 1;
+}
+
+message Schedule {
+  string id = 1;
+  string unique_name = 2;
+  string cron = 3;
+  string timezone = 4;
+  string action_name = 5;
+  string version = 6;
+  PromisePayload data = 7;
+  bytes data_hash = 8;
+  map<string, string> metadata = 9;
+  uint64 promise_timeout_ms = 10;
+  OverlapPolicy overlap_policy = 11;
+  MisfirePolicy misfire_policy = 12;
+  ScheduleStatus status = 13;
+  optional uint64 next_run_at = 14;
+  optional uint64 last_run_at = 15;
+  optional string last_promise_id = 16;
+  bytes requester_identity = 17;
+  uint64 created_at = 18;
+  uint64 updated_at = 19;
+  RetryPolicy retry_policy = 20;
+  QuarantinePolicy quarantine_policy = 21;
+  optional string ancestry_group_id = 22;
+}
+
+message CreateScheduleRequest {
+  SignedEnvelope envelope = 1;
+  string unique_name = 2;
+  string cron = 3;
+  string timezone = 4;
+  string action_name = 5;
+  string version = 6;
+  PromisePayload data = 7;
+  map<string, string> metadata = 8;
+  uint64 promise_timeout_ms = 9;
+  OverlapPolicy overlap_policy = 10;
+  MisfirePolicy misfire_policy = 11;
+  RetryPolicy retry_policy = 12;
+  QuarantinePolicy quarantine_policy = 13;
+  optional string ancestry_group_id = 14;
+}
+
+message CreateScheduleResponse {
+  bool created = 1;
+  Schedule schedule = 2;
+}
+
+message GetScheduleByIdRequest {
+  string schedule_id = 1;
+}
+
+message GetScheduleByNameRequest {
+  string unique_name = 1;
+}
+
+message GetScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message PauseScheduleRequest {
+  SignedEnvelope envelope = 1;
+  string schedule_id = 2;
+}
+
+message ResumeScheduleRequest {
+  SignedEnvelope envelope = 1;
+  string schedule_id = 2;
+}
+
+message DeleteScheduleRequest {
+  SignedEnvelope envelope = 1;
+  string schedule_id = 2;
+}
+
+message ScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message ListSchedulesRequest {
+  optional ScheduleStatus status = 1;
+  optional string after_name = 2;
+  optional uint64 limit = 3;
+}
+
+message ListSchedulesResponse {
+  repeated Schedule schedules = 1;
+  optional string next_after_name = 2;
+}
+
+message TickSchedulesRequest {}
+
+message TickSchedulesResponse {
+  repeated string fired_promise_ids = 1;
+  repeated string skipped_schedule_ids = 2;
+  repeated string cancelled_promise_ids = 3;
+  repeated string ready_delayed_promises = 4;
+  optional uint64 next_wake_at = 5;
+}
+
+message GetQuarantineRequest {
+  string action_name = 1;
+  string version = 2;
+  string scope_key = 3;
+}
+
+message GetQuarantineResponse {
+  QuarantineRecord record = 1;
+}
+
+message ListQuarantinesRequest {
+  optional QuarantineStatus status = 1;
+  optional string action_name = 2;
+  optional string scope_key = 3;
+  optional uint64 limit = 4;
+}
+
+message ListQuarantinesResponse {
+  repeated QuarantineRecord records = 1;
+}
+
+message ClearQuarantineRequest {
+  SignedEnvelope envelope = 1;
+  string action_name = 2;
+  string version = 3;
+  string scope_key = 4;
+}
+
+message ClearQuarantineResponse {
+  QuarantineRecord record = 1;
+}
+
+message GetAncestryLatestRequest {
+  string ancestry_group_id = 1;
+  optional string exclude_promise_id = 2;
+}
+
+message GetAncestryLatestResponse {
+  AncestrySnapshot snapshot = 1;
+}
+
+service PromiseService {
+  rpc CreatePromise(CreatePromiseRequest) returns (CreatePromiseResponse);
+  rpc CreateTask(CreateTaskRequest) returns (CreateTaskResponse);
+  rpc GetById(GetByIdRequest) returns (GetByIdResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetByName(GetByNameRequest) returns (GetByNameResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc LockTask(LockTaskRequest) returns (LockTaskResponse);
+  rpc HeartbeatTask(HeartbeatTaskRequest) returns (HeartbeatTaskResponse);
+  rpc UnlockTask(UnlockTaskRequest) returns (UnlockTaskResponse);
+  rpc ExpireLease(ExpireLeaseRequest) returns (ExpireLeaseResponse);
+  rpc SettlePromise(SettlePromiseRequest) returns (SettlePromiseResponse);
+  rpc SettleTask(SettleTaskRequest) returns (SettleTaskResponse);
+  rpc CancelPromise(CancelPromiseRequest) returns (CancelPromiseResponse);
+  rpc ExpireDeadline(ExpireDeadlineRequest) returns (ExpireDeadlineResponse);
+  rpc UpdateDocument(UpdateDocumentRequest) returns (UpdateDocumentResponse);
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RegisterWorker(RegisterWorkerRequest) returns (RegisterWorkerResponse);
+  rpc ListWorkerCapabilities(ListWorkerCapabilitiesRequest) returns (ListWorkerCapabilitiesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc PollPendingTask(PollPendingTaskRequest) returns (PollPendingTaskResponse);
+  rpc WatchPromise(WatchPromiseRequest) returns (stream WatchPromiseEvent);
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
+  rpc GetScheduleById(GetScheduleByIdRequest) returns (GetScheduleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetScheduleByName(GetScheduleByNameRequest) returns (GetScheduleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc PauseSchedule(PauseScheduleRequest) returns (ScheduleResponse);
+  rpc ResumeSchedule(ResumeScheduleRequest) returns (ScheduleResponse);
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (ScheduleResponse);
+  rpc ListSchedules(ListSchedulesRequest) returns (ListSchedulesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc TickSchedules(TickSchedulesRequest) returns (TickSchedulesResponse);
+  rpc GetQuarantine(GetQuarantineRequest) returns (GetQuarantineResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListQuarantines(ListQuarantinesRequest) returns (ListQuarantinesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ClearQuarantine(ClearQuarantineRequest) returns (ClearQuarantineResponse);
+  rpc GetAncestryLatest(GetAncestryLatestRequest) returns (GetAncestryLatestResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}

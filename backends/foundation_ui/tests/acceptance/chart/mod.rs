@@ -25,3 +25,42 @@ async fn signed_axis_policy() {
         infra::drivers::HeadlessReport::default(),
     ));
 }
+
+#[cfg(feature = "web-acceptance")]
+#[test]
+#[serial_test::serial]
+fn web_pointer_hover_and_tooltip() {
+    spec::pointer_hover_and_tooltip(dsl::ChartSurfaceSteps::new(infra::drivers::WebReport::new()));
+}
+
+#[cfg(feature = "web-acceptance")]
+#[test]
+#[serial_test::serial]
+fn web_keyboard_guide_navigation() {
+    spec::keyboard_guide_navigation(dsl::ChartSurfaceSteps::new(infra::drivers::WebReport::new()));
+}
+
+#[cfg(feature = "web-acceptance")]
+#[test]
+#[serial_test::serial]
+fn web_background_grid_and_area_gradient() {
+    spec::background_grid_and_area_gradient(dsl::ChartSurfaceSteps::new(
+        infra::drivers::WebReport::new(),
+    ));
+}
+
+#[cfg(feature = "web-acceptance")]
+#[test]
+#[serial_test::serial]
+fn web_replay_entrance() {
+    spec::replay_entrance(dsl::ChartSurfaceSteps::new(infra::drivers::WebReport::new()));
+}
+
+#[cfg(feature = "web-acceptance")]
+#[test]
+#[serial_test::serial]
+fn web_all_chart_families_interaction() {
+    spec::all_chart_families_interaction(dsl::ChartSurfaceSteps::new(
+        infra::drivers::WebReport::new(),
+    ));
+}

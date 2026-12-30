@@ -79,14 +79,13 @@ impl RibbonStyle {
         selected: Option<&super::guide::Datum>,
     ) -> Option<Self> {
         let alpha = |key| {
-            super::super::style::value(node, &surface.utilities, key, dark)?
-                .parse::<u8>()
-                .ok()
+            super::super::style::int(node, &surface.utilities, key, dark)
+                .and_then(|value| u8::try_from(value).ok())
         };
         Some(Self {
             selected: selected.and_then(|datum| datum.node.clone()),
-            normal: alpha("ribbon-alpha")?,
-            faded: alpha("ribbon-faded-alpha")?,
+            normal: alpha(foundation_theme::compiled::KnownProp::RibbonAlpha)?,
+            faded: alpha(foundation_theme::compiled::KnownProp::RibbonFadedAlpha)?,
         })
     }
 

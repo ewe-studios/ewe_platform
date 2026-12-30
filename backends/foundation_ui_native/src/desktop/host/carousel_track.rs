@@ -10,13 +10,13 @@ use std::{
 };
 
 use gpui::{
-    div, px, relative, AnyElement, App, Context, Div, InteractiveElement, IntoElement,
-    ParentElement, Pixels, SpringConfig, SpringState, Stateful, Styled, Window,
+    AnyElement, App, Context, Div, InteractiveElement, IntoElement, ParentElement, Pixels,
+    SpringConfig, SpringState, Stateful, Styled, Window, div, px, relative,
 };
 
 use super::{
-    super::keyboard::has_class, element, style, ButtonFocusKey, DesktopDirection, DesktopNode,
-    Surface,
+    super::keyboard::has_class, ButtonFocusKey, DesktopDirection, DesktopNode, Surface, element,
+    style,
 };
 
 #[derive(Default)]
@@ -199,28 +199,28 @@ impl Track {
     }
 }
 
-pub(super) fn viewport(
+pub(super) fn viewport<'a>(
     view: Stateful<Div>,
-    node: &DesktopNode,
-    surface: &Surface,
-    viewport: style::Viewport,
-    direction: DesktopDirection,
+    node: &'a DesktopNode,
+    surface: &'a Surface,
+    scope: super::render_context::RenderScope<'a>,
     cx: &Context<Surface>,
 ) -> Option<AnyElement> {
     let name = node.name()?;
     let track = surface.carousel_tracks.tracks.get(name)?;
     let focus = surface.button_focus.get(&ButtonFocusKey::from(node))?;
+    let child_scope = scope.enter(node, scope.direction);
     let cards = node
         .children()
         .iter()
         .enumerate()
         .filter_map(|(index, item)| {
-            let content = element(item, surface, viewport, direction, cx)?;
+            let content = element(item, surface, child_scope, cx)?;
             let d = track.offset(index);
             let card = div().absolute().flex_none().child(content);
             let card = if track.vertical {
                 card.left_0().top(relative(d)).mt(px(d * track.gap))
-            } else if direction == DesktopDirection::RightToLeft {
+            } else if scope.direction == DesktopDirection::RightToLeft {
                 card.top_0().right(relative(d)).mr(px(d * track.gap))
             } else {
                 card.top_0().left(relative(d)).ml(px(d * track.gap))
@@ -232,7 +232,7 @@ pub(super) fn viewport(
         .overflow_hidden()
         .track_focus(focus)
         .children(cards);
-    Some(input::attach(view, node, track, direction, cx).into_any_element())
+    Some(input::attach(view, node, track, scope.direction, cx).into_any_element())
 }
 
 pub(super) fn place(
@@ -244,6 +244,9 @@ pub(super) fn place(
     if has_class(node, "carousel-clip") {
         view = view.overflow_hidden();
     }
+    if has_class(node, "carousel-vertical") {
+        view = view.py(px(64.));
+    }
     if has_class(node, "carousel-controls-x") || has_class(node, "carousel-controls-y") {
         return view.relative().items_center();
     }
@@ -254,13 +257,12 @@ pub(super) fn place(
     else {
         return view;
     };
-    let offset = style::value(
+    let offset = style::signed_points(
         node,
         &surface.utilities,
-        "carousel-arrow-offset",
+        foundation_theme::compiled::KnownProp::CarouselArrowOffset,
         viewport.dark,
     )
-    .and_then(style::signed_points)
     .unwrap_or_default();
     match side {
         "top" => view.absolute().bottom(relative(1.)).mb(offset),

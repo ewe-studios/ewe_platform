@@ -1,7 +1,8 @@
 //! Visual status controls shared by application hosts.
 
 use alloc::{
-    borrow::Cow,
+    borrow::{Cow, ToOwned},
+    boxed::Box,
     format,
     string::{String, ToString},
     vec,
@@ -215,6 +216,31 @@ pub enum TagShape {
     Square,
 }
 
+/// The size of a tag. Medium keeps the default host size.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TagSize {
+    /// The smallest tag size.
+    XSmall,
+    /// One step below medium.
+    Small,
+    /// The default tag size.
+    #[default]
+    Medium,
+    /// One step above medium.
+    Large,
+}
+
+impl TagSize {
+    const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "tag-xsmall",
+            Self::Small => "tag-small",
+            Self::Medium => "tag-medium",
+            Self::Large => "tag-large",
+        }
+    }
+}
+
 /// A named label with a semantic status palette.
 #[derive(Clone, Debug)]
 pub struct Tag {
@@ -223,6 +249,7 @@ pub struct Tag {
     variant: TagVariant,
     style: TagStyle,
     shape: TagShape,
+    size: Option<TagSize>,
     utility_classes: Option<Cow<'static, str>>,
 }
 
@@ -240,6 +267,7 @@ impl Tag {
             variant,
             style: TagStyle::default(),
             shape: TagShape::default(),
+            size: None,
             utility_classes: None,
         }
     }
@@ -249,6 +277,13 @@ impl Tag {
     pub fn with_appearance(mut self, style: TagStyle, shape: TagShape) -> Self {
         self.style = style;
         self.shape = shape;
+        self
+    }
+
+    /// Set the tag size without changing the label or status palette.
+    #[must_use]
+    pub const fn with_size(mut self, size: TagSize) -> Self {
+        self.size = Some(size);
         self
     }
 
@@ -271,6 +306,10 @@ impl Tag {
             TagShape::Square => "tag-square",
         };
         let mut classes = format!("tag {} {style} {shape}", self.variant.class());
+        if let Some(size) = self.size {
+            classes.push(' ');
+            classes.push_str(size.class());
+        }
         if let Some(extra) = &self.utility_classes {
             classes.push(' ');
             classes.push_str(extra);
@@ -288,11 +327,53 @@ impl Tag {
     }
 }
 
+/// The portrait size of an avatar or avatar group.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum AvatarSize {
+    /// The extra-small portrait size.
+    XSmall,
+    /// The small portrait size.
+    Small,
+    /// The default medium portrait size.
+    #[default]
+    Medium,
+    /// The large portrait size.
+    Large,
+}
+
+impl AvatarSize {
+    /// Return the utility class for this portrait size.
+    #[must_use]
+    pub const fn class(self) -> &'static str {
+        match self {
+            Self::XSmall => "avatar-xs",
+            Self::Small => "avatar-sm",
+            Self::Medium => "avatar-md",
+            Self::Large => "avatar-lg",
+        }
+    }
+
+    /// Return the overlap spacing class for this portrait size.
+    #[must_use]
+    pub const fn overlap_class(self) -> &'static str {
+        match self {
+            Self::XSmall => "avatar-overlap-xs",
+            Self::Small => "avatar-overlap-sm",
+            Self::Medium => "avatar-overlap-md",
+            Self::Large => "avatar-overlap-lg",
+        }
+    }
+}
+
 /// A named portrait with a readable fallback.
 #[derive(Clone, Debug)]
 pub struct Avatar {
     name: Cow<'static, str>,
     person: HtmlText,
+    size: Option<AvatarSize>,
+    utility_classes: Option<Cow<'static, str>>,
+    fallback_icon: Option<Vec<DrawingMark>>,
+    initials: Option<HtmlText>,
 }
 
 impl Avatar {
@@ -302,27 +383,96 @@ impl Avatar {
         Self {
             name: name.into(),
             person: person.into(),
+            size: None,
+            utility_classes: None,
+            fallback_icon: None,
+            initials: None,
         }
     }
 
-    /// Render a resolved image, or the person's initials when the image is unavailable.
+    /// Override the fallback initials while keeping the person's accessible name.
+    #[must_use]
+    pub fn with_initials(mut self, initials: impl Into<HtmlText>) -> Self {
+        self.initials = Some(initials.into());
+        self
+    }
+
+    /// Set the portrait size. Omit this to keep the default size.
+    #[must_use]
+    pub const fn with_size(mut self, size: AvatarSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Append caller-owned utility classes after the avatar classes.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Set inline vector marks shown when no image source is available.
+    #[must_use]
+    pub fn with_fallback_icon(mut self, marks: Vec<DrawingMark>) -> Self {
+        self.fallback_icon = Some(marks);
+        self
+    }
+
+    fn append_utility_class(mut self, class: &str) -> Self {
+        self.utility_classes = Some(match self.utility_classes {
+            Some(existing) if !existing.is_empty() => format!("{existing} {class}").into(),
+            _ => class.to_owned().into(),
+        });
+        self
+    }
+
+    fn build_classes(&self, base: &str) -> String {
+        let mut classes = base.to_string();
+        if let Some(size) = self.size {
+            classes.push(' ');
+            classes.push_str(size.class());
+        }
+        if let Some(extra) = self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            classes.push(' ');
+            classes.push_str(extra);
+        }
+        classes
+    }
+
+    /// Render a resolved image, a fallback icon, or the person's initials.
     #[must_use]
     pub fn render(&self, source: Option<HtmlText>) -> Html {
         if let Some(source) = source {
             return Picture::new(self.name.clone(), self.person.clone())
-                .with_utility_classes("avatar")
+                .with_utility_classes(self.build_classes("avatar"))
                 .render(source);
+        }
+        if let Some(marks) = &self.fallback_icon {
+            if let Some(icon) = Icon::new(self.name.clone(), self.person.clone())
+                .with_utility_classes(self.build_classes("avatar-placeholder"))
+                .render_inline(marks.clone())
+            {
+                return icon;
+            }
         }
         let mut view = Html::view_element(
             "Text",
             vec![
                 ("id".into(), self.name.clone().into()),
                 ("a11y_label".into(), self.person.clone()),
-                ("class".into(), "avatar avatar-fallback".into()),
+                ("class".into(), self.build_classes("avatar avatar-fallback").into()),
             ],
             false,
         );
-        set_text(&mut view, avatar_initials(&self.person).into());
+        let fallback = self
+            .initials
+            .clone()
+            .unwrap_or_else(|| avatar_initials(&self.person).into());
+        set_text(&mut view, fallback);
         view
     }
 }
@@ -333,6 +483,12 @@ pub struct AvatarGroup {
     name: Cow<'static, str>,
     limit: NonZeroUsize,
     overflow: Option<Cow<'static, str>>,
+    ellipsis: Option<Cow<'static, str>>,
+    size: Option<AvatarSize>,
+    overlap: bool,
+    reversed: bool,
+    fallback_icon: Option<Vec<DrawingMark>>,
+    utility_classes: Option<Cow<'static, str>>,
 }
 
 impl AvatarGroup {
@@ -343,6 +499,12 @@ impl AvatarGroup {
             name: name.into(),
             limit,
             overflow: None,
+            ellipsis: None,
+            size: None,
+            overlap: false,
+            reversed: false,
+            fallback_icon: None,
+            utility_classes: None,
         }
     }
 
@@ -353,15 +515,65 @@ impl AvatarGroup {
         self
     }
 
+    /// Show a named ellipsis avatar when members exceed the visible limit.
+    #[must_use]
+    pub fn with_ellipsis(mut self, name: impl Into<Cow<'static, str>>) -> Self {
+        self.ellipsis = Some(name.into());
+        self
+    }
+
+    /// Set the portrait size applied to each member in the group.
+    #[must_use]
+    pub const fn with_size(mut self, size: AvatarSize) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Apply size-matched overlap spacing after the first visible member.
+    #[must_use]
+    pub const fn with_overlap(mut self) -> Self {
+        self.overlap = true;
+        self
+    }
+
+    /// Reverse rendered child order so earlier members paint over later ones.
+    #[must_use]
+    pub const fn with_reversed(mut self) -> Self {
+        self.reversed = true;
+        self
+    }
+
+    /// Set fallback icon marks for group members that lack an image source.
+    #[must_use]
+    pub fn with_fallback_icon(mut self, marks: Vec<DrawingMark>) -> Self {
+        self.fallback_icon = Some(marks);
+        self
+    }
+
+    /// Append caller-owned utility classes to the group container.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = Some(classes.into());
+        self
+    }
+
     /// Render the given portraits in order and report any additional items.
     #[must_use]
     pub fn render(&self, members: &[(Avatar, Option<HtmlText>)]) -> Html {
+        let classes = match self
+            .utility_classes
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
+            Some(extra) => format!("avatar-group {extra}"),
+            None => "avatar-group".to_string(),
+        };
         let mut view = Html::view_element(
             "Stack",
             vec![
                 ("id".into(), self.name.clone().into()),
                 ("axis".into(), "horizontal".into()),
-                ("class".into(), "avatar-group".into()),
+                ("class".into(), classes.into()),
             ],
             false,
         );
@@ -369,50 +581,208 @@ impl AvatarGroup {
             members
                 .iter()
                 .take(self.limit.get())
-                .map(|(avatar, source)| avatar.render(source.clone())),
+                .enumerate()
+                .map(|(index, (avatar, source))| {
+                    let mut member = avatar.clone();
+                    if member.size.is_none() {
+                        if let Some(size) = self.size {
+                            member = member.with_size(size);
+                        }
+                    }
+                    if member.fallback_icon.is_none() {
+                        if let Some(marks) = &self.fallback_icon {
+                            member = member.with_fallback_icon(marks.clone());
+                        }
+                    }
+                    if self.overlap && index > 0 {
+                        let overlap_class = member.size.unwrap_or_default().overlap_class();
+                        member = member.append_utility_class(overlap_class);
+                    }
+                    member.render(source.clone())
+                }),
         );
-        if let Some(name) = &self.overflow {
-            let remaining = members.len().saturating_sub(self.limit.get());
-            if remaining != 0 {
+        let remaining = members.len().saturating_sub(self.limit.get());
+        if remaining != 0 {
+            if let Some(name) = &self.ellipsis {
+                let mut dots = Avatar::new(name.clone(), "⋯").with_utility_classes("avatar-dots");
+                if let Some(size) = self.size {
+                    dots = dots.with_size(size);
+                }
+                view.children.push(dots.render(None));
+            } else if let Some(name) = &self.overflow {
                 let mut overflow =
                     Html::view_element("Text", vec![("id".into(), name.clone().into())], false);
                 set_text(&mut overflow, format!("+{remaining}").into());
                 view.children.push(overflow);
             }
         }
+        if self.reversed {
+            view.children.reverse();
+        }
         view
     }
 }
 
-/// A named glyph loaded from a caller-registered asset.
+/// A named glyph loaded from a caller-registered asset or inline vector marks.
 #[derive(Clone, Debug)]
-pub struct Icon(Picture);
+pub struct Icon {
+    picture: Picture,
+    size: Option<u16>,
+    rotation_deg: f32,
+}
 
 impl Icon {
     /// Set the glyph name and its alternative text.
     #[must_use]
     pub fn new(name: impl Into<Cow<'static, str>>, label: impl Into<HtmlText>) -> Self {
-        Self(Picture::new(name, label).with_utility_classes("icon"))
+        Self {
+            picture: Picture::new(name, label).with_utility_classes("icon"),
+            size: None,
+            rotation_deg: 0.0,
+        }
     }
 
     /// Set size, color, or transform classes defined by the caller's theme.
     #[must_use]
-    pub fn with_utility_classes(self, classes: impl Into<Cow<'static, str>>) -> Self {
-        Self(
-            self.0
-                .with_utility_classes(format!("icon {}", classes.into())),
-        )
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.picture = self
+            .picture
+            .with_utility_classes(format!("icon {}", classes.into()));
+        self
+    }
+
+    /// Set an explicit square pixel size for both asset and inline drawings.
+    #[must_use]
+    pub const fn with_size(mut self, size: u16) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// Rotate inline vector marks clockwise by `degrees` around the icon center.
+    #[must_use]
+    pub const fn with_rotation_deg(mut self, degrees: f32) -> Self {
+        self.rotation_deg = degrees;
+        self
+    }
+
+    /// Rotate `marks` clockwise by `degrees` around the center `[0.5, 0.5]`.
+    #[must_use]
+    pub fn rotate_marks(marks: &[DrawingMark], degrees: f32) -> Vec<DrawingMark> {
+        if degrees == 0.0 || !degrees.is_finite() {
+            return marks.to_vec();
+        }
+        let radians = degrees.to_radians();
+        let cos = libm::cosf(radians);
+        let sin = libm::sinf(radians);
+        let rotate_point = |[x, y]: [f32; 2]| -> [f32; 2] {
+            let dx = x - 0.5;
+            let dy = y - 0.5;
+            [0.5 + dx * cos - dy * sin, 0.5 + dx * sin + dy * cos]
+        };
+        marks
+            .iter()
+            .map(|mark| DrawingMark {
+                name: mark.name.clone(),
+                color: mark.color,
+                stroke_width: mark.stroke_width,
+                commands: mark
+                    .commands
+                    .iter()
+                    .map(|cmd| match *cmd {
+                        DrawingCommand::Move(p) => DrawingCommand::Move(rotate_point(p)),
+                        DrawingCommand::Line(p) => DrawingCommand::Line(rotate_point(p)),
+                        DrawingCommand::Cubic(a, b, p) => DrawingCommand::Cubic(
+                            rotate_point(a),
+                            rotate_point(b),
+                            rotate_point(p),
+                        ),
+                        DrawingCommand::Close => DrawingCommand::Close,
+                    })
+                    .collect(),
+            })
+            .collect()
+    }
+
+    /// Return the Lucide `Search` vector geometry in a 24 by 24 coordinate space.
+    #[must_use]
+    pub fn search_marks(color: u32) -> Vec<DrawingMark> {
+        let p = |x: f32, y: f32| [x / 24.0, y / 24.0];
+        let k = 8.0 * 0.552_284_8;
+        let stroke_width = 2.0 / 24.0;
+        vec![
+            DrawingMark {
+                name: "search-lens".to_owned(),
+                color,
+                stroke_width,
+                commands: vec![
+                    DrawingCommand::Move(p(19.0, 11.0)),
+                    DrawingCommand::Cubic(p(19.0, 11.0 + k), p(11.0 + k, 19.0), p(11.0, 19.0)),
+                    DrawingCommand::Cubic(p(11.0 - k, 19.0), p(3.0, 11.0 + k), p(3.0, 11.0)),
+                    DrawingCommand::Cubic(p(3.0, 11.0 - k), p(11.0 - k, 3.0), p(11.0, 3.0)),
+                    DrawingCommand::Cubic(p(11.0 + k, 3.0), p(19.0, 11.0 - k), p(19.0, 11.0)),
+                    DrawingCommand::Close,
+                ],
+            },
+            DrawingMark {
+                name: "search-handle".to_owned(),
+                color,
+                stroke_width,
+                commands: vec![
+                    DrawingCommand::Move(p(16.66, 16.66)),
+                    DrawingCommand::Line(p(21.0, 21.0)),
+                ],
+            },
+        ]
+    }
+
+    /// Return the Lucide `ArrowUp` vector geometry in a 24 by 24 coordinate space.
+    #[must_use]
+    pub fn arrow_up_marks(color: u32) -> Vec<DrawingMark> {
+        let p = |x: f32, y: f32| [x / 24.0, y / 24.0];
+        let stroke_width = 2.0 / 24.0;
+        vec![
+            DrawingMark {
+                name: "arrow-head".to_owned(),
+                color,
+                stroke_width,
+                commands: vec![
+                    DrawingCommand::Move(p(5.0, 12.0)),
+                    DrawingCommand::Line(p(12.0, 5.0)),
+                    DrawingCommand::Line(p(19.0, 12.0)),
+                ],
+            },
+            DrawingMark {
+                name: "arrow-shaft".to_owned(),
+                color,
+                stroke_width,
+                commands: vec![
+                    DrawingCommand::Move(p(12.0, 19.0)),
+                    DrawingCommand::Line(p(12.0, 5.0)),
+                ],
+            },
+        ]
     }
 
     /// Render the glyph from its asset key.
     #[must_use]
     pub fn render(&self, asset: impl Into<HtmlText>) -> Html {
-        self.0.render(asset)
+        let mut node = self.picture.render(asset);
+        if let Some(size) = self.size {
+            let side: HtmlText = size.to_string().into();
+            node.attributes
+                .extend([("width".into(), side.clone()), ("height".into(), side)]);
+        }
+        node
     }
 
     /// Render validated inline vector geometry. An empty label marks a decorative glyph.
     #[must_use]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "Keep public Icon::render_inline signature compatible with existing callers"
+    )]
     pub fn render_inline(&self, marks: Vec<DrawingMark>) -> Option<Html> {
+        let marks = Self::rotate_marks(&marks, self.rotation_deg);
         let drawing = Drawing {
             fit: DrawingFit::Contain,
             marks,
@@ -420,11 +790,12 @@ impl Icon {
         if drawing.marks.is_empty() || !drawing.is_valid() {
             return None;
         }
-        Some(self.0.render_node(
+        let side: HtmlText = self.size.unwrap_or(24).to_string().into();
+        Some(self.picture.render_node(
             "DrawingSurface",
             vec![
-                ("width".into(), "24".into()),
-                ("height".into(), "24".into()),
+                ("width".into(), side.clone()),
+                ("height".into(), side),
                 ("drawing".into(), drawing.to_attribute().into()),
             ],
         ))
@@ -591,6 +962,10 @@ pub struct Marker {
     status_name: Cow<'static, str>,
     alignment: MarkerAlignment,
     variant: MarkerVariant,
+    utility_classes: Cow<'static, str>,
+    status_classes: Cow<'static, str>,
+    separator_classes: Cow<'static, str>,
+    trailing: Option<Box<Html>>,
 }
 
 impl Marker {
@@ -605,6 +980,10 @@ impl Marker {
             status_name: status_name.into(),
             alignment: MarkerAlignment::Start,
             variant: MarkerVariant::Plain,
+            utility_classes: Cow::Borrowed(""),
+            status_classes: Cow::Borrowed("marker-status"),
+            separator_classes: Cow::Borrowed(""),
+            trailing: None,
         }
     }
 
@@ -620,6 +999,37 @@ impl Marker {
         self
     }
 
+    /// Append caller-owned utility classes to the marker row container.
+    #[must_use]
+    pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.utility_classes = classes.into();
+        self
+    }
+
+    /// Append caller-owned utility classes to the status text node.
+    #[must_use]
+    pub fn with_status_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        let extra = classes.into();
+        if !extra.is_empty() {
+            self.status_classes = format!("marker-status {extra}").into();
+        }
+        self
+    }
+
+    /// Append caller-owned utility classes to separator lines.
+    #[must_use]
+    pub fn with_separator_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.separator_classes = classes.into();
+        self
+    }
+
+    /// Attach a trailing action element such as a Retry or Open draft button.
+    #[must_use]
+    pub fn with_trailing(mut self, trailing: Html) -> Self {
+        self.trailing = Some(Box::new(trailing));
+        self
+    }
+
     /// Render the status and the available icon. A custom icon replaces the loading indicator.
     #[must_use]
     pub fn render(
@@ -632,7 +1042,7 @@ impl Marker {
             "Text",
             vec![
                 ("id".into(), self.status_name.clone().into()),
-                ("class".into(), "marker-status".into()),
+                ("class".into(), self.status_classes.clone().into()),
             ],
             false,
         );
@@ -659,20 +1069,50 @@ impl Marker {
             MarkerVariant::Separator => "marker-separator",
             MarkerVariant::Border => "marker-border",
         };
+        let classes = if self.utility_classes.is_empty() {
+            format!("marker {alignment} {variant}")
+        } else {
+            format!("marker {alignment} {variant} {}", self.utility_classes)
+        };
         let mut view = Html::view_element(
             "Stack",
             vec![
                 ("id".into(), self.name.clone().into()),
                 ("axis".into(), "horizontal".into()),
-                (
-                    "class".into(),
-                    format!("marker {alignment} {variant}").into(),
-                ),
+                ("class".into(), classes.into()),
             ],
             false,
         );
+        let line = |side: &str| {
+            let line_class = if self.separator_classes.is_empty() {
+                Cow::Borrowed("marker-line")
+            } else {
+                Cow::Owned(format!("marker-line {}", self.separator_classes))
+            };
+            Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), format!("{}-line-{side}", self.name).into()),
+                    ("class".into(), line_class.into()),
+                ],
+                false,
+            )
+        };
+        if self.variant == MarkerVariant::Separator
+            && matches!(self.alignment, MarkerAlignment::Center | MarkerAlignment::End)
+        {
+            view.children.push(line("before"));
+        }
         view.children.extend(icon.or(loading_indicator));
         view.children.push(content);
+        if let Some(trailing) = &self.trailing {
+            view.children.push((**trailing).clone());
+        }
+        if self.variant == MarkerVariant::Separator
+            && matches!(self.alignment, MarkerAlignment::Start | MarkerAlignment::Center)
+        {
+            view.children.push(line("after"));
+        }
         view
     }
 }

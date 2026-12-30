@@ -89,7 +89,7 @@ async fn inspect_assets(
     }
     report
         .checks
-        .push(check("release_catalog", true, catalog.release_tag));
+        .push(check("release_catalog", true, catalog.release_tag.as_str()));
     let arch = GuestArch::host();
     let mut found = false;
     let mut verified = true;
@@ -124,42 +124,49 @@ async fn inspect_assets(
             "No matching guest. Run ewe_sandbox install.",
         ));
     }
-    let kernel = match catalog
-        .kernels
-        .iter()
-        .find(|k| k.arch == arch && k.driver == driver)
-    {
-        Some(entry) => {
-            let name = entry
-                .name
-                .as_deref()
-                .unwrap_or_else(|| driver.release_name());
-            match store.named_kernel(name, driver, arch).await {
-                Ok(Some(_)) => check("release_kernel", true, name),
-                Ok(None) => check(
-                    "release_kernel",
-                    false,
-                    format!("Missing {name}. Run ewe_sandbox install."),
-                ),
-                Err(error) => check(
-                    "release_kernel",
-                    false,
-                    format!(
-                        "{name}. Run ewe_sandbox install. {}",
-                        error.current_context()
-                    ),
-                ),
-            }
-        }
-        None => check(
-            "release_kernel",
-            false,
-            "No matching kernel. Run ewe_sandbox install.",
-        ),
-    };
+    let kernel = verify_kernel(&store, &catalog, driver, arch).await;
     verified &= found && kernel.ok;
     report.checks.push(kernel);
     Ok(verified)
+}
+
+async fn verify_kernel(
+    store: &ArtifactStore,
+    catalog: &crate::shared::release_catalog::Catalog,
+    driver: KernelDriver,
+    arch: GuestArch,
+) -> HostCheck {
+    let Some(entry) = catalog
+        .kernels
+        .iter()
+        .find(|k| k.arch == arch && k.driver == driver)
+    else {
+        return check(
+            "release_kernel",
+            false,
+            "No matching kernel. Run ewe_sandbox install.",
+        );
+    };
+    let name = entry
+        .name
+        .as_deref()
+        .unwrap_or_else(|| driver.release_name());
+    match store.named_kernel(name, driver, arch).await {
+        Ok(Some(_)) => check("release_kernel", true, name),
+        Ok(None) => check(
+            "release_kernel",
+            false,
+            format!("Missing {name}. Run ewe_sandbox install."),
+        ),
+        Err(error) => check(
+            "release_kernel",
+            false,
+            format!(
+                "{name}. Run ewe_sandbox install. {}",
+                error.current_context()
+            ),
+        ),
+    }
 }
 
 async fn verify_disk(

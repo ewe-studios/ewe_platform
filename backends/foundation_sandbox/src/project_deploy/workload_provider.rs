@@ -87,7 +87,7 @@ impl WorkerWorkloadDeployer {
                 cpu_ms: None,
             },
             bindings: modules.bindings.clone(),
-            migrations: Vec::new(),
+            migrations: modules.migrations.clone(),
             containers: Vec::new(),
             routes: Vec::new(),
             secrets: Vec::new(),

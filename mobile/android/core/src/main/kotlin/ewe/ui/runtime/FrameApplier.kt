@@ -257,5 +257,41 @@ private fun property(type: UByte, read: (Table) -> Table?): Property? =
             }
         PropValue.Bool -> (read(BoolValue()) as? BoolValue)?.let { Property.Flag(it.v) }
         PropValue.Text -> (read(TextValue()) as? TextValue)?.let { Property.Text(it.v.orEmpty()) }
+        PropValue.Drawing -> (read(DrawingValue()) as? DrawingValue)?.let(::decodeDrawingValue)
         else -> null
     }
+
+internal fun decodeDrawingValue(value: DrawingValue): Property.Drawing? {
+    val fit = value.fit
+    if (fit != DrawingFit.Stretch && fit != DrawingFit.Contain) return null
+    val marks = ArrayList<DrawingMarkSpec>(value.marksLength)
+    repeat(value.marksLength) { markIndex ->
+        val mark = value.marks(markIndex) ?: return null
+        val name = mark.name ?: return null
+        val strokeWidth = mark.strokeWidth
+        if (!strokeWidth.isFinite() || strokeWidth < 0f || strokeWidth > 1f) return null
+        val commands = ArrayList<DrawingStep>(mark.commandsLength)
+        repeat(mark.commandsLength) { cmdIndex ->
+            val cmd = mark.commands(cmdIndex) ?: return null
+            val step =
+                when (cmd.verb) {
+                    DrawingVerb.Move -> DrawingStep.Move(cmd.x, cmd.y)
+                    DrawingVerb.Line -> DrawingStep.Line(cmd.x, cmd.y)
+                    DrawingVerb.Cubic ->
+                        DrawingStep.Cubic(
+                            cmd.controlX,
+                            cmd.controlY,
+                            cmd.nextControlX,
+                            cmd.nextControlY,
+                            cmd.x,
+                            cmd.y,
+                        )
+                    DrawingVerb.Close -> DrawingStep.Close
+                    else -> return null
+                }
+            commands.add(step)
+        }
+        marks.add(DrawingMarkSpec(name, mark.color, strokeWidth, commands))
+    }
+    return Property.Drawing(DrawingSpec(fit, marks))
+}

@@ -1,6 +1,7 @@
 mod language;
 mod media;
 mod portable_frames;
+mod routing;
 
 use std::{net::TcpListener, path::Path, sync::Arc, thread, time::Duration};
 
@@ -14,10 +15,10 @@ use foundation_ui_http::http::{
     Serve, ShutdownSignal,
 };
 
-pub(super) const TIMEOUT: Duration = Duration::from_secs(8);
-pub(super) const POLL: Duration = Duration::from_millis(25);
+pub(crate) const TIMEOUT: Duration = Duration::from_secs(8);
+pub(crate) const POLL: Duration = Duration::from_millis(25);
 
-pub(super) struct Loopback {
+pub(crate) struct Loopback {
     stop: Arc<ShutdownSignal>,
     worker: Option<thread::JoinHandle<()>>,
 }
@@ -31,7 +32,7 @@ impl Drop for Loopback {
     }
 }
 
-pub(super) fn read(page: &Page<'_>, name: &str, text: &str) {
+pub(crate) fn read(page: &Page<'_>, name: &str, text: &str) {
     let selector = format!("#{name}");
     let locator = page.locator(&selector);
     block_on_future_scoped(page.wait_for_observation(text, TIMEOUT, POLL, || {
@@ -57,7 +58,7 @@ pub(super) fn capture(page: &Page<'_>, mode: &str, case: &str) {
     }
 }
 
-pub(super) fn wait_until_ready(page: &Page<'_>) {
+pub(crate) fn wait_until_ready(page: &Page<'_>) {
     block_on_future_scoped(
         page.wait_for_observation("explorer ready", TIMEOUT, POLL, || {
             page.eval("document.getElementById('application')?.dataset.ready === 'true'")
@@ -71,7 +72,7 @@ pub(super) fn assert_focused(page: &Page<'_>, name: &str) {
     assert_eq!(page.eval("document.activeElement.id").unwrap(), name);
 }
 
-pub(super) fn click(page: &Page<'_>, name: &str) {
+pub(crate) fn click(page: &Page<'_>, name: &str) {
     let selector = format!("#{name}");
     let control = page.locator(&selector);
     control.scroll_into_view().unwrap();
@@ -96,7 +97,7 @@ pub(super) fn open_story(page: &Page<'_>, name: &str) {
     click(page, name);
 }
 
-pub(super) fn run_browser(
+pub(crate) fn run_browser(
     app: HttpApp<Arc<dyn Serve>>,
     ctx: Ctx,
     check: impl FnOnce(&BrowserDriver, &Page<'_>, &str),
@@ -105,7 +106,7 @@ pub(super) fn run_browser(
     with_browser(ctx, &format!("http://{address}"), check);
 }
 
-pub(super) fn serve_loopback(app: HttpApp<Arc<dyn Serve>>) -> (Loopback, std::net::SocketAddr) {
+pub(crate) fn serve_loopback(app: HttpApp<Arc<dyn Serve>>) -> (Loopback, std::net::SocketAddr) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     let stop = Arc::new(ShutdownSignal::new());

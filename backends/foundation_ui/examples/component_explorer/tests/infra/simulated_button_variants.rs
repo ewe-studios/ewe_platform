@@ -397,13 +397,11 @@ fn artwork(node: &DesktopNode) -> Artwork {
         .image_source()
         .expect("Read the icon source")
         .to_owned();
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("web")
-        .join(source.trim_start_matches('/'));
-    Artwork {
-        source,
-        contours: std::fs::read(path).expect("Read the delivered symbol"),
-    }
+    let contours = foundation_ui::stories::ExplorerMedia::directory()
+        .get(&source)
+        .unwrap_or_else(|| panic!("Read the delivered symbol {source}"))
+        .to_vec();
+    Artwork { source, contours }
 }
 pub(crate) struct PaintedSymbol {
     pub artwork: Artwork,

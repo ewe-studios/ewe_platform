@@ -4,15 +4,13 @@ use crate::{shared::serve::ServeWriter, SimpleMethod};
 use std::sync::Arc;
 
 /// Converts a handler to the representation stored in a router.
-pub trait IntoHandler<Kind> {
-    type Stored;
-    fn into_handler(self) -> Self::Stored;
+pub trait IntoHandler<Kind, Stored> {
+    fn into_handler(self) -> Stored;
 }
 
 /// An existing shared handler.
 pub struct Shared;
-impl<T: ?Sized> IntoHandler<Shared> for Arc<T> {
-    type Stored = Self;
+impl<T: ?Sized> IntoHandler<Shared, Self> for Arc<T> {
     fn into_handler(self) -> Self {
         self
     }
@@ -20,9 +18,8 @@ impl<T: ?Sized> IntoHandler<Shared> for Arc<T> {
 
 /// A handler that writes to a byte destination.
 pub struct Writer;
-impl<T: ServeWriter + 'static> IntoHandler<Writer> for T {
-    type Stored = Arc<dyn ServeWriter>;
-    fn into_handler(self) -> Self::Stored {
+impl<T: ServeWriter + 'static> IntoHandler<Writer, Arc<dyn ServeWriter>> for T {
+    fn into_handler(self) -> Arc<dyn ServeWriter> {
         Arc::new(self)
     }
 }
@@ -57,7 +54,7 @@ impl<S: Clone> Router<S> {
     ///
     /// # Errors
     /// Returns a route error for an invalid path.
-    pub fn at<H: IntoHandler<K, Stored = S>, K>(
+    pub fn at<H: IntoHandler<K, S>, K>(
         &mut self,
         path: &str,
         handler: MethodHandler<H>,
@@ -73,7 +70,7 @@ impl<S: Clone> Router<S> {
     ///
     /// # Errors
     /// Returns a route error before insertion if any path is invalid.
-    pub fn mount<H: Route + IntoHandler<K, Stored = S>, K>(
+    pub fn mount<H: Route + IntoHandler<K, S>, K>(
         &mut self,
         handler: H,
     ) -> RouteResult<()> {

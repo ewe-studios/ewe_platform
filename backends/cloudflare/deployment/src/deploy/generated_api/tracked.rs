@@ -24,8 +24,8 @@ use crate::generated::workers::{
 
 use super::GeneratedCloudflareApi;
 
-mod namespace;
 mod content;
+mod namespace;
 pub use content::WorkerContentDigest;
 
 pub(super) fn conflict(message: &str) -> DeployError {
@@ -34,20 +34,23 @@ pub(super) fn conflict(message: &str) -> DeployError {
     }
 }
 
-pub(super) fn classify_mutation_error(error: DeployError) -> DeployError {
-    if matches!(
-        error,
-        DeployError::Api {
-            status: 401 | 403,
-            ..
-        }
-    ) {
+fn wrap_rejected_status(error: DeployError, predicate: fn(u16) -> bool) -> DeployError {
+    if matches!(error, DeployError::Api { status, .. } if predicate(status)) {
         DeployError::MutationRejected {
             source: Box::new(error),
         }
     } else {
         error
     }
+}
+
+pub(super) fn classify_mutation_error(error: DeployError) -> DeployError {
+    wrap_rejected_status(error, |status| matches!(status, 401 | 403))
+}
+
+/// Classify any 4xx response as a definite refusal before a script write.
+pub(super) fn classify_client_rejection(error: DeployError) -> DeployError {
+    wrap_rejected_status(error, |status| (400..=499).contains(&status))
 }
 
 pub(super) fn is_compact_version_receipt(id: &DeploymentId) -> bool {

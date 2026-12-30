@@ -55,7 +55,7 @@ pub(super) fn file_menu_target(
         return None;
     }
     let node = find_node_id(root, focused)?;
-    let parent = find_node_id(root, node.parent())?;
+    let parent = branch_parent(root, node)?;
     let group = if has_class(node, "menu-trigger") {
         find_node_id(root, parent.parent())?
     } else {
@@ -68,11 +68,12 @@ pub(super) fn file_menu_target(
         .children()
         .iter()
         .filter_map(|entry| {
-            let command = if has_class(entry, "menu") {
+            let candidate = if has_class(entry, "menu") {
                 entry.children().first()?
             } else {
                 entry
             };
+            let command = super::content_button(candidate).map_or(candidate, |(trigger, _)| trigger);
             (command.is_enabled() && !command.is_hidden() && command.tap_action().is_some())
                 .then_some(command.id())
         })
@@ -144,21 +145,13 @@ pub(super) fn tree_context(root: &DesktopNode, id: u32) -> Option<(&str, EventIn
         .tap_action()
 }
 
-pub(super) fn tree_tab_stop(root: &DesktopNode, node: &DesktopNode) -> Option<bool> {
-    if has_class(node, "tree-toggle") {
-        return Some(false);
-    }
-    if !has_class(node, "tree-item") {
-        return None;
-    }
-    let tree = tree_root(root, node)?;
+pub(super) fn tree_tab_stop_id(tree: &DesktopNode) -> Option<u32> {
     let mut rows = Vec::new();
     visible_rows(tree, &mut rows);
-    let selected = rows
-        .iter()
+    rows.iter()
         .find(|row| row.tab_selected() == Some(true))
-        .or_else(|| rows.first())?;
-    Some(selected.id() == node.id())
+        .or_else(|| rows.first())
+        .map(|row| row.id())
 }
 
 fn expansion_action(branch: &DesktopNode) -> Option<TreeKey<'_>> {
@@ -203,7 +196,11 @@ pub(super) struct TableCell<'a> {
     pub(super) header: Option<&'a str>,
 }
 
-pub(super) fn table_cell<'a>(root: &'a DesktopNode, node: &DesktopNode) -> Option<TableCell<'a>> {
+pub(super) fn table_cell_in_ancestors<'a>(
+    parent: Option<&'a DesktopNode>,
+    grandparent: Option<&'a DesktopNode>,
+    node: &DesktopNode,
+) -> Option<TableCell<'a>> {
     let (column, span) = table_position(node)?;
     if has_class(node, "static-table-header") {
         return Some(TableCell {
@@ -213,8 +210,8 @@ pub(super) fn table_cell<'a>(root: &'a DesktopNode, node: &DesktopNode) -> Optio
             header: None,
         });
     }
-    let row = find_node_id(root, node.parent())?;
-    let table = find_node_id(root, row.parent())?;
+    let _row = parent?;
+    let table = grandparent?;
     let header = table
         .children()
         .first()?

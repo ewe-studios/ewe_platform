@@ -4,6 +4,11 @@ import SwiftUI
 
 @MainActor public protocol CommandHost: AnyObject {
   func run(_ command: ewe_ui_NativeCommandId, args: [String: Value]) -> Bool
+  func sendNotification(title: String, body: String, subtitle: String?) -> Bool
+}
+
+public extension CommandHost {
+  func sendNotification(title: String, body: String, subtitle: String?) -> Bool { false }
 }
 public struct EventInput: Sendable {
   public let nodeId: UInt32
@@ -82,7 +87,8 @@ public struct EventInput: Sendable {
       return
     }
     let isCheckbox = n.kind == .checkbox
-    let checkedChange = (n.kind == .toggle || isCheckbox) && event == .change && json == nil
+    let checkedChange =
+      (n.kind == .toggle || isCheckbox || n.kind == .toggleButton) && event == .change && json == nil
     if checkedChange {
       let mixed = isCheckbox && n.props[.indeterminate] == .bool(true)
       let current = n.props[.checked] == .bool(true)
@@ -91,8 +97,9 @@ public struct EventInput: Sendable {
         pendingChanges.insert(node).inserted
       else { return }
     }
+    let eventName = Self.wireEventName(event)
     let input = EventInput(
-      nodeId: node, eventName: String(describing: event),
+      nodeId: node, eventName: eventName,
       value: checkedChange ? String(checked) : value, checked: checked,
       parentNode: n.parent ?? 0, state: n.state, json: json)
     Task {
@@ -111,6 +118,13 @@ public struct EventInput: Sendable {
           store.receive(reply)
         }
       } catch { store.error("ActionFailed", String(describing: error)) }
+    }
+  }
+
+  private static func wireEventName(_ event: EventId) -> String {
+    switch event {
+    case .scrollViewport: return "viewport"
+    default: return String(describing: event)
     }
   }
 }

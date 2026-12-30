@@ -1,0 +1,6 @@
+FROM ewe/Cloudflare:0.5.0
+COMPATIBILITY_DATE 2025-05-01
+MAIN build/worker/shim.mjs
+BIND DO PROMISE_SERVER PromiseServerDo
+BIND DO PROMISE_WORKERS PromiseWorkerDo
+MIGRATE v1 sqlite PromiseServerDo PromiseWorkerDo

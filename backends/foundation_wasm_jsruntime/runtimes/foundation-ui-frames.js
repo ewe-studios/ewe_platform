@@ -1,6 +1,7 @@
 // Apply EWF1 message frames to the browser node registry.
 import { ViewRecovery } from "./foundation-ui-recovery.js";
 import { bindLiveMounts } from "./foundation-ui-live.js";
+import { bindChartSurface, isChartCanvas, subscribeThemeChanges } from "./foundation-ui-charts.js";
 import * as wire from "./foundation-ui-wire.js";
 import * as vocab from "./foundation-ui-vocab.js";
 import * as registryBehaviours from "./foundation-ui-behaviours.js";
@@ -203,10 +204,945 @@ function applyClasses(node, classes) {
     if (value) node.style.setProperty?.(property, value);
     else node.style.removeProperty?.(property);
   }
+  if (node.tagName === "INPUT" || node.tagName === "TEXTAREA") {
+    node.readOnly = ordered.includes("input-read-only");
+  }
+  let fillLight = "", fillDark = "";
+  let hslaH = "", hslaS = "", hslaL = "";
+  for (const word of ordered) {
+    if (word.startsWith("color-fill-")) {
+      const match = /^color-fill-([0-9a-fA-F]{8})(?:-([0-9a-fA-F]{8}))?$/.exec(word);
+      if (match) {
+        fillLight = "#" + match[1];
+        fillDark = "#" + (match[2] ?? match[1]);
+      }
+    } else if (word.startsWith("picker-hsla-")) {
+      const match = /^picker-hsla-([hsl])-(\d+)$/.exec(word);
+      if (match) {
+        if (match[1] === "h") hslaH = match[2];
+        else if (match[1] === "s") hslaS = match[2] + "%";
+        else if (match[1] === "l") hslaL = match[2] + "%";
+      }
+    }
+  }
+  if (fillLight) {
+    node.setAttribute("data-ewe-color-fill", "");
+    node.style.setProperty?.("--ewe-color-fill-light", fillLight);
+    node.style.setProperty?.("--ewe-color-fill-dark", fillDark);
+  } else {
+    node.removeAttribute("data-ewe-color-fill");
+    node.style.removeProperty?.("--ewe-color-fill-light");
+    node.style.removeProperty?.("--ewe-color-fill-dark");
+  }
+  for (const [prop, val] of [["--ewe-hsla-h", hslaH], ["--ewe-hsla-s", hslaS], ["--ewe-hsla-l", hslaL]]) {
+    if (val) node.style.setProperty?.(prop, val);
+    else node.style.removeProperty?.(prop);
+  }
   utilityClasses.set(node, applied);
 }
 
+// Track optional <label class="ewe-checkbox-label" | "ewe-radio-label" | "ewe-toggle-label"> wrappers around void inputs.
+const labeledInputWrappers = new WeakMap();
+const codeEditorWrappers = new WeakMap();
+const wiredRadioGroups = new WeakSet();
+const wiredTimeFields = new WeakSet();
+const wiredCodeEditors = new WeakSet();
+const mountedNode = node =>
+  labeledInputWrappers.get(node)?.label ?? codeEditorWrappers.get(node)?.wrap ?? node;
+
+const RUST_KEYWORDS = new Set([
+  "as", "async", "await", "break", "const", "continue", "crate", "dyn",
+  "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in",
+  "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return",
+  "self", "Self", "static", "struct", "super", "trait", "true", "type",
+  "unsafe", "use", "where", "while",
+]);
+
+function tokenizeRust(source) {
+  const spans = [];
+  const len = source.length;
+  let i = 0;
+  while (i < len) {
+    const ch = source[i];
+    if (ch === "/" && source[i + 1] === "/") {
+      const nl = source.indexOf("\n", i);
+      const end = nl === -1 ? len : nl;
+      spans.push({ start: i, end, kind: "cmt" });
+      i = end;
+      continue;
+    }
+    if (ch === "/" && source[i + 1] === "*") {
+      let depth = 1;
+      let j = i + 2;
+      while (j + 1 < len && depth > 0) {
+        if (source[j] === "/" && source[j + 1] === "*") {
+          depth++;
+          j += 2;
+        } else if (source[j] === "*" && source[j + 1] === "/") {
+          depth--;
+          j += 2;
+        } else {
+          j++;
+        }
+      }
+      const end = depth === 0 ? j : len;
+      spans.push({ start: i, end, kind: "cmt" });
+      i = end;
+      continue;
+    }
+    if (ch === '"') {
+      let j = i + 1;
+      let esc = false;
+      while (j < len) {
+        const c = source[j];
+        if (esc) {
+          esc = false;
+        } else if (c === "\\") {
+          esc = true;
+        } else if (c === '"') {
+          j++;
+          break;
+        }
+        j++;
+      }
+      spans.push({ start: i, end: j, kind: "str" });
+      i = j;
+      continue;
+    }
+    if (ch >= "0" && ch <= "9") {
+      let j = i + 1;
+      while (j < len && /[0-9a-zA-Z._]/.test(source[j])) j++;
+      spans.push({ start: i, end: j, kind: "num" });
+      i = j;
+      continue;
+    }
+    if ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || ch === "_") {
+      let j = i + 1;
+      while (j < len && /[0-9a-zA-Z_]/.test(source[j])) j++;
+      const word = source.slice(i, j);
+      let kind = null;
+      if (RUST_KEYWORDS.has(word)) {
+        kind = "kw";
+      } else if (ch >= "A" && ch <= "Z") {
+        kind = "ty";
+      } else {
+        let k = j;
+        while (k < len && (source[k] === " " || source[k] === "\t")) k++;
+        if (source[k] === "(") kind = "fn";
+      }
+      if (kind) spans.push({ start: i, end: j, kind });
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return spans;
+}
+
+function parseEditorMarks(classList, prefix, textLen) {
+  const marks = [];
+  for (const cls of classList) {
+    if (!cls.startsWith(prefix)) continue;
+    const rest = cls.slice(prefix.length);
+    const parts = rest.split("-");
+    if (prefix === "editor-mark-" && parts.length >= 3) {
+      const end = Number.parseInt(parts[parts.length - 1], 10);
+      const start = Number.parseInt(parts[parts.length - 2], 10);
+      const role = parts.slice(0, -2).join("-");
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start && start < textLen) {
+        marks.push({ role, start, end: Math.min(end, textLen) });
+      }
+    } else if (prefix === "editor-match-" && parts.length === 2) {
+      const start = Number.parseInt(parts[0], 10);
+      const end = Number.parseInt(parts[1], 10);
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start && start < textLen) {
+        marks.push({ role: "match", start, end: Math.min(end, textLen) });
+      }
+    }
+  }
+  marks.sort((a, b) => a.start - b.start);
+  return marks;
+}
+
+function appendHighlightedText(doc, container, text, spans, withIndentGuides) {
+  let cursor = 0;
+  if (withIndentGuides) {
+    let lead = 0;
+    while (lead < text.length && text[lead] === " ") lead++;
+    const stops = Math.floor(lead / 4);
+    for (let s = 0; s < stops; s++) {
+      const guide = doc.createElement("span");
+      guide.className = "ewe-indent-guide";
+      guide.textContent = "    ";
+      container.appendChild(guide);
+      cursor += 4;
+    }
+  }
+  for (const span of spans) {
+    const s = Math.max(span.start, cursor);
+    const e = Math.min(span.end, text.length);
+    if (e <= s) continue;
+    if (s > cursor) {
+      container.appendChild(doc.createTextNode(text.slice(cursor, s)));
+    }
+    const el = doc.createElement("span");
+    el.className = span.cls;
+    el.textContent = text.slice(s, e);
+    container.appendChild(el);
+    cursor = e;
+  }
+  if (cursor < text.length) {
+    container.appendChild(doc.createTextNode(text.slice(cursor)));
+  }
+}
+
+function syncCodeEditorSurface(doc, ta) {
+  let state = codeEditorWrappers.get(ta);
+  if (!state) {
+    const wrap = doc.createElement("div");
+    wrap.className = "ewe-code-editor-wrap";
+    const gutter = doc.createElement("div");
+    gutter.className = "ewe-editor-gutter";
+    gutter.setAttribute("aria-hidden", "true");
+    const stage = doc.createElement("div");
+    stage.className = "ewe-editor-stage";
+    const backdrop = doc.createElement("div");
+    backdrop.className = "ewe-editor-backdrop";
+    backdrop.setAttribute("aria-hidden", "true");
+    if (ta.parentNode) {
+      ta.parentNode.insertBefore(wrap, ta);
+    }
+    stage.appendChild(backdrop);
+    stage.appendChild(ta);
+    wrap.appendChild(gutter);
+    wrap.appendChild(stage);
+    state = { wrap, gutter, stage, backdrop };
+    codeEditorWrappers.set(ta, state);
+  }
+  // Sync font size and family classes onto wrapper so gutter and backdrop match textarea metrics.
+  state.wrap.className = "ewe-code-editor-wrap";
+  for (const cls of ta.classList) {
+    if (cls.startsWith("editor-font-") || cls === "editor-code-view" || cls === "editor-decorated-view") {
+      state.wrap.classList.add(cls);
+    }
+  }
+
+  const text = ta.value ?? "";
+  const isRust = ta.classList.contains("editor-code-view");
+  const isDecorated = ta.classList.contains("editor-decorated-view");
+  const caretPos = typeof ta.selectionStart === "number" ? ta.selectionStart : 0;
+  const lines = text.split("\n");
+  const foldedLines = new Set();
+  for (const cls of ta.classList) {
+    if (cls.startsWith("editor-folded-line-")) {
+      const idx = Number.parseInt(cls.slice("editor-folded-line-".length), 10);
+      if (Number.isFinite(idx)) foldedLines.add(idx);
+    }
+  }
+  const allSpans = isRust
+    ? tokenizeRust(text).map(s => ({ start: s.start, end: s.end, cls: `ewe-syn-${s.kind}` }))
+    : isDecorated
+      ? parseEditorMarks(ta.classList, "editor-mark-", text.length).map(m => ({
+          start: m.start,
+          end: m.end,
+          role: m.role,
+          cls: `ewe-mark-${m.role}`,
+        }))
+      : [];
+
+  let activeLine = 0;
+  let acc = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const end = acc + lines[i].length;
+    if (caretPos >= acc && caretPos <= end) {
+      activeLine = i;
+      break;
+    }
+    acc = end + 1;
+  }
+
+  const gutterFrag = doc.createDocumentFragment();
+  const backdropFrag = doc.createDocumentFragment();
+  let offset = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const lineText = lines[i];
+    const start = offset;
+    const end = start + lineText.length;
+    offset = end + 1;
+    const isActive = i === activeLine;
+
+    const lineSpans = [];
+    let rowMark = null;
+    for (const sp of allSpans) {
+      if (sp.end <= start || sp.start >= end) continue;
+      if (sp.role === "plus" || sp.role === "minus" || sp.role === "star") {
+        rowMark = sp.role;
+      } else {
+        lineSpans.push({
+          start: Math.max(sp.start, start) - start,
+          end: Math.min(sp.end, end) - start,
+          cls: sp.cls,
+        });
+      }
+    }
+
+    const gRow = doc.createElement("div");
+    gRow.className = "ewe-editor-gutter-line" + (isActive ? " ewe-editor-gutter-active" : "");
+    if (rowMark === "plus" || rowMark === "minus" || rowMark === "star") {
+      const icon = doc.createElement("span");
+      icon.className = `ewe-editor-gutter-mark ewe-editor-gutter-${rowMark}`;
+      icon.textContent = rowMark === "plus" ? "+" : rowMark === "minus" ? "−" : "★";
+      gRow.appendChild(icon);
+    }
+    const numSpan = doc.createElement("span");
+    numSpan.className = "ewe-editor-gutter-num";
+    numSpan.textContent = String(i + 1);
+    gRow.appendChild(numSpan);
+    gutterFrag.appendChild(gRow);
+
+    const bRow = doc.createElement("div");
+    bRow.className = "ewe-editor-line"
+      + (isActive ? " ewe-editor-line-active" : "")
+      + (rowMark === "plus" ? " ewe-editor-line-added" : "")
+      + (rowMark === "minus" ? " ewe-editor-line-removed" : "");
+    if (lineText.length === 0) {
+      bRow.textContent = " ";
+    } else {
+      appendHighlightedText(doc, bRow, lineText, lineSpans, isRust);
+      if (foldedLines.has(i)) {
+        const foldBadge = doc.createElement("span");
+        foldBadge.className = "ewe-editor-fold-ellipsis";
+        foldBadge.textContent = "  ⋯";
+        bRow.appendChild(foldBadge);
+      }
+    }
+    backdropFrag.appendChild(bRow);
+  }
+  state.gutter.replaceChildren(gutterFrag);
+  state.backdrop.replaceChildren(backdropFrag);
+
+  // Size textarea height to fit lines cleanly when full editor panel is shown.
+  const lineH = ta.classList.contains("editor-font-20") ? 28 : 20;
+  const minH = Math.max(lines.length * lineH + 20, 220);
+  state.stage.style.minHeight = `${minH}px`;
+  ta.style.minHeight = `${minH}px`;
+
+  if (!wiredCodeEditors.has(ta)) {
+    wiredCodeEditors.add(ta);
+    const refresh = () => syncCodeEditorSurface(doc, ta);
+    ta.addEventListener("input", refresh);
+    ta.addEventListener("keyup", refresh);
+    ta.addEventListener("click", refresh);
+    ta.addEventListener("scroll", () => {
+      state.backdrop.scrollTop = ta.scrollTop;
+      state.backdrop.scrollLeft = ta.scrollLeft;
+      state.gutter.scrollTop = ta.scrollTop;
+    });
+  }
+}
+
+function syncCodeEditorsAndDiffs(doc) {
+  for (const ta of doc.querySelectorAll("textarea.editor-code-surface")) {
+    syncCodeEditorSurface(doc, ta);
+  }
+  // Syntax highlight read-only code lines in Diff and EditorDiff.
+  for (const el of doc.querySelectorAll(".editor-diff-code, .diff-line")) {
+    // If this is a horizontal container with inline-diff child segments, highlight leaf segments.
+    if (el.children.length > 0 && !el.dataset.eweSynText) {
+      const leaves = el.querySelectorAll(".editor-font-menlo");
+      for (const leaf of leaves) {
+        const raw = leaf.textContent ?? "";
+        if (leaf.dataset.eweSynText === raw && leaf.childElementCount > 0) continue;
+        const spans = tokenizeRust(raw).map(s => ({ start: s.start, end: s.end, cls: `ewe-syn-${s.kind}` }));
+        leaf.dataset.eweSynText = raw;
+        if (spans.length === 0) continue;
+        const frag = doc.createDocumentFragment();
+        appendHighlightedText(doc, frag, raw, spans, false);
+        leaf.replaceChildren(frag);
+      }
+      continue;
+    }
+    const raw = el.textContent ?? "";
+    if (el.dataset.eweSynText === raw) continue;
+    const spans = tokenizeRust(raw).map(s => ({ start: s.start, end: s.end, cls: `ewe-syn-${s.kind}` }));
+    const hasIndent = raw.startsWith("    ");
+    el.dataset.eweSynText = raw;
+    if (spans.length === 0 && !hasIndent) continue;
+    const frag = doc.createDocumentFragment();
+    appendHighlightedText(doc, frag, raw, spans, hasIndent);
+    el.replaceChildren(frag);
+  }
+  // Highlight completion match substrings on .editor-completion-match items.
+  for (const el of doc.querySelectorAll(".editor-completion-match")) {
+    const raw = el.textContent ?? "";
+    if (el.dataset.eweMatchText === raw) continue;
+    const marks = parseEditorMarks(el.classList, "editor-match-", raw.length)
+      .map(m => ({ start: m.start, end: m.end, cls: "ewe-syn-match" }));
+    if (marks.length === 0) continue;
+    el.dataset.eweMatchText = raw;
+    const frag = doc.createDocumentFragment();
+    appendHighlightedText(doc, frag, raw, marks, false);
+    el.replaceChildren(frag);
+  }
+  // Ensure EditorDiff minus/plus gutter markers render crisp signs with red/green tint.
+  for (const marker of doc.querySelectorAll(".editor-diff-marker")) {
+    const cell = marker.closest(".editor-diff-cell");
+    if (!cell) continue;
+    if (cell.classList.contains("editor-diff-removed")) {
+      marker.classList.add("ewe-diff-marker-removed");
+      if (marker.tagName !== "IMG" && !marker.textContent.trim()) {
+        marker.textContent = "−";
+      }
+    } else if (cell.classList.contains("editor-diff-added")) {
+      marker.classList.add("ewe-diff-marker-added");
+      if (marker.tagName !== "IMG" && !marker.textContent.trim()) {
+        marker.textContent = "+";
+      }
+    }
+  }
+}
+
+function syncToggleLabel(doc, node) {
+  if (node.classList.contains("switch-bare") || node.id === "gallery-switch-enabled") {
+    syncLabeledInput(doc, node, "", "ewe-toggle-label");
+    return;
+  }
+  const text = node.getAttribute("data-ewe-toggle-text") || node.getAttribute("aria-label") || "";
+  syncLabeledInput(doc, node, text, "ewe-toggle-label");
+}
+
+function syncCheckboxLabel(doc, node) {
+  if (!node.classList.contains("checkbox-show-label")) return;
+  const text = node.getAttribute("data-ewe-checkbox-text") || node.getAttribute("aria-label") || "";
+  syncLabeledInput(doc, node, text, "ewe-checkbox-label");
+}
+
+function popupAnchorId(popup) {
+  for (const cls of popup.classList) {
+    if (cls.startsWith("popup-anchor-")) {
+      const id = cls.slice("popup-anchor-".length);
+      if (id && popup.id !== id) return id;
+    }
+  }
+  return null;
+}
+
+function activeAnchoredPopovers(doc) {
+  if (!doc?.querySelectorAll) return [];
+  return Array.from(
+    doc.querySelectorAll('.picker-popover[class*="popup-anchor-"], #color-picker-popup[class*="popup-anchor-"]'),
+  ).filter(node => node.isConnected && !node.closest("[hidden]"));
+}
+
+function activeDismissiblePopovers(doc) {
+  if (!doc?.querySelectorAll) return [];
+  return Array.from(
+    doc.querySelectorAll(
+      '.picker-popover[class*="popup-anchor-"], #color-picker-popup[class*="popup-anchor-"], .popup-dropdown[class*="popup-anchor-"]',
+    ),
+  ).filter(node => node.isConnected && !node.closest("[hidden]"));
+}
+
+function positionAnchoredPopover(doc, popup) {
+  const anchorId = popupAnchorId(popup);
+  if (!anchorId) return;
+  const anchor = doc.getElementById(anchorId);
+  if (!anchor) return;
+  const win = doc.defaultView ?? globalThis;
+  const vw = win.innerWidth || doc.documentElement?.clientWidth || 1280;
+  const vh = win.innerHeight || doc.documentElement?.clientHeight || 900;
+  const pad = 8;
+  let gap = 8;
+  for (const cls of popup.classList) {
+    if (cls.startsWith("popup-gap-")) {
+      const parsed = Number(cls.slice("popup-gap-".length));
+      if (Number.isFinite(parsed) && parsed >= 0) gap = parsed;
+    }
+  }
+
+  popup.style.position = "fixed";
+  popup.style.zIndex = "70";
+  popup.style.margin = "0";
+  popup.style.right = "auto";
+  popup.style.bottom = "auto";
+
+  const ar = anchor.getBoundingClientRect();
+  const pr = popup.getBoundingClientRect();
+  if (!pr.width && !pr.height) return;
+
+  let left;
+  let top;
+  if (popup.classList.contains("popup-dropdown")) {
+    left = popup.classList.contains("popup-top-right") ? ar.right - pr.width : ar.left;
+    const belowTop = ar.bottom + gap;
+    const aboveTop = ar.top - pr.height - gap;
+    top = belowTop + pr.height <= vh - pad || belowTop <= vh - ar.top ? belowTop : aboveTop;
+  } else {
+    const rightSpace = vw - pad - (ar.right + gap);
+    const leftSpace = ar.left - gap - pad;
+    if (rightSpace >= pr.width) {
+      left = ar.right + gap;
+      top = ar.top;
+    } else if (leftSpace >= pr.width) {
+      left = ar.left - pr.width - gap;
+      top = ar.top;
+    } else {
+      left = ar.left;
+      const belowTop = ar.bottom + gap;
+      const aboveTop = ar.top - pr.height - gap;
+      top = belowTop + pr.height <= vh - pad || ar.top < vh - ar.bottom ? belowTop : aboveTop;
+    }
+  }
+
+  left = Math.max(pad, Math.min(left, vw - pr.width - pad));
+  top = Math.max(pad, Math.min(top, vh - pr.height - pad));
+  popup.style.left = Math.round(left) + "px";
+  popup.style.top = Math.round(top) + "px";
+}
+
+function syncAnchoredPopovers(doc) {
+  for (const popup of activeAnchoredPopovers(doc)) {
+    positionAnchoredPopover(doc, popup);
+  }
+}
+
+function dismissAnchoredPopover(doc, popup) {
+  const anchorId = popupAnchorId(popup);
+  const anchor = anchorId ? doc.getElementById(anchorId) : null;
+  if (
+    (popup.classList.contains("dismiss-on-trigger") || popup.classList.contains("popup-dropdown")) &&
+    anchor &&
+    !anchor.disabled
+  ) {
+    anchor.click();
+    return true;
+  }
+  if (popup.matches?.(":popover-open")) {
+    popup.hidePopover();
+    return true;
+  }
+  return false;
+}
+
+function installAnchoredPopoverWiring(doc) {
+  if (!doc?.addEventListener || doc.__eweAnchoredPopoverWiring) return;
+  doc.__eweAnchoredPopoverWiring = true;
+  const win = doc.defaultView ?? globalThis;
+  const reposition = () => syncAnchoredPopovers(doc);
+  doc.addEventListener("scroll", reposition, true);
+  win.addEventListener?.("resize", reposition);
+  doc.addEventListener("click", event => {
+    const popovers = activeDismissiblePopovers(doc);
+    if (popovers.length === 0) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('[primal\\:onclick], button, a, input, select, textarea')) return;
+    for (const popup of popovers) {
+      if (popup.contains(event.target)) continue;
+      const anchorId = popupAnchorId(popup);
+      const anchor = anchorId ? doc.getElementById(anchorId) : null;
+      if (anchor && anchor.contains(event.target)) continue;
+      dismissAnchoredPopover(doc, popup);
+    }
+  });
+  doc.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    const popovers = activeDismissiblePopovers(doc);
+    const top = popovers.at(-1);
+    if (top && dismissAnchoredPopover(doc, top)) {
+      event.preventDefault();
+    }
+  });
+}
+
+function syncRadioGroups(doc) {
+  for (const group of doc.querySelectorAll(".ewe-radio-group")) {
+    if (!group.getAttribute("role")) group.setAttribute("role", "radiogroup");
+    const inputs = Array.from(group.querySelectorAll('input[type="radio"]'));
+    if (inputs.length === 0) continue;
+    const groupName = group.id || group.getAttribute("data-radio-group") || "ewe-radio-group";
+    const enabled = inputs.filter(input => !input.disabled && input.getAttribute("aria-disabled") !== "true");
+    const active = enabled.find(input => input.checked) ?? enabled[0] ?? null;
+    for (const input of inputs) {
+      if (input.name !== groupName) input.name = groupName;
+      input.tabIndex = input === active ? 0 : -1;
+    }
+    if (!wiredRadioGroups.has(group)) {
+      wiredRadioGroups.add(group);
+      group.addEventListener("keydown", event => {
+        if (!["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].includes(event.key)) return;
+        const target = event.target;
+        if (!(target?.tagName === "INPUT" && target.type === "radio" && group.contains(target))) return;
+        const currentInputs = Array.from(group.querySelectorAll('input[type="radio"]'));
+        const currentEnabled = currentInputs.filter(
+          input => !input.disabled && input.getAttribute("aria-disabled") !== "true",
+        );
+        const index = currentEnabled.indexOf(target);
+        if (index < 0 || currentEnabled.length === 0) return;
+        event.preventDefault();
+        const delta = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+        const next = currentEnabled[(index + delta + currentEnabled.length) % currentEnabled.length];
+        for (const input of currentInputs) input.tabIndex = input === next ? 0 : -1;
+        next.focus({ preventScroll: true });
+        next.click();
+      });
+    }
+  }
+}
+
+function syncTimeFields(doc) {
+  for (const group of doc.querySelectorAll(".time-segments")) {
+    if (wiredTimeFields.has(group)) continue;
+    wiredTimeFields.add(group);
+    group.addEventListener("keydown", event => {
+      const target = event.target;
+      if (!(target && target.classList?.contains("time-segment") && group.contains(target))) return;
+      if (target.disabled || target.getAttribute("aria-disabled") === "true") return;
+      const segments = Array.from(group.querySelectorAll(".time-segment")).filter(
+        el => !el.disabled && el.getAttribute("aria-disabled") !== "true",
+      );
+      const index = segments.indexOf(target);
+      if (index < 0) return;
+
+      const dispatchSegmentValue = nextValue => {
+        const previous = target.value;
+        target.value = nextValue;
+        try {
+          target.click();
+        } finally {
+          target.value = previous;
+        }
+      };
+
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        const dir = event.key === "ArrowUp" ? "up" : "down";
+        const base = (target.value || "").split(":")[0];
+        if (base) dispatchSegmentValue(`${base}:${dir}`);
+        return;
+      }
+
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        const delta = event.key === "ArrowRight" ? 1 : -1;
+        const next = segments[index + delta];
+        if (next) next.focus({ preventScroll: true });
+        return;
+      }
+
+      if (target.classList.contains("time-period-segment") && /^[aApP]$/.test(event.key)) {
+        event.preventDefault();
+        const period = event.key.toLowerCase() === "a" ? "am" : "pm";
+        dispatchSegmentValue(`period:${period}`);
+      }
+    });
+  }
+}
+
+function syncLabeledInput(doc, input, text, labelClass) {
+  const existing = labeledInputWrappers.get(input);
+  if (!text) {
+    if (existing) {
+      const { label } = existing;
+      if (label.parentNode) label.parentNode.insertBefore(input, label);
+      label.remove();
+      labeledInputWrappers.delete(input);
+    }
+    return;
+  }
+  if (existing) {
+    existing.label.className = labelClass;
+    existing.span.textContent = text;
+    return;
+  }
+  const label = doc.createElement("label");
+  label.className = labelClass;
+  if (input.hasAttribute("hidden")) label.setAttribute("hidden", "");
+  const span = doc.createElement("span");
+  span.textContent = text;
+  const extraChildren = Array.from(input.childNodes);
+  if (input.parentNode) input.parentNode.insertBefore(label, input);
+  label.appendChild(input);
+  label.appendChild(span);
+  for (const child of extraChildren) label.appendChild(child);
+  labeledInputWrappers.set(input, { label, span, labelClass });
+}
+
 // Portable marks use unit coordinates and straight red, green, blue and alpha bytes.
+const DEFAULT_COLOR_WHEEL_CONFIG = Object.freeze({
+  radiusFraction: 0.48,
+  indicatorRadiusFraction: 0.056,
+  dragThrottleMs: 40,
+});
+
+function hsvToRgbBytes(hueDeg, sat, val) {
+  const h = ((hueDeg % 360) + 360) % 360;
+  const c = val * sat;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = val - c;
+  let r1 = 0, g1 = 0, b1 = 0;
+  if (h < 60) [r1, g1, b1] = [c, x, 0];
+  else if (h < 120) [r1, g1, b1] = [x, c, 0];
+  else if (h < 180) [r1, g1, b1] = [0, c, x];
+  else if (h < 240) [r1, g1, b1] = [0, x, c];
+  else if (h < 300) [r1, g1, b1] = [x, 0, c];
+  else [r1, g1, b1] = [c, 0, x];
+  return [
+    Math.round(Math.max(0, Math.min(1, r1 + m)) * 255),
+    Math.round(Math.max(0, Math.min(1, g1 + m)) * 255),
+    Math.round(Math.max(0, Math.min(1, b1 + m)) * 255),
+  ];
+}
+
+const wheelBackdropCache = new Map();
+function colorWheelBackdrop(doc, w, h, radiusFraction) {
+  const key = w + "x" + h;
+  const cached = wheelBackdropCache.get(key);
+  if (cached) return cached;
+  const off = doc.createElement("canvas");
+  off.width = w;
+  off.height = h;
+  const ctx = off.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  const data = img.data;
+  const cx = w / 2;
+  const cy = h / 2;
+  const radius = Math.min(w, h) * radiusFraction;
+  for (let py = 0; py < h; py++) {
+    const dy = py + 0.5 - cy;
+    for (let px = 0; px < w; px++) {
+      const dx = px + 0.5 - cx;
+      const dist = Math.hypot(dx, dy);
+      const edgeAlpha = Math.max(0, Math.min(1, radius + 0.75 - dist));
+      if (edgeAlpha <= 0) continue;
+      const sat = Math.min(1, dist / Math.max(1, radius));
+      const hue = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
+      const [r, g, b] = hsvToRgbBytes(hue, sat, 1);
+      const idx = (py * w + px) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = Math.round(edgeAlpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  if (wheelBackdropCache.size > 16) wheelBackdropCache.clear();
+  wheelBackdropCache.set(key, off);
+  return off;
+}
+
+function readWheelStateFromDrawing(canvas, drawing, config) {
+  const raw = typeof canvas.value === "string" ? canvas.value : "";
+  const parts = raw.split(",");
+  if (parts.length === 2) {
+    const hue = Number(parts[0]);
+    const sat = Number(parts[1]);
+    if (Number.isFinite(hue) && Number.isFinite(sat)) {
+      const clampedHue = ((hue % 360) + 360) % 360;
+      const clampedSat = Math.max(0, Math.min(100, sat));
+      const angle = (clampedHue * Math.PI) / 180 - Math.PI / 2;
+      const radius = (clampedSat / 100) * config.radiusFraction;
+      return {
+        hue: clampedHue,
+        sat: clampedSat,
+        nx: 0.5 + radius * Math.cos(angle),
+        ny: 0.5 + radius * Math.sin(angle),
+      };
+    }
+  }
+  const fill = drawing.marks.find(m => m.name === "wheel-indicator-fill");
+  if (fill && fill.commands.length > 0) {
+    let minX = 1, maxX = 0, minY = 1, maxY = 0;
+    for (const c of fill.commands) {
+      if (c.verb === wire.DrawingVerb.Close) continue;
+      if (c.x < minX) minX = c.x;
+      if (c.x > maxX) maxX = c.x;
+      if (c.y < minY) minY = c.y;
+      if (c.y > maxY) maxY = c.y;
+    }
+    const nx = (minX + maxX) / 2;
+    const ny = (minY + maxY) / 2;
+    const dx = nx - 0.5;
+    const dy = ny - 0.5;
+    const hue = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
+    const sat = Math.min(100, (Math.hypot(dx, dy) / config.radiusFraction) * 100);
+    return { hue, sat, nx, ny };
+  }
+  return { hue: 0, sat: 0, nx: 0.5, ny: 0.5 };
+}
+
+function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CONFIG) {
+  const host = canvas.ownerDocument.defaultView ?? globalThis;
+  const doc = canvas.ownerDocument;
+  canvas.style.cursor = "crosshair";
+  canvas.style.touchAction = "none";
+
+  let state = readWheelStateFromDrawing(canvas, drawing, config);
+  const fillMark = drawing.marks.find(m => m.name === "wheel-indicator-fill");
+  let fillColor = fillMark ? ("#" + fillMark.color.toString(16).padStart(8, "0")) : null;
+  let dragging = false;
+  let activePointer = null;
+  let lastDispatched = "";
+  let lastDispatchAt = 0;
+  let throttleTimer = null;
+  let rafId = 0;
+
+  const syncDataset = () => {
+    canvas.setAttribute("data-wheel-x", state.nx.toFixed(4));
+    canvas.setAttribute("data-wheel-y", state.ny.toFixed(4));
+  };
+  syncDataset();
+
+  const paintWheel = () => {
+    rafId = 0;
+    if (!canvas.isConnected) return;
+    const { width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const scale = host.devicePixelRatio || 1;
+    const w = Math.round(width * scale);
+    const h = Math.round(height * scale);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+
+    const backdrop = colorWheelBackdrop(doc, w, h, config.radiusFraction);
+    ctx.drawImage(backdrop, 0, 0);
+
+    const side = Math.min(w, h);
+    const tx = state.nx * w;
+    const ty = state.ny * h;
+    const thumbRadius = Math.max(4 * scale, side * config.indicatorRadiusFraction);
+    const [r, g, b] = hsvToRgbBytes(state.hue, state.sat / 100, 1);
+    const innerFill = dragging || !fillColor ? `rgb(${r}, ${g}, ${b})` : fillColor;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(tx, ty, thumbRadius, 0, Math.PI * 2);
+    ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+    ctx.shadowBlur = 4 * scale;
+    ctx.shadowOffsetY = 1 * scale;
+    ctx.fillStyle = innerFill;
+    ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.arc(tx, ty, thumbRadius, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(2, 2.5 * scale);
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(tx, ty, thumbRadius + Math.max(1, 1.25 * scale), 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(0.75, 0.9 * scale);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.28)";
+    ctx.stroke();
+  };
+
+  const schedulePaint = () => {
+    if (rafId) return;
+    if (host.requestAnimationFrame) rafId = host.requestAnimationFrame(paintWheel);
+    else { rafId = 1; queueMicrotask(paintWheel); }
+  };
+
+  const emitChange = (immediate) => {
+    const payload = `${Math.round(state.hue)},${Math.round(state.sat)}`;
+    if (payload === lastDispatched) return;
+    const fire = () => {
+      throttleTimer = null;
+      lastDispatchAt = Date.now();
+      lastDispatched = payload;
+      const target = (canvas.isConnected ? canvas : doc.getElementById(canvas.id)) ?? canvas;
+      target.value = payload;
+      const EventType = host.Event ?? globalThis.Event;
+      target.dispatchEvent(new EventType("change", { bubbles: true }));
+    };
+    if (immediate) {
+      if (throttleTimer !== null) { host.clearTimeout(throttleTimer); throttleTimer = null; }
+      fire();
+      return;
+    }
+    const elapsed = Date.now() - lastDispatchAt;
+    if (elapsed >= config.dragThrottleMs) {
+      fire();
+    } else if (throttleTimer === null) {
+      throttleTimer = host.setTimeout(fire, config.dragThrottleMs - elapsed);
+    }
+  };
+
+  const updateFromEvent = (event, shouldEmit, immediate) => {
+    const target = (canvas.isConnected ? canvas : doc.getElementById(canvas.id)) ?? canvas;
+    const rect = target.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const rawDx = (event.clientX - rect.left) / rect.width - 0.5;
+    const rawDy = (event.clientY - rect.top) / rect.height - 0.5;
+    const maxR = config.radiusFraction;
+    const dist = Math.hypot(rawDx, rawDy);
+    const clampedDist = Math.min(dist, maxR);
+    const scaleBack = dist > 1e-6 ? clampedDist / dist : 0;
+    const dx = rawDx * scaleBack;
+    const dy = rawDy * scaleBack;
+    const hue = ((Math.atan2(dy, dx) * 180) / Math.PI + 90 + 360) % 360;
+    const sat = Math.max(0, Math.min(100, (clampedDist / maxR) * 100));
+    state = { hue, sat, nx: 0.5 + dx, ny: 0.5 + dy };
+    fillColor = null;
+    syncDataset();
+    paintWheel();
+    if (shouldEmit) emitChange(immediate);
+  };
+
+  const onPointerDown = (event) => {
+    if (event.button !== undefined && event.button !== 0) return;
+    event.preventDefault();
+    dragging = true;
+    activePointer = event.pointerId ?? null;
+    lastDispatchAt = Date.now();
+    try {
+      if (activePointer !== null && canvas.setPointerCapture) canvas.setPointerCapture(activePointer);
+    } catch (_) {}
+    updateFromEvent(event, false, false);
+  };
+
+  const onPointerMove = (event) => {
+    if (!dragging) return;
+    if (activePointer !== null && event.pointerId !== undefined && event.pointerId !== activePointer) return;
+    updateFromEvent(event, true, false);
+  };
+
+  const finishDrag = (event) => {
+    if (!dragging) return;
+    if (activePointer !== null && event.pointerId !== undefined && event.pointerId !== activePointer) return;
+    updateFromEvent(event, true, true);
+    dragging = false;
+    try {
+      if (activePointer !== null && canvas.releasePointerCapture) canvas.releasePointerCapture(activePointer);
+    } catch (_) {}
+    activePointer = null;
+  };
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", finishDrag);
+  canvas.addEventListener("pointercancel", finishDrag);
+
+  const observer = new host.ResizeObserver(schedulePaint);
+  const unsubTheme = subscribeThemeChanges(doc, schedulePaint);
+  observer.observe(canvas);
+  queueMicrotask(paintWheel);
+
+  return {
+    disconnect() {
+      if (rafId && host.cancelAnimationFrame) host.cancelAnimationFrame(rafId);
+      if (throttleTimer !== null) host.clearTimeout(throttleTimer);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", finishDrag);
+      canvas.removeEventListener("pointercancel", finishDrag);
+      observer.disconnect();
+      unsubTheme();
+    },
+  };
+}
+
 const portableDrawings = new WeakMap();
 function bindPortableDrawing(canvas, drawing) {
   const names = new Set();
@@ -229,8 +1165,29 @@ function bindPortableDrawing(canvas, drawing) {
     }
     if (!segment) throw problem("BadFrame");
   }
+  portableDrawings.get(canvas)?.disconnect();
+  if (canvas.classList?.contains("color-sheet-wheel") || drawing.marks.some(m => m.name === "wheel-indicator-ring")) {
+    portableDrawings.set(canvas, bindColorWheelSurface(canvas, drawing, DEFAULT_COLOR_WHEEL_CONFIG));
+    return;
+  }
   const host = canvas.ownerDocument.defaultView ?? globalThis;
-  const paint = () => {
+  // Delegate interactive charts to the shared chart engine; keep plain icons lightweight.
+  if (isChartCanvas(canvas)) {
+    portableDrawings.set(canvas, bindChartSurface(canvas, drawing, wire));
+    return;
+  }
+  let delegated = null;
+  let rafId = 0;
+  const paintIcon = () => {
+    rafId = 0;
+    if (!canvas.isConnected) return;
+    if (isChartCanvas(canvas)) {
+      observer.disconnect();
+      unsubTheme();
+      delegated = bindChartSurface(canvas, drawing, wire);
+      portableDrawings.set(canvas, delegated);
+      return;
+    }
     const { width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return;
     const scale = host.devicePixelRatio || 1;
@@ -244,6 +1201,7 @@ function bindPortableDrawing(canvas, drawing) {
     const dx = contain ? side : w, dy = contain ? side : h;
     const x = v => (w - dx) / 2 + v * dx;
     const y = v => (h - dy) / 2 + v * dy;
+    const tint = host.getComputedStyle?.(canvas)?.getPropertyValue("--ewe-drawing-color")?.trim() || "";
     for (const mark of drawing.marks) {
       ctx.beginPath();
       for (const c of mark.commands) {
@@ -254,7 +1212,7 @@ function bindPortableDrawing(canvas, drawing) {
           case wire.DrawingVerb.Close: ctx.closePath(); break;
         }
       }
-      const color = "#" + mark.color.toString(16).padStart(8, "0");
+      const color = tint || ("#" + mark.color.toString(16).padStart(8, "0"));
       if (mark.strokeWidth) {
         ctx.strokeStyle = color;
         ctx.lineWidth = side * mark.strokeWidth;
@@ -265,10 +1223,23 @@ function bindPortableDrawing(canvas, drawing) {
       }
     }
   };
-  portableDrawings.get(canvas)?.disconnect();
-  const observer = new host.ResizeObserver(paint);
-  portableDrawings.set(canvas, observer);
+  const schedule = () => {
+    if (rafId) return;
+    if (host.requestAnimationFrame) rafId = host.requestAnimationFrame(paintIcon);
+    else { rafId = 1; queueMicrotask(paintIcon); }
+  };
+  const observer = new host.ResizeObserver(schedule);
+  const unsubTheme = subscribeThemeChanges(canvas.ownerDocument, schedule);
+  portableDrawings.set(canvas, {
+    disconnect() {
+      if (rafId && host.cancelAnimationFrame) host.cancelAnimationFrame(rafId);
+      observer.disconnect();
+      unsubTheme();
+      delegated?.disconnect();
+    },
+  });
   observer.observe(canvas);
+  queueMicrotask(paintIcon);
 }
 
 // The virtual list sends a zero-based row range with an exclusive end.
@@ -332,13 +1303,28 @@ function applyProp(node, id, type, value) {
       node.style[prop === "COLOR" ? "color" : "backgroundColor"] = "var(--ewe-color-" + value.id + ")"; break;
     case "ENABLED": case "HIDDEN": {
       const attr = prop === "HIDDEN" ? "hidden" : "disabled";
-      if (prop === "HIDDEN" ? v : !v) node.setAttribute(attr, "");
+      const hidden = prop === "HIDDEN";
+      if (hidden ? v : !v) node.setAttribute(attr, "");
       else node.removeAttribute(attr);
+      if (hidden) {
+        const wrapper = labeledInputWrappers.get(node);
+        if (wrapper) {
+          if (v) wrapper.label.setAttribute("hidden", "");
+          else wrapper.label.removeAttribute("hidden");
+        }
+      }
       break;
     }
     case "UTILITY_CLASSES": applyClasses(node, v); break;
     case "A11Y_LABEL": node.setAttribute("aria-label", v ?? ""); break;
-    case "SOURCE": node.setAttribute("src", v ?? ""); break;
+    case "SOURCE": {
+      let src = v ?? "";
+      if (src && !src.includes("/") && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(src)) {
+        src = "/explorer-media/" + (src.endsWith(".svg") ? src : src + ".svg");
+      }
+      node.setAttribute("src", src);
+      break;
+    }
     case "PLACEHOLDER": node.setAttribute("placeholder", v ?? ""); break;
     case "VALUE": node.value = v ?? ""; break;
     case "CHECKED":
@@ -428,6 +1414,7 @@ export class FrameApplicator {
     this.deps = deps;
     this.document = deps.document;
     installNamedFormWiring(this.document);
+    installAnchoredPopoverWiring(this.document);
     this.registry = deps.registry;
     this.elementListeners = new WeakMap();
     this.bindings = [];
@@ -454,6 +1441,9 @@ export class FrameApplicator {
     this.sharedKinds = new WeakMap();
     this.drawingTargets = [];
     this.drawingJobs = new Map();
+    this.pendingFocus = [];
+    this.rangeSliders = new Set();
+    this.modalOpenerStack = [];
   }
   bindDrawing(canvas, nodeId) {
     const graphics = this.deps.graphics;
@@ -586,6 +1576,7 @@ export class FrameApplicator {
       if (this.origin?.active && !this.origin.active()) { this.origin = previousOrigin; continue; }
       const previousRegistry = this.registry;
       this.registry = this.viewState(this.origin?.viewMount).registry;
+      const activeBeforeFlush = this.document.activeElement?.id || null;
       this.stats.frames++;
       for (let i = 0; i < msg.messagesLength(); i++) {
         try {
@@ -603,19 +1594,128 @@ export class FrameApplicator {
           if (!applied) this.report("UnknownBehaviour", {unitIndex:index,node:id,name:String(name)});
         } catch (error) { this.report("BadFrame",{unitIndex:index,node:id,detail:error.message}); }
       }
+      let newlyOpenedDialog = null;
+      const openDialogIds = new Set();
       for (const layer of this.layers) {
         if (!layer.isConnected) continue;
         const hidden = layer.closest("[hidden]") !== null;
         if (layer.tagName === "DIALOG") {
           if (hidden && layer.open) layer.close();
-          else if (!hidden && !layer.open) layer.showModal();
+          else if (!hidden) {
+            if (layer.id) openDialogIds.add(layer.id);
+            if (!layer.open) {
+              if (layer.id && !this.modalOpenerStack.some(entry => entry.dialogId === layer.id)) {
+                const activeNode = activeBeforeFlush ? this.document.getElementById(activeBeforeFlush) : null;
+                if (activeBeforeFlush && (!activeNode || !layer.contains(activeNode))) {
+                  this.modalOpenerStack.push({ dialogId: layer.id, openerId: activeBeforeFlush });
+                }
+              }
+              for (const skipped of layer.querySelectorAll(".skip-tab")) {
+                if (!skipped.hasAttribute("tabindex")) skipped.setAttribute("tabindex", "-1");
+              }
+              for (const scroller of layer.querySelectorAll(".kit-scrollbar-scroll")) {
+                if (!scroller.hasAttribute("tabindex")) scroller.setAttribute("tabindex", "0");
+                if (!scroller.__eweScrollKeys) {
+                  scroller.__eweScrollKeys = true;
+                  scroller.addEventListener("keydown", event => {
+                    if (event.key === "Home") {
+                      event.preventDefault();
+                      scroller.scrollTop = 0;
+                    } else if (event.key === "End") {
+                      event.preventDefault();
+                      scroller.scrollTop = scroller.scrollHeight;
+                    }
+                  });
+                }
+              }
+              for (const selectable of layer.querySelectorAll(".selectable-document [id]")) {
+                if (!selectable.hasAttribute("tabindex")) selectable.setAttribute("tabindex", "0");
+                if (!selectable.__eweSelectableWired) {
+                  selectable.__eweSelectableWired = true;
+                  selectable.addEventListener("mousedown", () => selectable.focus({ preventScroll: true }));
+                  selectable.addEventListener("keydown", event => {
+                    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
+                      event.preventDefault();
+                      const range = this.document.createRange();
+                      range.selectNodeContents(selectable);
+                      const selection = this.document.defaultView?.getSelection?.();
+                      if (selection) {
+                        selection.removeAllRanges();
+                        selection.addRange(range);
+                      }
+                    }
+                  });
+                }
+              }
+              layer.showModal();
+              newlyOpenedDialog = layer;
+            }
+          }
         } else {
           const open = layer.matches(":popover-open");
           if (hidden && open) layer.hidePopover();
           else if (!hidden && !open) layer.showPopover();
         }
       }
+      let restoreOpenerId = null;
+      while (this.modalOpenerStack.length > 0) {
+        const top = this.modalOpenerStack[this.modalOpenerStack.length - 1];
+        if (openDialogIds.has(top.dialogId)) break;
+        this.modalOpenerStack.pop();
+        restoreOpenerId = top.openerId;
+      }
+      if (restoreOpenerId) {
+        const opener = this.document.getElementById(restoreOpenerId);
+        if (opener && !opener.disabled && !opener.closest("[hidden], [inert]")) {
+          opener.focus({ preventScroll: true });
+        }
+      } else if (newlyOpenedDialog && newlyOpenedDialog.isConnected && newlyOpenedDialog.open) {
+        const candidate = Array.from(
+          newlyOpenedDialog.querySelectorAll(
+            "input:not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled):not(.skip-tab), [tabindex='0']"
+          )
+        ).find(node =>
+          node.closest("dialog") === newlyOpenedDialog && !node.closest("[hidden], [inert]")
+        );
+        if (candidate && this.document.activeElement !== candidate) {
+          candidate.focus({ preventScroll: true });
+        }
+      }
       for (const [canvas, nodeId] of this.drawingTargets.splice(0)) this.bindDrawing(canvas, nodeId);
+      for (const group of this.rangeSliders) {
+        if (!group.isConnected) continue;
+        const inputs = Array.from(group.children).filter(child => child.tagName === "INPUT" && child.type === "range");
+        if (inputs.length !== 2) continue;
+        const [lower, upper] = inputs;
+        const groupMin = Number(group.getAttribute("min") ?? 0);
+        const groupMax = Number(group.getAttribute("max") ?? 100);
+        const span = Math.max(1, groupMax - groupMin);
+        const lowVal = Number(lower.value);
+        const highVal = Number(upper.value);
+        const lowPct = Math.max(0, Math.min(100, ((lowVal - groupMin) / span) * 100));
+        const highPct = Math.max(0, Math.min(100, ((highVal - groupMin) / span) * 100));
+        group.style.setProperty("--ewe-range-low", lowPct + "%");
+        group.style.setProperty("--ewe-range-high", highPct + "%");
+        const lowMax = Number(lower.getAttribute("max") ?? groupMax);
+        const upMin = Number(upper.getAttribute("min") ?? groupMin);
+        lower.style.left = "0%";
+        lower.style.width = Math.max(0, Math.min(100, ((lowMax - groupMin) / span) * 100)) + "%";
+        upper.style.left = Math.max(0, Math.min(100, ((upMin - groupMin) / span) * 100)) + "%";
+        upper.style.width = Math.max(0, Math.min(100, ((groupMax - upMin) / span) * 100)) + "%";
+      }
+      syncRadioGroups(this.document);
+      syncTimeFields(this.document);
+      syncAnchoredPopovers(this.document);
+      syncCodeEditorsAndDiffs(this.document);
+      for (const target of this.pendingFocus.splice(0)) {
+        if (!target.isConnected || target.closest("[hidden], [inert]")) continue;
+        const focusable = target.matches("input, textarea, select, button, [tabindex]")
+          ? target
+          : target.querySelector("input, textarea, select, button, [tabindex]");
+        if (focusable && !focusable.disabled && this.document.activeElement !== focusable) {
+          focusable.focus({ preventScroll: true });
+        }
+      }
       this.registry = previousRegistry;
       this.origin = previousOrigin;
       this.deps.onApplied?.();
@@ -658,20 +1758,27 @@ export class FrameApplicator {
   }
   // A named field keeps its element, text, focus, and selection when a swap has the same input name.
   preserveNamedInput(target, replacement) {
-    if (target?.tagName !== "INPUT" || replacement?.tagName !== "INPUT") return false;
+    const editable = node => node?.tagName === "INPUT" || node?.tagName === "TEXTAREA";
+    if (!editable(target) || target.tagName !== replacement?.tagName) return false;
     const name = target.getAttribute("id");
     if (!name || name !== replacement.getAttribute("id")) return false;
     for (const attribute of Array.from(replacement.attributes ?? [])) {
       if (attribute.name !== "value" && attribute.name !== "primal-id") target.setAttribute(attribute.name, attribute.value);
     }
     target.className = replacement.className;
-    for (const [prop, field] of [["disabled", "disabled"], ["hidden", "hidden"], ["checked", "checked"]]) {
-      if (replacement[field] !== target[field]) target[prop] = replacement[field];
+    for (const [prop, field] of [["disabled", "disabled"], ["hidden", "hidden"], ["checked", "checked"], ["readOnly", "readOnly"]]) {
+      if (prop in target && replacement[field] !== target[field]) target[prop] = replacement[field];
+    }
+    const nextWrapper = labeledInputWrappers.get(replacement);
+    if (nextWrapper) {
+      syncLabeledInput(this.document, target, nextWrapper.span.textContent, nextWrapper.labelClass);
     }
     this.discard(replacement);
     return true;
   }
   discard(node) {
+    this.rangeSliders.delete(node);
+    labeledInputWrappers.delete(node);
     portableDrawings.get(node)?.disconnect();
     portableDrawings.delete(node);
     viewportBindings.get(node)?.();
@@ -887,7 +1994,7 @@ export class FrameApplicator {
       this.validatePlacementNames(reader, mount, Array.from(mount.childNodes));
       for (const node of Array.from(mount.childNodes)) { this.discard(node); node.remove(); }
       this.applyNested(reader, index);
-      mount.appendChild(this.node(reader.rootNode(), true));
+      mount.appendChild(mountedNode(this.node(reader.rootNode(), true)));
       return;
     }
     const selector = reader.target()?.unpack();
@@ -900,7 +2007,7 @@ export class FrameApplicator {
     const child = childSelector && this.placementTarget(childSelector, target, scope);
     if (childSelector && (!child || child.parentNode !== target)) throw problem(missing(childSelector), { detail: "Placement child missing" });
     this.validatePlacementNames(reader, scope, kind === "Swap" ? [target] : []);
-    if (kind === "Remove") { this.discard(target); target.remove(); return; }
+    if (kind === "Remove") { const mountTarget = mountedNode(target); this.discard(mountTarget); mountTarget.remove(); return; }
     if (kind === "Swap") {
       this.applyNested(reader, index);
       const replacement = this.node(reader.rootNode(), true);
@@ -914,8 +2021,10 @@ export class FrameApplicator {
           Array.from(replacement.querySelectorAll("[id]")).find(node => node.id === focused.id);
       }
       const restoreInlineScroll = preserveInlineScroll(target, replacement);
-      this.discard(target);
-      target.replaceWith(replacement);
+      const mountTarget = mountedNode(target);
+      const mountReplacement = mountedNode(replacement);
+      this.discard(mountTarget);
+      mountTarget.replaceWith(mountReplacement);
       restoreInlineScroll?.();
       if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" &&
           nextFocus.getAttribute("role") === focused.getAttribute("role") &&
@@ -925,12 +2034,12 @@ export class FrameApplicator {
       return;
     }
     this.applyNested(reader, index);
-    const root = this.node(reader.rootNode(), true);
+    const root = mountedNode(this.node(reader.rootNode(), true));
     switch (kind) {
       case "Append": target.appendChild(root); break;
-      case "Swap": target.replaceWith(root); break;
-      case "Before": target.insertBefore(root, child ?? target.firstChild); break;
-      case "After": target.insertBefore(root, child?.nextSibling ?? null); break;
+      case "Swap": mountedNode(target).replaceWith(root); break;
+      case "Before": target.insertBefore(root, mountedNode(child) ?? target.firstChild); break;
+      case "After": target.insertBefore(root, mountedNode(child)?.nextSibling ?? null); break;
       default: throw problem("UnknownOp");
     }
   }
@@ -948,6 +2057,7 @@ export class FrameApplicator {
         this.sharedKinds.set(el, wire.NodeKind[m.kind]);
         el.className = kind?.cls ?? "ewe-unknown";
         if (m.kind === wire.NodeKind.DRAWING_SURFACE) this.drawingTargets.push([el, m.nodeId]);
+        if (m.kind === wire.NodeKind.RANGE_SLIDER) this.rangeSliders.add(el);
         for (const [attr, value] of kind?.attrs ?? []) el.setAttribute(attr, value);
         el.setAttribute("primal-id", String(m.nodeId));
         if (m.kind === wire.NodeKind.OVERLAY && el.showPopover) {
@@ -961,13 +2071,62 @@ export class FrameApplicator {
           const options = { signal: controller.signal };
           if (m.kind !== wire.NodeKind.BOTTOM_SHEET) {
             this.layers.add(el);
-            el.addEventListener("cancel", event => {
-              event.preventDefault();
+            const triggerCancel = () => {
               const cancel = Array.from(el.querySelectorAll('.ewe-cancel-button'))
                 .find(node => node.closest("dialog") === el && !node.disabled && !node.closest("[hidden]")
                   && node.hasAttribute("primal:onclick"));
               cancel?.click();
+              return Boolean(cancel);
+            };
+            el.addEventListener("cancel", event => {
+              event.preventDefault();
+              triggerCancel();
             }, options);
+            el.addEventListener("keydown", event => {
+              if (event.key === "Tab" && el.open) {
+                const selector = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]';
+                const tabbable = Array.from(el.querySelectorAll(selector)).filter(node => {
+                  if (node.tabIndex < 0 || node.closest("[hidden], [inert]")) return false;
+                  if (node.closest("dialog") !== el) return false;
+                  const r = node.getBoundingClientRect();
+                  return r.width > 0 && r.height > 0;
+                });
+                if (tabbable.length > 0) {
+                  const first = tabbable[0];
+                  const last = tabbable[tabbable.length - 1];
+                  const active = d.activeElement;
+                  if (event.shiftKey && (active === first || !el.contains(active))) {
+                    event.preventDefault();
+                    last.focus({ preventScroll: true });
+                  } else if (!event.shiftKey && (active === last || !el.contains(active))) {
+                    event.preventDefault();
+                    first.focus({ preventScroll: true });
+                  }
+                }
+                return;
+              }
+              if (event.key !== "Escape") return;
+              if (event.target?.closest?.("dialog") !== el) return;
+              event.preventDefault();
+              event.stopPropagation();
+              triggerCancel();
+            }, options);
+            if (m.kind === wire.NodeKind.MODAL) {
+              el.addEventListener("click", event => {
+                if (
+                  event.target !== el
+                  || el.classList.contains("sheet-overlay-locked")
+                  || el.classList.contains("alert-dialog")
+                ) return;
+                const rect = el.getBoundingClientRect();
+                const syntheticZero = !event.isTrusted && event.clientX === 0 && event.clientY === 0;
+                const outside = syntheticZero
+                  || event.clientX < rect.left || event.clientX > rect.right
+                  || event.clientY < rect.top || event.clientY > rect.bottom;
+                if (!outside) return;
+                if (!triggerCancel() && el.open) el.close();
+              }, options);
+            }
           } else {
             wireBottomSheet(el, options);
           }
@@ -982,22 +2141,70 @@ export class FrameApplicator {
       }
       case "SetText": {
         const node = this.node(m.nodeId);
+        const kind = this.sharedKinds.get(node);
+        if (kind === "CHECKBOX" || kind === "RADIO") {
+          const text = m.text ?? "";
+          if (kind === "CHECKBOX") {
+            if (text) node.setAttribute("data-ewe-checkbox-text", text);
+            else node.removeAttribute("data-ewe-checkbox-text");
+          }
+          syncLabeledInput(d, node, text, kind === "RADIO" ? "ewe-radio-label" : "ewe-checkbox-label");
+          break;
+        }
+        if (kind === "TOGGLE") {
+          const text = m.text ?? "";
+          if (text) node.setAttribute("data-ewe-toggle-text", text);
+          else node.removeAttribute("data-ewe-toggle-text");
+          syncToggleLabel(d, node);
+          break;
+        }
         for (const child of Array.from(node.childNodes)) this.discard(child);
         node.textContent = m.text ?? ""; break;
       }
-      case "SetProp": applyProp(this.node(m.nodeId), m.prop, m.valueType, m.value); break;
-      case "AppendChild": this.node(m.parentId).appendChild(this.node(m.childId, true)); break;
-      case "InsertBefore": {
-        const parent = this.node(m.parentId);
-        const before = this.node(m.beforeId);
-        parent.insertBefore(this.node(m.childId, true), before);
+      case "SetProp": {
+        const node = this.node(m.nodeId);
+        applyProp(node, m.prop, m.valueType, m.value);
+        if (m.prop === wire.PropId.A11Y_LABEL && this.sharedKinds.get(node) === "RADIO") {
+          syncLabeledInput(d, node, m.value?.v ?? "", "ewe-radio-label");
+        }
+        if (this.sharedKinds.get(node) === "CHECKBOX" &&
+            (m.prop === wire.PropId.A11Y_LABEL || m.prop === wire.PropId.UTILITY_CLASSES)) {
+          syncCheckboxLabel(d, node);
+        }
+        if (this.sharedKinds.get(node) === "TOGGLE" &&
+            (m.prop === wire.PropId.A11Y_LABEL || m.prop === wire.PropId.UTILITY_CLASSES || m.prop === wire.PropId.ID)) {
+          syncToggleLabel(d, node);
+        }
+        if (m.prop === wire.PropId.UTILITY_CLASSES && node.classList.contains("focus-on-update")) {
+          this.pendingFocus.push(node);
+        }
         break;
       }
-      case "Remove": { const node = this.node(m.nodeId); this.discard(node); node.remove(); this.registry.unregister(m.nodeId); break; }
+      case "AppendChild": {
+        const parent = this.node(m.parentId);
+        const container = labeledInputWrappers.get(parent)?.label ?? parent;
+        container.appendChild(mountedNode(this.node(m.childId, true)));
+        break;
+      }
+      case "InsertBefore": {
+        const parent = this.node(m.parentId);
+        const container = labeledInputWrappers.get(parent)?.label ?? parent;
+        const before = mountedNode(this.node(m.beforeId));
+        container.insertBefore(mountedNode(this.node(m.childId, true)), before);
+        break;
+      }
+      case "Remove": {
+        const node = this.node(m.nodeId);
+        const mountTarget = mountedNode(node);
+        this.discard(mountTarget);
+        mountTarget.remove();
+        this.registry.unregister(m.nodeId);
+        break;
+      }
       case "BindAction": case "UnbindAction": {
         const el = this.node(m.nodeId);
         const liveEdit = m.event === wire.EventId.CHANGE
-          && ["SEARCH_INPUT", "TEXT_INPUT"].includes(this.sharedKinds.get(el));
+          && ["SEARCH_INPUT", "TEXT_INPUT", "TEXTAREA"].includes(this.sharedKinds.get(el));
         const event = liveEdit ? "input" : vocab.WEB_EVENTS[m.event];
         if (!event) throw problem("UnknownOp");
         if (m.event === wire.EventId.SCROLL_VIEWPORT) {

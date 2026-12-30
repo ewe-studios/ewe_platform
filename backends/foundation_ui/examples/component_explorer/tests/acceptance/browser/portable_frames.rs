@@ -38,20 +38,23 @@ fn scrolling_the_virtual_list_replaces_the_row_range() {
         page.goto(address).unwrap();
         wait_until_ready(page);
         click(page, "VirtualList");
-        read(page, "virtual-list-row-1", "Row 1");
+        read(page, "virtual-list-row-1-0", "row: 1");
         block_on_future_scoped(page.wait_for_observation(
-            "The virtual list has a scroll range",
+            "The virtual list settles its initial viewport range",
             TIMEOUT,
             POLL,
             || {
-                page.eval("document.getElementById('virtual-list-rows')?.scrollHeight >= 50 * 28")
-                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+                page.eval(
+                    "document.getElementById('virtual-list-visible-range')?.textContent !== 'Visible: 0..0' \
+                     && document.getElementById('virtual-list-rows')?.scrollHeight >= 80 * 34",
+                )
+                .map(|value| (value.as_bool() == Some(true)).then_some(()))
             },
         ))
         .unwrap();
-        page.eval("document.getElementById('virtual-list-rows').scrollTop = 49 * 28")
+        page.eval("document.getElementById('virtual-list-rows').scrollTop = 80 * 34")
             .unwrap();
-        read(page, "virtual-list-row-50", "Row 50");
+        read(page, "virtual-list-row-80-0", "row: 80");
         assert_eq!(
             page.eval("document.getElementById('virtual-list-row-1') === null")
                 .unwrap(),

@@ -36,10 +36,7 @@ impl<D: ReadGallery> GallerySteps<D> {
                 PageControl::Editor(label) => panic!("Unexpected editor {label}"),
             })
             .collect();
-        assert_eq!(
-            actions,
-            ["Back to components", "Replay", "Open related story"]
-        );
+        assert_eq!(actions, ["Back to components", "Replay"]);
     }
     pub(in crate::chart) fn when_i_set_the_panel_width(&mut self, width: u16) {
         self.cards = Some(

@@ -1,4 +1,4 @@
-use super::protocol::{Input, Item, TreePanel};
+use super::protocol::{IconKind, Input, Item, TreePanel};
 
 #[derive(Debug)]
 pub(super) enum Observation {
@@ -8,6 +8,11 @@ pub(super) enum Observation {
     Focused(Item),
     Text(Item, &'static str),
     Value(Item, &'static str),
+    Icon(Item, IconKind),
+    Above(Item, Item),
+    IndentDelta(Item, Item, f32),
+    Clipboard(&'static str),
+    Log(&'static str),
     CommandCount(usize),
 }
 
@@ -22,11 +27,6 @@ impl<'a, D: TreePanel> FileTree<'a, D> {
         for &input in setup {
             self.apply(input).await;
         }
-    }
-
-    pub(super) async fn given_the_command_count(&mut self, count: usize) {
-        self.given_observations(&[Observation::CommandCount(count)])
-            .await;
     }
 
     pub(super) async fn when(&mut self, input: Input) {
@@ -65,10 +65,46 @@ impl<'a, D: TreePanel> FileTree<'a, D> {
                         "{expected:?}"
                     );
                 }
+                Icon(item, kind) => {
+                    assert_eq!(self.0.icon(item).await, Some(kind), "{expected:?}");
+                }
+                Above(upper, lower) => {
+                    assert!(self.0.above(upper, lower).await, "{expected:?}");
+                }
+                IndentDelta(child, parent, expected_px) => {
+                    let delta = self
+                        .0
+                        .indent_delta(child, parent)
+                        .await
+                        .unwrap_or_else(|| panic!("Measure indent for {expected:?}"));
+                    assert!(
+                        (delta - expected_px).abs() < 0.5,
+                        "{expected:?}: got {delta}"
+                    );
+                }
+                Clipboard(text) => {
+                    assert_eq!(
+                        self.0.clipboard_text().await.as_deref(),
+                        Some(text),
+                        "{expected:?}"
+                    );
+                }
+                Log(line) => {
+                    assert_eq!(
+                        self.0.hidden_text(Item::Result).await.as_deref(),
+                        Some(line),
+                        "{expected:?}"
+                    );
+                    assert!(
+                        !self.0.visible(Item::Result).await,
+                        "Diagnostic log must stay hidden"
+                    );
+                }
                 CommandCount(count) => {
                     assert_eq!(
-                        self.0.text(Item::Count).await,
-                        Some(format!("Commands: {count}"))
+                        self.0.hidden_text(Item::Count).await,
+                        Some(format!("Commands: {count}")),
+                        "{expected:?}"
                     );
                 }
             }
@@ -81,18 +117,10 @@ impl<'a, D: TreePanel> FileTree<'a, D> {
             .text(Item::Instructions)
             .await
             .expect("Read File tree instructions");
-        assert!(instructions.contains("Enter") && instructions.contains("Right-click"));
-    }
-
-    pub(super) async fn then_the_path_matches_a_selected_root(&mut self) {
-        match self.0.text(Item::Path).await.as_deref() {
-            Some("Documents") => {
-                self.then(&[Observation::Selected(Item::Folder, true)])
-                    .await;
-            }
-            Some("Notes.txt") => self.then(&[Observation::Selected(Item::Notes, true)]).await,
-            path => panic!("Select Item must choose a loaded root, got {path:?}"),
-        }
+        assert!(
+            instructions.contains("enter") && instructions.contains("Right-click"),
+            "Unexpected instructions: {instructions}"
+        );
     }
 
     async fn apply(&mut self, input: Input) {

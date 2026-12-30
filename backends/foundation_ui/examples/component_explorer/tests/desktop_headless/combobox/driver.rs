@@ -384,6 +384,16 @@ impl Gallery {
     pub(super) fn show_choices(&mut self, picker: Picker) -> bool {
         self.click(Target::Item(picker, Part::Trigger))
     }
+    pub(super) fn click_background(&mut self) -> bool {
+        let Some(bounds) = self.0.named_bounds("panel-description") else {
+            return false;
+        };
+        let point = gpui::point(bounds.right() - px(4.), bounds.center().y);
+        self.0.pointer_press(point);
+        self.0.pointer_release(point);
+        self.0.redraw();
+        true
+    }
     pub(super) fn open_by_keyboard(&mut self, picker: Picker) -> bool {
         self.activate(Target::Item(picker, Part::Trigger))
     }

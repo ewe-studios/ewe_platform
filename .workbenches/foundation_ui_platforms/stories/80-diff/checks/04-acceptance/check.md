@@ -49,3 +49,18 @@ Case 31 uses `next_after_description_uses_the_scroll_limit`. Check the alternate
 If the last row already fits, verify wrapping instead. Record the viewport and last visible row.
 The [visual checklist](visuals.md) lists the observations that require separate comparison.
 A failed lookup of a control or asset leaves the associated behavior unverified.
+
+## Observed results (2026-12-24, `foundation-ui/stories-embedded-media`)
+
+- Gallery module: `backends/foundation_ui/src/stories/explorer/panels/messages/diff_gallery.rs` renders the Kit Diff gallery using `foundation_ui::components::diff::{Annotation, Choice, Document, File, Hunk, Pair, Position, Side, Span}`, `Scrollbar`, `Menu`, `Switch`, `TextInput`, `Clipboard`, and `Icon`, covering all eleven fixtures, Unified and Split modes, Previous/Next change navigation, search, display options, inline review resolve/reopen/add, overflow warning, fold gaps, and merge conflict choices while preserving `diff-next`, `diff-previous`, `diff-line-1`, `diff-unchanged`, and `diff-reset` for workflow tests.
+- `foundation_ui` strict Clippy (`cargo clippy --locked -p foundation_ui --no-deps --features stories --tests -- -D warnings`): passed with zero warnings.
+- `foundation_ui` tests (`cargo test --locked -p foundation_ui --features stories`): 145 passed, 0 failed (includes 6 `diff::*` unit tests).
+- `component_explorer` integration tests (`cargo test --locked -p component_explorer --test integration -- panels server_sessions::diff_table_tree`): 19 passed, 0 failed (16 `panels::*` tests including `panels::messages::message_details_use_named_document_and_conversation_actions`, `server_collection_interrupt_and_message_panels_open_all_twenty_eight_details`, and `signed_diff_preserves_independent_sessions_and_options`).
+- `component_explorer` desktop headless Diff acceptance tests (`cargo test --locked -p component_explorer --test desktop_headless --features desktop-headless-acceptance -- diff:: --skip editor_diff:: --test-threads=1`): 86 passed, 0 failed (all 43 scenarios in `desktop_local` and all 43 scenarios in `desktop_in_process_server`).
+- `desktop_visual_compare` (`EWE_VISUAL_FILTER="67-table,80-diff"`): `80-diff` light stage (`1772x1586 -> 921x824`) passed with `SSIM 0.740`, `DeltaE 4.63`, `MeanDiff 10.18`, `DiffPct 25.0%` (`side_by_side_light.png`).
+
+## Remaining gaps
+
+- Run `cargo clippy --locked -p component_explorer --no-deps --all-features --tests -- -D warnings` cleanly once sibling test/gallery lint fixes land (`diff` files have zero clippy warnings).
+- Keyboard multi-line Shift+Up and Shift+Down range extension inside unified Diff awaits host keybinding support in `foundation_ui_native/src/desktop/host/named_keys.rs`.
+- Obtain dark Diff reference capture and Split/state captures for further visual comparison.

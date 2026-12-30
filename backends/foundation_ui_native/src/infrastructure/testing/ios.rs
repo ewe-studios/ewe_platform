@@ -8,11 +8,21 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
+use foundation_netio::shared::http::SendSafeBody;
 use foundation_tasks::{ProcessCommand, TaskError, TaskResult};
 use foundation_testing::http::{HttpResponse, TestHttpServer};
 use serde::de::DeserializeOwned;
 
 use crate::tasks::device::ios::Simulator;
+
+pub use super::ios_driver::{
+    IosAcceptanceBridge, IosCommand, IosCommandResponse, IosDriverConfig, IosElementFrame,
+    IosElementState,
+};
+
+/// Default maximum response body size for `Mailbox` JSON observations (1 MiB,
+/// matching common server request-body defaults such as nginx `client_max_body_size`).
+pub const DEFAULT_MAILBOX_MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 
 /// A loopback service for one `XCTest` case.
 pub struct Mailbox<T> {
@@ -23,9 +33,18 @@ pub struct Mailbox<T> {
 
 impl<T: DeserializeOwned + Send + 'static> Default for Mailbox<T> {
     fn default() -> Self {
+        Self::with_max_response_bytes(DEFAULT_MAILBOX_MAX_RESPONSE_BYTES)
+    }
+}
+
+impl<T: DeserializeOwned + Send + 'static> Mailbox<T> {
+    /// Create a loopback mailbox with a configurable maximum observation payload size.
+    #[must_use]
+    pub fn with_max_response_bytes(max_response_bytes: usize) -> Self {
         let (send, observations) = async_channel::unbounded();
         let commands = Arc::new(Mutex::new(VecDeque::new()));
         let queue = Arc::clone(&commands);
+        let max_bytes = max_response_bytes.max(1);
         let server = TestHttpServer::with_response(move |request| {
             let path = request.path.url.as_str();
             match path {
@@ -37,6 +56,29 @@ impl<T: DeserializeOwned + Send + 'static> Default for Mailbox<T> {
                         .unwrap_or_else(|| "wait".to_owned()),
                 ),
                 "/finished" => HttpResponse::ok("finished"),
+                "/observed" => {
+                    let payload: &[u8] = match &request.body {
+                        SendSafeBody::Bytes(bytes) => bytes.as_slice(),
+                        SendSafeBody::Text(text) => text.as_bytes(),
+                        SendSafeBody::None
+                        | SendSafeBody::LineFeedStream(_)
+                        | SendSafeBody::Stream(_)
+                        | SendSafeBody::ChunkedStream(_)
+                        | SendSafeBody::SseStream(_) => {
+                            return HttpResponse::status(400, "Missing observation body");
+                        }
+                    };
+                    if payload.len() > max_bytes {
+                        return HttpResponse::status(413, "Observation exceeds max_response_bytes");
+                    }
+                    let Some(value) = serde_json::from_slice::<T>(payload).ok() else {
+                        return HttpResponse::status(400, "Invalid observation JSON");
+                    };
+                    match send.try_send(value) {
+                        Ok(()) => HttpResponse::ok("recorded"),
+                        Err(_) => HttpResponse::status(410, "The test session has ended"),
+                    }
+                }
                 _ => {
                     let Some(report) = path.strip_prefix("/observed-") else {
                         return HttpResponse::status(404, "Unknown request");
@@ -44,10 +86,13 @@ impl<T: DeserializeOwned + Send + 'static> Default for Mailbox<T> {
                     let Some((_, payload)) = report.split_once('/') else {
                         return HttpResponse::status(400, "Missing observation");
                     };
-                    let Some(value) = hex::decode(payload)
-                        .ok()
-                        .and_then(|bytes| serde_json::from_slice::<T>(&bytes).ok())
-                    else {
+                    let Some(bytes) = hex::decode(payload).ok() else {
+                        return HttpResponse::status(400, "Invalid observation hex");
+                    };
+                    if bytes.len() > max_bytes {
+                        return HttpResponse::status(413, "Observation exceeds max_response_bytes");
+                    }
+                    let Some(value) = serde_json::from_slice::<T>(&bytes).ok() else {
                         return HttpResponse::status(400, "Invalid observation");
                     };
                     match send.try_send(value) {

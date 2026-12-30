@@ -1,5 +1,5 @@
 use crate::clipboard::protocol::{Action, Driver, Input, Layout, Paint, Reading};
-use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
 use gpui::{Bounds, Pixels};
 pub(in crate::clipboard) struct Desktop(HeadlessDesktop);
 const FIELD: &str = "clipboard-input";
@@ -32,17 +32,16 @@ impl Desktop {
     }
     fn click(&mut self, name: &str) {
         let p = self.bounds(name).center();
-        self.0.pointer_press(p);
-        self.0.pointer_release(p);
+        self.0.pointer_click(p);
         self.0.redraw();
     }
     fn replace(&mut self, name: &str, text: &str) {
         let old = self.0.named_value(name).expect("Read field");
         if self.0.focus_named(name) {
-            self.0.press_key("end");
-            for _ in old.chars() {
-                self.0.press_key("backspace");
-            }
+            let mut keys = Vec::with_capacity(1 + old.chars().count());
+            keys.push("end");
+            keys.extend(std::iter::repeat_n("backspace", old.chars().count()));
+            self.0.press_keys(&keys);
             crate::type_into(&mut self.0, name, text);
             self.0.redraw();
         }

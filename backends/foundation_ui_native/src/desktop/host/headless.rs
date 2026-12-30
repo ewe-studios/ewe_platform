@@ -1,17 +1,117 @@
 //! Exercise the desktop surface on GPUI's simulated platform.
 
-use std::{cell::RefCell, collections::BTreeMap, num::NonZeroUsize, rc::Rc, sync::Arc};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, HashMap},
+    future::Future,
+    num::NonZeroUsize,
+    path::PathBuf,
+    pin::pin,
+    rc::Rc,
+    sync::{Arc, Mutex, OnceLock},
+    task::{Context, Poll, Waker},
+    time::SystemTime,
+};
 
 use gpui::{
-    point, px, AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
-    IntoElement, LayoutId, Pixels, ScrollEvent, Size, TestApp, TestAppWindow, Window, WindowBounds,
-    WindowOptions,
+    AnyElement, App, AppContext, Asset, Bounds, Element, ElementId, GlobalElementId,
+    ImageAssetLoader, ImageCache, ImageCacheError, ImgResourceLoader, InspectorElementId,
+    IntoElement, LayoutId, Pixels, RenderImage, Resource, ScrollEvent, Size, TestApp,
+    TestAppWindow, Window, WindowBounds, WindowOptions, point, px,
 };
 
+use foundation_theme::compiled::{CompiledNativeTheme, KnownProp};
+
 use super::{
-    bind_focus_keys, find_node_id, DesktopNode, DesktopView, GeneratedTheme, ImagePathLookup,
-    LaunchAssets, NativeCore, NativeStyleValues, Surface,
+    DesktopNode, DesktopView, GeneratedTheme, ImagePathLookup, LaunchAssets, NativeCore, Surface,
+    bind_focus_keys, find_node_id,
 };
+
+static DEFAULT_PLATFORM_TEXT_SYSTEM: OnceLock<Arc<dyn gpui::PlatformTextSystem>> = OnceLock::new();
+
+fn default_platform_text_system() -> Arc<dyn gpui::PlatformTextSystem> {
+    Arc::clone(DEFAULT_PLATFORM_TEXT_SYSTEM.get_or_init(gpui_platform::current_text_system))
+}
+
+type ImageCacheKey = (PathBuf, Option<SystemTime>, u64);
+type CachedImageEntry = Result<Arc<RenderImage>, String>;
+type CachedSvgEntry = Option<Arc<[u8]>>;
+
+static HEADLESS_IMAGE_CACHE: OnceLock<Mutex<HashMap<ImageCacheKey, CachedImageEntry>>> =
+    OnceLock::new();
+static HEADLESS_SVG_CACHE: OnceLock<Mutex<HashMap<ImageCacheKey, CachedSvgEntry>>> =
+    OnceLock::new();
+
+/// Read an SVG file once per file version so headless frames avoid async `SvgAsset` redraws.
+pub(super) fn read_svg_bytes(path: &std::path::Path) -> Option<Arc<[u8]>> {
+    let metadata = std::fs::metadata(path).ok()?;
+    let key = (
+        path.to_path_buf(),
+        metadata.modified().ok(),
+        metadata.len(),
+    );
+    let cache = HEADLESS_SVG_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock() {
+        if let Some(entry) = guard.get(&key) {
+            return entry.clone();
+        }
+    }
+    let bytes = std::fs::read(path).ok().map(Arc::<[u8]>::from);
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(key, bytes.clone());
+    }
+    bytes
+}
+
+/// Load local images synchronously on the simulated host to avoid one full redraw per image.
+pub(super) struct SyncImageCache;
+
+impl ImageCache for SyncImageCache {
+    fn load(
+        &mut self,
+        resource: &Resource,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
+        let Resource::Path(path) = resource else {
+            return window.use_asset::<ImgResourceLoader>(resource, cx);
+        };
+        let metadata = match std::fs::metadata(path.as_ref()) {
+            Ok(metadata) => metadata,
+            Err(error) => return Some(Err(ImageCacheError::Io(Arc::new(error)))),
+        };
+        let key = (
+            path.to_path_buf(),
+            metadata.modified().ok(),
+            metadata.len(),
+        );
+        let cache = HEADLESS_IMAGE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+        if let Ok(guard) = cache.lock() {
+            if let Some(entry) = guard.get(&key) {
+                return Some(
+                    entry
+                        .clone()
+                        .map_err(|message| ImageCacheError::Asset(message.into())),
+                );
+            }
+        }
+        let mut future = pin!(ImageAssetLoader::load(resource.clone(), cx));
+        let mut task_cx = Context::from_waker(Waker::noop());
+        match future.as_mut().poll(&mut task_cx) {
+            Poll::Ready(result) => {
+                let cached = result
+                    .as_ref()
+                    .map(Arc::clone)
+                    .map_err(ToString::to_string);
+                if let Ok(mut guard) = cache.lock() {
+                    guard.insert(key, cached);
+                }
+                Some(result)
+            }
+            Poll::Pending => window.use_asset::<ImgResourceLoader>(resource, cx),
+        }
+    }
+}
 
 /// The desktop renderer with a simulated window and a fixed viewport.
 pub struct HeadlessDesktop(TestAppWindow<Surface>, Rc<RefCell<Vec<String>>>);
@@ -63,6 +163,19 @@ impl HeadlessDesktop {
             button: gpui::MouseButton::Left,
             modifiers: gpui::Modifiers::default(),
             click_count: 2,
+            first_mouse: false,
+        });
+        self.pointer_release(position);
+    }
+
+    /// Select the line under the pointer through the window event dispatcher.
+    pub fn pointer_triple_click(&mut self, position: gpui::Point<Pixels>) {
+        self.pointer_double_click(position);
+        self.0.simulate_event(gpui::MouseDownEvent {
+            position,
+            button: gpui::MouseButton::Left,
+            modifiers: gpui::Modifiers::default(),
+            click_count: 3,
             first_mouse: false,
         });
         self.pointer_release(position);
@@ -236,7 +349,7 @@ impl HeadlessDesktop {
             viewport,
             None,
             super::route_history::DEFAULT_CAPACITY,
-            Rc::default(),
+            CompiledNativeTheme::empty(),
         )
     }
 
@@ -255,7 +368,7 @@ impl HeadlessDesktop {
             viewport,
             Some(Rc::new(lookup)),
             super::route_history::DEFAULT_CAPACITY,
-            Rc::default(),
+            CompiledNativeTheme::empty(),
         )
     }
 
@@ -274,7 +387,7 @@ impl HeadlessDesktop {
             viewport,
             launch.image_paths_for(false),
             launch.route_history_capacity,
-            Rc::default(),
+            CompiledNativeTheme::empty(),
         )
     }
 
@@ -286,7 +399,7 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         theme: GeneratedTheme,
     ) -> Self {
-        let utilities = Rc::new(theme.native_style_values());
+        let utilities = theme.compiled_native_theme();
         drop(theme);
         Self::open_fixture(
             TestApp::new(),
@@ -323,7 +436,23 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
         local: bool,
     ) -> Self {
-        let app = TestApp::with_text_system(gpui_platform::current_text_system());
+        let app = TestApp::with_text_system(default_platform_text_system());
+        Self::open_launch_in(app, view, core, viewport, theme, launch, local)
+    }
+
+    /// Mount a simulated window with a caller-supplied text system.
+    /// Use this when a test installs a custom text system such as `FoundationTextSystem`.
+    #[must_use]
+    pub fn open_with_launch_and_text_system(
+        view: DesktopView,
+        core: Option<Arc<NativeCore>>,
+        viewport: Size<Pixels>,
+        theme: GeneratedTheme,
+        launch: &LaunchAssets,
+        local: bool,
+        text_system: Arc<dyn gpui::PlatformTextSystem>,
+    ) -> Self {
+        let app = TestApp::with_text_system(text_system);
         Self::open_launch_in(app, view, core, viewport, theme, launch, local)
     }
 
@@ -336,7 +465,7 @@ impl HeadlessDesktop {
         launch: &LaunchAssets,
         local: bool,
     ) -> Self {
-        let utilities = Rc::new(theme.native_style_values());
+        let utilities = theme.compiled_native_theme();
         drop(theme);
         let mut host = Self::open_fixture(
             app,
@@ -351,6 +480,9 @@ impl HeadlessDesktop {
             surface.carousel_tracks.settings = launch.carousel;
             surface.external_links = launch.external_links.clone();
             surface.exports = launch.exports.clone();
+            if let Some(backend) = launch.native_picker_backend.clone() {
+                surface.native_picker_backend = backend;
+            }
         });
         if launch.reduce_motion {
             host.set_reduce_motion(true);
@@ -373,7 +505,7 @@ impl HeadlessDesktop {
             viewport,
             None,
             capacity,
-            Rc::default(),
+            CompiledNativeTheme::empty(),
         )
     }
 
@@ -384,7 +516,7 @@ impl HeadlessDesktop {
         viewport: Size<Pixels>,
         image_paths: Option<ImagePathLookup>,
         route_history_capacity: NonZeroUsize,
-        utilities: Rc<NativeStyleValues>,
+        utilities: CompiledNativeTheme,
     ) -> Self {
         let requests = Rc::new(RefCell::new(Vec::new()));
         let recorded = Rc::clone(&requests);
@@ -396,9 +528,10 @@ impl HeadlessDesktop {
                 show: false,
                 ..WindowOptions::default()
             },
-            |_, _| {
+            |_, cx| {
                 let mut surface = Surface::new(view, core, utilities, route_history_capacity);
                 surface.image_paths = image_paths;
+                surface.headless_image_cache = Some(cx.new(|_| SyncImageCache));
                 surface.open_link = Some(Rc::new(move |address, _| {
                     recorded.borrow_mut().push(address.to_owned());
                 }));
@@ -533,6 +666,27 @@ impl HeadlessDesktop {
         self.0.read(|surface, _| surface.error.clone())
     }
 
+    /// Override the native picker backend on the simulated desktop surface.
+    pub fn set_native_picker_backend(
+        &mut self,
+        backend: Arc<dyn super::native_picker::NativePickerBackend>,
+    ) {
+        self.0.update(|surface, _, _| {
+            surface.native_picker_backend = backend;
+            surface.active_native_popup = None;
+            surface.native_popup_declined.clear();
+            surface.native_popup_closing.clear();
+        });
+        self.0.draw();
+    }
+
+    /// Return the anchor name currently owned by a native picker backend, if any.
+    #[must_use]
+    pub fn active_native_popup(&self) -> Option<String> {
+        self.0
+            .read(|surface, _| surface.active_native_popup.clone())
+    }
+
     /// Install an application key binding on the simulated desktop platform.
     pub fn bind_key(&mut self, binding: gpui::KeyBinding) {
         self.0.update(|_, _, cx| cx.bind_keys([binding]));
@@ -562,6 +716,29 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Send each keystroke in `keys` and draw one frame at the end.
+    pub fn press_keys(&mut self, keys: &[&str]) {
+        for key in keys {
+            self.0.simulate_keystroke(key);
+        }
+        self.0.draw();
+    }
+
+    /// Send each character in `text` as a keystroke and draw one frame at the end.
+    pub fn type_text(&mut self, text: &str) {
+        let mut key = String::with_capacity(4);
+        for ch in text.chars() {
+            if ch == ' ' {
+                self.0.simulate_keystroke("space");
+            } else {
+                key.clear();
+                key.push(ch);
+                self.0.simulate_keystroke(&key);
+            }
+        }
+        self.0.draw();
+    }
+
     /// Send a scroll input through the native event dispatcher.
     pub fn scroll_event(&mut self, event: ScrollEvent) {
         self.0.simulate_event(event);
@@ -573,14 +750,13 @@ impl HeadlessDesktop {
     pub fn named_font_weight(&mut self, name: &str) -> Option<u16> {
         self.0.update(|surface, window, _| {
             let node = visible(surface, name)?;
-            super::super::style::value(
+            super::super::style::int(
                 node,
                 &surface.utilities,
-                "font-weight",
+                KnownProp::FontWeight,
                 surface.is_dark(window),
-            )?
-            .parse()
-            .ok()
+            )
+            .and_then(|weight| u16::try_from(weight).ok())
         })
     }
 
@@ -590,13 +766,12 @@ impl HeadlessDesktop {
         use super::super::style;
         self.0.update(|surface, window, _| {
             let node = visible(surface, name)?;
-            style::value(
+            style::points(
                 node,
                 &surface.utilities,
-                "padding-horizontal",
+                KnownProp::PaddingHorizontal,
                 surface.is_dark(window),
             )
-            .and_then(style::points)
         })
     }
 
@@ -605,7 +780,8 @@ impl HeadlessDesktop {
     pub fn named_text_color(&mut self, name: &str) -> Option<String> {
         self.0.update(|surface, window, _| {
             let node = visible(surface, name)?;
-            super::image::color(node, surface, surface.is_dark(window)).map(str::to_owned)
+            super::image::color_value(node, surface, surface.is_dark(window))
+                .and_then(super::super::style::format_color)
         })
     }
 
@@ -639,6 +815,21 @@ impl HeadlessDesktop {
             if crate::desktop::keyboard::has_class(node, "label-highlighted") {
                 return Some(super::rich_label::runs(node, false).0);
             }
+            surface.display_text(node).map(str::to_owned)
+        })
+    }
+
+    /// Return the text of a named element even when it is hidden from layout and paint.
+    #[must_use]
+    pub fn hidden_text(&self, name: &str) -> Option<String> {
+        fn find<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
+            if node.name() == Some(name) {
+                return Some(node);
+            }
+            node.children().iter().find_map(|child| find(child, name))
+        }
+        self.0.read(|surface, _| {
+            let node = find(surface.view.root(), name)?;
             surface.display_text(node).map(str::to_owned)
         })
     }
@@ -832,6 +1023,14 @@ impl HeadlessDesktop {
         self.0.draw();
     }
 
+    /// Press and release the primary pointer button at one location and draw one frame.
+    pub fn pointer_click(&mut self, position: gpui::Point<Pixels>) {
+        self.0
+            .simulate_mouse_down(position, gpui::MouseButton::Left);
+        self.0.simulate_mouse_up(position, gpui::MouseButton::Left);
+        self.0.draw();
+    }
+
     /// Press and release the secondary pointer button at the same location.
     pub fn pointer_secondary_click(&mut self, position: gpui::Point<Pixels>) {
         self.0
@@ -879,7 +1078,7 @@ impl HeadlessDesktop {
             core,
             BTreeMap::new(),
             None,
-            Rc::default(),
+            CompiledNativeTheme::empty(),
             BTreeMap::new(),
         )
     }
@@ -889,7 +1088,7 @@ impl HeadlessDesktop {
         core: Option<Arc<NativeCore>>,
         drafts: BTreeMap<u32, String>,
         focus: Option<u32>,
-        utilities: Rc<NativeStyleValues>,
+        utilities: CompiledNativeTheme,
         notices: BTreeMap<String, std::time::Duration>,
     ) -> Option<String> {
         let mut cx = gpui::TestAppContext::single();
@@ -1001,7 +1200,10 @@ impl HeadlessDesktop {
             let region = visible(surface, name)?;
             surface
                 .scroll_handles
-                .get(&region.id())
+                .get(&super::viewport::ScrollKey::in_tree(
+                    surface.view.root(),
+                    region,
+                ))
                 .map(|handle| handle.offset().y)
         })
     }
@@ -1015,7 +1217,10 @@ impl HeadlessDesktop {
             let node = visible(surface, name).expect("Named viewport");
             let handle = surface
                 .scroll_handles
-                .get(&node.id())
+                .get(&super::viewport::ScrollKey::in_tree(
+                    surface.view.root(),
+                    node,
+                ))
                 .expect("Tracked viewport");
             handle.set_offset(point(px(0.), offset));
             cx.notify();
@@ -1056,27 +1261,45 @@ impl HeadlessDesktop {
     /// Check whether a named focus row fits in the current scroll viewport.
     pub fn focus_row_is_visible(&mut self, name: &str) -> bool {
         self.0.read(|surface, _| {
-            let Some((region, row)) =
-                visible(surface, name).and_then(|node| surface.view.focus_reveal_target(node.id()))
-            else {
+            let Some(node) = visible(surface, name) else {
                 return false;
             };
-            let Some(handle) = surface.scroll_handles.get(&region.id()) else {
+            let chain = surface.view.focus_reveal_chain(node.id());
+            if chain.is_empty() {
                 return false;
-            };
-            let Some(bounds) = handle.bounds_for_item(row) else {
-                return false;
-            };
-            let viewport = handle.bounds();
-            let offset = handle.offset().y;
-            bounds.top() + offset >= viewport.top() && bounds.bottom() + offset <= viewport.bottom()
+            }
+            chain.into_iter().all(|(region, row)| {
+                let Some(handle) =
+                    surface
+                        .scroll_handles
+                        .get(&super::viewport::ScrollKey::in_tree(
+                            surface.view.root(),
+                            region,
+                        ))
+                else {
+                    return false;
+                };
+                let Some(bounds) = handle.bounds_for_item(row) else {
+                    return false;
+                };
+                let viewport = handle.bounds();
+                let offset = handle.offset().y;
+                bounds.top() + offset >= viewport.top()
+                    && bounds.bottom() + offset <= viewport.bottom()
+            })
         })
     }
 }
 
-fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a DesktopNode> {
+pub(super) fn visible<'a>(surface: &'a Surface, name: &str) -> Option<&'a DesktopNode> {
     fn visit<'a>(node: &'a DesktopNode, name: &str, surface: &Surface) -> Option<&'a DesktopNode> {
-        if node.is_hidden() || !surface.clipboard.shown(node) {
+        if surface.app_menu_bar.is_hidden(surface.view.root(), node)
+            || !surface.clipboard.shown(node)
+            || (super::overlay_input::is_local(node)
+                && node
+                    .popup_anchor()
+                    .is_none_or(|anchor| !surface.overlay_input.shows(anchor)))
+        {
             return None;
         }
         if node.name() == Some(name) {

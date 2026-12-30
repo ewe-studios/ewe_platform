@@ -2,8 +2,8 @@
 
 use foundation_ui::components::Button;
 use foundation_ui_native::{
-    desktop::{px, size, DesktopView, HeadlessDesktop},
     NativeCore, NativePlatform,
+    desktop::{DesktopView, HeadlessDesktop, px, size},
 };
 use foundation_ui_runtime::{
     action,
@@ -82,8 +82,7 @@ impl LinkDriver {
     pub(super) fn try_unavailable_links(&mut self) -> [Reply; 4] {
         let host = &mut self.0;
         let point = host.named_bounds("disabled").unwrap().center();
-        host.pointer_press(point);
-        host.pointer_release(point);
+        host.pointer_click(point);
         ["disabled", "unknown", "other", "rejected"].map(|name| {
             let accepted = host.enter_named(name);
             host.redraw();
