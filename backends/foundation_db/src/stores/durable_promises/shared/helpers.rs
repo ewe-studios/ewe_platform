@@ -16,10 +16,11 @@ use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
     decode_stored_document, normalize_ancestry_group_id, AuditEventType, CreateScheduleRequest,
-    HolidayCalendar, HolidayPolicy, MisfirePolicy, NameLimits, NameSegment, OverlapPolicy, Promise,
-    PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus,
-    PromiseStoreError, QuarantineAlert, QuarantineAlertKind, QuarantinePolicy, QuarantineRecord,
-    QuarantineStatus, RetryPolicy, Schedule, ScheduleId, ScheduleStatus, Task, TaskId, TaskStatus,
+    DeadLetterQuery, HolidayCalendar, HolidayPolicy, MisfirePolicy, NameLimits, NameSegment,
+    OverlapPolicy, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
+    PromisePayload, PromiseStatus, PromiseStoreError, QuarantineAlert, QuarantineAlertKind,
+    QuarantinePolicy, QuarantineRecord, QuarantineStatus, RetryPolicy, Schedule, ScheduleId,
+    ScheduleStatus, Task, TaskId, TaskStatus,
 };
 use serde_json::json;
 use tracing::warn;
@@ -68,6 +69,7 @@ pub struct CreateSpec {
     pub retry_policy: Option<RetryPolicy>,
     pub quarantine_policy: Option<QuarantinePolicy>,
     pub ancestry_group_id: Option<String>,
+    pub awaiting_trigger: bool,
     pub is_task: bool,
 }
 
@@ -335,6 +337,54 @@ pub fn matches_idempotent_spec(
         && existing.task.as_ref().and_then(|t| t.retry_policy) == spec.retry_policy
         && existing.quarantine_policy == effective_quarantine_policy
         && existing.ancestry_group_id == spec.ancestry_group_id
+        && existing.awaiting_trigger == spec.awaiting_trigger
+}
+
+/// Encodes a dead-letter pagination cursor in URL-safe `"{settled_at}_{promise_id}"` format.
+#[must_use]
+pub fn encode_dead_letter_cursor(settled_at: u64, id: PromiseId) -> String {
+    format!("{settled_at}_{id}")
+}
+
+/// Parses a dead-letter pagination cursor from `"{settled_at}_{promise_id}"` format.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] when the cursor format, timestamp, or UUID is invalid.
+pub fn decode_dead_letter_cursor(raw: &str) -> Result<(u64, String), PromiseStoreError> {
+    let Some((ts_str, id_str)) = raw.split_once('_') else {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("dead-letter cursor must use '{settled_at}_{promise_id}' format"),
+        });
+    };
+    let settled_at = ts_str
+        .parse::<u64>()
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("dead-letter cursor timestamp is not a valid u64"),
+        })?;
+    let parsed_id = id_str
+        .parse::<UuidV8>()
+        .map(PromiseId::from_uuid)
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("dead-letter cursor promise_id is not a valid UUID v8"),
+        })?;
+    Ok((settled_at, parsed_id.to_string()))
+}
+
+/// Returns the list of stored promise status strings enabled by a [`DeadLetterQuery`].
+#[must_use]
+pub fn dead_letter_statuses(query: &DeadLetterQuery) -> Vec<&'static str> {
+    let mut statuses = Vec::with_capacity(3);
+    if query.include_failed {
+        statuses.push(promise_status_to_str(PromiseStatus::RejectedFailed));
+    }
+    if query.include_timeout {
+        statuses.push(promise_status_to_str(PromiseStatus::RejectedTimeout));
+    }
+    if query.include_cancelled {
+        statuses.push(promise_status_to_str(PromiseStatus::RejectedCancelled));
+    }
+    statuses
 }
 
 /// Validates a [`CreateScheduleRequest`] and returns the normalized name, parsed
@@ -1345,11 +1395,12 @@ pub fn decode_optional_task(row: &SqlRow) -> Result<Option<Task>, PromiseStoreEr
     }))
 }
 
-/// Decodes a full [`Promise`] (and optional joined [`Task`]) from a 36-column query row.
+/// Decodes a full [`Promise`] (and optional joined [`Task`]) from a 40-column query row.
 ///
 /// # Errors
 ///
 /// Returns [`PromiseStoreError`] when any column fails type conversion or validation.
+#[allow(clippy::too_many_lines)]
 pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
     let id = decode_promise_id(&row.get::<String>(0).map_err(map_storage_err)?)?;
     let unique_name = row.get::<String>(1).map_err(map_storage_err)?;
@@ -1411,6 +1462,22 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
             .as_deref(),
     )?;
     let ancestry_group_id = row.get::<Option<String>>(35).map_err(map_storage_err)?;
+    let awaiting_trigger = row.get::<i64>(36).map_err(map_storage_err)? != 0;
+    let trigger_payload_text = row.get::<Option<String>>(37).map_err(map_storage_err)?;
+    let trigger_payload_blob = row.get::<Option<Vec<u8>>>(38).map_err(map_storage_err)?;
+    let trigger_payload = match (trigger_payload_text, trigger_payload_blob) {
+        (None, None) => None,
+        (Some(text), blob) => Some(PromisePayload::decode_from_storage(&text, blob)?),
+        (None, Some(_)) => {
+            return Err(PromiseStoreError::InvalidPayload(String::from(
+                "trigger_payload_blob is present without trigger_payload descriptor",
+            )));
+        }
+    };
+    let triggered_at = row
+        .get::<Option<i64>>(39)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
 
     Ok(Promise {
         id,
@@ -1435,9 +1502,9 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         document_version,
         quarantine_policy,
         ancestry_group_id,
-        awaiting_trigger: false,
-        trigger_payload: None,
-        triggered_at: None,
+        awaiting_trigger,
+        trigger_payload,
+        triggered_at,
     })
 }
 

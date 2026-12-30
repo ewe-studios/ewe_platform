@@ -25,18 +25,20 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType, BackoffStrategy, CalendarDate,
-    CancelPromiseRequest, ClearQuarantineRequest, ClientConfig, ClientError, CompactId,
-    CreateOutcome, CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest, DateRange,
-    DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask, DurableTaskClient,
-    DurableWorker, HolidayCalendar, HolidayPolicy, HolidayRule, IntentKey, LocalStoreTransport,
-    LockTaskRequest, MisfirePolicy, NameLimits, NameSegment, ObservedRule, OverlapPolicy,
-    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
-    PromiseName, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError, PromiseTransport,
-    QuarantineListQuery, QuarantinePolicy, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
-    ResumeScheduleRequest, RetryPolicy, ScheduleListQuery, ScheduleStatus, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, TaskContext, TaskRunFuture, TaskStatus,
-    UpdateDocumentRequest, Weekday, WorkerConfig, WorkerError,
+    ActionFailureCount, ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType,
+    BackoffStrategy, CalendarDate, CancelPromiseRequest, ClearQuarantineRequest, ClientConfig,
+    ClientError, CompactId, CreateOutcome, CreatePromiseRequest, CreateScheduleRequest,
+    CreateTaskRequest, DateRange, DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata,
+    DurableAction, DurableTask, DurableTaskClient, DurableWorker, HolidayCalendar, HolidayPolicy,
+    HolidayRule, IntentKey, LocalStoreTransport, LockTaskRequest, MetricsTimeFilter, MisfirePolicy,
+    NameLimits, NameSegment, ObservedRule, OperationalMetrics, OperationalMetricsQuery,
+    OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
+    PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
+    PromiseStoreError, PromiseTransport, QuarantineListQuery, QuarantinePolicy, QuarantineStatus,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, ScheduleListQuery,
+    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext,
+    TaskRunFuture, TaskStatus, TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest,
+    Weekday, WorkerConfig, WorkerError,
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
@@ -5112,6 +5114,11 @@ macro_rules! define_driver_suite {
             async fn cron_calendars() {
                 spec_cron_calendars::<$driver>().await;
             }
+
+            #[valtron_test]
+            async fn external_triggers_and_metrics() {
+                spec_external_triggers_and_metrics::<$driver>().await;
+            }
         }
     };
 }
@@ -6596,6 +6603,522 @@ async fn spec_cron_calendars<D: PromiseStoreDriver>() {
     assert!(matches!(lim_err, PromiseStoreError::LimitExceeded));
 
     fx_lim.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_external_triggers_and_metrics<D: PromiseStoreDriver>() {
+    let config = PromiseConfig::default().with_max_list_limit(2);
+    let Some(fx) = setup_driver_with_config::<D>(true, config).await else {
+        return;
+    };
+
+    // Baseline wall clock is 2026-01-01T00:00:00Z (INITIAL_WALL_SECS).
+    let day1 = CalendarDate::parse("2026-01-01").expect("day1");
+    let day2 = CalendarDate::parse("2026-01-02").expect("day2");
+    let deadline = fx.now_ms() + 120_000;
+
+    // 1. Gated task without start_at: parked until triggered, idempotent replay, conflict rejection.
+    let gated_req = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "trig_gated".to_owned(),
+            root_scope: "trig_gated".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "approve".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: PromisePayload::text("init"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: true,
+        },
+    )
+    .expect("sign gated task");
+    let gated = fx
+        .store
+        .create_task(gated_req)
+        .await
+        .expect("create gated task")
+        .into_promise();
+    assert!(gated.awaiting_trigger);
+    assert_eq!(gated.trigger_payload, None);
+    assert_eq!(gated.triggered_at, None);
+
+    // Mismatched awaiting_trigger on idempotent replay returns ParameterConflict.
+    let conflict_req = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "trig_gated".to_owned(),
+            root_scope: "trig_gated".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "approve".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: PromisePayload::text("init"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: false,
+        },
+    )
+    .expect("sign conflict task");
+    assert_eq!(
+        fx.store.create_task(conflict_req).await,
+        Err(PromiseStoreError::ParameterConflict)
+    );
+
+    assert_eq!(
+        fx.store
+            .poll_pending_task(&[("approve".to_owned(), "1.0.0".to_owned())])
+            .await
+            .expect("poll"),
+        None
+    );
+    assert_eq!(
+        fx.store
+            .lock_task(sign_lock(&fx.worker_a, gated.id, 10_000))
+            .await,
+        Err(PromiseStoreError::AwaitingTrigger { start_at: None })
+    );
+
+    let payload_a = Some(PromisePayload::binary(b"approved-bytes"));
+    let trigger_ts = fx.now_ms();
+    let triggered = fx
+        .store
+        .trigger_promise(
+            SignedRequest::sign(
+                &fx.unrelated,
+                TriggerPromiseRequest {
+                    target: TriggerTarget::ByName("TRIG_GATED".to_owned()),
+                    trigger_payload: payload_a.clone(),
+                    idempotency_key: Some("evt-1".to_owned()),
+                },
+            )
+            .expect("sign trigger"),
+        )
+        .await
+        .expect("trigger_promise");
+    assert!(triggered.is_triggered());
+    assert!(!triggered.promise().awaiting_trigger);
+    assert_eq!(triggered.promise().trigger_payload, payload_a);
+    assert_eq!(triggered.promise().triggered_at, Some(trigger_ts));
+
+    // Idempotent replay with identical payload returns AlreadyTriggered and writes no extra audit row.
+    let replayed = fx
+        .store
+        .trigger_promise(
+            SignedRequest::sign(
+                &fx.unrelated,
+                TriggerPromiseRequest {
+                    target: TriggerTarget::ById(gated.id),
+                    trigger_payload: payload_a.clone(),
+                    idempotency_key: None,
+                },
+            )
+            .expect("sign replay trigger"),
+        )
+        .await
+        .expect("replay trigger");
+    assert!(replayed.is_already_triggered());
+    let audit = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(gated.id))
+        .await
+        .expect("list audit");
+    assert_eq!(
+        audit
+            .events
+            .iter()
+            .filter(|e| e.event_type == AuditEventType::PromiseTriggered)
+            .count(),
+        1
+    );
+
+    // Differing payload returns ParameterConflict.
+    let conflict_trigger = fx
+        .store
+        .trigger_promise(
+            SignedRequest::sign(
+                &fx.unrelated,
+                TriggerPromiseRequest {
+                    target: TriggerTarget::ById(gated.id),
+                    trigger_payload: Some(PromisePayload::text("different")),
+                    idempotency_key: None,
+                },
+            )
+            .expect("sign conflict trigger"),
+        )
+        .await;
+    assert_eq!(conflict_trigger, Err(PromiseStoreError::ParameterConflict));
+
+    // Task is now claimable and preserves trigger_payload and triggered_at across SQL reload.
+    let polled = fx
+        .store
+        .poll_pending_task(&[("approve".to_owned(), "1.0.0".to_owned())])
+        .await
+        .expect("poll after trigger")
+        .expect("gated task claimable");
+    assert_eq!(polled.id, gated.id);
+    assert_eq!(polled.trigger_payload, payload_a);
+    assert_eq!(polled.triggered_at, Some(trigger_ts));
+    let locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, gated.id, 10_000))
+        .await
+        .expect("lock triggered task");
+    assert_eq!(locked.trigger_payload, payload_a);
+    assert_eq!(locked.triggered_at, Some(trigger_ts));
+
+    // 2. Gated task with fallback start_at: claimable once now >= start_at, clearing awaiting_trigger.
+    let fallback_start = fx.now_ms() + 5_000;
+    let fallback = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: "trig_fallback".to_owned(),
+                    root_scope: "trig_fallback".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "fallback_act".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("fb"),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(fallback_start),
+                    deadline: Some(fallback_start + 60_000),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    awaiting_trigger: true,
+                },
+            )
+            .expect("sign fallback task"),
+        )
+        .await
+        .expect("create fallback task")
+        .into_promise();
+
+    assert_eq!(
+        fx.store
+            .lock_task(sign_lock(&fx.worker_a, fallback.id, 10_000))
+            .await,
+        Err(PromiseStoreError::AwaitingTrigger {
+            start_at: Some(fallback_start)
+        })
+    );
+    fx.advance_ms(5_500);
+    let fb_polled = fx
+        .store
+        .poll_pending_task(&[("fallback_act".to_owned(), "1.0.0".to_owned())])
+        .await
+        .expect("poll fallback")
+        .expect("fallback claimable");
+    assert_eq!(fb_polled.id, fallback.id);
+    let fb_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, fallback.id, 10_000))
+        .await
+        .expect("lock fallback task");
+    assert!(!fb_locked.awaiting_trigger);
+    assert_eq!(fb_locked.triggered_at, None);
+    assert_eq!(fb_locked.trigger_payload, None);
+
+    // Late trigger on fallback-claimed task returns NotAwaitingTrigger.
+    assert_eq!(
+        fx.store
+            .trigger_promise(
+                SignedRequest::sign(
+                    &fx.unrelated,
+                    TriggerPromiseRequest {
+                        target: TriggerTarget::ById(fallback.id),
+                        trigger_payload: Some(PromisePayload::text("late")),
+                        idempotency_key: None,
+                    },
+                )
+                .expect("sign late trigger"),
+            )
+            .await,
+        Err(PromiseStoreError::NotAwaitingTrigger)
+    );
+
+    // 3. Operational metrics and dead-letter listing across UTC dates, filters, and cursors.
+    let q_policy = QuarantinePolicy {
+        failure_threshold: 1,
+        recovery_successes: 1,
+        probe_every_n: 2,
+        window_ms: None,
+    };
+    let create_and_settle =
+        |name: &str, action: &str, group: Option<&str>, q_pol: Option<QuarantinePolicy>| {
+            SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: name.to_owned(),
+                    root_scope: name.to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: action.to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text(name),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    quarantine_policy: q_pol,
+                    ancestry_group_id: group.map(str::to_owned),
+                    awaiting_trigger: false,
+                },
+            )
+            .expect("sign metric promise")
+        };
+
+    let p_res = fx
+        .store
+        .create_promise(create_and_settle("m_res", "email", Some("grp-1"), None))
+        .await
+        .expect("create m_res")
+        .into_promise();
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p_res.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: None,
+                },
+            )
+            .expect("sign settle"),
+        )
+        .await
+        .expect("resolve m_res");
+
+    fx.advance_ms(1_000);
+    let p_fail1 = fx
+        .store
+        .create_promise(create_and_settle(
+            "m_fail1",
+            "charge",
+            Some("grp-1"),
+            Some(q_policy),
+        ))
+        .await
+        .expect("create m_fail1")
+        .into_promise();
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p_fail1.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::RejectedFailed,
+                    result: Some(PromisePayload::text("boom1")),
+                },
+            )
+            .expect("sign settle fail1"),
+        )
+        .await
+        .expect("fail m_fail1");
+
+    fx.advance_ms(1_000);
+    let p_cancel = fx
+        .store
+        .create_promise(create_and_settle("m_cancel", "notify", Some("grp-1"), None))
+        .await
+        .expect("create m_cancel")
+        .into_promise();
+    fx.store
+        .cancel(
+            SignedRequest::sign(
+                &fx.requester,
+                CancelPromiseRequest {
+                    promise_id: p_cancel.id,
+                    fence: None,
+                    result: None,
+                },
+            )
+            .expect("sign cancel"),
+        )
+        .await
+        .expect("cancel m_cancel");
+
+    fx.advance_ms(1_000);
+    let p_fail2 = fx
+        .store
+        .create_promise(create_and_settle("m_fail2", "email", Some("grp-2"), None))
+        .await
+        .expect("create m_fail2")
+        .into_promise();
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p_fail2.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::RejectedFailed,
+                    result: Some(PromisePayload::text("boom2")),
+                },
+            )
+            .expect("sign settle fail2"),
+        )
+        .await
+        .expect("fail m_fail2");
+
+    // Advance to Day 2 (2026-01-02 01:00:00Z) and settle a Day 2 failure.
+    let day2_ts = utc_ms_for_calendar_spec(2026, 1, 2, 1, 0, 0);
+    fx.advance_ms(day2_ts - fx.now_ms());
+    let p_day2 = fx
+        .store
+        .create_promise(create_and_settle("m_day2", "notify", Some("grp-2"), None))
+        .await
+        .expect("create m_day2")
+        .into_promise();
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p_day2.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::RejectedFailed,
+                    result: Some(PromisePayload::text("day2")),
+                },
+            )
+            .expect("sign settle day2"),
+        )
+        .await
+        .expect("fail m_day2");
+
+    let day1_metrics = fx
+        .store
+        .get_operational_metrics(OperationalMetricsQuery {
+            time_filter: MetricsTimeFilter::Date(day1),
+            action_name: None,
+            root_scope: None,
+            ancestry_group_id: None,
+        })
+        .await
+        .expect("day1 metrics");
+    assert_eq!(
+        day1_metrics,
+        OperationalMetrics {
+            pending: 2,
+            awaiting_trigger: 0,
+            locked: 2,
+            resolved: 1,
+            rejected_failed: 2,
+            rejected_timeout: 0,
+            rejected_cancelled: 1,
+            active_quarantines: 1,
+            total_dead_letters: 2,
+            by_action: vec![
+                ActionFailureCount {
+                    action_name: "charge".to_owned(),
+                    failed: 1,
+                    timeout: 0,
+                    cancelled: 0,
+                },
+                ActionFailureCount {
+                    action_name: "email".to_owned(),
+                    failed: 1,
+                    timeout: 0,
+                    cancelled: 0,
+                },
+                ActionFailureCount {
+                    action_name: "notify".to_owned(),
+                    failed: 0,
+                    timeout: 0,
+                    cancelled: 1,
+                },
+            ],
+        }
+    );
+
+    let day2_metrics = fx
+        .store
+        .get_operational_metrics(OperationalMetricsQuery {
+            time_filter: MetricsTimeFilter::Date(day2),
+            action_name: None,
+            root_scope: None,
+            ancestry_group_id: None,
+        })
+        .await
+        .expect("day2 metrics");
+    assert_eq!(day2_metrics.rejected_failed, 1);
+    assert_eq!(day2_metrics.active_quarantines, 1);
+
+    // Invalid DateRange returns InvalidQuery.
+    assert!(matches!(
+        fx.store
+            .get_operational_metrics(OperationalMetricsQuery {
+                time_filter: MetricsTimeFilter::DateRange {
+                    start_ms: 2_000,
+                    end_ms: 1_000,
+                },
+                ..OperationalMetricsQuery::default()
+            })
+            .await,
+        Err(PromiseStoreError::InvalidQuery { .. })
+    ));
+
+    // Dead-letter pagination with max_list_limit = 2 over all 3 failed promises (DESC).
+    let page1 = fx
+        .store
+        .list_dead_letters(DeadLetterQuery {
+            limit: 10,
+            ..DeadLetterQuery::default()
+        })
+        .await
+        .expect("dead letters page1");
+    assert_eq!(page1.items.len(), 2);
+    assert_eq!(page1.items[0].id, p_day2.id);
+    assert_eq!(page1.items[1].id, p_fail2.id);
+    let cursor1 = page1.next_cursor.expect("page1 next_cursor");
+    assert!(!cursor1.contains(':'));
+
+    let page2 = fx
+        .store
+        .list_dead_letters(DeadLetterQuery {
+            limit: 10,
+            cursor: Some(cursor1),
+            ..DeadLetterQuery::default()
+        })
+        .await
+        .expect("dead letters page2");
+    assert_eq!(page2.items.len(), 1);
+    assert_eq!(page2.items[0].id, p_fail1.id);
+    assert_eq!(page2.next_cursor, None);
+
+    // Malformed cursor returns InvalidQuery.
+    assert!(matches!(
+        fx.store
+            .list_dead_letters(DeadLetterQuery {
+                cursor: Some("bad-cursor".to_owned()),
+                ..DeadLetterQuery::default()
+            })
+            .await,
+        Err(PromiseStoreError::InvalidQuery { .. })
+    ));
+
+    fx.cleanup().await;
 }
 
 // =========================================================================

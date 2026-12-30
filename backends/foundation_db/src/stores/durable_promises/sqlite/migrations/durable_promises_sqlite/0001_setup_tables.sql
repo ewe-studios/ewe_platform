@@ -23,10 +23,15 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     document_blob      BLOB,
     document_metadata  TEXT,
     document_version   BIGINT NOT NULL DEFAULT 0,
-    quarantine_policy  TEXT,
-    ancestry_group_id  TEXT,
+    quarantine_policy    TEXT,
+    ancestry_group_id    TEXT,
+    awaiting_trigger     INTEGER NOT NULL DEFAULT 0,
+    trigger_payload      TEXT,
+    trigger_payload_blob BLOB,
+    triggered_at         BIGINT,
     CHECK (result_blob IS NULL OR result IS NOT NULL),
-    CHECK (document_blob IS NULL OR document_metadata IS NOT NULL)
+    CHECK (document_blob IS NULL OR document_metadata IS NOT NULL),
+    CHECK (trigger_payload_blob IS NULL OR trigger_payload IS NOT NULL)
 );
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_parent_id
@@ -37,6 +42,13 @@ CREATE INDEX IF NOT EXISTS idx_durable_promises_root_id
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_start_at
     ON durable_promises(status, start_at);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promises_claim_gate
+    ON durable_promises(status, awaiting_trigger, start_at);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promises_dead_letters
+    ON durable_promises(status, settled_at DESC, id DESC)
+    WHERE status IN ('rejected_failed', 'rejected_timeout', 'rejected_cancelled');
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_ancestry_latest
     ON durable_promises(ancestry_group_id, created_at DESC, id DESC)

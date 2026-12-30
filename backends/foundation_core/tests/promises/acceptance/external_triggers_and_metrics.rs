@@ -366,7 +366,8 @@ impl MemoryExternalTriggersAndMetricsDriver {
     fn with_config(config: PromiseConfig) -> Self {
         // Start at 2026-06-15T12:00:00.000Z so UTC calendar date tests have a clean baseline.
         let base_ms = utc_ms(2026, 6, 15, 12, 0, 0);
-        let clock = Arc::new(SimulatedClock::new(Duration::from_millis(base_ms)));
+        let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
+        clock.advance_wall(Duration::from_millis(base_ms));
         let clock_dyn: Arc<dyn Clock> = clock.clone();
         let ctx = Ctx::with_seed(clock_dyn, 13);
         let verifier = Arc::new(TestSignatureVerifier::new());
@@ -407,6 +408,7 @@ impl ExternalTriggersAndMetricsProtocol for MemoryExternalTriggersAndMetricsDriv
 
     fn advance_ms(&self, delta_ms: u64) {
         self.clock.advance(Duration::from_millis(delta_ms));
+        self.clock.advance_wall(Duration::from_millis(delta_ms));
     }
 
     fn set_wall_time_ms(&self, epoch_ms: u64) {
