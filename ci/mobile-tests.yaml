@@ -3,6 +3,15 @@
 runner:
   lock_poll_millis: 25
   lock_timeout_seconds: 1800
+  step_timeout_seconds: 300
+  step_retries: 0
+  retry_delay_millis: 1000
+  prebuild: true
+  preflight: true
+  preflight_timeout_seconds: 15
+  diagnostic_tail_lines: 40
+  diagnostic_line_bytes: 512
+  prebuild_line_bytes: 1048576
 
 defaults:
   android:

@@ -2,15 +2,20 @@
 
 use crate::CiEnvironment;
 use clap::Args;
-use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult, TaskSet};
-use serde::Deserialize;
+use foundation_tasks::{
+    Cancellation, OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput,
+    TaskResult, TaskSet,
+};
+use futures_util::{future::BoxFuture, FutureExt};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     ffi::{OsStr, OsString},
     fs::{self, File, OpenOptions, TryLockError},
-    io::{Seek, SeekFrom, Write},
+    io::{self, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
@@ -20,9 +25,32 @@ pub const DEFAULT_CONFIG_PATH: &str = "ci/mobile-tests.yaml";
 pub const DEFAULT_LOCK_POLL_MILLIS: u64 = 25;
 /// Default maximum time to wait for a device lock in seconds.
 pub const DEFAULT_LOCK_TIMEOUT_SECONDS: u64 = 1800;
+/// Default maximum time to wait for one test step in seconds.
+/// Matches standard continuous integration (CI) mobile suite step budgets.
+pub const DEFAULT_STEP_TIMEOUT_SECONDS: u64 = 300;
+/// Default retry count after a failed test step.
+pub const DEFAULT_STEP_RETRIES: u32 = 0;
+/// Default wait interval before retrying a failed test step in milliseconds.
+pub const DEFAULT_RETRY_DELAY_MILLIS: u64 = 1_000;
+/// Default maximum time to wait for a device health preflight check in seconds.
+pub const DEFAULT_PREFLIGHT_TIMEOUT_SECONDS: u64 = 15;
+/// Default maximum number of diagnostic lines kept per failed test step.
+pub const DEFAULT_DIAGNOSTIC_TAIL_LINES: usize = 40;
+/// Default maximum byte length kept for each diagnostic line.
+pub const DEFAULT_DIAGNOSTIC_LINE_BYTES: usize = 512;
+/// Default maximum byte count captured from a preflight command stdout stream.
+pub const DEFAULT_PREFLIGHT_CAPTURE_BYTES: usize = 2 * 1024 * 1024;
+/// Default maximum byte length buffered for one Cargo prebuild JSON line.
+pub const DEFAULT_PREBUILD_LINE_BYTES: usize = 1024 * 1024;
 
 const LOCK_DIR_ENV: &str = "EWE_MOBILE_TEST_LOCK_DIR";
 const CARGO_BIN_ENV: &str = "EWE_MOBILE_TEST_CARGO_BIN";
+const ADB_BIN_ENV: &str = "EWE_MOBILE_TEST_ADB_BIN";
+const XCRUN_BIN_ENV: &str = "EWE_MOBILE_TEST_XCRUN_BIN";
+const SKIP_PREFLIGHT_ENV: &str = "EWE_MOBILE_TEST_SKIP_PREFLIGHT";
+
+/// Alias for [`RunnerConfig`] for callers that use the mobile test config name.
+pub type MobileTestConfig = RunnerConfig;
 
 /// Target mobile platform for test execution.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -118,7 +146,7 @@ impl SuiteSelection {
     }
 }
 
-/// Runner timing and lockfile limits loaded from configuration.
+/// Runner timing, lockfile, prebuild, preflight, and retry limits.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct RunnerConfig {
@@ -128,6 +156,26 @@ pub struct RunnerConfig {
     pub lock_timeout_seconds: u64,
     /// Optional directory that stores per-device lock files.
     pub lock_dir: Option<PathBuf>,
+    /// Maximum duration for one test step in seconds.
+    pub step_timeout_seconds: u64,
+    /// Number of retry attempts after a failed test step.
+    pub step_retries: u32,
+    /// Wait duration between retry attempts in milliseconds.
+    pub retry_delay_millis: u64,
+    /// Compile unique test targets once with `--no-run` before running steps.
+    pub prebuild: bool,
+    /// Check device health before building or acquiring a device lock.
+    pub preflight: bool,
+    /// Maximum duration for a device health preflight command in seconds.
+    pub preflight_timeout_seconds: u64,
+    /// Maximum number of diagnostic output lines retained per failed step.
+    pub diagnostic_tail_lines: usize,
+    /// Maximum byte length retained for each diagnostic line.
+    pub diagnostic_line_bytes: usize,
+    /// Maximum byte count captured from a preflight command stdout stream.
+    pub preflight_capture_bytes: usize,
+    /// Maximum byte length buffered for one Cargo prebuild JSON line.
+    pub prebuild_line_bytes: usize,
 }
 
 impl Default for RunnerConfig {
@@ -136,6 +184,16 @@ impl Default for RunnerConfig {
             lock_poll_millis: DEFAULT_LOCK_POLL_MILLIS,
             lock_timeout_seconds: DEFAULT_LOCK_TIMEOUT_SECONDS,
             lock_dir: None,
+            step_timeout_seconds: DEFAULT_STEP_TIMEOUT_SECONDS,
+            step_retries: DEFAULT_STEP_RETRIES,
+            retry_delay_millis: DEFAULT_RETRY_DELAY_MILLIS,
+            prebuild: true,
+            preflight: true,
+            preflight_timeout_seconds: DEFAULT_PREFLIGHT_TIMEOUT_SECONDS,
+            diagnostic_tail_lines: DEFAULT_DIAGNOSTIC_TAIL_LINES,
+            diagnostic_line_bytes: DEFAULT_DIAGNOSTIC_LINE_BYTES,
+            preflight_capture_bytes: DEFAULT_PREFLIGHT_CAPTURE_BYTES,
+            prebuild_line_bytes: DEFAULT_PREBUILD_LINE_BYTES,
         }
     }
 }
@@ -159,6 +217,76 @@ impl RunnerConfig {
     #[must_use]
     pub fn with_lock_dir(mut self, dir: impl Into<PathBuf>) -> Self {
         self.lock_dir = Some(dir.into());
+        self
+    }
+
+    /// Override the maximum duration for one test step in seconds.
+    #[must_use]
+    pub const fn with_step_timeout_seconds(mut self, seconds: u64) -> Self {
+        self.step_timeout_seconds = seconds;
+        self
+    }
+
+    /// Override the retry count after a failed test step.
+    #[must_use]
+    pub const fn with_step_retries(mut self, retries: u32) -> Self {
+        self.step_retries = retries;
+        self
+    }
+
+    /// Override the wait interval between retry attempts in milliseconds.
+    #[must_use]
+    pub const fn with_retry_delay_millis(mut self, millis: u64) -> Self {
+        self.retry_delay_millis = millis;
+        self
+    }
+
+    /// Enable or disable the `--no-run` target prebuild phase.
+    #[must_use]
+    pub const fn with_prebuild(mut self, enabled: bool) -> Self {
+        self.prebuild = enabled;
+        self
+    }
+
+    /// Enable or disable the device health preflight check.
+    #[must_use]
+    pub const fn with_preflight(mut self, enabled: bool) -> Self {
+        self.preflight = enabled;
+        self
+    }
+
+    /// Override the maximum duration for a device health preflight check.
+    #[must_use]
+    pub const fn with_preflight_timeout_seconds(mut self, seconds: u64) -> Self {
+        self.preflight_timeout_seconds = seconds;
+        self
+    }
+
+    /// Override the maximum number of diagnostic lines kept per failed step.
+    #[must_use]
+    pub const fn with_diagnostic_tail_lines(mut self, lines: usize) -> Self {
+        self.diagnostic_tail_lines = lines;
+        self
+    }
+
+    /// Override the maximum byte length kept for each diagnostic line.
+    #[must_use]
+    pub const fn with_diagnostic_line_bytes(mut self, bytes: usize) -> Self {
+        self.diagnostic_line_bytes = bytes;
+        self
+    }
+
+    /// Override the maximum byte count captured from a preflight command.
+    #[must_use]
+    pub const fn with_preflight_capture_bytes(mut self, bytes: usize) -> Self {
+        self.preflight_capture_bytes = bytes;
+        self
+    }
+
+    /// Override the maximum byte length buffered for one Cargo prebuild JSON line.
+    #[must_use]
+    pub const fn with_prebuild_line_bytes(mut self, bytes: usize) -> Self {
+        self.prebuild_line_bytes = bytes;
         self
     }
 }
@@ -214,7 +342,7 @@ impl SuiteConfig {
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct MobileTestsConfig {
-    /// Runner lock and timing settings.
+    /// Runner lock, timeout, retry, prebuild, and preflight settings.
     #[serde(default)]
     pub runner: RunnerConfig,
     /// Platform default device and profile settings.
@@ -256,16 +384,7 @@ impl MobileTestsConfig {
     /// # Errors
     /// Returns an error when required fields or references are invalid.
     pub fn validate(&self) -> Result<(), TaskError> {
-        if self.runner.lock_poll_millis == 0 {
-            return Err(TaskError::operation(
-                "runner.lock_poll_millis must be greater than zero",
-            ));
-        }
-        if self.runner.lock_timeout_seconds == 0 {
-            return Err(TaskError::operation(
-                "runner.lock_timeout_seconds must be greater than zero",
-            ));
-        }
+        validate_runner_config(&self.runner)?;
         for platform in [MobilePlatform::Android, MobilePlatform::Ios] {
             let key = platform.as_str();
             let defaults = self.defaults.get(key).ok_or_else(|| {
@@ -451,6 +570,45 @@ impl MobileTestsConfig {
     }
 }
 
+fn validate_runner_config(runner: &RunnerConfig) -> Result<(), TaskError> {
+    if runner.lock_poll_millis == 0 {
+        return Err(TaskError::operation(
+            "runner.lock_poll_millis must be greater than zero",
+        ));
+    }
+    if runner.lock_timeout_seconds == 0 {
+        return Err(TaskError::operation(
+            "runner.lock_timeout_seconds must be greater than zero",
+        ));
+    }
+    if runner.step_timeout_seconds == 0 {
+        return Err(TaskError::operation(
+            "runner.step_timeout_seconds must be greater than zero",
+        ));
+    }
+    if runner.preflight_timeout_seconds == 0 {
+        return Err(TaskError::operation(
+            "runner.preflight_timeout_seconds must be greater than zero",
+        ));
+    }
+    if runner.diagnostic_line_bytes == 0 {
+        return Err(TaskError::operation(
+            "runner.diagnostic_line_bytes must be greater than zero",
+        ));
+    }
+    if runner.preflight_capture_bytes == 0 {
+        return Err(TaskError::operation(
+            "runner.preflight_capture_bytes must be greater than zero",
+        ));
+    }
+    if runner.prebuild_line_bytes == 0 {
+        return Err(TaskError::operation(
+            "runner.prebuild_line_bytes must be greater than zero",
+        ));
+    }
+    Ok(())
+}
+
 fn validate_suite(platform: &str, suite: &str, cfg: &SuiteConfig) -> Result<(), TaskError> {
     if cfg.package.trim().is_empty()
         || cfg.test.trim().is_empty()
@@ -485,6 +643,55 @@ pub struct PlanRequest {
     pub lock_dir: PathBuf,
 }
 
+/// Unique Cargo integration test build target inside a platform plan.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct BuildTarget {
+    /// Cargo package name.
+    pub package: String,
+    /// Cargo integration test target name.
+    pub test_target: String,
+    /// Cargo feature list passed to `--features`.
+    pub features: String,
+}
+
+impl BuildTarget {
+    /// Return Cargo arguments that compile this test target once with `--no-run`.
+    #[must_use]
+    pub fn cargo_prebuild_args(&self, profile: &str) -> Vec<String> {
+        vec![
+            "test".to_owned(),
+            "--offline".to_owned(),
+            "--locked".to_owned(),
+            "--profile".to_owned(),
+            profile.to_owned(),
+            "-p".to_owned(),
+            self.package.clone(),
+            "--features".to_owned(),
+            self.features.clone(),
+            "--test".to_owned(),
+            self.test_target.clone(),
+            "--no-run".to_owned(),
+            "--message-format=json-render-diagnostics".to_owned(),
+        ]
+    }
+
+    /// Format the shell-safe prebuild command for logs and `--dry-run`.
+    ///
+    /// # Errors
+    /// Returns an error when shell quoting fails.
+    pub fn format_command(&self, cargo_bin: &OsStr, profile: &str) -> Result<String, TaskError> {
+        let args = self.cargo_prebuild_args(profile);
+        shlex::try_join(
+            std::iter::once(cargo_bin.to_string_lossy().into_owned())
+                .chain(args)
+                .collect::<Vec<_>>()
+                .iter()
+                .map(String::as_str),
+        )
+        .map_err(TaskError::operation)
+    }
+}
+
 /// Serialized execution plan for one platform and device lock domain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlatformPlan {
@@ -502,7 +709,23 @@ pub struct PlatformPlan {
     pub steps: Vec<PlannedStep>,
 }
 
-/// Single `cargo test` invocation in a serialized mobile test plan.
+impl PlatformPlan {
+    /// Return the ordered, deduplicated Cargo build targets in this plan.
+    #[must_use]
+    pub fn unique_build_targets(&self) -> Vec<BuildTarget> {
+        let mut seen = BTreeSet::new();
+        let mut targets = Vec::new();
+        for step in &self.steps {
+            let target = step.build_target();
+            if seen.insert(target.clone()) {
+                targets.push(target);
+            }
+        }
+        targets
+    }
+}
+
+/// Single test step in a serialized mobile test plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedStep {
     /// Component name from the configuration group or CLI selection.
@@ -522,6 +745,24 @@ pub struct PlannedStep {
 }
 
 impl PlannedStep {
+    /// Return the Cargo build target that produces the binary for this step.
+    #[must_use]
+    pub fn build_target(&self) -> BuildTarget {
+        BuildTarget {
+            package: self.package.clone(),
+            test_target: self.test_target.clone(),
+            features: self.features.clone(),
+        }
+    }
+
+    /// Return arguments passed directly to a prebuilt test binary.
+    #[must_use]
+    pub fn direct_binary_args(&self) -> Vec<String> {
+        let mut args = vec![self.filter.clone()];
+        args.extend(self.extra_args.iter().cloned());
+        args
+    }
+
     /// Return the exact Cargo argument vector for this step.
     #[must_use]
     pub fn cargo_args(&self, profile: &str) -> Vec<String> {
@@ -544,7 +785,7 @@ impl PlannedStep {
         args
     }
 
-    /// Format the shell-safe command line for logs and `--dry-run`.
+    /// Format the shell-safe Cargo command line for logs and `--dry-run`.
     ///
     /// # Errors
     /// Returns an error when shell quoting fails.
@@ -567,6 +808,353 @@ impl PlannedStep {
         let env_value = shlex::try_quote(device).map_err(TaskError::operation)?;
         Ok(format!("{device_env}={env_value} {joined}"))
     }
+
+    /// Format the shell-safe direct test binary command line for logs.
+    ///
+    /// # Errors
+    /// Returns an error when shell quoting fails.
+    pub fn format_direct_command(
+        &self,
+        executable: &Path,
+        device_env: &str,
+        device: &str,
+    ) -> Result<String, TaskError> {
+        let args = self.direct_binary_args();
+        let joined = shlex::try_join(
+            std::iter::once(executable.to_string_lossy().into_owned())
+                .chain(args)
+                .collect::<Vec<_>>()
+                .iter()
+                .map(String::as_str),
+        )
+        .map_err(TaskError::operation)?;
+        let env_value = shlex::try_quote(device).map_err(TaskError::operation)?;
+        Ok(format!("{device_env}={env_value} {joined}"))
+    }
+}
+
+/// Process identity stored inside a per-device lock file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceLockRecord {
+    /// Operating system process identifier (PID).
+    pub pid: u32,
+    /// Coordinated Universal Time (UTC) process start timestamp from `ps -o lstart=`.
+    pub lstart: Option<String>,
+}
+
+impl DeviceLockRecord {
+    /// Capture the process identifier and start timestamp for the current process.
+    #[must_use]
+    pub fn current_process() -> Self {
+        let pid = std::process::id();
+        Self {
+            pid,
+            lstart: query_process_lstart(pid),
+        }
+    }
+
+    /// Parse a lock file record from `key=value` lines.
+    #[must_use]
+    pub fn parse(raw: &str) -> Option<Self> {
+        let mut pid = None;
+        let mut lstart = None;
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if let Some(value) = trimmed.strip_prefix("pid=") {
+                pid = value.trim().parse::<u32>().ok();
+            } else if let Some(value) = trimmed.strip_prefix("lstart=") {
+                let text = value.trim();
+                if !text.is_empty() {
+                    lstart = Some(text.to_owned());
+                }
+            }
+        }
+        pid.map(|pid| Self { pid, lstart })
+    }
+
+    /// Serialize the lock record into `key=value` lines.
+    #[must_use]
+    pub fn format(&self) -> String {
+        match &self.lstart {
+            Some(lstart) if !lstart.trim().is_empty() => {
+                format!("pid={}\nlstart={}\n", self.pid, lstart.trim())
+            }
+            _ => format!("pid={}\n", self.pid),
+        }
+    }
+}
+
+/// Result of checking whether a lock file owner is still alive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LockLiveness {
+    /// Process identifier is alive and matches the recorded start timestamp.
+    Alive,
+    /// Process identifier is alive, but the lock file has no start timestamp.
+    AliveWithoutStartTime,
+    /// Process identifier does not exist.
+    Dead,
+    /// Process identifier exists, but belongs to a newer process.
+    RecycledPid {
+        /// Start timestamp stored inside the lock file.
+        recorded_lstart: String,
+        /// Start timestamp reported for the current process with that identifier.
+        current_lstart: String,
+    },
+    /// Liveness could not be checked on this platform or environment.
+    Unknown,
+}
+
+impl LockLiveness {
+    /// Return `true` when the recorded lock owner is definitely no longer running.
+    #[must_use]
+    pub const fn is_stale(&self) -> bool {
+        matches!(self, Self::Dead | Self::RecycledPid { .. })
+    }
+}
+
+/// Query the UTC process start timestamp (`ps -o lstart= -p <pid>`) on Unix hosts.
+#[must_use]
+pub fn query_process_lstart(pid: u32) -> Option<String> {
+    #[cfg(unix)]
+    {
+        let output = std::process::Command::new("ps")
+            .env("TZ", "UTC")
+            .env("LC_ALL", "C")
+            .args(["-o", "lstart=", "-p", &pid.to_string()])
+            .output()
+            .ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        if text.is_empty() {
+            None
+        } else {
+            Some(text)
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        None
+    }
+}
+
+/// Validate both process identifier liveness and start-timestamp match for a lock record.
+#[must_use]
+pub fn check_lock_owner_liveness(record: &DeviceLockRecord) -> LockLiveness {
+    #[cfg(unix)]
+    {
+        let Ok(output) = std::process::Command::new("ps")
+            .env("TZ", "UTC")
+            .env("LC_ALL", "C")
+            .args(["-o", "lstart=", "-p", &record.pid.to_string()])
+            .output()
+        else {
+            return LockLiveness::Unknown;
+        };
+        if !output.status.success() {
+            return LockLiveness::Dead;
+        }
+        let current_lstart = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        if current_lstart.is_empty() {
+            return LockLiveness::Dead;
+        }
+        match &record.lstart {
+            Some(recorded) if recorded.trim() == current_lstart => LockLiveness::Alive,
+            Some(recorded) => LockLiveness::RecycledPid {
+                recorded_lstart: recorded.trim().to_owned(),
+                current_lstart,
+            },
+            None => LockLiveness::AliveWithoutStartTime,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = record;
+        LockLiveness::Unknown
+    }
+}
+
+/// Read and parse the owner record from a device lock file.
+///
+/// # Errors
+/// Returns an error when the file cannot be read for a reason other than missing file.
+pub fn inspect_lock_file(path: &Path) -> Result<Option<DeviceLockRecord>, TaskError> {
+    match fs::read_to_string(path) {
+        Ok(raw) => Ok(DeviceLockRecord::parse(&raw)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(TaskError::operation(format!(
+            "Cannot read device lock file {}: {error}",
+            path.display()
+        ))),
+    }
+}
+
+/// Extract the compiled test binary path from Cargo JSON lines.
+#[must_use]
+pub fn parse_test_executable_from_cargo_json(stdout: &str, test_target: &str) -> Option<PathBuf> {
+    let mut executable = None;
+    for line in stdout.lines() {
+        if let Some(found) = parse_cargo_artifact_line(line, test_target) {
+            executable = Some(found);
+        }
+    }
+    executable
+}
+
+fn parse_cargo_artifact_line(line: &str, test_target: &str) -> Option<PathBuf> {
+    let value: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    if value.get("reason")?.as_str()? != "compiler-artifact" {
+        return None;
+    }
+    let target = value.get("target")?;
+    if target.get("name")?.as_str()? != test_target {
+        return None;
+    }
+    let is_test_profile = value
+        .get("profile")
+        .and_then(|profile| profile.get("test"))
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    let is_test_kind = target
+        .get("kind")
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|kinds| kinds.iter().any(|kind| kind.as_str() == Some("test")));
+    if !is_test_profile && !is_test_kind {
+        return None;
+    }
+    let path = value.get("executable")?.as_str()?.trim();
+    if path.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(path))
+    }
+}
+
+/// Validate stdout from `adb -s <device> get-state`.
+///
+/// # Errors
+/// Returns an actionable error when the reported device state is not `device`.
+pub fn validate_adb_state_output(device: &str, stdout: &str) -> Result<(), TaskError> {
+    let state = stdout.trim();
+    if state == "device" {
+        return Ok(());
+    }
+    let observed = if state.is_empty() { "<empty>" } else { state };
+    Err(TaskError::operation(format!(
+        "Android device '{device}' failed health preflight (expected adb state 'device', got '{observed}'). Start the emulator or check 'adb devices', or pass --skip-preflight."
+    )))
+}
+
+#[derive(Deserialize)]
+struct SimctlDeviceList {
+    devices: BTreeMap<String, Vec<SimctlDevice>>,
+}
+
+#[derive(Deserialize)]
+struct SimctlDevice {
+    udid: String,
+    #[serde(default)]
+    name: String,
+    state: String,
+}
+
+/// Validate JSON stdout from `xcrun simctl list devices -j`.
+///
+/// # Errors
+/// Returns an actionable error when the target simulator is missing or not booted.
+pub fn validate_simctl_devices_json(device: &str, stdout: &str) -> Result<(), TaskError> {
+    let parsed: SimctlDeviceList = serde_json::from_str(stdout).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot parse 'xcrun simctl list devices -j' output during preflight: {error}"
+        ))
+    })?;
+    let all_devices: Vec<&SimctlDevice> = parsed.devices.values().flatten().collect();
+
+    if device.eq_ignore_ascii_case("booted") {
+        if all_devices.iter().any(|entry| entry.state == "Booted") {
+            return Ok(());
+        }
+        return Err(TaskError::operation(
+            "No iOS simulator is in state 'Booted' during health preflight. Boot one with 'xcrun simctl boot <udid>' or pass --skip-preflight.",
+        ));
+    }
+
+    let found = all_devices
+        .iter()
+        .find(|entry| entry.udid == device || entry.name == device);
+    match found {
+        Some(entry) if entry.state == "Booted" => Ok(()),
+        Some(entry) => Err(TaskError::operation(format!(
+            "iOS simulator '{}' ({}) is in state '{}', not 'Booted', during health preflight. Boot it with 'xcrun simctl boot {}' or pass --skip-preflight.",
+            entry.udid, entry.name, entry.state, entry.udid
+        ))),
+        None => Err(TaskError::operation(format!(
+            "iOS simulator '{device}' was not found in 'xcrun simctl list devices -j' during health preflight. Check available simulators or pass --skip-preflight."
+        ))),
+    }
+}
+
+/// Structured execution result for one component test step.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct StepReport {
+    /// Component name from the configuration group or command line.
+    pub component: String,
+    /// Suite name (`acceptance` or `visuals`).
+    pub suite: String,
+    /// Cargo test filter string.
+    pub filter: String,
+    /// Whether the step passed within its allowed attempts.
+    pub passed: bool,
+    /// Total number of execution attempts performed.
+    pub attempts: u32,
+    /// Exit code of the final attempt when the process exited normally.
+    pub exit_code: Option<i32>,
+    /// Whether the final attempt exceeded the configured step timeout.
+    pub timed_out: bool,
+    /// Total elapsed duration across attempts in milliseconds.
+    pub duration_ms: u64,
+    /// Error summary for the final attempt when the step failed.
+    pub error: Option<String>,
+    /// Bounded tail of output lines captured from the final failed attempt.
+    pub diagnostic_tail: Vec<String>,
+}
+
+/// Structured execution report for one mobile platform and device.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PlatformRunReport {
+    /// Target mobile platform (`android` or `ios`).
+    pub platform: String,
+    /// Target device serial or simulator identifier.
+    pub device: String,
+    /// Cargo profile used for build and test execution.
+    pub profile: String,
+    /// Elapsed prebuild duration in milliseconds.
+    pub prebuild_duration_ms: u64,
+    /// Total elapsed execution duration in milliseconds.
+    pub total_duration_ms: u64,
+    /// Number of steps that passed.
+    pub passed: usize,
+    /// Number of steps that failed.
+    pub failed: usize,
+    /// Number of steps that failed initially and passed on retry.
+    pub flaky_passed: usize,
+    /// Ordered step reports.
+    pub steps: Vec<StepReport>,
+}
+
+/// Top-level structured report written by `--report-json`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MobileRunReport {
+    /// Per-platform execution reports.
+    pub platforms: Vec<PlatformRunReport>,
+    /// Total passed steps across all platforms.
+    pub total_passed: usize,
+    /// Total failed steps across all platforms.
+    pub total_failed: usize,
+    /// Total steps that passed on retry across all platforms.
+    pub total_flaky_passed: usize,
 }
 
 /// Compute the deterministic per-device lock file path.
@@ -584,6 +1172,7 @@ pub fn device_lock_path(lock_dir: &Path, platform: MobilePlatform, device: &str)
     ))
 }
 
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Args)]
 struct MobileTestArgs {
     /// Target platform (`android`, `ios`, or comma-separated `android,ios`).
@@ -616,13 +1205,21 @@ struct MobileTestArgs {
     /// Stop on the first failing test step instead of running all steps.
     #[arg(long)]
     fail_fast: bool,
-}
-
-struct StepOutcome {
-    component: String,
-    suite: MobileSuite,
-    passed: bool,
-    duration: Duration,
+    /// Write the structured JSON run report to this file path.
+    #[arg(long)]
+    report_json: Option<PathBuf>,
+    /// Override the per-step timeout in seconds.
+    #[arg(long)]
+    step_timeout_seconds: Option<u64>,
+    /// Override the number of retry attempts after a failed step.
+    #[arg(long)]
+    retries: Option<u32>,
+    /// Disable the `--no-run` target prebuild phase.
+    #[arg(long)]
+    no_prebuild: bool,
+    /// Skip the device health preflight check.
+    #[arg(long)]
+    skip_preflight: bool,
 }
 
 /// Register the `ci:mobile-test` task and top-level `mobile-test` subcommand.
@@ -641,7 +1238,9 @@ pub(crate) fn register(set: &mut TaskSet) -> TaskResult {
 async fn run_task(ctx: TaskContext, args: MobileTestArgs) -> TaskResult {
     let host = ctx.require::<CiEnvironment>()?;
     let config_path = resolve_config_path(&host.root, &args.config);
-    let config = MobileTestsConfig::from_path(&config_path)?;
+    let mut config = MobileTestsConfig::from_path(&config_path)?;
+    apply_cli_runner_overrides(&mut config.runner, &host, &args)?;
+
     let platforms = parse_platforms(&args.platform)?;
     let suite = SuiteSelection::parse(&args.suite)?;
     let lock_dir = resolve_lock_dir(&config.runner, &host);
@@ -660,12 +1259,15 @@ async fn run_task(ctx: TaskContext, args: MobileTestArgs) -> TaskResult {
     let cargo_bin = resolve_cargo_binary(&host);
 
     if args.dry_run {
-        return print_dry_run(&plans, &cargo_bin);
+        return print_dry_run(&plans, &cargo_bin, config.runner.prebuild);
     }
 
-    let poll_interval = Duration::from_millis(config.runner.lock_poll_millis);
-    let lock_timeout = Duration::from_secs(config.runner.lock_timeout_seconds);
-    let mut total_failures = 0usize;
+    let mut report = MobileRunReport {
+        platforms: Vec::with_capacity(plans.len()),
+        total_passed: 0,
+        total_failed: 0,
+        total_flaky_passed: 0,
+    };
 
     for plan in &plans {
         if plan.steps.is_empty() {
@@ -676,28 +1278,86 @@ async fn run_task(ctx: TaskContext, args: MobileTestArgs) -> TaskResult {
             );
             continue;
         }
-        let failures = execute_platform_plan(
+        let platform_report = execute_platform_plan(
             &ctx,
             &host,
             plan,
             &cargo_bin,
-            poll_interval,
-            lock_timeout,
+            &config.runner,
             args.fail_fast,
         )
         .await?;
-        total_failures += failures;
-        if args.fail_fast && failures > 0 {
+        report.total_passed += platform_report.passed;
+        report.total_failed += platform_report.failed;
+        report.total_flaky_passed += platform_report.flaky_passed;
+        let platform_failed = platform_report.failed > 0;
+        report.platforms.push(platform_report);
+        if args.fail_fast && platform_failed {
             break;
         }
     }
 
-    if total_failures > 0 {
+    if let Some(report_path) = &args.report_json {
+        let resolved = resolve_config_path(&host.root, report_path);
+        write_json_report(&resolved, &report)?;
+    }
+
+    if report.total_failed > 0 {
         return Err(TaskError::operation(format!(
-            "{total_failures} mobile test step(s) failed"
+            "{} mobile test step(s) failed",
+            report.total_failed
         )));
     }
     Ok(())
+}
+
+fn apply_cli_runner_overrides(
+    runner: &mut RunnerConfig,
+    host: &CiEnvironment,
+    args: &MobileTestArgs,
+) -> Result<(), TaskError> {
+    if let Some(timeout) = args.step_timeout_seconds {
+        runner.step_timeout_seconds = timeout;
+    }
+    if let Some(retries) = args.retries {
+        runner.step_retries = retries;
+    }
+    if args.no_prebuild {
+        runner.prebuild = false;
+    }
+    if args.skip_preflight || is_env_truthy(host, SKIP_PREFLIGHT_ENV) {
+        runner.preflight = false;
+    }
+    validate_runner_config(runner)
+}
+
+fn is_env_truthy(host: &CiEnvironment, key: &str) -> bool {
+    host.text(key).is_some_and(|value| {
+        matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes"
+        )
+    })
+}
+
+fn write_json_report(path: &Path, report: &MobileRunReport) -> Result<(), TaskError> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| {
+            TaskError::operation(format!(
+                "Cannot create report directory {}: {error}",
+                parent.display()
+            ))
+        })?;
+    }
+    let payload = serde_json::to_string_pretty(report).map_err(|error| {
+        TaskError::operation(format!("Cannot serialize mobile run report: {error}"))
+    })?;
+    fs::write(path, payload).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot write mobile run report {}: {error}",
+            path.display()
+        ))
+    })
 }
 
 fn resolve_config_path(root: &Path, config: &Path) -> PathBuf {
@@ -725,6 +1385,12 @@ fn resolve_cargo_binary(host: &CiEnvironment) -> OsString {
         .unwrap_or_else(|| OsString::from("cargo"))
 }
 
+fn resolve_tool_binary(host: &CiEnvironment, env_key: &str, default_name: &str) -> OsString {
+    host.get(env_key)
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| OsString::from(default_name))
+}
+
 fn parse_platforms(raw: &[String]) -> Result<Vec<MobilePlatform>, TaskError> {
     let mut platforms = Vec::new();
     let mut seen = BTreeSet::new();
@@ -745,7 +1411,7 @@ fn parse_platforms(raw: &[String]) -> Result<Vec<MobilePlatform>, TaskError> {
     Ok(platforms)
 }
 
-fn print_dry_run(plans: &[PlatformPlan], cargo_bin: &OsStr) -> TaskResult {
+fn print_dry_run(plans: &[PlatformPlan], cargo_bin: &OsStr, prebuild: bool) -> TaskResult {
     for plan in plans {
         println!(
             "Plan: platform={} device={} profile={} lock={}",
@@ -757,6 +1423,12 @@ fn print_dry_run(plans: &[PlatformPlan], cargo_bin: &OsStr) -> TaskResult {
         if plan.steps.is_empty() {
             println!("  (no steps selected)");
             continue;
+        }
+        if prebuild {
+            for target in plan.unique_build_targets() {
+                let cmd = target.format_command(cargo_bin, &plan.profile)?;
+                println!("  [prebuild {}] {}", target.test_target, cmd);
+            }
         }
         for (index, step) in plan.steps.iter().enumerate() {
             let cmd =
@@ -780,10 +1452,27 @@ async fn execute_platform_plan(
     host: &CiEnvironment,
     plan: &PlatformPlan,
     cargo_bin: &OsStr,
-    poll_interval: Duration,
-    lock_timeout: Duration,
+    runner: &RunnerConfig,
     fail_fast: bool,
-) -> Result<usize, TaskError> {
+) -> Result<PlatformRunReport, TaskError> {
+    let clock = ctx.context().clock();
+    let plan_started = clock.now();
+
+    if runner.preflight {
+        run_device_preflight(ctx, host, plan, runner).await?;
+    }
+
+    let prebuild_started = clock.now();
+    let executables = if runner.prebuild {
+        prebuild_plan_targets(ctx, host, plan, cargo_bin, runner.prebuild_line_bytes).await?
+    } else {
+        BTreeMap::new()
+    };
+    let prebuild_duration_ms =
+        duration_to_millis(clock.now().saturating_duration_since(prebuild_started));
+
+    let poll_interval = Duration::from_millis(runner.lock_poll_millis);
+    let lock_timeout = Duration::from_secs(runner.lock_timeout_seconds);
     println!(
         "Acquiring device lock for {} ({}): {}",
         plan.platform.as_str(),
@@ -793,110 +1482,719 @@ async fn execute_platform_plan(
     let lock_guard =
         acquire_device_lock_async(ctx, &plan.lock_path, poll_interval, lock_timeout).await?;
 
-    let mut outcomes = Vec::with_capacity(plan.steps.len());
-    let mut failures = 0usize;
-    let clock = ctx.context().clock();
+    let mut step_reports = Vec::with_capacity(plan.steps.len());
+    let mut passed = 0usize;
+    let mut failed = 0usize;
+    let mut flaky_passed = 0usize;
 
     for (index, step) in plan.steps.iter().enumerate() {
-        let label =
-            step.format_command(cargo_bin, &plan.device_env, &plan.device, &plan.profile)?;
-        println!(
-            "[{}/{}] Running [{}/{}] {}: {}",
+        let executable = executables.get(&step.build_target()).map(PathBuf::as_path);
+        let outcome = run_step_with_retries(
+            ctx,
+            host,
+            plan,
+            step,
             index + 1,
-            plan.steps.len(),
-            plan.platform.as_str(),
-            step.suite.as_str(),
-            step.component,
-            label
-        );
-        let cmd = ProcessCommand::new(cargo_bin)
-            .current_dir(&host.root)
-            .args(step.cargo_args(&plan.profile))
-            .env(&plan.device_env, &plan.device);
-        let started = clock.now();
-        let result = ctx.exec(cmd).await;
-        let elapsed = clock.now().saturating_duration_since(started);
+            cargo_bin,
+            executable,
+            runner,
+        )
+        .await;
 
-        match result {
-            Ok(()) => {
-                outcomes.push(StepOutcome {
-                    component: step.component.clone(),
-                    suite: step.suite,
-                    passed: true,
-                    duration: elapsed,
-                });
-            }
+        let report = match outcome {
+            Ok(report) => report,
             Err(TaskError::Cancelled) => {
                 drop(lock_guard);
                 return Err(TaskError::Cancelled);
             }
             Err(error) => {
-                eprintln!(
-                    "FAILED [{}/{}] {}: {error}",
-                    plan.platform.as_str(),
-                    step.suite.as_str(),
-                    step.component
-                );
-                failures += 1;
-                outcomes.push(StepOutcome {
-                    component: step.component.clone(),
-                    suite: step.suite,
-                    passed: false,
-                    duration: elapsed,
-                });
-                if fail_fast {
-                    break;
-                }
+                drop(lock_guard);
+                return Err(error);
             }
+        };
+
+        if report.passed {
+            passed += 1;
+            if report.attempts > 1 {
+                flaky_passed += 1;
+            }
+        } else {
+            failed += 1;
+        }
+        let step_failed = !report.passed;
+        step_reports.push(report);
+        if fail_fast && step_failed {
+            break;
         }
     }
 
     drop(lock_guard);
-    print_summary(plan, &outcomes);
-    Ok(failures)
+    let total_duration_ms = duration_to_millis(clock.now().saturating_duration_since(plan_started));
+    let platform_report = PlatformRunReport {
+        platform: plan.platform.as_str().to_owned(),
+        device: plan.device.clone(),
+        profile: plan.profile.clone(),
+        prebuild_duration_ms,
+        total_duration_ms,
+        passed,
+        failed,
+        flaky_passed,
+        steps: step_reports,
+    };
+    print_summary(&platform_report);
+    Ok(platform_report)
 }
 
-fn print_summary(plan: &PlatformPlan, outcomes: &[StepOutcome]) {
+async fn run_device_preflight(
+    ctx: &TaskContext,
+    host: &CiEnvironment,
+    plan: &PlatformPlan,
+    runner: &RunnerConfig,
+) -> TaskResult {
+    let timeout = Duration::from_secs(runner.preflight_timeout_seconds);
+    match plan.platform {
+        MobilePlatform::Android => {
+            let adb = resolve_tool_binary(host, ADB_BIN_ENV, "adb");
+            let cmd = ProcessCommand::new(adb).current_dir(&host.root).args([
+                "-s",
+                &plan.device,
+                "get-state",
+            ]);
+            let outcome =
+                capture_command_with_timeout(ctx, cmd, timeout, runner.preflight_capture_bytes)
+                    .await?;
+            if outcome.timed_out {
+                return Err(TaskError::operation(format!(
+                    "Android device '{}' health preflight timed out after {}s. Check 'adb devices' or pass --skip-preflight.",
+                    plan.device, runner.preflight_timeout_seconds
+                )));
+            }
+            if !outcome.passed {
+                let detail = outcome.error.unwrap_or_else(|| "adb failed".to_owned());
+                return Err(TaskError::operation(format!(
+                    "Android device '{}' failed health preflight ({detail}). Start the emulator or check 'adb devices', or pass --skip-preflight.",
+                    plan.device
+                )));
+            }
+            validate_adb_state_output(&plan.device, &outcome.stdout)
+        }
+        MobilePlatform::Ios => {
+            let xcrun = resolve_tool_binary(host, XCRUN_BIN_ENV, "xcrun");
+            let cmd = ProcessCommand::new(xcrun)
+                .current_dir(&host.root)
+                .args(["simctl", "list", "devices", "-j"]);
+            let outcome =
+                capture_command_with_timeout(ctx, cmd, timeout, runner.preflight_capture_bytes)
+                    .await?;
+            if outcome.timed_out {
+                return Err(TaskError::operation(format!(
+                    "iOS simulator '{}' health preflight timed out after {}s. Check 'xcrun simctl list devices' or pass --skip-preflight.",
+                    plan.device, runner.preflight_timeout_seconds
+                )));
+            }
+            if !outcome.passed {
+                let detail = outcome.error.unwrap_or_else(|| "xcrun failed".to_owned());
+                return Err(TaskError::operation(format!(
+                    "iOS simulator '{}' failed health preflight ({detail}). Check 'xcrun simctl list devices' or pass --skip-preflight.",
+                    plan.device
+                )));
+            }
+            validate_simctl_devices_json(&plan.device, &outcome.stdout)
+        }
+    }
+}
+
+async fn prebuild_plan_targets(
+    ctx: &TaskContext,
+    host: &CiEnvironment,
+    plan: &PlatformPlan,
+    cargo_bin: &OsStr,
+    max_line_bytes: usize,
+) -> Result<BTreeMap<BuildTarget, PathBuf>, TaskError> {
+    let targets = plan.unique_build_targets();
+    let mut built = BTreeMap::new();
+    let task_env = ctx.require::<TaskEnv>()?;
+
+    for target in targets {
+        let label = target.format_command(cargo_bin, &plan.profile)?;
+        println!(
+            "Prebuilding [{}] target '{}': {}",
+            plan.platform.as_str(),
+            target.test_target,
+            label
+        );
+        let sink = Arc::new(PrebuildArtifactSink::new(
+            task_env.output.clone(),
+            target.test_target.clone(),
+            max_line_bytes,
+        ));
+        let cmd = ProcessCommand::new(cargo_bin)
+            .current_dir(&host.root)
+            .args(target.cargo_prebuild_args(&plan.profile));
+        ctx.exec_with_output(cmd, sink.clone()).await?;
+        if let Some(executable) = sink.executable()? {
+            built.insert(target, executable);
+        }
+    }
+
+    Ok(built)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_step_with_retries(
+    ctx: &TaskContext,
+    host: &CiEnvironment,
+    plan: &PlatformPlan,
+    step: &PlannedStep,
+    step_number: usize,
+    cargo_bin: &OsStr,
+    executable: Option<&Path>,
+    runner: &RunnerConfig,
+) -> Result<StepReport, TaskError> {
+    let max_attempts = runner.step_retries.saturating_add(1);
+    let step_timeout = Duration::from_secs(runner.step_timeout_seconds);
+    let retry_delay = Duration::from_millis(runner.retry_delay_millis);
+    let clock = ctx.context().clock();
+    let step_started = clock.now();
+
+    let label = match executable {
+        Some(bin) => step.format_direct_command(bin, &plan.device_env, &plan.device)?,
+        None => step.format_command(cargo_bin, &plan.device_env, &plan.device, &plan.profile)?,
+    };
+
+    let mut attempts = 0u32;
+    let mut last_exit_code = None;
+    let mut last_timed_out = false;
+    let mut last_error = None;
+    let mut last_diagnostics = Vec::new();
+    let mut passed = false;
+
+    for attempt in 1..=max_attempts {
+        attempts = attempt;
+        if attempt == 1 {
+            println!(
+                "[{}/{}] Running [{}/{}] {}: {}",
+                step_number,
+                plan.steps.len(),
+                plan.platform.as_str(),
+                step.suite.as_str(),
+                step.component,
+                label
+            );
+        } else {
+            println!(
+                "[{}/{}] Retrying [{}/{}] {} (attempt {}/{}): {}",
+                step_number,
+                plan.steps.len(),
+                plan.platform.as_str(),
+                step.suite.as_str(),
+                step.component,
+                attempt,
+                max_attempts,
+                label
+            );
+        }
+
+        let cmd = match executable {
+            Some(bin) => ProcessCommand::new(bin)
+                .current_dir(&host.root)
+                .args(step.direct_binary_args())
+                .env(&plan.device_env, &plan.device),
+            None => ProcessCommand::new(cargo_bin)
+                .current_dir(&host.root)
+                .args(step.cargo_args(&plan.profile))
+                .env(&plan.device_env, &plan.device),
+        };
+
+        let result = run_step_attempt(
+            ctx,
+            cmd,
+            step_timeout,
+            runner.diagnostic_tail_lines,
+            runner.diagnostic_line_bytes,
+        )
+        .await?;
+
+        last_exit_code = result.exit_code;
+        last_timed_out = result.timed_out;
+        last_error = result.error;
+        last_diagnostics = result.diagnostic_tail;
+
+        if result.passed {
+            passed = true;
+            break;
+        }
+
+        eprintln!(
+            "FAILED [{}/{}] {} (attempt {}/{}): {}",
+            plan.platform.as_str(),
+            step.suite.as_str(),
+            step.component,
+            attempt,
+            max_attempts,
+            last_error.as_deref().unwrap_or("step failed")
+        );
+
+        if attempt < max_attempts && !retry_delay.is_zero() {
+            crate::execution::sleep(ctx, retry_delay).await?;
+        }
+    }
+
+    let duration_ms = duration_to_millis(clock.now().saturating_duration_since(step_started));
+    Ok(StepReport {
+        component: step.component.clone(),
+        suite: step.suite.as_str().to_owned(),
+        filter: step.filter.clone(),
+        passed,
+        attempts,
+        exit_code: last_exit_code,
+        timed_out: last_timed_out,
+        duration_ms,
+        error: if passed { None } else { last_error },
+        diagnostic_tail: if passed { Vec::new() } else { last_diagnostics },
+    })
+}
+
+struct AttemptOutcome {
+    passed: bool,
+    exit_code: Option<i32>,
+    timed_out: bool,
+    error: Option<String>,
+    diagnostic_tail: Vec<String>,
+}
+
+async fn run_step_attempt(
+    ctx: &TaskContext,
+    cmd: ProcessCommand,
+    timeout: Duration,
+    tail_lines: usize,
+    line_bytes: usize,
+) -> Result<AttemptOutcome, TaskError> {
+    let task_env = ctx.require::<TaskEnv>()?;
+    let sink = Arc::new(DiagnosticSink::new(
+        task_env.output.clone(),
+        tail_lines,
+        line_bytes,
+    ));
+    let clock = ctx.context().clock();
+    let deadline = clock
+        .now()
+        .checked_add(timeout)
+        .ok_or_else(|| TaskError::operation("Invalid mobile step deadline"))?;
+    let timer = ctx.context().timer();
+    let cancel = Cancellation::new();
+    let mut child = task_env
+        .process
+        .run(cmd, sink.clone(), cancel.clone())
+        .fuse();
+    let mut timer_fut = timer.sleep_until(ctx.context().clone(), deadline).fuse();
+    let mut interrupted = ctx.cancellation().cancelled().boxed().fuse();
+
+    let (result, timed_out) = futures_util::select_biased! {
+        () = interrupted => {
+            cancel.cancel();
+            return match child.await {
+                Ok(()) | Err(TaskError::Cancelled) => Err(TaskError::Cancelled),
+                Err(cleanup) => Err(cleanup),
+            };
+        }
+        () = timer_fut => {
+            cancel.cancel();
+            (child.await, true)
+        }
+        result = child => (result, false),
+    };
+
+    let diagnostic_tail = sink.take_lines()?;
+    if timed_out {
+        return Ok(AttemptOutcome {
+            passed: false,
+            exit_code: None,
+            timed_out: true,
+            error: Some(format!("Step timed out after {}s", timeout.as_secs())),
+            diagnostic_tail,
+        });
+    }
+
+    match result {
+        Ok(()) => Ok(AttemptOutcome {
+            passed: true,
+            exit_code: Some(0),
+            timed_out: false,
+            error: None,
+            diagnostic_tail: Vec::new(),
+        }),
+        Err(TaskError::Cancelled) => Err(TaskError::Cancelled),
+        Err(TaskError::Exit { code, .. }) => Ok(AttemptOutcome {
+            passed: false,
+            exit_code: Some(code),
+            timed_out: false,
+            error: Some(format!("Process exited with status {code}")),
+            diagnostic_tail,
+        }),
+        Err(error) => Ok(AttemptOutcome {
+            passed: false,
+            exit_code: None,
+            timed_out: false,
+            error: Some(error.to_string()),
+            diagnostic_tail,
+        }),
+    }
+}
+
+struct CapturedCommandOutcome {
+    passed: bool,
+    timed_out: bool,
+    stdout: String,
+    error: Option<String>,
+}
+
+async fn capture_command_with_timeout(
+    ctx: &TaskContext,
+    cmd: ProcessCommand,
+    timeout: Duration,
+    max_capture_bytes: usize,
+) -> Result<CapturedCommandOutcome, TaskError> {
+    let task_env = ctx.require::<TaskEnv>()?;
+    let sink = Arc::new(BoundedStdoutSink::new(
+        task_env.output.clone(),
+        max_capture_bytes,
+    ));
+    let clock = ctx.context().clock();
+    let deadline = clock
+        .now()
+        .checked_add(timeout)
+        .ok_or_else(|| TaskError::operation("Invalid preflight deadline"))?;
+    let timer = ctx.context().timer();
+    let cancel = Cancellation::new();
+    let mut child = task_env
+        .process
+        .run(cmd, sink.clone(), cancel.clone())
+        .fuse();
+    let mut timer_fut = timer.sleep_until(ctx.context().clone(), deadline).fuse();
+    let mut interrupted = ctx.cancellation().cancelled().boxed().fuse();
+
+    let (result, timed_out) = futures_util::select_biased! {
+        () = interrupted => {
+            cancel.cancel();
+            return match child.await {
+                Ok(()) | Err(TaskError::Cancelled) => Err(TaskError::Cancelled),
+                Err(cleanup) => Err(cleanup),
+            };
+        }
+        () = timer_fut => {
+            cancel.cancel();
+            (child.await, true)
+        }
+        result = child => (result, false),
+    };
+
+    let stdout = sink.stdout_text()?;
+    if timed_out {
+        return Ok(CapturedCommandOutcome {
+            passed: false,
+            timed_out: true,
+            stdout,
+            error: Some(format!("Timed out after {}s", timeout.as_secs())),
+        });
+    }
+
+    match result {
+        Ok(()) => Ok(CapturedCommandOutcome {
+            passed: true,
+            timed_out: false,
+            stdout,
+            error: None,
+        }),
+        Err(TaskError::Cancelled) => Err(TaskError::Cancelled),
+        Err(error) => Ok(CapturedCommandOutcome {
+            passed: false,
+            timed_out: false,
+            stdout,
+            error: Some(error.to_string()),
+        }),
+    }
+}
+
+struct DiagnosticState {
+    pending: [Vec<u8>; 2],
+    over_limit: [bool; 2],
+    lines: VecDeque<String>,
+}
+
+struct DiagnosticSink {
+    forward: Arc<dyn TaskOutput>,
+    max_lines: usize,
+    max_line_bytes: usize,
+    state: Mutex<DiagnosticState>,
+}
+
+impl DiagnosticSink {
+    fn new(forward: Arc<dyn TaskOutput>, max_lines: usize, max_line_bytes: usize) -> Self {
+        Self {
+            forward,
+            max_lines,
+            max_line_bytes,
+            state: Mutex::new(DiagnosticState {
+                pending: [Vec::new(), Vec::new()],
+                over_limit: [false, false],
+                lines: VecDeque::with_capacity(max_lines),
+            }),
+        }
+    }
+
+    fn consume(&self, stream: OutputStream, bytes: &[u8], finish: bool) -> io::Result<()> {
+        if self.max_lines == 0 {
+            return Ok(());
+        }
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| io::Error::other("diagnostic sink lock poisoned"))?;
+        let slot = usize::from(stream == OutputStream::Stderr);
+        for part in bytes.split_inclusive(|byte| *byte == b'\n') {
+            let keep = self
+                .max_line_bytes
+                .saturating_sub(state.pending[slot].len())
+                .min(part.len());
+            state.pending[slot].extend_from_slice(&part[..keep]);
+            state.over_limit[slot] |= keep < part.len();
+            if part.ends_with(b"\n") || finish {
+                let line = {
+                    let raw = String::from_utf8_lossy(&state.pending[slot]);
+                    let trimmed = raw.trim_end_matches(['\r', '\n']);
+                    if trimmed.is_empty() {
+                        None
+                    } else if state.over_limit[slot] {
+                        Some(format!("{trimmed}..."))
+                    } else {
+                        Some(trimmed.to_owned())
+                    }
+                };
+                if let Some(line) = line {
+                    if state.lines.len() >= self.max_lines {
+                        state.lines.pop_front();
+                    }
+                    state.lines.push_back(line);
+                }
+                state.pending[slot].clear();
+                state.over_limit[slot] = false;
+            }
+        }
+        Ok(())
+    }
+
+    fn take_lines(&self) -> Result<Vec<String>, TaskError> {
+        self.consume(OutputStream::Stdout, b"\n", true)
+            .map_err(TaskError::operation)?;
+        self.consume(OutputStream::Stderr, b"\n", true)
+            .map_err(TaskError::operation)?;
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| TaskError::operation("Diagnostic sink lock poisoned"))?;
+        Ok(state.lines.drain(..).collect())
+    }
+}
+
+impl TaskOutput for DiagnosticSink {
+    fn write<'a>(&'a self, stream: OutputStream, bytes: &'a [u8]) -> BoxFuture<'a, io::Result<()>> {
+        Box::pin(async move {
+            self.consume(stream, bytes, false)?;
+            self.forward.write(stream, bytes).await
+        })
+    }
+
+    fn flush(&self) -> BoxFuture<'_, io::Result<()>> {
+        Box::pin(async move {
+            self.consume(OutputStream::Stdout, b"\n", true)?;
+            self.consume(OutputStream::Stderr, b"\n", true)?;
+            self.forward.flush().await
+        })
+    }
+}
+
+struct BoundedStdoutSink {
+    forward: Arc<dyn TaskOutput>,
+    max_bytes: usize,
+    stdout: Mutex<Vec<u8>>,
+}
+
+impl BoundedStdoutSink {
+    fn new(forward: Arc<dyn TaskOutput>, max_bytes: usize) -> Self {
+        Self {
+            forward,
+            max_bytes,
+            stdout: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn stdout_text(&self) -> Result<String, TaskError> {
+        let buffer = self
+            .stdout
+            .lock()
+            .map_err(|_| TaskError::operation("Stdout capture lock poisoned"))?;
+        Ok(String::from_utf8_lossy(&buffer).into_owned())
+    }
+}
+
+impl TaskOutput for BoundedStdoutSink {
+    fn write<'a>(&'a self, stream: OutputStream, bytes: &'a [u8]) -> BoxFuture<'a, io::Result<()>> {
+        Box::pin(async move {
+            if stream == OutputStream::Stderr {
+                return self.forward.write(stream, bytes).await;
+            }
+            let mut buffer = self
+                .stdout
+                .lock()
+                .map_err(|_| io::Error::other("stdout capture lock poisoned"))?;
+            let remaining = self.max_bytes.saturating_sub(buffer.len());
+            if remaining > 0 {
+                buffer.extend_from_slice(&bytes[..bytes.len().min(remaining)]);
+            }
+            Ok(())
+        })
+    }
+
+    fn flush(&self) -> BoxFuture<'_, io::Result<()>> {
+        self.forward.flush()
+    }
+}
+
+struct PrebuildArtifactState {
+    pending: Vec<u8>,
+    overflowed: bool,
+    executable: Option<PathBuf>,
+}
+
+struct PrebuildArtifactSink {
+    forward: Arc<dyn TaskOutput>,
+    test_target: String,
+    max_line_bytes: usize,
+    state: Mutex<PrebuildArtifactState>,
+}
+
+impl PrebuildArtifactSink {
+    fn new(forward: Arc<dyn TaskOutput>, test_target: String, max_line_bytes: usize) -> Self {
+        Self {
+            forward,
+            test_target,
+            max_line_bytes,
+            state: Mutex::new(PrebuildArtifactState {
+                pending: Vec::new(),
+                overflowed: false,
+                executable: None,
+            }),
+        }
+    }
+
+    fn consume_stdout(&self, bytes: &[u8], finish: bool) -> io::Result<()> {
+        let mut state = self
+            .state
+            .lock()
+            .map_err(|_| io::Error::other("prebuild sink lock poisoned"))?;
+        for part in bytes.split_inclusive(|byte| *byte == b'\n') {
+            if !state.overflowed {
+                let remaining = self.max_line_bytes.saturating_sub(state.pending.len());
+                if part.len() <= remaining {
+                    state.pending.extend_from_slice(part);
+                } else {
+                    state.overflowed = true;
+                    state.pending.clear();
+                }
+            }
+            if part.ends_with(b"\n") || finish {
+                if !state.overflowed {
+                    let line = String::from_utf8_lossy(&state.pending);
+                    if let Some(path) = parse_cargo_artifact_line(&line, &self.test_target) {
+                        state.executable = Some(path);
+                    }
+                }
+                state.pending.clear();
+                state.overflowed = false;
+            }
+        }
+        Ok(())
+    }
+
+    fn executable(&self) -> Result<Option<PathBuf>, TaskError> {
+        self.consume_stdout(b"\n", true)
+            .map_err(TaskError::operation)?;
+        let state = self
+            .state
+            .lock()
+            .map_err(|_| TaskError::operation("Prebuild sink lock poisoned"))?;
+        Ok(state.executable.clone())
+    }
+}
+
+impl TaskOutput for PrebuildArtifactSink {
+    fn write<'a>(&'a self, stream: OutputStream, bytes: &'a [u8]) -> BoxFuture<'a, io::Result<()>> {
+        Box::pin(async move {
+            if stream == OutputStream::Stderr {
+                return self.forward.write(stream, bytes).await;
+            }
+            self.consume_stdout(bytes, false)
+        })
+    }
+
+    fn flush(&self) -> BoxFuture<'_, io::Result<()>> {
+        Box::pin(async move {
+            self.consume_stdout(b"\n", true)?;
+            self.forward.flush().await
+        })
+    }
+}
+
+fn duration_to_millis(duration: Duration) -> u64 {
+    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
+}
+
+fn print_summary(report: &PlatformRunReport) {
     println!();
     println!(
         "Mobile test summary ({}, device={}):",
-        plan.platform.as_str(),
-        plan.device
+        report.platform, report.device
     );
-    let width = outcomes
+    let width = report
+        .steps
         .iter()
-        .map(|outcome| outcome.component.len())
+        .map(|step| step.component.len())
         .max()
         .unwrap_or(9)
         .max(9);
-    println!("{:<width$}  SUITE       STATUS  DURATION", "COMPONENT");
-    let mut passed = 0usize;
-    let mut failed = 0usize;
-    for outcome in outcomes {
-        let status = if outcome.passed {
-            passed += 1;
+    println!(
+        "{:<width$}  SUITE       STATUS   ATTEMPTS  EXIT  DURATION",
+        "COMPONENT"
+    );
+    for step in &report.steps {
+        let status = if step.passed {
             "PASS"
+        } else if step.timed_out {
+            "TIMEOUT"
         } else {
-            failed += 1;
             "FAIL"
         };
+        let exit_display = step
+            .exit_code
+            .map_or_else(|| "-".to_owned(), |code| code.to_string());
+        let duration_secs = Duration::from_millis(step.duration_ms).as_secs_f64();
         println!(
-            "{:<width$}  {:<10}  {:<6}  {:.2}s",
-            outcome.component,
-            outcome.suite.as_str(),
-            status,
-            outcome.duration.as_secs_f64()
+            "{:<width$}  {:<10}  {:<7}  {:<8}  {:<4}  {:.2}s",
+            step.component, step.suite, status, step.attempts, exit_display, duration_secs
         );
     }
-    println!("Total: {passed} passed, {failed} failed");
+    if report.flaky_passed > 0 {
+        println!(
+            "Total: {} passed, {} failed ({} passed on retry)",
+            report.passed, report.failed, report.flaky_passed
+        );
+    } else {
+        println!("Total: {} passed, {} failed", report.passed, report.failed);
+    }
 }
 
-async fn acquire_device_lock_async(
-    ctx: &TaskContext,
-    path: &Path,
-    poll_interval: Duration,
-    timeout: Duration,
-) -> Result<File, TaskError> {
+fn open_lock_file(path: &Path) -> Result<File, TaskError> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| {
             TaskError::operation(format!(
@@ -905,7 +2203,7 @@ async fn acquire_device_lock_async(
             ))
         })?;
     }
-    let mut file = OpenOptions::new()
+    OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
@@ -916,24 +2214,66 @@ async fn acquire_device_lock_async(
                 "Cannot open device lock file {}: {error}",
                 path.display()
             ))
-        })?;
+        })
+}
 
+async fn acquire_device_lock_async(
+    ctx: &TaskContext,
+    path: &Path,
+    poll_interval: Duration,
+    timeout: Duration,
+) -> Result<File, TaskError> {
+    let record = DeviceLockRecord::current_process();
+    let payload = record.format();
+    let mut file = open_lock_file(path)?;
     let clock = ctx.context().clock();
     let deadline = clock.now().checked_add(timeout);
 
     loop {
         match file.try_lock() {
             Ok(()) => {
-                let _ = file.set_len(0);
-                let _ = file.seek(SeekFrom::Start(0));
-                let _ = writeln!(file, "pid={}", std::process::id());
-                let _ = file.flush();
+                file.set_len(0).map_err(|error| {
+                    TaskError::operation(format!(
+                        "Cannot truncate device lock file {}: {error}",
+                        path.display()
+                    ))
+                })?;
+                file.seek(SeekFrom::Start(0)).map_err(|error| {
+                    TaskError::operation(format!(
+                        "Cannot seek device lock file {}: {error}",
+                        path.display()
+                    ))
+                })?;
+                file.write_all(payload.as_bytes()).map_err(|error| {
+                    TaskError::operation(format!(
+                        "Cannot write device lock file {}: {error}",
+                        path.display()
+                    ))
+                })?;
+                file.flush().map_err(|error| {
+                    TaskError::operation(format!(
+                        "Cannot flush device lock file {}: {error}",
+                        path.display()
+                    ))
+                })?;
                 return Ok(file);
             }
             Err(TryLockError::WouldBlock) => {
                 if deadline.is_some_and(|limit| clock.now() >= limit) {
+                    let holder_note =
+                        inspect_lock_file(path)
+                            .ok()
+                            .flatten()
+                            .map_or_else(String::new, |holder| {
+                                let liveness = check_lock_owner_liveness(&holder);
+                                format!(
+                                    " (held by pid={}, lstart={}, liveness={liveness:?})",
+                                    holder.pid,
+                                    holder.lstart.as_deref().unwrap_or("unknown")
+                                )
+                            });
                     return Err(TaskError::operation(format!(
-                        "Timed out after {}s waiting for device lock {}",
+                        "Timed out after {}s waiting for device lock {}{holder_note}",
                         timeout.as_secs(),
                         path.display()
                     )));
