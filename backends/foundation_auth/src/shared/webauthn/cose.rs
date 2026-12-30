@@ -253,8 +253,9 @@ pub(crate) fn sha256(data: &[u8]) -> [u8; 32] {
 ///
 /// Never panics.
 pub fn parse_attestation_object(bytes: &[u8]) -> Result<AttestationObject, WebAuthnError> {
-    let value: Value = serde_cbor::from_slice(bytes)
-        .map_err(|error| WebAuthnError::InvalidAttestation(format!("CBOR decode failed: {error}")))?;
+    let value: Value = serde_cbor::from_slice(bytes).map_err(|error| {
+        WebAuthnError::InvalidAttestation(format!("CBOR decode failed: {error}"))
+    })?;
     let Value::Map(map) = value else {
         return Err(WebAuthnError::InvalidAttestation(
             "attestationObject must be a CBOR map".to_string(),
@@ -279,7 +280,10 @@ pub fn parse_attestation_object(bytes: &[u8]) -> Result<AttestationObject, WebAu
         }
     };
 
-    if !matches!(map.get(&Value::Text("attStmt".to_string())), Some(Value::Map(_))) {
+    if !matches!(
+        map.get(&Value::Text("attStmt".to_string())),
+        Some(Value::Map(_))
+    ) {
         return Err(WebAuthnError::InvalidAttestation(
             "missing or invalid attStmt field".to_string(),
         ));
@@ -334,7 +338,8 @@ pub fn parse_authenticator_data(
         if !at_flag {
             return Err(WebAuthnError::MissingAttestedCredentialData);
         }
-        let (attested, trailing) = parse_attested_credential_data(remainder, max_credential_id_bytes)?;
+        let (attested, trailing) =
+            parse_attested_credential_data(remainder, max_credential_id_bytes)?;
         validate_trailing_extensions(trailing, ed_flag)?;
         Some(attested)
     } else {
@@ -366,7 +371,10 @@ fn parse_attested_credential_data(
 
     let mut aaguid = [0u8; AAGUID_LEN];
     aaguid.copy_from_slice(&bytes[0..AAGUID_LEN]);
-    let cred_id_len = usize::from(u16::from_be_bytes([bytes[AAGUID_LEN], bytes[AAGUID_LEN + 1]]));
+    let cred_id_len = usize::from(u16::from_be_bytes([
+        bytes[AAGUID_LEN],
+        bytes[AAGUID_LEN + 1],
+    ]));
     if cred_id_len == 0 {
         return Err(WebAuthnError::InvalidAuthenticatorData(
             "credentialIdLength must be greater than zero".to_string(),

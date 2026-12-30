@@ -165,11 +165,65 @@ pub struct IdpConfig {
     /// ([`with_session_key`](Self::with_session_key)) for sessions that survive
     /// a restart or that several instances share.
     pub session_key: Vec<u8>,
+    /// Require a pending audit record before mutating routes execute.
+    /// Default `true` (fail closed with HTTP `503` when audit storage fails).
+    pub audit_required: bool,
+    /// Maximum number of characters stored for a failed mutation error message
+    /// in the audit log. Default `512`.
+    pub max_audit_error_chars: usize,
+    /// Normalized lowercase email addresses of bootstrap administrators.
+    /// These accounts always hold admin privilege and cannot be revoked.
+    pub bootstrap_admin_emails: Vec<String>,
+    /// Explicit allowed origins for Cross-Site Request Forgery (CSRF) checks
+    /// on cookie-authenticated mutations. When empty, the origin of
+    /// [`issuer_url`](Self::issuer_url) is used.
+    pub allowed_origins: Vec<String>,
+    /// Reject cookie-authenticated `POST`, `PUT`, and `DELETE` requests that
+    /// omit both `Origin` and `Sec-Fetch-Site`. Default `false` so existing
+    /// non-browser API clients remain compatible while any mismatched `Origin`,
+    /// `Referer`, or `Sec-Fetch-Site` is always rejected.
+    pub strict_csrf_headers: bool,
+    /// Lifetime of a password reset code. Default 15 minutes.
+    pub password_reset_ttl: Duration,
+    /// Lifetime of a pending upstream social login session. Default 10 minutes.
+    pub social_auth_ttl: Duration,
 }
 
 /// Default for [`IdpConfig::max_request_body_bytes`]: 1 MiB (nginx's
 /// `client_max_body_size` default).
 pub const DEFAULT_MAX_REQUEST_BODY_BYTES: usize = 1024 * 1024;
+
+/// Default maximum error length recorded in audit logs.
+pub const DEFAULT_MAX_AUDIT_ERROR_CHARS: usize = 512;
+
+/// Normalize an HTTP or HTTPS origin string to `scheme://host[:port]`.
+///
+/// Strips paths, queries, fragments, and default ports (`:80` for `http`,
+/// `:443` for `https`). Returns `None` for malformed values.
+#[must_use]
+pub fn normalize_origin(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let (scheme_raw, rest) = trimmed.split_once("://")?;
+    let scheme = scheme_raw.to_ascii_lowercase();
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+    let authority_lower = authority.to_ascii_lowercase();
+    let stripped = match (scheme.as_str(), authority_lower.rsplit_once(':')) {
+        ("http", Some((host, "80"))) | ("https", Some((host, "443"))) if !host.is_empty() => {
+            host.to_string()
+        }
+        _ => authority_lower,
+    };
+    Some(format!("{scheme}://{stripped}"))
+}
 
 impl IdpConfig {
     /// A configuration with a random session key from `ctx`.
@@ -206,6 +260,13 @@ impl IdpConfig {
             allow_non_atomic_cache: false,
             tos_page_url: None,
             session_key,
+            audit_required: true,
+            max_audit_error_chars: DEFAULT_MAX_AUDIT_ERROR_CHARS,
+            bootstrap_admin_emails: Vec::new(),
+            allowed_origins: Vec::new(),
+            strict_csrf_headers: false,
+            password_reset_ttl: Duration::from_mins(15),
+            social_auth_ttl: Duration::from_secs(600),
         })
     }
 
@@ -341,6 +402,88 @@ impl IdpConfig {
         self.max_request_body_bytes = bytes;
         self
     }
+
+    /// Enable or disable fail-closed audit logging before mutations.
+    #[must_use]
+    pub fn with_audit_required(mut self, required: bool) -> Self {
+        self.audit_required = required;
+        self
+    }
+
+    /// Set the maximum characters stored for a mutation error in audit logs.
+    #[must_use]
+    pub fn with_max_audit_error_chars(mut self, max_chars: usize) -> Self {
+        self.max_audit_error_chars = max_chars;
+        self
+    }
+
+    /// Set normalized lowercase bootstrap administrator email addresses.
+    #[must_use]
+    pub fn with_bootstrap_admin_emails<I, S>(mut self, emails: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.bootstrap_admin_emails = emails
+            .into_iter()
+            .map(|e| e.into().trim().to_ascii_lowercase())
+            .filter(|e| !e.is_empty())
+            .collect();
+        self
+    }
+
+    /// Return `true` when `email` matches a configured bootstrap administrator.
+    #[must_use]
+    pub fn is_bootstrap_admin(&self, email: &str) -> bool {
+        let normalized = email.trim().to_ascii_lowercase();
+        self.bootstrap_admin_emails
+            .iter()
+            .any(|admin| admin == &normalized)
+    }
+
+    /// Set explicit allowed origins for same-origin CSRF checks.
+    #[must_use]
+    pub fn with_allowed_origins<I, S>(mut self, origins: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.allowed_origins = origins
+            .into_iter()
+            .filter_map(|origin| normalize_origin(&origin.into()))
+            .collect();
+        self
+    }
+
+    /// Return allowed origins, defaulting to the normalized `issuer_url` origin.
+    #[must_use]
+    pub fn effective_allowed_origins(&self) -> Vec<String> {
+        if !self.allowed_origins.is_empty() {
+            return self.allowed_origins.clone();
+        }
+        normalize_origin(&self.issuer_url).into_iter().collect()
+    }
+
+    /// Require `Origin` or `Sec-Fetch-Site` on cookie-authenticated mutations.
+    #[must_use]
+    pub fn with_strict_csrf_headers(mut self, strict: bool) -> Self {
+        self.strict_csrf_headers = strict;
+        self
+    }
+
+    /// Set the lifetime of password reset codes.
+    #[must_use]
+    pub fn with_password_reset_ttl(mut self, ttl: Duration) -> Self {
+        self.password_reset_ttl = ttl;
+        self
+    }
+
+    /// Set the lifetime of pending social login sessions.
+    #[must_use]
+    pub fn with_social_auth_ttl(mut self, ttl: Duration) -> Self {
+        self.social_auth_ttl = ttl;
+        self
+    }
 }
 
 impl core::fmt::Debug for IdpConfig {
@@ -362,6 +505,13 @@ impl core::fmt::Debug for IdpConfig {
             .field("sweep_interval", &self.sweep_interval)
             .field("allow_non_atomic_cache", &self.allow_non_atomic_cache)
             .field("tos_page_url", &self.tos_page_url)
+            .field("audit_required", &self.audit_required)
+            .field("max_audit_error_chars", &self.max_audit_error_chars)
+            .field("bootstrap_admin_emails", &self.bootstrap_admin_emails)
+            .field("allowed_origins", &self.allowed_origins)
+            .field("strict_csrf_headers", &self.strict_csrf_headers)
+            .field("password_reset_ttl", &self.password_reset_ttl)
+            .field("social_auth_ttl", &self.social_auth_ttl)
             .finish_non_exhaustive()
     }
 }

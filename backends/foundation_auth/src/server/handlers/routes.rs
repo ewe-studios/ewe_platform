@@ -11,6 +11,8 @@
 
 use foundation_http::SimpleMethod;
 
+use super::policy::RouteAccessPolicy;
+
 /// The handler a request goes to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Route {
@@ -52,6 +54,94 @@ pub enum Route {
     PasskeyLoginFinish,
     TosLatest,
     TosAccept,
+}
+
+impl Route {
+    /// Return the default-deny access policy for this route.
+    ///
+    /// This match is exhaustive so every new route must declare its policy.
+    #[must_use]
+    pub const fn policy(self) -> RouteAccessPolicy {
+        match self {
+            Self::Discovery
+            | Self::Jwks
+            | Self::Authorize
+            | Self::Callback
+            | Self::Login
+            | Self::Mfa
+            | Self::Register
+            | Self::DevRegister
+            | Self::RequestPasswordReset
+            | Self::SetPassword
+            | Self::PowChallenge
+            | Self::PowSolve
+            | Self::TemplateConfig
+            | Self::PasswordPolicy
+            | Self::WebauthnAuthStart
+            | Self::WebauthnAuthFinish
+            | Self::PasskeyLoginStart
+            | Self::PasskeyLoginFinish
+            | Self::TosLatest => RouteAccessPolicy::Public,
+            Self::Token | Self::Introspect | Self::DeviceAuthorize => RouteAccessPolicy::ClientAuth,
+            Self::Userinfo => RouteAccessPolicy::Authenticated {
+                allow_bearer: true,
+                required_scope: Some("openid"),
+                require_self_or_admin: false,
+            },
+            Self::GetUser => RouteAccessPolicy::Authenticated {
+                allow_bearer: true,
+                required_scope: Some("profile"),
+                require_self_or_admin: true,
+            },
+            Self::ListSessions => RouteAccessPolicy::Authenticated {
+                allow_bearer: true,
+                required_scope: None,
+                require_self_or_admin: true,
+            },
+            Self::TosAccept => RouteAccessPolicy::Authenticated {
+                allow_bearer: true,
+                required_scope: None,
+                require_self_or_admin: false,
+            },
+            Self::UpdateUser | Self::ChangePassword | Self::RevokeUser => {
+                RouteAccessPolicy::Authenticated {
+                    allow_bearer: false,
+                    required_scope: None,
+                    require_self_or_admin: true,
+                }
+            }
+            Self::TotpEnrollStart
+            | Self::TotpEnrollConfirm
+            | Self::Logout
+            | Self::WebauthnRegisterStart
+            | Self::WebauthnRegisterFinish
+            | Self::DeletePasskey
+            | Self::RenamePasskey => RouteAccessPolicy::Authenticated {
+                allow_bearer: false,
+                required_scope: None,
+                require_self_or_admin: false,
+            },
+        }
+    }
+
+    /// Return `(action, resource_type)` for routes guarded by the audit door.
+    #[must_use]
+    pub const fn audit_metadata(self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Self::UpdateUser => Some(("user.update", "user")),
+            Self::ChangePassword => Some(("user.change_password", "user")),
+            Self::RevokeUser => Some(("user.revoke", "user")),
+            Self::DeletePasskey => Some(("passkey.delete", "passkey")),
+            Self::RenamePasskey => Some(("passkey.rename", "passkey")),
+            Self::TotpEnrollStart => Some(("mfa.totp_enroll_start", "mfa")),
+            Self::TotpEnrollConfirm => Some(("mfa.totp_enroll_confirm", "mfa")),
+            Self::WebauthnRegisterFinish => Some(("passkey.register_finish", "passkey")),
+            Self::TosAccept => Some(("tos.accept", "tos")),
+            Self::Logout => Some(("session.logout", "session")),
+            Self::SetPassword => Some(("user.reset_password", "user")),
+            _ => None,
+        }
+    }
 }
 
 /// The methods the table knows.

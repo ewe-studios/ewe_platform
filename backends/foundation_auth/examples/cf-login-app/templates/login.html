@@ -9,16 +9,22 @@
         body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
         .card { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); width: 100%; max-width: 400px; }
         h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.25rem; background: #f1f5f9; border-radius: 6px; margin-bottom: 0.75rem; }
+        .tab-btn { padding: 0.5rem 0.75rem; background: transparent; color: #475569; border: none; border-radius: 4px; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+        .tab-btn:hover { background: rgba(255,255,255,0.65); color: #0f172a; }
+        .tab-btn[aria-selected="true"] { background: #ffffff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+        .tab-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+        [hidden] { display: none !important; }
         label { display: block; font-size: 0.875rem; font-weight: 500; margin-top: 1rem; margin-bottom: 0.25rem; }
         input { display: block; width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
         input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
-        button { margin-top: 1.5rem; width: 100%; padding: 0.625rem; background: #2563eb; color: white; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; }
-        button:hover { background: #1d4ed8; }
-        button.secondary { margin-top: 0.75rem; background: #0f172a; }
-        button.secondary:hover { background: #1e293b; }
-        .error { color: #dc2626; font-size: 0.875rem; min-height: 1.25rem; margin-top: 0.5rem; }
-        .status { color: #16a34a; font-size: 0.875rem; margin-top: 0.5rem; }
-        .divider { text-align: center; margin-top: 1rem; color: #6b7280; font-size: 0.875rem; }
+        .submit-btn { margin-top: 1.5rem; width: 100%; padding: 0.625rem; background: #2563eb; color: white; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; }
+        .submit-btn:hover { background: #1d4ed8; }
+        .submit-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+        .submit-btn.passkey-btn { background: #0f172a; }
+        .submit-btn.passkey-btn:hover { background: #1e293b; }
+        .error { color: #dc2626; font-size: 0.875rem; min-height: 1.25rem; margin-top: 0.25rem; }
+        .status { color: #16a34a; font-size: 0.875rem; min-height: 1.25rem; margin-top: 0.25rem; }
         .link { text-align: center; margin-top: 1rem; font-size: 0.875rem; }
         .link a { color: #2563eb; text-decoration: none; }
         .link a:hover { text-decoration: underline; }
@@ -27,16 +33,27 @@
 <body>
     <div class="card">
         <h1>Login</h1>
-        <p id="feedback" class="error">{% if error %}{{ error }}{% endif %}</p>
-        <form method="POST" action="/login">
-            <label for="email">Email</label>
-            <input type="email" id="email" name="email" required>
-            <label for="password">Password</label>
-            <input type="password" id="password" name="password" required>
-            <button type="submit">Sign in</button>
-        </form>
-        <p class="divider">or</p>
-        <button type="button" id="passkey-login-btn" class="secondary">Sign in with Passkey</button>
+        <div class="tabs" role="tablist" aria-label="Sign-in method">
+            <button type="button" role="tab" id="tab-passkey" class="tab-btn" aria-selected="{% if password_tab %}false{% else %}true{% endif %}" aria-controls="panel-passkey" tabindex="{% if password_tab %}-1{% else %}0{% endif %}">Passkey</button>
+            <button type="button" role="tab" id="tab-password" class="tab-btn" aria-selected="{% if password_tab %}true{% else %}false{% endif %}" aria-controls="panel-password" tabindex="{% if password_tab %}0{% else %}-1{% endif %}">Password</button>
+        </div>
+        <p id="feedback" class="{% if notice and not error %}status{% else %}error{% endif %}" aria-live="polite">{% if error %}{{ error }}{% elif notice %}{{ notice }}{% endif %}</p>
+        <div id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey"{% if password_tab %} hidden{% endif %}>
+            <form id="passkey-login-form">
+                <label for="passkey-email">Email</label>
+                <input type="email" id="passkey-email" required placeholder="you@example.com" autocomplete="email webauthn">
+                <button type="submit" id="passkey-login-btn" class="submit-btn passkey-btn">Sign in with Passkey</button>
+            </form>
+        </div>
+        <div id="panel-password" role="tabpanel" aria-labelledby="tab-password"{% if not password_tab %} hidden{% endif %}>
+            <form method="POST" action="/login" id="password-login-form">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required autocomplete="email">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" required autocomplete="current-password">
+                <button type="submit" class="submit-btn">Sign in</button>
+            </form>
+        </div>
         <p class="link">Don't have an account? <a href="/register">Register</a></p>
     </div>
     <script>
@@ -65,8 +82,55 @@
             el.className = isOk ? 'status' : 'error';
         }
 
-        document.getElementById('passkey-login-btn').addEventListener('click', async () => {
-            const email = document.getElementById('email').value.trim();
+        const tabs = [
+            { tab: document.getElementById('tab-passkey'), panel: document.getElementById('panel-passkey') },
+            { tab: document.getElementById('tab-password'), panel: document.getElementById('panel-password') },
+        ];
+
+        function activateTab(index, moveFocus, preserveFeedback) {
+            tabs.forEach((entry, i) => {
+                const selected = i === index;
+                entry.tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+                entry.tab.tabIndex = selected ? 0 : -1;
+                entry.panel.hidden = !selected;
+            });
+            if (!preserveFeedback) {
+                setFeedback('', false);
+            }
+            if (moveFocus) {
+                tabs[index].tab.focus();
+            }
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('tab') === 'password') {
+            activateTab(1, false, true);
+        }
+        if (params.get('registered') === '1') {
+            setFeedback('Account created. Sign in with your email and password.', true);
+        }
+
+        tabs.forEach((entry, index) => {
+            entry.tab.addEventListener('click', () => activateTab(index, false));
+            entry.tab.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    const next = e.key === 'ArrowRight' ? (index + 1) % tabs.length : (index - 1 + tabs.length) % tabs.length;
+                    activateTab(next, true);
+                } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    activateTab(0, true);
+                } else if (e.key === 'End') {
+                    e.preventDefault();
+                    activateTab(tabs.length - 1, true);
+                }
+            });
+        });
+
+        document.getElementById('passkey-login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('passkey-email').value.trim();
+            const submitBtn = document.getElementById('passkey-login-btn');
             if (!email) {
                 setFeedback('Enter your email first.', false);
                 return;
@@ -76,6 +140,7 @@
                 return;
             }
 
+            submitBtn.disabled = true;
             try {
                 setFeedback('Starting passkey sign-in...', true);
                 const startRes = await fetch('/api/passkey/login/start', {
@@ -135,6 +200,8 @@
                 window.location.href = '/dashboard';
             } catch (err) {
                 setFeedback(err.message || 'Passkey sign-in failed.', false);
+            } finally {
+                submitBtn.disabled = false;
             }
         });
     </script>

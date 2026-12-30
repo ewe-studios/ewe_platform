@@ -1684,3 +1684,167 @@ pub fn split_sql(sql: &str) -> Vec<String> {
     }
     out
 }
+
+#[derive(Clone, Copy)]
+enum SqlSplitState<'a> {
+    Normal,
+    Single,
+    Double,
+    Backtick,
+    Bracket,
+    LineComment,
+    BlockComment(usize),
+    DollarQuote(&'a [u8]),
+}
+
+fn advance_split_state<'a>(
+    bytes: &'a [u8],
+    index: usize,
+    last_copy: &mut usize,
+    buf: &mut String,
+    state: SqlSplitState<'a>,
+) -> (usize, SqlSplitState<'a>) {
+    let byte = bytes[index];
+    match state {
+        SqlSplitState::Single => {
+            if byte == b'\'' && bytes.get(index + 1) == Some(&b'\'') {
+                (index + 2, SqlSplitState::Single)
+            } else if byte == b'\'' {
+                (index + 1, SqlSplitState::Normal)
+            } else {
+                (index + 1, SqlSplitState::Single)
+            }
+        }
+        SqlSplitState::Double => {
+            if byte == b'"' && bytes.get(index + 1) == Some(&b'"') {
+                (index + 2, SqlSplitState::Double)
+            } else if byte == b'"' {
+                (index + 1, SqlSplitState::Normal)
+            } else {
+                (index + 1, SqlSplitState::Double)
+            }
+        }
+        SqlSplitState::Backtick => {
+            if byte == b'`' && bytes.get(index + 1) == Some(&b'`') {
+                (index + 2, SqlSplitState::Backtick)
+            } else if byte == b'`' {
+                (index + 1, SqlSplitState::Normal)
+            } else {
+                (index + 1, SqlSplitState::Backtick)
+            }
+        }
+        SqlSplitState::Bracket => {
+            let next = if byte == b']' {
+                SqlSplitState::Normal
+            } else {
+                SqlSplitState::Bracket
+            };
+            (index + 1, next)
+        }
+        SqlSplitState::LineComment => {
+            if byte == b'\n' {
+                // Keep the newline so adjacent tokens do not merge.
+                *last_copy = index;
+                (index + 1, SqlSplitState::Normal)
+            } else {
+                (index + 1, SqlSplitState::LineComment)
+            }
+        }
+        SqlSplitState::BlockComment(depth) => {
+            if byte == b'/' && bytes.get(index + 1) == Some(&b'*') {
+                (index + 2, SqlSplitState::BlockComment(depth + 1))
+            } else if byte == b'*' && bytes.get(index + 1) == Some(&b'/') {
+                if depth == 1 {
+                    buf.push(' ');
+                    *last_copy = index + 2;
+                    (index + 2, SqlSplitState::Normal)
+                } else {
+                    (index + 2, SqlSplitState::BlockComment(depth - 1))
+                }
+            } else {
+                (index + 1, SqlSplitState::BlockComment(depth))
+            }
+        }
+        SqlSplitState::DollarQuote(tag) => {
+            if bytes[index..].starts_with(tag) {
+                (index + tag.len(), SqlSplitState::Normal)
+            } else {
+                (index + 1, SqlSplitState::DollarQuote(tag))
+            }
+        }
+        SqlSplitState::Normal => (index + 1, SqlSplitState::Normal),
+    }
+}
+
+/// Split Structured Query Language (SQL) text into single statements for
+/// statement-by-statement executors.
+///
+/// The splitter removes `--` line comments and `/* ... */` block comments outside
+/// quoted literals and identifiers. It keeps semicolons inside single-quoted
+/// strings, double-quoted identifiers, backtick identifiers, bracketed
+/// identifiers, and dollar-quoted blocks. Empty and whitespace-only chunks are
+/// omitted.
+#[must_use]
+pub fn split_sql_statements(sql: &str) -> Vec<String> {
+    let bytes = sql.as_bytes();
+    let mut state = SqlSplitState::Normal;
+    let mut buf = String::new();
+    let mut last_copy = 0usize;
+    let mut out = Vec::new();
+    let mut index = 0usize;
+
+    while index < bytes.len() {
+        if !matches!(state, SqlSplitState::Normal) {
+            (index, state) = advance_split_state(bytes, index, &mut last_copy, &mut buf, state);
+            continue;
+        }
+        match bytes[index] {
+            b'\'' => state = SqlSplitState::Single,
+            b'"' => state = SqlSplitState::Double,
+            b'`' => state = SqlSplitState::Backtick,
+            b'[' => state = SqlSplitState::Bracket,
+            b'$' => {
+                if let Some(tag) = parse_dollar_tag(bytes, index) {
+                    state = SqlSplitState::DollarQuote(tag);
+                    index += tag.len();
+                    continue;
+                }
+            }
+            b'-' if bytes.get(index + 1) == Some(&b'-') => {
+                buf.push_str(&sql[last_copy..index]);
+                state = SqlSplitState::LineComment;
+                index += 2;
+                continue;
+            }
+            b'/' if bytes.get(index + 1) == Some(&b'*') => {
+                buf.push_str(&sql[last_copy..index]);
+                state = SqlSplitState::BlockComment(1);
+                index += 2;
+                continue;
+            }
+            b';' => {
+                buf.push_str(&sql[last_copy..index]);
+                let statement = buf.trim();
+                if !statement.is_empty() {
+                    out.push(statement.to_string());
+                }
+                buf.clear();
+                last_copy = index + 1;
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+
+    if !matches!(
+        state,
+        SqlSplitState::LineComment | SqlSplitState::BlockComment(_)
+    ) {
+        buf.push_str(&sql[last_copy..]);
+    }
+    let statement = buf.trim();
+    if !statement.is_empty() {
+        out.push(statement.to_string());
+    }
+    out
+}

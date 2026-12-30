@@ -7,6 +7,8 @@
 | L2 | Simplified `foundation_secrets` architecture without Sigillo replay tables or `.env` files | task-02 | 2026-12-30 |
 | L3 | Six `remy-id` production controls and zero Cedar or RBAC/ReBAC inside the identity service | task-02 | 2026-12-30 |
 | L4 | Pure-Rust passkeys on Wasm via `shared::webauthn` and missing `foundation_db` migration | task-02 | 2026-12-30 |
+| L5 | Cloudflare D1 batch SQL comment splitting and JS byte-array BLOB decoding | wave-1 | 2026-12-30 |
+| L6 | `foundation_http` `:id` path parameter syntax and debug Argon2 test timeout budget | wave-1 | 2026-12-30 |
 
 See the [imported research findings](#research-findings) section below for prior decisions from `98-foundation-auth-platform`.
 Add new non-obvious findings as `## L1`, `## L2`, and so on using `cause -> effect` format.
@@ -113,3 +115,11 @@ Sigillo's public routes, full-history replay table, and `.env` disk files add ex
 ## L4
 
 `webauthn-rs` links native OpenSSL and fails on WebAssembly (Wasm), while `cf-login-app` runs only D1 password login today -> use pure-Rust `shared::webauthn` (`serde_cbor`, `p256`, `ed25519-compact`) on Wasm, add the missing `passkeys` migration in `foundation_db` (Issue #3065) to validate passkeys in `cf-login-app`, and keep live OpenID Connect (OIDC) social logins under the unverified runtime acceptance gate.
+
+## L5
+
+Naive semicolon splitting in `foundation_db` D1 batch execution sends comment-only SQL chunks that Miniflare D1 rejects (Issue #3068), and D1 returns BLOB columns as JavaScript numeric arrays that fell back to JSON text (Issue #3069) -> parse SQL with a state-machine splitter (`split_sql_statements`) and decode JavaScript byte arrays (`0..=255`) as `DataValue::Blob(Vec<u8>)` in `d1_wasm.rs`.
+
+## L6
+
+`foundation_http` routes use `:id` parameter syntax while eight routes in `idp_server.rs` used `{id}` and silently failed to match parameterized requests; multi-attempt Argon2 debug tests also exceed 60 seconds under parallel load -> register all `idp_server.rs` dynamic routes with `:id` and give multi-Argon2 debug tests in `session.rs` a 180-second timeout without weakening production Argon2 defaults.

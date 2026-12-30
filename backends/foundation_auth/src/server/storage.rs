@@ -341,6 +341,7 @@ fn parse_client_row(row: &SqlRow) -> Result<OAuthClient, StorageOpError> {
         redirect_uris: parse_json_vec(&redirect_uris)?,
         grant_types: parse_json_vec(&grant_types)?,
         scopes: parse_json_vec(&scopes)?,
+        allowed_audiences: Vec::new(),
         is_public: row.get_by_name("is_public").map_err(parse_err)?,
         created_at: row.get_by_name("created_at").map_err(parse_err)?,
     })
@@ -515,6 +516,63 @@ pub async fn update_user_password(
         ],
     )
     .await
+}
+
+/// Update a user's metadata JSON column.
+///
+/// # Errors
+///
+/// Returns [`StorageOpError`] if serialization or the update query fails.
+pub async fn update_user_metadata(
+    store: &dyn QueryStore,
+    user_id: &str,
+    metadata: Option<&serde_json::Value>,
+    ctx: &Ctx,
+) -> Result<(), StorageOpError> {
+    let now = now_millis(ctx);
+    let encoded = match metadata {
+        Some(value) => DataValue::Text(
+            serde_json::to_string(value)
+                .map_err(|e| StorageOpError::Parse(format!("user metadata: {e}")))?,
+        ),
+        None => DataValue::Null,
+    };
+    let sql = "UPDATE users SET metadata = ?, updated_at = ? WHERE id = ?";
+    execute(
+        store,
+        sql,
+        &[
+            encoded,
+            DataValue::Integer(now),
+            DataValue::Text(user_id.to_string()),
+        ],
+    )
+    .await
+}
+
+/// Count active administrator accounts in primary storage.
+///
+/// Includes users with `metadata["role"] == "admin"` or an email in
+/// `config.bootstrap_admin_emails`.
+///
+/// # Errors
+///
+/// Returns [`StorageOpError`] if the query or row decoding fails.
+pub async fn count_active_admins(
+    store: &dyn QueryStore,
+    config: &super::config::IdpConfig,
+    ctx: &Ctx,
+) -> Result<usize, StorageOpError> {
+    let sql = "SELECT id, email, username, password_hash, email_verified, email_verified_at, created_at, updated_at, metadata, failed_login_attempts, locked_until, deleted_at FROM users WHERE deleted_at IS NULL OR deleted_at = 0";
+    let mut stream = store.query(sql, &[]).await.map_err(query_err)?;
+    let mut count = 0usize;
+    while let Some(row) = stream.next().await {
+        let user = parse_user_row(&row.map_err(query_err)?)?;
+        if user.is_active(ctx) && user.is_admin(config) {
+            count = count.saturating_add(1);
+        }
+    }
+    Ok(count)
 }
 
 /// Soft-delete a user by setting `deleted_at`.
@@ -910,6 +968,8 @@ pub const EXPIRING_CACHE_PREFIXES: &[&str] = &[
     "mfa:challenge:",
     "mfa:totp_pending:",
     "pow:challenge:",
+    "pwreset:",
+    "social:pending:",
 ];
 
 impl<KV: KeyValueStore> HandlerStorage<KV> {

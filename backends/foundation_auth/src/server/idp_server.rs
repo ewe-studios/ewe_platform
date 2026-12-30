@@ -10,10 +10,10 @@ use foundation_http::shared::context::Ctx;
 use foundation_http::SimpleMethod;
 
 use super::config::IdpConfig;
-use super::handlers::serve_adapter::RoutePrefix;
+use super::handlers::serve_adapter::{RoutePrefix, SocialLoginEnabled};
 use super::handlers::IdpError;
 use super::handlers::ServeAdapter;
-use super::services::ProviderService;
+use super::services::{AuditSink, ProviderService, SecurityEventPublisher};
 use super::storage::{HandlerStorage, StorageOpError};
 use crate::shared::auth_session::memory::MemoryAuthSessionStore;
 use foundation_db::{KeyValueStore, MemoryStorage, QueryStore};
@@ -28,7 +28,9 @@ pub const DEFAULT_ROUTE_PREFIX: &str = "/idp";
 pub struct IdpServer<KV: KeyValueStore + Clone + 'static = MemoryStorage> {
     config: IdpConfig,
     storage: Arc<HandlerStorage<KV>>,
-    social: Option<Arc<MemoryAuthSessionStore>>,
+    social_enabled: bool,
+    audit_sink: Option<Arc<dyn AuditSink>>,
+    security_event_publisher: Option<Arc<dyn SecurityEventPublisher>>,
     ctx: Ctx,
     /// The path prefix the OIDC routes are registered under. Default
     /// [`DEFAULT_ROUTE_PREFIX`] (`"/idp"`).
@@ -85,7 +87,9 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         Ok(Self {
             config,
             storage,
-            social: None,
+            social_enabled: false,
+            audit_sink: None,
+            security_event_publisher: None,
             ctx,
             route_prefix: DEFAULT_ROUTE_PREFIX.to_string(),
             provider_service: None,
@@ -141,7 +145,7 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         let task = from_future(async move {
             while !shutdown.probe() {
                 if let Err(e) = storage.sweep_expired().await {
-                    eprintln!("IdP cache sweep failed: {e}");
+                    tracing::error!(error = %e, "IdP cache sweep failed");
                 }
                 let mut waited = Duration::ZERO;
                 while waited < interval && !shutdown.probe() {
@@ -156,10 +160,35 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
     }
 
     /// Turn on social login: the routes `GET {prefix}/authorize?provider=...`
-    /// and `GET {prefix}/callback` keep their handshake state in this store.
+    /// and `GET {prefix}/callback` store their pending state in the shared
+    /// [`PendingSignInStore`](super::services::PendingSignInStore).
     #[must_use]
-    pub fn with_social_login(mut self, store: Arc<MemoryAuthSessionStore>) -> Self {
-        self.social = Some(store);
+    pub fn with_social_login(mut self, _store: Arc<MemoryAuthSessionStore>) -> Self {
+        self.social_enabled = true;
+        self
+    }
+
+    /// Enable or disable KV-backed social login routes.
+    #[must_use]
+    pub fn with_social_login_enabled(mut self, enabled: bool) -> Self {
+        self.social_enabled = enabled;
+        self
+    }
+
+    /// Set the audit sink used by the fail-closed audit door.
+    #[must_use]
+    pub fn with_audit_sink(mut self, sink: Arc<dyn AuditSink>) -> Self {
+        self.audit_sink = Some(sink);
+        self
+    }
+
+    /// Set the publisher used for RFC 8417 Security Event Tokens.
+    #[must_use]
+    pub fn with_security_event_publisher(
+        mut self,
+        publisher: Arc<dyn SecurityEventPublisher>,
+    ) -> Self {
+        self.security_event_publisher = Some(publisher);
         self
     }
 
@@ -187,7 +216,7 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/users/register");
         // F04 — password reset endpoints
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/users/request_reset");
-        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/users/{id}/reset");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/users/:id/reset");
         // F05 — Proof of Work endpoints
         app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/pow");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/pow");
@@ -195,18 +224,18 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/templates/config");
         app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/templates/password_policy");
         // F09 — account management endpoints
-        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/users/{id}");
-        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/users/{id}");
-        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/users/{id}/change_password");
-        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/users/{id}/sessions");
-        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/users/{id}/revoke");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/users/:id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/users/:id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/users/:id/change_password");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/users/:id/sessions");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/users/:id/revoke");
         // F06 — WebAuthn/FIDO2 endpoints
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/webauthn/register/start");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/webauthn/register/finish");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/webauthn/login/start");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/webauthn/login/finish");
-        app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/auth/v1/webauthn/{id}");
-        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/webauthn/{id}");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::DELETE, "/auth/v1/webauthn/:id");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::PUT, "/auth/v1/webauthn/:id");
         // F06 — passkey-only login endpoints
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/passkey/login/start");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/passkey/login/finish");
@@ -244,10 +273,14 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         // Stored as `Arc<HandlerStorage<KV>>`; `ServeAdapter::create` looks up
         // exactly that type.
         app.ctx.store(self.storage);
-        if let Some(social) = self.social {
-            // Stored as `Arc<MemoryAuthSessionStore>`; `ServeAdapter::create`
-            // looks up exactly that type.
-            app.ctx.store(social);
+        if self.social_enabled {
+            app.ctx.store(SocialLoginEnabled(true));
+        }
+        if let Some(sink) = self.audit_sink {
+            app.ctx.store(sink);
+        }
+        if let Some(publisher) = self.security_event_publisher {
+            app.ctx.store(publisher);
         }
         if let Some(service) = self.provider_service {
             // Stored as `Arc<ProviderService<dyn QueryStore>>`; the adapter
@@ -258,8 +291,8 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         app.ctx.store(RoutePrefix(prefix.clone()));
         Self::register_routes(&mut app, &prefix);
         if dev_mode {
-            eprintln!(
-                "WARNING: IdP dev_mode is on: POST /auth/v1/dev/register is served. \
+            tracing::warn!(
+                "IdP dev_mode is on: POST /auth/v1/dev/register is served. \
                  Do not use dev_mode in production."
             );
             Self::register_dev_routes(&mut app);

@@ -21,9 +21,8 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use foundation_auth::{webauthn, CredentialStorage, Session, SessionConfig, SessionManager};
 use foundation_context::Ctx;
 use foundation_db::{
-    core::errors::StorageResult,
     core::schema::{MigrationRunner, DB_CORE},
-    core::storage_provider::{AsyncQueryStream, DataValue, SqlRow},
+    core::storage_provider::{DataValue, SqlRow},
     D1WasmStorage, KeyValueStore, QueryStore, StorageBackend, StorageProvider,
 };
 use serde::{Deserialize, Serialize};
@@ -40,34 +39,15 @@ const SIGNING_KEY: &[u8; 32] = b"CHANGE-ME-TO-32-RANDOM-BYTES!!!!";
 const RP_NAME: &str = "CF Login App";
 const DEFAULT_PASSKEY_NAME: &str = "Passkey";
 const CHALLENGE_ID_BYTES: usize = 32;
+const MIN_PASSWORD_LEN: usize = 6;
 const PASSKEY_REG_PREFIX: &str = "pk:reg:";
 const PASSKEY_AUTH_PREFIX: &str = "pk:auth:";
+const NOTICE_PASSWORD_SAVED: &str = "Password saved. You can sign in with email and password.";
+const NOTICE_ACCOUNT_CREATED: &str = "Account created. Sign in with your email and password.";
 
 // ===========================================================================
 // Lazy app initialization — runs once on first request (async).
 // ===========================================================================
-
-struct D1MigrationStore<'a>(&'a D1WasmStorage);
-
-#[async_trait::async_trait]
-impl QueryStore for D1MigrationStore<'_> {
-    async fn query(&self, sql: &str, params: &[DataValue]) -> StorageResult<AsyncQueryStream> {
-        self.0.query(sql, params).await
-    }
-
-    async fn execute(&self, sql: &str, params: &[DataValue]) -> StorageResult<u64> {
-        self.0.execute(sql, params).await
-    }
-
-    async fn execute_batch(&self, sql: &str) -> StorageResult<()> {
-        let cleaned = sql
-            .lines()
-            .filter(|line| !line.trim_start().starts_with("--"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        self.0.execute_batch(&cleaned).await
-    }
-}
 
 struct LazyApp {
     session_mgr: Arc<SessionManager<CredentialStorage>>,
@@ -85,12 +65,10 @@ async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, 
     let db = Arc::new(db);
     let storage = Arc::new(D1WasmStorage::new(Arc::clone(&db), "app"));
 
-    // Run migrations to create user and passkey tables.
-    // Strip `--` comment lines because `D1WasmStorage::execute_batch` splits on `;` inside comments.
-    let migration_store = D1MigrationStore(&storage);
+    // Run migrations directly on D1WasmStorage to create user and passkey tables.
     let runner = MigrationRunner::from_static(&DB_CORE);
     runner
-        .run_async(&foundation_db::EmptyFs::new(), &migration_store)
+        .run_async(&foundation_db::EmptyFs::new(), &*storage)
         .await
         .map_err(|e| format!("migration failed: {e:?}"))?;
 
@@ -289,18 +267,6 @@ fn now_millis(ctx: &Ctx) -> i64 {
         .unwrap_or(0)
 }
 
-fn read_blob_column(row: &SqlRow, name: &str) -> Result<Vec<u8>, String> {
-    if let Ok(bytes) = row.get_by_name::<Vec<u8>>(name) {
-        return Ok(bytes);
-    }
-    // `D1WasmStorage` serializes JS `Array<number>` BLOB values as JSON text.
-    let json = row
-        .get_by_name::<String>(name)
-        .map_err(|e| format!("missing blob column {name}: {e:?}"))?;
-    serde_json::from_str::<Vec<u8>>(&json)
-        .map_err(|e| format!("invalid blob column {name}: {e}"))
-}
-
 fn row_to_passkey(row: &SqlRow) -> Result<PasskeyRecord, String> {
     let id = row
         .get_by_name::<String>("id")
@@ -308,8 +274,12 @@ fn row_to_passkey(row: &SqlRow) -> Result<PasskeyRecord, String> {
     let name = row
         .get_by_name::<String>("name")
         .map_err(|e| format!("missing name column: {e:?}"))?;
-    let credential_id = read_blob_column(row, "credential_id")?;
-    let credential_public_key = read_blob_column(row, "credential_public_key")?;
+    let credential_id = row
+        .get_by_name::<Vec<u8>>("credential_id")
+        .map_err(|e| format!("missing credential_id column: {e:?}"))?;
+    let credential_public_key = row
+        .get_by_name::<Vec<u8>>("credential_public_key")
+        .map_err(|e| format!("missing credential_public_key column: {e:?}"))?;
     let raw_counter = row
         .get_by_name::<i64>("counter")
         .map_err(|e| format!("missing counter column: {e:?}"))?;
@@ -410,6 +380,44 @@ async fn create_user_async(
         .await
         .map_err(|e| format!("insert failed: {e:?}"))?;
     Ok(id)
+}
+
+async fn update_user_password_hash(
+    storage: &D1WasmStorage,
+    email: &str,
+    password_hash: &str,
+    updated_at_ms: i64,
+) -> Result<(), String> {
+    storage
+        .execute(
+            "UPDATE users SET password_hash = ?, updated_at = ? WHERE email = ?",
+            &[
+                DataValue::Text(password_hash.to_string()),
+                DataValue::Integer(updated_at_ms),
+                DataValue::Text(email.to_string()),
+            ],
+        )
+        .await
+        .map_err(|e| format!("update password failed: {e:?}"))?;
+    Ok(())
+}
+
+fn hash_password(password: &str) -> Result<String, String> {
+    let argon2 = Argon2::default();
+    let salt = SaltString::generate(&mut OsRng);
+    argon2
+        .hash_password(password.as_bytes(), &salt)
+        .map(|h| h.to_string())
+        .map_err(|e| format!("argon2 hash failed: {e:?}"))
+}
+
+fn verify_password(password: &str, password_hash: &str) -> bool {
+    let Ok(parsed_hash) = PasswordHash::new(password_hash) else {
+        return false;
+    };
+    Argon2::default()
+        .verify_password(password.as_bytes(), &parsed_hash)
+        .is_ok()
 }
 
 async fn find_user_password_hash(
@@ -535,25 +543,44 @@ const REGISTER_HTML: &str = include_str!("../templates/register.html");
 const LOGIN_HTML: &str = include_str!("../templates/login.html");
 const DASHBOARD_HTML: &str = include_str!("../templates/dashboard.html");
 
-fn render_register(error: Option<&str>) -> String {
-    let env = minijinja::Environment::new();
-    let tmpl = env.template_from_str(REGISTER_HTML).unwrap();
-    let ctx = minijinja::context! { error => error.unwrap_or("") };
+fn render_html_template(source: &str, ctx: minijinja::Value) -> String {
+    let mut env = minijinja::Environment::new();
+    // Enable HTML escaping for all dynamic template values to stop XSS.
+    env.set_auto_escape_callback(|_| minijinja::AutoEscape::Html);
+    let tmpl = env.template_from_str(source).unwrap();
     tmpl.render(ctx).unwrap()
 }
 
-fn render_login(error: Option<&str>) -> String {
-    let env = minijinja::Environment::new();
-    let tmpl = env.template_from_str(LOGIN_HTML).unwrap();
-    let ctx = minijinja::context! { error => error.unwrap_or("") };
-    tmpl.render(ctx).unwrap()
+fn render_register(error: Option<&str>, password_tab: bool) -> String {
+    let ctx = minijinja::context! {
+        error => error.unwrap_or(""),
+        password_tab => password_tab || error.is_some(),
+    };
+    render_html_template(REGISTER_HTML, ctx)
 }
 
-fn render_dashboard(user: &str) -> String {
-    let env = minijinja::Environment::new();
-    let tmpl = env.template_from_str(DASHBOARD_HTML).unwrap();
-    let ctx = minijinja::context! { user };
-    tmpl.render(ctx).unwrap()
+fn render_login(error: Option<&str>, notice: Option<&str>, password_tab: bool) -> String {
+    let ctx = minijinja::context! {
+        error => error.unwrap_or(""),
+        notice => notice.unwrap_or(""),
+        password_tab => password_tab || error.is_some(),
+    };
+    render_html_template(LOGIN_HTML, ctx)
+}
+
+fn render_dashboard(
+    user: &str,
+    has_password: bool,
+    password_error: Option<&str>,
+    password_notice: Option<&str>,
+) -> String {
+    let ctx = minijinja::context! {
+        user => user,
+        has_password => has_password,
+        password_error => password_error.unwrap_or(""),
+        password_notice => password_notice.unwrap_or(""),
+    };
+    render_html_template(DASHBOARD_HTML, ctx)
 }
 
 // ===========================================================================
@@ -563,8 +590,15 @@ fn render_dashboard(user: &str) -> String {
 fn parse_credentials_from_body(body: &str) -> (String, String) {
     if let Ok(json) = serde_json::from_str::<serde_json::Value>(body) {
         return (
-            json.get("email").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-            json.get("password").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+            json.get("email")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string(),
+            json.get("password")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
         );
     }
     let mut email = String::new();
@@ -574,7 +608,7 @@ fn parse_credentials_from_body(body: &str) -> (String, String) {
         if let (Some(k), Some(v)) = (kv.next(), kv.next()) {
             let decoded = url_decode(v);
             match k {
-                "email" => email = decoded,
+                "email" => email = decoded.trim().to_string(),
                 "password" => password = decoded,
                 _ => {}
             }
@@ -583,25 +617,94 @@ fn parse_credentials_from_body(body: &str) -> (String, String) {
     (email, password)
 }
 
+fn parse_password_update_from_body(body: &str) -> (String, String, String) {
+    if let Ok(json) = serde_json::from_str::<serde_json::Value>(body) {
+        return (
+            json.get("current_password")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            json.get("password")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+            json.get("confirm_password")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+        );
+    }
+    let mut current_password = String::new();
+    let mut password = String::new();
+    let mut confirm_password = String::new();
+    for pair in body.split('&') {
+        let mut kv = pair.splitn(2, '=');
+        if let (Some(k), Some(v)) = (kv.next(), kv.next()) {
+            let decoded = url_decode(v);
+            match k {
+                "current_password" => current_password = decoded,
+                "password" => password = decoded,
+                "confirm_password" => confirm_password = decoded,
+                _ => {}
+            }
+        }
+    }
+    (current_password, password, confirm_password)
+}
+
+fn query_param(req_url: &Url, key: &str) -> Option<String> {
+    req_url
+        .query_pairs()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.into_owned())
+}
+
+fn is_same_origin(req: &web_sys::Request, req_url: &Url) -> bool {
+    let expected_origin = req_url.origin().ascii_serialization();
+    if let Ok(Some(origin)) = req.headers().get("Origin") {
+        let trimmed = origin.trim();
+        if !trimmed.is_empty() {
+            let Ok(parsed) = Url::parse(trimmed) else {
+                return false;
+            };
+            if parsed.origin().ascii_serialization() != expected_origin {
+                return false;
+            }
+        }
+    }
+    if let Ok(Some(referer)) = req.headers().get("Referer") {
+        let trimmed = referer.trim();
+        if !trimmed.is_empty() {
+            let Ok(parsed) = Url::parse(trimmed) else {
+                return false;
+            };
+            if parsed.origin().ascii_serialization() != expected_origin {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 fn url_decode(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
+    let mut out = Vec::with_capacity(s.len());
     let mut bytes = s.bytes();
     while let Some(b) = bytes.next() {
         if b == b'%' {
             let h = bytes.next().and_then(|c| (c as char).to_digit(16));
             let l = bytes.next().and_then(|c| (c as char).to_digit(16));
             if let (Some(h), Some(l)) = (h, l) {
-                out.push((h * 16 + l) as u8 as char);
+                out.push((h * 16 + l) as u8);
                 continue;
             }
-            out.push('%');
+            out.push(b'%');
         } else if b == b'+' {
-            out.push(' ');
+            out.push(b' ');
         } else {
-            out.push(b as char);
+            out.push(b);
         }
     }
-    out
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 fn get_cookie_header(req: &web_sys::Request) -> Option<String> {
@@ -658,11 +761,12 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
 
     match (method.as_str(), path) {
         ("GET", "/") => handle_home(&app, &req),
-        ("GET", "/register") => handle_get_register(),
+        ("GET", "/register") => handle_get_register(&req_url),
         ("POST", "/register") => handle_post_register(&app, &req).await,
-        ("GET", "/login") => handle_get_login(),
+        ("GET", "/login") => handle_get_login(&req_url),
         ("POST", "/login") => handle_post_login(&app, &req).await,
-        ("GET", "/dashboard") => handle_dashboard(&app, &req).await,
+        ("GET", "/dashboard") => handle_dashboard(&app, &req, &req_url).await,
+        ("POST", "/account/password") => handle_post_account_password(&app, &req, &req_url).await,
         ("POST", "/api/note") => handle_save_note(&app, &req).await,
         ("GET", "/api/note") => handle_get_note(&app, &req).await,
         ("POST", "/api/passkey/register/start") => {
@@ -718,7 +822,31 @@ async fn handle_passkey_register_start(
         Err(e) => return json_response(&serde_json::json!({ "error": e }), 400),
     };
 
-    // Production apps must authenticate before adding a passkey to an existing user.
+    if let Some(session) = authenticate_session(app, req).await {
+        if session.user_id != email {
+            return json_response(
+                &serde_json::json!({ "error": "authenticated user mismatch" }),
+                403,
+            );
+        }
+    } else {
+        match find_user_password_hash(&app.storage, &email).await {
+            Ok(Some(_)) => {
+                return json_response(
+                    &serde_json::json!({
+                        "error": "An account with this email already exists. Sign in first, then add a passkey on your dashboard."
+                    }),
+                    401,
+                );
+            }
+            Ok(None) => {}
+            Err(e) => {
+                log::error!("Password check failed: {}", e);
+                return json_response(&serde_json::json!({ "error": e }), 500);
+            }
+        }
+    }
+
     let user_id = match find_or_create_passkey_user(&app.storage, &app.ctx, &email).await {
         Ok(id) => id,
         Err(e) => {
@@ -1140,8 +1268,9 @@ fn handle_home(_app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
     }
 }
 
-fn handle_get_register() -> web_sys::Response {
-    html_response(&render_register(None), 200)
+fn handle_get_register(req_url: &Url) -> web_sys::Response {
+    let password_tab = query_param(req_url, "tab").as_deref() == Some("password");
+    html_response(&render_register(None, password_tab), 200)
 }
 
 async fn handle_post_register(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
@@ -1149,11 +1278,14 @@ async fn handle_post_register(app: &LazyApp, req: &web_sys::Request) -> web_sys:
     let (email, password) = parse_credentials_from_body(&body);
 
     if email.is_empty() || password.is_empty() {
-        return html_response(&render_register(Some("Email and password required")), 400);
-    }
-    if password.len() < 6 {
         return html_response(
-            &render_register(Some("Password must be at least 6 characters")),
+            &render_register(Some("Email and password required"), true),
+            400,
+        );
+    }
+    if password.len() < MIN_PASSWORD_LEN {
+        return html_response(
+            &render_register(Some("Password must be at least 6 characters"), true),
             400,
         );
     }
@@ -1161,38 +1293,48 @@ async fn handle_post_register(app: &LazyApp, req: &web_sys::Request) -> web_sys:
     match user_exists_async(&app.storage, &email).await {
         Ok(true) => {
             return html_response(
-                &render_register(Some("An account with this email already exists")),
+                &render_register(
+                    Some("An account with this email already exists. Sign in first, then add a password or passkey on your dashboard."),
+                    true,
+                ),
                 400,
             );
         }
         Err(e) => {
             log::error!("User check failed: {:?}", e);
-            return html_response(&render_register(Some("Internal server error")), 500);
+            return html_response(&render_register(Some("Internal server error"), true), 500);
         }
         Ok(false) => {}
     }
 
-    let argon2 = Argon2::default();
-    let salt = SaltString::generate(&mut OsRng);
-    let password_hash = match argon2.hash_password(password.as_bytes(), &salt) {
-        Ok(h) => h.to_string(),
+    let password_hash = match hash_password(&password) {
+        Ok(h) => h,
         Err(e) => {
-            log::error!("argon2 hash failed: {:?}", e);
-            return html_response(&render_register(Some("Internal server error")), 500);
+            log::error!("{}", e);
+            return html_response(&render_register(Some("Internal server error"), true), 500);
         }
     };
 
     match create_user_async(&app.storage, &email, &password_hash).await {
-        Ok(_) => redirect_response("/login", "Account created. Redirecting to login..."),
+        Ok(_) => redirect_response(
+            "/login?tab=password&registered=1",
+            "Account created. Redirecting to login...",
+        ),
         Err(e) => {
             log::error!("Create user failed: {:?}", e);
-            html_response(&render_register(Some("Failed to create account")), 500)
+            html_response(&render_register(Some("Failed to create account"), true), 500)
         }
     }
 }
 
-fn handle_get_login() -> web_sys::Response {
-    html_response(&render_login(None), 200)
+fn handle_get_login(req_url: &Url) -> web_sys::Response {
+    let password_tab = query_param(req_url, "tab").as_deref() == Some("password");
+    let notice = if query_param(req_url, "registered").as_deref() == Some("1") {
+        Some(NOTICE_ACCOUNT_CREATED)
+    } else {
+        None
+    };
+    html_response(&render_login(None, notice, password_tab), 200)
 }
 
 async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
@@ -1201,7 +1343,10 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
     log::info!("Login attempt: email={}, body_len={}", email, body.len());
 
     if email.is_empty() || password.is_empty() {
-        return html_response(&render_login(Some("Email and password required")), 400);
+        return html_response(
+            &render_login(Some("Email and password required"), None, true),
+            400,
+        );
     }
 
     let password_hash = match find_user_password_hash(&app.storage, &email).await {
@@ -1210,29 +1355,42 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
             hash
         }
         Ok(None) => {
-            log::info!("User not found or password not set");
-            return html_response(&render_login(Some("Invalid credentials")), 401);
+            let user_exists = match user_exists_async(&app.storage, &email).await {
+                Ok(exists) => exists,
+                Err(e) => {
+                    log::error!("User check failed: {:?}", e);
+                    return html_response(
+                        &render_login(Some("Internal server error"), None, true),
+                        500,
+                    );
+                }
+            };
+            if user_exists {
+                log::info!("User exists with no password set");
+                return html_response(
+                    &render_login(
+                        Some("Invalid credentials. This account does not have a password yet. Sign in with your passkey and set a password on your dashboard."),
+                        None,
+                        true,
+                    ),
+                    401,
+                );
+            }
+            log::info!("User not found");
+            return html_response(&render_login(Some("Invalid credentials"), None, true), 401);
         }
         Err(e) => {
             log::error!("User lookup failed: {:?}", e);
-            return html_response(&render_login(Some("Internal server error")), 500);
+            return html_response(
+                &render_login(Some("Internal server error"), None, true),
+                500,
+            );
         }
     };
 
-    let parsed_hash = match PasswordHash::new(&password_hash) {
-        Ok(h) => h,
-        Err(e) => {
-            log::info!("PasswordHash::new failed: {:?}", e);
-            return html_response(&render_login(Some("Invalid credentials")), 401);
-        }
-    };
-
-    if Argon2::default()
-        .verify_password(password.as_bytes(), &parsed_hash)
-        .is_err()
-    {
+    if !verify_password(&password, &password_hash) {
         log::info!("Argon2 verify failed for password");
-        return html_response(&render_login(Some("Invalid credentials")), 401);
+        return html_response(&render_login(Some("Invalid credentials"), None, true), 401);
     }
     log::info!("Argon2 verify OK");
 
@@ -1240,7 +1398,10 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
         Ok(result) => result,
         Err(e) => {
             log::error!("Session creation failed: {:?}", e);
-            return html_response(&render_login(Some("Internal server error")), 500);
+            return html_response(
+                &render_login(Some("Internal server error"), None, true),
+                500,
+            );
         }
     };
 
@@ -1259,11 +1420,151 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
     .unwrap()
 }
 
-async fn handle_dashboard(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
-    match authenticate_session(app, req).await {
-        Some(session) => html_response(&render_dashboard(&session.user_id), 200),
-        None => redirect_response("/login", "Redirecting to login..."),
+async fn handle_dashboard(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    req_url: &Url,
+) -> web_sys::Response {
+    let Some(session) = authenticate_session(app, req).await else {
+        return redirect_response("/login", "Redirecting to login...");
+    };
+
+    let has_password = match find_user_password_hash(&app.storage, &session.user_id).await {
+        Ok(Some(_)) => true,
+        Ok(None) => false,
+        Err(e) => {
+            log::error!("Password status lookup failed: {:?}", e);
+            return error_response("Internal server error");
+        }
+    };
+
+    let notice = if query_param(req_url, "notice").as_deref() == Some("password_saved") {
+        Some(NOTICE_PASSWORD_SAVED)
+    } else {
+        None
+    };
+
+    html_response(
+        &render_dashboard(&session.user_id, has_password, None, notice),
+        200,
+    )
+}
+
+async fn handle_post_account_password(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    req_url: &Url,
+) -> web_sys::Response {
+    if !is_same_origin(req, req_url) {
+        return html_response("Forbidden: cross-origin request rejected.", 403);
     }
+
+    let Some(session) = authenticate_session(app, req).await else {
+        return html_response(
+            &render_login(Some("Sign in before updating your password."), None, true),
+            401,
+        );
+    };
+
+    let existing_hash = match find_user_password_hash(&app.storage, &session.user_id).await {
+        Ok(hash) => hash,
+        Err(e) => {
+            log::error!("Password lookup failed: {:?}", e);
+            return error_response("Internal server error");
+        }
+    };
+    let has_password = existing_hash.is_some();
+
+    let body = read_body_text(req).await;
+    let (current_password, password, confirm_password) = parse_password_update_from_body(&body);
+
+    if let Some(ref hash) = existing_hash {
+        if current_password.is_empty() {
+            return html_response(
+                &render_dashboard(
+                    &session.user_id,
+                    true,
+                    Some("Enter your current password."),
+                    None,
+                ),
+                400,
+            );
+        }
+        if !verify_password(&current_password, hash) {
+            return html_response(
+                &render_dashboard(
+                    &session.user_id,
+                    true,
+                    Some("Current password is incorrect."),
+                    None,
+                ),
+                400,
+            );
+        }
+    }
+
+    if password.is_empty() || confirm_password.is_empty() {
+        return html_response(
+            &render_dashboard(
+                &session.user_id,
+                has_password,
+                Some("Enter and confirm your new password."),
+                None,
+            ),
+            400,
+        );
+    }
+    if password.len() < MIN_PASSWORD_LEN {
+        return html_response(
+            &render_dashboard(
+                &session.user_id,
+                has_password,
+                Some("Password must be at least 6 characters."),
+                None,
+            ),
+            400,
+        );
+    }
+    if password != confirm_password {
+        return html_response(
+            &render_dashboard(
+                &session.user_id,
+                has_password,
+                Some("Passwords do not match."),
+                None,
+            ),
+            400,
+        );
+    }
+
+    let new_hash = match hash_password(&password) {
+        Ok(h) => h,
+        Err(e) => {
+            log::error!("{}", e);
+            return error_response("Internal server error");
+        }
+    };
+
+    let updated_at_ms = now_millis(&app.ctx);
+    if let Err(e) =
+        update_user_password_hash(&app.storage, &session.user_id, &new_hash, updated_at_ms).await
+    {
+        log::error!("Failed to save password: {}", e);
+        return html_response(
+            &render_dashboard(
+                &session.user_id,
+                has_password,
+                Some("Failed to save password."),
+                None,
+            ),
+            500,
+        );
+    }
+
+    redirect_response(
+        "/dashboard?notice=password_saved",
+        "Password saved. Redirecting to dashboard...",
+    )
 }
 
 async fn handle_logout(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {

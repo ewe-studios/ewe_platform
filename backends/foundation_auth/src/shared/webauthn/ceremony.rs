@@ -87,7 +87,8 @@ pub fn start_registration(
         ));
     }
 
-    let exclude_descriptors = build_descriptors(exclude_credentials, config.max_credential_id_bytes)?;
+    let exclude_descriptors =
+        build_descriptors(exclude_credentials, config.max_credential_id_bytes)?;
     let (challenge, expires_at_ms) = issue_challenge(config, ctx)?;
     let options = RegistrationOptions {
         rp: RelyingPartyEntity {
@@ -189,11 +190,8 @@ pub fn finish_registration(
         "parsed WebAuthn attestationObject"
     );
 
-    let auth_data = parse_authenticator_data(
-        &attestation.auth_data,
-        true,
-        config.max_credential_id_bytes,
-    )?;
+    let auth_data =
+        parse_authenticator_data(&attestation.auth_data, true, config.max_credential_id_bytes)?;
     verify_auth_data_checks(config, &auth_data)?;
 
     let sign_count = auth_data.sign_count;
@@ -436,9 +434,9 @@ fn issue_challenge(config: &WebAuthnConfig, ctx: &Ctx) -> Result<(Vec<u8>, i64),
         .ok_or_else(|| {
             WebAuthnError::InvalidConfig("challenge_ttl_secs overflows milliseconds".to_string())
         })?;
-    let expires_at_ms = now_ms
-        .checked_add(ttl_ms)
-        .ok_or_else(|| WebAuthnError::InvalidConfig("challenge expiry overflows i64".to_string()))?;
+    let expires_at_ms = now_ms.checked_add(ttl_ms).ok_or_else(|| {
+        WebAuthnError::InvalidConfig("challenge expiry overflows i64".to_string())
+    })?;
 
     Ok((challenge, expires_at_ms))
 }

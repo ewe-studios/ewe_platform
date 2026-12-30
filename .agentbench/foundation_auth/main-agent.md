@@ -51,3 +51,39 @@ Reviewed spec audit. Waiting for impl-cf-login-passkeys final report, then commi
 ## 11 · active
 
 Verified cf-login-app passkey end-to-end tests. Filing two discovered foundation_db D1 bugs, committing verified passkey + research unit (closing #3065), and launching impl-auth-hardening next.
+
+## 12 · active
+
+Verified live cf-login-app deployment. Three implementation workers remain active (impl-auth-hardening, impl-db-cedar-wasm, impl-foundation-email).
+
+## 13 · active
+
+Reviewed fix-cf-login-ui. Running live browser verification on /register and /login before reporting to owner.
+
+## 14 · active
+
+Reviewed foundation_email completion and live browser verification of cf-login-app /register and /login Passkey tabs. Waiting for impl-auth-hardening and impl-db-cedar-wasm tests.
+
+## 15 · active
+
+Reviewed impl-db-cedar-wasm. Removing D1 workarounds in cf-login-app to prove #3068/#3069 in Miniflare and adding foundation_email to ci/packages.toml.
+
+## 16 · active
+
+Reviewed impl-auth-hardening. Fixing split_sql_statements clippy::too_many_lines and waiting on verify-d1-fixes-in-cf before running full foundation_auth_tests and committing.
+
+## 17 · active
+
+Verified D1 fixes live on Miniflare. Running fresh Wave 1 verification worker before committing and closing #3066-#3069.
+
+## 18 · active
+
+Reviewed cf-login-auth-methods (build, Miniflare tests, and live Cloudflare deploy Version d0135213-0ac2-412c-905a-7e5cef7cb9d3 passed). Live browser verification runs now while verify-wave1 finishes Wave 1 verification.
+
+## 19 · active
+
+Reviewed verify-wave1: all 4 crates build/lint/wasm-check clean; foundation_email 16/16, foundation_db 32/32, foundation_cedar 25/25, webauthn_tests 12/12, foundation_auth 260/262 (2 debug Argon2 60s timeouts in session.rs) and 2 pre-existing eprintln! in idp_server.rs. Assigning fix-wave1-polish before committing Wave 1.
+
+## 20 · active
+
+Reviewed fix-wave1-polish (all 3 session tests pass, zero eprintln!, fmt and clippy exit 0). Committing and pushing Wave 1 now.

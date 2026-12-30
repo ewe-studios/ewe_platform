@@ -94,7 +94,10 @@ fn cose_eddsa_key(key_pair: &EdKeyPair) -> Vec<u8> {
     map.insert(Value::Integer(1), Value::Integer(1)); // kty: OKP
     map.insert(Value::Integer(3), Value::Integer(-8)); // alg: EdDSA
     map.insert(Value::Integer(-1), Value::Integer(6)); // crv: Ed25519
-    map.insert(Value::Integer(-2), Value::Bytes(key_pair.pk.as_slice().to_vec()));
+    map.insert(
+        Value::Integer(-2),
+        Value::Bytes(key_pair.pk.as_slice().to_vec()),
+    );
     serde_cbor::to_vec(&Value::Map(map)).expect("encode EdDSA COSE key")
 }
 
@@ -135,12 +138,20 @@ fn build_auth_data_assertion(rp_id: &str, flags: u8, sign_count: u32) -> Vec<u8>
 fn build_attestation_object(fmt: &str, auth_data: Vec<u8>) -> Vec<u8> {
     let mut map = BTreeMap::new();
     map.insert(Value::Text("fmt".to_string()), Value::Text(fmt.to_string()));
-    map.insert(Value::Text("attStmt".to_string()), Value::Map(BTreeMap::new()));
+    map.insert(
+        Value::Text("attStmt".to_string()),
+        Value::Map(BTreeMap::new()),
+    );
     map.insert(Value::Text("authData".to_string()), Value::Bytes(auth_data));
     serde_cbor::to_vec(&Value::Map(map)).expect("encode attestationObject")
 }
 
-fn encode_client_data(ceremony_type: &str, challenge: &str, origin: &str, cross_origin: Option<bool>) -> Vec<u8> {
+fn encode_client_data(
+    ceremony_type: &str,
+    challenge: &str,
+    origin: &str,
+    cross_origin: Option<bool>,
+) -> Vec<u8> {
     let mut obj = serde_json::json!({
         "type": ceremony_type,
         "challenge": challenge,
@@ -213,7 +224,8 @@ fn register_es256_fixture(
 ) -> RegisteredCredential {
     let (options, pending) =
         start_registration(config, &test_user(), &[], ctx).expect("start registration");
-    let client_data = encode_client_data("webauthn.create", &options.challenge, ORIGIN, Some(false));
+    let client_data =
+        encode_client_data("webauthn.create", &options.challenge, ORIGIN, Some(false));
     let auth_data = build_auth_data_registration(
         RP_ID,
         flags,
@@ -247,8 +259,14 @@ fn es256_registration_and_authentication_round_trip() {
     let reg_json = serde_json::to_value(&reg_options).expect("serialize registration options");
     assert_eq!(reg_json["rp"]["id"], RP_ID);
     assert_eq!(reg_json["attestation"], "none");
-    assert_eq!(reg_json["authenticatorSelection"]["userVerification"], "required");
-    assert_eq!(reg_json["authenticatorSelection"]["residentKey"], "preferred");
+    assert_eq!(
+        reg_json["authenticatorSelection"]["userVerification"],
+        "required"
+    );
+    assert_eq!(
+        reg_json["authenticatorSelection"]["residentKey"],
+        "preferred"
+    );
     assert_eq!(reg_json["pubKeyCredParams"][0]["alg"], -7);
     assert_eq!(reg_json["pubKeyCredParams"][1]["alg"], -8);
     assert_eq!(reg_json["excludeCredentials"].as_array().unwrap().len(), 1);
@@ -271,9 +289,8 @@ fn es256_registration_and_authentication_round_trip() {
     let reg_response =
         build_registration_response(cred_id, Some(cred_id), &client_data, &attestation);
 
-    let registered =
-        finish_registration(&config, &pending_reg_roundtrip, &reg_response, &ctx)
-            .expect("finish ES256 registration");
+    let registered = finish_registration(&config, &pending_reg_roundtrip, &reg_response, &ctx)
+        .expect("finish ES256 registration");
     assert_eq!(registered.credential_id, cred_id);
     assert_eq!(registered.algorithm, CoseAlgorithm::Es256);
     assert_eq!(registered.sign_count, 0);
@@ -303,9 +320,14 @@ fn es256_registration_and_authentication_round_trip() {
         1,
     );
 
-    let verified =
-        finish_authentication(&config, &pending_auth_roundtrip, &stored, &auth_response, &ctx)
-            .expect("finish ES256 authentication");
+    let verified = finish_authentication(
+        &config,
+        &pending_auth_roundtrip,
+        &stored,
+        &auth_response,
+        &ctx,
+    )
+    .expect("finish ES256 authentication");
     assert_eq!(verified.credential_id, cred_id);
     assert_eq!(verified.sign_count, 1);
     assert!(verified.user_verified);
@@ -375,11 +397,14 @@ fn registration_with_trailing_cbor_extensions_succeeds() {
     let cred_id = b"ext-cred-01";
 
     let mut ext_map = BTreeMap::new();
-    ext_map.insert(Value::Text("credProps".to_string()), Value::Map({
-        let mut inner = BTreeMap::new();
-        inner.insert(Value::Text("rk".to_string()), Value::Bool(true));
-        inner
-    }));
+    ext_map.insert(
+        Value::Text("credProps".to_string()),
+        Value::Map({
+            let mut inner = BTreeMap::new();
+            inner.insert(Value::Text("rk".to_string()), Value::Bool(true));
+            inner
+        }),
+    );
     let ext_bytes = serde_cbor::to_vec(&Value::Map(ext_map)).unwrap();
 
     let (options, pending) =
@@ -395,11 +420,10 @@ fn registration_with_trailing_cbor_extensions_succeeds() {
         Some(&ext_bytes),
     );
     let attestation = build_attestation_object("none", auth_data);
-    let response =
-        build_registration_response(cred_id, Some(cred_id), &client_data, &attestation);
+    let response = build_registration_response(cred_id, Some(cred_id), &client_data, &attestation);
 
-    let registered =
-        finish_registration(&config, &pending, &response, &ctx).expect("registration with ED succeeds");
+    let registered = finish_registration(&config, &pending, &response, &ctx)
+        .expect("registration with ED succeeds");
     assert_eq!(registered.credential_id, cred_id);
 }
 
@@ -409,42 +433,89 @@ fn sign_count_synced_and_hardware_replay_rules() {
     let (ctx, _) = ctx_at(1_700_000_000);
     let signing_key = p256_signing_key(0x77);
     let cred_id = b"counter-cred";
-    let registered = register_es256_fixture(&config, &ctx, &signing_key, cred_id, FLAG_UP | FLAG_AT, 0);
+    let registered =
+        register_es256_fixture(&config, &ctx, &signing_key, cred_id, FLAG_UP | FLAG_AT, 0);
     let mut stored: StoredCredential = registered.into();
 
     // Synced passkey: 0 -> 0 succeeds.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&signing_key, cred_id, &opts.challenge, ORIGIN, RP_ID, FLAG_UP, 0);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &opts.challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UP,
+        0,
+    );
     let verified = finish_authentication(&config, &pending, &stored, &resp, &ctx).unwrap();
     assert_eq!(verified.sign_count, 0);
 
     // Hardware counter: 0 -> 1 -> 2 succeeds.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&signing_key, cred_id, &opts.challenge, ORIGIN, RP_ID, FLAG_UP, 1);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &opts.challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UP,
+        1,
+    );
     let verified = finish_authentication(&config, &pending, &stored, &resp, &ctx).unwrap();
     stored.sign_count = verified.sign_count;
     assert_eq!(stored.sign_count, 1);
 
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&signing_key, cred_id, &opts.challenge, ORIGIN, RP_ID, FLAG_UP, 2);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &opts.challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UP,
+        2,
+    );
     let verified = finish_authentication(&config, &pending, &stored, &resp, &ctx).unwrap();
     stored.sign_count = verified.sign_count;
     assert_eq!(stored.sign_count, 2);
 
     // Replay: 2 -> 2 fails.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&signing_key, cred_id, &opts.challenge, ORIGIN, RP_ID, FLAG_UP, 2);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &opts.challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UP,
+        2,
+    );
     assert_eq!(
         finish_authentication(&config, &pending, &stored, &resp, &ctx),
-        Err(WebAuthnError::SignCountReplay { stored: 2, received: 2 })
+        Err(WebAuthnError::SignCountReplay {
+            stored: 2,
+            received: 2
+        })
     );
 
     // Replay: 2 -> 1 fails.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&signing_key, cred_id, &opts.challenge, ORIGIN, RP_ID, FLAG_UP, 1);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &opts.challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UP,
+        1,
+    );
     assert_eq!(
         finish_authentication(&config, &pending, &stored, &resp, &ctx),
-        Err(WebAuthnError::SignCountReplay { stored: 2, received: 1 })
+        Err(WebAuthnError::SignCountReplay {
+            stored: 2,
+            received: 1
+        })
     );
 }
 
@@ -498,7 +569,15 @@ fn rejects_invalid_client_data_checks() {
     // Wrong challenge.
     let (_opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
     let wrong_challenge = URL_SAFE_NO_PAD.encode([0xFFu8; 32]);
-    let resp = build_es256_auth_response(&signing_key, cred_id, &wrong_challenge, ORIGIN, RP_ID, FLAG_UP, 0);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &wrong_challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UP,
+        0,
+    );
     assert_eq!(
         finish_authentication(&config, &pending, &stored, &resp, &ctx),
         Err(WebAuthnError::ChallengeMismatch)
@@ -506,10 +585,20 @@ fn rejects_invalid_client_data_checks() {
 
     // Wrong origin.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&signing_key, cred_id, &opts.challenge, "https://evil.example", RP_ID, FLAG_UP, 0);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &opts.challenge,
+        "https://evil.example",
+        RP_ID,
+        FLAG_UP,
+        0,
+    );
     assert_eq!(
         finish_authentication(&config, &pending, &stored, &resp, &ctx),
-        Err(WebAuthnError::OriginMismatch("https://evil.example".to_string()))
+        Err(WebAuthnError::OriginMismatch(
+            "https://evil.example".to_string()
+        ))
     );
 
     // crossOrigin: true disallowed by default, allowed when configured.
@@ -565,12 +654,27 @@ fn rejects_bad_auth_data_flags_and_rp_id_hash() {
     let (ctx, _) = ctx_at(1_700_000_000);
     let signing_key = p256_signing_key(0x61);
     let cred_id = b"flags-cred";
-    let stored: StoredCredential =
-        register_es256_fixture(&config, &ctx, &signing_key, cred_id, FLAG_UP | FLAG_UV | FLAG_AT, 0).into();
+    let stored: StoredCredential = register_es256_fixture(
+        &config,
+        &ctx,
+        &signing_key,
+        cred_id,
+        FLAG_UP | FLAG_UV | FLAG_AT,
+        0,
+    )
+    .into();
 
     // Wrong rpIdHash.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&signing_key, cred_id, &opts.challenge, ORIGIN, "other.example.com", FLAG_UP | FLAG_UV, 0);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &opts.challenge,
+        ORIGIN,
+        "other.example.com",
+        FLAG_UP | FLAG_UV,
+        0,
+    );
     assert_eq!(
         finish_authentication(&config, &pending, &stored, &resp, &ctx),
         Err(WebAuthnError::RpIdHashMismatch)
@@ -578,7 +682,15 @@ fn rejects_bad_auth_data_flags_and_rp_id_hash() {
 
     // Missing UP flag.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&signing_key, cred_id, &opts.challenge, ORIGIN, RP_ID, FLAG_UV, 0);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &opts.challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UV,
+        0,
+    );
     assert_eq!(
         finish_authentication(&config, &pending, &stored, &resp, &ctx),
         Err(WebAuthnError::UserNotPresent)
@@ -586,7 +698,15 @@ fn rejects_bad_auth_data_flags_and_rp_id_hash() {
 
     // Missing UV flag when required.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&signing_key, cred_id, &opts.challenge, ORIGIN, RP_ID, FLAG_UP, 0);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &opts.challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UP,
+        0,
+    );
     assert_eq!(
         finish_authentication(&config, &pending, &stored, &resp, &ctx),
         Err(WebAuthnError::UserNotVerified)
@@ -605,7 +725,15 @@ fn rejects_tampered_signature_wrong_key_and_credential_mismatch() {
 
     // Tampered signature.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let mut resp = build_es256_auth_response(&signing_key, cred_id, &opts.challenge, ORIGIN, RP_ID, FLAG_UP, 0);
+    let mut resp = build_es256_auth_response(
+        &signing_key,
+        cred_id,
+        &opts.challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UP,
+        0,
+    );
     let mut sig_bytes = URL_SAFE_NO_PAD.decode(&resp.response.signature).unwrap();
     let last = sig_bytes.len() - 1;
     sig_bytes[last] ^= 0x01;
@@ -617,7 +745,15 @@ fn rejects_tampered_signature_wrong_key_and_credential_mismatch() {
 
     // Wrong signing key.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&wrong_key, cred_id, &opts.challenge, ORIGIN, RP_ID, FLAG_UP, 0);
+    let resp = build_es256_auth_response(
+        &wrong_key,
+        cred_id,
+        &opts.challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UP,
+        0,
+    );
     assert_eq!(
         finish_authentication(&config, &pending, &stored, &resp, &ctx),
         Err(WebAuthnError::SignatureVerificationFailed)
@@ -625,7 +761,15 @@ fn rejects_tampered_signature_wrong_key_and_credential_mismatch() {
 
     // Mismatched credential ID on authentication.
     let (opts, pending) = start_authentication(&config, &[], &ctx).unwrap();
-    let resp = build_es256_auth_response(&signing_key, b"other-cred", &opts.challenge, ORIGIN, RP_ID, FLAG_UP, 0);
+    let resp = build_es256_auth_response(
+        &signing_key,
+        b"other-cred",
+        &opts.challenge,
+        ORIGIN,
+        RP_ID,
+        FLAG_UP,
+        0,
+    );
     assert_eq!(
         finish_authentication(&config, &pending, &stored, &resp, &ctx),
         Err(WebAuthnError::CredentialIdMismatch)
@@ -669,7 +813,10 @@ fn rejects_oversized_payloads_malformed_cbor_and_invalid_config() {
     );
     assert!(matches!(
         finish_registration(&config, &pending, &resp, &ctx),
-        Err(WebAuthnError::PayloadTooLarge { field: "clientDataJSON", .. })
+        Err(WebAuthnError::PayloadTooLarge {
+            field: "clientDataJSON",
+            ..
+        })
     ));
 
     // Malformed CBOR attestationObject.
@@ -709,15 +856,22 @@ fn rejects_oversized_payloads_malformed_cbor_and_invalid_config() {
 
     // Invalid configuration cases.
     assert!(matches!(
-        WebAuthnConfig::new(RP_ID, RP_NAME).with_origin(ORIGIN).with_challenge_bytes(15).validate(),
+        WebAuthnConfig::new(RP_ID, RP_NAME)
+            .with_origin(ORIGIN)
+            .with_challenge_bytes(15)
+            .validate(),
         Err(WebAuthnError::InvalidConfig(_))
     ));
     assert!(matches!(
-        WebAuthnConfig::new("https://auth.example.com", RP_NAME).with_origin(ORIGIN).validate(),
+        WebAuthnConfig::new("https://auth.example.com", RP_NAME)
+            .with_origin(ORIGIN)
+            .validate(),
         Err(WebAuthnError::InvalidConfig(_))
     ));
     assert!(matches!(
-        WebAuthnConfig::new(RP_ID, RP_NAME).with_origin("https://auth.example.com/").validate(),
+        WebAuthnConfig::new(RP_ID, RP_NAME)
+            .with_origin("https://auth.example.com/")
+            .validate(),
         Err(WebAuthnError::InvalidConfig(_))
     ));
 }
@@ -852,7 +1006,11 @@ fn rejects_oversized_credential_id_and_pending_rp_mismatch() {
     let (ctx, _) = ctx_at(1_700_000_000);
     assert!(matches!(
         start_authentication(&config, &[vec![0u8; 9]], &ctx),
-        Err(WebAuthnError::PayloadTooLarge { field: "credential_id", actual: 9, max: 8 })
+        Err(WebAuthnError::PayloadTooLarge {
+            field: "credential_id",
+            actual: 9,
+            max: 8
+        })
     ));
 
     let normal = default_config();

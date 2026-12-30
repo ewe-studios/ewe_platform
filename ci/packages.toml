@@ -249,6 +249,8 @@ timeout-minutes = 20
 
 [packages.foundation_cedar]
 fmt = "enforce"
+wasm = "enforce"
+wasm-runs = ["", "db"]
 
 [packages.foundation_conditional]
 fmt = "enforce"
@@ -575,6 +577,10 @@ wasm-runs = [
   # native-only Turso gates excluded on wasm32 (issue #2071).
   "--no-default-features --features wasm-bindgen-session,turso",
 ]
+
+[packages.foundation_email]
+wasm = "enforce"
+wasm-runs = ["wasm,wasm-cf-binding,aws-ses"]
 
 [packages.foundation_http]
 # Run the portable HTTP client fixtures on Windows. Server fixtures require Unix.

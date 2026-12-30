@@ -249,15 +249,37 @@ async function runTests() {
     const loginHtml = await loginPageRes.text();
     assert.ok(loginHtml.includes('Login'));
     assert.ok(loginHtml.includes('Sign in with Passkey'));
+    assert.ok(loginHtml.includes('role="tablist"'));
+    assert.ok(loginHtml.includes('id="passkey-login-form"'));
+    assert.ok(loginHtml.includes('id="passkey-email"'));
+    assert.ok(loginHtml.includes('id="tab-passkey" class="tab-btn" aria-selected="true"'));
+    assert.ok(loginHtml.includes('id="panel-password" role="tabpanel" aria-labelledby="tab-password" hidden'));
 
     const registerPageRes = await mf.dispatchFetch(`${BASE_URL}/register`);
     assert.equal(registerPageRes.status, 200);
     const registerHtml = await registerPageRes.text();
     assert.ok(registerHtml.includes('Register'));
     assert.ok(registerHtml.includes('Register with Passkey'));
+    assert.ok(registerHtml.includes('role="tablist"'));
+    assert.ok(registerHtml.includes('id="passkey-register-form"'));
+    assert.ok(registerHtml.includes('id="passkey-email"'));
+    assert.ok(registerHtml.includes('id="tab-passkey" class="tab-btn" aria-selected="true"'));
+    assert.ok(registerHtml.includes('id="panel-password" role="tabpanel" aria-labelledby="tab-password" hidden'));
     console.log('PASS: basic page routes');
 
     console.log('\n--- Password registration, login, note, logout ---');
+    const shortPwRes = await mf.dispatchFetch(`${BASE_URL}/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ email: 'short@example.com', password: '123' }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(shortPwRes.status, 400);
+    const shortPwHtml = await shortPwRes.text();
+    assert.ok(shortPwHtml.includes('Password must be at least 6 characters'));
+    assert.ok(shortPwHtml.includes('id="tab-password" class="tab-btn" aria-selected="true"'));
+    assert.ok(shortPwHtml.includes('id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey" hidden'));
+
     const pwEmail = 'password-user@example.com';
     const pwRegRes = await mf.dispatchFetch(`${BASE_URL}/register`, {
       method: 'POST',
@@ -266,7 +288,35 @@ async function runTests() {
       redirect: 'manual',
     });
     assert.equal(pwRegRes.status, 302);
-    assert.equal(pwRegRes.headers.get('location'), '/login');
+    assert.equal(pwRegRes.headers.get('location'), '/login?tab=password&registered=1');
+
+    const pwLoginQueryRes = await mf.dispatchFetch(`${BASE_URL}/login?tab=password&registered=1`);
+    assert.equal(pwLoginQueryRes.status, 200);
+    const pwLoginQueryHtml = await pwLoginQueryRes.text();
+    assert.ok(pwLoginQueryHtml.includes('id="tab-password" class="tab-btn" aria-selected="true"'));
+    assert.ok(pwLoginQueryHtml.includes('id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey" hidden'));
+    assert.ok(pwLoginQueryHtml.includes('Account created. Sign in with your email and password.'));
+
+    const regTabQueryRes = await mf.dispatchFetch(`${BASE_URL}/register?tab=password`);
+    assert.equal(regTabQueryRes.status, 200);
+    const regTabQueryHtml = await regTabQueryRes.text();
+    assert.ok(regTabQueryHtml.includes('id="tab-password" class="tab-btn" aria-selected="true"'));
+    assert.ok(regTabQueryHtml.includes('id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey" hidden'));
+
+    // Duplicate password registration must reject and keep existing password.
+    const dupRegRes = await mf.dispatchFetch(`${BASE_URL}/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ email: pwEmail, password: 'attacker-password' }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(dupRegRes.status, 400);
+    const dupRegHtml = await dupRegRes.text();
+    assert.ok(
+      dupRegHtml.includes(
+        'An account with this email already exists. Sign in first, then add a password or passkey on your dashboard.',
+      ),
+    );
 
     const pwLoginRes = await mf.dispatchFetch(`${BASE_URL}/login`, {
       method: 'POST',
@@ -357,6 +407,11 @@ async function runTests() {
       redirect: 'manual',
     });
     assert.equal(pwAttempt.status, 401);
+    const pwAttemptHtml = await pwAttempt.text();
+    assert.ok(pwAttemptHtml.includes('Invalid credentials'));
+    assert.ok(pwAttemptHtml.includes('This account does not have a password yet. Sign in with your passkey and set a password on your dashboard.'));
+    assert.ok(pwAttemptHtml.includes('id="tab-password" class="tab-btn" aria-selected="true"'));
+    assert.ok(pwAttemptHtml.includes('id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey" hidden'));
 
     const esDashRes = await mf.dispatchFetch(`${BASE_URL}/dashboard`, {
       headers: { Cookie: esRegCookie },
@@ -541,6 +596,264 @@ async function runTests() {
     assert.equal(edDash.status, 200);
     assert.ok((await edDash.text()).includes(edEmail));
     console.log('PASS: Ed25519 registration and login');
+
+    console.log('\n--- Passkey-first user sets and changes password on dashboard ---');
+    // Unauthenticated POST /account/password must be rejected.
+    const unauthSetPw = await mf.dispatchFetch(`${BASE_URL}/account/password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        password: 'new-pass-123',
+        confirm_password: 'new-pass-123',
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(unauthSetPw.status, 401);
+
+    // Cross-origin Origin or Referer header must be rejected with 403.
+    const crossOriginSetPw = await mf.dispatchFetch(`${BASE_URL}/account/password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: edLoginCookie,
+        Origin: 'https://evil.example.com',
+      },
+      body: new URLSearchParams({
+        password: 'new-pass-123',
+        confirm_password: 'new-pass-123',
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(crossOriginSetPw.status, 403);
+
+    const crossRefererSetPw = await mf.dispatchFetch(`${BASE_URL}/account/password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: edLoginCookie,
+        Referer: 'https://evil.example.com/attack',
+      },
+      body: new URLSearchParams({
+        password: 'new-pass-123',
+        confirm_password: 'new-pass-123',
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(crossRefererSetPw.status, 403);
+
+    // Passkey-only dashboard must show Set Password form without current_password.
+    const edDashBeforePw = await (await mf.dispatchFetch(`${BASE_URL}/dashboard`, {
+      headers: { Cookie: edLoginCookie },
+    })).text();
+    assert.ok(edDashBeforePw.includes('No password set yet. Add one to also sign in with email and password.'));
+    assert.ok(edDashBeforePw.includes('id="set-password-form"'));
+    assert.ok(!edDashBeforePw.includes('id="change-password-form"'));
+
+    // Mismatched confirmation must fail with 400.
+    const mismatchSetPw = await mf.dispatchFetch(`${BASE_URL}/account/password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: edLoginCookie,
+        Origin: BASE_URL,
+      },
+      body: new URLSearchParams({
+        password: 'new-pass-123',
+        confirm_password: 'different-pass',
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(mismatchSetPw.status, 400);
+    assert.ok((await mismatchSetPw.text()).includes('Passwords do not match.'));
+
+    // Short password must fail with 400.
+    const shortSetPw = await mf.dispatchFetch(`${BASE_URL}/account/password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: edLoginCookie,
+        Origin: BASE_URL,
+      },
+      body: new URLSearchParams({
+        password: '123',
+        confirm_password: '123',
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(shortSetPw.status, 400);
+    assert.ok((await shortSetPw.text()).includes('Password must be at least 6 characters.'));
+
+    // Valid initial password set succeeds and redirects to /dashboard?notice=password_saved.
+    const edInitialPassword = 'passkey-then-password-1';
+    const validSetPw = await mf.dispatchFetch(`${BASE_URL}/account/password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: edLoginCookie,
+        Origin: BASE_URL,
+      },
+      body: new URLSearchParams({
+        password: edInitialPassword,
+        confirm_password: edInitialPassword,
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(validSetPw.status, 302);
+    assert.equal(validSetPw.headers.get('location'), '/dashboard?notice=password_saved');
+
+    const edDashAfterPw = await (await mf.dispatchFetch(`${BASE_URL}/dashboard?notice=password_saved`, {
+      headers: { Cookie: edLoginCookie },
+    })).text();
+    assert.ok(edDashAfterPw.includes('Password sign-in is enabled.'));
+    assert.ok(edDashAfterPw.includes('Password saved. You can sign in with email and password.'));
+    assert.ok(edDashAfterPw.includes('id="change-password-form"'));
+
+    // Wrong current_password on change must fail with 400.
+    const wrongCurrentPw = await mf.dispatchFetch(`${BASE_URL}/account/password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: edLoginCookie,
+        Origin: BASE_URL,
+      },
+      body: new URLSearchParams({
+        current_password: 'wrong-password',
+        password: 'updated-password-2',
+        confirm_password: 'updated-password-2',
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(wrongCurrentPw.status, 400);
+    assert.ok((await wrongCurrentPw.text()).includes('Current password is incorrect.'));
+
+    // Valid password change with current_password succeeds.
+    const edUpdatedPassword = 'updated-password-2';
+    const validChangePw = await mf.dispatchFetch(`${BASE_URL}/account/password`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: edLoginCookie,
+        Origin: BASE_URL,
+      },
+      body: new URLSearchParams({
+        current_password: edInitialPassword,
+        password: edUpdatedPassword,
+        confirm_password: edUpdatedPassword,
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(validChangePw.status, 302);
+    assert.equal(validChangePw.headers.get('location'), '/dashboard?notice=password_saved');
+
+    // Passkey-first user can now sign in with email+password AND email+passkey.
+    const edPwLoginRes = await mf.dispatchFetch(`${BASE_URL}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ email: edEmail, password: edUpdatedPassword }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(edPwLoginRes.status, 302);
+    const edPwSessionCookie = extractCookieHeader(edPwLoginRes);
+    assert.ok(edPwSessionCookie.length > 0);
+    const edPwDash = await mf.dispatchFetch(`${BASE_URL}/dashboard`, {
+      headers: { Cookie: edPwSessionCookie },
+    });
+    assert.equal(edPwDash.status, 200);
+    assert.ok((await edPwDash.text()).includes(edEmail));
+
+    const edPasskeyLogin2Start = await (await postJson('/api/passkey/login/start', { email: edEmail })).json();
+    const edPasskeyLogin2Finish = await postJson('/api/passkey/login/finish', {
+      challenge_id: edPasskeyLogin2Start.challenge_id,
+      credential: buildAssertionResponse(edAuth, edPasskeyLogin2Start.options.challenge, 6),
+    });
+    assert.equal(edPasskeyLogin2Finish.status, 200);
+    assert.equal((await edPasskeyLogin2Finish.json()).email, edEmail);
+    console.log('PASS: passkey-first user set/changed password and signed in both ways');
+
+    console.log('\n--- Password-first user adds passkey on dashboard and signs in both ways ---');
+    const dualEmail = 'dual-pw-first@example.com';
+    const dualPassword = 'pw-first-secret-123';
+    const dualRegRes = await mf.dispatchFetch(`${BASE_URL}/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ email: dualEmail, password: dualPassword }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(dualRegRes.status, 302);
+    assert.equal(dualRegRes.headers.get('location'), '/login?tab=password&registered=1');
+
+    // Unauthenticated caller must not attach a passkey to an existing password account.
+    const unauthAttachPasskey = await postJson('/api/passkey/register/start', {
+      email: dualEmail,
+      name: 'Attacker Key',
+    });
+    assert.equal(unauthAttachPasskey.status, 401);
+
+    // Sign in with password first.
+    const dualPwLoginRes = await mf.dispatchFetch(`${BASE_URL}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ email: dualEmail, password: dualPassword }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(dualPwLoginRes.status, 302);
+    const dualCookie = extractCookieHeader(dualPwLoginRes);
+    assert.ok(dualCookie.length > 0);
+
+    const dualDashHtml = await (await mf.dispatchFetch(`${BASE_URL}/dashboard`, {
+      headers: { Cookie: dualCookie },
+    })).text();
+    assert.ok(dualDashHtml.includes('Password sign-in is enabled.'));
+    assert.ok(dualDashHtml.includes('id="change-password-form"'));
+
+    // Add a passkey while logged in.
+    const dualAuth = createEs256Authenticator();
+    const dualPkStartRes = await postJson(
+      '/api/passkey/register/start',
+      { email: dualEmail, name: 'Dual Passkey' },
+      dualCookie,
+    );
+    assert.equal(dualPkStartRes.status, 200);
+    const dualPkStart = await dualPkStartRes.json();
+    const dualPkFinishRes = await postJson(
+      '/api/passkey/register/finish',
+      {
+        challenge_id: dualPkStart.challenge_id,
+        credential: buildRegistrationResponse(dualAuth, dualPkStart.options.challenge),
+      },
+      dualCookie,
+    );
+    assert.equal(dualPkFinishRes.status, 200);
+
+    const dualList = await (await mf.dispatchFetch(`${BASE_URL}/api/passkeys`, {
+      headers: { Cookie: dualCookie },
+    })).json();
+    assert.equal(dualList.passkeys.length, 1);
+    assert.equal(dualList.passkeys[0].name, 'Dual Passkey');
+
+    // Sign out and verify both passkey login and password login work.
+    await mf.dispatchFetch(`${BASE_URL}/logout`, {
+      headers: { Cookie: dualCookie },
+      redirect: 'manual',
+    });
+
+    const dualPkLoginStart = await (await postJson('/api/passkey/login/start', { email: dualEmail })).json();
+    const dualPkLoginFinish = await postJson('/api/passkey/login/finish', {
+      challenge_id: dualPkLoginStart.challenge_id,
+      credential: buildAssertionResponse(dualAuth, dualPkLoginStart.options.challenge, 1),
+    });
+    assert.equal(dualPkLoginFinish.status, 200);
+    assert.equal((await dualPkLoginFinish.json()).email, dualEmail);
+
+    const dualPwLogin2Res = await mf.dispatchFetch(`${BASE_URL}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ email: dualEmail, password: dualPassword }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(dualPwLogin2Res.status, 302);
+    assert.ok(extractCookieHeader(dualPwLogin2Res).length > 0);
+    console.log('PASS: password-first user added passkey and signed in both ways');
 
     console.log('\nAll password and WebAuthn passkey tests passed.');
   } catch (err) {

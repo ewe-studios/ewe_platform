@@ -63,6 +63,11 @@ pub use shared::jwt::{
     JwtAlgorithm, JwtError, JwtManager, JwtSigningKey, JwtToken, JwtVerifier, JwtVerifierConfig,
     PublicKeySource, VerifiedClaims,
 };
+pub use shared::secevent::{
+    SecurityEventKind, SecurityEventSubject, SecurityEventToken, EVENT_ACCOUNT_DISABLED,
+    EVENT_ACCOUNT_ENABLED, EVENT_ACCOUNT_PURGED, EVENT_IDENTIFIER_CHANGED, EVENT_IDENTITY_MERGED,
+    SECEVENT_TYP, SUBJECT_FORMAT_ISS_SUB,
+};
 
 // Feature 02: JWKS Manager
 pub use shared::cloudflare_access::{
@@ -92,7 +97,8 @@ pub use shared::auth_session::{
 };
 pub use shared::middleware::{
     extract_bearer_token, extract_session_token, has_scope, optional_auth, require_auth,
-    AuthContext, GuardResult,
+    require_auth_async, require_auth_with_revocation, AsyncRevocationChecker, AuthContext,
+    GuardResult, InMemoryRevocationList, RevocationChecker,
 };
 
 pub use shared::oauth::TokenResponse;
