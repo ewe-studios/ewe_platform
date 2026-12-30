@@ -18961,3 +18961,7 @@ body .explorer-chart-case {
   flex: none;
   padding: 4px 8px;
 }
+
+body .msg-retry-btn {
+  cursor: pointer;
+}

@@ -51,10 +51,7 @@ impl IosMessage<'_> {
                 }
             }
         }
-        self.driver
-            .read_element(id)
-            .await
-            .is_ok_and(|state| state.exists)
+        false
     }
 }
 
@@ -62,7 +59,7 @@ impl MessagePanel for IosMessage<'_> {
     async fn act(&mut self, input: Input) -> bool {
         match input {
             Input::OpenMessage => self.driver.open_panel("Message").await.is_ok(),
-            Input::Focus(name) | Input::Hover(name) => {
+            Input::Click(name) | Input::Focus(name) | Input::Hover(name) => {
                 if !self.scroll_to_element(name).await {
                     return false;
                 }
@@ -200,6 +197,7 @@ register_ios_modes!(
     read_group_and_custom_style,
     compare_the_visible_headings_and_descriptions,
     activate_its_retry_action,
+    click_its_retry_action,
     action_tooltips_show_on_hover,
     read_imessage_bubbles,
     read_android_messages_bubbles,

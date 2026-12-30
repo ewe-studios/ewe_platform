@@ -28,6 +28,43 @@ impl WebMessage<'_> {
             .expect("Wait for reactive frame to settle");
     }
 
+    fn arm_mutation_watch(&self) {
+        let _ = self.page.eval(
+            "(() => { \
+                window.__eweMsgMutated = false; \
+                if (window.__eweMsgObserver) { \
+                    window.__eweMsgObserver.disconnect(); \
+                } \
+                const root = document.getElementById('application') || document.body; \
+                const obs = new MutationObserver((records) => { \
+                    if (records.some((r) => !(r.type === 'attributes' && r.attributeName === 'value'))) { \
+                        window.__eweMsgMutated = true; \
+                    } \
+                }); \
+                obs.observe(root, { childList: true, subtree: true, attributes: true, characterData: true }); \
+                window.__eweMsgObserver = obs; \
+            })()",
+        );
+    }
+
+    fn wait_for_mutation(&self, context: &str) {
+        let _ =
+            block_on_future_scoped(self.page.wait_for_observation(context, TIMEOUT, POLL, || {
+                self.page
+                    .eval("window.__eweMsgMutated === true")
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            }));
+        let _ = self.page.eval(
+            "(() => { \
+                if (window.__eweMsgObserver) { \
+                    window.__eweMsgObserver.disconnect(); \
+                    window.__eweMsgObserver = null; \
+                } \
+            })()",
+        );
+        self.settle();
+    }
+
     fn wait_for_element(&self, id: &str) -> bool {
         block_on_future_scoped(self.page.wait_for_observation(
             &format!("element #{id}"),
@@ -94,6 +131,16 @@ impl MessagePanel for WebMessage<'_> {
     fn act(&mut self, input: Input) -> impl Future<Output = bool> {
         let ok = match input {
             Input::OpenMessage => self.open_message_panel(),
+            Input::Click(name) => {
+                if self.wait_for_element(name) {
+                    self.arm_mutation_watch();
+                    click(self.page, name);
+                    self.wait_for_mutation(&format!("click #{name}"));
+                    true
+                } else {
+                    false
+                }
+            }
             Input::Focus(name) => {
                 if self.wait_for_element(name) {
                     let _ = self.page.locator(&format!("#{name}")).scroll_into_view();
@@ -124,8 +171,16 @@ impl MessagePanel for WebMessage<'_> {
                     other => other,
                 };
                 let target = self.active_selector();
+                let expects_mutation = mapped == "Enter" && target == "#msg-action-retry";
+                if expects_mutation {
+                    self.arm_mutation_watch();
+                }
                 let _ = self.page.locator(&target).press(mapped);
-                self.settle();
+                if expects_mutation {
+                    self.wait_for_mutation(&format!("press {mapped} on {target}"));
+                } else {
+                    self.settle();
+                }
                 true
             }
             Input::SeedClipboard(text) => {
@@ -295,6 +350,7 @@ register_web_case!(press_enter_on_like_this_response);
 register_web_case!(read_group_and_custom_style);
 register_web_case!(compare_the_visible_headings_and_descriptions);
 register_web_case!(activate_its_retry_action);
+register_web_case!(click_its_retry_action);
 register_web_case!(action_tooltips_show_on_hover);
 register_web_case!(read_imessage_bubbles);
 register_web_case!(read_android_messages_bubbles);
