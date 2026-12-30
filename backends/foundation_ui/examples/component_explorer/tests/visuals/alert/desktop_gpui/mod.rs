@@ -1,36 +1,63 @@
-//! Desktop GPUI visual acceptance tests for the Alert component.
+//! Desktop GPUI visual acceptance tests for the `Alert` component.
 //!
-//! Each Alert section uses the GPUI Kit theme variant across on-device and
-//! server-rendered frame modes.
+//! Co-located golden reference captures live in
+//! `tests/visuals/alert/desktop_gpui/references/`.
+
+use std::{fs, io::Cursor};
 
 use foundation_ui_native::inspect::visual::{
-    StillVisualSpec, VisualCrop, VisualPlatform, VisualRenderMode, VisualThemeVariant,
+    crop_png, StillVisualSpec, VisualCrop, VisualPlatform, VisualRenderMode, VisualThemeVariant,
 };
+use image::ImageReader;
 
 use crate::harness::visuals_root;
 
-const ALERT_SECTIONS: [(&str, VisualCrop); 7] = [
-    ("default-light", VisualCrop::new(280, 220, 960, 260)),
-    ("variants-light", VisualCrop::new(280, 500, 960, 540)),
-    ("banner-light", VisualCrop::new(280, 220, 960, 480)),
-    ("custom-icon-light", VisualCrop::new(280, 720, 960, 260)),
+/// Golden desktop viewport dimensions for `desktop_gpui/references/light.png`.
+const GOLDEN_WIDTH: u32 = 1141;
+const GOLDEN_HEIGHT: u32 = 1399;
+
+/// Sections visible inside the 1141x1399 Desktop GPUI light golden capture.
+const DESKTOP_VISIBLE_SECTIONS: [(&str, VisualCrop); 4] = [
+    ("toolbar", VisualCrop::new(1020, 148, 105, 34)),
+    ("default", VisualCrop::new(271, 243, 854, 154)),
+    ("variants", VisualCrop::new(271, 488, 854, 421)),
+    ("banner", VisualCrop::new(271, 999, 854, 291)),
+];
+
+/// Full Alert gallery cards, interactive states, menus, and densities tracked across modes.
+const DESKTOP_MODE_SECTIONS: [(&str, VisualCrop); 9] = [
+    ("default-light", VisualCrop::new(271, 243, 854, 154)),
+    ("variants-light", VisualCrop::new(271, 488, 854, 421)),
+    ("banner-light", VisualCrop::new(271, 999, 854, 291)),
+    ("custom-icon-light", VisualCrop::new(271, 1140, 854, 160)),
     (
         "banner-dismissed-light",
-        VisualCrop::new(280, 220, 960, 400),
+        VisualCrop::new(271, 999, 854, 245),
     ),
-    ("size-menu-light", VisualCrop::new(1040, 180, 200, 220)),
-    ("density-large-light", VisualCrop::new(280, 220, 960, 320)),
+    ("size-menu-light", VisualCrop::new(980, 182, 145, 160)),
+    ("density-xsmall-light", VisualCrop::new(271, 243, 854, 146)),
+    ("density-small-light", VisualCrop::new(271, 243, 854, 150)),
+    ("density-large-light", VisualCrop::new(271, 243, 854, 162)),
 ];
+
+fn desktop_golden_spec() -> StillVisualSpec {
+    let root = visuals_root();
+    let mut spec = StillVisualSpec::new(&root, "alert", "light", VisualPlatform::DesktopGpui);
+    spec.platform_dir = root.join("alert").join("desktop_gpui");
+    spec
+}
 
 fn build_desktop_gpui_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
     let root = visuals_root();
     let mut specs = Vec::new();
     for mode in VisualRenderMode::ALL {
-        for (section, crop) in ALERT_SECTIONS {
-            let spec = StillVisualSpec::new(&root, "alert", section, VisualPlatform::DesktopGpui)
-                .with_theme_variant(VisualThemeVariant::GpuiKit)
-                .with_render_mode(mode)
-                .with_actual_crop(crop);
+        for (section, crop) in DESKTOP_MODE_SECTIONS {
+            let mut spec =
+                StillVisualSpec::new(&root, "alert", section, VisualPlatform::DesktopGpui)
+                    .with_theme_variant(VisualThemeVariant::GpuiKit)
+                    .with_render_mode(mode)
+                    .with_actual_crop(crop);
+            spec.platform_dir = root.join("alert").join("desktop_gpui");
             specs.push((spec, crop));
         }
     }
@@ -38,17 +65,64 @@ fn build_desktop_gpui_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
 }
 
 #[test]
+fn alert_desktop_gpui_golden_crops_are_valid() {
+    let golden_path = desktop_golden_spec().reference_path();
+    assert!(
+        golden_path.is_file(),
+        "Desktop GPUI golden reference must exist at {}",
+        golden_path.display()
+    );
+
+    let golden_bytes = fs::read(&golden_path)
+        .unwrap_or_else(|error| panic!("Read golden PNG {}: {error}", golden_path.display()));
+    let (width, height) = ImageReader::new(Cursor::new(&golden_bytes))
+        .with_guessed_format()
+        .expect("Detect Desktop GPUI golden PNG format")
+        .into_dimensions()
+        .expect("Read Desktop GPUI golden PNG dimensions");
+    assert_eq!(
+        (width, height),
+        (GOLDEN_WIDTH, GOLDEN_HEIGHT),
+        "Desktop GPUI golden dimensions must match {GOLDEN_WIDTH}x{GOLDEN_HEIGHT}"
+    );
+
+    for (label, crop) in DESKTOP_VISIBLE_SECTIONS {
+        assert!(
+            crop.width > 0 && crop.height > 0,
+            "Desktop GPUI {label} crop must have positive dimensions"
+        );
+        assert!(
+            crop.x + crop.width <= GOLDEN_WIDTH && crop.y + crop.height <= GOLDEN_HEIGHT,
+            "Desktop GPUI {label} crop {crop:?} exceeds {GOLDEN_WIDTH}x{GOLDEN_HEIGHT}"
+        );
+        let slice_bytes = crop_png(&golden_bytes, crop)
+            .unwrap_or_else(|error| panic!("Crop golden PNG for {label}: {error}"));
+        let slice_img = ImageReader::new(Cursor::new(&slice_bytes))
+            .with_guessed_format()
+            .expect("Detect cropped slice format")
+            .decode()
+            .expect("Decode cropped slice")
+            .to_rgba8();
+        let first_pixel = slice_img.get_pixel(0, 0);
+        assert!(
+            slice_img.pixels().any(|pixel| pixel != first_pixel),
+            "Desktop GPUI {label} crop must contain non-uniform visual content"
+        );
+    }
+}
+
+#[test]
 fn alert_desktop_gpui_visual_specs_cover_modes_and_sections() {
     let specs = build_desktop_gpui_specs();
     assert_eq!(
         specs.len(),
-        VisualRenderMode::ALL.len() * ALERT_SECTIONS.len()
+        VisualRenderMode::ALL.len() * DESKTOP_MODE_SECTIONS.len()
     );
 
     for (spec, crop) in &specs {
         assert!(crop.width > 0 && crop.height > 0);
         assert!(spec.reference_path().starts_with(spec.references_dir()));
-        assert!(spec.platform_dir.ends_with("alert/desktop-gpui"));
+        assert!(spec.platform_dir.ends_with("alert/desktop_gpui"));
         let name = spec.artifact_name();
         assert!(
             name.starts_with("gpuikit-on-device-") || name.starts_with("gpuikit-server-"),

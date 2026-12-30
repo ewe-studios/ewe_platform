@@ -4,6 +4,9 @@
 #[path = "controls/accordion/live.rs"]
 mod accordion;
 #[cfg(feature = "server")]
+#[path = "controls/alert/live.rs"]
+mod alert;
+#[cfg(feature = "server")]
 #[path = "controls/alert_dialog/live.rs"]
 mod alert_dialog_live;
 #[cfg(feature = "android-acceptance")]

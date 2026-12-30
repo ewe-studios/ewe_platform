@@ -1,5 +1,6 @@
 //! Verify the public controls without a platform host.
 mod accordion;
+mod alert;
 mod alert_dialog_notification;
 mod button;
 mod carousel;
