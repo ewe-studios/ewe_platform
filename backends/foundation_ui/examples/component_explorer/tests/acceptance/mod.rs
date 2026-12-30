@@ -11,6 +11,9 @@ mod android;
 #[cfg(feature = "server")]
 mod browser;
 #[cfg(feature = "server")]
+#[path = "controls/button/live.rs"]
+mod button;
+#[cfg(feature = "server")]
 #[path = "controls/calendar/live.rs"]
 mod calendar;
 #[cfg(feature = "server")]
