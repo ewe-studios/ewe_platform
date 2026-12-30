@@ -59,6 +59,9 @@ mod focus_fixture;
 #[path = "controls/form/live.rs"]
 mod form;
 #[cfg(feature = "server")]
+#[path = "controls/menu/live.rs"]
+mod menu;
+#[cfg(feature = "server")]
 mod order;
 #[cfg(feature = "server")]
 #[path = "controls/radio/live.rs"]
