@@ -16,9 +16,19 @@ fn run_editor_diff_android(mode: VisualRenderMode) {
         .ok()
         .flatten()
         .is_some());
-    assert!(driver.tap("editor-diff-options").is_ok());
+    driver
+        .scroll_until_visible("editor-diff-options")
+        .unwrap_or_else(|e| panic!("Scroll to editor-diff-options ({}): {e}", mode.slug()));
+    driver
+        .tap("editor-diff-options")
+        .unwrap_or_else(|e| panic!("Tap editor-diff-options ({}): {e}", mode.slug()));
     let _ = driver.wait_for_settled();
-    assert!(driver.tap("editor-diff-gutters-left").is_ok());
+    driver
+        .scroll_until_visible("editor-diff-gutters-left")
+        .unwrap_or_else(|e| panic!("Scroll to editor-diff-gutters-left ({}): {e}", mode.slug()));
+    driver
+        .tap("editor-diff-gutters-left")
+        .unwrap_or_else(|e| panic!("Tap editor-diff-gutters-left ({}): {e}", mode.slug()));
     let _ = driver.wait_for_settled();
     driver
         .close()

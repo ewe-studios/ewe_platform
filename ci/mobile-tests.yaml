@@ -3,7 +3,7 @@
 runner:
   lock_poll_millis: 25
   lock_timeout_seconds: 1800
-  step_timeout_seconds: 300
+  step_timeout_seconds: 900
   step_retries: 0
   retry_delay_millis: 1000
   prebuild: true

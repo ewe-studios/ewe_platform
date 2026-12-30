@@ -12,14 +12,24 @@ fn run_editor_android(mode: VisualRenderMode) {
         .open_component("Editor")
         .unwrap_or_else(|e| panic!("Open Editor on Android ({}): {e}", mode.slug()));
     assert!(driver.bounds("editor-content").ok().flatten().is_some());
-    assert!(driver.tap("editor-decorations").is_ok());
+    driver
+        .scroll_until_visible("editor-decorations")
+        .unwrap_or_else(|e| panic!("Scroll to editor-decorations ({}): {e}", mode.slug()));
+    driver
+        .tap("editor-decorations")
+        .unwrap_or_else(|e| panic!("Tap editor-decorations ({}): {e}", mode.slug()));
     let _ = driver.wait_for_settled();
     assert!(driver
         .bounds("editor-decoration-content")
         .ok()
         .flatten()
         .is_some());
-    assert!(driver.tap("editor-completions").is_ok());
+    driver
+        .scroll_until_visible("editor-completions")
+        .unwrap_or_else(|e| panic!("Scroll to editor-completions ({}): {e}", mode.slug()));
+    driver
+        .tap("editor-completions")
+        .unwrap_or_else(|e| panic!("Tap editor-completions ({}): {e}", mode.slug()));
     let _ = driver.wait_for_settled();
     assert!(driver
         .bounds("editor-completion-content")

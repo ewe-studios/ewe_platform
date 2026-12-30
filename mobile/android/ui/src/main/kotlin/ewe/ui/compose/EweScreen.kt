@@ -410,7 +410,7 @@ private fun RenderContent(
         "menu-entries" in classes ||
             "accordion-menu" in classes ||
             "button-demo-menu" in classes ||
-            "kit-menu-popup" in classes
+            ("kit-menu-popup" in classes && "diff-frame-surface" !in classes)
         )
     val isComboboxPopup = record.kind == NodeKind.STACK && !insideMenuPopup && "kit-combo-popup" in classes
     val isFloatingPopup = record.kind == NodeKind.STACK && !insideMenuPopup && !isComboboxPopup && (
@@ -551,6 +551,10 @@ private fun RenderContent(
                             "kit-combo-search-bar" in classes ||
                             "kit-combo-search" in classes ||
                             "kit-combo-row" in classes
+                        val isFlexibleEditorBar = narrow && (
+                            "editor-tabs" in classes ||
+                                "editor-toolbar" in classes
+                            )
                         m = if (isListRow) {
                             m.heightIn(min = maxOf(h.dp, 36.dp))
                         } else if (isFlexibleCombo) {
@@ -560,7 +564,7 @@ private fun RenderContent(
                                 h.dp
                             }
                             m.heightIn(min = minH)
-                        } else if (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack)) {
+                        } else if (isFlexibleEditorBar || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack))) {
                             m.heightIn(min = h.dp)
                         } else {
                             m.height(h.dp)

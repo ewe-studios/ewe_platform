@@ -917,6 +917,8 @@ pub struct AndroidUiNode {
     pub text: String,
     /// Combined non-empty text of descendant nodes, separated by spaces.
     pub descendant_text: String,
+    /// Combined non-empty text of descendant nodes concatenated directly without synthetic spaces.
+    pub raw_descendant_text: String,
     /// Accessibility `content-desc` attribute on this node.
     pub content_desc: String,
     /// Whether this node can be checked.
@@ -1047,6 +1049,7 @@ impl AndroidUiHierarchy {
                     package,
                     text: text.clone(),
                     descendant_text: String::new(),
+                    raw_descendant_text: String::new(),
                     content_desc: attr("content-desc").to_string(),
                     checkable: attr("checkable") == "true",
                     checked: attr("checked") == "true",
@@ -1068,6 +1071,7 @@ impl AndroidUiHierarchy {
                             target.push(' ');
                         }
                         target.push_str(&text);
+                        nodes[*ancestor].raw_descendant_text.push_str(&text);
                     }
                 }
                 Some(node_index)
@@ -1269,6 +1273,7 @@ fn android_node_from_mobile_control(node: &MobileControlNode) -> AndroidUiNode {
         package: String::new(),
         text,
         descendant_text: String::new(),
+        raw_descendant_text: String::new(),
         content_desc: label,
         checkable,
         checked: node.checked.unwrap_or(false),
@@ -1555,6 +1560,54 @@ impl AndroidUiDriver {
         &self.config
     }
 
+    /// Return the current UI mutation epoch counter.
+    ///
+    /// Every touch, swipe, key event, text input, launch, or force-stop increments this counter
+    /// so higher-level drivers can safely cache hierarchy snapshots between mutations.
+    #[must_use]
+    pub fn action_epoch(&self) -> u64 {
+        self.action_revision.load(Ordering::Relaxed)
+    }
+
+    fn bump_action_epoch(&self) {
+        self.action_revision.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn resolve_viewport(&self, hierarchy: Option<&AndroidUiHierarchy>) -> AndroidBounds {
+        hierarchy
+            .and_then(AndroidUiHierarchy::viewport_bounds)
+            .or_else(|| {
+                *self
+                    .cached_viewport
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+            })
+            .unwrap_or(AndroidBounds {
+                left: 0,
+                top: 0,
+                right: self.config.fallback_viewport_width,
+                bottom: self.config.fallback_viewport_height,
+            })
+    }
+
+    /// Return true when `node` has positive bounds whose center lies inside the active viewport.
+    #[must_use]
+    pub fn is_node_in_viewport(
+        &self,
+        node: &AndroidUiNode,
+        hierarchy: &AndroidUiHierarchy,
+    ) -> bool {
+        if !node.is_visible() {
+            return false;
+        }
+        let viewport = self.resolve_viewport(Some(hierarchy));
+        if !node.bounds.overlaps(&viewport) {
+            return false;
+        }
+        let (cx, cy) = node.bounds.center();
+        cx >= viewport.left && cx < viewport.right && cy >= viewport.top && cy < viewport.bottom
+    }
+
     /// Return true when the in-process bridge or persistent `adb shell` session is healthy.
     #[must_use]
     pub fn is_session_healthy(&self) -> bool {
@@ -1609,6 +1662,7 @@ impl AndroidUiDriver {
     /// # Errors
     /// Returns an error when `am force-stop` fails.
     pub fn force_stop(&self, package: &str) -> Result<(), String> {
+        self.bump_action_epoch();
         self.shell(&["am", "force-stop", package]).map(|_| ())
     }
 
@@ -1652,17 +1706,42 @@ impl AndroidUiDriver {
     /// # Errors
     /// Returns an error when `am start -W` fails.
     pub fn launch_component(&self, component: &str, extras: &[(&str, &str)]) -> Result<(), String> {
-        let mut args = vec![
-            "am",
-            "start",
-            "-W",
+        self.launch_component_with_flags(component, extras, None)
+    }
+
+    /// Warm-restart a resolved Android activity component (`package/activity`) in a fresh task
+    /// (`FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK`, `0x10008000`) without killing the
+    /// application process.
+    ///
+    /// # Errors
+    /// Returns an error when `am start -W` fails.
+    pub fn launch_component_warm(
+        &self,
+        component: &str,
+        extras: &[(&str, &str)],
+    ) -> Result<(), String> {
+        self.launch_component_with_flags(component, extras, Some("0x10008000"))
+    }
+
+    fn launch_component_with_flags(
+        &self,
+        component: &str,
+        extras: &[(&str, &str)],
+        flags_hex: Option<&str>,
+    ) -> Result<(), String> {
+        self.bump_action_epoch();
+        let mut args = vec!["am", "start", "-W"];
+        if let Some(flags) = flags_hex {
+            args.extend(["-f", flags]);
+        }
+        args.extend([
             "-n",
             component,
             "-a",
             "android.intent.action.MAIN",
             "-c",
             "android.intent.category.LAUNCHER",
-        ];
+        ]);
         for (key, value) in extras {
             args.extend(["--es", *key, *value]);
         }
@@ -1947,6 +2026,7 @@ impl AndroidUiDriver {
     /// # Errors
     /// Returns an error when `adb shell input tap` fails.
     pub fn tap_point(&self, x: i32, y: i32) -> Result<(), String> {
+        self.bump_action_epoch();
         let x_str = x.to_string();
         let y_str = y.to_string();
         self.shell(&["input", "tap", &x_str, &y_str]).map(|_| ())
@@ -1964,6 +2044,7 @@ impl AndroidUiDriver {
         y2: i32,
         duration_ms: u32,
     ) -> Result<(), String> {
+        self.bump_action_epoch();
         let x1_s = x1.to_string();
         let y1_s = y1.to_string();
         let x2_s = x2.to_string();
@@ -2015,9 +2096,16 @@ impl AndroidUiDriver {
     ) -> Result<AndroidUiNode, String> {
         let mut last_fp = None;
         let mut last_summary = String::from("no hierarchy captured");
+        let mut scroll_up_first = false;
         if let Some(hierarchy) = initial {
-            if let Some(node) = hierarchy.by_id(id).filter(|node| node.is_visible()) {
-                return Ok(node.clone());
+            if let Some(node) = hierarchy.by_id(id) {
+                if self.is_node_in_viewport(node, &hierarchy) {
+                    return Ok(node.clone());
+                }
+                let viewport = self.resolve_viewport(Some(&hierarchy));
+                if node.is_visible() && node.bounds.center().1 < viewport.top {
+                    scroll_up_first = true;
+                }
             }
             last_fp = Some(hierarchy.fingerprint());
             last_summary = hierarchy.diagnostic_summary(self.config.diagnostic_id_limit);
@@ -2028,8 +2116,13 @@ impl AndroidUiDriver {
             .config
             .poll_initial_interval
             .min(self.config.poll_interval);
+        let directions = if scroll_up_first {
+            [false, true]
+        } else {
+            [true, false]
+        };
 
-        for scroll_down in [true, false] {
+        for scroll_down in directions {
             let mut prev_fp = last_fp;
             for _ in 0..self.config.max_scroll_steps {
                 if scroll_down {
@@ -2040,7 +2133,10 @@ impl AndroidUiDriver {
                 steps_taken += 1;
                 thread::sleep(pause);
                 if let Ok(hierarchy) = self.dump_hierarchy(package_filter) {
-                    if let Some(node) = hierarchy.by_id(id).filter(|node| node.is_visible()) {
+                    if let Some(node) = hierarchy
+                        .by_id(id)
+                        .filter(|node| self.is_node_in_viewport(node, &hierarchy))
+                    {
                         return Ok(node.clone());
                     }
                     let fp = hierarchy.fingerprint();
@@ -2083,23 +2179,16 @@ impl AndroidUiDriver {
     /// Returns an error when the element is not found or the tap fails.
     pub fn tap_id(&self, package_filter: Option<&str>, id: &str) -> Result<AndroidUiNode, String> {
         let initial = self.dump_hierarchy(package_filter).ok();
-        let node = match initial
-            .as_ref()
-            .and_then(|hierarchy| hierarchy.by_id(id).filter(|n| n.is_visible()).cloned())
-        {
+        let node = match initial.as_ref().and_then(|hierarchy| {
+            hierarchy
+                .by_id(id)
+                .filter(|n| self.is_node_in_viewport(n, hierarchy))
+                .cloned()
+        }) {
             Some(visible) => visible,
             None => self.scroll_until_visible_from(package_filter, id, initial)?,
         };
-        let viewport = (*self
-            .cached_viewport
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner))
-        .unwrap_or(AndroidBounds {
-            left: 0,
-            top: 0,
-            right: self.config.fallback_viewport_width,
-            bottom: self.config.fallback_viewport_height,
-        });
+        let viewport = self.resolve_viewport(None);
         validate_tap_bounds(id, node.bounds, viewport)?;
         if let Some(bridge) = &self.in_process {
             let revision = self.action_revision.fetch_add(1, Ordering::Relaxed);
@@ -2140,6 +2229,7 @@ impl AndroidUiDriver {
         if text.is_empty() {
             return Ok(());
         }
+        self.bump_action_epoch();
         let encoded = encode_adb_input_text(text);
         self.shell(&["input", "text", &encoded]).map(|_| ())
     }
@@ -2149,6 +2239,7 @@ impl AndroidUiDriver {
     /// # Errors
     /// Returns an error when `adb shell input keyevent` fails.
     pub fn press_key(&self, keycode: &str) -> Result<(), String> {
+        self.bump_action_epoch();
         self.shell(&["input", "keyevent", keycode]).map(|_| ())
     }
 
@@ -2173,6 +2264,7 @@ impl AndroidUiDriver {
         if count == 0 {
             return Ok(());
         }
+        self.bump_action_epoch();
         self.press_key("KEYCODE_MOVE_END")?;
         let mut args = vec!["input", "keyevent"];
         args.extend(std::iter::repeat_n("KEYCODE_DEL", count));

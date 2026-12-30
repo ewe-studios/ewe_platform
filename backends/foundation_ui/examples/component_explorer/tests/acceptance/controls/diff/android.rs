@@ -57,7 +57,20 @@ impl DiffPanel for AndroidDiff {
 
     fn text(&mut self, name: &str) -> impl Future<Output = Option<String>> {
         let _ = self.driver.scroll_to(name);
-        ready(self.driver.text(name).ok().flatten())
+        let value = self.driver.node(name).ok().flatten().map(|node| {
+            if name.starts_with("diff-line-") || name.starts_with("diff-code-") {
+                if !node.text.is_empty() {
+                    node.text
+                } else if !node.raw_descendant_text.is_empty() {
+                    node.raw_descendant_text
+                } else {
+                    node.content_desc
+                }
+            } else {
+                node.effective_text().to_string()
+            }
+        });
+        ready(value)
     }
 
     fn placeholder(&mut self, _name: &str) -> impl Future<Output = Option<String>> {
