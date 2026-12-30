@@ -70,6 +70,9 @@ mod shell_scroll_android;
 #[cfg(feature = "server")]
 pub(crate) mod support;
 #[cfg(feature = "server")]
+#[path = "controls/switch/live.rs"]
+mod switch;
+#[cfg(feature = "server")]
 mod workspace;
 
 #[cfg(feature = "overlap-acceptance")]

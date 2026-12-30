@@ -13,4 +13,5 @@ mod form;
 mod message;
 mod radio;
 mod sheet;
+mod switch;
 mod theme_contrast;
