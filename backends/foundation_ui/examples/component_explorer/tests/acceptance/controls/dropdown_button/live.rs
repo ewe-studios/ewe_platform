@@ -1,5 +1,6 @@
 //! Verify `DropdownButton` behavior across live Web, Android, and iOS hosts.
 
+#[cfg(feature = "android-acceptance")]
 #[path = "android.rs"]
 mod android;
 #[path = "dsl.rs"]
