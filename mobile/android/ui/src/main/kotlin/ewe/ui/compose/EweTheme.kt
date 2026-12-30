@@ -161,7 +161,8 @@ class EweTheme(
             "bar-gradient" -> value in setOf("across", "down", "diagonal")
             "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
             "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
-            "gap", "font-size", "font-size-narrow", "line-height",
+            "gap", "grid-columns", "grid-columns-medium", "grid-columns-wide", "grid-columns-large",
+            "font-size", "font-size-narrow", "line-height",
             "border-width", "border-top-width", "top-rule-width", "border-bottom-width", "border-left-width", "border-right-width",
             "border-radius-top",
             "min-width", "min-height", "flex-basis" ->
@@ -353,6 +354,7 @@ internal class NodeAppearance(
     val fillHeight: Boolean = values["fill-height"]?.let(EweTheme::bool) == true
     val layout: String? = values["layout"]
     val gap: Float? = values["gap"]?.let(EweTheme::length)
+    val gridColumns: Int? = values["grid-columns"]?.let(EweTheme::length)?.toInt()?.takeIf { it > 0 }
     val clipOverflow: Boolean = values["overflow"] == "hidden"
     val scrollDirection: String? = values["scroll-direction"]
     val scrollHorizontal: Boolean = scrollDirection == "horizontal" ||

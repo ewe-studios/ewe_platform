@@ -1045,6 +1045,10 @@ internal fun ControlText(
         appearance.foreground ?: LocalContentColor.current
     }
     val isCodeLine = "editor-diff-code" in classes || "diff-line" in classes
+    val isSingleLineCalendarLabel = "kit-calendar-title" in classes ||
+        "kit-calendar-weekday" in classes ||
+        "calendar-month-day" in classes ||
+        "kit-calendar-trigger" in classes
     val isDarkTheme = androidx.compose.foundation.isSystemInDarkTheme()
     val inheritedStyle = LocalTextStyle.current
     val resolvedStyle = appearance.font ?: inheritedStyle.takeIf {
@@ -1084,9 +1088,9 @@ internal fun ControlText(
                 lineHeight = appearance.lineHeight?.sp ?: TextUnit.Unspecified,
                 textAlign = appearance.textAlign ?: if (centerInBox) TextAlign.Center else null,
                 textDecoration = resolvedDecoration,
-                softWrap = true,
+                softWrap = !isSingleLineCalendarLabel,
                 overflow = appearance.textOverflow ?: TextOverflow.Clip,
-                maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis) 1 else Int.MAX_VALUE,
+                maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis || isSingleLineCalendarLabel) 1 else Int.MAX_VALUE,
                 style = resolvedStyle,
             )
         }

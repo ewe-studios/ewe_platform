@@ -3,6 +3,7 @@ mod accordion;
 mod alert;
 mod alert_dialog_notification;
 mod button;
+mod calendar;
 mod carousel;
 mod chart;
 mod checkbox;
