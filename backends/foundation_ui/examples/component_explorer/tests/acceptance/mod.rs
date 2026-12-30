@@ -68,6 +68,9 @@ mod focus_fixture;
 #[path = "controls/form/live.rs"]
 mod form;
 #[cfg(feature = "server")]
+#[path = "controls/input/live.rs"]
+mod input;
+#[cfg(feature = "server")]
 #[path = "controls/menu/live.rs"]
 mod menu;
 #[cfg(feature = "server")]

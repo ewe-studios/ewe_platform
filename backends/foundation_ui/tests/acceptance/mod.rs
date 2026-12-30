@@ -15,6 +15,7 @@ mod diff;
 mod dropdown_button;
 mod editor;
 mod form;
+mod input;
 mod menu;
 mod message;
 mod notification;

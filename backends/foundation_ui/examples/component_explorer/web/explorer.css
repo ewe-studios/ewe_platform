@@ -18457,3 +18457,197 @@ dialog.ewe-modal.sheet .sheet-body {
 .gallery-shell .bubble-surface.bubble-m3-out-last {
   border-radius: 20px 4px 20px 20px;
 }
+
+/* Mask password and secret inputs on Web matching Desktop GPUI dot masking. */
+.ewe-text-input.masked-input,
+.masked-input {
+  -webkit-text-security: disc;
+}
+
+/* Give InputGroup one crisp outer border and uniform surface fill with seamless inner controls. */
+.gallery-shell .input-group {
+  background: #F7F7FA;
+  border: 1px solid #6B6E78;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.gallery-shell .input-group.input-group-invalid {
+  border-color: #ef4444;
+}
+
+.gallery-shell .input-group.input-group-disabled {
+  background: #f5f5f5;
+  border-color: #6B6E78;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .input-group {
+    background: #18181B;
+    border-color: #52525B;
+  }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .input-group.input-group-invalid {
+    border-color: #f87171;
+  }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .input-group.input-group-disabled {
+    background: #18181B;
+    border-color: #52525B;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .input-group {
+    background: #18181B;
+    border-color: #52525B;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .input-group.input-group-invalid {
+    border-color: #f87171;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .input-group.input-group-disabled {
+    background: #18181B;
+    border-color: #52525B;
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .input-group,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .input-group {
+  background: #18181B;
+  border-color: #52525B;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .input-group.input-group-invalid,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .input-group.input-group-invalid {
+  border-color: #f87171;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .input-group.input-group-disabled,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .input-group.input-group-disabled {
+  background: #18181B;
+  border-color: #52525B;
+}
+
+.gallery-shell .input-group .ewe-text-input,
+.gallery-shell .input-group .input-group-control,
+.gallery-shell .text-input.text-input-frameless {
+  border: none;
+  border-width: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+
+.gallery-shell .input-group .kit-ig-icon-btn {
+  border: none;
+  background: transparent;
+}
+
+/* Keep semantic text color above default text-input foreground rules. */
+.gallery-shell .ewe-text-input.kit-input-color-text {
+  color: #0284c7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .ewe-text-input.kit-input-color-text {
+    color: #38bdf8;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .ewe-text-input.kit-input-color-text {
+    color: #38bdf8;
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .ewe-text-input.kit-input-color-text,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .ewe-text-input.kit-input-color-text {
+  color: #38bdf8;
+}
+
+/* Prevent mid-token clipping in the atomic inline tokens input section. */
+.gallery-shell #input-tokens-sec-frame > .kit-textarea-tokens-col {
+  inline-size: min(100%, 600px);
+  min-inline-size: min(100%, 560px);
+}
+
+.gallery-shell #input-single-tokens-group #input-single-tokens {
+  min-inline-size: 260px;
+}
+
+/* Render Input popup menu rows full width without individual button borders. */
+.gallery-shell .kit-textarea-size-menu {
+  padding: 4px;
+}
+
+.gallery-shell .kit-textarea-size-menu .menu-item,
+.gallery-shell .kit-textarea-size-menu .picker-option,
+.gallery-shell #input-story-size-menu .menu-item,
+.gallery-shell #input-story-size-menu .picker-option,
+.gallery-shell #input-context-popup .menu-item,
+.gallery-shell #input-metric-popup .menu-item,
+.gallery-shell #input-completion-popup .menu-item {
+  width: 100%;
+  align-self: stretch;
+  border: none;
+  background: transparent;
+  color: inherit;
+  justify-content: space-between;
+  text-align: start;
+  border-radius: 6px;
+  padding: 0 8px;
+  height: 28px;
+  min-height: 28px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.gallery-shell .kit-textarea-size-menu .menu-item:hover,
+.gallery-shell .kit-textarea-size-menu .picker-option:hover,
+.gallery-shell #input-story-size-menu .menu-item:hover,
+.gallery-shell #input-story-size-menu .picker-option:hover,
+.gallery-shell #input-context-popup .menu-item:hover,
+.gallery-shell #input-metric-popup .menu-item:hover,
+.gallery-shell #input-completion-popup .menu-item:hover {
+  background: rgb(0 0 0 / 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .kit-textarea-size-menu .menu-item:hover,
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .kit-textarea-size-menu .picker-option:hover,
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) #input-story-size-menu .menu-item:hover,
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) #input-story-size-menu .picker-option:hover,
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) #input-context-popup .menu-item:hover,
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) #input-metric-popup .menu-item:hover,
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) #input-completion-popup .menu-item:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .kit-textarea-size-menu .menu-item:hover,
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .kit-textarea-size-menu .picker-option:hover,
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite #input-story-size-menu .menu-item:hover,
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite #input-story-size-menu .picker-option:hover,
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite #input-context-popup .menu-item:hover,
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite #input-metric-popup .menu-item:hover,
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite #input-completion-popup .menu-item:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .kit-textarea-size-menu .menu-item:hover,
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .kit-textarea-size-menu .picker-option:hover,
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) #input-story-size-menu .menu-item:hover,
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) #input-story-size-menu .picker-option:hover,
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) #input-context-popup .menu-item:hover,
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) #input-metric-popup .menu-item:hover,
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) #input-completion-popup .menu-item:hover,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .kit-textarea-size-menu .menu-item:hover,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .kit-textarea-size-menu .picker-option:hover,
+:root[data-theme="light"] .gallery-shell.gallery-opposite #input-story-size-menu .menu-item:hover,
+:root[data-theme="light"] .gallery-shell.gallery-opposite #input-story-size-menu .picker-option:hover,
+:root[data-theme="light"] .gallery-shell.gallery-opposite #input-context-popup .menu-item:hover,
+:root[data-theme="light"] .gallery-shell.gallery-opposite #input-metric-popup .menu-item:hover,
+:root[data-theme="light"] .gallery-shell.gallery-opposite #input-completion-popup .menu-item:hover {
+  background: rgb(255 255 255 / 0.08);
+}
