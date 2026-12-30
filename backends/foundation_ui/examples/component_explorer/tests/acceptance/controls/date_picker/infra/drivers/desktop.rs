@@ -49,6 +49,9 @@ fn target_name(target: Target) -> String {
         Target::Preset(picker, days) => format!("{}-last-{days}", picker_name(picker)),
         Target::Clear(picker) => format!("{}-clear", picker_name(picker)),
         Target::Prev(picker) => format!("{}-prev", picker_name(picker)),
+        Target::Next(picker) => format!("{}-next", picker_name(picker)),
+        Target::MonthView(picker) => format!("{}-month", picker_name(picker)),
+        Target::PickMonth(picker, month) => format!("{}-pick-month-{month}", picker_name(picker)),
         Target::YearView(picker) => format!("{}-year", picker_name(picker)),
         Target::PickYear(picker, year) => format!("{}-pick-year-{year}", picker_name(picker)),
         Target::Time(picker, part) => {
