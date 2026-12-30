@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "revision": 5,
+  "workbench": "foundation_auth",
+  "status": "active",
+  "agents": {
+    "workbench-setup": {
+      "name": "workbench-setup",
+      "record": "workers/workbench-setup.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Initialize .workbenches/foundation_auth and move specifications/98-foundation-auth-platform",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "7cf3d9ca-4431-461f-86ff-2428b32f56b9",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    }
+  },
+  "coordination": {
+    "schedule": {
+      "strategy": "repeating_backoff",
+      "intervals_minutes": [
+        5,
+        10,
+        15
+      ],
+      "reset_on_worker_start": true,
+      "reset_on_resume": true,
+      "cancel_when_complete": true
+    },
+    "sequence": 2,
+    "last_event": 1,
+    "reviewed_through": 1,
+    "remaining_work": "ready",
+    "events": []
+  },
+  "main_agent": {
+    "name": "main-agent",
+    "record": "main-agent.md",
+    "parent": null,
+    "role": "main-agent",
+    "assignment": "Coordinate foundation_auth.",
+    "status": "active",
+    "revision": 1,
+    "resume_required": true,
+    "pending": false,
+    "history": [],
+    "worktree": ".worktrees/foundation_auth",
+    "worktree_owned": false,
+    "agent_id": null,
+    "resume_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+    "worktree_history": [],
+    "worktree_path": ".worktrees/foundation_auth",
+    "worktree_name": "foundation_auth",
+    "branch": "foundation_auth",
+    "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+    "harness": "antigravity"
+  }
+}

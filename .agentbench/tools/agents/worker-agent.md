@@ -52,9 +52,11 @@ Follow project rules for shared Cargo storage. Wait for the build lock.
 1. Inspect existing code, similar implementations and project conventions before making changes.
 2. For research, check relevant local and external sources. Validate each finding and cite its evidence.
 3. Complete the assigned implementation and its dependencies. Report any blocker that prevents completion.
-4. Check for unfinished implementation first. Run every required check and inspect the results.
-5. Report changes, files, commands, results, evidence and remaining gaps to your supervisor and the main agent.
-6. Correct review findings in the same checkout. Repeat the affected checks and report the result.
+4. Add and verify `tracing` instrumentation (`tracing::{info!, error!, debug!, warn!, instrument}` and `#[tracing::instrument]`) and telemetry hooks across changed crates.
+   Ensure operators can collect logs, traces, and metrics when telemetry is enabled, with no ad-hoc `println!` or `eprintln!` logging.
+5. Check for unfinished implementation first. Run every required check and inspect the results.
+6. Report changes, files, commands, results, evidence and remaining gaps to your supervisor and the main agent.
+7. Correct review findings in the same checkout. Repeat the affected checks and report the result.
 
 Leave final acceptance, commits, pushes and cleanup to the main agent.
 

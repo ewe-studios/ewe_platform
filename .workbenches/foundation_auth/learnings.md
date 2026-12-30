@@ -1,3 +1,12 @@
+## Index
+
+| ID | Topic | Unit | Date |
+| --- | --- | --- | --- |
+| Imported | Findings imported from `specifications/98-foundation-auth-platform/` | pre-workbench | 2026-12-30 |
+
+See the [imported research findings](#research-findings) section below for prior decisions from `98-foundation-auth-platform`.
+Add new non-obvious findings as `## L1`, `## L2`, and so on using `cause -> effect` format.
+
 # Research findings
 
 - The issuer callback looks up a verified email. A separate service already supports stable provider account links. [Login and membership](discovery/03-login-and-membership.md)

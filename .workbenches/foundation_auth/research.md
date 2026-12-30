@@ -88,7 +88,7 @@ Source snapshot: `9dd331997e6`. This review reads the implementation and existin
 | User information | The UserInfo handler reads email from access-token claims. The reviewed access-token generator omits email. | Applications cannot assume the returned email matches the account record. |
 | Local accounts | The existing Cloudflare password example uses D1. The account model and provider administration helpers serve different purposes. | The example does not establish an administrator-only user directory or passwordless sign-in. |
 
-[Issuer routes](../../backends/foundation_auth/src/server/handlers/routes.rs) · [Handler implementation](../../backends/foundation_auth/src/server/handlers/core.rs) · [Token service](../../backends/foundation_auth/src/server/services/token_service.rs) · [Storage](../../backends/foundation_auth/src/server/storage.rs) · [Existing Worker example](../../examples/cf-login-app/src/lib.rs)
+[Issuer routes](../../backends/foundation_auth/src/server/handlers/routes.rs) · [Handler implementation](../../backends/foundation_auth/src/server/handlers/core.rs) · [Token service](../../backends/foundation_auth/src/server/services/token_service.rs) · [Storage](../../backends/foundation_auth/src/server/storage.rs) · [Existing Worker example](../../backends/foundation_auth/examples/cf-login-app/src/lib.rs)
 
 ## API contract and code generation research
 
@@ -154,4 +154,4 @@ The issuer keeps standard OpenID Connect redirect, discovery, and token behavior
 HTTP/OpenAPI and ConnectRPC need a shared contract. OpenAPI describes HTTP operations. ConnectRPC uses Protobuf service definitions.
 The next owner question is: should Protobuf service definitions generate both ConnectRPC and HTTP/OpenAPI contracts, or should another source be canonical?
 
-[Social identity broker research](../completed/57-foundation-social-and-keychain/social-login-requirements.md) · [Earlier application specification](../48-foundation-auth-app/start.md)
+[Social identity broker research](../../specifications/completed/57-foundation-social-and-keychain/social-login-requirements.md) · [Earlier application specification](../../specifications/48-foundation-auth-app/start.md)

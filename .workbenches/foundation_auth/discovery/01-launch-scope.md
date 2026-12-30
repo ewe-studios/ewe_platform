@@ -91,7 +91,7 @@ The earlier research preserves provider details, platform comparisons, and origi
 - [`foundation_auth` public exports](../../../backends/foundation_auth/src/lib.rs#L42-L103)
 - [HTTP issuer route registration](../../../backends/foundation_auth/src/server/idp_server.rs#L166-L190)
 - [Issuer SQL, cache, and clock seams](../../../backends/foundation_auth/src/server/storage.rs#L889-L920)
-- [D1 login example initialization](../../../examples/cf-login-app/src/lib.rs#L53-L100)
+- [D1 login example initialization](../../../backends/foundation_auth/examples/cf-login-app/src/lib.rs#L53-L100)
 - [Current auth UI crate](../../../backends/foundation_auth_ui/src/lib.rs)
 - [Web renderer theme support](../../../backends/foundation_wasm_ui/docs/theming.md)
 

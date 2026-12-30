@@ -2,7 +2,7 @@
 
 **Mandatory release gate. UNVERIFIED.**
 
-The current storage fixture and browser sealer test cover individual components. The release gate requires a complete issuer run with main D1, a D1 database for each company, and Durable Object SQLite for sessions and challenges. [Runtime and storage findings](04-runtime-and-storage.md) · [Existing storage results](../../completed/71-durable-streams-in-valtron/features/05-storage-backends/feature.md)
+The current storage fixture and browser sealer test cover individual components. The release gate requires a complete issuer run with main D1, a D1 database for each company, and Durable Object SQLite for sessions and challenges. [Runtime and storage findings](04-runtime-and-storage.md) · [Existing storage results](../../../specifications/completed/71-durable-streams-in-valtron/features/05-storage-backends/feature.md)
 
 ## Glossary
 
