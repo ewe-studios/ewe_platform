@@ -1,7 +1,7 @@
 //! The Durable Streams WebSocket transport.
 //!
 //! The transport lives above the protocol core. It upgrades a connection and
-//! maps each JSON text frame to [`DurableService`](foundation_core::durable::DurableService).
+//! maps each JSON text frame to [`DurableService`](foundation_core::durable::streams::DurableService).
 //! The core keeps no WebSocket type.
 //!
 //! This module has three parts:

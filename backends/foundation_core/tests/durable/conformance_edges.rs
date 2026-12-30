@@ -4,7 +4,7 @@
 //! these tests pin the same rule at the core.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendKind, AppendRequest, Chunk, CloseRequest, ContentType, CreateSpec, DurableStream,
     DurableStreams, ForkSpec, MemoryVfs, Producer, ProducerId, ReadFrom, ReadLimit, ReadRequest,
     StoreError, StreamName,

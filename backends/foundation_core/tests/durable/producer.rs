@@ -1,7 +1,7 @@
 //! BDD scenarios for producer state and `Stream-Seq`.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendKind, AppendOutcome, AppendRequest, Chunk, CreateSpec, DurableDriver, DurableStream,
     DurableStreamStore, DurableStreams, MemoryVfs, Producer, ProducerId, ReadFrom, ReadLimit,
     ReadRequest, StoreError, StreamName, StreamSeq,

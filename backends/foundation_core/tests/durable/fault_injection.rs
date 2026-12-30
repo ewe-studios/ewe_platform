@@ -5,7 +5,7 @@
 //! partial state behind.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CloseRequest, CreateSpec, DurableStream, DurableStreamVfs,
     DurableStreams, ForkSpec, MemoryVfs, NotifierRef, ReadFrom, ReadLimit, ReadRequest, StoreError,
     StreamName, VfsEntry, VfsError, VfsFuture, VfsMeta, VfsOffset,

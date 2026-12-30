@@ -1,6 +1,6 @@
 //! The Durable Streams status table and header names.
 
-use foundation_core::durable::StoreError;
+use foundation_core::durable::streams::StoreError;
 
 /// Map one core refusal to its HTTP status.
 #[must_use]

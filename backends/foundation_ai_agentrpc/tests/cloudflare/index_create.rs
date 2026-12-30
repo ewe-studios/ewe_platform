@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use foundation_ai_agentrpc::core::registry::worker_create::{CreateFailure, IndexClaim};
 use foundation_ai_agentrpc::proto::v1::InstanceInfo;
 use foundation_ai_agentrpc::AgentRpcError;
-use foundation_core::durable::sql::{
+use foundation_core::durable::streams::sql::{
     SqlError, SqlExecutor, SqlFuture, SqlRow, SqlStatement, SqlValue,
 };
 use foundation_core::valtron::valtron_test;

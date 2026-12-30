@@ -93,10 +93,7 @@ impl<S: Clone> SharedRouter<S> {
     ///
     /// # Errors
     /// Returns a route error when a declared path is invalid.
-    pub fn mount<H: Route + IntoHandler<K, S>, K>(
-        &mut self,
-        handler: H,
-    ) -> RouteResult<()> {
+    pub fn mount<H: Route + IntoHandler<K, S>, K>(&mut self, handler: H) -> RouteResult<()> {
         self.0
             .write()
             .unwrap_or_else(PoisonError::into_inner)

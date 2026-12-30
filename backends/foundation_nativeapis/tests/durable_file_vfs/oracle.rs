@@ -8,8 +8,8 @@
 use crate::TempDir;
 use core::time::Duration;
 use foundation_context::Ctx;
-use foundation_core::durable::vfs_testkit::{run_all, SCENARIOS};
-use foundation_core::durable::{
+use foundation_core::durable::streams::vfs_testkit::{run_all, SCENARIOS};
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CreateSpec, DurableStream, DurableStreamStore, MemoryVfs, ReadFrom,
     ReadLimit, ReadRequest, StreamName,
 };

@@ -13,10 +13,20 @@ See the [owner goal](GOAL.md).
 
 ## Order
 
-| Step | Unit | Kind | Depends on | Checks |
+| Step | Unit | Kind | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| 01 | [Map the feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | 01-feature-map |
-| 02 | [Core durable promises and tasks](stories/01-core-durable-promises-and-tasks/STORY.md) | story | 01 | 01-promise-and-task-lifecycle, 02-story-verification |
+| 01 | [Map the feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | complete |
+| 02 | Story 1: Core durable promises and tasks | story | 01 | complete (PR #3042) |
+| 03 | Story 2: Intent-scoped naming and documents | story | 02 | complete (PR #3044) |
+| 04 | Story 3: Durable task client and execution modes | story | 03 | complete (PR #3046) |
+| 05 | Story 4: Task authoring and workers | story | 04 | complete |
+| 06 | Story 5: Child steps and handles | story | 05 | complete |
+| 07 | Story 6: Audit log and history | story | 06 | complete |
+| 08 | Story 7: Authoritative durable promise server | story | 07 | complete (live Cloudflare Edge verified) |
+| 09 | Story 8: Delayed promises and schedules | story | 08 | complete (PR #3057) |
+| 10 | Story 9: Retries and quarantine | story | 09 | complete (PR #3057) |
+| 11 | Story 10: Ancestry group identifier | story | 10 | complete (PR #3057) |
+| 12 | Story 11: Module and crate alignment (`foundation_core::durable::streams`, `foundation_durables`) | story | 11 | active |
 
 ## Skills
 
@@ -40,7 +50,7 @@ Resolve paths from the installed ewe-skills package.
 ## Gates
 
 - A task check passes before a dependent story starts.
-- The owner agrees to the release order, story, features, examples and scenarios.
+- The owner agrees to the release order, story, features, examples, and scenarios.
 - The owner confirms technical decisions before research notes record them.
 - Each research note has approval metadata and a matching user quote.
 - The owner approves feature plans and required design assets before implementation.
@@ -50,4 +60,6 @@ Resolve paths from the installed ewe-skills package.
 
 ## Current focus
 
-Story 1 Feature 01 (`01-promise-and-task-lifecycle`) is verified across Mac, Kiri Linux, and WebAssembly in PR #3042. Ideate Story 1 Feature 02 (`02-intent-scoped-naming`) with the owner. See [progress](progress.md).
+Stories 1 through 10 are complete, with Stories 8 through 10 tracked in Pull Request (PR) #3057.
+Story 11 moves Durable Streams into `foundation_core::durable::streams` and renames `foundation_promise` to `foundation_durables` with `foundation_durables::promises`.
+See [progress](progress.md).

@@ -4,7 +4,7 @@
 //! the SQL virtual file system (VFS) emits. It uses libsql, the engine that the
 //! workspace already builds for `foundation_db` and `foundation_nativeapis`.
 
-use foundation_core::durable::sql::{
+use foundation_core::durable::streams::sql::{
     SqlError, SqlExecutor, SqlFuture, SqlRow, SqlStatement, SqlValue,
 };
 use libsql_backend as libsql;

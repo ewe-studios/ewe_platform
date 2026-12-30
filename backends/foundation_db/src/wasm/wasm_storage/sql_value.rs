@@ -5,7 +5,7 @@
 //! module binds a larger integer as decimal text, so a typed SQLite column
 //! keeps its exact value.
 
-use foundation_core::durable::sql::SqlValue;
+use foundation_core::durable::streams::sql::SqlValue;
 use js_sys::{Array, ArrayBuffer, Uint8Array};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;

@@ -30,7 +30,7 @@ use std::task::{Poll, Waker};
 use std::time::Duration;
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, BadRequestKind, Chunk, CloseRequest, ContentType, CreateSpec, DurableLimits,
     DurableService, DurableStream, Expiry, ForkSpec, Producer, ProducerId, ReadFrom, ReadLimit,
     ReadRequest, StoreError, StreamName, StreamSeq,

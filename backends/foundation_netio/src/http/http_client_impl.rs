@@ -16,7 +16,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use foundation_core::valtron::{StreamIteratorExt, execute};
+use foundation_core::valtron::{execute, StreamIteratorExt};
 
 use crate::event_source::{ReconnectingEventSourceTask, ReconnectingProgress};
 use crate::http::pool::ConnectionPool;

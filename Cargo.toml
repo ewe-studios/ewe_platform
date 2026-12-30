@@ -63,7 +63,7 @@ exclude = [
   "backends/foundation_platform/examples/platform_android/src-tauri",
   "backends/foundation_platform/examples/platform_ios",
   "backends/foundation_platform/examples/platform_ios/src-tauri",
-  "backends/foundation_promise/examples/cf-promise",
+  "backends/foundation_durables/examples/cf-promise",
   "backends/foundation_sandbox/examples/cf-sandbox-demo",
   "backends/foundation_testbed/examples/testbed/tauri-app",
   "backends/foundation_toolings/examples/devbinary",

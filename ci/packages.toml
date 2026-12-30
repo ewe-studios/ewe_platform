@@ -112,7 +112,7 @@ manifests = [
   "backends/foundation_auth/examples/cf-login-app/Cargo.toml",
   "backends/foundation_sandbox/examples/cf-sandbox-demo/Cargo.toml",
   "backends/foundation_core/examples/cf-valtron-counter/Cargo.toml",
-  "backends/foundation_promise/examples/cf-promise/Cargo.toml",
+  "backends/foundation_durables/examples/cf-promise/Cargo.toml",
 ]
 recipe = "example-applications"
 build-members = ["answerme-agent"]
@@ -971,7 +971,7 @@ wasm = "enforce"
 # The crate carries no clippy warnings in its default and test trees.
 clippy-deny-warnings = true
 
-[packages.foundation_promise]
+[packages.foundation_durables]
 fmt = "enforce"
 runs = ["", "h3", "testing,h3"]
 clippy-runs = ["", "h3", "testing,h3"]

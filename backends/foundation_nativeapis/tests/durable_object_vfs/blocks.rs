@@ -8,8 +8,8 @@
 
 use crate::sql_support::LibsqlExecutor;
 use foundation_context::Ctx;
-use foundation_core::durable::sql::{SqlVfs, SqlVfsConfig};
-use foundation_core::durable::{
+use foundation_core::durable::streams::sql::{SqlVfs, SqlVfsConfig};
+use foundation_core::durable::streams::{
     ContentType, DurableStreamVfs, StreamName, VfsMeta, VfsOffset, WriterState,
 };
 use foundation_core::valtron::{block_on_future_scoped, SimulatedClock};

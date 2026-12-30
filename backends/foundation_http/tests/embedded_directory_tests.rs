@@ -27,13 +27,7 @@ impl HasCompression for TestMedia {
 impl DirectoryData for TestMedia {
     const FILES_DATA: &'static [StaticDirectoryData] = &[
         (0, "", "", &[], None),
-        (
-            1,
-            "icon.svg",
-            "media/icon.svg",
-            b"<svg>ok</svg>",
-            None,
-        ),
+        (1, "icon.svg", "media/icon.svg", b"<svg>ok</svg>", None),
         (
             2,
             "sub/photo.png",
@@ -151,8 +145,16 @@ fn serve_writer_serves_assets_headers_head_misses_and_rejects_traversal() {
     assert!(matches!(res, ConnectionResult::Keep));
     let wire = String::from_utf8_lossy(&out);
     assert!(wire.starts_with("HTTP/1.1 200"), "{wire}");
-    assert!(wire.to_ascii_lowercase().contains("content-type: image/svg+xml"), "{wire}");
-    assert!(wire.to_ascii_lowercase().contains("cache-control: public, max-age=3600"), "{wire}");
+    assert!(
+        wire.to_ascii_lowercase()
+            .contains("content-type: image/svg+xml"),
+        "{wire}"
+    );
+    assert!(
+        wire.to_ascii_lowercase()
+            .contains("cache-control: public, max-age=3600"),
+        "{wire}"
+    );
     assert!(wire.ends_with("<svg>ok</svg>"), "{wire}");
 
     // .mjs uses foundation_netio mime table and strips query string
@@ -164,7 +166,11 @@ fn serve_writer_serves_assets_headers_head_misses_and_rejects_traversal() {
     );
     let wire = String::from_utf8_lossy(&out);
     assert!(wire.starts_with("HTTP/1.1 200"), "{wire}");
-    assert!(wire.to_ascii_lowercase().contains("content-type: text/javascript"), "{wire}");
+    assert!(
+        wire.to_ascii_lowercase()
+            .contains("content-type: text/javascript"),
+        "{wire}"
+    );
 
     // Unknown extension falls back to application/octet-stream
     let mut out = Vec::new();
@@ -175,7 +181,11 @@ fn serve_writer_serves_assets_headers_head_misses_and_rejects_traversal() {
     );
     let wire = String::from_utf8_lossy(&out);
     assert!(wire.starts_with("HTTP/1.1 200"), "{wire}");
-    assert!(wire.to_ascii_lowercase().contains("content-type: application/octet-stream"), "{wire}");
+    assert!(
+        wire.to_ascii_lowercase()
+            .contains("content-type: application/octet-stream"),
+        "{wire}"
+    );
 
     // HEAD returns Content-Length without body
     let mut out = Vec::new();
@@ -186,7 +196,10 @@ fn serve_writer_serves_assets_headers_head_misses_and_rejects_traversal() {
     );
     let wire = String::from_utf8_lossy(&out);
     assert!(wire.starts_with("HTTP/1.1 200"), "{wire}");
-    assert!(wire.to_ascii_lowercase().contains("content-length: 13"), "{wire}");
+    assert!(
+        wire.to_ascii_lowercase().contains("content-length: 13"),
+        "{wire}"
+    );
     assert!(wire.ends_with("\r\n\r\n"), "{wire}");
 
     // Misses -> 404
@@ -246,7 +259,10 @@ fn web_serve_and_scoped_directory_work_together() {
         .headers
         .iter()
         .any(|(k, v)| k == "x-scope" || (k == "X-Scope" && v == "sub")));
-    assert_eq!(conn.body.as_deref(), Some(b"\x89PNG\r\n\x1a\nDATA".as_slice()));
+    assert_eq!(
+        conn.body.as_deref(),
+        Some(b"\x89PNG\r\n\x1a\nDATA".as_slice())
+    );
 
     // Sibling file outside `sub` scope returns 404.
     let mut conn = WebConn::new();
@@ -354,10 +370,8 @@ mod native_loopback_tests {
         app.router
             .at(
                 "/explorer-media/*",
-                get(
-                    EmbeddedDirectoryHandler::new(TEST_DIR, "/explorer-media/")
-                        .with_header("Cache-Control", "public, max-age=60"),
-                ),
+                get(EmbeddedDirectoryHandler::new(TEST_DIR, "/explorer-media/")
+                    .with_header("Cache-Control", "public, max-age=60")),
             )
             .expect("register route");
         app.router
@@ -377,8 +391,9 @@ mod native_loopback_tests {
         let server = HttpServer::with_config(
             app,
             &format!("127.0.0.1:{}", addr.port()),
-            ServerConfig::defaults()
-                .with_keep_alive(KeepAliveConfig::defaults().with_idle_timeout(Duration::from_secs(5))),
+            ServerConfig::defaults().with_keep_alive(
+                KeepAliveConfig::defaults().with_idle_timeout(Duration::from_secs(5)),
+            ),
         );
         let (done_tx, done_rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {

@@ -47,8 +47,7 @@ fn fixture(name: &str) -> Vec<u8> {
 fn client_with_test_connector() -> NativeHttpClient<SystemDnsResolver> {
     let cert = fixture("cert.pem");
     let connector = RustlsConnector::from_ca_pem(&cert).expect("trust fixture");
-    NativeHttpClient::<SystemDnsResolver>::from_system()
-        .with_tls_connector(connector)
+    NativeHttpClient::<SystemDnsResolver>::from_system().with_tls_connector(connector)
 }
 
 fn get_request(url: &str) -> PreparedRequest {

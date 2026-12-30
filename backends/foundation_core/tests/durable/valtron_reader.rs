@@ -1,8 +1,8 @@
 //! Tests for the valtron reader wrapper.
 
 use foundation_context::Ctx;
-use foundation_core::durable::valtron::DurableStreamReader;
-use foundation_core::durable::{
+use foundation_core::durable::streams::valtron::DurableStreamReader;
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CloseRequest, CreateSpec, DurableStream, DurableStreams, ForkSpec,
     MemoryVfs, ReadFrom, StreamName, StreamOffset,
 };
@@ -173,7 +173,9 @@ fn given_a_closed_stream_when_the_valtron_reader_catches_up_then_it_yields_the_c
 
 /// Drain a reader until it ends and return the joined bytes.
 fn drain(
-    reader: impl Iterator<Item = Stream<Chunk, foundation_core::durable::valtron::ReaderProgress>>,
+    reader: impl Iterator<
+        Item = Stream<Chunk, foundation_core::durable::streams::valtron::ReaderProgress>,
+    >,
 ) -> Vec<u8> {
     let mut bytes = Vec::new();
     let mut steps = 0_usize;

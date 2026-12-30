@@ -18,13 +18,13 @@ use crate::sql_support::LibsqlExecutor;
 use crate::support::{stream, TempDir};
 use foundation_compact::time::unix_millis;
 use foundation_context::Ctx;
-use foundation_core::durable::sql::{SqlVfs, SqlVfsConfig};
-use foundation_core::durable::vfs_testkit::{
+use foundation_core::durable::streams::sql::{SqlVfs, SqlVfsConfig};
+use foundation_core::durable::streams::vfs_testkit::{
     scenario_append, scenario_bounded_pages, scenario_create, scenario_fork_append,
     scenario_fork_prefix, scenario_read_byte_exact, scenario_soft_delete_cascade,
     scenario_ttl_slide, scenario_version_conflict, ScenarioObservation, StoreFactory, SCENARIOS,
 };
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     ContentType, DurableStream, DurableStreamVfs, VfsMeta, VfsOffset, WriterState,
 };
 use foundation_core::valtron::{valtron_test, SimulatedClock};
@@ -252,7 +252,7 @@ fn fresh_clock() -> (Arc<SimulatedClock>, Ctx) {
 
 /// Run every shared scenario on a factory that the executor can move.
 ///
-/// This mirrors [`foundation_core::durable::vfs_testkit::run_all`]. The shared
+/// This mirrors [`foundation_core::durable::streams::vfs_testkit::run_all`]. The shared
 /// helper borrows a `&dyn StoreFactory`, so its future is not `Send` and cannot
 /// run on the valtron pool that the network client needs. This version owns the
 /// factory, so the future is `Send`.

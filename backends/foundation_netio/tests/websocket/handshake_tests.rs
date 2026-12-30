@@ -1,8 +1,8 @@
 //! WebSocket handshake tests (RFC 6455 Section 4).
 
 use base64::Engine;
-use foundation_netio::shared::http::{SimpleHeader, SimpleHeaders, Status};
 use foundation_context::env::SeededEntropy;
+use foundation_netio::shared::http::{SimpleHeader, SimpleHeaders, Status};
 use foundation_netio::websocket::{
     build_upgrade_request, compute_accept_key, generate_websocket_key, validate_upgrade_response,
 };

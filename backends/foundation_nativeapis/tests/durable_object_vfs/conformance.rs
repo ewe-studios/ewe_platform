@@ -1,7 +1,7 @@
 //! The shared virtual file system (VFS) conformance kit on the S3 and R2 VFS.
 
 use crate::support::{r2_factory, s3_factory, TempDir};
-use foundation_core::durable::vfs_testkit::{run_all, SCENARIOS};
+use foundation_core::durable::streams::vfs_testkit::{run_all, SCENARIOS};
 use foundation_core::valtron::block_on_future_scoped;
 use foundation_nativeapis::shared::vfs::durable::ObjectLayout;
 use foundation_nativeapis::shared::vfs::durable::Provider;

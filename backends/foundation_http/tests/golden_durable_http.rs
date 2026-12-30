@@ -33,7 +33,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use foundation_context::Ctx;
-use foundation_core::durable::{DurableService, DurableStream, MemoryVfs, StreamName};
+use foundation_core::durable::streams::{DurableService, DurableStream, MemoryVfs, StreamName};
 use foundation_http::native::durable::{dispatch, error_response, DurableRequest, DurableResponse};
 use foundation_http::shared::durable::header;
 use foundation_netio::shared::http::{SimpleHeader, SimpleHeaders, SimpleMethod};
