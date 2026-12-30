@@ -795,6 +795,8 @@ impl<'a, D: AncestryProtocol> AncestryDsl<'a, D> {
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: Some(raw_group_id.to_owned()),
+            calendar: None,
+            holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
         };
         let outcome = self
             .driver()

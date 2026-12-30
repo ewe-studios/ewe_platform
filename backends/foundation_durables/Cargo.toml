@@ -16,7 +16,7 @@ foundation_nativeapis = { workspace = true, optional = true, default-features = 
 foundation_connectrpc = { workspace = true, default-features = false, features = ["rpc"] }
 foundation_http = { path = "../foundation_http", version = "0.0.20", default-features = false }
 foundation_context = { workspace = true }
-foundation_compact = { workspace = true, features = ["crypto-blake3", "serde"] }
+foundation_compact = { workspace = true, features = ["crypto-blake3", "serde", "cron"] }
 foundation_errstacks = { workspace = true }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
 base64 = { workspace = true }

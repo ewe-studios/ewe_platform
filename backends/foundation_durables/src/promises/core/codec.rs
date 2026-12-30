@@ -1817,6 +1817,8 @@ pub fn decode_schedule(wire: v1::Schedule) -> Result<Schedule, PromiseServerErro
         retry_policy,
         quarantine_policy,
         ancestry_group_id: wire.ancestry_group_id,
+        calendar: None,
+        holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
     })
 }
 
@@ -1936,6 +1938,8 @@ pub fn decode_create_schedule_req(
             retry_policy,
             quarantine_policy,
             ancestry_group_id: wire.ancestry_group_id,
+            calendar: None,
+            holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
         },
     })
 }

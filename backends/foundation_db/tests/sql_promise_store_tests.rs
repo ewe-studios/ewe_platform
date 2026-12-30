@@ -4699,6 +4699,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                 retry_policy: None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                calendar: None,
+                holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
             },
         )
         .expect("sign create schedule")
@@ -6116,6 +6118,8 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
         retry_policy: None,
         quarantine_policy: None,
         ancestry_group_id: Some("  Nightly-Rollup  ".to_owned()),
+        calendar: None,
+        holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
     };
     let sched = fx
         .store

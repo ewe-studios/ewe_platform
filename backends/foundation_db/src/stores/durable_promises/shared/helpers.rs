@@ -1451,6 +1451,8 @@ pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> 
         retry_policy,
         quarantine_policy,
         ancestry_group_id,
+        calendar: None,
+        holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
     })
 }
 

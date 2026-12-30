@@ -2657,6 +2657,8 @@ impl<Q: QueryStore> SqlitePromiseStore<Q> {
             retry_policy: req.payload.retry_policy,
             quarantine_policy: req.payload.quarantine_policy,
             ancestry_group_id: normalized_ancestry_group_id,
+            calendar: req.payload.calendar,
+            holiday_policy: req.payload.holiday_policy,
         };
 
         let (data_text, data_blob) = schedule.data.encode_for_storage()?;

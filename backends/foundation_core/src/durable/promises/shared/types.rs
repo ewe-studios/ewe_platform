@@ -6,6 +6,9 @@ use core::fmt;
 use core::future::Future;
 use core::pin::Pin;
 use core::time::Duration;
+use foundation_compact::cron::{
+    CalendarDate, HolidayCalendar, HolidayPolicy, HolidayRule, ObservedRule, Weekday,
+};
 use foundation_compact::crypto::{
     ActorPublicKey, ActorSigner, Blake3Hasher, RequestSignature, SignatureVerifier, SigningError,
 };
@@ -1764,6 +1767,22 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `256` bytes, matching standard bounded database identifier columns.
     pub max_ancestry_group_id_bytes: usize,
+    /// Maximum number of calendar days to scan when evaluating a holiday calendar.
+    ///
+    /// Defaults to `366` days (one full leap year).
+    pub max_calendar_search_days: u32,
+    /// Maximum number of [`HolidayRule`] entries allowed in one [`HolidayCalendar`].
+    ///
+    /// Defaults to `512` rules.
+    pub max_calendar_rules: usize,
+    /// Maximum number of active [`DateRange`](foundation_compact::cron::DateRange) windows in one [`HolidayCalendar`].
+    ///
+    /// Defaults to `64` windows.
+    pub max_calendar_active_windows: usize,
+    /// Maximum size in bytes of a compact JSON-serialized [`HolidayCalendar`].
+    ///
+    /// Defaults to `65_536` bytes (64 KiB), matching `max_metadata_bytes`.
+    pub max_calendar_json_bytes: usize,
 }
 
 impl Default for PromiseConfig {
@@ -1787,6 +1806,10 @@ impl Default for PromiseConfig {
             default_quarantine_policy: None,
             max_quarantine_page_size: 100,
             max_ancestry_group_id_bytes: 256,
+            max_calendar_search_days: 366,
+            max_calendar_rules: 512,
+            max_calendar_active_windows: 64,
+            max_calendar_json_bytes: 65_536,
         }
     }
 }
@@ -1915,6 +1938,34 @@ impl PromiseConfig {
     #[must_use]
     pub const fn with_max_ancestry_group_id_bytes(mut self, bytes: usize) -> Self {
         self.max_ancestry_group_id_bytes = bytes;
+        self
+    }
+
+    /// Sets the maximum number of calendar days scanned during holiday calendar evaluation.
+    #[must_use]
+    pub const fn with_max_calendar_search_days(mut self, days: u32) -> Self {
+        self.max_calendar_search_days = days;
+        self
+    }
+
+    /// Sets the maximum number of rules allowed in one [`HolidayCalendar`].
+    #[must_use]
+    pub const fn with_max_calendar_rules(mut self, limit: usize) -> Self {
+        self.max_calendar_rules = limit;
+        self
+    }
+
+    /// Sets the maximum number of active windows allowed in one [`HolidayCalendar`].
+    #[must_use]
+    pub const fn with_max_calendar_active_windows(mut self, limit: usize) -> Self {
+        self.max_calendar_active_windows = limit;
+        self
+    }
+
+    /// Sets the maximum compact JSON byte length for a [`HolidayCalendar`].
+    #[must_use]
+    pub const fn with_max_calendar_json_bytes(mut self, bytes: usize) -> Self {
+        self.max_calendar_json_bytes = bytes;
         self
     }
 }
@@ -2760,6 +2811,12 @@ pub struct Schedule {
     pub quarantine_policy: Option<QuarantinePolicy>,
     /// Optional normalized flat ancestry group identifier copied onto spawned tasks.
     pub ancestry_group_id: Option<String>,
+    /// Optional holiday calendar controlling non-working days and active date windows.
+    #[serde(default)]
+    pub calendar: Option<HolidayCalendar>,
+    /// Policy controlling how cron matches on non-working days are handled.
+    #[serde(default)]
+    pub holiday_policy: HolidayPolicy,
 }
 
 /// Result of `create_schedule` distinguishing new creation from idempotent replay.
@@ -2830,6 +2887,12 @@ pub struct CreateScheduleRequest {
     pub quarantine_policy: Option<QuarantinePolicy>,
     /// Optional flat ancestry group identifier copied onto spawned tasks.
     pub ancestry_group_id: Option<String>,
+    /// Optional holiday calendar controlling non-working days and active date windows.
+    #[serde(default)]
+    pub calendar: Option<HolidayCalendar>,
+    /// Policy controlling how cron matches on non-working days are handled.
+    #[serde(default)]
+    pub holiday_policy: HolidayPolicy,
 }
 
 /// Request payload for `pause_schedule`.
@@ -2911,6 +2974,92 @@ pub struct TickSchedulesReport {
     pub next_wake_at: Option<u64>,
 }
 
+const fn weekday_tag_byte(weekday: Weekday) -> u8 {
+    match weekday {
+        Weekday::Monday => 1,
+        Weekday::Tuesday => 2,
+        Weekday::Wednesday => 3,
+        Weekday::Thursday => 4,
+        Weekday::Friday => 5,
+        Weekday::Saturday => 6,
+        Weekday::Sunday => 7,
+    }
+}
+
+const fn observed_rule_tag_byte(rule: ObservedRule) -> u8 {
+    match rule {
+        ObservedRule::None => 0,
+        ObservedRule::NearestWeekday => 1,
+        ObservedRule::FollowingMonday => 2,
+    }
+}
+
+const fn holiday_policy_tag_byte(policy: HolidayPolicy) -> u8 {
+    match policy {
+        HolidayPolicy::Skip => 0,
+        HolidayPolicy::ShiftNextBusinessDay => 1,
+        HolidayPolicy::ShiftPreviousBusinessDay => 2,
+    }
+}
+
+fn push_calendar_date(out: &mut Vec<u8>, date: CalendarDate) {
+    out.extend_from_slice(&date.year.to_be_bytes());
+    out.push(date.month.to_ne_bytes()[0]);
+    out.push(date.day.to_ne_bytes()[0]);
+}
+
+fn push_opt_holiday_calendar(out: &mut Vec<u8>, calendar: Option<&HolidayCalendar>) {
+    match calendar {
+        None => out.push(0),
+        Some(cal) => {
+            out.push(1);
+            push_str(out, &cal.name);
+            let rules_len = u64::try_from(cal.rules.len()).unwrap_or(u64::MAX);
+            out.extend_from_slice(&rules_len.to_be_bytes());
+            for rule in &cal.rules {
+                match *rule {
+                    HolidayRule::FixedDate {
+                        month,
+                        day,
+                        observed,
+                    } => {
+                        out.push(0);
+                        out.push(month.to_ne_bytes()[0]);
+                        out.push(day.to_ne_bytes()[0]);
+                        out.push(observed_rule_tag_byte(observed));
+                    }
+                    HolidayRule::NthWeekdayOfMonth {
+                        month,
+                        weekday,
+                        nth,
+                    } => {
+                        out.push(1);
+                        out.push(month.to_ne_bytes()[0]);
+                        out.push(weekday_tag_byte(weekday));
+                        out.push(nth.to_ne_bytes()[0]);
+                    }
+                    HolidayRule::ExactDate(date) => {
+                        out.push(2);
+                        push_calendar_date(out, date);
+                    }
+                    HolidayRule::DateRange(range) => {
+                        out.push(3);
+                        push_calendar_date(out, range.start);
+                        push_calendar_date(out, range.end);
+                    }
+                }
+            }
+            let windows_len = u64::try_from(cal.active_windows.len()).unwrap_or(u64::MAX);
+            out.extend_from_slice(&windows_len.to_be_bytes());
+            for window in &cal.active_windows {
+                push_calendar_date(out, window.start);
+                push_calendar_date(out, window.end);
+            }
+            out.push(u8::from(cal.exclude_weekends));
+        }
+    }
+}
+
 impl CanonicalSigningPayload for CreateScheduleRequest {
     fn signing_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
@@ -2928,6 +3077,8 @@ impl CanonicalSigningPayload for CreateScheduleRequest {
         push_opt_retry_policy(&mut out, self.retry_policy);
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
         push_opt_str(&mut out, self.ancestry_group_id.as_deref());
+        push_opt_holiday_calendar(&mut out, self.calendar.as_ref());
+        out.push(holiday_policy_tag_byte(self.holiday_policy));
         out
     }
 }

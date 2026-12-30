@@ -212,6 +212,8 @@ impl<D: PromiseTransportDriver> SchedulesDsl<D> {
                 retry_policy: None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                calendar: None,
+                holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
             },
         );
         let outcome = self
@@ -595,6 +597,8 @@ impl HttpJsonSchedulesDsl {
                 retry_policy: None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                calendar: None,
+                holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
             },
         );
         let create_body = serde_json::to_vec(&create_schedule).expect("serialize create_schedule");
