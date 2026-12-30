@@ -72,6 +72,56 @@ fn calendar_date_parses_iso_8601_and_rejects_invalid_dates() {
 }
 
 #[test]
+fn calendar_date_utc_day_bounds_ms_handles_epoch_leap_day_max_date_and_errors() {
+    let epoch = CalendarDate::parse("1970-01-01").expect("epoch");
+    assert_eq!(
+        epoch.utc_day_bounds_ms().expect("epoch bounds"),
+        (0, 86_400_000)
+    );
+
+    let leap_day = CalendarDate::parse("2024-02-29").expect("leap day");
+    let expected_leap_start = utc_ms(2024, 2, 29, 0, 0, 0);
+    assert_eq!(
+        leap_day.utc_day_bounds_ms().expect("leap bounds"),
+        (expected_leap_start, expected_leap_start + 86_400_000)
+    );
+    assert_eq!(
+        expected_leap_start + 86_400_000,
+        utc_ms(2024, 3, 1, 0, 0, 0)
+    );
+
+    let max_date = CalendarDate::parse("9999-12-31").expect("max date");
+    let expected_max_start = utc_ms(9999, 12, 31, 0, 0, 0);
+    assert_eq!(
+        max_date.utc_day_bounds_ms().expect("max bounds"),
+        (expected_max_start, expected_max_start + 86_400_000)
+    );
+
+    for bad_date in [
+        CalendarDate::new(1969, 12, 31).expect("pre-epoch"),
+        CalendarDate::new(1, 1, 1).expect("year 1"),
+        CalendarDate {
+            year: 2026,
+            month: 2,
+            day: 30,
+        },
+        CalendarDate {
+            year: 0,
+            month: 1,
+            day: 1,
+        },
+    ] {
+        assert!(
+            matches!(
+                bad_date.utc_day_bounds_ms(),
+                Err(CronError::InvalidCalendar { .. })
+            ),
+            "expected InvalidCalendar for {bad_date:?}"
+        );
+    }
+}
+
+#[test]
 fn date_range_validates_bounds_and_contains_inclusively() {
     let start = CalendarDate::parse("2026-11-01").expect("start");
     let end = CalendarDate::parse("2026-12-31").expect("end");

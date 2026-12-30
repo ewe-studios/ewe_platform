@@ -5,11 +5,13 @@ use crate::durable::promises::shared::naming::NameLimits;
 use crate::durable::promises::shared::types::{
     AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
     ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
+    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
+    DeleteScheduleRequest, LockTaskRequest, OperationalMetrics, OperationalMetricsQuery,
     PauseScheduleRequest, Promise, PromiseId, QuarantineListQuery, QuarantinePage,
     QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule,
     ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, TickSchedulesReport, UpdateDocumentRequest,
+    SignedRequest, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest,
+    UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -149,4 +151,19 @@ pub trait PromiseStore: Send + Sync {
         ancestry_group_id: &'a str,
         exclude_promise_id: Option<PromiseId>,
     ) -> PromiseFuture<'a, AncestrySnapshot>;
+
+    /// Unblocks a promise awaiting an external trigger and stores its optional trigger payload.
+    fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, TriggerOutcome>;
+
+    /// Aggregates operational promise counts and per-action terminal failures matching `query`.
+    fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, OperationalMetrics>;
+
+    /// Lists dead-letter promises matching `query` in deterministic `(settled_at DESC, id DESC)` order.
+    fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage>;
 }

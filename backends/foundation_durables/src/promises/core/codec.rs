@@ -177,6 +177,7 @@ pub fn encode_audit_event_type(event_type: AuditEventType) -> EnumValue<v1::Audi
         AuditEventType::QuarantineEntered => v1::AuditEventType::QuarantineEntered,
         AuditEventType::QuarantineRelapsed => v1::AuditEventType::QuarantineRelapsed,
         AuditEventType::QuarantineCleared => v1::AuditEventType::QuarantineCleared,
+        AuditEventType::PromiseTriggered => todo!("Story 13 Step 3"),
     })
 }
 
@@ -846,6 +847,9 @@ pub fn decode_promise(wire: v1::Promise) -> Result<Promise, PromiseServerError> 
         document_version: wire.document_version,
         quarantine_policy,
         ancestry_group_id: wire.ancestry_group_id,
+        awaiting_trigger: false,
+        trigger_payload: None,
+        triggered_at: None,
     })
 }
 
@@ -1206,6 +1210,7 @@ pub fn decode_create_promise_req(
             document,
             quarantine_policy,
             ancestry_group_id: wire.ancestry_group_id,
+            awaiting_trigger: false,
         },
     })
 }
@@ -1297,6 +1302,7 @@ pub fn decode_create_task_req(
             retry_policy,
             quarantine_policy,
             ancestry_group_id: wire.ancestry_group_id,
+            awaiting_trigger: false,
         },
     })
 }
@@ -2623,6 +2629,9 @@ fn encode_error_parts(err: &PromiseServerError) -> (Code, v1::PromiseErrorDetail
                 detail.not_ready_start_at = Some(*start_at);
                 (Code::FailedPrecondition, v1::PromiseErrorKind::NotReadyYet)
             }
+            PromiseStoreError::AwaitingTrigger { .. }
+            | PromiseStoreError::NotAwaitingTrigger
+            | PromiseStoreError::InvalidQuery { .. } => todo!("Story 13 Step 3"),
             PromiseStoreError::InvalidSchedule { reason } => {
                 detail.message.clone_from(reason);
                 (Code::InvalidArgument, v1::PromiseErrorKind::InvalidSchedule)

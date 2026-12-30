@@ -154,6 +154,52 @@ impl CalendarDate {
         ))
     }
 
+    /// Returns half-open Coordinated Universal Time (UTC) unix millisecond bounds `[start_ms, end_ms)` for this date.
+    ///
+    /// Computes `start_ms` at `00:00:00.000Z` and `end_ms = start_ms + 86_400_000`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CronError::InvalidCalendar`] when this date is invalid or precedes `1970-01-01`.
+    pub fn utc_day_bounds_ms(&self) -> Result<(u64, u64), CronError> {
+        let date = self.validate()?;
+        if date < Date::constant(1970, 1, 1) {
+            return Err(CronError::InvalidCalendar {
+                reason: format!(
+                    "date {:04}-{:02}-{:02} precedes Unix epoch 1970-01-01",
+                    self.year, self.month, self.day
+                ),
+            });
+        }
+        let y = i64::from(date.year()) - i64::from(date.month() <= 2);
+        let era = y.div_euclid(400);
+        let yoe = y - era * 400;
+        let m = i64::from(date.month());
+        let d = i64::from(date.day());
+        let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        let days_since_epoch = era * 146_097 + doe - 719_468;
+        let start_ms = u64::try_from(days_since_epoch)
+            .ok()
+            .and_then(|days| days.checked_mul(86_400_000))
+            .ok_or_else(|| CronError::InvalidCalendar {
+                reason: format!(
+                    "date {:04}-{:02}-{:02} overflows UTC unix milliseconds",
+                    self.year, self.month, self.day
+                ),
+            })?;
+        let end_ms =
+            start_ms
+                .checked_add(86_400_000)
+                .ok_or_else(|| CronError::InvalidCalendar {
+                    reason: format!(
+                        "date {:04}-{:02}-{:02} end bound overflows u64",
+                        self.year, self.month, self.day
+                    ),
+                })?;
+        Ok((start_ms, end_ms))
+    }
+
     /// Builds a [`CalendarDate`] from a validated `jiff::civil::Date`.
     #[must_use]
     pub(crate) fn from_jiff(date: Date) -> Self {

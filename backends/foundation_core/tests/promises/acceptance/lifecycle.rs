@@ -418,6 +418,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let promise = self
             .driver
@@ -470,6 +471,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let promise = self
             .driver
@@ -546,6 +548,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let child = self
             .driver
@@ -593,6 +596,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let child = self
             .driver
@@ -641,6 +645,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let child2 = self
             .driver
@@ -760,6 +765,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let res = self.driver.create_promise(ActorRole::Requester, req).await;
         if let Ok(ref promise) = res {
@@ -793,6 +799,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let res = self.driver.create_task(ActorRole::Requester, req).await;
         if let Ok(ref promise) = res {
@@ -819,6 +826,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let res = self
             .driver
@@ -846,6 +854,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let err_data = self
             .driver
@@ -869,6 +878,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let err_action = self
             .driver
@@ -892,6 +902,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let err_version = self
             .driver
@@ -916,6 +927,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let err_shape = self
             .driver
@@ -1186,6 +1198,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     document: PromiseDocument::None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
                 },
             )
             .await
@@ -1255,6 +1268,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let res = self.driver.create_promise(worker, req).await;
         if let Ok(ref child) = res {
@@ -1288,6 +1302,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let res = self.driver.create_promise(ActorRole::WorkerA, req).await;
         if let Ok(ref child) = res {
@@ -1320,6 +1335,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     document: PromiseDocument::None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
                 },
             )
             .await
@@ -1347,6 +1363,7 @@ impl<'a, D: PromiseLifecycleProtocol> PromiseLifecycleDsl<'a, D> {
                     document: PromiseDocument::None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
                 },
             )
             .await

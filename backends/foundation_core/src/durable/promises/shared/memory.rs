@@ -536,6 +536,9 @@ impl MemoryPromiseStore {
             document_version: 0,
             quarantine_policy: effective_quarantine_policy,
             ancestry_group_id: spec.ancestry_group_id,
+            awaiting_trigger: false,
+            trigger_payload: None,
+            triggered_at: None,
         };
 
         expand_ancestors_and_audit(
@@ -2261,6 +2264,9 @@ fn spawn_scheduled_task_in_state(
         document_version: 0,
         quarantine_policy: schedule.quarantine_policy.or(default_quarantine_policy),
         ancestry_group_id: schedule.ancestry_group_id.clone(),
+        awaiting_trigger: false,
+        trigger_payload: None,
+        triggered_at: None,
     };
 
     state.ids_by_name.insert(unique_name, promise_id);
@@ -3565,5 +3571,26 @@ impl PromiseStore for MemoryPromiseStore {
                 exclude_promise_id,
             ))
         })
+    }
+
+    fn trigger_promise(
+        &self,
+        _req: SignedRequest<crate::durable::promises::shared::TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, crate::durable::promises::shared::TriggerOutcome> {
+        Box::pin(async move { todo!("Story 13 Step 2") })
+    }
+
+    fn get_operational_metrics(
+        &self,
+        _query: crate::durable::promises::shared::OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, crate::durable::promises::shared::OperationalMetrics> {
+        Box::pin(async move { todo!("Story 13 Step 2") })
+    }
+
+    fn list_dead_letters(
+        &self,
+        _query: crate::durable::promises::shared::DeadLetterQuery,
+    ) -> PromiseFuture<'_, crate::durable::promises::shared::DeadLetterPage> {
+        Box::pin(async move { todo!("Story 13 Step 2") })
     }
 }

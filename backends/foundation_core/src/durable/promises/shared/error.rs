@@ -141,6 +141,24 @@ pub enum PromiseStoreError {
         start_at: u64,
     },
 
+    /// Task cannot be locked because it is still awaiting an external trigger.
+    #[display("task is awaiting an external trigger")]
+    AwaitingTrigger {
+        /// Optional fallback Coordinated Universal Time (UTC) unix millisecond start timestamp.
+        start_at: Option<u64>,
+    },
+
+    /// Caller attempted to trigger a promise that is not awaiting an external trigger.
+    #[display("promise is not awaiting an external trigger")]
+    NotAwaitingTrigger,
+
+    /// Caller supplied an invalid metrics or dead-letter query filter or cursor.
+    #[display("invalid query: {reason}")]
+    InvalidQuery {
+        /// Explanation of the query validation failure.
+        reason: String,
+    },
+
     /// Schedule definition or lifecycle transition is invalid.
     #[display("invalid schedule: {reason}")]
     InvalidSchedule {

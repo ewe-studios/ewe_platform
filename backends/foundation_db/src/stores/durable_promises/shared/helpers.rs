@@ -1435,6 +1435,9 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         document_version,
         quarantine_policy,
         ancestry_group_id,
+        awaiting_trigger: false,
+        trigger_payload: None,
+        triggered_at: None,
     })
 }
 

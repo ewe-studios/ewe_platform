@@ -1172,6 +1172,9 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             document_version: 0,
             quarantine_policy: effective_quarantine_policy,
             ancestry_group_id: spec.ancestry_group_id,
+            awaiting_trigger: false,
+            trigger_payload: None,
+            triggered_at: None,
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
@@ -3058,6 +3061,9 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 .quarantine_policy
                 .or(self.config.default_quarantine_policy),
             ancestry_group_id: schedule.ancestry_group_id.clone(),
+            awaiting_trigger: false,
+            trigger_payload: None,
+            triggered_at: None,
         };
 
         let metadata_json = serialize_metadata(&promise.metadata)?;
@@ -3794,5 +3800,26 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
             self.fetch_ancestry_snapshot(&normalized, exclude_promise_id)
                 .await
         })
+    }
+
+    fn trigger_promise(
+        &self,
+        _req: SignedRequest<foundation_core::durable::promises::shared::TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::TriggerOutcome> {
+        Box::pin(async move { todo!("Story 13 Step 3") })
+    }
+
+    fn get_operational_metrics(
+        &self,
+        _query: foundation_core::durable::promises::shared::OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::OperationalMetrics> {
+        Box::pin(async move { todo!("Story 13 Step 3") })
+    }
+
+    fn list_dead_letters(
+        &self,
+        _query: foundation_core::durable::promises::shared::DeadLetterQuery,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::DeadLetterPage> {
+        Box::pin(async move { todo!("Story 13 Step 3") })
     }
 }

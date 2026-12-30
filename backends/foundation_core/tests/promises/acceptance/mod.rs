@@ -10,6 +10,7 @@ pub mod children;
 pub mod client;
 pub mod cron_calendars;
 pub mod documents;
+pub mod external_triggers_and_metrics;
 pub mod lifecycle;
 pub mod naming;
 pub mod retries_and_quarantine;

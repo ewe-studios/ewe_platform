@@ -119,6 +119,15 @@ impl HttpJsonResponse {
             PromiseStoreError::NotReadyYet { start_at } => {
                 (412, "not_ready_yet", json!({ "start_at": start_at }))
             }
+            PromiseStoreError::AwaitingTrigger { start_at } => {
+                (412, "awaiting_trigger", json!({ "start_at": start_at }))
+            }
+            PromiseStoreError::NotAwaitingTrigger => {
+                (412, "not_awaiting_trigger", serde_json::Value::Null)
+            }
+            PromiseStoreError::InvalidQuery { .. } => {
+                (400, "invalid_query", serde_json::Value::Null)
+            }
             PromiseStoreError::ScheduleNotFound(id) => (
                 404,
                 "schedule_not_found",

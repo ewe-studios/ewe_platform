@@ -124,6 +124,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 document: PromiseDocument::None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             },
         );
         let created = self
@@ -200,6 +201,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 retry_policy: None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             },
         );
         let task_created = self
@@ -289,6 +291,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 document: PromiseDocument::None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             },
         );
         let cancel_id = self
@@ -326,6 +329,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 document: PromiseDocument::None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             },
         );
         let expire_id = self
@@ -401,6 +405,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 document: PromiseDocument::None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             },
         );
         self.recorded_errors.push(
@@ -428,6 +433,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 document: PromiseDocument::None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             },
         );
         self.recorded_errors.push(
@@ -456,6 +462,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 retry_policy: None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             },
         );
         let created = self
@@ -484,6 +491,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 retry_policy: None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             },
         );
         self.recorded_errors.push(
@@ -637,6 +645,7 @@ impl<D: PromiseTransportDriver> LifecycleDsl<D> {
                 document: PromiseDocument::None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             },
         );
         let id = self.driver.create_promise(req).await.expect("create").id();

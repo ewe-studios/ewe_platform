@@ -630,6 +630,7 @@ impl<'a> PromiseWorkerDsl<'a> {
                 document: PromiseDocument::None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             }))
             .await
             .expect("create taskless promise")

@@ -11,12 +11,14 @@ use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
     CanonicalSigningPayload, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
-    LockTaskRequest, PauseScheduleRequest, Promise, PromiseDocument, PromiseHandle, PromiseId,
-    PromisePayload, PromiseStatus, QuarantineListQuery, QuarantinePage, QuarantinePolicy,
-    QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy,
-    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, TaskId, TickSchedulesReport, UpdateDocumentRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
+    DeadLetterQuery, DeleteScheduleRequest, LockTaskRequest, OperationalMetrics,
+    OperationalMetricsQuery, PauseScheduleRequest, Promise, PromiseDocument, PromiseHandle,
+    PromiseId, PromisePayload, PromiseStatus, QuarantineListQuery, QuarantinePage,
+    QuarantinePolicy, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, RetryPolicy, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskId, TickSchedulesReport,
+    TriggerOutcome, TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest,
 };
 use crate::durable::promises::shared::worker::DurableTask;
 use core::future::Future;
@@ -196,6 +198,21 @@ pub trait PromiseTransport: Send + Sync {
         ancestry_group_id: &'a str,
         exclude_promise_id: Option<PromiseId>,
     ) -> PromiseFuture<'a, AncestrySnapshot>;
+
+    /// Unblocks a promise awaiting an external trigger and stores its optional trigger payload.
+    fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, TriggerOutcome>;
+
+    /// Aggregates operational promise counts and per-action terminal failures matching `query`.
+    fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, OperationalMetrics>;
+
+    /// Lists dead-letter promises matching `query` in deterministic `(settled_at DESC, id DESC)` order.
+    fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage>;
 }
 
 /// Direct in-process [`PromiseTransport`] backed by an [`Arc`] of any [`PromiseStore`].
@@ -370,6 +387,24 @@ impl<S: PromiseStore> PromiseTransport for LocalStoreTransport<S> {
         self.store
             .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
     }
+
+    fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, TriggerOutcome> {
+        self.store.trigger_promise(req)
+    }
+
+    fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, OperationalMetrics> {
+        self.store.get_operational_metrics(query)
+    }
+
+    fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage> {
+        self.store.list_dead_letters(query)
+    }
 }
 
 /// Local durable action executed by [`ExecutionBuilder::execute`].
@@ -498,6 +533,7 @@ struct BuilderOptions {
     retry_policy: Option<RetryPolicy>,
     quarantine_policy: Option<QuarantinePolicy>,
     ancestry_group_id: Option<String>,
+    awaiting_trigger: bool,
 }
 
 impl BuilderOptions {
@@ -512,6 +548,7 @@ impl BuilderOptions {
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         }
     }
 }
@@ -659,6 +696,7 @@ fn schedule_task<T: PromiseTransport>(
             retry_policy: options.retry_policy,
             quarantine_policy: options.quarantine_policy,
             ancestry_group_id: options.ancestry_group_id,
+            awaiting_trigger: options.awaiting_trigger,
         };
         let signed = sign_request(client.signer.as_ref(), req)?;
         let outcome = client
@@ -928,6 +966,66 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
                 .map_err(map_store_err)
         })
     }
+
+    /// Signs and sends a `trigger_promise` request through the transport.
+    pub fn trigger_promise(&self, req: TriggerPromiseRequest) -> ClientFuture<'_, TriggerOutcome> {
+        Box::pin(async move {
+            let signed = sign_request(self.signer.as_ref(), req)?;
+            self.transport
+                .trigger_promise(signed)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Signs and triggers a waiting promise by [`PromiseId`].
+    pub fn trigger_by_id(
+        &self,
+        id: PromiseId,
+        payload: Option<PromisePayload>,
+    ) -> ClientFuture<'_, TriggerOutcome> {
+        self.trigger_promise(TriggerPromiseRequest {
+            target: TriggerTarget::ById(id),
+            trigger_payload: payload,
+            idempotency_key: None,
+        })
+    }
+
+    /// Signs and triggers a waiting promise by `unique_name` (matched case-insensitively).
+    pub fn trigger_by_name(
+        &self,
+        unique_name: impl Into<String>,
+        payload: Option<PromisePayload>,
+    ) -> ClientFuture<'_, TriggerOutcome> {
+        self.trigger_promise(TriggerPromiseRequest {
+            target: TriggerTarget::ByName(unique_name.into()),
+            trigger_payload: payload,
+            idempotency_key: None,
+        })
+    }
+
+    /// Aggregates operational promise counts and per-action terminal failures matching `query`.
+    pub fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> ClientFuture<'_, OperationalMetrics> {
+        Box::pin(async move {
+            self.transport
+                .get_operational_metrics(query)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Lists dead-letter promises matching `query` in deterministic `(settled_at DESC, id DESC)` order.
+    pub fn list_dead_letters(&self, query: DeadLetterQuery) -> ClientFuture<'_, DeadLetterPage> {
+        Box::pin(async move {
+            self.transport
+                .list_dead_letters(query)
+                .await
+                .map_err(map_store_err)
+        })
+    }
 }
 
 /// Builder for executing a local [`DurableAction`] or scheduling it as a remote task.
@@ -1025,7 +1123,15 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
         self
     }
 
+    /// Parks the scheduled task until an external trigger arrives or an optional `start_at` elapses.
+    #[must_use]
+    pub const fn await_external_trigger(mut self) -> Self {
+        self.options.awaiting_trigger = true;
+        self
+    }
+
     /// Executes the action locally as a taskless promise and settles its terminal outcome.
+    #[allow(clippy::too_many_lines)]
     pub fn execute(self) -> ClientFuture<'a, Promise> {
         let Self {
             client,
@@ -1033,6 +1139,11 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
             options,
         } = self;
         Box::pin(async move {
+            if options.awaiting_trigger {
+                return Err(ErrorTrace::new(ClientError::InvalidConfig(String::from(
+                    "await_external_trigger is only supported with .schedule(), not immediate .execute()",
+                ))));
+            }
             let limits = client.transport.name_limits();
             let promise_name = resolve_root_name(
                 options.root_name,
@@ -1059,6 +1170,7 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                 document: options.document,
                 quarantine_policy: options.quarantine_policy,
                 ancestry_group_id: options.ancestry_group_id,
+                awaiting_trigger: false,
             };
             let signed_create = sign_request(client.signer.as_ref(), create_req)?;
             let outcome = client
@@ -1228,6 +1340,13 @@ impl<'a, T: PromiseTransport> RemoteScheduleBuilder<'a, T> {
     #[must_use]
     pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
         self.options.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
+    /// Parks the scheduled task until an external trigger arrives or an optional `start_at` elapses.
+    #[must_use]
+    pub const fn await_external_trigger(mut self) -> Self {
+        self.options.awaiting_trigger = true;
         self
     }
 

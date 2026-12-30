@@ -157,6 +157,8 @@ pub struct TaskContext {
     fence: u64,
     deadline: u64,
     ancestry_group_id: Option<String>,
+    trigger_payload: Option<PromisePayload>,
+    triggered_at: Option<u64>,
     document_version: Arc<AtomicU64>,
     transport: Arc<dyn PromiseTransport>,
     signer: Arc<dyn ActorSigner>,
@@ -173,6 +175,8 @@ impl fmt::Debug for TaskContext {
             .field("fence", &self.fence)
             .field("deadline", &self.deadline)
             .field("ancestry_group_id", &self.ancestry_group_id)
+            .field("trigger_payload", &self.trigger_payload)
+            .field("triggered_at", &self.triggered_at)
             .field("document_version", &self.document_version())
             .finish_non_exhaustive()
     }
@@ -205,6 +209,8 @@ impl TaskContext {
             fence,
             deadline,
             ancestry_group_id: None,
+            trigger_payload: None,
+            triggered_at: None,
             document_version: Arc::new(AtomicU64::new(document_version)),
             transport,
             signer,
@@ -216,6 +222,37 @@ impl TaskContext {
     pub fn with_ancestry_group_id(mut self, group_id: Option<String>) -> Self {
         self.ancestry_group_id = group_id;
         self
+    }
+
+    /// Sets the optional external trigger payload on this task context.
+    #[must_use]
+    pub fn with_trigger_payload(mut self, payload: Option<PromisePayload>) -> Self {
+        self.trigger_payload = payload;
+        self
+    }
+
+    /// Sets the optional external trigger payload and trigger timestamp on this task context.
+    #[must_use]
+    pub fn with_trigger_info(
+        mut self,
+        payload: Option<PromisePayload>,
+        triggered_at: Option<u64>,
+    ) -> Self {
+        self.trigger_payload = payload;
+        self.triggered_at = triggered_at;
+        self
+    }
+
+    /// Borrows the optional external trigger payload delivered by `trigger_promise`.
+    #[must_use]
+    pub const fn trigger_payload(&self) -> Option<&PromisePayload> {
+        self.trigger_payload.as_ref()
+    }
+
+    /// Returns the Coordinated Universal Time (UTC) unix millisecond timestamp when this task was triggered.
+    #[must_use]
+    pub const fn triggered_at(&self) -> Option<u64> {
+        self.triggered_at
     }
 
     /// Borrows the normalized flat `ancestry_group_id`, if any.
@@ -431,6 +468,7 @@ struct ChildBuilderOptions {
     retry_policy: Option<RetryPolicy>,
     quarantine_policy: Option<QuarantinePolicy>,
     ancestry_group_id: Option<String>,
+    awaiting_trigger: bool,
 }
 
 impl ChildBuilderOptions {
@@ -446,6 +484,7 @@ impl ChildBuilderOptions {
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         }
     }
 }
@@ -624,6 +663,13 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
         self
     }
 
+    /// Parks the scheduled child task until an external trigger arrives or an optional `start_at` elapses.
+    #[must_use]
+    pub const fn await_external_trigger(mut self) -> Self {
+        self.options.awaiting_trigger = true;
+        self
+    }
+
     /// Creates, runs, and settles the local taskless child promise.
     pub fn execute(self) -> WorkerFuture<'a, Promise> {
         let Self {
@@ -641,9 +687,15 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                     retry_policy: _,
                     quarantine_policy,
                     ancestry_group_id,
+                    awaiting_trigger,
                 },
         } = self;
         Box::pin(async move {
+            if awaiting_trigger {
+                return Err(ErrorTrace::new(WorkerError::InvalidConfig(String::from(
+                    "await_external_trigger is only supported with .schedule(), not immediate .execute()",
+                ))));
+            }
             let limits = parent.transport.name_limits();
             let action_name = action.action_name().to_owned();
             let version = action.version().to_owned();
@@ -674,6 +726,7 @@ impl<'a, A: DurableAction + 'static> ChildExecutionBuilder<'a, A> {
                 document,
                 quarantine_policy,
                 ancestry_group_id,
+                awaiting_trigger: false,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -813,6 +866,13 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
         self
     }
 
+    /// Parks the scheduled child task until an external trigger arrives or an optional `start_at` elapses.
+    #[must_use]
+    pub const fn await_external_trigger(mut self) -> Self {
+        self.options.awaiting_trigger = true;
+        self
+    }
+
     /// Creates, runs, and settles the task as a local memoized taskless child promise.
     pub fn execute(self) -> WorkerFuture<'a, Promise> {
         let Self {
@@ -830,9 +890,15 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                     retry_policy: _,
                     quarantine_policy,
                     ancestry_group_id,
+                    awaiting_trigger,
                 },
         } = self;
         Box::pin(async move {
+            if awaiting_trigger {
+                return Err(ErrorTrace::new(WorkerError::InvalidConfig(String::from(
+                    "await_external_trigger is only supported with .schedule(), not immediate .execute()",
+                ))));
+            }
             let limits = parent.transport.name_limits();
             let action_name = task.action_name().to_owned();
             let version = task.version().to_owned();
@@ -863,6 +929,7 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 document,
                 quarantine_policy,
                 ancestry_group_id,
+                awaiting_trigger: false,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -890,7 +957,8 @@ impl<'a, D: DurableTask + 'static> ChildTaskBuilder<'a, D> {
                 Arc::clone(&parent.transport),
                 Arc::clone(&parent.signer),
             )
-            .with_ancestry_group_id(promise.ancestry_group_id.clone());
+            .with_ancestry_group_id(promise.ancestry_group_id.clone())
+            .with_trigger_info(promise.trigger_payload.clone(), promise.triggered_at);
             let race_outcome = RaceSettledAndTaskRun {
                 wait_settled: parent.transport.wait_settled(promise_id),
                 task_run: task.run_task(child_ctx, payload),
@@ -1055,6 +1123,13 @@ impl<'a> ChildScheduleBuilder<'a> {
         self
     }
 
+    /// Parks the scheduled child task until an external trigger arrives or an optional `start_at` elapses.
+    #[must_use]
+    pub const fn await_external_trigger(mut self) -> Self {
+        self.options.awaiting_trigger = true;
+        self
+    }
+
     /// Schedules the task-backed child promise and returns a [`ChildHandle`].
     pub fn schedule(self) -> WorkerFuture<'a, ChildHandle> {
         let Self {
@@ -1073,6 +1148,7 @@ impl<'a> ChildScheduleBuilder<'a> {
                     retry_policy,
                     quarantine_policy,
                     ancestry_group_id,
+                    awaiting_trigger,
                 },
         } = self;
         Box::pin(async move {
@@ -1105,6 +1181,7 @@ impl<'a> ChildScheduleBuilder<'a> {
                 retry_policy,
                 quarantine_policy,
                 ancestry_group_id,
+                awaiting_trigger,
             };
             let signed_create = sign_request(parent.signer.as_ref(), req)?;
             let outcome = parent
@@ -1641,7 +1718,8 @@ async fn dispatch_inner(
         Arc::clone(&inner.transport),
         Arc::clone(&inner.signer),
     )
-    .with_ancestry_group_id(locked.ancestry_group_id);
+    .with_ancestry_group_id(locked.ancestry_group_id)
+    .with_trigger_info(locked.trigger_payload, locked.triggered_at);
 
     let race_outcome = RaceSettledAndTaskRun {
         wait_settled: inner.transport.wait_settled(promise_id),

@@ -587,6 +587,7 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
             retry_policy,
             quarantine_policy,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         }
     }
 
@@ -661,6 +662,7 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
             retry_policy,
             quarantine_policy,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         self.protocol.create_task(ActorRole::WorkerA, req).await
     }
@@ -745,6 +747,7 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
             retry_policy: Some(child_retry),
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let child_created = self
             .protocol

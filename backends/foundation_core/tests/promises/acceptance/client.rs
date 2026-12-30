@@ -349,6 +349,7 @@ impl<'a> PromiseClientDsl<'a> {
                 document: PromiseDocument::None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
             }))
             .await
             .expect("pre-create pending promise")

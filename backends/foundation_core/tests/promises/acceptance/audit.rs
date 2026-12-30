@@ -412,6 +412,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let outcome = self
             .driver
@@ -442,6 +443,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
         };
         let outcome = self
             .driver
@@ -507,6 +509,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
                 },
             )
             .await
@@ -547,6 +550,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
                 },
             )
             .await
@@ -579,6 +583,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
                 },
             )
             .await
@@ -711,6 +716,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
                 },
             )
             .await
@@ -756,6 +762,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
                 },
             )
             .await
@@ -950,6 +957,7 @@ impl<'a, D: PromiseAuditProtocol> PromiseAuditDsl<'a, D> {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
                 },
             )
             .await

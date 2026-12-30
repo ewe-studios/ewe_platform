@@ -815,4 +815,25 @@ impl PromiseTransport for RemotePromiseTransport {
             }
         }))
     }
+
+    fn trigger_promise(
+        &self,
+        _req: SignedRequest<foundation_core::durable::promises::shared::TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::TriggerOutcome> {
+        Box::pin(SendWrapper::new(async move { todo!("Story 13 Step 3") }))
+    }
+
+    fn get_operational_metrics(
+        &self,
+        _query: foundation_core::durable::promises::shared::OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::OperationalMetrics> {
+        Box::pin(SendWrapper::new(async move { todo!("Story 13 Step 3") }))
+    }
+
+    fn list_dead_letters(
+        &self,
+        _query: foundation_core::durable::promises::shared::DeadLetterQuery,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::DeadLetterPage> {
+        Box::pin(SendWrapper::new(async move { todo!("Story 13 Step 3") }))
+    }
 }

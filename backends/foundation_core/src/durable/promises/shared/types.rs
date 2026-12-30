@@ -1426,6 +1426,15 @@ pub struct Promise {
     pub quarantine_policy: Option<QuarantinePolicy>,
     /// Optional normalized flat ancestry group identifier.
     pub ancestry_group_id: Option<String>,
+    /// When `true`, the promise stays parked until an external trigger arrives or `start_at` elapses.
+    #[serde(default)]
+    pub awaiting_trigger: bool,
+    /// Optional typed payload delivered by `trigger_promise`.
+    #[serde(default)]
+    pub trigger_payload: Option<PromisePayload>,
+    /// Coordinated Universal Time (UTC) unix millisecond timestamp when `trigger_promise` ran.
+    #[serde(default)]
+    pub triggered_at: Option<u64>,
 }
 
 /// Snapshot of the latest promises in one flat `ancestry_group_id`.
@@ -1537,6 +1546,9 @@ pub struct PromiseHandle {
     pub task_status: Option<TaskStatus>,
     /// Optional normalized flat ancestry group identifier.
     pub ancestry_group_id: Option<String>,
+    /// When `true`, the promise is awaiting an external trigger.
+    #[serde(default)]
+    pub awaiting_trigger: bool,
 }
 
 impl PromiseHandle {
@@ -1558,6 +1570,7 @@ impl PromiseHandle {
             task_id: promise.task.as_ref().map(|task| task.id),
             task_status: promise.task.as_ref().map(|task| task.status),
             ancestry_group_id: promise.ancestry_group_id.clone(),
+            awaiting_trigger: promise.awaiting_trigger,
         }
     }
 }
@@ -1783,6 +1796,10 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `65_536` bytes (64 KiB), matching `max_metadata_bytes`.
     pub max_calendar_json_bytes: usize,
+    /// Maximum number of records returned per `list_dead_letters` page.
+    ///
+    /// Defaults to `100`, matching `max_audit_page_size` and `max_schedule_page_size`.
+    pub max_list_limit: usize,
 }
 
 impl Default for PromiseConfig {
@@ -1810,6 +1827,7 @@ impl Default for PromiseConfig {
             max_calendar_rules: 512,
             max_calendar_active_windows: 64,
             max_calendar_json_bytes: 65_536,
+            max_list_limit: 100,
         }
     }
 }
@@ -1968,6 +1986,13 @@ impl PromiseConfig {
         self.max_calendar_json_bytes = bytes;
         self
     }
+
+    /// Sets the maximum number of items returned per `list_dead_letters` page.
+    #[must_use]
+    pub const fn with_max_list_limit(mut self, limit: usize) -> Self {
+        self.max_list_limit = limit;
+        self
+    }
 }
 
 /// Kind of real state transition recorded in the append-only promise audit log.
@@ -2002,6 +2027,8 @@ pub enum AuditEventType {
     QuarantineRelapsed,
     /// A quarantined key recovered to `Active` status.
     QuarantineCleared,
+    /// An external trigger unblocked a promise awaiting a trigger.
+    PromiseTriggered,
 }
 
 impl AuditEventType {
@@ -2023,6 +2050,7 @@ impl AuditEventType {
             Self::QuarantineEntered => "quarantine_entered",
             Self::QuarantineRelapsed => "quarantine_relapsed",
             Self::QuarantineCleared => "quarantine_cleared",
+            Self::PromiseTriggered => "promise_triggered",
         }
     }
 
@@ -2047,6 +2075,7 @@ impl AuditEventType {
             "quarantine_entered" => Ok(Self::QuarantineEntered),
             "quarantine_relapsed" => Ok(Self::QuarantineRelapsed),
             "quarantine_cleared" => Ok(Self::QuarantineCleared),
+            "promise_triggered" => Ok(Self::PromiseTriggered),
             other => Err(PromiseStoreError::Storage(format!(
                 "unknown audit event type: {other}"
             ))),
@@ -2229,6 +2258,9 @@ pub struct CreatePromiseRequest {
     pub quarantine_policy: Option<QuarantinePolicy>,
     /// Optional flat ancestry group identifier.
     pub ancestry_group_id: Option<String>,
+    /// When `true`, the promise awaits an external trigger before becoming claimable.
+    #[serde(default)]
+    pub awaiting_trigger: bool,
 }
 
 /// Request payload for `create_task`.
@@ -2264,6 +2296,9 @@ pub struct CreateTaskRequest {
     pub quarantine_policy: Option<QuarantinePolicy>,
     /// Optional flat ancestry group identifier.
     pub ancestry_group_id: Option<String>,
+    /// When `true`, the task awaits an external trigger before becoming claimable.
+    #[serde(default)]
+    pub awaiting_trigger: bool,
 }
 
 /// Request payload for `update_document`.
@@ -2504,6 +2539,7 @@ impl CanonicalSigningPayload for CreatePromiseRequest {
         push_promise_document(&mut out, &self.document);
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
         push_opt_str(&mut out, self.ancestry_group_id.as_deref());
+        out.push(u8::from(self.awaiting_trigger));
         out
     }
 }
@@ -2527,6 +2563,7 @@ impl CanonicalSigningPayload for CreateTaskRequest {
         push_opt_retry_policy(&mut out, self.retry_policy);
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
         push_opt_str(&mut out, self.ancestry_group_id.as_deref());
+        out.push(u8::from(self.awaiting_trigger));
         out
     }
 }
@@ -3119,4 +3156,251 @@ impl CanonicalSigningPayload for DeleteScheduleRequest {
         out.extend_from_slice(self.schedule_id.as_uuid().as_uuid().as_bytes());
         out
     }
+}
+
+/// Target selector for `trigger_promise`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum TriggerTarget {
+    /// Identifies the target promise by deterministic [`PromiseId`].
+    ById(PromiseId),
+    /// Identifies the target promise by `unique_name` (matched case-insensitively).
+    ByName(String),
+}
+
+/// Signed request payload for `trigger_promise`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TriggerPromiseRequest {
+    /// Target promise identifier or unique name.
+    pub target: TriggerTarget,
+    /// Optional typed payload delivered by the external trigger.
+    #[serde(default)]
+    pub trigger_payload: Option<PromisePayload>,
+    /// Optional caller-supplied idempotency key recorded in audit details.
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
+}
+
+impl CanonicalSigningPayload for TriggerPromiseRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "trigger_promise:v1");
+        match &self.target {
+            TriggerTarget::ById(id) => {
+                out.push(0);
+                out.extend_from_slice(id.as_uuid().as_uuid().as_bytes());
+            }
+            TriggerTarget::ByName(name) => {
+                out.push(1);
+                push_str(&mut out, name);
+            }
+        }
+        push_opt_payload(&mut out, self.trigger_payload.as_ref());
+        push_opt_str(&mut out, self.idempotency_key.as_deref());
+        out
+    }
+}
+
+/// Result of `trigger_promise` distinguishing a fresh trigger from an idempotent replay.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TriggerOutcome {
+    /// Trigger flipped `awaiting_trigger` from `true` to `false`.
+    Triggered(Promise),
+    /// Promise was already triggered earlier with an identical `trigger_payload`.
+    AlreadyTriggered(Promise),
+}
+
+impl TriggerOutcome {
+    /// Returns `true` when this call newly triggered the promise.
+    #[must_use]
+    pub const fn is_triggered(&self) -> bool {
+        matches!(self, Self::Triggered(_))
+    }
+
+    /// Returns `true` when this call matched an earlier identical trigger.
+    #[must_use]
+    pub const fn is_already_triggered(&self) -> bool {
+        matches!(self, Self::AlreadyTriggered(_))
+    }
+
+    /// Borrows the resulting [`Promise`].
+    #[must_use]
+    pub const fn promise(&self) -> &Promise {
+        match self {
+            Self::Triggered(promise) | Self::AlreadyTriggered(promise) => promise,
+        }
+    }
+
+    /// Consumes this outcome and returns the resulting [`Promise`].
+    #[must_use]
+    pub fn into_promise(self) -> Promise {
+        match self {
+            Self::Triggered(promise) | Self::AlreadyTriggered(promise) => promise,
+        }
+    }
+}
+
+/// Time window filter for operational metrics and dead-letter queries.
+///
+/// All ranges use half-open `[start_ms, end_ms)` UTC unix millisecond bounds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MetricsTimeFilter {
+    /// No time restriction.
+    #[default]
+    All,
+    /// Single UTC calendar date (`YYYY-MM-DD`), covering `[00:00:00.000Z, next day 00:00:00.000Z)`.
+    Date(CalendarDate),
+    /// Explicit half-open UTC unix millisecond range `[start_ms, end_ms)` where `start_ms < end_ms`.
+    DateRange {
+        /// Inclusive start timestamp in UTC unix milliseconds.
+        start_ms: u64,
+        /// Exclusive end timestamp in UTC unix milliseconds.
+        end_ms: u64,
+    },
+}
+
+impl MetricsTimeFilter {
+    /// Resolves this filter into optional half-open UTC unix millisecond bounds `[start_ms, end_ms)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidQuery`] when a calendar date is invalid or `start_ms >= end_ms`.
+    pub fn resolve_bounds(&self) -> Result<Option<(u64, u64)>, PromiseStoreError> {
+        match *self {
+            Self::All => Ok(None),
+            Self::Date(date) => {
+                date.utc_day_bounds_ms()
+                    .map(Some)
+                    .map_err(|err| PromiseStoreError::InvalidQuery {
+                        reason: err.to_string(),
+                    })
+            }
+            Self::DateRange { start_ms, end_ms } => {
+                if start_ms >= end_ms {
+                    return Err(PromiseStoreError::InvalidQuery {
+                        reason: format!(
+                            "date range start_ms ({start_ms}) must be less than end_ms ({end_ms})"
+                        ),
+                    });
+                }
+                Ok(Some((start_ms, end_ms)))
+            }
+        }
+    }
+}
+
+/// Filter parameters for `get_operational_metrics`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OperationalMetricsQuery {
+    /// Time window filter.
+    #[serde(default)]
+    pub time_filter: MetricsTimeFilter,
+    /// Optional exact action name filter.
+    #[serde(default)]
+    pub action_name: Option<String>,
+    /// Optional root workflow scope filter (matched case-insensitively).
+    #[serde(default)]
+    pub root_scope: Option<String>,
+    /// Optional flat ancestry group identifier filter (normalized to lowercase).
+    #[serde(default)]
+    pub ancestry_group_id: Option<String>,
+}
+
+/// Per-action terminal failure breakdown inside [`OperationalMetrics`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionFailureCount {
+    /// Action name.
+    pub action_name: String,
+    /// Count of `RejectedFailed` promises.
+    pub failed: u64,
+    /// Count of `RejectedTimeout` promises.
+    pub timeout: u64,
+    /// Count of `RejectedCancelled` promises.
+    pub cancelled: u64,
+}
+
+/// Operational health and failure counts returned by `get_operational_metrics`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OperationalMetrics {
+    /// Count of `Pending` promises (includes `awaiting_trigger` and `locked`).
+    pub pending: u64,
+    /// Count of `Pending` promises with `awaiting_trigger == true`.
+    pub awaiting_trigger: u64,
+    /// Count of `Pending` promises whose linked task is `Locked` or `Blocked`.
+    pub locked: u64,
+    /// Count of `Resolved` promises.
+    pub resolved: u64,
+    /// Count of `RejectedFailed` promises.
+    pub rejected_failed: u64,
+    /// Count of `RejectedTimeout` promises.
+    pub rejected_timeout: u64,
+    /// Count of `RejectedCancelled` promises.
+    pub rejected_cancelled: u64,
+    /// Live count of `QuarantineStatus::Quarantined` records matching `action_name` and `root_scope`.
+    pub active_quarantines: u64,
+    /// Sum of `rejected_failed + rejected_timeout`.
+    pub total_dead_letters: u64,
+    /// Per-action failure breakdown sorted by `action_name ASC` (only actions with non-zero failures).
+    pub by_action: Vec<ActionFailureCount>,
+}
+
+const fn default_true() -> bool {
+    true
+}
+
+/// Filter and pagination parameters for `list_dead_letters`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeadLetterQuery {
+    /// Time window filter applied to `settled_at`.
+    #[serde(default)]
+    pub time_filter: MetricsTimeFilter,
+    /// Optional exact action name filter.
+    #[serde(default)]
+    pub action_name: Option<String>,
+    /// Optional root workflow scope filter (matched case-insensitively).
+    #[serde(default)]
+    pub root_scope: Option<String>,
+    /// Optional flat ancestry group identifier filter (normalized to lowercase).
+    #[serde(default)]
+    pub ancestry_group_id: Option<String>,
+    /// Include `RejectedFailed` promises (defaults to `true`).
+    #[serde(default = "default_true")]
+    pub include_failed: bool,
+    /// Include `RejectedTimeout` promises (defaults to `true`).
+    #[serde(default = "default_true")]
+    pub include_timeout: bool,
+    /// Include `RejectedCancelled` promises (defaults to `false`).
+    #[serde(default)]
+    pub include_cancelled: bool,
+    /// Maximum items requested; clamped by `PromiseConfig::max_list_limit`.
+    pub limit: usize,
+    /// Opaque keyset cursor (`"{settled_at}_{promise_id}"`) from a previous [`DeadLetterPage`].
+    #[serde(default)]
+    pub cursor: Option<String>,
+}
+
+impl Default for DeadLetterQuery {
+    fn default() -> Self {
+        Self {
+            time_filter: MetricsTimeFilter::All,
+            action_name: None,
+            root_scope: None,
+            ancestry_group_id: None,
+            include_failed: true,
+            include_timeout: true,
+            include_cancelled: false,
+            limit: 100,
+            cursor: None,
+        }
+    }
+}
+
+/// Paginated list of dead-letter promises ordered by `(settled_at DESC, id DESC)`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeadLetterPage {
+    /// Matching dead-letter promises in deterministic `(settled_at DESC, id DESC)` order.
+    pub items: Vec<Promise>,
+    /// Opaque cursor for the next page, or `None` when no further items exist.
+    pub next_cursor: Option<String>,
 }
