@@ -316,6 +316,9 @@ fn parse_quarantine_list_query(
                 })?;
                 parsed.limit = Some(limit);
             }
+            "cursor" if !value.is_empty() => {
+                parsed.cursor = Some(value.to_owned());
+            }
             _ => {}
         }
     }

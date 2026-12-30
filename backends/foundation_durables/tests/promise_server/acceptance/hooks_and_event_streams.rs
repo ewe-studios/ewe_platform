@@ -12,9 +12,10 @@ use ewe_specs::{scenario, specification, AsyncFixture};
 use foundation_compact::time::unix_millis;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    AuditDeleteFilter, AuditStreamFilter, CanonicalSigningPayload, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, MemoryPromiseStore, PromiseConfig, PromiseDocument,
-    PromisePayload, PromiseStatus, PromiseStoreError, PromiseStreamFilter, QuarantinePolicy,
+    AuditDeleteFilter, AuditStreamFilter, CanonicalSigningPayload, ClearQuarantineRequest,
+    CreatePromiseRequest, CreateTaskRequest, LockTaskRequest, MemoryPromiseStore, PromiseConfig,
+    PromiseDocument, PromisePayload, PromiseStatus, PromiseStoreError, PromiseStreamFilter,
+    QuarantineListQuery, QuarantinePolicy, QuarantineRecord, QuarantineStatus,
     SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskStatus,
 };
 use foundation_core::durable::streams::shared::{
@@ -215,6 +216,117 @@ impl ServerHook for BackgroundAuditPrunerHook {
     }
 }
 
+/// Test `ServerHook` that calls `ctx.server.stream_quarantines(...)` to stream all latest
+/// quarantined records across pages without specifying an action name.
+struct QuarantineSnapshotHook {
+    all_quarantined: Arc<Mutex<Vec<QuarantineRecord>>>,
+    limited_quarantined: Arc<Mutex<Vec<QuarantineRecord>>>,
+    invalid_cursor_error: Arc<Mutex<Option<PromiseServerError>>>,
+    done: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl QuarantineSnapshotHook {
+    fn new() -> Self {
+        Self {
+            all_quarantined: Arc::new(Mutex::new(Vec::new())),
+            limited_quarantined: Arc::new(Mutex::new(Vec::new())),
+            invalid_cursor_error: Arc::new(Mutex::new(None)),
+            done: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        }
+    }
+
+    fn is_done(&self) -> bool {
+        self.done.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    fn all_quarantined(&self) -> Vec<QuarantineRecord> {
+        self.all_quarantined
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn limited_quarantined(&self) -> Vec<QuarantineRecord> {
+        self.limited_quarantined
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn invalid_cursor_error(&self) -> Option<String> {
+        self.invalid_cursor_error
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map(ToString::to_string)
+    }
+}
+
+impl ServerHook for QuarantineSnapshotHook {
+    #[allow(clippy::unnecessary_literal_bound)]
+    fn name(&self) -> &str {
+        "quarantine-snapshot-hook"
+    }
+
+    fn subscriptions(&self) -> Vec<HookSubscription> {
+        vec![HookSubscription::BackgroundOnly]
+    }
+
+    fn on_attach(
+        self: Arc<Self>,
+        ctx: ServerHookContext,
+        _signal: HookSignal,
+    ) -> Result<(), HookError> {
+        let task = from_future(async move {
+            let mut stream = ctx.server.stream_quarantines(
+                QuarantineListQuery::default().with_status(QuarantineStatus::Quarantined),
+            );
+            let mut all = Vec::new();
+            while let Some(item) = stream.next().await {
+                if let Ok(record) = item {
+                    all.push(record);
+                }
+            }
+            *self
+                .all_quarantined
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = all;
+
+            let mut limited_stream = ctx.server.stream_quarantines(
+                QuarantineListQuery::default()
+                    .with_status(QuarantineStatus::Quarantined)
+                    .with_limit(3),
+            );
+            let mut limited = Vec::new();
+            while let Some(item) = limited_stream.next().await {
+                if let Ok(record) = item {
+                    limited.push(record);
+                }
+            }
+            *self
+                .limited_quarantined
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = limited;
+
+            let mut bad_stream = ctx
+                .server
+                .stream_quarantines(QuarantineListQuery::default().with_cursor("bad-cursor"));
+            if let Some(Err(err)) = bad_stream.next().await {
+                *self
+                    .invalid_cursor_error
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = Some(err);
+            }
+
+            self.done.store(true, std::sync::atomic::Ordering::Release);
+        });
+        let _ = execute(task, None).map_err(|err| {
+            HookError::Runtime(format!("schedule quarantine snapshot hook: {err:?}"))
+        })?;
+        Ok(())
+    }
+}
+
 /// Minimal test harness owning clock, signers, verifier, and `MemoryPromiseStore` builder helpers.
 struct HookScenarioEnv {
     clock: Arc<SimulatedClock>,
@@ -311,6 +423,7 @@ pub struct HooksAndEventStreamsDsl {
     watermark_seq_before_attach: u64,
     quarantine_rejected_create: bool,
     background_hook: Option<Arc<BackgroundAuditPrunerHook>>,
+    quarantine_snapshot_hook: Option<Arc<QuarantineSnapshotHook>>,
     remaining_audit_after_prune: usize,
     zero_overhead_streams_created: bool,
     runtime_handles: Vec<HookRuntimeHandle>,
@@ -333,6 +446,7 @@ impl HooksAndEventStreamsDsl {
             watermark_seq_before_attach: 0,
             quarantine_rejected_create: false,
             background_hook: None,
+            quarantine_snapshot_hook: None,
             remaining_audit_after_prune: 0,
             zero_overhead_streams_created: false,
             runtime_handles: Vec::new(),
@@ -1143,6 +1257,195 @@ impl HooksAndEventStreamsDsl {
     fn then_no_event_streams_were_created(&self) {
         assert!(!self.zero_overhead_streams_created);
     }
+
+    async fn create_quarantined_action_for_stream_test(
+        &self,
+        server: &PromiseServer<MemoryPromiseStore>,
+        root_id: foundation_core::durable::promises::shared::PromiseId,
+        root_fence: u64,
+        idx: usize,
+        action: &str,
+        q_policy: QuarantinePolicy,
+    ) {
+        let now = self.env.now_ms();
+        let task = server
+            .create_task(self.env.sign(
+                ActorRole::WorkerA,
+                CreateTaskRequest {
+                    unique_name: format!("q_stream_root.item_{idx}"),
+                    root_scope: String::from("q_stream_root"),
+                    parent: Some(root_id),
+                    parent_fence: Some(root_fence),
+                    detached: true,
+                    action_name: action.to_owned(),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::json(json!({})),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(now + DEFAULT_DEADLINE_MS),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: Some(q_policy),
+                    ancestry_group_id: None,
+                    awaiting_trigger: false,
+                },
+            ))
+            .await
+            .expect("create q child");
+        let locked = server
+            .lock_task(self.env.sign(
+                ActorRole::WorkerA,
+                LockTaskRequest {
+                    promise_id: task.id(),
+                    lease_duration_ms: DEFAULT_LEASE_MS,
+                },
+            ))
+            .await
+            .expect("lock q child");
+        let _ = server
+            .settle_task(self.env.sign(
+                ActorRole::WorkerA,
+                SettleTaskRequest {
+                    promise_id: task.id(),
+                    fence: locked.task.as_ref().expect("task").fence,
+                    version: String::from("1.0.0"),
+                    status: TaskStatus::Failed,
+                    result: Some(PromisePayload::text("boom")),
+                    retryable: false,
+                },
+            ))
+            .await
+            .expect("fail q child");
+    }
+
+    async fn when_hook_streams_quarantines_across_multiple_pages(&mut self) {
+        let config = PromiseConfig::default().with_max_quarantine_page_size(2);
+        let store = Arc::new(MemoryPromiseStore::new(
+            &self.env.ctx,
+            Arc::clone(&self.env.verifier)
+                as Arc<dyn foundation_compact::crypto::SignatureVerifier>,
+            config,
+        ));
+        let hook = Arc::new(QuarantineSnapshotHook::new());
+        let server = Arc::new(
+            self.env
+                .build_server(Arc::clone(&store))
+                .with_hook(Arc::clone(&hook) as Arc<dyn ServerHook>),
+        );
+
+        let now = self.env.now_ms();
+        let root_created = server
+            .create_task(self.env.sign(
+                ActorRole::Requester,
+                CreateTaskRequest {
+                    unique_name: String::from("q_stream_root"),
+                    root_scope: String::from("q_stream_root"),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: String::from("root"),
+                    version: String::from("1.0.0"),
+                    data: PromisePayload::json(json!({})),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(now + DEFAULT_DEADLINE_MS),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    awaiting_trigger: false,
+                },
+            ))
+            .await
+            .expect("create q_stream_root");
+        let root = server
+            .lock_task(self.env.sign(
+                ActorRole::WorkerA,
+                LockTaskRequest {
+                    promise_id: root_created.id(),
+                    lease_duration_ms: i64::try_from(DEFAULT_DEADLINE_MS).expect("lease ms"),
+                },
+            ))
+            .await
+            .expect("lock q_stream_root");
+        let root_fence = root.task.as_ref().expect("root task").fence;
+
+        let q_policy = QuarantinePolicy {
+            failure_threshold: 1,
+            probe_every_n: 5,
+            recovery_successes: 1,
+            window_ms: None,
+        };
+        let actions = [
+            "action_epsilon",
+            "action_alpha",
+            "action_delta",
+            "action_cleared",
+            "action_beta",
+            "action_gamma",
+        ];
+        for (idx, action) in actions.into_iter().enumerate() {
+            self.create_quarantined_action_for_stream_test(
+                &server, root.id, root_fence, idx, action, q_policy,
+            )
+            .await;
+        }
+
+        let _ = server
+            .clear_quarantine(self.env.sign(
+                ActorRole::Requester,
+                ClearQuarantineRequest {
+                    action_name: String::from("action_cleared"),
+                    version: String::from("1.0.0"),
+                    scope_key: String::from("q_stream_root"),
+                },
+            ))
+            .await
+            .expect("clear action_cleared");
+
+        let handle = server
+            .attach_hooks()
+            .await
+            .expect("attach quarantine snapshot hook");
+        let _ = wait_until(|| hook.is_done()).await;
+        handle.stop();
+        self.quarantine_snapshot_hook = Some(hook);
+    }
+
+    fn then_hook_streamed_all_quarantined_records_in_order(&self) {
+        let hook = self
+            .quarantine_snapshot_hook
+            .as_ref()
+            .expect("quarantine snapshot hook");
+        assert!(hook.is_done());
+
+        let all_actions: Vec<String> = hook
+            .all_quarantined()
+            .into_iter()
+            .map(|r| r.action_name)
+            .collect();
+        assert_eq!(
+            all_actions,
+            vec![
+                "action_alpha",
+                "action_beta",
+                "action_delta",
+                "action_epsilon",
+                "action_gamma",
+            ]
+        );
+
+        let limited_actions: Vec<String> = hook
+            .limited_quarantined()
+            .into_iter()
+            .map(|r| r.action_name)
+            .collect();
+        assert_eq!(
+            limited_actions,
+            vec!["action_alpha", "action_beta", "action_delta"]
+        );
+        assert!(hook.invalid_cursor_error().is_some());
+    }
 }
 
 struct HooksAndEventStreamsFixture {
@@ -1224,6 +1527,14 @@ impl<'a> HooksAndEventStreamsSpec<'a> {
     pub async fn zero_overhead_when_no_hooks_are_attached(&mut self) {
         self.when_mutating_server_with_zero_hooks().await;
         self.then_no_event_streams_were_created();
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn hook_streams_all_latest_quarantined_records_across_pages(&mut self) {
+        self.when_hook_streams_quarantines_across_multiple_pages()
+            .await;
+        self.then_hook_streamed_all_quarantined_records_in_order();
     }
 }
 

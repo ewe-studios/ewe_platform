@@ -2,6 +2,8 @@
 
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::store::PromiseStore;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
 use core::fmt;
 use core::future::Future;
 use core::pin::Pin;
@@ -613,6 +615,9 @@ pub struct QuarantineListQuery {
     pub scope_key: Option<String>,
     /// Maximum number of records to return, clamped by `PromiseConfig::max_quarantine_page_size`.
     pub limit: Option<usize>,
+    /// Opaque keyset cursor from a previous [`QuarantinePage`].
+    #[serde(default)]
+    pub cursor: Option<String>,
 }
 
 impl QuarantineListQuery {
@@ -643,13 +648,101 @@ impl QuarantineListQuery {
         self.limit = Some(limit);
         self
     }
+
+    /// Sets the opaque keyset cursor for the next page.
+    #[must_use]
+    pub fn with_cursor(mut self, cursor: impl Into<String>) -> Self {
+        self.cursor = Some(cursor.into());
+        self
+    }
 }
 
 /// Page of [`QuarantineRecord`] values returned by `list_quarantines`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuarantinePage {
-    /// Matching quarantine records.
+    /// Matching quarantine records in ascending `(action_name, version, scope_key)` order.
     pub records: Vec<QuarantineRecord>,
+    /// Opaque keyset cursor for the next page, or `None` when no more matching records exist.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+}
+
+const QUARANTINE_CURSOR_MAGIC: &[u8; 3] = b"q1\0";
+
+/// Encodes a deterministic, URL-safe keyset cursor for [`QuarantineListQuery`].
+///
+/// The cursor stores `(action_name, version, scope_key)` as length-prefixed UTF-8 segments
+/// encoded with unpadded URL-safe Base64.
+#[must_use]
+pub fn encode_quarantine_cursor(action_name: &str, version: &str, scope_key: &str) -> String {
+    let mut raw = Vec::with_capacity(
+        QUARANTINE_CURSOR_MAGIC.len() + 12 + action_name.len() + version.len() + scope_key.len(),
+    );
+    raw.extend_from_slice(QUARANTINE_CURSOR_MAGIC);
+    for part in [action_name, version, scope_key] {
+        let len = u32::try_from(part.len()).unwrap_or(u32::MAX);
+        raw.extend_from_slice(&len.to_be_bytes());
+        raw.extend_from_slice(part.as_bytes());
+    }
+    URL_SAFE_NO_PAD.encode(raw)
+}
+
+/// Decodes a quarantine pagination cursor produced by [`encode_quarantine_cursor`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] when the cursor encoding, header, lengths,
+/// or UTF-8 segments are invalid.
+pub fn decode_quarantine_cursor(raw: &str) -> Result<(String, String, String), PromiseStoreError> {
+    let bytes = URL_SAFE_NO_PAD
+        .decode(raw)
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("quarantine cursor is not valid URL-safe base64"),
+        })?;
+    let Some(mut rest) = bytes.strip_prefix(QUARANTINE_CURSOR_MAGIC) else {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("quarantine cursor has an invalid header"),
+        });
+    };
+    let mut parts = Vec::with_capacity(3);
+    for _ in 0..3 {
+        if rest.len() < 4 {
+            return Err(PromiseStoreError::InvalidQuery {
+                reason: String::from("quarantine cursor is truncated"),
+            });
+        }
+        let (len_bytes, tail) = rest.split_at(4);
+        let len = usize::try_from(u32::from_be_bytes([
+            len_bytes[0],
+            len_bytes[1],
+            len_bytes[2],
+            len_bytes[3],
+        ]))
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("quarantine cursor segment length is out of range"),
+        })?;
+        if tail.len() < len {
+            return Err(PromiseStoreError::InvalidQuery {
+                reason: String::from("quarantine cursor segment exceeds payload length"),
+            });
+        }
+        let (seg_bytes, next_rest) = tail.split_at(len);
+        let segment =
+            String::from_utf8(seg_bytes.to_vec()).map_err(|_| PromiseStoreError::InvalidQuery {
+                reason: String::from("quarantine cursor segment is not valid UTF-8"),
+            })?;
+        parts.push(segment);
+        rest = next_rest;
+    }
+    if !rest.is_empty() {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("quarantine cursor contains trailing bytes"),
+        });
+    }
+    let scope_key = parts.pop().unwrap_or_default();
+    let version = parts.pop().unwrap_or_default();
+    let action_name = parts.pop().unwrap_or_default();
+    Ok((action_name, version, scope_key))
 }
 
 /// Signed request payload for `clear_quarantine`.

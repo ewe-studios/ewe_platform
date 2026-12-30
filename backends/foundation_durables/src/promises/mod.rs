@@ -25,8 +25,8 @@ pub use hooks::{
     normalize_and_validate_prefix, AuditPageStream, DurableEventStreams, HookConfig, HookError,
     HookNotification, HookRuntimeHandle, HookSignal, HookSubscription, PrefixRouter,
     PromiseLifecycleEvent, PromisePageStream, PromiseServerHandle, QuarantineAlertBridge,
-    QuarantineAlertDrainer, ServerEvent, ServerHook, ServerHookContext, StreamEventHook,
-    StreamEventHookDriver,
+    QuarantineAlertDrainer, QuarantinePageStream, ServerEvent, ServerHook, ServerHookContext,
+    StreamEventHook, StreamEventHookDriver,
 };
 pub use http::{HttpJsonResponse, PromiseJsonRouter};
 

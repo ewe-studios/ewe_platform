@@ -5221,6 +5221,11 @@ macro_rules! define_driver_suite {
             }
 
             #[valtron_test]
+            async fn quarantine_cursor_pagination() {
+                spec_quarantine_cursor_pagination::<$driver>().await;
+            }
+
+            #[valtron_test]
             async fn audit_streaming_and_pruning() {
                 spec_audit_streaming_and_pruning::<$driver>().await;
             }
@@ -7515,6 +7520,219 @@ async fn spec_audit_streaming_and_pruning<D: PromiseStoreDriver>() {
         newest.events[0].seq,
         max_seq_before_delete
     );
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_quarantine_cursor_pagination<D: PromiseStoreDriver>() {
+    let config = PromiseConfig::default().with_max_quarantine_page_size(2);
+    let Some(fx) = setup_driver_with_config::<D>(true, config).await else {
+        return;
+    };
+
+    let q_policy = QuarantinePolicy {
+        failure_threshold: 1,
+        probe_every_n: 5,
+        recovery_successes: 1,
+        window_ms: None,
+    };
+
+    let mut scope_roots = BTreeMap::new();
+    for scope in ["qc_scope_a", "qc_scope_b"] {
+        let root = fx
+            .store
+            .create_task(
+                SignedRequest::sign(
+                    &fx.requester,
+                    CreateTaskRequest {
+                        unique_name: scope.to_owned(),
+                        root_scope: scope.to_owned(),
+                        parent: None,
+                        parent_fence: None,
+                        detached: false,
+                        action_name: "root".to_owned(),
+                        version: "1.0.0".to_owned(),
+                        data: PromisePayload::text("root"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(fx.now_ms() + 60_000),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: None,
+                        ancestry_group_id: None,
+                        awaiting_trigger: false,
+                    },
+                )
+                .expect("sign root"),
+            )
+            .await
+            .expect("create root")
+            .into_promise();
+        let locked = fx
+            .store
+            .lock_task(sign_lock(&fx.worker_a, root.id, 60_000))
+            .await
+            .expect("lock root");
+        scope_roots.insert(
+            scope.to_owned(),
+            (locked.id, locked.task.as_ref().expect("task").fence),
+        );
+    }
+
+    let entries = [
+        ("alpha", "1.0.0", "qc_scope_a"),
+        ("alpha", "1.0.0", "qc_scope_b"),
+        ("alpha", "2.0.0", "qc_scope_a"),
+        ("beta", "1.0.0", "qc_scope_a"),
+        ("delta", "1.0.0", "qc_scope_a"),
+        ("gamma", "1.0.0", "qc_scope_a"),
+    ];
+    for (idx, (action_name, version, scope)) in entries.into_iter().enumerate() {
+        let (root_id, root_fence) = scope_roots[scope];
+        let child = fx
+            .store
+            .create_task(
+                SignedRequest::sign(
+                    &fx.worker_a,
+                    CreateTaskRequest {
+                        unique_name: format!("{scope}.qc_{idx}"),
+                        root_scope: scope.to_owned(),
+                        parent: Some(root_id),
+                        parent_fence: Some(root_fence),
+                        detached: true,
+                        action_name: action_name.to_owned(),
+                        version: version.to_owned(),
+                        data: PromisePayload::text("fail"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(fx.now_ms() + 60_000),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: Some(q_policy),
+                        ancestry_group_id: None,
+                        awaiting_trigger: false,
+                    },
+                )
+                .expect("sign child"),
+            )
+            .await
+            .expect("create child")
+            .into_promise();
+        let locked = fx
+            .store
+            .lock_task(sign_lock(&fx.worker_b, child.id, 10_000))
+            .await
+            .expect("lock child");
+        fx.store
+            .settle_task(
+                SignedRequest::sign(
+                    &fx.worker_b,
+                    SettleTaskRequest {
+                        promise_id: child.id,
+                        fence: locked.task.as_ref().expect("task").fence,
+                        version: version.to_owned(),
+                        status: TaskStatus::Failed,
+                        result: Some(PromisePayload::text("boom")),
+                        retryable: false,
+                    },
+                )
+                .expect("sign settle"),
+            )
+            .await
+            .expect("settle child");
+    }
+
+    // Clear "delta" so only 5 entries remain Quarantined.
+    let _ = fx
+        .store
+        .clear_quarantine(
+            SignedRequest::sign(
+                &fx.requester,
+                ClearQuarantineRequest {
+                    action_name: "delta".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    scope_key: "qc_scope_a".to_owned(),
+                },
+            )
+            .expect("sign clear"),
+        )
+        .await
+        .expect("clear delta");
+
+    let mut collected = Vec::new();
+    let mut cursor = None;
+    let mut page_count = 0usize;
+    loop {
+        let mut query = QuarantineListQuery::default()
+            .with_status(QuarantineStatus::Quarantined)
+            .with_limit(10);
+        if let Some(c) = cursor {
+            query = query.with_cursor(c);
+        }
+        let page = fx
+            .store
+            .list_quarantines(query)
+            .await
+            .expect("list_quarantines page");
+        assert!(
+            page.records.len() <= 2,
+            "must clamp to max_quarantine_page_size"
+        );
+        page_count += 1;
+        collected.extend(
+            page.records
+                .into_iter()
+                .map(|r| (r.action_name, r.version, r.scope_key)),
+        );
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(page_count, 3);
+    assert_eq!(
+        collected,
+        vec![
+            (
+                "alpha".to_owned(),
+                "1.0.0".to_owned(),
+                "qc_scope_a".to_owned()
+            ),
+            (
+                "alpha".to_owned(),
+                "1.0.0".to_owned(),
+                "qc_scope_b".to_owned()
+            ),
+            (
+                "alpha".to_owned(),
+                "2.0.0".to_owned(),
+                "qc_scope_a".to_owned()
+            ),
+            (
+                "beta".to_owned(),
+                "1.0.0".to_owned(),
+                "qc_scope_a".to_owned()
+            ),
+            (
+                "gamma".to_owned(),
+                "1.0.0".to_owned(),
+                "qc_scope_a".to_owned()
+            ),
+        ]
+    );
+
+    // Invalid cursor must return InvalidQuery even when limit is 0.
+    assert!(matches!(
+        fx.store
+            .list_quarantines(
+                QuarantineListQuery::default()
+                    .with_limit(0)
+                    .with_cursor("invalid-cursor"),
+            )
+            .await,
+        Err(PromiseStoreError::InvalidQuery { .. })
+    ));
 
     fx.cleanup().await;
 }

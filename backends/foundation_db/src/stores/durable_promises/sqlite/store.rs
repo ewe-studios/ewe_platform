@@ -38,16 +38,17 @@ use crate::stores::durable_promises::shared::{
     dead_letter_statuses, decode_ancestor_deadline_row, decode_audit_event_row,
     decode_dead_letter_cursor, decode_promise_id, decode_promise_row, decode_quarantine_row,
     decode_schedule_row, default_deadline_ms, document_content_hash_hex, encode_dead_letter_cursor,
-    encode_opt_payload_params, encode_promise_stream_cursor, evaluate_quarantine_gate, i64_to_u64,
-    map_storage_err, matches_idempotent_schedule, matches_idempotent_spec, next_schedule_fire_time,
-    now_ms, opt_actor_param, opt_blob_param, opt_calendar_param, opt_promise_id_param,
-    opt_quarantine_policy_param, opt_retry_policy_param, opt_task_id_param, opt_text_param,
-    opt_u64_param, promise_id_param, promise_status_to_str, schedule_id_param,
-    select_misfire_slots, serialize_audit_details, serialize_metadata, serialize_misfire_policy,
-    serialize_quarantine_policy, task_id_param, task_status_to_str, u64_to_i64,
-    validate_audit_stream_filter, validate_create_limits, validate_promise_stream_filter,
-    validate_result_limit, validate_schedule_request, AncestorDeadlineRow, CreateSpec,
-    ExpandedAncestor, QuarantineGateOutcome, WaiterRegistry,
+    encode_opt_payload_params, encode_promise_stream_cursor, encode_quarantine_page_cursor,
+    evaluate_quarantine_gate, i64_to_u64, map_storage_err, matches_idempotent_schedule,
+    matches_idempotent_spec, next_schedule_fire_time, now_ms, opt_actor_param, opt_blob_param,
+    opt_calendar_param, opt_promise_id_param, opt_quarantine_policy_param, opt_retry_policy_param,
+    opt_task_id_param, opt_text_param, opt_u64_param, promise_id_param, promise_status_to_str,
+    schedule_id_param, select_misfire_slots, serialize_audit_details, serialize_metadata,
+    serialize_misfire_policy, serialize_quarantine_policy, task_id_param, task_status_to_str,
+    u64_to_i64, validate_audit_stream_filter, validate_create_limits,
+    validate_promise_stream_filter, validate_quarantine_list_query, validate_result_limit,
+    validate_schedule_request, AncestorDeadlineRow, CreateSpec, ExpandedAncestor,
+    QuarantineGateOutcome, WaiterRegistry,
 };
 use crate::stores::durable_promises::sqlite::migrations::sqlite_promise_migrations;
 
@@ -3801,13 +3802,11 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
 
     fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
         Box::pin(async move {
-            let effective_limit = query
-                .limit
-                .unwrap_or(self.config.max_quarantine_page_size)
-                .min(self.config.max_quarantine_page_size);
-            if effective_limit == 0 {
+            let validated = validate_quarantine_list_query(&self.config, &query)?;
+            if validated.effective_limit == 0 {
                 return Ok(QuarantinePage {
                     records: Vec::new(),
+                    next_cursor: None,
                 });
             }
 
@@ -3815,25 +3814,36 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
             let mut clauses = Vec::new();
             let mut params = Vec::new();
 
-            if let Some(status) = query.status {
+            if let Some(status) = validated.status {
                 clauses.push("status = ?");
-                params.push(DataValue::Text(status.as_str().to_owned()));
+                params.push(DataValue::Text(status.to_owned()));
             }
-            if let Some(action_name) = query.action_name {
+            if let Some(ref action_name) = validated.action_name {
                 clauses.push("action_name = ?");
-                params.push(DataValue::Text(action_name));
+                params.push(DataValue::Text(action_name.clone()));
             }
-            if let Some(scope_key) = query.scope_key {
+            if let Some(ref scope_key) = validated.scope_key {
                 clauses.push("scope_key = ?");
-                params.push(DataValue::Text(scope_key.to_lowercase()));
+                params.push(DataValue::Text(scope_key.clone()));
+            }
+            if let Some((ref c_action, ref c_version, ref c_scope)) = validated.cursor {
+                clauses.push(
+                    "(action_name > ? OR (action_name = ? AND (version > ? OR (version = ? AND scope_key > ?))))",
+                );
+                params.push(DataValue::Text(c_action.clone()));
+                params.push(DataValue::Text(c_action.clone()));
+                params.push(DataValue::Text(c_version.clone()));
+                params.push(DataValue::Text(c_version.clone()));
+                params.push(DataValue::Text(c_scope.clone()));
             }
             if !clauses.is_empty() {
                 sql.push_str(" WHERE ");
                 sql.push_str(&clauses.join(" AND "));
             }
+            let fetch_limit = validated.effective_limit.saturating_add(1);
             sql.push_str(" ORDER BY action_name ASC, version ASC, scope_key ASC LIMIT ?");
             params.push(DataValue::Integer(
-                i64::try_from(effective_limit).unwrap_or(i64::MAX),
+                i64::try_from(fetch_limit).unwrap_or(i64::MAX),
             ));
 
             let rows = self
@@ -3844,11 +3854,31 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
                 .collect_all()
                 .await
                 .map_err(map_storage_err)?;
-            let records = rows
+            let has_more = rows.len() > validated.effective_limit;
+            let page_rows = if has_more {
+                &rows[..validated.effective_limit]
+            } else {
+                &rows[..]
+            };
+            let records = page_rows
                 .iter()
                 .map(decode_quarantine_row)
                 .collect::<Result<Vec<_>, _>>()?;
-            Ok(QuarantinePage { records })
+            let next_cursor = if has_more {
+                records.last().map(|record| {
+                    encode_quarantine_page_cursor(
+                        &record.action_name,
+                        &record.version,
+                        &record.scope_key,
+                    )
+                })
+            } else {
+                None
+            };
+            Ok(QuarantinePage {
+                records,
+                next_cursor,
+            })
         })
     }
 

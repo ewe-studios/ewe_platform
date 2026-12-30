@@ -9,7 +9,7 @@ pub mod types;
 
 pub use bridge::QuarantineAlertBridge;
 pub use driver::{HookRuntimeHandle, QuarantineAlertDrainer, StreamEventHookDriver};
-pub use handle::{AuditPageStream, PromisePageStream, PromiseServerHandle};
+pub use handle::{AuditPageStream, PromisePageStream, PromiseServerHandle, QuarantinePageStream};
 pub use router::{normalize_and_validate_prefix, PrefixRouter};
 pub use streams::DurableEventStreams;
 pub use types::{

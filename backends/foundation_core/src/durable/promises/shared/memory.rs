@@ -4,11 +4,12 @@ use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::{NameLimits, NameSegment, PromiseName};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    normalize_ancestry_group_id, validate_and_normalize_document, ActionFailureCount,
-    AncestrySnapshot, AuditDeleteFilter, AuditEntryId, AuditEventPage, AuditEventQuery,
-    AuditEventType, AuditStreamFilter, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
-    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
-    DeadLetterPage, DeadLetterQuery, DeleteScheduleRequest, LockTaskRequest, MisfirePolicy,
+    decode_quarantine_cursor, encode_quarantine_cursor, normalize_ancestry_group_id,
+    validate_and_normalize_document, ActionFailureCount, AncestrySnapshot, AuditDeleteFilter,
+    AuditEntryId, AuditEventPage, AuditEventQuery, AuditEventType, AuditStreamFilter,
+    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
+    DeadLetterQuery, DeleteScheduleRequest, LockTaskRequest, MisfirePolicy,
     NoopQuarantineAlertSink, OperationalMetrics, OperationalMetricsQuery, OverlapPolicy,
     PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
     PromisePage, PromisePayload, PromiseStatus, PromiseStreamFilter, QuarantineAlert,
@@ -3503,6 +3504,11 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
         Box::pin(async move {
+            let parsed_cursor = query
+                .cursor
+                .as_deref()
+                .map(decode_quarantine_cursor)
+                .transpose()?;
             let effective_limit = query
                 .limit
                 .unwrap_or(self.config.max_quarantine_page_size)
@@ -3510,11 +3516,13 @@ impl PromiseStore for MemoryPromiseStore {
             if effective_limit == 0 {
                 return Ok(QuarantinePage {
                     records: Vec::new(),
+                    next_cursor: None,
                 });
             }
             let normalized_scope = query.scope_key.map(|scope| scope.to_lowercase());
+            let fetch_limit = effective_limit.saturating_add(1);
             let state = self.lock_state()?;
-            let records = state
+            let mut records: Vec<QuarantineRecord> = state
                 .quarantines
                 .values()
                 .filter(|record| {
@@ -3533,12 +3541,35 @@ impl PromiseStore for MemoryPromiseStore {
                             return false;
                         }
                     }
+                    if let Some((ref c_action, ref c_version, ref c_scope)) = parsed_cursor {
+                        let key = (&record.action_name, &record.version, &record.scope_key);
+                        let cursor_key = (c_action, c_version, c_scope);
+                        if key <= cursor_key {
+                            return false;
+                        }
+                    }
                     true
                 })
-                .take(effective_limit)
+                .take(fetch_limit)
                 .cloned()
                 .collect();
-            Ok(QuarantinePage { records })
+            let has_more = records.len() > effective_limit;
+            records.truncate(effective_limit);
+            let next_cursor = if has_more {
+                records.last().map(|record| {
+                    encode_quarantine_cursor(
+                        &record.action_name,
+                        &record.version,
+                        &record.scope_key,
+                    )
+                })
+            } else {
+                None
+            };
+            Ok(QuarantinePage {
+                records,
+                next_cursor,
+            })
         })
     }
 

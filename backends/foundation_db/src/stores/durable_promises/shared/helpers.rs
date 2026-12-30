@@ -15,12 +15,14 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    decode_stored_document, normalize_ancestry_group_id, AuditEntryId, AuditEventType,
-    AuditStreamFilter, CreateScheduleRequest, DeadLetterQuery, HolidayCalendar, HolidayPolicy,
-    MisfirePolicy, NameLimits, NameSegment, OverlapPolicy, Promise, PromiseAuditEvent,
-    PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError,
-    PromiseStreamFilter, QuarantineAlert, QuarantineAlertKind, QuarantinePolicy, QuarantineRecord,
-    QuarantineStatus, RetryPolicy, Schedule, ScheduleId, ScheduleStatus, Task, TaskId, TaskStatus,
+    decode_quarantine_cursor, decode_stored_document, encode_quarantine_cursor,
+    normalize_ancestry_group_id, AuditEntryId, AuditEventType, AuditStreamFilter,
+    CreateScheduleRequest, DeadLetterQuery, HolidayCalendar, HolidayPolicy, MisfirePolicy,
+    NameLimits, NameSegment, OverlapPolicy, Promise, PromiseAuditEvent, PromiseConfig,
+    PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError,
+    PromiseStreamFilter, QuarantineAlert, QuarantineAlertKind, QuarantineListQuery,
+    QuarantinePolicy, QuarantineRecord, QuarantineStatus, RetryPolicy, Schedule, ScheduleId,
+    ScheduleStatus, Task, TaskId, TaskStatus,
 };
 use serde_json::json;
 use tracing::warn;
@@ -454,6 +456,53 @@ pub fn validate_promise_stream_filter(
         root_scope,
         ancestry_group_id,
         cursor: parsed_cursor,
+        effective_limit,
+    })
+}
+
+/// Encodes a deterministic, URL-safe keyset cursor for [`QuarantineListQuery`].
+#[must_use]
+pub fn encode_quarantine_page_cursor(action_name: &str, version: &str, scope_key: &str) -> String {
+    encode_quarantine_cursor(action_name, version, scope_key)
+}
+
+/// Validated, normalized parameters for paginated `list_quarantines` queries.
+pub struct ValidatedQuarantineListQuery {
+    /// Optional status filter string.
+    pub status: Option<&'static str>,
+    /// Optional exact action name filter.
+    pub action_name: Option<String>,
+    /// Optional lowercase root scope key filter.
+    pub scope_key: Option<String>,
+    /// Optional parsed `(action_name, version, scope_key)` keyset cursor.
+    pub cursor: Option<(String, String, String)>,
+    /// Clamped page size (`0` only when `query.limit == Some(0)` or `config.max_quarantine_page_size == 0`).
+    pub effective_limit: usize,
+}
+
+/// Validates and normalizes a [`QuarantineListQuery`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] when `query.cursor` is malformed.
+pub fn validate_quarantine_list_query(
+    config: &PromiseConfig,
+    query: &QuarantineListQuery,
+) -> Result<ValidatedQuarantineListQuery, PromiseStoreError> {
+    let cursor = query
+        .cursor
+        .as_deref()
+        .map(decode_quarantine_cursor)
+        .transpose()?;
+    let effective_limit = query
+        .limit
+        .unwrap_or(config.max_quarantine_page_size)
+        .min(config.max_quarantine_page_size);
+    Ok(ValidatedQuarantineListQuery {
+        status: query.status.as_ref().map(QuarantineStatus::as_str),
+        action_name: query.action_name.clone(),
+        scope_key: query.scope_key.as_deref().map(str::to_lowercase),
+        cursor,
         effective_limit,
     })
 }

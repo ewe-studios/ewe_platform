@@ -24,13 +24,14 @@ pub use memory::MemoryPromiseStore;
 pub use naming::{CompactId, IntentKey, NameLimits, NameSegment, PromiseName, TaskName};
 pub use store::{PromiseFuture, PromiseStore};
 pub use types::{
-    decode_stored_document, normalize_ancestry_group_id, validate_and_normalize_document,
-    ActionFailureCount, AncestrySnapshot, AuditDeleteFilter, AuditEntryId, AuditEventPage,
-    AuditEventQuery, AuditEventType, AuditPage, AuditStreamFilter, BackoffStrategy,
-    CancelPromiseRequest, CanonicalSigningPayload, ClearQuarantineRequest, CreateOutcome,
-    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
-    DeadLetterPage, DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata, IntoTaskFailure,
-    LockTaskRequest, MetricsTimeFilter, MisfirePolicy, NoopQuarantineAlertSink, NormalizedDocument,
+    decode_quarantine_cursor, decode_stored_document, encode_quarantine_cursor,
+    normalize_ancestry_group_id, validate_and_normalize_document, ActionFailureCount,
+    AncestrySnapshot, AuditDeleteFilter, AuditEntryId, AuditEventPage, AuditEventQuery,
+    AuditEventType, AuditPage, AuditStreamFilter, BackoffStrategy, CancelPromiseRequest,
+    CanonicalSigningPayload, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
+    DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata, IntoTaskFailure, LockTaskRequest,
+    MetricsTimeFilter, MisfirePolicy, NoopQuarantineAlertSink, NormalizedDocument,
     OperationalMetrics, OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest, Promise,
     PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseHandle, PromiseId, PromisePage,
     PromisePayload, PromiseStatus, PromiseStreamFilter, QuarantineAlert, QuarantineAlertKind,

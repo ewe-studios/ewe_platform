@@ -402,6 +402,7 @@ pub fn encode_quarantine_list_query(query: &QuarantineListQuery) -> v1::ListQuar
         action_name: query.action_name.clone(),
         scope_key: query.scope_key.clone(),
         limit: query.limit.map(|n| u64::try_from(n).unwrap_or(u64::MAX)),
+        cursor: query.cursor.clone(),
         ..Default::default()
     }
 }
@@ -427,6 +428,7 @@ pub fn decode_quarantine_list_query(
         action_name: wire.action_name,
         scope_key: wire.scope_key,
         limit,
+        cursor: wire.cursor,
     })
 }
 
@@ -435,6 +437,7 @@ pub fn decode_quarantine_list_query(
 pub fn encode_quarantine_page(page: &QuarantinePage) -> v1::ListQuarantinesResponse {
     v1::ListQuarantinesResponse {
         records: page.records.iter().map(encode_quarantine_record).collect(),
+        next_cursor: page.next_cursor.clone(),
         ..Default::default()
     }
 }
@@ -452,7 +455,10 @@ pub fn decode_quarantine_page(
         .into_iter()
         .map(decode_quarantine_record)
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(QuarantinePage { records })
+    Ok(QuarantinePage {
+        records,
+        next_cursor: wire.next_cursor,
+    })
 }
 
 /// Encodes a signed [`ClearQuarantineRequest`] into [`v1::ClearQuarantineRequest`].

@@ -1359,6 +1359,13 @@ impl<S: PromiseStore + 'static> PromiseServerHandleBackend for PromiseServer<S> 
         Box::pin(async move { Self::get_quarantine(self, action_name, version, scope_key).await })
     }
 
+    fn list_quarantines(
+        self: Arc<Self>,
+        query: QuarantineListQuery,
+    ) -> BoxFuture<'static, Result<QuarantinePage, PromiseServerError>> {
+        Box::pin(async move { Self::list_quarantines(&self, query).await })
+    }
+
     fn get_ancestry_latest<'a>(
         &'a self,
         ancestry_group_id: &'a str,
