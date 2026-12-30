@@ -17,8 +17,10 @@ use serde::de::DeserializeOwned;
 use crate::tasks::device::ios::Simulator;
 
 pub use super::ios_driver::{
-    IosAcceptanceBridge, IosCommand, IosCommandResponse, IosDriverConfig, IosElementFrame,
-    IosElementState, IosRelaunchConfig,
+    find_recent_ips_crash_summary, parse_ips_crash_report, patch_xctestrun_attachment_policy,
+    prepare_xctestrun_for_session, IosAcceptanceBridge, IosCommand, IosCommandResponse,
+    IosDriverConfig, IosElementFrame, IosElementState, IosFailureDiagnosticBundle,
+    IosRelaunchConfig, IpsCrashSummary,
 };
 
 /// Default maximum response body size for `Mailbox` JSON observations (1 MiB,

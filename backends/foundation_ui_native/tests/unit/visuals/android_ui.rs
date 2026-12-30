@@ -10,8 +10,8 @@ use std::{
 };
 
 use foundation_ui_native::inspect::visual::{
-    encode_adb_input_text, AndroidBounds, AndroidShellTransport, AndroidUiConfig, AndroidUiDriver,
-    AndroidUiHierarchy,
+    encode_adb_input_text, parse_android_crash_summary, validate_tap_bounds, AndroidBounds,
+    AndroidShellTransport, AndroidUiConfig, AndroidUiDriver, AndroidUiHierarchy,
 };
 
 #[test]
@@ -476,4 +476,140 @@ fn android_driver_prefers_foundation_mobile_in_process_bridge_and_falls_back_to_
         .expect("fallback hierarchy via shell");
     assert!(fallback.by_id("system-ok").is_some());
     assert_eq!(transport.commands().len(), 1);
+}
+
+#[test]
+fn phase3_android_animation_scales_disable_and_restore_on_drop() {
+    let transport = Arc::new(MockAndroidTransport::new(vec![
+        Ok("1.0\n".to_owned()),
+        Ok("0.5\n".to_owned()),
+        Ok("1.5\n".to_owned()),
+        Ok(String::new()),
+        Ok(String::new()),
+    ]));
+    {
+        let driver = AndroidUiDriver::with_transport(AndroidUiConfig::default(), transport.clone());
+        assert!(driver.config().disable_animations);
+        assert!(driver
+            .disable_system_animations()
+            .expect("disable animations"));
+        // Dropping a cloned handle must NOT restore scales while the primary handle is active.
+        let cloned = driver.clone();
+        drop(cloned);
+        assert_eq!(
+            transport.commands().len(),
+            4,
+            "dropping a clone must not restore animation scales early"
+        );
+    }
+    // Dropping the last driver handle must automatically restore the saved scales.
+    let commands = transport.commands();
+    assert_eq!(commands.len(), 5);
+    assert_eq!(commands[0], "settings get global window_animation_scale");
+    assert_eq!(
+        commands[1],
+        "settings get global transition_animation_scale"
+    );
+    assert_eq!(commands[2], "settings get global animator_duration_scale");
+    assert!(commands[3].contains("window_animation_scale 0"));
+    assert!(commands[3].contains("transition_animation_scale 0"));
+    assert!(commands[3].contains("animator_duration_scale 0"));
+    assert!(commands[4].contains("window_animation_scale 1.0"));
+    assert!(commands[4].contains("transition_animation_scale 0.5"));
+    assert!(commands[4].contains("animator_duration_scale 1.5"));
+
+    // Opt-out disable_animations = false issues zero shell commands.
+    let opt_out_transport = Arc::new(MockAndroidTransport::new(vec![]));
+    {
+        let driver = AndroidUiDriver::with_transport(
+            AndroidUiConfig::default().with_disable_animations(false),
+            opt_out_transport.clone(),
+        );
+        assert!(!driver
+            .disable_system_animations()
+            .expect("opt-out is no-op"));
+    }
+    assert!(
+        opt_out_transport.commands().is_empty(),
+        "disable_animations = false must send zero shell commands"
+    );
+}
+
+#[test]
+fn phase3_android_pre_tap_bounds_guard_rejects_zero_area_and_offscreen() {
+    let viewport = AndroidBounds {
+        left: 0,
+        top: 0,
+        right: 1080,
+        bottom: 2400,
+    };
+
+    let zero_area = AndroidBounds {
+        left: 100,
+        top: 100,
+        right: 100,
+        bottom: 200,
+    };
+    let err_zero = validate_tap_bounds("collapsed-btn", zero_area, viewport)
+        .expect_err("zero-area bounds must be rejected");
+    assert!(err_zero.contains("zero-area"));
+
+    let offscreen = AndroidBounds {
+        left: 1200,
+        top: 100,
+        right: 1400,
+        bottom: 200,
+    };
+    let err_off = validate_tap_bounds("offscreen-btn", offscreen, viewport)
+        .expect_err("off-screen bounds must be rejected");
+    assert!(err_off.contains("outside viewport"));
+
+    let visible = AndroidBounds {
+        left: 100,
+        top: 200,
+        right: 400,
+        bottom: 300,
+    };
+    assert!(validate_tap_bounds("ok-btn", visible, viewport).is_ok());
+}
+
+#[test]
+fn phase3_android_logcat_crash_and_anr_parser_and_timeout_diagnosis() {
+    let fatal_log = "01-01 12:00:00.000 E AndroidRuntime: FATAL EXCEPTION: main\n\
+        01-01 12:00:00.001 E AndroidRuntime: Process: io.ewe.explorer, PID: 4242\n\
+        01-01 12:00:00.002 E AndroidRuntime: java.lang.IllegalStateException: boom\n";
+    let fatal = parse_android_crash_summary(fatal_log, 6).expect("parse fatal exception");
+    assert_eq!(fatal.kind, "FATAL EXCEPTION");
+    assert_eq!(fatal.process.as_deref(), Some("io.ewe.explorer"));
+    assert!(fatal
+        .summary_lines
+        .iter()
+        .any(|line| line.contains("IllegalStateException")));
+
+    let anr_log = "01-01 12:01:00.000 E ActivityManager: ANR in io.ewe.explorer (io.ewe.explorer/.MainActivity)\n\
+        01-01 12:01:00.001 E ActivityManager: Reason: Input dispatching timed out\n";
+    let anr = parse_android_crash_summary(anr_log, 6).expect("parse ANR");
+    assert_eq!(anr.kind, "ANR");
+    assert_eq!(anr.process.as_deref(), Some("io.ewe.explorer"));
+
+    // Verify wait_for_element appends logcat crash diagnosis on timeout.
+    let empty_xml = sample_xml("other-control", "Other", "[10,10][200,80]");
+    let transport = Arc::new(MockAndroidTransport::new(vec![
+        Ok(empty_xml),
+        Ok(fatal_log.to_owned()),
+    ]));
+    let config = AndroidUiConfig::default()
+        .with_wait_timeout(Duration::ZERO)
+        .with_poll_initial_interval(Duration::from_millis(1))
+        .with_poll_interval(Duration::from_millis(1));
+    let driver = AndroidUiDriver::with_transport(config, transport);
+
+    let err = driver
+        .wait_for_id(Some("io.ewe.test"), "missing-after-crash")
+        .expect_err("missing element must time out");
+    assert!(
+        err.contains("crash_detected=FATAL EXCEPTION"),
+        "timeout error must include logcat crash diagnosis: {err}"
+    );
+    assert!(err.contains("io.ewe.explorer"));
 }

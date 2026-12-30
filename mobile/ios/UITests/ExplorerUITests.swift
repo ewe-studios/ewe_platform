@@ -86,6 +86,8 @@ final class ExplorerUITests: XCTestCase {
     let launchTimeoutSeconds =
       Double(Int(env["EWE_EXPLORER_LAUNCH_TIMEOUT_MS"] ?? "") ?? 30_000) / 1000.0
     let maxScrollAttempts = max(0, Int(env["EWE_EXPLORER_MAX_SCROLL"] ?? "") ?? 6)
+    let maxSnapshotDepth = max(8, Int(env["EWE_EXPLORER_MAX_SNAPSHOT_DEPTH"] ?? "") ?? 62)
+    let keepAttachments = env["EWE_EXPLORER_KEEP_ATTACHMENTS"] == "1"
     let renderMode = env["EWE_EXPLORER_RENDER_MODE"] ?? "server"
 
     var app = try buildApplication(renderMode: renderMode)
@@ -107,7 +109,9 @@ final class ExplorerUITests: XCTestCase {
         app: &app,
         timeout: timeoutSeconds,
         launchTimeout: launchTimeoutSeconds,
-        maxScroll: maxScrollAttempts
+        maxScroll: maxScrollAttempts,
+        maxSnapshotDepth: maxSnapshotDepth,
+        keepAttachments: keepAttachments
       )
       try await postObservation(mailbox: mailbox, response: response)
     }
@@ -145,7 +149,9 @@ final class ExplorerUITests: XCTestCase {
     app: inout XCUIApplication,
     timeout: TimeInterval,
     launchTimeout: TimeInterval,
-    maxScroll: Int
+    maxScroll: Int,
+    maxSnapshotDepth: Int,
+    keepAttachments: Bool
   ) -> CommandResponse {
     if command == "health" {
       return .success()
@@ -155,11 +161,12 @@ final class ExplorerUITests: XCTestCase {
       let descendants = app.descendants(matching: .any).allElementsBoundByIndex
       var ids: [String] = []
       var seen: Set<String> = []
+      let cap = min(64, maxSnapshotDepth)
       for element in descendants {
         let identifier = element.identifier
         if !identifier.isEmpty && seen.insert(identifier).inserted {
           ids.append(identifier)
-          if ids.count >= 64 {
+          if ids.count >= cap {
             break
           }
         }
@@ -229,11 +236,7 @@ final class ExplorerUITests: XCTestCase {
       guard let element = locate(id: id, in: app, timeout: timeout, maxScroll: maxScroll) else {
         return .failure("Element '\(id)' not found for tap")
       }
-      if element.isHittable {
-        element.tap()
-      } else {
-        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-      }
+      safeTap(element: element, in: app)
       return .success()
     }
 
@@ -248,12 +251,16 @@ final class ExplorerUITests: XCTestCase {
       guard let element = locate(id: id, in: app, timeout: timeout, maxScroll: maxScroll) else {
         return .failure("Element '\(id)' not found for type")
       }
-      if element.isHittable {
-        element.tap()
-      } else {
-        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-      }
+      safeTap(element: element, in: app)
       element.typeText(text)
+      // Verify typed text read-back and retry once if synthetic keystrokes dropped.
+      if element.elementType != .secureTextField && !text.isEmpty {
+        let observed = (element.value as? String) ?? ""
+        if !observed.contains(text) {
+          clearField(element: element, in: app)
+          element.typeText(text)
+        }
+      }
       return .success()
     }
 
@@ -264,21 +271,7 @@ final class ExplorerUITests: XCTestCase {
       guard let element = locate(id: id, in: app, timeout: timeout, maxScroll: maxScroll) else {
         return .failure("Element '\(id)' not found for clear")
       }
-      let clearButton = element.buttons["Clear text"].firstMatch
-      if clearButton.exists && clearButton.isHittable {
-        clearButton.tap()
-        return .success()
-      }
-      if element.isHittable {
-        element.tap()
-      } else {
-        element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-      }
-      let current = (element.value as? String) ?? ""
-      if !current.isEmpty {
-        let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count)
-        element.typeText(deletes)
-      }
+      clearField(element: element, in: app)
       return .success()
     }
 
@@ -324,12 +317,8 @@ final class ExplorerUITests: XCTestCase {
       guard target.waitForExistence(timeout: timeout) else {
         return .failure("Scroll container not found")
       }
-      switch direction {
-      case "up": target.swipeUp()
-      case "down": target.swipeDown()
-      case "left": target.swipeLeft()
-      case "right": target.swipeRight()
-      default: return .failure("Unsupported scroll direction '\(direction)'")
+      guard antiFlingSwipe(on: target, direction: direction) else {
+        return .failure("Unsupported scroll direction '\(direction)'")
       }
       return .success()
     }
@@ -357,10 +346,12 @@ final class ExplorerUITests: XCTestCase {
         return .failure("Invalid screenshot command payload")
       }
       let shot = app.screenshot()
-      let attachment = XCTAttachment(screenshot: shot)
-      attachment.name = name
-      attachment.lifetime = .keepAlways
-      add(attachment)
+      if keepAttachments {
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+      }
       var writtenPath: String?
       if !parts[1].isEmpty, let destPath = decodeBase64(String(parts[1])) {
         let url = URL(fileURLWithPath: destPath)
@@ -473,7 +464,109 @@ final class ExplorerUITests: XCTestCase {
     return .failure("Panel '\(title)' did not open (missing panel-back)")
   }
 
+  /// Tap an element while guarding against on-screen keyboard overlap.
+  private func safeTap(element: XCUIElement, in app: XCUIApplication) {
+    let keyboard = app.keyboards.firstMatch
+    if keyboard.exists && !keyboard.frame.isEmpty && keyboard.frame.intersects(element.frame) {
+      dismissKeyboardIfPossible(in: app)
+      // If the keyboard still partially covers the target, aim at the clear strip above it.
+      if keyboard.exists && !keyboard.frame.isEmpty && keyboard.frame.intersects(element.frame) {
+        let elemFrame = element.frame
+        let kbTop = keyboard.frame.minY
+        let clearHeight = kbTop - elemFrame.minY
+        if clearHeight > 4.0 && elemFrame.height > 0.0 {
+          let normY = max(0.05, min(0.95, (clearHeight * 0.5) / elemFrame.height))
+          element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: normY)).tap()
+          return
+        }
+      }
+    }
+    if element.isHittable {
+      element.tap()
+    } else {
+      element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+  }
+
+  private func dismissKeyboardIfPossible(in app: XCUIApplication) {
+    let keyboard = app.keyboards.firstMatch
+    for label in ["Hide keyboard", "Done", "Return", "Search"] {
+      let button = keyboard.buttons[label].firstMatch
+      if button.exists && button.isHittable {
+        button.tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.08))
+        return
+      }
+    }
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+    RunLoop.current.run(until: Date().addingTimeInterval(0.08))
+  }
+
+  private func clearField(element: XCUIElement, in app: XCUIApplication) {
+    let clearButton = element.buttons["Clear text"].firstMatch
+    if clearButton.exists && clearButton.isHittable {
+      clearButton.tap()
+      return
+    }
+    safeTap(element: element, in: app)
+    let current = (element.value as? String) ?? ""
+    if !current.isEmpty {
+      let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count)
+      element.typeText(deletes)
+    }
+  }
+
+  /// Perform a press-drag-hold swipe to move scroll views without unintended fling momentum.
+  @discardableResult
+  private func antiFlingSwipe(on target: XCUIElement, direction: String) -> Bool {
+    let start: CGVector
+    let end: CGVector
+    switch direction {
+    case "up":
+      start = CGVector(dx: 0.5, dy: 0.72)
+      end = CGVector(dx: 0.5, dy: 0.28)
+    case "down":
+      start = CGVector(dx: 0.5, dy: 0.28)
+      end = CGVector(dx: 0.5, dy: 0.72)
+    case "left":
+      start = CGVector(dx: 0.75, dy: 0.5)
+      end = CGVector(dx: 0.25, dy: 0.5)
+    case "right":
+      start = CGVector(dx: 0.25, dy: 0.5)
+      end = CGVector(dx: 0.75, dy: 0.5)
+    default:
+      return false
+    }
+    let fromCoord = target.coordinate(withNormalizedOffset: start)
+    let toCoord = target.coordinate(withNormalizedOffset: end)
+    fromCoord.press(
+      forDuration: 0.05,
+      thenDragTo: toCoord,
+      withVelocity: .default,
+      thenHoldForDuration: 0.15
+    )
+    return true
+  }
+
   private func findElement(id: String, in app: XCUIApplication) -> XCUIElement? {
+    // Check modal presentation layers first (aboveModal rescue) before general descendants.
+    for container in [app.alerts.firstMatch, app.sheets.firstMatch, app.popovers.firstMatch] {
+      if container.exists {
+        let modalMatch = container.descendants(matching: .any).matching(identifier: id).firstMatch
+        if modalMatch.exists {
+          return modalMatch
+        }
+      }
+    }
+    // Check top-most window when multiple windows (for example sheets or overlays) exist.
+    let windowCount = app.windows.count
+    if windowCount > 1 {
+      let topWindow = app.windows.element(boundBy: windowCount - 1)
+      let topMatch = topWindow.descendants(matching: .any).matching(identifier: id).firstMatch
+      if topMatch.exists {
+        return topMatch
+      }
+    }
     // Query once across all element types instead of seven sequential XCUITest IPC snapshots.
     let direct = app.descendants(matching: .any).matching(identifier: id).firstMatch
     if direct.exists {
@@ -516,7 +609,7 @@ final class ExplorerUITests: XCTestCase {
           }
           prevFrame = frame
         }
-        scroll.swipeUp()
+        antiFlingSwipe(on: scroll, direction: "up")
         RunLoop.current.run(until: Date().addingTimeInterval(0.1))
       }
     }

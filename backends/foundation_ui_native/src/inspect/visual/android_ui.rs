@@ -93,6 +93,12 @@ pub struct AndroidUiConfig {
     pub max_http_header_bytes: usize,
     /// Maximum HTTP error body bytes read on non-2xx responses (default: 4 KiB).
     pub max_http_error_bytes: usize,
+    /// Disable Android system animation scales during a session and restore on `Drop` (default: `true`).
+    pub disable_animations: bool,
+    /// Maximum bytes captured from `adb logcat -b crash -d` on element wait timeout (default: 64 KiB).
+    pub logcat_crash_max_bytes: usize,
+    /// Maximum summary lines extracted from `adb logcat -b crash -d` on timeout (default: 8).
+    pub logcat_crash_max_lines: usize,
 }
 
 impl Default for AndroidUiConfig {
@@ -123,6 +129,9 @@ impl Default for AndroidUiConfig {
             max_http_response_bytes: 16 * 1024 * 1024,
             max_http_header_bytes: 16 * 1024,
             max_http_error_bytes: 4 * 1024,
+            disable_animations: true,
+            logcat_crash_max_bytes: 64 * 1024,
+            logcat_crash_max_lines: 8,
         }
     }
 }
@@ -315,6 +324,27 @@ impl AndroidUiConfig {
     #[must_use]
     pub const fn with_max_http_error_bytes(mut self, max_bytes: usize) -> Self {
         self.max_http_error_bytes = max_bytes;
+        self
+    }
+
+    /// Enable or disable zeroing Android system animation scales during a test session.
+    #[must_use]
+    pub const fn with_disable_animations(mut self, enabled: bool) -> Self {
+        self.disable_animations = enabled;
+        self
+    }
+
+    /// Override the maximum bytes captured from `adb logcat -b crash -d` on timeout.
+    #[must_use]
+    pub const fn with_logcat_crash_max_bytes(mut self, max_bytes: usize) -> Self {
+        self.logcat_crash_max_bytes = max_bytes;
+        self
+    }
+
+    /// Override the maximum summary lines extracted from `adb logcat -b crash -d` on timeout.
+    #[must_use]
+    pub const fn with_logcat_crash_max_lines(mut self, max_lines: usize) -> Self {
+        self.logcat_crash_max_lines = max_lines;
         self
     }
 }
@@ -602,6 +632,7 @@ impl AndroidShellTransport for AdbShellTransport {
     }
 }
 
+#[allow(clippy::struct_field_names)]
 #[derive(Clone, Copy)]
 struct HttpResponseLimits {
     max_header_bytes: usize,
@@ -609,6 +640,7 @@ struct HttpResponseLimits {
     max_error_bytes: usize,
 }
 
+#[allow(clippy::too_many_lines)]
 fn http_post_json(
     endpoint: &str,
     path: &str,
@@ -1218,10 +1250,10 @@ fn android_node_from_mobile_control(node: &MobileControlNode) -> AndroidUiNode {
     let id = normalize_resource_id(&raw_id);
     let label = node.accessible_label.clone().unwrap_or_default();
     let value = node.value.clone().unwrap_or_default();
-    let text = if !value.is_empty() {
-        value
-    } else {
+    let text = if value.is_empty() {
         label.clone()
+    } else {
+        value
     };
     let clickable = node
         .supported_actions
@@ -1259,6 +1291,129 @@ pub struct AndroidUiDriver {
     in_process: Option<Arc<Mutex<dyn InProcessCaptureBridge + Send>>>,
     action_revision: Arc<AtomicU64>,
     cached_viewport: Arc<Mutex<Option<AndroidBounds>>>,
+    saved_animation_scales: Arc<Mutex<Option<SavedAnimationScales>>>,
+}
+
+/// Saved Android system animation scales restored when [`AndroidUiDriver`] drops.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SavedAnimationScales {
+    /// Original `window_animation_scale` setting value.
+    pub window: String,
+    /// Original `transition_animation_scale` setting value.
+    pub transition: String,
+    /// Original `animator_duration_scale` setting value.
+    pub animator: String,
+}
+
+/// Parsed crash or Application Not Responding (ANR) summary from Android `logcat`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AndroidCrashSummary {
+    /// Crash category (`FATAL EXCEPTION`, `ANR`, or `Fatal signal`).
+    pub kind: String,
+    /// Crashing process or package name when detected.
+    pub process: Option<String>,
+    /// Bounded diagnostic lines extracted from `logcat`.
+    pub summary_lines: Vec<String>,
+}
+
+/// Validate that `bounds` has positive area and intersects `viewport` before tapping.
+///
+/// # Errors
+/// Returns an explicit diagnostic error when `bounds` is zero-area or completely off-screen.
+pub fn validate_tap_bounds(
+    id: &str,
+    bounds: AndroidBounds,
+    viewport: AndroidBounds,
+) -> Result<(), String> {
+    if bounds.width() <= 0 || bounds.height() <= 0 {
+        return Err(format!(
+            "Refusing to tap element {id:?}: zero-area bounds ({}, {}, {}, {})",
+            bounds.left, bounds.top, bounds.right, bounds.bottom
+        ));
+    }
+    if bounds.right <= viewport.left
+        || bounds.left >= viewport.right
+        || bounds.bottom <= viewport.top
+        || bounds.top >= viewport.bottom
+    {
+        return Err(format!(
+            "Refusing to tap element {id:?}: bounds ({}, {}, {}, {}) lie outside viewport ({}, {}, {}, {})",
+            bounds.left,
+            bounds.top,
+            bounds.right,
+            bounds.bottom,
+            viewport.left,
+            viewport.top,
+            viewport.right,
+            viewport.bottom
+        ));
+    }
+    Ok(())
+}
+
+/// Parse bounded `adb logcat` output for Android crashes (`FATAL EXCEPTION`, `Fatal signal`)
+/// and Application Not Responding (`ANR in`) summaries.
+#[must_use]
+pub fn parse_android_crash_summary(logcat: &str, max_lines: usize) -> Option<AndroidCrashSummary> {
+    if max_lines == 0 {
+        return None;
+    }
+    let lines: Vec<&str> = logcat.lines().collect();
+    let mut start_idx = None;
+    let mut kind = None;
+    for (idx, line) in lines.iter().enumerate() {
+        if line.contains("FATAL EXCEPTION:") {
+            start_idx = Some(idx);
+            kind = Some("FATAL EXCEPTION");
+        } else if line.contains("ANR in ") {
+            start_idx = Some(idx);
+            kind = Some("ANR");
+        } else if line.contains("Fatal signal ") {
+            start_idx = Some(idx);
+            kind = Some("Fatal signal");
+        }
+    }
+    let start = start_idx?;
+    let kind = kind?.to_owned();
+    let slice: Vec<String> = lines[start..]
+        .iter()
+        .take(max_lines)
+        .map(|line| line.trim().to_owned())
+        .filter(|line| !line.is_empty())
+        .collect();
+    let process = slice.iter().find_map(|line| {
+        if let Some((_, rest)) = line.split_once("Process:") {
+            return rest
+                .trim()
+                .split([' ', ',', '('])
+                .next()
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned);
+        }
+        if let Some((_, rest)) = line.split_once("ANR in ") {
+            return rest
+                .trim()
+                .split([' ', '('])
+                .next()
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned);
+        }
+        None
+    });
+    Some(AndroidCrashSummary {
+        kind,
+        process,
+        summary_lines: slice,
+    })
+}
+
+impl Drop for AndroidUiDriver {
+    fn drop(&mut self) {
+        // Restore animation scales only when the last handle to this session drops.
+        if Arc::strong_count(&self.saved_animation_scales) == 1 {
+            let _ = self.restore_system_animations();
+        }
+    }
 }
 
 impl std::fmt::Debug for AndroidUiDriver {
@@ -1267,7 +1422,7 @@ impl std::fmt::Debug for AndroidUiDriver {
             .field("config", &self.config)
             .field("transport", &self.transport)
             .field("has_in_process_bridge", &self.in_process.is_some())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -1289,6 +1444,7 @@ impl AndroidUiDriver {
             in_process,
             action_revision: Arc::new(AtomicU64::new(1)),
             cached_viewport: Arc::new(Mutex::new(None)),
+            saved_animation_scales: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -1308,7 +1464,78 @@ impl AndroidUiDriver {
             in_process,
             action_revision: Arc::new(AtomicU64::new(1)),
             cached_viewport: Arc::new(Mutex::new(None)),
+            saved_animation_scales: Arc::new(Mutex::new(None)),
         }
+    }
+
+    /// Save current Android global animation scales and set them to `0` when
+    /// `config.disable_animations` is enabled.
+    ///
+    /// Saved scales are automatically restored when this [`AndroidUiDriver`] drops.
+    ///
+    /// # Errors
+    /// Returns an error when reading or updating Android global settings fails.
+    pub fn disable_system_animations(&self) -> Result<bool, String> {
+        if !self.config.disable_animations {
+            return Ok(false);
+        }
+        let mut guard = self
+            .saved_animation_scales
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if guard.is_some() {
+            return Ok(true);
+        }
+        let timeout = self.config.command_timeout;
+        let read_scale = |key: &str| -> Result<String, String> {
+            let raw = self
+                .transport
+                .shell_exec(&format!("settings get global {key}"), timeout)?;
+            let trimmed = raw.trim();
+            if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("null") {
+                Ok("1.0".to_owned())
+            } else {
+                Ok(trimmed.to_owned())
+            }
+        };
+        let saved = SavedAnimationScales {
+            window: read_scale("window_animation_scale")?,
+            transition: read_scale("transition_animation_scale")?,
+            animator: read_scale("animator_duration_scale")?,
+        };
+        self.transport.shell_exec(
+            "settings put global window_animation_scale 0 && \
+             settings put global transition_animation_scale 0 && \
+             settings put global animator_duration_scale 0",
+            timeout,
+        )?;
+        *guard = Some(saved);
+        Ok(true)
+    }
+
+    /// Restore previously saved Android global animation scales.
+    ///
+    /// # Errors
+    /// Returns an error when restoring settings via the transport fails.
+    pub fn restore_system_animations(&self) -> Result<bool, String> {
+        let saved = self
+            .saved_animation_scales
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        let Some(scales) = saved else {
+            return Ok(false);
+        };
+        self.transport.shell_exec(
+            &format!(
+                "settings put global window_animation_scale {} && \
+                 settings put global transition_animation_scale {} && \
+                 settings put global animator_duration_scale {}",
+                scales.window, scales.transition, scales.animator
+            ),
+            self.config.command_timeout,
+        )?;
+        Ok(true)
     }
 
     /// Attach a `foundation_mobile::capture::InProcessCaptureBridge` (such as
@@ -1524,8 +1751,9 @@ impl AndroidUiDriver {
             }
 
             if started.elapsed() >= self.config.wait_timeout {
+                let crash_note = self.format_crash_note();
                 return Err(format!(
-                    "Timed out after {}ms waiting for {description} (last_error={last_error:?}, {last_summary})",
+                    "Timed out after {}ms waiting for {description} (last_error={last_error:?}, {last_summary}{crash_note})",
                     self.config.wait_timeout.as_millis()
                 ));
             }
@@ -1583,14 +1811,40 @@ impl AndroidUiDriver {
             }
 
             if started.elapsed() >= self.config.wait_timeout {
+                let crash_note = self.format_crash_note();
                 return Err(format!(
-                    "Timed out after {}ms waiting for element {id:?} ({last_match_detail}; last_error={last_error:?}; {last_summary})",
+                    "Timed out after {}ms waiting for element {id:?} ({last_match_detail}; last_error={last_error:?}; {last_summary}{crash_note})",
                     self.config.wait_timeout.as_millis()
                 ));
             }
             thread::sleep(delay);
             delay = (delay.saturating_mul(2)).min(self.config.poll_interval);
         }
+    }
+
+    fn format_crash_note(&self) -> String {
+        self.diagnose_recent_crash()
+            .map_or_else(String::new, |crash| {
+                format!(
+                    "; crash_detected={} (process={:?}): {}",
+                    crash.kind,
+                    crash.process,
+                    crash.summary_lines.join(" | ")
+                )
+            })
+    }
+
+    fn diagnose_recent_crash(&self) -> Option<AndroidCrashSummary> {
+        if self.config.logcat_crash_max_bytes == 0 {
+            return None;
+        }
+        let raw = self
+            .transport
+            .shell_exec("logcat -b crash -d -t 50", self.config.health_check_timeout)
+            .ok()?;
+        let limit = raw.len().min(self.config.logcat_crash_max_bytes);
+        let bounded = &raw[..raw.floor_char_boundary(limit)];
+        parse_android_crash_summary(bounded, self.config.logcat_crash_max_lines)
     }
 
     /// Wait until an element with normalized `id` appears in the UI hierarchy.
@@ -1836,6 +2090,17 @@ impl AndroidUiDriver {
             Some(visible) => visible,
             None => self.scroll_until_visible_from(package_filter, id, initial)?,
         };
+        let viewport = (*self
+            .cached_viewport
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner))
+        .unwrap_or(AndroidBounds {
+            left: 0,
+            top: 0,
+            right: self.config.fallback_viewport_width,
+            bottom: self.config.fallback_viewport_height,
+        });
+        validate_tap_bounds(id, node.bounds, viewport)?;
         if let Some(bridge) = &self.in_process {
             let revision = self.action_revision.fetch_add(1, Ordering::Relaxed);
             let request = InProcessActionRequest::click(id);

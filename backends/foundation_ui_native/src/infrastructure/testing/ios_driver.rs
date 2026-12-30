@@ -103,6 +103,20 @@ pub struct IosDriverConfig {
     pub result_bundle_dir: Option<PathBuf>,
     /// Optional directory where screenshots are written when captured.
     pub screenshot_dir: Option<PathBuf>,
+    /// Keep Xcode `.xcresult` diagnostic attachments (default: `false`, patches `.xctestrun` with `keepNever`).
+    pub keep_xcode_attachments: bool,
+    /// Maximum time allowed for on-demand failure diagnostic capture (default: 10 seconds).
+    pub diagnostic_capture_timeout: Duration,
+    /// Maximum byte size captured from simulator `log show` output on failure (default: 64 KiB).
+    pub diagnostic_log_max_bytes: usize,
+    /// Lookback window passed to `xcrun simctl spawn <udid> log show --last <window>` (default: `"30s"`).
+    pub diagnostic_log_window: String,
+    /// Maximum byte size read from a simulator `.ips` crash report (default: 512 KiB).
+    pub diagnostic_ips_max_bytes: usize,
+    /// Maximum byte size read when patching a prebuilt `.xctestrun` manifest (default: 4 MiB).
+    pub xctestrun_max_bytes: usize,
+    /// Record simulator video and retain it only when a test fails (default: `false`).
+    pub record_video_on_failure: bool,
 }
 
 impl Default for IosDriverConfig {
@@ -137,6 +151,13 @@ impl Default for IosDriverConfig {
             derived_data_dir: None,
             result_bundle_dir: None,
             screenshot_dir: None,
+            keep_xcode_attachments: false,
+            diagnostic_capture_timeout: Duration::from_secs(10),
+            diagnostic_log_max_bytes: 64 * 1024,
+            diagnostic_log_window: "30s".to_owned(),
+            diagnostic_ips_max_bytes: 512 * 1024,
+            xctestrun_max_bytes: 4 * 1024 * 1024,
+            record_video_on_failure: false,
         }
     }
 }
@@ -335,6 +356,55 @@ impl IosDriverConfig {
     #[must_use]
     pub fn with_screenshot_dir(mut self, path: impl Into<PathBuf>) -> Self {
         self.screenshot_dir = Some(path.into());
+        self
+    }
+
+    /// Enable or disable Xcode `.xcresult` attachment retention (default: `false`, `keepNever`).
+    #[must_use]
+    pub const fn with_keep_xcode_attachments(mut self, keep: bool) -> Self {
+        self.keep_xcode_attachments = keep;
+        self
+    }
+
+    /// Override the maximum time allowed for on-demand failure diagnostic capture.
+    #[must_use]
+    pub const fn with_diagnostic_capture_timeout(mut self, timeout: Duration) -> Self {
+        self.diagnostic_capture_timeout = timeout;
+        self
+    }
+
+    /// Override the maximum byte size captured from simulator `log show` output.
+    #[must_use]
+    pub const fn with_diagnostic_log_max_bytes(mut self, max_bytes: usize) -> Self {
+        self.diagnostic_log_max_bytes = max_bytes;
+        self
+    }
+
+    /// Override the lookback window for simulator `log show` capture (for example `"30s"`).
+    #[must_use]
+    pub fn with_diagnostic_log_window(mut self, window: impl Into<String>) -> Self {
+        self.diagnostic_log_window = window.into();
+        self
+    }
+
+    /// Override the maximum byte size read from a simulator `.ips` crash report.
+    #[must_use]
+    pub const fn with_diagnostic_ips_max_bytes(mut self, max_bytes: usize) -> Self {
+        self.diagnostic_ips_max_bytes = max_bytes;
+        self
+    }
+
+    /// Override the maximum byte size read when patching a `.xctestrun` manifest.
+    #[must_use]
+    pub const fn with_xctestrun_max_bytes(mut self, max_bytes: usize) -> Self {
+        self.xctestrun_max_bytes = max_bytes;
+        self
+    }
+
+    /// Enable or disable retaining simulator video recordings on failure.
+    #[must_use]
+    pub const fn with_record_video_on_failure(mut self, enabled: bool) -> Self {
+        self.record_video_on_failure = enabled;
         self
     }
 
@@ -549,6 +619,7 @@ fn encode_b64(value: &str) -> String {
     base64::engine::general_purpose::STANDARD.encode(value.as_bytes())
 }
 
+#[allow(clippy::struct_field_names)]
 #[derive(Clone, Copy)]
 struct IosHttpResponseLimits {
     max_header_bytes: usize,
@@ -556,6 +627,7 @@ struct IosHttpResponseLimits {
     max_error_bytes: usize,
 }
 
+#[allow(clippy::too_many_lines)]
 fn http_post_in_process_json(
     endpoint: &str,
     body: &str,
@@ -778,6 +850,7 @@ impl IosAcceptanceBridge {
     /// # Errors
     /// Returns an error when configuration is invalid, the simulator is not ready,
     /// `xcodebuild` fails to launch, or the initial `launch` handshake fails.
+    #[allow(clippy::too_many_lines)]
     pub async fn launch(
         ctx: TaskContext,
         project: &Path,
@@ -839,8 +912,13 @@ impl IosAcceptanceBridge {
         let simulator = Simulator::new(ctx, config.xcode_destination());
         let base_command = if config.reuse_prebuilt_xctestrun {
             if let Some(xctestrun) = Simulator::find_prebuilt_xctestrun(&derived_data, scheme) {
-                simulator.test_without_building_command(
+                let effective_xctestrun = prepare_xctestrun_for_session(
                     &xctestrun,
+                    config.keep_xcode_attachments,
+                    config.xctestrun_max_bytes,
+                )?;
+                simulator.test_without_building_command(
+                    &effective_xctestrun,
                     test_identifier,
                     &result_bundle,
                 )?
@@ -867,6 +945,14 @@ impl IosAcceptanceBridge {
             .env(
                 "TEST_RUNNER_EWE_EXPLORER_RENDER_MODE",
                 config.render_mode.slug(),
+            )
+            .env(
+                "TEST_RUNNER_EWE_EXPLORER_KEEP_ATTACHMENTS",
+                if config.keep_xcode_attachments {
+                    "1"
+                } else {
+                    "0"
+                },
             )
             .env(
                 "TEST_RUNNER_EWE_EXPLORER_POLL_MS",
@@ -1376,16 +1462,17 @@ impl IosAcceptanceBridge {
     /// Returns an error when capture or file persistence fails.
     pub async fn capture_screenshot(&mut self, name: &str) -> Result<Vec<u8>, TaskError> {
         let bytes = if let Some(bridge) = &self.in_process {
-            let guard = bridge.lock().unwrap_or_else(PoisonError::into_inner);
-            match guard.capture_lossless_png(Device::Ios, &self.config.window_id) {
-                Ok(png) => png,
-                Err(_) => {
-                    drop(guard);
-                    let visual = self.config.visual_driver();
-                    blocking::unblock(move || visual.capture_screen_png())
-                        .await
-                        .map_err(TaskError::operation)?
-                }
+            let captured = {
+                let guard = bridge.lock().unwrap_or_else(PoisonError::into_inner);
+                guard.capture_lossless_png(Device::Ios, &self.config.window_id)
+            };
+            if let Ok(png) = captured {
+                png
+            } else {
+                let visual = self.config.visual_driver();
+                blocking::unblock(move || visual.capture_screen_png())
+                    .await
+                    .map_err(TaskError::operation)?
             }
         } else {
             let visual = self.config.visual_driver();
@@ -1434,4 +1521,528 @@ impl IosAcceptanceBridge {
         }
         Ok(())
     }
+
+    /// Capture bounded on-demand failure diagnostics (screenshot, control tree,
+    /// visible identifiers, `.ips` crash/jetsam summary, and simulator log slice).
+    ///
+    /// # Errors
+    /// Returns an error when the output directory or bundle files cannot be written.
+    pub async fn capture_failure_diagnostics(
+        &mut self,
+        reason: &str,
+        output_dir: &Path,
+    ) -> Result<IosFailureDiagnosticBundle, TaskError> {
+        let started = Instant::now();
+        let budget = self.config.diagnostic_capture_timeout;
+        fs::create_dir_all(output_dir).map_err(TaskError::operation)?;
+
+        let mut screenshot_path = None;
+        if started.elapsed() < budget {
+            if let Ok(png) = self.capture_screenshot("failure").await {
+                let target = output_dir.join("failure.png");
+                if fs::write(&target, &png).is_ok() {
+                    screenshot_path = Some(target);
+                }
+            }
+        }
+
+        let mut control_tree_path = None;
+        if started.elapsed() < budget {
+            if let Some(bridge) = &self.in_process {
+                let tree = {
+                    let guard = bridge.lock().unwrap_or_else(PoisonError::into_inner);
+                    guard.capture_control_tree(Device::Ios, &self.config.window_id)
+                };
+                if let Ok(tree) = tree {
+                    let target = output_dir.join("control_tree.json");
+                    let nodes_json: Vec<serde_json::Value> = tree
+                        .nodes
+                        .iter()
+                        .map(|node| {
+                            serde_json::json!({
+                                "id": node.id,
+                                "author_id": node.author_id,
+                                "accessible_label": node.accessible_label,
+                                "role": node.role,
+                                "enabled": node.enabled,
+                                "selected": node.selected,
+                                "bounds": node.bounds.map(|b| serde_json::json!({
+                                    "x": b.x,
+                                    "y": b.y,
+                                    "width": b.width,
+                                    "height": b.height,
+                                })),
+                            })
+                        })
+                        .collect();
+                    let snapshot = serde_json::json!({
+                        "window": tree.window,
+                        "scale_factor": tree.scale_factor,
+                        "nodes": nodes_json,
+                    });
+                    if let Ok(payload) = serde_json::to_string_pretty(&snapshot) {
+                        if fs::write(&target, payload).is_ok() {
+                            control_tree_path = Some(target);
+                        }
+                    }
+                }
+            }
+        }
+
+        let visible_ids = if started.elapsed() < budget {
+            self.dump_visible_ids().await.unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+
+        let crash_summary = if started.elapsed() < budget {
+            std::env::var_os("HOME").and_then(|home| {
+                let reports_dir = PathBuf::from(home).join("Library/Logs/DiagnosticReports");
+                find_recent_ips_crash_summary(
+                    &reports_dir,
+                    None,
+                    self.config.diagnostic_ips_max_bytes,
+                )
+            })
+        } else {
+            None
+        };
+
+        let simulator_log_tail = if let Some(remaining) = budget.checked_sub(started.elapsed()) {
+            if remaining.is_zero() {
+                Vec::new()
+            } else {
+                let udid = self.config.udid.clone();
+                let window = self.config.diagnostic_log_window.clone();
+                let max_bytes = self.config.diagnostic_log_max_bytes;
+                blocking::unblock(move || {
+                    capture_bounded_simulator_log(&udid, &window, max_bytes, remaining)
+                })
+                .await
+            }
+        } else {
+            Vec::new()
+        };
+
+        let bundle = IosFailureDiagnosticBundle {
+            reason: reason.to_owned(),
+            screenshot_path,
+            control_tree_path,
+            visible_ids,
+            crash_summary,
+            simulator_log_tail,
+            video_path: None,
+        };
+        bundle.write_to_dir(output_dir)?;
+        Ok(bundle)
+    }
+}
+
+/// Patch an XML `.xctestrun` plist to stop Xcode's automatic attachment bloat.
+///
+/// When `keep_xcode_attachments` is `true`, returns `xml` unchanged.
+/// When `false`, sets `PreferredScreenCaptureFormat=screenshots`,
+/// `SystemAttachmentLifetime=keepNever`, and `UserAttachmentLifetime=keepNever`.
+#[must_use]
+pub fn patch_xctestrun_attachment_policy(xml: &str, keep_xcode_attachments: bool) -> String {
+    if keep_xcode_attachments {
+        return xml.to_owned();
+    }
+    let mut patched = xml.to_owned();
+    let entries = [
+        ("PreferredScreenCaptureFormat", "screenshots"),
+        ("SystemAttachmentLifetime", "keepNever"),
+        ("UserAttachmentLifetime", "keepNever"),
+    ];
+    for (key, value) in entries {
+        patched = upsert_plist_string_key(&patched, key, value);
+    }
+    patched
+}
+
+fn upsert_plist_string_key(xml: &str, key: &str, value: &str) -> String {
+    let key_tag = format!("<key>{key}</key>");
+    let replacement = format!("{key_tag}\n\t\t<string>{value}</string>");
+    if let Some(pos) = xml.find(&key_tag) {
+        let after_key = &xml[pos + key_tag.len()..];
+        if let Some(str_start) = after_key.find("<string>") {
+            let value_tail = &after_key[str_start..];
+            if let Some(str_end) = value_tail.find("</string>") {
+                let end_idx = pos + key_tag.len() + str_start + str_end + "</string>".len();
+                let mut out = String::with_capacity(xml.len() + 32);
+                out.push_str(&xml[..pos]);
+                out.push_str(&replacement);
+                out.push_str(&xml[end_idx..]);
+                return out;
+            }
+        }
+    }
+    if let Some(anchor) = xml.find("<key>TestHostPath</key>") {
+        let mut out = String::with_capacity(xml.len() + replacement.len() + 8);
+        out.push_str(&xml[..anchor]);
+        out.push_str(&replacement);
+        out.push_str("\n\t\t");
+        out.push_str(&xml[anchor..]);
+        return out;
+    }
+    if let Some(last_dict) = xml.rfind("</dict>") {
+        let mut out = String::with_capacity(xml.len() + replacement.len() + 8);
+        out.push_str(&xml[..last_dict]);
+        out.push('\t');
+        out.push_str(&replacement);
+        out.push('\n');
+        out.push_str(&xml[last_dict..]);
+        return out;
+    }
+    xml.to_owned()
+}
+
+/// Read a `.xctestrun` manifest within `max_bytes` and write a `keepNever`-patched copy
+/// when `keep_xcode_attachments` is `false`.
+///
+/// # Errors
+/// Returns an error when the file cannot be read, exceeds `max_bytes`, or cannot be written.
+pub fn prepare_xctestrun_for_session(
+    source: &Path,
+    keep_xcode_attachments: bool,
+    max_bytes: usize,
+) -> Result<PathBuf, TaskError> {
+    if keep_xcode_attachments {
+        return Ok(source.to_path_buf());
+    }
+    if max_bytes == 0 {
+        return Err(TaskError::operation(
+            "xctestrun_max_bytes must be greater than zero",
+        ));
+    }
+    let file = fs::File::open(source).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot open xctestrun manifest {}: {error}",
+            source.display()
+        ))
+    })?;
+    let limit = u64::try_from(max_bytes)
+        .unwrap_or(u64::MAX)
+        .saturating_add(1);
+    let mut raw = Vec::new();
+    file.take(limit).read_to_end(&mut raw).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot read xctestrun manifest {}: {error}",
+            source.display()
+        ))
+    })?;
+    if raw.len() > max_bytes {
+        return Err(TaskError::operation(format!(
+            "xctestrun manifest {} exceeds maximum size of {max_bytes} bytes",
+            source.display()
+        )));
+    }
+    let Ok(xml) = String::from_utf8(raw) else {
+        // Binary plist: keep original path untouched.
+        return Ok(source.to_path_buf());
+    };
+    let patched = patch_xctestrun_attachment_policy(&xml, false);
+    let stem = source
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("patched");
+    let dest_dir = source.parent().unwrap_or_else(|| Path::new("."));
+    let dest = dest_dir.join(format!("{stem}.keepnever.xctestrun"));
+    fs::write(&dest, patched).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot write patched xctestrun manifest {}: {error}",
+            dest.display()
+        ))
+    })?;
+    Ok(dest)
+}
+
+/// Parsed summary of one Apple `.ips` crash or jetsam report without debug symbols.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct IpsCrashSummary {
+    /// Crashing process name when reported.
+    pub process_name: String,
+    /// Exception type or bug category (for example `"EXC_BAD_ACCESS"` or `"JetsamEvent"`).
+    pub exception_type: String,
+    /// Optional termination reason string.
+    pub termination_reason: Option<String>,
+    /// True when the report indicates a simulator memory jetsam kill.
+    pub is_jetsam: bool,
+    /// One-line human-readable summary for diagnostic output.
+    pub summary_line: String,
+}
+
+/// Parse an Apple `.ips` (JSON-header + JSON-body or legacy text) crash/jetsam report.
+#[must_use]
+pub fn parse_ips_crash_report(raw: &str) -> Option<IpsCrashSummary> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+
+    // Modern `.ips` format: line 1 is JSON header, remaining lines are JSON body.
+    if let Some((first_line, rest)) = trimmed.split_once('\n') {
+        if let Ok(header) = serde_json::from_str::<serde_json::Value>(first_line.trim()) {
+            let bug_type = header
+                .get("bug_type")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let header_proc = header
+                .get("app_name")
+                .or_else(|| header.get("name"))
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("unknown");
+            let body = serde_json::from_str::<serde_json::Value>(rest.trim()).ok();
+            let proc_name = body
+                .as_ref()
+                .and_then(|b| b.get("procName").and_then(serde_json::Value::as_str))
+                .unwrap_or(header_proc)
+                .to_owned();
+            let is_jetsam =
+                bug_type == "298" || rest.contains("JetsamEvent") || rest.contains("memorystatus");
+            let exception_type = body
+                .as_ref()
+                .and_then(|b| {
+                    b.get("exception")
+                        .and_then(|e| e.get("type"))
+                        .and_then(serde_json::Value::as_str)
+                })
+                .map_or_else(
+                    || {
+                        if is_jetsam {
+                            "JetsamEvent".to_owned()
+                        } else {
+                            format!("bug_type:{bug_type}")
+                        }
+                    },
+                    ToOwned::to_owned,
+                );
+            let termination_reason = body
+                .as_ref()
+                .and_then(|b| {
+                    b.get("termination")
+                        .and_then(|t| t.get("indicator").or_else(|| t.get("reason")))
+                        .and_then(serde_json::Value::as_str)
+                })
+                .map(ToOwned::to_owned);
+            let summary_line = match &termination_reason {
+                Some(reason) => format!("{proc_name}: {exception_type} ({reason})"),
+                None => format!("{proc_name}: {exception_type}"),
+            };
+            return Some(IpsCrashSummary {
+                process_name: proc_name,
+                exception_type,
+                termination_reason,
+                is_jetsam,
+                summary_line,
+            });
+        }
+    }
+
+    // Legacy text `.crash` / `.ips` fallback.
+    let mut process_name = None;
+    let mut exception_type = None;
+    let mut termination_reason = None;
+    let mut is_jetsam = false;
+    for line in trimmed.lines() {
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix("Process:") {
+            process_name = rest.split_whitespace().next().map(ToOwned::to_owned);
+        } else if let Some(rest) = line.strip_prefix("Exception Type:") {
+            exception_type = Some(rest.trim().to_owned());
+        } else if let Some(rest) = line.strip_prefix("Termination Reason:") {
+            termination_reason = Some(rest.trim().to_owned());
+        }
+        if line.contains("JetsamEvent") || line.contains("per-process-limit") {
+            is_jetsam = true;
+        }
+    }
+    if process_name.is_none() && exception_type.is_none() && !is_jetsam {
+        return None;
+    }
+    let proc_name = process_name.unwrap_or_else(|| "unknown".to_owned());
+    let exc = exception_type.unwrap_or_else(|| {
+        if is_jetsam {
+            "JetsamEvent".to_owned()
+        } else {
+            "Crash".to_owned()
+        }
+    });
+    let summary_line = match &termination_reason {
+        Some(reason) => format!("{proc_name}: {exc} ({reason})"),
+        None => format!("{proc_name}: {exc}"),
+    };
+    Some(IpsCrashSummary {
+        process_name: proc_name,
+        exception_type: exc,
+        termination_reason,
+        is_jetsam,
+        summary_line,
+    })
+}
+
+/// Scan `crash_dir` for the newest `.ips` report matching optional `process_hint`, reading
+/// at most `max_bytes` from the selected file.
+#[must_use]
+pub fn find_recent_ips_crash_summary(
+    crash_dir: &Path,
+    process_hint: Option<&str>,
+    max_bytes: usize,
+) -> Option<IpsCrashSummary> {
+    if max_bytes == 0 {
+        return None;
+    }
+    let entries = fs::read_dir(crash_dir).ok()?;
+    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("ips") {
+            continue;
+        }
+        if let Some(hint) = process_hint {
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or_default();
+            if !name.contains(hint) {
+                continue;
+            }
+        }
+        let modified = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+        if best.as_ref().is_none_or(|(t, _)| modified > *t) {
+            best = Some((modified, path));
+        }
+    }
+    let (_, newest) = best?;
+    let file = fs::File::open(newest).ok()?;
+    let mut buf = Vec::new();
+    let limit = u64::try_from(max_bytes).unwrap_or(u64::MAX);
+    file.take(limit).read_to_end(&mut buf).ok()?;
+    let text = String::from_utf8_lossy(&buf);
+    parse_ips_crash_report(&text)
+}
+
+/// Bounded on-demand diagnostic bundle captured when an iOS acceptance test fails.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct IosFailureDiagnosticBundle {
+    /// Failure description that triggered diagnostic capture.
+    pub reason: String,
+    /// Path to a lossless PNG screenshot when captured.
+    pub screenshot_path: Option<PathBuf>,
+    /// Path to a serialized `MobileControlTree` JSON snapshot when captured.
+    pub control_tree_path: Option<PathBuf>,
+    /// Bounded list of visible accessibility identifiers.
+    pub visible_ids: Vec<String>,
+    /// Optional `.ips` crash or jetsam summary when a recent crash report was found.
+    pub crash_summary: Option<IpsCrashSummary>,
+    /// Bounded tail of simulator system log lines.
+    pub simulator_log_tail: Vec<String>,
+    /// Optional failure video recording path when `record_video_on_failure` is enabled.
+    pub video_path: Option<PathBuf>,
+}
+
+impl IosFailureDiagnosticBundle {
+    /// Format a concise multi-line diagnostic summary for error reports and logs.
+    #[must_use]
+    pub fn format_summary(&self) -> String {
+        let mut lines = vec![format!("iOS failure diagnostics: {}", self.reason)];
+        if let Some(crash) = &self.crash_summary {
+            lines.push(format!("crash_summary: {}", crash.summary_line));
+        }
+        if !self.visible_ids.is_empty() {
+            lines.push(format!("visible_ids: {}", self.visible_ids.join(", ")));
+        }
+        if let Some(path) = &self.screenshot_path {
+            lines.push(format!("screenshot: {}", path.display()));
+        }
+        if let Some(path) = &self.control_tree_path {
+            lines.push(format!("control_tree: {}", path.display()));
+        }
+        if !self.simulator_log_tail.is_empty() {
+            lines.push(format!(
+                "simulator_log_lines: {}",
+                self.simulator_log_tail.len()
+            ));
+        }
+        lines.join("\n")
+    }
+
+    /// Write `failure.json` and `diagnostic_tail.txt` into `dir`.
+    ///
+    /// # Errors
+    /// Returns an error when the directory or files cannot be written.
+    pub fn write_to_dir(&self, dir: &Path) -> Result<PathBuf, TaskError> {
+        fs::create_dir_all(dir).map_err(TaskError::operation)?;
+        let json_path = dir.join("failure.json");
+        let payload = serde_json::to_string_pretty(self).map_err(TaskError::operation)?;
+        fs::write(&json_path, payload).map_err(TaskError::operation)?;
+        let mut tail = Vec::new();
+        tail.push(self.format_summary());
+        if !self.simulator_log_tail.is_empty() {
+            tail.push(String::new());
+            tail.extend(self.simulator_log_tail.iter().cloned());
+        }
+        fs::write(dir.join("diagnostic_tail.txt"), tail.join("\n"))
+            .map_err(TaskError::operation)?;
+        Ok(json_path)
+    }
+}
+
+fn capture_bounded_simulator_log(
+    udid: &str,
+    window: &str,
+    max_bytes: usize,
+    timeout: Duration,
+) -> Vec<String> {
+    if max_bytes == 0 || timeout.is_zero() {
+        return Vec::new();
+    }
+    let Ok(mut child) = std::process::Command::new("xcrun")
+        .args([
+            "simctl", "spawn", udid, "log", "show", "--last", window, "--style", "compact",
+        ])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return Vec::new();
+    };
+    let Some(stdout) = child.stdout.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Vec::new();
+    };
+    let limit = u64::try_from(max_bytes).unwrap_or(u64::MAX);
+    let reader = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stdout.take(limit).read_to_end(&mut buf);
+        buf
+    });
+
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if started.elapsed() >= timeout => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break;
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break;
+            }
+        }
+    }
+
+    let bytes = reader.join().unwrap_or_default();
+    String::from_utf8_lossy(&bytes)
+        .lines()
+        .map(ToOwned::to_owned)
+        .collect()
 }

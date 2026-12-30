@@ -2,13 +2,16 @@
 
 use std::{
     fs,
+    io::{Read as _, Write as _},
     path::PathBuf,
     time::{Duration, Instant},
 };
 
 use foundation_ui_native::{
     infrastructure::testing::ios::{
-        IosCommand, IosCommandResponse, IosDriverConfig, IosRelaunchConfig, Mailbox, MailboxConfig,
+        find_recent_ips_crash_summary, parse_ips_crash_report, patch_xctestrun_attachment_policy,
+        prepare_xctestrun_for_session, IosCommand, IosCommandResponse, IosDriverConfig,
+        IosFailureDiagnosticBundle, IosRelaunchConfig, IpsCrashSummary, Mailbox, MailboxConfig,
     },
     inspect::visual::VisualRenderMode,
     tasks::device::ios::Simulator,
@@ -215,7 +218,6 @@ fn mailbox_long_poll_config_defaults_and_wakes_immediately() {
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
         .expect("set read timeout");
-    use std::io::{Read as _, Write as _};
     stream
         .write_all(b"GET /next HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
         .expect("write GET /next");
@@ -333,4 +335,123 @@ fn ios_acceptance_bridge_drives_foundation_mobile_in_process_bridge() {
 
         ios.finish().await.expect("finish in-process bridge");
     });
+}
+
+#[test]
+fn phase3_xctestrun_keepnever_patching_and_opt_in_retention() {
+    let default_cfg = IosDriverConfig::default();
+    assert!(!default_cfg.keep_xcode_attachments);
+    assert_eq!(
+        default_cfg.diagnostic_capture_timeout,
+        Duration::from_secs(10)
+    );
+    assert!(!default_cfg.record_video_on_failure);
+
+    let sample_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>ExplorerUITests</key>
+    <dict>
+        <key>SystemAttachmentLifetime</key>
+        <string>keepAlways</string>
+        <key>TestHostPath</key>
+        <string>__TESTROOT__/Explorer.app</string>
+    </dict>
+</dict>
+</plist>"#;
+
+    let patched = patch_xctestrun_attachment_policy(sample_xml, false);
+    assert!(patched.contains("<key>PreferredScreenCaptureFormat</key>"));
+    assert!(patched.contains("<string>screenshots</string>"));
+    assert!(patched.contains("<key>SystemAttachmentLifetime</key>"));
+    assert!(patched.contains("<key>UserAttachmentLifetime</key>"));
+    assert!(patched.contains("<string>keepNever</string>"));
+    assert!(!patched.contains("<string>keepAlways</string>"));
+
+    let preserved = patch_xctestrun_attachment_policy(sample_xml, true);
+    assert_eq!(preserved, sample_xml);
+
+    let temp = tempfile::tempdir().expect("temp dir");
+    let src = temp.path().join("Explorer.xctestrun");
+    fs::write(&src, sample_xml).expect("write xctestrun");
+
+    let keep_path = prepare_xctestrun_for_session(&src, true, 1024 * 1024).expect("keep path");
+    assert_eq!(keep_path, src);
+
+    let patched_path =
+        prepare_xctestrun_for_session(&src, false, 1024 * 1024).expect("patched path");
+    assert_ne!(patched_path, src);
+    let patched_disk = fs::read_to_string(&patched_path).expect("read patched xctestrun");
+    assert!(patched_disk.contains("<string>keepNever</string>"));
+
+    let err = prepare_xctestrun_for_session(&src, false, 32)
+        .expect_err("oversized xctestrun must fail bounded read");
+    assert!(err.to_string().contains("exceeds maximum size"));
+}
+
+#[test]
+fn phase3_ips_crash_and_jetsam_parser() {
+    let modern_crash = concat!(
+        r#"{"app_name":"ComponentExplorer","bug_type":"309"}"#,
+        "\n",
+        r#"{"procName":"ComponentExplorer","exception":{"type":"EXC_BAD_ACCESS"},"termination":{"indicator":"SIGSEGV"}}"#
+    );
+    let parsed = parse_ips_crash_report(modern_crash).expect("parse modern ips");
+    assert_eq!(parsed.process_name, "ComponentExplorer");
+    assert_eq!(parsed.exception_type, "EXC_BAD_ACCESS");
+    assert_eq!(parsed.termination_reason.as_deref(), Some("SIGSEGV"));
+    assert!(!parsed.is_jetsam);
+    assert!(parsed.summary_line.contains("EXC_BAD_ACCESS"));
+
+    let modern_jetsam = concat!(
+        r#"{"app_name":"ComponentExplorer","bug_type":"298"}"#,
+        "\n",
+        r#"{"procName":"ComponentExplorer","memorystatus":"JetsamEvent"}"#
+    );
+    let jetsam = parse_ips_crash_report(modern_jetsam).expect("parse jetsam ips");
+    assert!(jetsam.is_jetsam);
+    assert_eq!(jetsam.exception_type, "JetsamEvent");
+
+    let legacy_text = "Process: ComponentExplorer [1234]\nException Type: EXC_CRASH (SIGABRT)\nTermination Reason: Namespace SIGNAL, Code 6\n";
+    let legacy = parse_ips_crash_report(legacy_text).expect("parse legacy crash");
+    assert_eq!(legacy.process_name, "ComponentExplorer");
+    assert!(legacy.exception_type.contains("EXC_CRASH"));
+
+    let temp = tempfile::tempdir().expect("temp dir");
+    fs::write(temp.path().join("ComponentExplorer-2026.ips"), modern_crash).expect("write ips");
+    let found = find_recent_ips_crash_summary(temp.path(), Some("ComponentExplorer"), 64 * 1024)
+        .expect("find recent ips");
+    assert_eq!(found.process_name, "ComponentExplorer");
+}
+
+#[test]
+fn phase3_failure_diagnostic_bundle_format_and_write() {
+    let temp = tempfile::tempdir().expect("temp dir");
+    let bundle = IosFailureDiagnosticBundle {
+        reason: "element save-button timed out".into(),
+        screenshot_path: Some(temp.path().join("failure.png")),
+        control_tree_path: Some(temp.path().join("control_tree.json")),
+        visible_ids: vec!["nav-back".into(), "header-title".into()],
+        crash_summary: Some(IpsCrashSummary {
+            process_name: "ComponentExplorer".into(),
+            exception_type: "JetsamEvent".into(),
+            termination_reason: Some("per-process-limit".into()),
+            is_jetsam: true,
+            summary_line: "ComponentExplorer: JetsamEvent (per-process-limit)".into(),
+        }),
+        simulator_log_tail: vec!["sim log line 1".into(), "sim log line 2".into()],
+        video_path: None,
+    };
+
+    let summary = bundle.format_summary();
+    assert!(summary.contains("element save-button timed out"));
+    assert!(summary.contains("JetsamEvent"));
+    assert!(summary.contains("nav-back, header-title"));
+
+    let json_path = bundle.write_to_dir(temp.path()).expect("write bundle");
+    assert!(json_path.is_file());
+    let tail_path = temp.path().join("diagnostic_tail.txt");
+    assert!(tail_path.is_file());
+    let tail_text = fs::read_to_string(tail_path).expect("read diagnostic tail");
+    assert!(tail_text.contains("sim log line 1"));
 }
