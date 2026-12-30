@@ -165,7 +165,7 @@ impl Gallery {
             "color-sheet-inline-alpha" | "color-sheet-popup-alpha"
         ) || (field == "color-picker-alpha" && !matches!(self.open, Some(Open::Picker(_))))
         {
-            let parsed = value.parse::<u32>().ok()?;
+            let parsed = parse_channel_value(value)?;
             self.sheet_alpha = parsed.min(100);
             return Some(true);
         }
@@ -200,7 +200,7 @@ impl Gallery {
             }
             "color-picker-hex" if current.displayed().is_some() => {
                 current.edit(value);
-                if RgbColor::parse(value).is_none() {
+                if RgbColor::parse_with_alpha(value).is_none() {
                     // Keep the native selection while the user enters incomplete digits.
                     return Some(false);
                 }
@@ -219,13 +219,28 @@ impl Gallery {
                     "color-picker-alpha" => &mut channels.alpha,
                     _ => return None,
                 };
-                *channel = value.parse().ok()?;
+                *channel = parse_channel_value(value)?;
                 current.adjust(channels).then_some(())?;
             }
             _ => return None,
         }
         Some(true)
     }
+}
+
+/// Parse an integer or rounded finite float slider value.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Rounded non-negative channel values fit in u32"
+)]
+fn parse_channel_value(value: &str) -> Option<u32> {
+    let trimmed = value.trim();
+    if let Ok(int) = trimmed.parse::<u32>() {
+        return Some(int);
+    }
+    let float = trimmed.parse::<f32>().ok()?;
+    (float.is_finite() && float >= 0.0).then_some(float.round() as u32)
 }
 
 /// Parse a wheel payload formatted as `"hue,saturation"` (degrees 0..360, percent 0..100) into RGB.

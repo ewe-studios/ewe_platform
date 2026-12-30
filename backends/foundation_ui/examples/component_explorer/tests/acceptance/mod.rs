@@ -4,6 +4,9 @@
 #[path = "controls/accordion/live.rs"]
 mod accordion;
 #[cfg(feature = "server")]
+#[path = "controls/alert/live.rs"]
+mod alert;
+#[cfg(feature = "server")]
 #[path = "controls/alert_dialog/live.rs"]
 mod alert_dialog_live;
 #[cfg(feature = "android-acceptance")]
@@ -25,7 +28,16 @@ mod catalog;
 #[path = "controls/chart/live.rs"]
 mod chart;
 #[cfg(feature = "server")]
+#[path = "controls/checkbox/live.rs"]
+mod checkbox;
+#[cfg(feature = "server")]
+#[path = "controls/clipboard/live.rs"]
+mod clipboard;
+#[cfg(feature = "server")]
 mod collection;
+#[cfg(feature = "server")]
+#[path = "controls/color_picker/mod.rs"]
+mod color_picker;
 #[cfg(feature = "server")]
 #[path = "controls/color_picker_sheet/mod.rs"]
 mod color_picker_sheet;
@@ -56,19 +68,37 @@ mod focus_fixture;
 #[path = "controls/form/live.rs"]
 mod form;
 #[cfg(feature = "server")]
+#[path = "controls/menu/live.rs"]
+mod menu;
+#[cfg(feature = "server")]
+#[path = "controls/notification/live.rs"]
+mod notification;
+#[cfg(feature = "server")]
 mod order;
 #[cfg(feature = "server")]
 #[path = "controls/radio/live.rs"]
 mod radio;
 #[cfg(feature = "server")]
+#[path = "controls/select/live.rs"]
+mod select;
+#[cfg(feature = "server")]
 mod settings;
 #[cfg(feature = "server")]
 #[path = "controls/sheet/live.rs"]
 mod sheet;
+#[cfg(feature = "server")]
+#[path = "controls/slider/live.rs"]
+mod slider;
 #[cfg(feature = "android-acceptance")]
 mod shell_scroll_android;
 #[cfg(feature = "server")]
 pub(crate) mod support;
+#[cfg(feature = "server")]
+#[path = "controls/switch/live.rs"]
+mod switch;
+#[cfg(feature = "server")]
+#[path = "controls/tabs/live.rs"]
+mod tabs;
 #[cfg(feature = "server")]
 mod workspace;
 

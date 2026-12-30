@@ -168,6 +168,11 @@ impl SliderDrag {
         Some(value)
     }
 
+    /// Update the committed baseline during continuous slider drags.
+    pub fn set_committed(&mut self, value: u32) {
+        self.current = self.range.snap(value);
+    }
+
     /// Close the gesture and return one distinct final value.
     pub fn release(&mut self, fraction: f64) -> Option<u32> {
         self.preview.take()?;

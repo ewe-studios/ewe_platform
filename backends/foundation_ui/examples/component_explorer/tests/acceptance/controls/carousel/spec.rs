@@ -133,6 +133,70 @@ impl<D: Gallery> Steps<D> {
         self.then_i_see_slide(Multiple, 2);
     }
 
+    pub(super) fn vertical_wheel_next(&mut self) {
+        self.given_i_see_slide(Vertical, 1);
+        self.when_i_wheel(Vertical, WheelNext);
+        self.then_the_wheel_was_consumed(true);
+        self.then_i_see_slide(Vertical, 2);
+    }
+
+    pub(super) fn vertical_wheel_previous(&mut self) {
+        self.given_i_see_slide(Vertical, 1);
+        self.when_i_wheel(Vertical, WheelNext);
+        self.then_the_wheel_was_consumed(true);
+        self.then_i_see_slide(Vertical, 2);
+        self.when_i_wheel(Vertical, WheelPrevious);
+        self.then_the_wheel_was_consumed(true);
+        self.then_i_see_slide(Vertical, 1);
+    }
+
+    pub(super) fn horizontal_wheel_next(&mut self) {
+        self.given_i_see_slide(Basic, 1);
+        self.when_i_wheel(Basic, WheelNext);
+        self.then_the_wheel_was_consumed(true);
+        self.then_i_see_slide(Basic, 2);
+    }
+
+    pub(super) fn horizontal_wheel_previous(&mut self) {
+        self.given_i_see_slide(Basic, 1);
+        self.when_i_wheel(Basic, WheelNext);
+        self.then_the_wheel_was_consumed(true);
+        self.then_i_see_slide(Basic, 2);
+        self.when_i_wheel(Basic, WheelPrevious);
+        self.then_the_wheel_was_consumed(true);
+        self.then_i_see_slide(Basic, 1);
+    }
+
+    pub(super) fn horizontal_wheel_cross_axis_ignored(&mut self) {
+        self.given_i_see_slide(Basic, 1);
+        self.when_i_wheel(Basic, WheelCrossAxis);
+        self.then_the_wheel_was_consumed(false);
+        self.then_i_see_slide(Basic, 1);
+    }
+
+    pub(super) fn horizontal_wheel_diagonal_cross_axis_ignored(&mut self) {
+        self.given_i_see_slide(Basic, 1);
+        self.when_i_wheel(Basic, WheelDiagonalCrossAxis);
+        self.then_the_wheel_was_consumed(false);
+        self.then_i_see_slide(Basic, 1);
+    }
+
+    pub(super) fn vertical_wheel_cross_axis_ignored(&mut self) {
+        self.given_i_see_slide(Vertical, 1);
+        self.when_i_wheel(Vertical, WheelCrossAxis);
+        self.then_the_wheel_was_consumed(false);
+        self.then_i_see_slide(Vertical, 1);
+    }
+
+    pub(super) fn vertical_wheel_boundary_passes_scroll(&mut self) {
+        self.given_i_see_slide(Vertical, 1);
+        self.when_i_choose(Vertical, Next);
+        self.then_i_see_slide(Vertical, 2);
+        self.when_i_wheel(Vertical, WheelNext);
+        self.then_the_wheel_was_consumed(false);
+        self.then_i_see_slide(Vertical, 2);
+    }
+
     pub(super) fn drag_below_threshold(&mut self) {
         self.given_i_see_slide(Looping, 1);
         self.when_i_release_a_drag(Looping, DragRight(20));

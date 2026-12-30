@@ -165,4 +165,12 @@ pub(crate) trait Backend {
         timeout: Duration,
         open: &mut dyn FnMut() -> Result<()>,
     ) -> Result<()>;
+
+    /// Grant browser permissions for `origin`.
+    fn grant_permissions(&self, _origin: Option<&str>, _permissions: &[&str]) -> Result<()> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "grant browser permissions",
+        })
+    }
 }

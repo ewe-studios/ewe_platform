@@ -1002,6 +1002,8 @@ fn change<const SERVER: bool, T>(
             key == "Radio" || (key == "Slider" && site.owns(document, "slider-copy", event));
         let valid_event = if expects_tap {
             matches!(event.event_name.as_str(), "tap" | "click")
+        } else if key == "Slider" {
+            matches!(event.event_name.as_str(), "change" | "input")
         } else {
             event.event_name == "change"
         };

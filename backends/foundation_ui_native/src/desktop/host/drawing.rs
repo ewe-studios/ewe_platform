@@ -10,7 +10,7 @@ use gpui::{
     Stateful, StatefulInteractiveElement, Styled,
 };
 
-use super::{DesktopNode, Surface};
+use super::{ButtonFocusKey, DesktopNode, Surface};
 
 mod bar_shading;
 mod plot;
@@ -217,6 +217,15 @@ fn dispatch_wheel_change(
     let Some(payload) = color_wheel_payload(bounds, position) else {
         return;
     };
+    let target_name = find_node(surface.view.root(), node_id)
+        .and_then(|target| target.name())
+        .map(str::to_owned);
+    if surface.pending {
+        if let Some(name) = target_name {
+            surface.pending_live_change = Some((name, payload));
+        }
+        return;
+    }
     let Some((action, input)) = find_node(surface.view.root(), node_id)
         .and_then(|target| target.change_value_action(payload))
         .map(|(action, input)| (action.to_owned(), input))
@@ -233,19 +242,21 @@ fn attach_color_wheel_handlers(
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
     let node_id = node.id();
-    let dragging = Rc::new(Cell::new(false));
+    let wheel_key = ButtonFocusKey::from(node);
     let down_bounds = Rc::clone(&wheel_bounds);
-    let down_drag = Rc::clone(&dragging);
+    let down_key = wheel_key.clone();
     let move_bounds = Rc::clone(&wheel_bounds);
-    let move_drag = Rc::clone(&dragging);
-    let up_bounds = wheel_bounds;
-    let up_drag = dragging;
+    let move_key = wheel_key.clone();
+    let up_bounds = Rc::clone(&wheel_bounds);
+    let up_key = wheel_key.clone();
+    let out_bounds = wheel_bounds;
+    let out_key = wheel_key;
 
     view.cursor_crosshair()
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |surface, event: &MouseDownEvent, window, cx| {
-                down_drag.set(true);
+                surface.wheel_drag = Some(down_key.clone());
                 dispatch_wheel_change(
                     surface,
                     node_id,
@@ -258,9 +269,9 @@ fn attach_color_wheel_handlers(
         )
         .on_mouse_move(
             cx.listener(move |surface, event: &MouseMoveEvent, window, cx| {
-                if !move_drag.get() || !event.dragging() {
-                    if !event.dragging() {
-                        move_drag.set(false);
+                if surface.wheel_drag.as_ref() != Some(&move_key) || !event.dragging() {
+                    if !event.dragging() && surface.wheel_drag.as_ref() == Some(&move_key) {
+                        surface.wheel_drag = None;
                     }
                     return;
                 }
@@ -277,13 +288,31 @@ fn attach_color_wheel_handlers(
         .on_mouse_up(
             MouseButton::Left,
             cx.listener(move |surface, event: &MouseUpEvent, window, cx| {
-                if !up_drag.replace(false) {
+                if surface.wheel_drag.as_ref() != Some(&up_key) {
                     return;
                 }
+                surface.wheel_drag = None;
                 dispatch_wheel_change(
                     surface,
                     node_id,
                     up_bounds.get(),
+                    event.position,
+                    window,
+                    cx,
+                );
+            }),
+        )
+        .on_mouse_up_out(
+            MouseButton::Left,
+            cx.listener(move |surface, event: &MouseUpEvent, window, cx| {
+                if surface.wheel_drag.as_ref() != Some(&out_key) {
+                    return;
+                }
+                surface.wheel_drag = None;
+                dispatch_wheel_change(
+                    surface,
+                    node_id,
+                    out_bounds.get(),
                     event.position,
                     window,
                     cx,

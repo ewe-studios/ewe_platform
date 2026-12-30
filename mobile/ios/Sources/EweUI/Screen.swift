@@ -33,7 +33,9 @@ import SwiftUI
     #if os(iOS)
       if tokens.contains("hover-only") && !tokens.contains("notification-close") { return true }
     #endif
-    return tokens.contains("desktop-overlay-trigger") || tokens.contains("hover-tooltip")
+    return tokens.contains("desktop-overlay-trigger")
+      || tokens.contains("hover-tooltip")
+      || tokens.contains("toast-expire")
   }
   static func isNotificationOverlay(_ node: NodeRecord, classTokens: [Substring]) -> Bool {
     if classTokens.contains("notification-stack")
@@ -109,7 +111,10 @@ import SwiftUI
       if n.props[.hidden] != .bool(true) {
         let classes = n.props[.utilityClasses]?.description ?? ""
         let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
-        if classTokens.contains("desktop-overlay-trigger") || classTokens.contains("hover-tooltip") {
+        if classTokens.contains("desktop-overlay-trigger")
+          || classTokens.contains("hover-tooltip")
+          || classTokens.contains("toast-expire")
+        {
           return AnyView(EmptyView())
         }
         #if os(iOS)
@@ -314,6 +319,8 @@ import SwiftUI
             if case .points(let pts) = resolved.width { pts } else { nil }
           let preferredHeight: CGFloat? =
             if case .points(let pts) = resolved.height { pts } else { nil }
+          let prevButton = findCarouselAction(viewport: n, store: screen.store, roleClass: "carousel-previous")
+          let nextButton = findCarouselAction(viewport: n, store: screen.store, roleClass: "carousel-next")
           content = AnyView(
             EweCarouselViewport(
               nodes: childRecords,
@@ -322,7 +329,21 @@ import SwiftUI
               visible: visible,
               gap: gap,
               preferredWidth: preferredWidth,
-              preferredHeight: preferredHeight
+              preferredHeight: preferredHeight,
+              canPrevious: prevButton != nil,
+              canNext: nextButton != nil,
+              onPrevious: prevButton.map { button in
+                {
+                  screen.bridge.send(
+                    .tap, node: button.id, value: button.props[.value]?.description ?? "")
+                }
+              },
+              onNext: nextButton.map { button in
+                {
+                  screen.bridge.send(
+                    .tap, node: button.id, value: button.props[.value]?.description ?? "")
+                }
+              }
             ) { slideNode in
               RecordView(screen: screen, n: slideNode)
             })
@@ -1874,7 +1895,7 @@ extension NodeRecord {
     if [
       .textInput, .searchInput, .toggle, .checkbox, .button, .stack, .scroll,
       .radio, .toggleButton, .textarea, .toolbar, .slider, .select, .combobox,
-      .command, .rangeSlider,
+      .command, .rangeSlider, .drawingSurface,
     ].contains(kind),
       case .text(let name) = props[.id] {
       return .namedControl(kind, name)
@@ -1913,6 +1934,53 @@ extension NodeRecord {
     if case .length(let value, "pt") = props[prop] { return CGFloat(value) }
     return nil
   }
+}
+
+@MainActor private func findCarouselAction(
+  viewport: NodeRecord,
+  store: NodeStore,
+  roleClass: String
+) -> NodeRecord? {
+  guard var root = viewport.parent.flatMap(store.record) else { return nil }
+  var cursor: NodeRecord? = root
+  while let current = cursor {
+    let tokens = (current.props[.utilityClasses]?.description ?? "")
+      .split(whereSeparator: { $0.isWhitespace })
+    if tokens.contains("carousel-controls-x") || tokens.contains("carousel-controls-y") {
+      root = current
+      break
+    }
+    if tokens.contains("carousel-horizontal") || tokens.contains("carousel-vertical") {
+      root = current
+      break
+    }
+    cursor = current.parent.flatMap(store.record)
+  }
+  var queue: [NodeRecord] = [root]
+  var index = 0
+  while index < queue.count {
+    let current = queue[index]
+    index += 1
+    let tokens = (current.props[.utilityClasses]?.description ?? "")
+      .split(whereSeparator: { $0.isWhitespace })
+    if current.id != root.id,
+      tokens.contains("carousel-horizontal") || tokens.contains("carousel-vertical")
+    {
+      continue
+    }
+    if tokens.contains(Substring(roleClass)),
+      current.props[.enabled] != .bool(false),
+      current.actions[.tap] != nil
+    {
+      return current
+    }
+    for childId in current.children {
+      if let child = store.record(childId) {
+        queue.append(child)
+      }
+    }
+  }
+  return nil
 }
 #if canImport(UIKit)
   import UIKit

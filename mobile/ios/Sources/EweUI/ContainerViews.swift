@@ -1,4 +1,9 @@
 import SwiftUI
+#if os(iOS)
+  import UIKit
+#elseif os(macOS)
+  import AppKit
+#endif
 
 /// Configurable layout and auto-dismiss timing for hoisted floating notifications on Apple platforms.
 public struct EweFloatingNotificationConfig: Sendable, Equatable {
@@ -162,6 +167,8 @@ struct EwePercentMaxWidthLayout: Layout {
   let onSelect: (String) -> Void
   @State private var dragHue: Double? = nil
   @State private var dragSat: Double? = nil
+  @State private var isDragging = false
+  @State private var lastSent: String? = nil
 
   private var parsed: (Double, Double) {
     if let valueText {
@@ -190,7 +197,11 @@ struct EwePercentMaxWidthLayout: Layout {
     let sat = min(100.0, max(0.0, (clamped / maxR) * 100.0))
     dragHue = deg
     dragSat = sat
-    onSelect("\(Int(deg.rounded())),\(Int(sat.rounded()))")
+    let payload = "\(Int(deg.rounded())),\(Int(sat.rounded()))"
+    if payload != lastSent {
+      lastSent = payload
+      onSelect(payload)
+    }
   }
 
   var body: some View {
@@ -225,18 +236,28 @@ struct EwePercentMaxWidthLayout: Layout {
           .overlay(Circle().stroke(Color.black.opacity(0.28), lineWidth: 1).padding(-1.25))
           .shadow(color: .black.opacity(0.32), radius: 3, y: 1)
           .position(x: thumbX, y: thumbY)
+          .allowsHitTesting(false)
       }
       .frame(width: proxy.size.width, height: proxy.size.height)
       .contentShape(Rectangle())
       .gesture(
-        DragGesture(minimumDistance: 0)
-          .onChanged { value in update(location: value.location, size: proxy.size) }
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+          .onChanged { value in
+            isDragging = true
+            update(location: value.location, size: proxy.size)
+          }
           .onEnded { value in
             update(location: value.location, size: proxy.size)
-            dragHue = nil
-            dragSat = nil
+            isDragging = false
           }
       )
+      .onChange(of: valueText) { _, _ in
+        if !isDragging {
+          dragHue = nil
+          dragSat = nil
+          lastSent = nil
+        }
+      }
     }
   }
 }
@@ -578,12 +599,19 @@ struct EwePercentMaxWidthLayout: Layout {
   let gap: CGFloat
   let preferredWidth: CGFloat?
   let preferredHeight: CGFloat?
+  var canPrevious: Bool = false
+  var canNext: Bool = false
+  var onPrevious: (() -> Void)? = nil
+  var onNext: (() -> Void)? = nil
   @ViewBuilder let slide: (NodeRecord) -> Slide
+  @Environment(\.layoutDirection) private var layoutDirection
+
+  private var isRtl: Bool { layoutDirection == .rightToLeft }
 
   var body: some View {
     let safeVisible = max(1, visible)
     let clampedPos = max(0, min(position, max(0, nodes.count - safeVisible)))
-    GeometryReader { proxy in
+    let base = GeometryReader { proxy in
       let viewportWidth = max(1, proxy.size.width)
       let viewportHeight = max(1, proxy.size.height)
       if isVertical {
@@ -621,8 +649,138 @@ struct EwePercentMaxWidthLayout: Layout {
     .frame(minWidth: 0, maxWidth: preferredWidth ?? .infinity)
     .frame(height: preferredHeight ?? 180)
     .clipped()
+
+    #if os(iOS)
+      base.background(
+        CarouselPanHook(
+          isVertical: isVertical,
+          isRtl: isRtl,
+          canPrevious: canPrevious,
+          canNext: canNext,
+          onPrevious: onPrevious,
+          onNext: onNext
+        )
+      )
+    #else
+      base.gesture(
+        DragGesture(minimumDistance: 20)
+          .onEnded { value in
+            let primary = isVertical
+              ? value.translation.height
+              : (isRtl ? -value.translation.width : value.translation.width)
+            let cross = isVertical ? value.translation.width : value.translation.height
+            guard abs(primary) >= 24,
+              abs(primary) > abs(cross) || (isVertical && abs(primary) == abs(cross))
+            else { return }
+            if primary < 0 {
+              if canNext { onNext?() }
+            } else if canPrevious {
+              onPrevious?()
+            }
+          }
+      )
+    #endif
   }
 }
+
+#if os(iOS)
+  private struct CarouselPanHook: UIViewRepresentable {
+    var isVertical: Bool
+    var isRtl: Bool
+    var canPrevious: Bool
+    var canNext: Bool
+    var onPrevious: (() -> Void)?
+    var onNext: (() -> Void)?
+
+    func makeUIView(context: Context) -> HookView { HookView() }
+
+    func updateUIView(_ view: HookView, context: Context) {
+      view.isVertical = isVertical
+      view.isRtl = isRtl
+      view.canPrevious = canPrevious
+      view.canNext = canNext
+      view.onPrevious = onPrevious
+      view.onNext = onNext
+      view.bindScrollDependencies()
+    }
+
+    static func dismantleUIView(_ view: HookView, coordinator: ()) { view.detach() }
+
+    final class HookView: UIView, UIGestureRecognizerDelegate {
+      var isVertical = false
+      var isRtl = false
+      var canPrevious = false
+      var canNext = false
+      var onPrevious: (() -> Void)?
+      var onNext: (() -> Void)?
+      private var recognizer: UIPanGestureRecognizer?
+
+      override func didMoveToWindow() {
+        super.didMoveToWindow()
+        detach()
+        guard let window else { return }
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+        pan.cancelsTouchesInView = true
+        pan.delegate = self
+        window.addGestureRecognizer(pan)
+        recognizer = pan
+        bindScrollDependencies()
+      }
+
+      func bindScrollDependencies() {
+        guard let pan = recognizer else { return }
+        var current: UIView? = superview
+        while let view = current {
+          if let scrollView = view as? UIScrollView {
+            scrollView.panGestureRecognizer.require(toFail: pan)
+          }
+          current = view.superview
+        }
+      }
+
+      func detach() {
+        if let recognizer {
+          recognizer.view?.removeGestureRecognizer(recognizer)
+        }
+        recognizer = nil
+      }
+
+      override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === recognizer, let pan = recognizer, window != nil else {
+          return super.gestureRecognizerShouldBegin(gestureRecognizer)
+        }
+        let location = pan.location(in: self)
+        guard bounds.contains(location) else { return false }
+        let velocity = pan.velocity(in: self)
+        let primary = isVertical ? velocity.y : (isRtl ? -velocity.x : velocity.x)
+        let cross = isVertical ? velocity.x : velocity.y
+        if primary == 0 { return false }
+        if abs(primary) < abs(cross) || (!isVertical && abs(primary) == abs(cross)) {
+          return false
+        }
+        return primary < 0 ? canNext : canPrevious
+      }
+
+      @objc private func handlePan(_ pan: UIPanGestureRecognizer) {
+        guard pan.state == .ended else { return }
+        let translation = pan.translation(in: self)
+        let primary = isVertical ? translation.y : (isRtl ? -translation.x : translation.x)
+        let cross = isVertical ? translation.x : translation.y
+        guard abs(primary) > abs(cross) || (isVertical && abs(primary) == abs(cross)) else {
+          return
+        }
+        let span = isVertical ? bounds.height : bounds.width
+        let threshold = max(24, min(64, span * 0.2))
+        guard abs(primary) >= threshold else { return }
+        if primary < 0 {
+          if canNext { onNext?() }
+        } else if canPrevious {
+          onPrevious?()
+        }
+      }
+    }
+  }
+#endif
 
 /// Horizontal wrapping layout for utility classes with flex-wrap: wrap.
 struct EweWrapLayout: Layout {
@@ -1326,7 +1484,8 @@ extension EnvironmentValues {
 @MainActor extension EweScreen {
   func sendButton(_ button: NodeRecord, draft: SheetDraft?) {
     let classes = button.props[.utilityClasses]?.description ?? ""
-    if classes.split(whereSeparator: { $0.isWhitespace }).contains("external-link") {
+    let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
+    if classTokens.contains("external-link") {
       let candidate = button.props[.value]?.description ?? button.props[.source]?.description ?? ""
       if let url = URL(string: candidate),
         let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme)
@@ -1334,16 +1493,40 @@ extension EnvironmentValues {
         _ = store.commands?.run(.openUrl, args: ["url": .text(candidate)])
       }
     }
+    var copyAction: (@MainActor () -> Void)? = nil
+    if classTokens.contains("clipboard-copy-value") {
+      let value = button.props[.value]?.description ?? ""
+      copyAction = { EweScreen.writePasteboard(value) }
+    }
     guard let draft, button.kind == .submitButton else {
-      bridge.send(.tap, node: button.id, value: button.props[.value]?.description ?? "")
+      bridge.send(
+        .tap,
+        node: button.id,
+        value: button.props[.value]?.description ?? "",
+        onAccepted: copyAction
+      )
       return
     }
     let field = submitField(for: button)
     if button.actions[.tap] != nil {
-      bridge.send(.tap, node: button.id, value: field.map(draft.value(for:)) ?? "")
+      bridge.send(
+        .tap,
+        node: button.id,
+        value: field.map(draft.value(for:)) ?? "",
+        onAccepted: copyAction
+      )
     } else if let field {
       bridge.send(.submit, node: field.id, value: draft.value(for: field))
     }
+  }
+
+  static func writePasteboard(_ text: String) {
+    #if os(iOS)
+      UIPasteboard.general.string = text
+    #elseif os(macOS)
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
+    #endif
   }
 
   func submitField(for button: NodeRecord) -> NodeRecord? {
