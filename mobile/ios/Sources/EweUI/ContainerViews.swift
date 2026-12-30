@@ -28,6 +28,8 @@ public struct EweFloatingNotificationConfig: Sendable, Equatable {
   let config: EweFloatingNotificationConfig
   @ViewBuilder let content: () -> Content
   @State private var dismissed = false
+  @Environment(\.eweDesignStyle) private var designStyle
+  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
     if !dismissed {
@@ -55,7 +57,8 @@ public struct EweFloatingNotificationConfig: Sendable, Equatable {
           .frame(maxWidth: config.maxWidth)
           #if os(iOS)
             .background(
-              Color(uiColor: .secondarySystemGroupedBackground),
+              EweTheme.iosSurfaceBackground(
+                .card, designStyle: designStyle, dark: colorScheme == .dark),
               in: RoundedRectangle(cornerRadius: 12)
             )
           #else
@@ -773,6 +776,7 @@ extension View {
   let node: NodeRecord
   @ViewBuilder let content: () -> Content
   @Environment(\.eweDesignStyle) private var designStyle
+  @Environment(\.colorScheme) private var colorScheme
 
   private var anchorId: String? {
     let classes = node.props[.utilityClasses]?.description ?? ""
@@ -886,7 +890,10 @@ extension View {
         ScrollView { panel.padding(inset) }
       }
       #if os(iOS)
-        .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.97), in: shape)
+        .background(
+          EweTheme.iosSurfaceBackground(
+            .card, designStyle: .appleIOS, dark: colorScheme == .dark).opacity(0.97),
+          in: shape)
         .overlay(shape.stroke(Color(uiColor: .separator).opacity(0.45), lineWidth: 0.5))
       #else
         .background(.regularMaterial, in: shape)
@@ -903,11 +910,18 @@ extension View {
         ScrollView { panel.padding(inset) }
       }
       #if os(iOS)
-        .background(Color(uiColor: .systemBackground), in: shape)
+        .background(
+          EweTheme.iosSurfaceBackground(
+            .card, designStyle: .gpuiKit, dark: colorScheme == .dark),
+          in: shape)
+        .overlay(
+          shape.stroke(
+            EweTheme.iosSurfaceBorder(designStyle: .gpuiKit, dark: colorScheme == .dark),
+            lineWidth: 1))
       #else
         .background(.background, in: shape)
+        .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
       #endif
-      .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
     }
   }
 
@@ -1125,7 +1139,10 @@ extension View {
           ScrollView { panel.padding(22) }
         }
         #if os(iOS)
-        .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.96), in: shape)
+        .background(
+          EweTheme.iosSurfaceBackground(
+            .card, designStyle: .appleIOS, dark: colorScheme == .dark).opacity(0.96),
+          in: shape)
         .overlay(shape.stroke(Color(uiColor: .separator).opacity(0.35), lineWidth: 0.5))
         #else
         .background(.regularMaterial, in: shape)
@@ -1141,11 +1158,18 @@ extension View {
           ScrollView { panel.padding(16) }
         }
         #if os(iOS)
-        .background(Color(uiColor: .systemBackground), in: shape)
+        .background(
+          EweTheme.iosSurfaceBackground(
+            .card, designStyle: .gpuiKit, dark: colorScheme == .dark),
+          in: shape)
+        .overlay(
+          shape.stroke(
+            EweTheme.iosSurfaceBorder(designStyle: .gpuiKit, dark: colorScheme == .dark),
+            lineWidth: 1))
         #else
         .background(.background, in: shape)
-        #endif
         .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
+        #endif
         .frame(maxWidth: customWidth ?? .infinity)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
@@ -1214,6 +1238,7 @@ extension EnvironmentValues {
   @ViewBuilder let content: () -> Content
   @State private var draft = SheetDraft()
   @Environment(\.eweDesignStyle) private var designStyle
+  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
     let topRadius: CGFloat = designStyle == .appleIOS ? 32 : 8
@@ -1238,12 +1263,14 @@ extension EnvironmentValues {
       #if os(iOS)
         shape
           .fill(
-            designStyle == .appleIOS
-              ? Color(uiColor: .secondarySystemGroupedBackground)
-              : Color(uiColor: .systemBackground))
+            EweTheme.iosSurfaceBackground(
+              .card, designStyle: designStyle, dark: colorScheme == .dark))
           .overlay(
             designStyle == .gpuiKit
-              ? shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1) : nil)
+              ? shape.stroke(
+                EweTheme.iosSurfaceBorder(designStyle: .gpuiKit, dark: colorScheme == .dark),
+                lineWidth: 1)
+              : nil)
           .shadow(
             color: designStyle == .appleIOS ? Color.black.opacity(0.18) : .clear,
             radius: 20, x: 0, y: -4)

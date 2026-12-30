@@ -137,14 +137,9 @@
         classes, dark: colorScheme == .dark, compact: horizontalSizeClass == .compact)
       NavigationStack {
         ZStack {
-          if designStyle == .appleIOS {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
-          } else if let background = style.background {
-            background.ignoresSafeArea()
-          } else {
-            let canvasHex = colorScheme == .dark ? "#09090B" : "#F4F4F5"
-            (EweTheme.color(canvasHex) ?? Color(uiColor: .systemGroupedBackground)).ignoresSafeArea()
-          }
+          EweTheme.iosSurfaceBackground(
+            .canvas, designStyle: designStyle, dark: colorScheme == .dark
+          ).ignoresSafeArea()
           let pageSpacing =
             horizontalSizeClass == .compact && !hasList
             ? min(style.gap ?? 10, 10)
