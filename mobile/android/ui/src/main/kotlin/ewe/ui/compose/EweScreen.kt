@@ -36,9 +36,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -2411,7 +2410,15 @@ private fun RenderContent(
                     } else {
                         m
                     }
-                    if (isBothScroll) {
+                    if (isBothScroll && LocalInsideVerticalScroll.current && !hasExplicitHeight) {
+                        Column(
+                            boundedMod.horizontalScroll(rememberScrollState(), enabled = scroll),
+                        ) {
+                            CompositionLocalProvider(LocalInsideHorizontalScroll provides true) {
+                                children()
+                            }
+                        }
+                    } else if (isBothScroll) {
                         Column(
                             boundedMod
                                 .verticalScroll(rememberScrollState(), enabled = scroll)
@@ -2873,20 +2880,17 @@ private fun ColorWheelCanvas(
         onSelect("${kotlin.math.round(nextHue).toInt()},${kotlin.math.round(nextSat).toInt()}")
     }
 
+    val insideVerticalScroll = LocalInsideVerticalScroll.current
     val interactiveMod = modifier
         .let { if (contentDescription != null) it.semantics { this.contentDescription = contentDescription } else it }
-        .pointerInput(Unit) {
-            detectTapGestures { offset -> updateAt(offset, size) }
-        }
-        .pointerInput(Unit) {
-            detectDragGestures(
-                onDragStart = { offset -> updateAt(offset, size) },
-                onDrag = { change, _ ->
-                    change.consume()
-                    updateAt(change.position, size)
-                },
-            )
-        }
+        .scrollSafePointerInput(
+            insideVerticalScroll,
+            yieldVerticalDrag = insideVerticalScroll,
+            horizontalOnly = false,
+            onTap = { offset -> updateAt(offset, size) },
+            onDragStart = { offset -> updateAt(offset, size) },
+            onDrag = { position -> updateAt(position, size) },
+        )
 
     Canvas(interactiveMod) {
         val side = minOf(size.width, size.height)
@@ -3070,22 +3074,21 @@ private fun DrawingCanvas(
     }
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val canvasMod = if (interactive) {
-        baseMod
-            .pointerInput(drawing, readings) {
-                detectTapGestures { tap ->
-                    selectedMark = nearestMark(tap, size.width.toFloat(), size.height.toFloat(), density)
-                }
-            }
-            .pointerInput(drawing, readings) {
-                detectHorizontalDragGestures(
-                    onDragStart = { start ->
-                        selectedMark = nearestMark(start, size.width.toFloat(), size.height.toFloat(), density)
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        selectedMark = nearestMark(change.position, size.width.toFloat(), size.height.toFloat(), density)
-                    },
-                )
-            }
+        baseMod.scrollSafePointerInput(
+            drawing,
+            readings,
+            yieldVerticalDrag = true,
+            horizontalOnly = true,
+            onTap = { tap ->
+                selectedMark = nearestMark(tap, size.width.toFloat(), size.height.toFloat(), density)
+            },
+            onDragStart = { start ->
+                selectedMark = nearestMark(start, size.width.toFloat(), size.height.toFloat(), density)
+            },
+            onDrag = { position ->
+                selectedMark = nearestMark(position, size.width.toFloat(), size.height.toFloat(), density)
+            },
+        )
     } else {
         baseMod
     }
@@ -4293,6 +4296,56 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
                 }
             }
         }
+        }
+    }
+}
+
+/**
+ * Handle tap and drag events without stealing vertical scroll from a parent container.
+ */
+private fun Modifier.scrollSafePointerInput(
+    vararg keys: Any?,
+    yieldVerticalDrag: Boolean,
+    horizontalOnly: Boolean,
+    onTap: androidx.compose.ui.input.pointer.PointerInputScope.(Offset) -> Unit,
+    onDragStart: androidx.compose.ui.input.pointer.PointerInputScope.(Offset) -> Unit,
+    onDrag: androidx.compose.ui.input.pointer.PointerInputScope.(Offset) -> Unit,
+): Modifier = pointerInput(*keys) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (down.isConsumed) return@awaitEachGesture
+        val slop = viewConfiguration.touchSlop
+        var dragging = false
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (change.isConsumed) break
+            if (!change.pressed) {
+                if (!dragging && (change.position - down.position).getDistance() <= slop) {
+                    change.consume()
+                    onTap(change.position)
+                } else if (dragging) {
+                    change.consume()
+                }
+                break
+            }
+            val delta = change.position - down.position
+            if (!dragging) {
+                val dx = kotlin.math.abs(delta.x)
+                val dy = kotlin.math.abs(delta.y)
+                if (delta.getDistance() > slop) {
+                    if ((yieldVerticalDrag || horizontalOnly) && dy > dx) {
+                        // Leave vertical movement unconsumed so outer scroll containers scroll.
+                        break
+                    }
+                    dragging = true
+                    change.consume()
+                    onDragStart(change.position)
+                }
+            } else {
+                change.consume()
+                onDrag(change.position)
+            }
         }
     }
 }

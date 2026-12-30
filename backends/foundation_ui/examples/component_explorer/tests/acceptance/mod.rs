@@ -65,6 +65,8 @@ mod settings;
 #[cfg(feature = "server")]
 #[path = "controls/sheet/live.rs"]
 mod sheet;
+#[cfg(feature = "android-acceptance")]
+mod shell_scroll_android;
 #[cfg(feature = "server")]
 pub(crate) mod support;
 #[cfg(feature = "server")]
