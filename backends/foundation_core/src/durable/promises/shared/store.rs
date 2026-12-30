@@ -3,15 +3,15 @@
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::NameLimits;
 use crate::durable::promises::shared::types::{
-    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
-    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
-    DeleteScheduleRequest, LockTaskRequest, OperationalMetrics, OperationalMetricsQuery,
-    PauseScheduleRequest, Promise, PromiseId, QuarantineListQuery, QuarantinePage,
-    QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule,
-    ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest,
-    UpdateDocumentRequest,
+    AncestrySnapshot, AuditDeleteFilter, AuditEventPage, AuditEventQuery, AuditStreamFilter,
+    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
+    DeadLetterQuery, DeleteScheduleRequest, LockTaskRequest, OperationalMetrics,
+    OperationalMetricsQuery, PauseScheduleRequest, Promise, PromiseId, PromisePage,
+    PromiseStreamFilter, QuarantineListQuery, QuarantinePage, QuarantineRecord, ReleaseLockRequest,
+    RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery,
+    SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
+    TriggerOutcome, TriggerPromiseRequest, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
@@ -166,4 +166,21 @@ pub trait PromiseStore: Send + Sync {
 
     /// Lists dead-letter promises matching `query` in deterministic `(settled_at DESC, id DESC)` order.
     fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage>;
+
+    /// Lists one bounded page of promises matching `filter` in `(created_at ASC, id ASC)` order.
+    fn list_promises_page(
+        &self,
+        filter: PromiseStreamFilter,
+        cursor: Option<String>,
+    ) -> PromiseFuture<'_, PromisePage>;
+
+    /// Lists one bounded page of audit events matching `filter` with `seq > after_seq` in `seq ASC` order.
+    fn list_audit_page(
+        &self,
+        filter: AuditStreamFilter,
+        after_seq: Option<u64>,
+    ) -> PromiseFuture<'_, AuditEventPage>;
+
+    /// Deletes audit log entries matching `filter` and returns the number of deleted rows.
+    fn delete_audit_logs(&self, filter: AuditDeleteFilter) -> PromiseFuture<'_, u64>;
 }

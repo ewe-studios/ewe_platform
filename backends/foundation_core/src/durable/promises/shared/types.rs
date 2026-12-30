@@ -1800,6 +1800,10 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `100`, matching `max_audit_page_size` and `max_schedule_page_size`.
     pub max_list_limit: usize,
+    /// Maximum number of audit identifiers deleted per Structured Query Language (SQL) statement in `AuditDeleteFilter::ByIds`.
+    ///
+    /// Defaults to `500`, staying well below SQLite bind parameter limits.
+    pub audit_delete_batch_size: usize,
 }
 
 impl Default for PromiseConfig {
@@ -1828,6 +1832,7 @@ impl Default for PromiseConfig {
             max_calendar_active_windows: 64,
             max_calendar_json_bytes: 65_536,
             max_list_limit: 100,
+            audit_delete_batch_size: 500,
         }
     }
 }
@@ -1991,6 +1996,15 @@ impl PromiseConfig {
     #[must_use]
     pub const fn with_max_list_limit(mut self, limit: usize) -> Self {
         self.max_list_limit = limit;
+        self
+    }
+
+    /// Sets the maximum number of audit identifiers deleted per batch in `AuditDeleteFilter::ByIds`.
+    ///
+    /// Values less than `1` clamp to `1`.
+    #[must_use]
+    pub const fn with_audit_delete_batch_size(mut self, batch_size: usize) -> Self {
+        self.audit_delete_batch_size = if batch_size == 0 { 1 } else { batch_size };
         self
     }
 }
@@ -3403,4 +3417,165 @@ pub struct DeadLetterPage {
     pub items: Vec<Promise>,
     /// Opaque cursor for the next page, or `None` when no further items exist.
     pub next_cursor: Option<String>,
+}
+
+/// Unique deterministic identifier of one [`PromiseAuditEvent`].
+pub type AuditEntryId = UuidV8;
+
+/// Alias for [`AuditEventPage`] returned by `list_audit_page`.
+pub type AuditPage = AuditEventPage;
+
+/// Filter and page-size parameters for paginated promise streaming (`list_promises_page`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PromiseStreamFilter {
+    /// Coordinated Universal Time (UTC) time window applied to `created_at`.
+    #[serde(default)]
+    pub time_filter: MetricsTimeFilter,
+    /// Optional exact promise status filter.
+    #[serde(default)]
+    pub status: Option<PromiseStatus>,
+    /// Optional exact action name filter.
+    #[serde(default)]
+    pub action_name: Option<String>,
+    /// Optional root workflow scope filter (matched case-insensitively).
+    #[serde(default)]
+    pub root_scope: Option<String>,
+    /// Optional flat ancestry group identifier filter (normalized to lowercase).
+    #[serde(default)]
+    pub ancestry_group_id: Option<String>,
+    /// Requested page size, clamped to `1..=PromiseConfig::max_list_limit`.
+    #[serde(default)]
+    pub page_size: Option<usize>,
+}
+
+impl PromiseStreamFilter {
+    /// Sets the UTC time window applied to `created_at`.
+    #[must_use]
+    pub const fn with_time_filter(mut self, time_filter: MetricsTimeFilter) -> Self {
+        self.time_filter = time_filter;
+        self
+    }
+
+    /// Filters promises by exact [`PromiseStatus`].
+    #[must_use]
+    pub const fn with_status(mut self, status: PromiseStatus) -> Self {
+        self.status = Some(status);
+        self
+    }
+
+    /// Filters promises by exact `action_name`.
+    #[must_use]
+    pub fn with_action_name(mut self, action_name: impl Into<String>) -> Self {
+        self.action_name = Some(action_name.into());
+        self
+    }
+
+    /// Filters promises by root workflow scope (matched case-insensitively).
+    #[must_use]
+    pub fn with_root_scope(mut self, root_scope: impl Into<String>) -> Self {
+        self.root_scope = Some(root_scope.into());
+        self
+    }
+
+    /// Filters promises by flat `ancestry_group_id` (normalized to lowercase).
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, ancestry_group_id: impl Into<String>) -> Self {
+        self.ancestry_group_id = Some(ancestry_group_id.into());
+        self
+    }
+
+    /// Sets the requested maximum number of promises per page.
+    #[must_use]
+    pub const fn with_page_size(mut self, page_size: usize) -> Self {
+        self.page_size = Some(page_size);
+        self
+    }
+}
+
+/// Paginated list of promises ordered by `(created_at ASC, id ASC)`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PromisePage {
+    /// Matching promises in deterministic `(created_at ASC, id ASC)` order.
+    pub items: Vec<Promise>,
+    /// Opaque keyset cursor `"{created_at}_{promise_id}"` for the next page, or `None` when done.
+    pub next_cursor: Option<String>,
+}
+
+/// Filter and page-size parameters for paginated audit streaming (`list_audit_page`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuditStreamFilter {
+    /// Restricts results to events for one promise.
+    #[serde(default)]
+    pub promise_id: Option<PromiseId>,
+    /// Restricts results to events matching this root scope (matched case-insensitively).
+    #[serde(default)]
+    pub root_scope: Option<String>,
+    /// Restricts results to events whose promise belongs to this ancestry group (normalized to lowercase).
+    #[serde(default)]
+    pub ancestry_group_id: Option<String>,
+    /// Restricts results to one [`AuditEventType`].
+    #[serde(default)]
+    pub event_type: Option<AuditEventType>,
+    /// UTC time window applied to `occurred_at`.
+    #[serde(default)]
+    pub time_filter: MetricsTimeFilter,
+    /// Requested page size, clamped to `1..=PromiseConfig::max_audit_page_size`.
+    #[serde(default)]
+    pub page_size: Option<usize>,
+}
+
+impl AuditStreamFilter {
+    /// Restricts results to events for one [`PromiseId`].
+    #[must_use]
+    pub const fn with_promise_id(mut self, promise_id: PromiseId) -> Self {
+        self.promise_id = Some(promise_id);
+        self
+    }
+
+    /// Restricts results to events matching `root_scope` (matched case-insensitively).
+    #[must_use]
+    pub fn with_root_scope(mut self, root_scope: impl Into<String>) -> Self {
+        self.root_scope = Some(root_scope.into());
+        self
+    }
+
+    /// Restricts results to events whose promise belongs to `ancestry_group_id`.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, ancestry_group_id: impl Into<String>) -> Self {
+        self.ancestry_group_id = Some(ancestry_group_id.into());
+        self
+    }
+
+    /// Restricts results to one [`AuditEventType`].
+    #[must_use]
+    pub const fn with_event_type(mut self, event_type: AuditEventType) -> Self {
+        self.event_type = Some(event_type);
+        self
+    }
+
+    /// Sets the UTC time window applied to `occurred_at`.
+    #[must_use]
+    pub const fn with_time_filter(mut self, time_filter: MetricsTimeFilter) -> Self {
+        self.time_filter = time_filter;
+        self
+    }
+
+    /// Sets the requested maximum number of audit events per page.
+    #[must_use]
+    pub const fn with_page_size(mut self, page_size: usize) -> Self {
+        self.page_size = Some(page_size);
+        self
+    }
+}
+
+/// Target selector for pruning audit log entries via `delete_audit_logs`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AuditDeleteFilter {
+    /// Deletes every audit log entry in the store.
+    All,
+    /// Deletes audit log entries whose `event_id` is in the provided list.
+    ByIds(Vec<AuditEntryId>),
+    /// Deletes audit log entries matching all predicates in the filter (`page_size` is ignored).
+    Matching(AuditStreamFilter),
 }

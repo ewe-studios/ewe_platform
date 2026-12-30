@@ -3,19 +3,25 @@
 use crate::promises::core::config::{
     PromiseServerConfig, PromiseServerError, RegisterWorkerPayload, WorkerRegistration,
 };
+use crate::promises::hooks::handle::PromiseServerHandleBackend;
+use crate::promises::hooks::{
+    HookConfig, HookError, HookRuntimeHandle, PromiseServerHandle, QuarantineAlertBridge,
+    ServerHook, StreamEventHook,
+};
 use foundation_compact::crypto::SignatureVerifier;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
-    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
-    DeleteScheduleRequest, LockTaskRequest, OperationalMetrics, OperationalMetricsQuery,
-    PauseScheduleRequest, Promise, PromiseId, PromiseStore, PromiseStoreError, QuarantineListQuery,
-    QuarantinePage, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest,
-    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, TaskStatus, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest,
-    UpdateDocumentRequest,
+    AncestrySnapshot, AuditDeleteFilter, AuditEventPage, AuditEventQuery, AuditStreamFilter,
+    CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
+    DeadLetterQuery, DeleteScheduleRequest, LockTaskRequest, OperationalMetrics,
+    OperationalMetricsQuery, PauseScheduleRequest, Promise, PromiseId, PromisePage, PromiseStore,
+    PromiseStoreError, PromiseStreamFilter, QuarantineListQuery, QuarantinePage, QuarantineRecord,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId,
+    ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest,
+    TaskStatus, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest, UpdateDocumentRequest,
 };
+use foundation_core::durable::streams::shared::{DurableStreamVfs, StreamName};
 use futures::future::BoxFuture;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -42,6 +48,14 @@ pub struct PromiseServer<S: PromiseStore> {
     workers: Mutex<BTreeMap<WorkerKey, WorkerRegistration>>,
     notifier: Option<Arc<dyn WorkerNotifier>>,
     notify_cursor: AtomicUsize,
+    hook_config: HookConfig,
+    default_event_stream_vfs: Option<Arc<dyn DurableStreamVfs>>,
+    audit_stream_vfs: Option<Arc<dyn DurableStreamVfs>>,
+    quarantine_stream_vfs: Option<Arc<dyn DurableStreamVfs>>,
+    prefix_stream_vfs: BTreeMap<StreamName, Arc<dyn DurableStreamVfs>>,
+    quarantine_alert_bridge: Option<Arc<QuarantineAlertBridge>>,
+    registered_hooks: Vec<Arc<dyn ServerHook>>,
+    registered_stream_hooks: Vec<Arc<dyn StreamEventHook>>,
 }
 
 impl<S: PromiseStore> PromiseServer<S> {
@@ -61,6 +75,14 @@ impl<S: PromiseStore> PromiseServer<S> {
             workers: Mutex::new(BTreeMap::new()),
             notifier: None,
             notify_cursor: AtomicUsize::new(0),
+            hook_config: HookConfig::default(),
+            default_event_stream_vfs: None,
+            audit_stream_vfs: None,
+            quarantine_stream_vfs: None,
+            prefix_stream_vfs: BTreeMap::new(),
+            quarantine_alert_bridge: None,
+            registered_hooks: Vec::new(),
+            registered_stream_hooks: Vec::new(),
         }
     }
 
@@ -69,6 +91,72 @@ impl<S: PromiseStore> PromiseServer<S> {
     pub fn with_notifier(mut self, notifier: Arc<dyn WorkerNotifier>) -> Self {
         self.notifier = Some(notifier);
         self
+    }
+
+    /// Configures hook queue, batch, and prefix-stream limits.
+    #[must_use]
+    pub const fn with_hook_config(mut self, config: HookConfig) -> Self {
+        self.hook_config = config;
+        self
+    }
+
+    /// Sets the default [`DurableStreamVfs`] used for event streams without a specific override.
+    #[must_use]
+    pub fn with_default_event_stream_vfs(mut self, vfs: Arc<dyn DurableStreamVfs>) -> Self {
+        self.default_event_stream_vfs = Some(vfs);
+        self
+    }
+
+    /// Sets the [`DurableStreamVfs`] override for the `"audit"` durable event stream.
+    #[must_use]
+    pub fn with_audit_stream_vfs(mut self, vfs: Arc<dyn DurableStreamVfs>) -> Self {
+        self.audit_stream_vfs = Some(vfs);
+        self
+    }
+
+    /// Sets the [`DurableStreamVfs`] override for the `"quarantine"` durable event stream.
+    #[must_use]
+    pub fn with_quarantine_stream_vfs(mut self, vfs: Arc<dyn DurableStreamVfs>) -> Self {
+        self.quarantine_stream_vfs = Some(vfs);
+        self
+    }
+
+    /// Sets a [`DurableStreamVfs`] override for one named prefix durable event stream.
+    #[must_use]
+    pub fn with_prefix_stream_vfs(
+        mut self,
+        stream_name: StreamName,
+        vfs: Arc<dyn DurableStreamVfs>,
+    ) -> Self {
+        self.prefix_stream_vfs.insert(stream_name, vfs);
+        self
+    }
+
+    /// Wires a shared [`QuarantineAlertBridge`] so store quarantine alerts flow into the `"quarantine"` stream.
+    #[must_use]
+    pub fn with_quarantine_alert_bridge(mut self, bridge: Arc<QuarantineAlertBridge>) -> Self {
+        self.quarantine_alert_bridge = Some(bridge);
+        self
+    }
+
+    /// Registers a low-level [`ServerHook`] to attach when [`PromiseServer::attach_hooks`] runs.
+    #[must_use]
+    pub fn with_hook(mut self, hook: Arc<dyn ServerHook>) -> Self {
+        self.registered_hooks.push(hook);
+        self
+    }
+
+    /// Registers a stream-driven [`StreamEventHook`] to attach when [`PromiseServer::attach_hooks`] runs.
+    #[must_use]
+    pub fn with_stream_hook(mut self, hook: Arc<dyn StreamEventHook>) -> Self {
+        self.registered_stream_hooks.push(hook);
+        self
+    }
+
+    /// Returns the active [`HookConfig`].
+    #[must_use]
+    pub const fn hook_config(&self) -> &HookConfig {
+        &self.hook_config
     }
 
     /// Returns a shared reference to the underlying [`PromiseStore`].
@@ -735,5 +823,153 @@ impl<S: PromiseStore> PromiseServer<S> {
             .list_dead_letters(query)
             .await
             .map_err(PromiseServerError::from)
+    }
+
+    /// Lists one bounded page of promises matching `filter` in `(created_at ASC, id ASC)` order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when query validation or storage fails.
+    pub async fn list_promises_page(
+        &self,
+        filter: PromiseStreamFilter,
+        cursor: Option<String>,
+    ) -> Result<PromisePage, PromiseServerError> {
+        self.store
+            .list_promises_page(filter, cursor)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Lists one bounded page of audit events matching `filter` in ascending `seq` order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when query validation or storage fails.
+    pub async fn list_audit_page(
+        &self,
+        filter: AuditStreamFilter,
+        after_seq: Option<u64>,
+    ) -> Result<AuditEventPage, PromiseServerError> {
+        self.store
+            .list_audit_page(filter, after_seq)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+
+    /// Deletes audit log entries matching `filter` and returns the deleted row count.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseServerError`] when filter validation or storage fails.
+    pub async fn delete_audit_logs(
+        &self,
+        filter: AuditDeleteFilter,
+    ) -> Result<u64, PromiseServerError> {
+        self.store
+            .delete_audit_logs(filter)
+            .await
+            .map_err(PromiseServerError::from)
+    }
+}
+
+impl<S: PromiseStore + 'static> PromiseServer<S> {
+    /// Returns a type-erased [`PromiseServerHandle`] for reading, streaming, and pruning audit logs.
+    #[must_use]
+    pub fn handle(self: &Arc<Self>) -> PromiseServerHandle {
+        let server: Arc<Self> = Arc::clone(self);
+        let backend: Arc<dyn PromiseServerHandleBackend> = server;
+        PromiseServerHandle::new(backend)
+    }
+
+    /// Validates subscriptions, initializes subscribed durable streams, and attaches registered hooks.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`HookError`] when validation fails, hooks are already attached, or stream setup fails.
+    #[allow(clippy::unused_async)]
+    pub async fn attach_hooks(self: &Arc<Self>) -> Result<HookRuntimeHandle, HookError> {
+        let _ = (
+            &self.default_event_stream_vfs,
+            &self.audit_stream_vfs,
+            &self.quarantine_stream_vfs,
+            &self.prefix_stream_vfs,
+            &self.quarantine_alert_bridge,
+            &self.registered_hooks,
+            &self.registered_stream_hooks,
+        );
+        todo!("Story 14 Step 3")
+    }
+}
+
+impl<S: PromiseStore + 'static> PromiseServerHandleBackend for PromiseServer<S> {
+    fn get_by_id(
+        &self,
+        id: PromiseId,
+    ) -> BoxFuture<'_, Result<Option<Promise>, PromiseServerError>> {
+        Box::pin(async move { Self::get_by_id(self, id).await })
+    }
+
+    fn get_by_name<'a>(
+        &'a self,
+        unique_name: &'a str,
+    ) -> BoxFuture<'a, Result<Option<Promise>, PromiseServerError>> {
+        Box::pin(async move { Self::get_by_name(self, unique_name).await })
+    }
+
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> BoxFuture<'a, Result<Option<QuarantineRecord>, PromiseServerError>> {
+        Box::pin(async move { Self::get_quarantine(self, action_name, version, scope_key).await })
+    }
+
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> BoxFuture<'a, Result<AncestrySnapshot, PromiseServerError>> {
+        Box::pin(async move {
+            Self::get_ancestry_latest(self, ancestry_group_id, exclude_promise_id).await
+        })
+    }
+
+    fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> BoxFuture<'_, Result<OperationalMetrics, PromiseServerError>> {
+        Box::pin(async move { Self::get_operational_metrics(self, query).await })
+    }
+
+    fn list_dead_letters(
+        &self,
+        query: DeadLetterQuery,
+    ) -> BoxFuture<'_, Result<DeadLetterPage, PromiseServerError>> {
+        Box::pin(async move { Self::list_dead_letters(self, query).await })
+    }
+
+    fn list_promises_page_owned(
+        self: Arc<Self>,
+        filter: PromiseStreamFilter,
+        cursor: Option<String>,
+    ) -> BoxFuture<'static, Result<PromisePage, PromiseServerError>> {
+        Box::pin(async move { Self::list_promises_page(&self, filter, cursor).await })
+    }
+
+    fn list_audit_page_owned(
+        self: Arc<Self>,
+        filter: AuditStreamFilter,
+        after_seq: Option<u64>,
+    ) -> BoxFuture<'static, Result<AuditEventPage, PromiseServerError>> {
+        Box::pin(async move { Self::list_audit_page(&self, filter, after_seq).await })
+    }
+
+    fn delete_audit_logs(
+        &self,
+        filter: AuditDeleteFilter,
+    ) -> BoxFuture<'_, Result<u64, PromiseServerError>> {
+        Box::pin(async move { Self::delete_audit_logs(self, filter).await })
     }
 }

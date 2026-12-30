@@ -3856,6 +3856,29 @@ impl<Q: QueryStore + 'static> PromiseStore for SqlitePromiseStore<Q> {
     fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage> {
         Box::pin(async move { self.list_dead_letters_inner(&query).await })
     }
+
+    fn list_promises_page(
+        &self,
+        _filter: foundation_core::durable::promises::shared::PromiseStreamFilter,
+        _cursor: Option<String>,
+    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::PromisePage> {
+        Box::pin(async move { todo!("Story 14 Step 2") })
+    }
+
+    fn list_audit_page(
+        &self,
+        _filter: foundation_core::durable::promises::shared::AuditStreamFilter,
+        _after_seq: Option<u64>,
+    ) -> PromiseFuture<'_, AuditEventPage> {
+        Box::pin(async move { todo!("Story 14 Step 2") })
+    }
+
+    fn delete_audit_logs(
+        &self,
+        _filter: foundation_core::durable::promises::shared::AuditDeleteFilter,
+    ) -> PromiseFuture<'_, u64> {
+        Box::pin(async move { todo!("Story 14 Step 2") })
+    }
 }
 
 impl<Q: QueryStore + 'static> SqlitePromiseStore<Q> {

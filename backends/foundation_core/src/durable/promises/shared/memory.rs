@@ -3617,6 +3617,29 @@ impl PromiseStore for MemoryPromiseStore {
     fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage> {
         Box::pin(async move { self.list_dead_letters_inner(&query) })
     }
+
+    fn list_promises_page(
+        &self,
+        _filter: crate::durable::promises::shared::PromiseStreamFilter,
+        _cursor: Option<String>,
+    ) -> PromiseFuture<'_, crate::durable::promises::shared::PromisePage> {
+        Box::pin(async move { todo!("Story 14 Step 2") })
+    }
+
+    fn list_audit_page(
+        &self,
+        _filter: crate::durable::promises::shared::AuditStreamFilter,
+        _after_seq: Option<u64>,
+    ) -> PromiseFuture<'_, AuditEventPage> {
+        Box::pin(async move { todo!("Story 14 Step 2") })
+    }
+
+    fn delete_audit_logs(
+        &self,
+        _filter: crate::durable::promises::shared::AuditDeleteFilter,
+    ) -> PromiseFuture<'_, u64> {
+        Box::pin(async move { todo!("Story 14 Step 2") })
+    }
 }
 
 fn encode_dead_letter_cursor(settled_at: u64, id: PromiseId) -> String {

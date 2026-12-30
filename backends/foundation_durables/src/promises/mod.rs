@@ -3,6 +3,7 @@
 
 pub mod client;
 pub mod core;
+pub mod hooks;
 pub mod http;
 pub mod proto;
 
@@ -19,6 +20,12 @@ pub use core::{
     promise_router, PromiseRpcService, PromiseServer, PromiseServerConfig, PromiseServerError,
     RegisterWorkerPayload, TriggerInboxBatchReport, TriggerInboxConfig, TriggerStreamHandle,
     TriggerStreamMessage, TriggerStreamReader, WorkerNotifier, WorkerRegistration,
+};
+pub use hooks::{
+    AuditPageStream, DurableEventStreams, HookConfig, HookError, HookNotification,
+    HookRuntimeHandle, HookSignal, HookSubscription, PromiseLifecycleEvent, PromisePageStream,
+    PromiseServerHandle, QuarantineAlertBridge, ServerEvent, ServerHook, ServerHookContext,
+    StreamEventHook,
 };
 pub use http::{HttpJsonResponse, PromiseJsonRouter};
 
