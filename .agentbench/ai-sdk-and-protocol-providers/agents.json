@@ -1,9 +1,97 @@
 {
   "version": 1,
-  "revision": 2,
+  "revision": 13,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
-  "agents": {},
+  "agents": {
+    "feature-matrix-mapper": {
+      "name": "feature-matrix-mapper",
+      "record": "workers/feature-matrix-mapper.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Execute Task 01 (01-map-the-feature-matrix) and write feature-matrix.md",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "4985c740-e661-4981-aeb9-81ef0311201e",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "check-01-feature-map": {
+      "name": "check-01-feature-map",
+      "record": "workers/check-01-feature-map.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run Task 01 check 01-feature-map and verify feature-matrix.md against task.md done-when",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "5a28c3e3-469b-4627-b0a6-60a58311201e",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "check-01-feature-map-2": {
+      "name": "check-01-feature-map-2",
+      "record": "workers/check-01-feature-map-2.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fresh re-verification of Task 01 check 01-feature-map and done-when criteria",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "83817153-f3f4-4394-a259-066114e3d62e",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    }
+  },
   "coordination": {
     "schedule": {
       "strategy": "repeating_backoff",
@@ -16,9 +104,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 0,
-    "last_event": 0,
-    "reviewed_through": 0,
+    "sequence": 6,
+    "last_event": 3,
+    "reviewed_through": 3,
     "remaining_work": "none",
     "events": []
   },
@@ -29,7 +117,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 1,
+    "revision": 3,
     "resume_required": true,
     "pending": false,
     "history": [],

@@ -1,6 +1,6 @@
 ---
 id: task-01
-status: pending
+status: completed
 depends-on: []
 blocks: [story-01]
 checks: [01-feature-map]

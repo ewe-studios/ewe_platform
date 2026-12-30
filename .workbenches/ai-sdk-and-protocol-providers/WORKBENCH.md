@@ -57,4 +57,4 @@ Use **Valtron** (`#[valtron::test]` or `#[valtron_test]`) for asynchronous execu
 
 ## Current focus
 
-Run workbench setup and Task 01 (`01-map-the-feature-matrix`), then review the [goal](GOAL.md), [releases](RELEASE.md), and [research summary](research/01-runtime-and-protocols.md) with the owner to start Story 01. See [progress](progress.md).
+Task 01 (`01-map-the-feature-matrix`) is complete; confirm the first focus story (default: Story 01 `01-js-provider-runtime`) with the owner and start Story 01 domain exploration. See [progress](progress.md).
