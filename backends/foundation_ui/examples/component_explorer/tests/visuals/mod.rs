@@ -25,6 +25,7 @@ mod input;
 mod menu;
 mod message;
 mod notification;
+mod popover;
 mod radio;
 mod select;
 mod sheet;

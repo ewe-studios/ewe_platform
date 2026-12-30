@@ -632,20 +632,37 @@ function popupAnchorId(popup) {
   return null;
 }
 
+const ANCHORED_POPOVER_SELECTOR = [
+  '.picker-popover[class*="popup-anchor-"]',
+  '#color-picker-popup[class*="popup-anchor-"]',
+  '.popover[class*="popup-anchor-"]:not(.menu-entries):not(.popup-dropdown):not(.button-demo-menu):not(.accordion-menu):not(.kit-alert-menu):not(.kit-combo-popup):not(.kit-ig-popover-panel)',
+].join(', ');
+
 function activeAnchoredPopovers(doc) {
   if (!doc?.querySelectorAll) return [];
-  return Array.from(
-    doc.querySelectorAll('.picker-popover[class*="popup-anchor-"], #color-picker-popup[class*="popup-anchor-"]'),
-  ).filter(node => node.isConnected && !node.closest("[hidden]"));
+  return Array.from(doc.querySelectorAll(ANCHORED_POPOVER_SELECTOR)).filter(
+    node => node.isConnected && !node.closest("[hidden]"),
+  );
 }
 
 function activeDismissiblePopovers(doc) {
   if (!doc?.querySelectorAll) return [];
   return Array.from(
-    doc.querySelectorAll(
-      '.picker-popover[class*="popup-anchor-"], #color-picker-popup[class*="popup-anchor-"], .popup-dropdown[class*="popup-anchor-"]',
-    ),
+    doc.querySelectorAll(`${ANCHORED_POPOVER_SELECTOR}, .popup-dropdown[class*="popup-anchor-"]`),
   ).filter(node => node.isConnected && !node.closest("[hidden]"));
+}
+
+function explicitPopoverEdge(popup) {
+  const classes = popup.classList;
+  if (classes.contains("popup-top-left")) return "top-left";
+  if (classes.contains("popup-top-center")) return "top-center";
+  if (classes.contains("popup-top-right")) return "top-right";
+  if (classes.contains("popup-bottom-left")) return "bottom-left";
+  if (classes.contains("popup-bottom-center")) return "bottom-center";
+  if (classes.contains("popup-bottom-right")) return "bottom-right";
+  if (classes.contains("popup-left-center")) return "left-center";
+  if (classes.contains("popup-right-center")) return "right-center";
+  return null;
 }
 
 function positionAnchoredPopover(doc, popup) {
@@ -675,6 +692,21 @@ function positionAnchoredPopover(doc, popup) {
   const pr = popup.getBoundingClientRect();
   if (!pr.width && !pr.height) return;
 
+  let minLeft = pad;
+  let minTop = pad;
+  let maxRight = vw - pad;
+  let maxBottom = vh - pad;
+  if (popup.classList.contains("popup-bounded")) {
+    const pane = anchor.closest(".kit-popover-boundary-pane");
+    if (pane) {
+      const br = pane.getBoundingClientRect();
+      minLeft = Math.max(pad, br.left + pad);
+      minTop = Math.max(pad, br.top + pad);
+      maxRight = Math.min(vw - pad, br.right - pad);
+      maxBottom = Math.min(vh - pad, br.bottom - pad);
+    }
+  }
+
   let left;
   let top;
   if (popup.classList.contains("popup-dropdown")) {
@@ -683,32 +715,107 @@ function positionAnchoredPopover(doc, popup) {
     const aboveTop = ar.top - pr.height - gap;
     top = belowTop + pr.height <= vh - pad || belowTop <= vh - ar.top ? belowTop : aboveTop;
   } else {
-    const rightSpace = vw - pad - (ar.right + gap);
-    const leftSpace = ar.left - gap - pad;
-    if (rightSpace >= pr.width) {
-      left = ar.right + gap;
-      top = ar.top;
-    } else if (leftSpace >= pr.width) {
-      left = ar.left - pr.width - gap;
-      top = ar.top;
-    } else {
-      left = ar.left;
-      const belowTop = ar.bottom + gap;
-      const aboveTop = ar.top - pr.height - gap;
-      top = belowTop + pr.height <= vh - pad || ar.top < vh - ar.bottom ? belowTop : aboveTop;
+    const edge = explicitPopoverEdge(popup);
+    switch (edge) {
+      case "top-left":
+        left = ar.left;
+        top = ar.top - pr.height - gap;
+        break;
+      case "top-center":
+        left = ar.left + (ar.width - pr.width) / 2;
+        top = ar.top - pr.height - gap;
+        break;
+      case "top-right":
+        left = ar.right - pr.width;
+        top = ar.top - pr.height - gap;
+        break;
+      case "bottom-left":
+        left = ar.left;
+        top = ar.bottom + gap;
+        break;
+      case "bottom-center":
+        left = ar.left + (ar.width - pr.width) / 2;
+        top = ar.bottom + gap;
+        break;
+      case "bottom-right":
+        left = ar.right - pr.width;
+        top = ar.bottom + gap;
+        break;
+      case "left-center":
+        left = ar.left - pr.width - gap;
+        top = ar.top + (ar.height - pr.height) / 2;
+        break;
+      case "right-center":
+        left = ar.right + gap;
+        top = ar.top + (ar.height - pr.height) / 2;
+        break;
+      default: {
+        const rightSpace = vw - pad - (ar.right + gap);
+        const leftSpace = ar.left - gap - pad;
+        if (rightSpace >= pr.width) {
+          left = ar.right + gap;
+          top = ar.top;
+        } else if (leftSpace >= pr.width) {
+          left = ar.left - pr.width - gap;
+          top = ar.top;
+        } else {
+          left = ar.left;
+          const belowTop = ar.bottom + gap;
+          const aboveTop = ar.top - pr.height - gap;
+          top = belowTop + pr.height <= vh - pad || ar.top < vh - ar.bottom ? belowTop : aboveTop;
+        }
+      }
     }
   }
 
-  left = Math.max(pad, Math.min(left, vw - pr.width - pad));
-  top = Math.max(pad, Math.min(top, vh - pr.height - pad));
+  const maxLeft = Math.max(minLeft, maxRight - pr.width);
+  const maxTop = Math.max(minTop, maxBottom - pr.height);
+  left = Math.max(minLeft, Math.min(left, maxLeft));
+  top = Math.max(minTop, Math.min(top, maxTop));
   popup.style.left = Math.round(left) + "px";
   popup.style.top = Math.round(top) + "px";
+}
+
+function syncPopupLoaders(doc) {
+  if (!doc?.querySelectorAll) return;
+  for (const popup of doc.querySelectorAll(".popup-loading")) {
+    if (!popup.isConnected || popup.closest("[hidden]")) continue;
+    if (popup.dataset.ewePopupLoadScheduled === "true") continue;
+    let delayMs = null;
+    for (const cls of popup.classList) {
+      if (cls.startsWith("popup-delay-ms-")) {
+        const parsed = Number(cls.slice("popup-delay-ms-".length));
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          delayMs = parsed;
+          break;
+        }
+      }
+    }
+    if (delayMs === null) continue;
+    popup.dataset.ewePopupLoadScheduled = "true";
+    setTimeout(() => {
+      if (!popup.isConnected || !popup.classList.contains("popup-loading")) return;
+      const trigger = popup.querySelector(".popup-load-trigger");
+      if (!trigger || trigger.disabled || !trigger.hasAttribute("primal:onclick")) return;
+      const base = trigger.getAttribute("value") || trigger.value || trigger.id;
+      if (!base) return;
+      const nextValue = base.startsWith("loaded:") ? base : `loaded:${base}`;
+      const previous = trigger.value;
+      trigger.value = nextValue;
+      try {
+        trigger.click();
+      } finally {
+        trigger.value = previous;
+      }
+    }, delayMs);
+  }
 }
 
 function syncAnchoredPopovers(doc) {
   for (const popup of activeAnchoredPopovers(doc)) {
     positionAnchoredPopover(doc, popup);
   }
+  syncPopupLoaders(doc);
 }
 
 function dismissAnchoredPopover(doc, popup) {
@@ -720,6 +827,13 @@ function dismissAnchoredPopover(doc, popup) {
     !anchor.disabled
   ) {
     anchor.click();
+    return true;
+  }
+  const escapeBtn = Array.from(popup.querySelectorAll(".popup-escape-dismiss")).find(
+    btn => !btn.disabled && btn.hasAttribute("primal:onclick"),
+  );
+  if (escapeBtn) {
+    escapeBtn.click();
     return true;
   }
   if (popup.matches?.(":popover-open")) {
@@ -736,12 +850,30 @@ function installAnchoredPopoverWiring(doc) {
   const reposition = () => syncAnchoredPopovers(doc);
   doc.addEventListener("scroll", reposition, true);
   win.addEventListener?.("resize", reposition);
+  doc.addEventListener("contextmenu", event => {
+    const target = event.target instanceof Element ? event.target : null;
+    const trigger = target?.closest?.(".context-trigger");
+    if (!trigger || trigger.disabled || trigger.getAttribute("aria-disabled") === "true") return;
+    if (!trigger.hasAttribute("primal:onclick")) return;
+    event.preventDefault();
+    const base = trigger.getAttribute("value") || trigger.value || trigger.id;
+    if (!base) return;
+    const nextValue = base.startsWith("context:") ? base : `context:${base}`;
+    const previous = trigger.value;
+    trigger.value = nextValue;
+    try {
+      trigger.click();
+    } finally {
+      trigger.value = previous;
+    }
+  });
   doc.addEventListener("click", event => {
     const popovers = activeDismissiblePopovers(doc);
     if (popovers.length === 0) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('[primal\\:onclick], button, a, input, select, textarea')) return;
     for (const popup of popovers) {
+      if (popup.classList.contains("panel-locked")) continue;
       if (popup.contains(event.target)) continue;
       const anchorId = popupAnchorId(popup);
       const anchor = anchorId ? doc.getElementById(anchorId) : null;
