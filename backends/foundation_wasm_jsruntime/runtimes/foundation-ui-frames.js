@@ -1738,6 +1738,138 @@ function installToggleButtonWiring(doc) {
   });
 }
 
+function installTreeWiring(doc) {
+  if (!doc?.addEventListener || doc.__eweTreeWiring) return;
+  doc.__eweTreeWiring = true;
+
+  const resolveTreeRow = target => {
+    if (!(target instanceof Element)) return null;
+    const direct = target.closest?.(".tree-file-row, .tree-item");
+    if (direct) return direct;
+    const holder = target.closest?.(".button-with-content");
+    return holder?.querySelector?.(":scope > .tree-file-row, :scope > .tree-item") ?? null;
+  };
+
+  const ownBranchForRow = row => {
+    const holder = row.closest(".button-with-content") ?? row;
+    const parent = holder.parentElement;
+    if (parent?.classList?.contains("tree-branch") && parent.firstElementChild === holder) {
+      return parent;
+    }
+    return null;
+  };
+
+  const directChildWithClass = (branch, className) =>
+    branch ? Array.from(branch.children).find(el => el.classList?.contains(className)) ?? null : null;
+
+  const visibleTreeRows = tree =>
+    Array.from(tree.querySelectorAll(".tree-item")).filter(
+      el => !el.hidden && !el.disabled && el.getAttribute("aria-disabled") !== "true",
+    );
+
+  const clickWithPrefixedValue = (row, prefix) => {
+    if (!row.hasAttribute("primal:onclick")) return;
+    const base = row.getAttribute("value") || row.value || row.id;
+    if (!base) return;
+    const previous = row.value;
+    row.value = `${prefix}:${base}`;
+    try {
+      row.click();
+    } finally {
+      row.value = previous;
+    }
+  };
+
+  doc.addEventListener("contextmenu", event => {
+    const row = resolveTreeRow(event.target);
+    if (!row || row.disabled || row.getAttribute("aria-disabled") === "true") return;
+    const branch = ownBranchForRow(row);
+    const contextBtn = directChildWithClass(branch, "tree-context");
+    if (!contextBtn) return;
+    event.preventDefault();
+    contextBtn.click();
+  });
+
+  doc.addEventListener("keydown", event => {
+    const row = resolveTreeRow(event.target);
+    if (!row || row.disabled || row.getAttribute("aria-disabled") === "true") return;
+    const tree = row.closest(".collection-tree");
+    if (!tree) return;
+
+    const key = event.key;
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      const rows = visibleTreeRows(tree);
+      const index = rows.indexOf(row);
+      if (index < 0) return;
+      const next = key === "ArrowDown" ? rows[index + 1] : rows[index - 1];
+      if (next) {
+        event.preventDefault();
+        next.focus();
+      }
+      return;
+    }
+
+    const isRowExpanded = el =>
+      el.getAttribute("aria-expanded") === "true" || el.getAttribute("expanded") === "true";
+
+    if (key === "ArrowRight") {
+      const branch = ownBranchForRow(row);
+      if (!branch) return;
+      if (isRowExpanded(row)) {
+        const rows = visibleTreeRows(tree);
+        const index = rows.indexOf(row);
+        const child = index >= 0 ? rows[index + 1] : null;
+        if (child && branch.contains(child)) {
+          event.preventDefault();
+          child.focus();
+        }
+      } else {
+        const toggle = directChildWithClass(branch, "tree-toggle");
+        if (toggle) {
+          event.preventDefault();
+          toggle.click();
+        }
+      }
+      return;
+    }
+
+    if (key === "ArrowLeft") {
+      const branch = ownBranchForRow(row);
+      if (branch && isRowExpanded(row)) {
+        const toggle = directChildWithClass(branch, "tree-toggle");
+        if (toggle) {
+          event.preventDefault();
+          toggle.click();
+        }
+        return;
+      }
+      const start = branch ? branch.parentElement : row.parentElement;
+      const ancestor = start?.closest?.(".tree-branch");
+      const ancestorRow = ancestor ? resolveTreeRow(ancestor.firstElementChild) : null;
+      if (ancestorRow && ancestorRow !== row) {
+        event.preventDefault();
+        ancestorRow.focus();
+      }
+      return;
+    }
+
+    if (key === " " && row.classList.contains("tree-file-row")) {
+      event.preventDefault();
+      clickWithPrefixedValue(row, "select");
+      return;
+    }
+
+    if (
+      key === "Enter" &&
+      row.classList.contains("tree-file-row") &&
+      row.getAttribute("aria-pressed") === "true"
+    ) {
+      event.preventDefault();
+      clickWithPrefixedValue(row, "rename");
+    }
+  });
+}
+
 export class FrameApplicator {
   constructor(deps) {
     this.deps = deps;
@@ -1745,6 +1877,7 @@ export class FrameApplicator {
     installNamedFormWiring(this.document);
     installAnchoredPopoverWiring(this.document);
     installToggleButtonWiring(this.document);
+    installTreeWiring(this.document);
     this.registry = deps.registry;
     this.elementListeners = new WeakMap();
     this.bindings = [];

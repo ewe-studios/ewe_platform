@@ -31,3 +31,4 @@ mod switch;
 mod tabs;
 mod theme_contrast;
 mod tooltip;
+mod tree;

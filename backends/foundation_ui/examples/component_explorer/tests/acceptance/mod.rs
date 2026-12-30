@@ -115,6 +115,9 @@ mod tabs;
 #[path = "controls/tooltip/live.rs"]
 mod tooltip;
 #[cfg(feature = "server")]
+#[path = "controls/tree/live.rs"]
+mod tree;
+#[cfg(feature = "server")]
 mod workspace;
 
 #[cfg(feature = "overlap-acceptance")]

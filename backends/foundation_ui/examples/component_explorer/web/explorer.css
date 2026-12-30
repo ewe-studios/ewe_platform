@@ -18716,3 +18716,91 @@ dialog.ewe-modal.sheet .sheet-body {
 :root[data-theme="light"] .gallery-shell.gallery-opposite #input-completion-popup .menu-item:hover {
   background: rgb(255 255 255 / 0.08);
 }
+
+/* File tree layout, indentation, and selection styling matching Desktop GPUI. */
+.kit-tree-frame {
+  border: 1px solid #e4e4e7;
+  border-radius: 6px;
+  padding: 4px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.kit-tree-frame .tree-branch {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  inline-size: 100%;
+}
+
+.kit-tree-frame .button-with-content:has(> .tree-file-row) {
+  display: flex;
+  flex-direction: row;
+  inline-size: 100%;
+  min-height: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: flex-start;
+  padding-inline-end: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.kit-tree-frame .button-with-content:has(> .tree-file-row) > .tree-file-row {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.kit-tree-frame .button-with-content:has(> .tree-file-row:hover) {
+  background: rgb(0 0 0 / 0.04);
+}
+
+.kit-tree-frame .button-with-content:has(> .tree-file-row[aria-pressed="true"]) {
+  background: rgb(0 0 0 / 0.08);
+}
+
+.kit-tree-frame .button-with-content:has(> .tree-depth-0) {
+  padding-inline-start: 12px;
+}
+
+.kit-tree-frame .button-with-content:has(> .tree-depth-1) {
+  padding-inline-start: 28px;
+}
+
+.kit-tree-frame .button-with-content:has(> .tree-depth-2) {
+  padding-inline-start: 44px;
+}
+
+.kit-tree-frame .button-with-content:has(> .tree-depth-3) {
+  padding-inline-start: 60px;
+}
+
+.kit-tree-frame .button-with-content:has(> .tree-depth-4) {
+  padding-inline-start: 76px;
+}
+
+.kit-tree-frame .button-with-content:has(> .tree-depth-5) {
+  padding-inline-start: 92px;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .kit-tree-frame,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .kit-tree-frame {
+  border-color: #27272a;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .kit-tree-frame .button-with-content:has(> .tree-file-row:hover),
+:root[data-theme="light"] .gallery-shell.gallery-opposite .kit-tree-frame .button-with-content:has(> .tree-file-row:hover) {
+  background: rgb(255 255 255 / 0.06);
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .kit-tree-frame .button-with-content:has(> .tree-file-row[aria-pressed="true"]),
+:root[data-theme="light"] .gallery-shell.gallery-opposite .kit-tree-frame .button-with-content:has(> .tree-file-row[aria-pressed="true"]) {
+  background: rgb(255 255 255 / 0.12);
+}

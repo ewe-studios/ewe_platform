@@ -36,3 +36,4 @@ mod slider;
 mod switch;
 mod tabs;
 mod tooltip;
+mod tree;
