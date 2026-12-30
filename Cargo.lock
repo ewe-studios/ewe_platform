@@ -7338,6 +7338,7 @@ name = "foundation_durables"
 version = "0.0.1"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "buffa",
  "buffa-build",
  "derive_more",
@@ -7350,6 +7351,7 @@ dependencies = [
  "foundation_db",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_nativeapis",
  "foundation_netio",
  "foundation_nostd",
  "futures",

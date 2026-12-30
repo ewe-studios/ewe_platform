@@ -973,13 +973,14 @@ clippy-deny-warnings = true
 
 [packages.foundation_durables]
 fmt = "enforce"
-runs = ["", "h3", "testing,h3"]
-clippy-runs = ["", "h3", "testing,h3"]
+runs = ["", "h3", "testing,h3", "native-file-vfs,native-object-vfs"]
+clippy-runs = ["", "h3", "testing,h3", "native-file-vfs,native-object-vfs"]
 clippy-deny-warnings = true
 wasm = "enforce"
 wasm-runs = [
   "--no-default-features --features wasm-client",
   "--no-default-features --features worker",
+  "--no-default-features --features worker-r2",
 ]
 wasm-deny-warnings = true
 

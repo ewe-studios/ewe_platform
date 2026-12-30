@@ -12,12 +12,14 @@ keywords = ["promises", "durable", "tasks", "connectrpc", "foundation"]
 [dependencies]
 foundation_core = { path = "../foundation_core", version = "0.0.28", default-features = false, features = ["std", "valtron"] }
 foundation_db = { workspace = true, optional = true, default-features = false }
+foundation_nativeapis = { workspace = true, optional = true, default-features = false }
 foundation_connectrpc = { workspace = true, default-features = false, features = ["rpc"] }
 foundation_http = { path = "../foundation_http", version = "0.0.20", default-features = false }
 foundation_context = { workspace = true }
 foundation_compact = { workspace = true, features = ["crypto-blake3", "serde"] }
 foundation_errstacks = { workspace = true }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
+base64 = { workspace = true }
 buffa = { workspace = true, features = ["json"] }
 futures = "0.3"
 futures-util = { workspace = true }
@@ -43,6 +45,7 @@ web-sys = { workspace = true, optional = true, features = [
     "ResponseInit",
     "ReadableStream",
     "ReadableStreamDefaultReader",
+    "ReadableStreamReadResult",
 ] }
 js-sys = { workspace = true, optional = true }
 
@@ -71,8 +74,20 @@ h3 = [
     "foundation_http/quic",
     "foundation_connectrpc/h3",
 ]
+native-file-vfs = [
+    "dep:foundation_nativeapis",
+    "foundation_nativeapis/vfs-native",
+]
+native-object-vfs = [
+    "dep:foundation_nativeapis",
+    "foundation_nativeapis/vfs-object-netio",
+]
 wasm-client = [
     "foundation_connectrpc/wasm-fetch",
+    "dep:wasm-bindgen",
+    "dep:wasm-bindgen-futures",
+    "dep:web-sys",
+    "dep:js-sys",
 ]
 worker = [
     "dep:foundation_db",
@@ -86,6 +101,11 @@ worker = [
     "foundation_db/do-sql",
     "foundation_connectrpc/wasm-fetch",
 ]
+worker-r2 = [
+    "worker",
+    "dep:foundation_nativeapis",
+    "foundation_nativeapis/vfs-object-wasm",
+]
 testing = [
     "foundation_core/test-clock",
     "foundation_connectrpc/testing",
@@ -94,6 +114,11 @@ testing = [
 [[test]]
 name = "promise_server"
 path = "tests/promise_server/main.rs"
+required-features = ["multi", "testing"]
+
+[[test]]
+name = "stream_server"
+path = "tests/stream_server/main.rs"
 required-features = ["multi", "testing"]
 
 [lints]
