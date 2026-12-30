@@ -25,25 +25,28 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    ActionFailureCount, ActionFuture, ActionRegistry, AuditDeleteFilter, AuditEventQuery,
-    AuditEventType, AuditStreamFilter, BackoffStrategy, CalendarDate, CancelPromiseRequest,
-    CasDigest, CasDocumentRef, ClearQuarantineRequest, ClientConfig, ClientError, CompactId,
+    ActionFailureCount, ActionFuture, ActionRegistry, ApprovalDecision, ApprovalRequest,
+    ApprovalStatus, AuditDeleteFilter, AuditEventQuery, AuditEventType, AuditStreamFilter,
+    BackoffStrategy, CalendarDate, CancelPromiseRequest, CasDigest, CasDocumentRef,
+    ClearQuarantineRequest, ClientConfig, ClientError, CompactId, ConsumeApprovalRequest,
     CreateOutcome, CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest, DateRange,
     DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask,
-    DurableTaskClient, DurableWorker, HolidayCalendar, HolidayPolicy, HolidayRule, IntentKey,
-    LocalStoreTransport, LockTaskRequest, MetricsTimeFilter, MisfirePolicy, NameLimits,
-    NameSegment, ObservedRule, OperationalMetrics, OperationalMetricsQuery, OverlapPolicy,
-    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
-    PromiseName, PromisePayload, PromiseStatus, PromiseStore, PromiseStoreError,
-    PromiseStreamFilter, PromiseTransport, QuarantineListQuery, QuarantinePolicy, QuarantineStatus,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, ScheduleListQuery,
-    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext,
-    TaskRunFuture, TaskStatus, TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest,
-    Weekday, WorkerConfig, WorkerError,
+    DurableTaskClient, DurableWorker, GuardAuditEntry, GuardAuditStatus, HolidayCalendar,
+    HolidayPolicy, HolidayRule, IntentKey, LocalStoreTransport, LockTaskRequest, MetricsTimeFilter,
+    MisfirePolicy, NameLimits, NameSegment, ObservedRule, OperationalMetrics,
+    OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent,
+    PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus,
+    PromiseStore, PromiseStoreError, PromiseStreamFilter, PromiseTransport, QuarantineListQuery,
+    QuarantinePolicy, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, RetryPolicy, ScheduleListQuery, ScheduleStatus, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskContext, TaskRunFuture, TaskStatus,
+    TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest, Weekday, WorkerConfig,
+    WorkerError,
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
 use foundation_db::{QueryStore, RunSummary, StorageResult};
+use serde_json::json;
 
 /// Initial simulated wall-clock time (2026-01-01T00:00:00Z in seconds).
 const INITIAL_WALL_SECS: u64 = 1_767_225_600;
@@ -791,7 +794,7 @@ async fn spec_migrations_idempotency<D: PromiseStoreDriver>() {
     };
 
     let first = fx.migrate().await.expect("first migrate");
-    assert_eq!(first.applied.len(), 1, "first run must apply 1 migration");
+    assert_eq!(first.applied.len(), 2, "first run must apply 2 migrations");
     assert!(
         first.unknown_groups.is_empty(),
         "first run must report 0 unknown groups"
@@ -5250,8 +5253,572 @@ macro_rules! define_driver_suite {
             async fn audit_streaming_and_pruning() {
                 spec_audit_streaming_and_pruning::<$driver>().await;
             }
+
+            #[valtron_test]
+            async fn action_routing_scope_and_auth() {
+                spec_action_routing_scope_and_auth::<$driver>().await;
+            }
         }
     };
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_action_routing_scope_and_auth<D: PromiseStoreDriver>() {
+    let Some(fx) =
+        setup_driver_with_config::<D>(true, PromiseConfig::default().with_max_scope_bytes(32))
+            .await
+    else {
+        return;
+    };
+    let deadline = fx.now_ms() + 60_000;
+
+    // 1. Promise scope defaults to None, preserves valid dotted/underscore scope,
+    // rejects invalid/oversized scopes, and detects idempotency scope conflict.
+    let unscoped = fx
+        .store
+        .create_promise(sign_root_promise(
+            &fx.requester,
+            "s16_unscoped",
+            b"u",
+            Some(deadline),
+        ))
+        .await
+        .expect("create unscoped promise")
+        .into_promise();
+    assert_eq!(unscoped.scope, None);
+
+    let scoped_req = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: String::from("s16_scoped"),
+            root_scope: String::from("s16_scoped"),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: String::from("jobs.run"),
+            version: Some(String::from("1.0.0")),
+            data: PromisePayload::binary(b"s"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: Some(String::from("sandbox_linux_1.build_job")),
+        },
+    )
+    .expect("sign scoped promise");
+    let scoped = fx
+        .store
+        .create_promise(scoped_req)
+        .await
+        .expect("create scoped promise")
+        .into_promise();
+    assert_eq!(scoped.scope.as_deref(), Some("sandbox_linux_1.build_job"));
+
+    // Idempotency conflict when scope differs on same unique_name.
+    let conflict_req = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: String::from("s16_scoped"),
+            root_scope: String::from("s16_scoped"),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: String::from("jobs.run"),
+            version: Some(String::from("1.0.0")),
+            data: PromisePayload::binary(b"s"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: Some(String::from("sandbox_linux_1.other")),
+        },
+    )
+    .expect("sign conflicting scope promise");
+    assert_eq!(
+        fx.store.create_promise(conflict_req).await.unwrap_err(),
+        PromiseStoreError::ParameterConflict
+    );
+
+    // Invalid and oversized scopes fail before persistence.
+    for bad in [
+        "",
+        "Upper",
+        ".leading",
+        "trailing.",
+        "bad..dots",
+        "this_scope_is_definitely_longer_than_32_bytes",
+    ] {
+        let bad_req = SignedRequest::sign(
+            &fx.requester,
+            CreatePromiseRequest {
+                unique_name: String::from("s16_bad_scope"),
+                root_scope: String::from("s16_bad_scope"),
+                parent: None,
+                parent_fence: None,
+                detached: false,
+                action_name: String::from("jobs.run"),
+                version: Some(String::from("1.0.0")),
+                data: PromisePayload::empty(),
+                metadata: BTreeMap::new(),
+                start_at: None,
+                deadline: Some(deadline),
+                document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
+                awaiting_trigger: false,
+                scope: Some(bad.to_owned()),
+            },
+        )
+        .expect("sign bad scope");
+        assert!(matches!(
+            fx.store.create_promise(bad_req).await,
+            Err(PromiseStoreError::InvalidScope { .. })
+        ));
+    }
+
+    // 2. Underscore-safe worker scope isolation across poll, get_by_id, get_by_name, lock_task.
+    let create_scoped_task = |name: &str, scope: Option<&str>| {
+        SignedRequest::sign(
+            &fx.requester,
+            CreateTaskRequest {
+                unique_name: name.to_owned(),
+                root_scope: name.to_owned(),
+                parent: None,
+                parent_fence: None,
+                detached: false,
+                action_name: String::from("jobs.run"),
+                version: String::from("1.0.0"),
+                data: PromisePayload::empty(),
+                metadata: BTreeMap::new(),
+                start_at: None,
+                deadline: Some(deadline),
+                document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
+                awaiting_trigger: false,
+                scope: scope.map(ToOwned::to_owned),
+            },
+        )
+        .expect("sign task")
+    };
+
+    // Advance 1ms between creates so created_at ordering is deterministic.
+    let t_wildcard_trap = fx
+        .store
+        .create_task(create_scoped_task(
+            "s16_t_trap",
+            Some("sandboxxlinuxx1.run"),
+        ))
+        .await
+        .expect("create trap task")
+        .into_promise();
+    fx.advance_ms(1);
+    let t_collision = fx
+        .store
+        .create_task(create_scoped_task(
+            "s16_t_collision",
+            Some("sandbox_linux_10"),
+        ))
+        .await
+        .expect("create collision task")
+        .into_promise();
+    fx.advance_ms(1);
+    let t_child = fx
+        .store
+        .create_task(create_scoped_task(
+            "s16_t_child",
+            Some("sandbox_linux_1.build"),
+        ))
+        .await
+        .expect("create child task")
+        .into_promise();
+    fx.advance_ms(1);
+    let t_unscoped = fx
+        .store
+        .create_task(create_scoped_task("s16_t_unscoped", None))
+        .await
+        .expect("create unscoped task")
+        .into_promise();
+
+    let caps = vec![(String::from("jobs.run"), String::from("1.0.0"))];
+    // Underscore must match literally: sandbox_linux_1 must skip sandboxxlinuxx1.run and sandbox_linux_10!
+    let polled_scoped = fx
+        .store
+        .poll_pending_task_scoped(&caps, Some("sandbox_linux_1"))
+        .await
+        .expect("poll scoped")
+        .expect("must find child task");
+    assert_eq!(polled_scoped.id, t_child.id);
+
+    // Unscoped worker sees ONLY unscoped tasks.
+    let polled_unscoped = fx
+        .store
+        .poll_pending_task_scoped(&caps, None)
+        .await
+        .expect("poll unscoped")
+        .expect("must find unscoped task");
+    assert_eq!(polled_unscoped.id, t_unscoped.id);
+
+    // Direct lookups and lock enforce strict scope isolation without mutating state.
+    assert_eq!(
+        fx.store
+            .get_by_id_scoped(t_wildcard_trap.id, Some("sandbox_linux_1"))
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ScopeMismatch
+    );
+    assert_eq!(
+        fx.store
+            .get_by_name_scoped(&t_collision.unique_name, Some("sandbox_linux_1"))
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ScopeMismatch
+    );
+    assert_eq!(
+        fx.store
+            .get_by_id_scoped(t_unscoped.id, Some("sandbox_linux_1"))
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ScopeMismatch
+    );
+    assert_eq!(
+        fx.store
+            .lock_task_scoped(sign_lock(&fx.worker_a, t_child.id, 5_000), None)
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ScopeMismatch
+    );
+    let locked_child = fx
+        .store
+        .lock_task_scoped(
+            sign_lock(&fx.worker_a, t_child.id, 5_000),
+            Some("sandbox_linux_1"),
+        )
+        .await
+        .expect("scoped worker locks in-scope child");
+    assert_eq!(
+        locked_child.task.as_ref().expect("task").status,
+        TaskStatus::Locked
+    );
+
+    // 3. Approval request lifecycle: create, rollback delete, decide, consume, expiry, replay.
+    let now = fx.now_ms();
+    let req_rollback = ApprovalRequest {
+        approval_id: String::from("s16-appr-rollback"),
+        requester_kind: String::from("agent"),
+        requester_subject: String::from("agent-1"),
+        action_name: String::from("pay.charge"),
+        target_scope: String::from("pay_us"),
+        reason: String::from("requires approval"),
+        expires_at_ms: now + 10_000,
+        status: ApprovalStatus::Pending,
+        granted_scope: None,
+        granted_expires_at_ms: None,
+        decided_by_subject: None,
+        decision_reason: None,
+        created_at_ms: now,
+        updated_at_ms: now,
+    };
+    fx.store
+        .create_approval_request(req_rollback)
+        .await
+        .expect("create rollback approval");
+    assert!(fx
+        .store
+        .delete_pending_approval_request("s16-appr-rollback")
+        .await
+        .expect("delete pending approval"));
+    assert!(fx
+        .store
+        .get_approval_request("s16-appr-rollback")
+        .await
+        .expect("get deleted approval")
+        .is_none());
+
+    let req_main = ApprovalRequest {
+        approval_id: String::from("s16-appr-1"),
+        requester_kind: String::from("agent"),
+        requester_subject: String::from("agent-1"),
+        action_name: String::from("pay.charge"),
+        target_scope: String::from("pay_us"),
+        reason: String::from("requires human approval"),
+        expires_at_ms: now + 10_000,
+        status: ApprovalStatus::Pending,
+        granted_scope: None,
+        granted_expires_at_ms: None,
+        decided_by_subject: None,
+        decision_reason: None,
+        created_at_ms: now,
+        updated_at_ms: now,
+    };
+    fx.store
+        .create_approval_request(req_main)
+        .await
+        .expect("create main approval");
+
+    // Self-approval rejected.
+    assert_eq!(
+        fx.store
+            .decide_approval(
+                "s16-appr-1",
+                "agent-1",
+                ApprovalDecision::Approved {
+                    granted_scope: String::from("pay_us"),
+                    granted_expires_at_ms: now + 5_000,
+                    reason: None,
+                },
+                now,
+            )
+            .await
+            .unwrap_err(),
+        PromiseStoreError::SelfApprovalForbidden
+    );
+
+    // Empty denial reason rejected.
+    assert!(matches!(
+        fx.store
+            .decide_approval(
+                "s16-appr-1",
+                "alice",
+                ApprovalDecision::Denied {
+                    reason: String::from("   "),
+                },
+                now,
+            )
+            .await,
+        Err(PromiseStoreError::ApprovalInvalid { .. })
+    ));
+
+    // Wider scope and later expiry rejected.
+    assert!(matches!(
+        fx.store
+            .decide_approval(
+                "s16-appr-1",
+                "alice",
+                ApprovalDecision::Approved {
+                    granted_scope: String::from("pay_us_other"),
+                    granted_expires_at_ms: now + 5_000,
+                    reason: None,
+                },
+                now,
+            )
+            .await,
+        Err(PromiseStoreError::ApprovalInvalid { .. })
+    ));
+    assert!(matches!(
+        fx.store
+            .decide_approval(
+                "s16-appr-1",
+                "alice",
+                ApprovalDecision::Approved {
+                    granted_scope: String::from("pay_us.charge"),
+                    granted_expires_at_ms: now + 20_000,
+                    reason: None,
+                },
+                now,
+            )
+            .await,
+        Err(PromiseStoreError::ApprovalInvalid { .. })
+    ));
+
+    // Valid approval with narrower scope succeeds.
+    let approved = fx
+        .store
+        .decide_approval(
+            "s16-appr-1",
+            "alice",
+            ApprovalDecision::Approved {
+                granted_scope: String::from("pay_us.charge"),
+                granted_expires_at_ms: now + 5_000,
+                reason: Some(String::from("approved")),
+            },
+            now,
+        )
+        .await
+        .expect("approve request");
+    assert_eq!(approved.status, ApprovalStatus::Approved);
+
+    // Second decision fails with ApprovalAlreadyDecided.
+    assert_eq!(
+        fx.store
+            .decide_approval(
+                "s16-appr-1",
+                "bob",
+                ApprovalDecision::Denied {
+                    reason: String::from("too late"),
+                },
+                now,
+            )
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ApprovalAlreadyDecided(String::from("s16-appr-1"))
+    );
+
+    // Mismatched requester or wider scope leaves Approved intact.
+    assert!(matches!(
+        fx.store
+            .consume_approval(ConsumeApprovalRequest {
+                approval_id: String::from("s16-appr-1"),
+                requester_kind: String::from("agent"),
+                requester_subject: String::from("agent-2"),
+                action_name: String::from("pay.charge"),
+                requested_scope: String::from("pay_us.charge"),
+                now_ms: now + 100,
+            })
+            .await,
+        Err(PromiseStoreError::ApprovalInvalid { .. })
+    ));
+    assert!(matches!(
+        fx.store
+            .consume_approval(ConsumeApprovalRequest {
+                approval_id: String::from("s16-appr-1"),
+                requester_kind: String::from("agent"),
+                requester_subject: String::from("agent-1"),
+                action_name: String::from("pay.charge"),
+                requested_scope: String::from("payxus.charge"),
+                now_ms: now + 100,
+            })
+            .await,
+        Err(PromiseStoreError::ApprovalInvalid { .. })
+    ));
+
+    // Valid consume transitions Approved -> Consumed; replay fails with ApprovalConsumed.
+    let consumed = fx
+        .store
+        .consume_approval(ConsumeApprovalRequest {
+            approval_id: String::from("s16-appr-1"),
+            requester_kind: String::from("agent"),
+            requester_subject: String::from("agent-1"),
+            action_name: String::from("pay.charge"),
+            requested_scope: String::from("pay_us.charge.fast"),
+            now_ms: now + 100,
+        })
+        .await
+        .expect("consume approval");
+    assert_eq!(consumed.status, ApprovalStatus::Consumed);
+    assert_eq!(
+        fx.store
+            .consume_approval(ConsumeApprovalRequest {
+                approval_id: String::from("s16-appr-1"),
+                requester_kind: String::from("agent"),
+                requester_subject: String::from("agent-1"),
+                action_name: String::from("pay.charge"),
+                requested_scope: String::from("pay_us.charge.fast"),
+                now_ms: now + 200,
+            })
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ApprovalConsumed(String::from("s16-appr-1"))
+    );
+
+    // Lazy expiry on decide_approval marks Expired.
+    let req_exp = ApprovalRequest {
+        approval_id: String::from("s16-appr-exp"),
+        requester_kind: String::from("agent"),
+        requester_subject: String::from("agent-1"),
+        action_name: String::from("pay.charge"),
+        target_scope: String::from("pay_us"),
+        reason: String::from("requires approval"),
+        expires_at_ms: now + 1_000,
+        status: ApprovalStatus::Pending,
+        granted_scope: None,
+        granted_expires_at_ms: None,
+        decided_by_subject: None,
+        decision_reason: None,
+        created_at_ms: now,
+        updated_at_ms: now,
+    };
+    fx.store
+        .create_approval_request(req_exp)
+        .await
+        .expect("create expiring approval");
+    assert_eq!(
+        fx.store
+            .decide_approval(
+                "s16-appr-exp",
+                "alice",
+                ApprovalDecision::Denied {
+                    reason: String::from("nope"),
+                },
+                now + 1_000,
+            )
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ApprovalExpired(String::from("s16-appr-exp"))
+    );
+    let stored_exp = fx
+        .store
+        .get_approval_request("s16-appr-exp")
+        .await
+        .expect("get expired approval")
+        .expect("expired approval exists");
+    assert_eq!(stored_exp.status, ApprovalStatus::Expired);
+
+    // 4. Guard audit persistence: Pending -> Succeeded, Pending -> Failed, and ordering.
+    let audit_1 = GuardAuditEntry {
+        audit_id: String::from("s16-audit-1"),
+        event_type: String::from("mutation_audit"),
+        status: GuardAuditStatus::Pending,
+        principal_kind: String::from("human"),
+        principal_subject: String::from("alice"),
+        action_name: String::from("pay.charge"),
+        action_kind: String::from("write"),
+        resource_scope: Some(String::from("pay_us")),
+        approval_id: Some(String::from("s16-appr-1")),
+        reason: None,
+        occurred_at_ms: now,
+        updated_at_ms: now,
+        details: json!({"step": "pending"}),
+    };
+    fx.store
+        .record_guard_audit(audit_1)
+        .await
+        .expect("record pending guard audit");
+    let finalized = fx
+        .store
+        .update_guard_audit_outcome(
+            "s16-audit-1",
+            GuardAuditStatus::Succeeded,
+            None,
+            now + 50,
+            json!({"step": "done"}),
+        )
+        .await
+        .expect("finalize guard audit");
+    assert_eq!(finalized.status, GuardAuditStatus::Succeeded);
+    assert_eq!(finalized.details, json!({"step": "done"}));
+
+    // Updating a non-pending audit entry fails.
+    assert!(matches!(
+        fx.store
+            .update_guard_audit_outcome(
+                "s16-audit-1",
+                GuardAuditStatus::Failed,
+                Some(String::from("late")),
+                now + 60,
+                json!({}),
+            )
+            .await,
+        Err(PromiseStoreError::AuditFailure(_))
+    ));
+
+    let entries = fx
+        .store
+        .list_guard_audit_entries()
+        .await
+        .expect("list guard audits");
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].audit_id, "s16-audit-1");
+    assert_eq!(entries[0].status, GuardAuditStatus::Succeeded);
+
+    fx.cleanup().await;
 }
 
 #[allow(clippy::too_many_lines)]

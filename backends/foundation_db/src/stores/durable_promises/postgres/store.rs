@@ -11,11 +11,13 @@ use foundation_compact::cron::CronSchedule;
 use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    normalize_ancestry_group_id, validate_and_normalize_document, ActionFailureCount,
-    AncestrySnapshot, AuditDeleteFilter, AuditEventPage, AuditEventQuery, AuditEventType,
-    AuditStreamFilter, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
-    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
-    DeadLetterPage, DeadLetterQuery, DeleteScheduleRequest, LockTaskRequest, NameLimits,
+    normalize_ancestry_group_id, normalize_and_validate_action_scope, scope_matches_filter,
+    validate_and_normalize_document, ActionFailureCount, AncestrySnapshot, ApprovalDecision,
+    ApprovalRequest, ApprovalStatus, AuditDeleteFilter, AuditEventPage, AuditEventQuery,
+    AuditEventType, AuditStreamFilter, CancelPromiseRequest, ClearQuarantineRequest,
+    ConsumeApprovalRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
+    DeleteScheduleRequest, GuardAuditEntry, GuardAuditStatus, LockTaskRequest, NameLimits,
     NoopQuarantineAlertSink, OperationalMetrics, OperationalMetricsQuery, OverlapPolicy,
     PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument,
     PromiseFuture, PromiseId, PromiseName, PromisePage, PromiseStatus, PromiseStore,
@@ -27,7 +29,7 @@ use foundation_core::durable::promises::shared::{
     TriggerOutcome, TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest,
 };
 use foundation_vfs::EmptyFs;
-use serde_json::json;
+use serde_json::{json, Value as JsonValue};
 use tracing::{debug, info, warn};
 
 use crate::core::errors::{StorageError, StorageResult};
@@ -37,20 +39,23 @@ use crate::stores::durable_promises::postgres::migrations::postgres_promise_migr
 use crate::stores::durable_promises::shared::{
     actor_param, authorize_document_update, build_initial_state, chunk_audit_delete_ids,
     compute_lock_expiry, compute_quarantine_settlement, compute_retry_delay_ms,
-    dead_letter_statuses, decode_ancestor_deadline_row, decode_audit_event_row,
-    decode_dead_letter_cursor, decode_promise_id, decode_promise_row, decode_quarantine_row,
-    decode_schedule_row, default_deadline_ms, document_content_hash_hex, encode_dead_letter_cursor,
-    encode_opt_payload_params, encode_promise_stream_cursor, encode_quarantine_page_cursor,
-    evaluate_quarantine_gate, i64_to_u64, map_storage_err, matches_idempotent_schedule,
-    matches_idempotent_spec, next_schedule_fire_time, now_ms, opt_actor_param, opt_blob_param,
-    opt_calendar_param, opt_promise_id_param, opt_quarantine_policy_param, opt_retry_policy_param,
-    opt_task_id_param, opt_text_param, opt_u64_param, promise_id_param, promise_status_to_str,
-    schedule_id_param, select_misfire_slots, serialize_audit_details, serialize_metadata,
+    dead_letter_statuses, decode_ancestor_deadline_row, decode_approval_row,
+    decode_audit_event_row, decode_dead_letter_cursor, decode_guard_audit_row, decode_promise_id,
+    decode_promise_row, decode_quarantine_row, decode_schedule_row, default_deadline_ms,
+    document_content_hash_hex, encode_dead_letter_cursor, encode_opt_payload_params,
+    encode_promise_stream_cursor, encode_quarantine_page_cursor, evaluate_quarantine_gate,
+    i64_to_u64, map_storage_err, matches_idempotent_schedule, matches_idempotent_spec,
+    next_schedule_fire_time, now_ms, opt_actor_param, opt_blob_param, opt_calendar_param,
+    opt_promise_id_param, opt_quarantine_policy_param, opt_retry_policy_param, opt_task_id_param,
+    opt_text_param, opt_u64_param, prepare_approval_consumption, prepare_approval_decision,
+    promise_id_param, promise_status_to_str, schedule_id_param, select_misfire_slots,
+    serialize_audit_details, serialize_guard_audit_details, serialize_metadata,
     serialize_misfire_policy, serialize_quarantine_policy, task_id_param, task_status_to_str,
     u64_to_i64, validate_audit_stream_filter, validate_create_limits,
+    validate_guard_audit_outcome_status, validate_new_approval_request, validate_new_guard_audit,
     validate_promise_stream_filter, validate_quarantine_list_query, validate_result_limit,
-    validate_schedule_request, AncestorDeadlineRow, CreateSpec, ExpandedAncestor,
-    QuarantineGateOutcome, WaiterRegistry,
+    validate_schedule_request, AncestorDeadlineRow, ApprovalConsumeCheck, ApprovalDecisionCheck,
+    CreateSpec, ExpandedAncestor, QuarantineGateOutcome, ScopeFilter, WaiterRegistry,
 };
 
 const SELECT_PROMISE_COLUMNS: &str = "\
@@ -94,7 +99,8 @@ SELECT \
     p.awaiting_trigger, \
     p.trigger_payload, \
     p.trigger_payload_blob, \
-    p.triggered_at \
+    p.triggered_at, \
+    p.scope \
 FROM durable_promises p \
 LEFT JOIN durable_tasks t ON t.promise_id = p.id";
 
@@ -140,6 +146,7 @@ SELECT \
     p.trigger_payload, \
     p.trigger_payload_blob, \
     p.triggered_at, \
+    p.scope, \
     p.settled_at \
 FROM durable_promises p \
 LEFT JOIN durable_tasks t ON t.promise_id = p.id";
@@ -186,9 +193,45 @@ SELECT \
     p.trigger_payload, \
     p.trigger_payload_blob, \
     p.triggered_at, \
+    p.scope, \
     p.created_at \
 FROM durable_promises p \
 LEFT JOIN durable_tasks t ON t.promise_id = p.id";
+
+const SELECT_APPROVAL_COLUMNS: &str = "\
+SELECT \
+    approval_id, \
+    requester_kind, \
+    requester_subject, \
+    action_name, \
+    target_scope, \
+    reason, \
+    expires_at_ms, \
+    status, \
+    granted_scope, \
+    granted_expires_at_ms, \
+    decided_by_subject, \
+    decision_reason, \
+    created_at_ms, \
+    updated_at_ms \
+FROM durable_approvals";
+
+const SELECT_GUARD_AUDIT_COLUMNS: &str = "\
+SELECT \
+    audit_id, \
+    event_type, \
+    status, \
+    principal_kind, \
+    principal_subject, \
+    action_name, \
+    action_kind, \
+    resource_scope, \
+    approval_id, \
+    reason, \
+    occurred_at_ms, \
+    updated_at_ms, \
+    details \
+FROM durable_guard_audit_entries";
 
 const SELECT_SCHEDULE_COLUMNS: &str = "\
 SELECT \
@@ -1180,6 +1223,11 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             .as_deref()
             .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
             .transpose()?;
+        spec.scope = spec
+            .scope
+            .as_deref()
+            .map(|raw| normalize_and_validate_action_scope(raw, self.config.max_scope_bytes))
+            .transpose()?;
 
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
         parsed.as_str().clone_into(&mut spec.unique_name);
@@ -1304,7 +1352,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             awaiting_trigger: spec.awaiting_trigger,
             trigger_payload: None,
             triggered_at: None,
-            scope: None,
+            scope: spec.scope,
         };
 
         let mut next_seq = self.fetch_max_audit_seq().await?.saturating_add(1);
@@ -1370,10 +1418,10 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 action_name, version, data, data_blob, data_hash, metadata, \
                 requester_identity, settled_by, result, result_blob, start_at, deadline, status, \
                 created_at, settled_at, document_blob, document_metadata, document_version, \
-                quarantine_policy, ancestry_group_id, awaiting_trigger\
+                quarantine_policy, ancestry_group_id, awaiting_trigger, scope\
             ) VALUES (\
                 $1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, \
-                $13, $14, $15::jsonb, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24, $25::jsonb, $26, $27\
+                $13, $14, $15::jsonb, $16, $17, $18, $19, $20, $21, $22, $23::jsonb, $24, $25::jsonb, $26, $27, $28\
             )",
         );
         statements.push((
@@ -1406,6 +1454,7 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
                 quarantine_policy_param,
                 opt_text_param(promise.ancestry_group_id.clone()),
                 DataValue::Integer(i64::from(promise.awaiting_trigger)),
+                opt_text_param(promise.scope.clone()),
             ],
         ));
 
@@ -1530,10 +1579,15 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
         Ok(())
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn lock_task_inner(
         &self,
         req: SignedRequest<LockTaskRequest>,
+        scope_filter: ScopeFilter<'_>,
     ) -> Result<Promise, PromiseStoreError> {
+        if let ScopeFilter::Enforce(Some(ws)) = scope_filter {
+            normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+        }
         req.verify(self.verifier.as_ref())?;
         if req.payload.lease_duration_ms <= 0 {
             return Err(PromiseStoreError::InvalidLeaseDuration);
@@ -1547,6 +1601,11 @@ impl<Q: QueryStore> PostgresPromiseStore<Q> {
             .fetch_promise_by_id(id)
             .await?
             .ok_or(PromiseStoreError::NotFound)?;
+        if let ScopeFilter::Enforce(worker_scope) = scope_filter {
+            if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                return Err(PromiseStoreError::ScopeMismatch);
+            }
+        }
         let task = promise.task.as_ref().ok_or(PromiseStoreError::NotFound)?;
 
         if promise.status == PromiseStatus::Pending && now >= promise.deadline {
@@ -3609,6 +3668,7 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
                 quarantine_policy: req.payload.quarantine_policy,
                 ancestry_group_id: req.payload.ancestry_group_id,
                 awaiting_trigger: req.payload.awaiting_trigger,
+                scope: req.payload.scope,
                 is_task: false,
             })
             .await
@@ -3639,6 +3699,7 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
                 quarantine_policy: req.payload.quarantine_policy,
                 ancestry_group_id: req.payload.ancestry_group_id,
                 awaiting_trigger: req.payload.awaiting_trigger,
+                scope: req.payload.scope,
                 is_task: true,
             })
             .await
@@ -3672,7 +3733,7 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
     }
 
     fn lock_task(&self, req: SignedRequest<LockTaskRequest>) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move { self.lock_task_inner(req).await })
+        Box::pin(async move { self.lock_task_inner(req, ScopeFilter::Unfiltered).await })
     }
 
     fn renew_lease(&self, req: SignedRequest<RenewLeaseRequest>) -> PromiseFuture<'_, Promise> {
@@ -4018,97 +4079,131 @@ impl<Q: QueryStore + 'static> PromiseStore for PostgresPromiseStore<Q> {
 
     fn poll_pending_task_scoped<'a>(
         &'a self,
-        _capabilities: &'a [(String, String)],
-        _worker_scope: Option<&'a str>,
+        capabilities: &'a [(String, String)],
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Option<Promise>> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            self.poll_pending_task_scoped_inner(capabilities, worker_scope)
+                .await
+        })
     }
 
     fn get_by_id_scoped<'a>(
         &'a self,
-        _id: PromiseId,
-        _worker_scope: Option<&'a str>,
+        id: PromiseId,
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Option<Promise>> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            if let Some(ws) = worker_scope {
+                normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+            }
+            let Some(promise) = self.fetch_promise_by_id(id).await? else {
+                return Ok(None);
+            };
+            if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                return Err(PromiseStoreError::ScopeMismatch);
+            }
+            Ok(Some(promise))
+        })
     }
 
     fn get_by_name_scoped<'a>(
         &'a self,
-        _unique_name: &'a str,
-        _worker_scope: Option<&'a str>,
+        unique_name: &'a str,
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Option<Promise>> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            if let Some(ws) = worker_scope {
+                normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+            }
+            let normalized = unique_name.to_lowercase();
+            let Some(promise) = self.fetch_promise_by_name(&normalized).await? else {
+                return Ok(None);
+            };
+            if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                return Err(PromiseStoreError::ScopeMismatch);
+            }
+            Ok(Some(promise))
+        })
     }
 
     fn lock_task_scoped<'a>(
         &'a self,
-        _req: SignedRequest<LockTaskRequest>,
-        _worker_scope: Option<&'a str>,
+        req: SignedRequest<LockTaskRequest>,
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Promise> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            self.lock_task_inner(req, ScopeFilter::Enforce(worker_scope))
+                .await
+        })
     }
 
-    fn create_approval_request(
-        &self,
-        _req: foundation_core::durable::promises::shared::ApprovalRequest,
-    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::ApprovalRequest> {
-        todo!("Story 16 Step 2")
+    fn create_approval_request(&self, req: ApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        Box::pin(async move { self.create_approval_request_inner(req).await })
     }
 
     fn delete_pending_approval_request<'a>(
         &'a self,
-        _approval_id: &'a str,
+        approval_id: &'a str,
     ) -> PromiseFuture<'a, bool> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            let _guard = self.write_lock.lock().await;
+            let deleted = self
+                .query_store
+                .execute(
+                    "DELETE FROM durable_approvals WHERE approval_id = $1 AND status = 'pending'",
+                    &[DataValue::Text(approval_id.to_owned())],
+                )
+                .await
+                .map_err(map_storage_err)?;
+            Ok(deleted > 0)
+        })
     }
 
     fn get_approval_request<'a>(
         &'a self,
-        _approval_id: &'a str,
-    ) -> PromiseFuture<'a, Option<foundation_core::durable::promises::shared::ApprovalRequest>>
-    {
-        todo!("Story 16 Step 2")
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, Option<ApprovalRequest>> {
+        Box::pin(async move { self.fetch_approval_by_id(approval_id).await })
     }
 
     fn decide_approval<'a>(
         &'a self,
-        _approval_id: &'a str,
-        _decider_subject: &'a str,
-        _decision: foundation_core::durable::promises::shared::ApprovalDecision,
-        _now_ms: u64,
-    ) -> PromiseFuture<'a, foundation_core::durable::promises::shared::ApprovalRequest> {
-        todo!("Story 16 Step 2")
+        approval_id: &'a str,
+        decider_subject: &'a str,
+        decision: ApprovalDecision,
+        now_ms: u64,
+    ) -> PromiseFuture<'a, ApprovalRequest> {
+        Box::pin(async move {
+            self.decide_approval_inner(approval_id, decider_subject, decision, now_ms)
+                .await
+        })
     }
 
-    fn consume_approval(
-        &self,
-        _req: foundation_core::durable::promises::shared::ConsumeApprovalRequest,
-    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::ApprovalRequest> {
-        todo!("Story 16 Step 2")
+    fn consume_approval(&self, req: ConsumeApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        Box::pin(async move { self.consume_approval_inner(req).await })
     }
 
-    fn record_guard_audit(
-        &self,
-        _entry: foundation_core::durable::promises::shared::GuardAuditEntry,
-    ) -> PromiseFuture<'_, foundation_core::durable::promises::shared::GuardAuditEntry> {
-        todo!("Story 16 Step 2")
+    fn record_guard_audit(&self, entry: GuardAuditEntry) -> PromiseFuture<'_, GuardAuditEntry> {
+        Box::pin(async move { self.record_guard_audit_inner(entry).await })
     }
 
     fn update_guard_audit_outcome<'a>(
         &'a self,
-        _audit_id: &'a str,
-        _status: foundation_core::durable::promises::shared::GuardAuditStatus,
-        _reason: Option<String>,
-        _updated_at_ms: u64,
-        _details: serde_json::Value,
-    ) -> PromiseFuture<'a, foundation_core::durable::promises::shared::GuardAuditEntry> {
-        todo!("Story 16 Step 2")
+        audit_id: &'a str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+        details: JsonValue,
+    ) -> PromiseFuture<'a, GuardAuditEntry> {
+        Box::pin(async move {
+            self.update_guard_audit_outcome_inner(audit_id, status, reason, updated_at_ms, details)
+                .await
+        })
     }
 
-    fn list_guard_audit_entries(
-        &self,
-    ) -> PromiseFuture<'_, Vec<foundation_core::durable::promises::shared::GuardAuditEntry>> {
-        todo!("Story 16 Step 2")
+    fn list_guard_audit_entries(&self) -> PromiseFuture<'_, Vec<GuardAuditEntry>> {
+        Box::pin(async move { self.list_guard_audit_entries_inner().await })
     }
 }
 
@@ -4463,7 +4558,7 @@ impl<Q: QueryStore + 'static> PostgresPromiseStore<Q> {
         let mut last_settled_at = None;
         for row in page_rows {
             items.push(decode_promise_row(row)?);
-            last_settled_at = Some(i64_to_u64(row.get::<i64>(40).map_err(map_storage_err)?));
+            last_settled_at = Some(i64_to_u64(row.get::<i64>(41).map_err(map_storage_err)?));
         }
 
         let next_cursor = if has_more {
@@ -4559,7 +4654,7 @@ impl<Q: QueryStore + 'static> PostgresPromiseStore<Q> {
         let mut last_created_at = None;
         for row in page_rows {
             items.push(decode_promise_row(row)?);
-            last_created_at = Some(i64_to_u64(row.get::<i64>(40).map_err(map_storage_err)?));
+            last_created_at = Some(i64_to_u64(row.get::<i64>(41).map_err(map_storage_err)?));
         }
 
         let next_cursor = if has_more {
@@ -4788,5 +4883,396 @@ impl<Q: QueryStore + 'static> PostgresPromiseStore<Q> {
                     .map_err(map_storage_err)
             }
         }
+    }
+
+    async fn poll_pending_task_scoped_inner(
+        &self,
+        capabilities: &[(String, String)],
+        worker_scope: Option<&str>,
+    ) -> Result<Option<Promise>, PromiseStoreError> {
+        let normalized_scope = worker_scope
+            .map(|ws| normalize_and_validate_action_scope(ws, self.config.max_scope_bytes))
+            .transpose()?;
+        if capabilities.is_empty() {
+            return Ok(None);
+        }
+        let now = now_ms(&self.ctx);
+        let mut params = Vec::with_capacity(2 + capabilities.len().saturating_mul(2));
+        params.push(DataValue::Integer(u64_to_i64(now)));
+        let scope_clause = match normalized_scope {
+            None => String::from("p.scope IS NULL"),
+            Some(ws) => {
+                params.push(DataValue::Text(ws));
+                let idx = params.len();
+                format!(
+                    "(p.scope = ${idx} OR (length(p.scope) > length(${idx}) AND left(p.scope, length(${idx}) + 1) = (${idx} || '.')))"
+                )
+            }
+        };
+        let mut cap_clauses = Vec::with_capacity(capabilities.len());
+        for (action_name, version) in capabilities {
+            params.push(DataValue::Text(action_name.clone()));
+            let act_idx = params.len();
+            params.push(DataValue::Text(version.clone()));
+            let ver_idx = params.len();
+            cap_clauses.push(format!(
+                "(t.action_name = ${act_idx} AND t.version = ${ver_idx})"
+            ));
+        }
+        let sql = format!(
+            "{SELECT_PROMISE_COLUMNS} \
+             WHERE p.status = 'pending' \
+               AND t.status IN ('pending', 'unlocked') \
+               AND p.deadline > $1 \
+               AND ((p.awaiting_trigger = 0 AND (p.start_at IS NULL OR p.start_at <= $1)) \
+                 OR (p.awaiting_trigger = 1 AND p.start_at IS NOT NULL AND p.start_at <= $1)) \
+               AND {scope_clause} \
+               AND ({}) \
+             ORDER BY p.created_at ASC, p.id ASC \
+             LIMIT 1",
+            cap_clauses.join(" OR ")
+        );
+        let rows = self
+            .query_store
+            .query(&sql, &params)
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        rows.first().map(decode_promise_row).transpose()
+    }
+
+    async fn fetch_approval_by_id(
+        &self,
+        approval_id: &str,
+    ) -> Result<Option<ApprovalRequest>, PromiseStoreError> {
+        let sql = format!("{SELECT_APPROVAL_COLUMNS} WHERE approval_id = $1");
+        let rows = self
+            .query_store
+            .query(&sql, &[DataValue::Text(approval_id.to_owned())])
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        rows.first().map(decode_approval_row).transpose()
+    }
+
+    async fn create_approval_request_inner(
+        &self,
+        req: ApprovalRequest,
+    ) -> Result<ApprovalRequest, PromiseStoreError> {
+        let validated = validate_new_approval_request(req, self.config.max_scope_bytes)?;
+        let _guard = self.write_lock.lock().await;
+        if self
+            .fetch_approval_by_id(&validated.approval_id)
+            .await?
+            .is_some()
+        {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: format!("approval_id already exists: {}", validated.approval_id),
+            });
+        }
+        self.query_store
+            .execute(
+                "INSERT INTO durable_approvals (\
+                    approval_id, requester_kind, requester_subject, action_name, \
+                    target_scope, reason, expires_at_ms, status, created_at_ms, updated_at_ms\
+                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9)",
+                &[
+                    DataValue::Text(validated.approval_id.clone()),
+                    DataValue::Text(validated.requester_kind.clone()),
+                    DataValue::Text(validated.requester_subject.clone()),
+                    DataValue::Text(validated.action_name.clone()),
+                    DataValue::Text(validated.target_scope.clone()),
+                    DataValue::Text(validated.reason.clone()),
+                    DataValue::Integer(u64_to_i64(validated.expires_at_ms)),
+                    DataValue::Integer(u64_to_i64(validated.created_at_ms)),
+                    DataValue::Integer(u64_to_i64(validated.updated_at_ms)),
+                ],
+            )
+            .await
+            .map_err(map_storage_err)?;
+        Ok(validated)
+    }
+
+    async fn decide_approval_inner(
+        &self,
+        approval_id: &str,
+        decider_subject: &str,
+        decision: ApprovalDecision,
+        now_ms: u64,
+    ) -> Result<ApprovalRequest, PromiseStoreError> {
+        if decider_subject.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("decider_subject must not be empty"),
+            });
+        }
+        let _guard = self.write_lock.lock().await;
+        let record = self
+            .fetch_approval_by_id(approval_id)
+            .await?
+            .ok_or_else(|| PromiseStoreError::ApprovalNotFound(approval_id.to_owned()))?;
+        match prepare_approval_decision(
+            &record,
+            decider_subject,
+            decision,
+            now_ms,
+            self.config.max_scope_bytes,
+        )? {
+            ApprovalDecisionCheck::MarkExpired => {
+                self.query_store
+                    .execute(
+                        "UPDATE durable_approvals \
+                         SET status = 'expired', updated_at_ms = $2 \
+                         WHERE approval_id = $1 AND status = 'pending' AND expires_at_ms <= $2",
+                        &[
+                            DataValue::Text(approval_id.to_owned()),
+                            DataValue::Integer(u64_to_i64(now_ms)),
+                        ],
+                    )
+                    .await
+                    .map_err(map_storage_err)?;
+                Err(PromiseStoreError::ApprovalExpired(approval_id.to_owned()))
+            }
+            ApprovalDecisionCheck::Apply(updated) => {
+                let affected = if updated.status == ApprovalStatus::Approved {
+                    self.query_store
+                        .execute(
+                            "UPDATE durable_approvals \
+                             SET status = 'approved', \
+                                 granted_scope = $2, \
+                                 granted_expires_at_ms = $3, \
+                                 decided_by_subject = $4, \
+                                 decision_reason = $5, \
+                                 updated_at_ms = $6 \
+                             WHERE approval_id = $1 \
+                               AND status = 'pending' \
+                               AND expires_at_ms > $6",
+                            &[
+                                DataValue::Text(approval_id.to_owned()),
+                                opt_text_param(updated.granted_scope.clone()),
+                                opt_u64_param(updated.granted_expires_at_ms),
+                                opt_text_param(updated.decided_by_subject.clone()),
+                                opt_text_param(updated.decision_reason.clone()),
+                                DataValue::Integer(u64_to_i64(updated.updated_at_ms)),
+                            ],
+                        )
+                        .await
+                        .map_err(map_storage_err)?
+                } else {
+                    self.query_store
+                        .execute(
+                            "UPDATE durable_approvals \
+                             SET status = 'denied', \
+                                 decided_by_subject = $2, \
+                                 decision_reason = $3, \
+                                 updated_at_ms = $4 \
+                             WHERE approval_id = $1 \
+                               AND status = 'pending' \
+                               AND expires_at_ms > $4",
+                            &[
+                                DataValue::Text(approval_id.to_owned()),
+                                opt_text_param(updated.decided_by_subject.clone()),
+                                opt_text_param(updated.decision_reason.clone()),
+                                DataValue::Integer(u64_to_i64(updated.updated_at_ms)),
+                            ],
+                        )
+                        .await
+                        .map_err(map_storage_err)?
+                };
+                if affected != 1 {
+                    return Err(PromiseStoreError::ApprovalAlreadyDecided(
+                        approval_id.to_owned(),
+                    ));
+                }
+                Ok(*updated)
+            }
+        }
+    }
+
+    async fn consume_approval_inner(
+        &self,
+        req: ConsumeApprovalRequest,
+    ) -> Result<ApprovalRequest, PromiseStoreError> {
+        let normalized_scope =
+            normalize_and_validate_action_scope(&req.requested_scope, self.config.max_scope_bytes)?;
+        let _guard = self.write_lock.lock().await;
+        let record = self
+            .fetch_approval_by_id(&req.approval_id)
+            .await?
+            .ok_or_else(|| PromiseStoreError::ApprovalNotFound(req.approval_id.clone()))?;
+
+        match prepare_approval_consumption(&record, &req, &normalized_scope)? {
+            ApprovalConsumeCheck::MarkExpired => {
+                self.query_store
+                    .execute(
+                        "UPDATE durable_approvals \
+                         SET status = 'expired', updated_at_ms = $2 \
+                         WHERE approval_id = $1 AND status = 'approved' AND granted_expires_at_ms <= $2",
+                        &[
+                            DataValue::Text(req.approval_id.clone()),
+                            DataValue::Integer(u64_to_i64(req.now_ms)),
+                        ],
+                    )
+                    .await
+                    .map_err(map_storage_err)?;
+                Err(PromiseStoreError::ApprovalExpired(req.approval_id))
+            }
+            ApprovalConsumeCheck::Consume {
+                updated,
+                normalized_scope,
+            } => {
+                let rows = self
+                    .query_store
+                    .query(
+                        "UPDATE durable_approvals \
+                         SET status = 'consumed', updated_at_ms = $6 \
+                         WHERE approval_id = $1 \
+                           AND status = 'approved' \
+                           AND granted_expires_at_ms > $6 \
+                           AND requester_kind = $2 \
+                           AND requester_subject = $3 \
+                           AND action_name = $4 \
+                           AND ($5 = granted_scope \
+                             OR (length($5) > length(granted_scope) \
+                                 AND left($5, length(granted_scope) + 1) = (granted_scope || '.'))) \
+                         RETURNING approval_id",
+                        &[
+                            DataValue::Text(req.approval_id.clone()),
+                            DataValue::Text(req.requester_kind),
+                            DataValue::Text(req.requester_subject),
+                            DataValue::Text(req.action_name),
+                            DataValue::Text(normalized_scope),
+                            DataValue::Integer(u64_to_i64(req.now_ms)),
+                        ],
+                    )
+                    .await
+                    .map_err(map_storage_err)?
+                    .collect_all()
+                    .await
+                    .map_err(map_storage_err)?;
+                if rows.len() != 1 {
+                    return Err(PromiseStoreError::ApprovalConsumed(req.approval_id));
+                }
+                Ok(*updated)
+            }
+        }
+    }
+
+    async fn fetch_guard_audit_by_id(
+        &self,
+        audit_id: &str,
+    ) -> Result<Option<GuardAuditEntry>, PromiseStoreError> {
+        let sql = format!("{SELECT_GUARD_AUDIT_COLUMNS} WHERE audit_id = $1");
+        let rows = self
+            .query_store
+            .query(&sql, &[DataValue::Text(audit_id.to_owned())])
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        rows.first().map(decode_guard_audit_row).transpose()
+    }
+
+    async fn record_guard_audit_inner(
+        &self,
+        entry: GuardAuditEntry,
+    ) -> Result<GuardAuditEntry, PromiseStoreError> {
+        let validated = validate_new_guard_audit(entry, self.config.max_scope_bytes)?;
+        let details_json = serialize_guard_audit_details(&validated.details)?;
+        let _guard = self.write_lock.lock().await;
+        if self
+            .fetch_guard_audit_by_id(&validated.audit_id)
+            .await?
+            .is_some()
+        {
+            return Err(PromiseStoreError::AuditFailure(format!(
+                "duplicate audit_id: {}",
+                validated.audit_id
+            )));
+        }
+        self.query_store
+            .execute(
+                "INSERT INTO durable_guard_audit_entries (\
+                    audit_id, event_type, status, principal_kind, principal_subject, \
+                    action_name, action_kind, resource_scope, approval_id, reason, \
+                    occurred_at_ms, updated_at_ms, details\
+                 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)",
+                &[
+                    DataValue::Text(validated.audit_id.clone()),
+                    DataValue::Text(validated.event_type.clone()),
+                    DataValue::Text(validated.status.as_str().to_owned()),
+                    DataValue::Text(validated.principal_kind.clone()),
+                    DataValue::Text(validated.principal_subject.clone()),
+                    DataValue::Text(validated.action_name.clone()),
+                    DataValue::Text(validated.action_kind.clone()),
+                    opt_text_param(validated.resource_scope.clone()),
+                    opt_text_param(validated.approval_id.clone()),
+                    opt_text_param(validated.reason.clone()),
+                    DataValue::Integer(u64_to_i64(validated.occurred_at_ms)),
+                    DataValue::Integer(u64_to_i64(validated.updated_at_ms)),
+                    DataValue::Text(details_json),
+                ],
+            )
+            .await
+            .map_err(map_storage_err)?;
+        Ok(validated)
+    }
+
+    async fn update_guard_audit_outcome_inner(
+        &self,
+        audit_id: &str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+        details: JsonValue,
+    ) -> Result<GuardAuditEntry, PromiseStoreError> {
+        validate_guard_audit_outcome_status(status)?;
+        let details_json = serialize_guard_audit_details(&details)?;
+        let _guard = self.write_lock.lock().await;
+        let affected = self
+            .query_store
+            .execute(
+                "UPDATE durable_guard_audit_entries \
+                 SET status = $2, reason = $3, updated_at_ms = $4, details = $5::jsonb \
+                 WHERE audit_id = $1 AND status = 'pending'",
+                &[
+                    DataValue::Text(audit_id.to_owned()),
+                    DataValue::Text(status.as_str().to_owned()),
+                    opt_text_param(reason),
+                    DataValue::Integer(u64_to_i64(updated_at_ms)),
+                    DataValue::Text(details_json),
+                ],
+            )
+            .await
+            .map_err(map_storage_err)?;
+        if affected != 1 {
+            return Err(PromiseStoreError::AuditFailure(format!(
+                "guard audit entry {audit_id} not found or not pending"
+            )));
+        }
+        self.fetch_guard_audit_by_id(audit_id)
+            .await?
+            .ok_or_else(|| {
+                PromiseStoreError::AuditFailure(format!("guard audit entry not found: {audit_id}"))
+            })
+    }
+
+    async fn list_guard_audit_entries_inner(
+        &self,
+    ) -> Result<Vec<GuardAuditEntry>, PromiseStoreError> {
+        let sql = format!("{SELECT_GUARD_AUDIT_COLUMNS} ORDER BY occurred_at_ms ASC, audit_id ASC");
+        let rows = self
+            .query_store
+            .query(&sql, &[])
+            .await
+            .map_err(map_storage_err)?
+            .collect_all()
+            .await
+            .map_err(map_storage_err)?;
+        rows.iter().map(decode_guard_audit_row).collect()
     }
 }

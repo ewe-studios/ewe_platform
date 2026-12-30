@@ -2,19 +2,22 @@
 
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::{NameLimits, NameSegment, PromiseName};
+use crate::durable::promises::shared::scope::{
+    is_scope_equal_or_narrower, normalize_and_validate_action_scope, scope_matches_filter,
+};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
     decode_quarantine_cursor, encode_quarantine_cursor, normalize_ancestry_group_id,
     validate_and_normalize_document, ActionFailureCount, AncestrySnapshot, ApprovalDecision,
-    ApprovalRequest, AuditDeleteFilter, AuditEntryId, AuditEventPage, AuditEventQuery,
-    AuditEventType, AuditStreamFilter, CancelPromiseRequest, ClearQuarantineRequest,
-    ConsumeApprovalRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
-    DeleteScheduleRequest, GuardAuditEntry, GuardAuditStatus, LockTaskRequest, MisfirePolicy,
-    NoopQuarantineAlertSink, OperationalMetrics, OperationalMetricsQuery, OverlapPolicy,
-    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
-    PromisePage, PromisePayload, PromiseStatus, PromiseStreamFilter, QuarantineAlert,
-    QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
+    ApprovalRequest, ApprovalStatus, AuditDeleteFilter, AuditEntryId, AuditEventPage,
+    AuditEventQuery, AuditEventType, AuditStreamFilter, CancelPromiseRequest,
+    ClearQuarantineRequest, ConsumeApprovalRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
+    DeadLetterQuery, DeleteScheduleRequest, GuardAuditEntry, GuardAuditStatus, LockTaskRequest,
+    MisfirePolicy, NoopQuarantineAlertSink, OperationalMetrics, OperationalMetricsQuery,
+    OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
+    PromiseDocument, PromiseId, PromisePage, PromisePayload, PromiseStatus, PromiseStreamFilter,
+    QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
     QuarantinePolicy, QuarantineRecord, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
     ResumeScheduleRequest, RetryPolicy, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
     ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId,
@@ -48,6 +51,8 @@ struct MemoryState {
     schedules_by_id: BTreeMap<ScheduleId, Schedule>,
     schedule_ids_by_name: BTreeMap<String, ScheduleId>,
     quarantines: BTreeMap<(String, String, String), QuarantineRecord>,
+    approvals_by_id: BTreeMap<String, ApprovalRequest>,
+    guard_audit_entries: BTreeMap<String, GuardAuditEntry>,
 }
 
 impl Default for MemoryState {
@@ -64,6 +69,8 @@ impl Default for MemoryState {
             schedules_by_id: BTreeMap::new(),
             schedule_ids_by_name: BTreeMap::new(),
             quarantines: BTreeMap::new(),
+            approvals_by_id: BTreeMap::new(),
+            guard_audit_entries: BTreeMap::new(),
         }
     }
 }
@@ -214,6 +221,12 @@ pub struct MemoryPromiseStore {
     name_limits: NameLimits,
     state: Mutex<MemoryState>,
     alert_sink: Arc<dyn QuarantineAlertSink>,
+}
+
+#[derive(Clone, Copy)]
+enum ScopeFilter<'a> {
+    Unfiltered,
+    Enforce(Option<&'a str>),
 }
 
 impl MemoryPromiseStore {
@@ -414,6 +427,11 @@ impl MemoryPromiseStore {
             .as_deref()
             .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
             .transpose()?;
+        spec.scope = spec
+            .scope
+            .as_deref()
+            .map(|raw| normalize_and_validate_action_scope(raw, self.config.max_scope_bytes))
+            .transpose()?;
 
         // Step 2: parse and normalize unique_name against backend NameLimits.
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
@@ -598,7 +616,11 @@ impl MemoryPromiseStore {
     fn lock_task_inner(
         &self,
         req: SignedRequest<LockTaskRequest>,
+        scope_filter: ScopeFilter<'_>,
     ) -> Result<Promise, PromiseStoreError> {
+        if let ScopeFilter::Enforce(Some(ws)) = scope_filter {
+            normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+        }
         req.verify(self.verifier.as_ref())?;
         if req.payload.lease_duration_ms <= 0 {
             return Err(PromiseStoreError::InvalidLeaseDuration);
@@ -621,6 +643,11 @@ impl MemoryPromiseStore {
                 .promises_by_id
                 .get(&id)
                 .ok_or(PromiseStoreError::NotFound)?;
+            if let ScopeFilter::Enforce(worker_scope) = scope_filter {
+                if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                    return Err(PromiseStoreError::ScopeMismatch);
+                }
+            }
             let task = promise.task.as_ref().ok_or(PromiseStoreError::NotFound)?;
             let lock_expired =
                 task.locked_by.is_some() && task.lock_expires_at.is_some_and(|exp| now >= exp);
@@ -2499,7 +2526,8 @@ fn lookup_idempotent(
                 && existing.task.as_ref().and_then(|t| t.retry_policy) == spec.retry_policy
                 && existing.quarantine_policy == effective_quarantine_policy
                 && existing.ancestry_group_id == spec.ancestry_group_id
-                && existing.awaiting_trigger == spec.awaiting_trigger;
+                && existing.awaiting_trigger == spec.awaiting_trigger
+                && existing.scope == spec.scope;
             if matches {
                 debug!(
                     promise_id = %existing.id,
@@ -3334,7 +3362,7 @@ impl PromiseStore for MemoryPromiseStore {
     }
 
     fn lock_task(&self, req: SignedRequest<LockTaskRequest>) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move { self.lock_task_inner(req) })
+        Box::pin(async move { self.lock_task_inner(req, ScopeFilter::Unfiltered) })
     }
 
     fn renew_lease(&self, req: SignedRequest<RenewLeaseRequest>) -> PromiseFuture<'_, Promise> {
@@ -3679,85 +3707,194 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn poll_pending_task_scoped<'a>(
         &'a self,
-        _capabilities: &'a [(String, String)],
-        _worker_scope: Option<&'a str>,
+        capabilities: &'a [(String, String)],
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Option<Promise>> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            if let Some(ws) = worker_scope {
+                normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+            }
+            if capabilities.is_empty() {
+                return Ok(None);
+            }
+            let state = self.lock_state()?;
+            let now = self.now_ms();
+            let mut best: Option<(u64, PromiseId, &Promise)> = None;
+            for promise in state.promises_by_id.values() {
+                if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                    continue;
+                }
+                let gate_open = if promise.awaiting_trigger {
+                    promise.start_at.is_some_and(|t| t <= now)
+                } else {
+                    promise.start_at.is_none_or(|t| t <= now)
+                };
+                if promise.status != PromiseStatus::Pending || promise.deadline <= now || !gate_open
+                {
+                    continue;
+                }
+                let Some(task) = promise.task.as_ref() else {
+                    continue;
+                };
+                if !matches!(task.status, TaskStatus::Pending | TaskStatus::Unlocked) {
+                    continue;
+                }
+                let matches_capability = capabilities.iter().any(|(action, version)| {
+                    action == &promise.action_name && version == &promise.version
+                });
+                if !matches_capability {
+                    continue;
+                }
+                let created_at = state
+                    .created_at_by_id
+                    .get(&promise.id)
+                    .copied()
+                    .unwrap_or(0);
+                let replace = match best {
+                    None => true,
+                    Some((best_created, best_id, _)) => {
+                        (created_at, promise.id) < (best_created, best_id)
+                    }
+                };
+                if replace {
+                    best = Some((created_at, promise.id, promise));
+                }
+            }
+            Ok(best.map(|(_, _, promise)| promise.clone()))
+        })
     }
 
     fn get_by_id_scoped<'a>(
         &'a self,
-        _id: PromiseId,
-        _worker_scope: Option<&'a str>,
+        id: PromiseId,
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Option<Promise>> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            if let Some(ws) = worker_scope {
+                normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+            }
+            let state = self.lock_state()?;
+            let Some(promise) = state.promises_by_id.get(&id) else {
+                return Ok(None);
+            };
+            if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                return Err(PromiseStoreError::ScopeMismatch);
+            }
+            Ok(Some(promise.clone()))
+        })
     }
 
     fn get_by_name_scoped<'a>(
         &'a self,
-        _unique_name: &'a str,
-        _worker_scope: Option<&'a str>,
+        unique_name: &'a str,
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Option<Promise>> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            if let Some(ws) = worker_scope {
+                normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+            }
+            let normalized = unique_name.to_lowercase();
+            let state = self.lock_state()?;
+            let Some(promise) = state
+                .ids_by_name
+                .get(&normalized)
+                .and_then(|id| state.promises_by_id.get(id))
+            else {
+                return Ok(None);
+            };
+            if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                return Err(PromiseStoreError::ScopeMismatch);
+            }
+            Ok(Some(promise.clone()))
+        })
     }
 
     fn lock_task_scoped<'a>(
         &'a self,
-        _req: SignedRequest<LockTaskRequest>,
-        _worker_scope: Option<&'a str>,
+        req: SignedRequest<LockTaskRequest>,
+        worker_scope: Option<&'a str>,
     ) -> PromiseFuture<'a, Promise> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move { self.lock_task_inner(req, ScopeFilter::Enforce(worker_scope)) })
     }
 
-    fn create_approval_request(&self, _req: ApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
-        todo!("Story 16 Step 2")
+    fn create_approval_request(&self, req: ApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        Box::pin(async move { self.create_approval_request_inner(req) })
     }
 
     fn delete_pending_approval_request<'a>(
         &'a self,
-        _approval_id: &'a str,
+        approval_id: &'a str,
     ) -> PromiseFuture<'a, bool> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            let mut state = self.lock_state()?;
+            let is_pending = state
+                .approvals_by_id
+                .get(approval_id)
+                .is_some_and(|a| a.status == ApprovalStatus::Pending);
+            if is_pending {
+                state.approvals_by_id.remove(approval_id);
+                Ok(true)
+            } else {
+                Ok(false)
+            }
+        })
     }
 
     fn get_approval_request<'a>(
         &'a self,
-        _approval_id: &'a str,
+        approval_id: &'a str,
     ) -> PromiseFuture<'a, Option<ApprovalRequest>> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            let state = self.lock_state()?;
+            Ok(state.approvals_by_id.get(approval_id).cloned())
+        })
     }
 
     fn decide_approval<'a>(
         &'a self,
-        _approval_id: &'a str,
-        _decider_subject: &'a str,
-        _decision: ApprovalDecision,
-        _now_ms: u64,
+        approval_id: &'a str,
+        decider_subject: &'a str,
+        decision: ApprovalDecision,
+        now_ms: u64,
     ) -> PromiseFuture<'a, ApprovalRequest> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            self.decide_approval_inner(approval_id, decider_subject, decision, now_ms)
+        })
     }
 
-    fn consume_approval(&self, _req: ConsumeApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
-        todo!("Story 16 Step 2")
+    fn consume_approval(&self, req: ConsumeApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        Box::pin(async move { self.consume_approval_inner(req) })
     }
 
-    fn record_guard_audit(&self, _entry: GuardAuditEntry) -> PromiseFuture<'_, GuardAuditEntry> {
-        todo!("Story 16 Step 2")
+    fn record_guard_audit(&self, entry: GuardAuditEntry) -> PromiseFuture<'_, GuardAuditEntry> {
+        Box::pin(async move { self.record_guard_audit_inner(entry) })
     }
 
     fn update_guard_audit_outcome<'a>(
         &'a self,
-        _audit_id: &'a str,
-        _status: GuardAuditStatus,
-        _reason: Option<String>,
-        _updated_at_ms: u64,
-        _details: JsonValue,
+        audit_id: &'a str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+        details: JsonValue,
     ) -> PromiseFuture<'a, GuardAuditEntry> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            self.update_guard_audit_outcome_inner(audit_id, status, reason, updated_at_ms, details)
+        })
     }
 
     fn list_guard_audit_entries(&self) -> PromiseFuture<'_, Vec<GuardAuditEntry>> {
-        todo!("Story 16 Step 2")
+        Box::pin(async move {
+            let state = self.lock_state()?;
+            let mut entries: Vec<GuardAuditEntry> =
+                state.guard_audit_entries.values().cloned().collect();
+            entries.sort_by(|a, b| {
+                a.occurred_at_ms
+                    .cmp(&b.occurred_at_ms)
+                    .then_with(|| a.audit_id.cmp(&b.audit_id))
+            });
+            Ok(entries)
+        })
     }
 }
 
@@ -4378,5 +4515,307 @@ impl MemoryPromiseStore {
                 Ok(u64::try_from(removed).unwrap_or(u64::MAX))
             }
         }
+    }
+
+    fn create_approval_request_inner(
+        &self,
+        mut req: ApprovalRequest,
+    ) -> Result<ApprovalRequest, PromiseStoreError> {
+        if req.approval_id.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("approval_id must not be empty"),
+            });
+        }
+        if !matches!(req.requester_kind.as_str(), "human" | "agent" | "worker") {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: format!("invalid requester_kind: {}", req.requester_kind),
+            });
+        }
+        if req.requester_subject.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("requester_subject must not be empty"),
+            });
+        }
+        if req.action_name.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("action_name must not be empty"),
+            });
+        }
+        req.target_scope =
+            normalize_and_validate_action_scope(&req.target_scope, self.config.max_scope_bytes)?;
+        if req.reason.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("reason must not be empty"),
+            });
+        }
+        if req.expires_at_ms <= req.created_at_ms {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("expires_at_ms must be greater than created_at_ms"),
+            });
+        }
+        if req.status != ApprovalStatus::Pending {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("new approval request must start in pending status"),
+            });
+        }
+
+        let mut state = self.lock_state()?;
+        if state.approvals_by_id.contains_key(&req.approval_id) {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: format!("approval_id already exists: {}", req.approval_id),
+            });
+        }
+        state
+            .approvals_by_id
+            .insert(req.approval_id.clone(), req.clone());
+        Ok(req)
+    }
+
+    fn decide_approval_inner(
+        &self,
+        approval_id: &str,
+        decider_subject: &str,
+        decision: ApprovalDecision,
+        now_ms: u64,
+    ) -> Result<ApprovalRequest, PromiseStoreError> {
+        if decider_subject.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("decider_subject must not be empty"),
+            });
+        }
+
+        let mut state = self.lock_state()?;
+        let record = state
+            .approvals_by_id
+            .get_mut(approval_id)
+            .ok_or_else(|| PromiseStoreError::ApprovalNotFound(approval_id.to_owned()))?;
+
+        match record.status {
+            ApprovalStatus::Expired => {
+                return Err(PromiseStoreError::ApprovalExpired(approval_id.to_owned()));
+            }
+            ApprovalStatus::Approved | ApprovalStatus::Denied | ApprovalStatus::Consumed => {
+                return Err(PromiseStoreError::ApprovalAlreadyDecided(
+                    approval_id.to_owned(),
+                ));
+            }
+            ApprovalStatus::Pending => {}
+        }
+
+        if now_ms >= record.expires_at_ms {
+            record.status = ApprovalStatus::Expired;
+            record.updated_at_ms = now_ms;
+            return Err(PromiseStoreError::ApprovalExpired(approval_id.to_owned()));
+        }
+
+        if decider_subject == record.requester_subject {
+            return Err(PromiseStoreError::SelfApprovalForbidden);
+        }
+
+        match decision {
+            ApprovalDecision::Approved {
+                granted_scope,
+                granted_expires_at_ms,
+                reason,
+            } => {
+                let normalized_scope = normalize_and_validate_action_scope(
+                    &granted_scope,
+                    self.config.max_scope_bytes,
+                )?;
+                if !is_scope_equal_or_narrower(&normalized_scope, &record.target_scope) {
+                    return Err(PromiseStoreError::ApprovalInvalid {
+                        reason: String::from(
+                            "granted_scope must be equal to or narrower than target_scope",
+                        ),
+                    });
+                }
+                if granted_expires_at_ms > record.expires_at_ms {
+                    return Err(PromiseStoreError::ApprovalInvalid {
+                        reason: String::from(
+                            "granted_expires_at_ms must not exceed requested expires_at_ms",
+                        ),
+                    });
+                }
+                if granted_expires_at_ms <= now_ms {
+                    return Err(PromiseStoreError::ApprovalInvalid {
+                        reason: String::from(
+                            "granted_expires_at_ms must be greater than current time",
+                        ),
+                    });
+                }
+                record.status = ApprovalStatus::Approved;
+                record.granted_scope = Some(normalized_scope);
+                record.granted_expires_at_ms = Some(granted_expires_at_ms);
+                record.decided_by_subject = Some(decider_subject.to_owned());
+                record.decision_reason = reason;
+                record.updated_at_ms = now_ms;
+            }
+            ApprovalDecision::Denied { reason } => {
+                if reason.trim().is_empty() {
+                    return Err(PromiseStoreError::ApprovalInvalid {
+                        reason: String::from("denial reason must not be empty"),
+                    });
+                }
+                record.status = ApprovalStatus::Denied;
+                record.decided_by_subject = Some(decider_subject.to_owned());
+                record.decision_reason = Some(reason);
+                record.updated_at_ms = now_ms;
+            }
+        }
+
+        Ok(record.clone())
+    }
+
+    fn consume_approval_inner(
+        &self,
+        req: ConsumeApprovalRequest,
+    ) -> Result<ApprovalRequest, PromiseStoreError> {
+        let normalized_scope =
+            normalize_and_validate_action_scope(&req.requested_scope, self.config.max_scope_bytes)?;
+
+        let mut state = self.lock_state()?;
+        let record = state
+            .approvals_by_id
+            .get_mut(&req.approval_id)
+            .ok_or_else(|| PromiseStoreError::ApprovalNotFound(req.approval_id.clone()))?;
+
+        match record.status {
+            ApprovalStatus::Consumed => {
+                return Err(PromiseStoreError::ApprovalConsumed(req.approval_id));
+            }
+            ApprovalStatus::Expired => {
+                return Err(PromiseStoreError::ApprovalExpired(req.approval_id));
+            }
+            ApprovalStatus::Pending | ApprovalStatus::Denied => {
+                return Err(PromiseStoreError::ApprovalInvalid {
+                    reason: format!(
+                        "approval {} is in status {} and cannot be consumed",
+                        req.approval_id,
+                        record.status.as_str()
+                    ),
+                });
+            }
+            ApprovalStatus::Approved => {}
+        }
+
+        let granted_expires_at_ms = record.granted_expires_at_ms.ok_or_else(|| {
+            PromiseStoreError::Storage(String::from(
+                "approved request missing granted_expires_at_ms",
+            ))
+        })?;
+        if req.now_ms >= granted_expires_at_ms {
+            record.status = ApprovalStatus::Expired;
+            record.updated_at_ms = req.now_ms;
+            return Err(PromiseStoreError::ApprovalExpired(req.approval_id));
+        }
+
+        if record.requester_kind != req.requester_kind
+            || record.requester_subject != req.requester_subject
+        {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("approval requester does not match caller"),
+            });
+        }
+
+        if record.action_name != req.action_name {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("approval action_name does not match request"),
+            });
+        }
+
+        let granted_scope = record.granted_scope.as_deref().ok_or_else(|| {
+            PromiseStoreError::Storage(String::from("approved request missing granted_scope"))
+        })?;
+        if !is_scope_equal_or_narrower(&normalized_scope, granted_scope) {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from(
+                    "requested_scope must be equal to or narrower than granted_scope",
+                ),
+            });
+        }
+
+        record.status = ApprovalStatus::Consumed;
+        record.updated_at_ms = req.now_ms;
+        Ok(record.clone())
+    }
+
+    fn record_guard_audit_inner(
+        &self,
+        mut entry: GuardAuditEntry,
+    ) -> Result<GuardAuditEntry, PromiseStoreError> {
+        if entry.audit_id.trim().is_empty() {
+            return Err(PromiseStoreError::AuditFailure(String::from(
+                "audit_id must not be empty",
+            )));
+        }
+        if entry.event_type.trim().is_empty() {
+            return Err(PromiseStoreError::AuditFailure(String::from(
+                "event_type must not be empty",
+            )));
+        }
+        if !matches!(
+            entry.principal_kind.as_str(),
+            "human" | "agent" | "worker" | "anonymous"
+        ) {
+            return Err(PromiseStoreError::AuditFailure(format!(
+                "invalid principal_kind: {}",
+                entry.principal_kind
+            )));
+        }
+        if !matches!(entry.action_kind.as_str(), "read" | "write" | "destructive") {
+            return Err(PromiseStoreError::AuditFailure(format!(
+                "invalid action_kind: {}",
+                entry.action_kind
+            )));
+        }
+        entry.resource_scope = entry
+            .resource_scope
+            .as_deref()
+            .map(|raw| normalize_and_validate_action_scope(raw, self.config.max_scope_bytes))
+            .transpose()?;
+
+        let mut state = self.lock_state()?;
+        if state.guard_audit_entries.contains_key(&entry.audit_id) {
+            return Err(PromiseStoreError::AuditFailure(format!(
+                "duplicate audit_id: {}",
+                entry.audit_id
+            )));
+        }
+        state
+            .guard_audit_entries
+            .insert(entry.audit_id.clone(), entry.clone());
+        Ok(entry)
+    }
+
+    fn update_guard_audit_outcome_inner(
+        &self,
+        audit_id: &str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+        details: JsonValue,
+    ) -> Result<GuardAuditEntry, PromiseStoreError> {
+        if !matches!(
+            status,
+            GuardAuditStatus::Succeeded | GuardAuditStatus::Failed
+        ) {
+            return Err(PromiseStoreError::AuditFailure(String::from(
+                "guard audit outcome status must be succeeded or failed",
+            )));
+        }
+        let mut state = self.lock_state()?;
+        let entry = state.guard_audit_entries.get_mut(audit_id).ok_or_else(|| {
+            PromiseStoreError::AuditFailure(format!("guard audit entry not found: {audit_id}"))
+        })?;
+        if entry.status != GuardAuditStatus::Pending {
+            return Err(PromiseStoreError::AuditFailure(format!(
+                "guard audit entry {audit_id} is not pending"
+            )));
+        }
+        entry.status = status;
+        entry.reason = reason;
+        entry.updated_at_ms = updated_at_ms;
+        entry.details = details;
+        Ok(entry.clone())
     }
 }
