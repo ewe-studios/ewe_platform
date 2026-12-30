@@ -1078,6 +1078,9 @@ private fun RenderContent(
                             )
                         } else if (isCarouselViewport) {
                             CarouselViewportView(
+                                record = record,
+                                store = store,
+                                bridge = bridge,
                                 classes = classes,
                                 nodes = nodes,
                                 shape = shape,
@@ -3570,8 +3573,51 @@ private fun BadgeContainerView(
     }
 }
 
+private fun findCarouselAction(
+    viewport: NodeRecord,
+    store: NodeStore,
+    roleClass: String,
+): NodeRecord? {
+    var root = viewport.parent?.let(store::record) ?: return null
+    var cursor: NodeRecord? = root
+    while (cursor != null) {
+        val tokens = cursor.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+        if ("carousel-controls-x" in tokens || "carousel-controls-y" in tokens) {
+            root = cursor
+            break
+        }
+        if ("carousel-horizontal" in tokens || "carousel-vertical" in tokens) {
+            root = cursor
+            break
+        }
+        cursor = cursor.parent?.let(store::record)
+    }
+    val queue = ArrayDeque<NodeRecord>()
+    queue.addLast(root)
+    while (queue.isNotEmpty()) {
+        val current = queue.removeFirst()
+        val tokens = current.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+        if (current.id != root.id &&
+            ("carousel-horizontal" in tokens || "carousel-vertical" in tokens)
+        ) {
+            continue
+        }
+        if (roleClass in tokens &&
+            current.flag(PropId.ENABLED, true) &&
+            EventId.TAP in current.actions
+        ) {
+            return current
+        }
+        current.children.mapNotNull(store::record).forEach(queue::addLast)
+    }
+    return null
+}
+
 @Composable
 private fun CarouselViewportView(
+    record: NodeRecord,
+    store: NodeStore,
+    bridge: EventBridge,
     classes: List<String>,
     nodes: List<NodeRecord>,
     shape: Shape,
@@ -3579,6 +3625,7 @@ private fun CarouselViewportView(
     renderNode: @Composable (UInt, Modifier) -> Unit,
 ) {
     val isVertical = "carousel-track-vertical" in classes
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val position = classes.firstNotNullOfOrNull {
         if (it.startsWith("carousel-position-")) it.removePrefix("carousel-position-").toIntOrNull() else null
     } ?: 0
@@ -3591,7 +3638,71 @@ private fun CarouselViewportView(
     val maxStart = (nodes.size - visible).coerceAtLeast(0)
     val start = position.coerceIn(0, maxStart)
     val shown = nodes.drop(start).take(visible)
-    Box(modifier.clip(shape)) {
+    val prevButton = findCarouselAction(record, store, "carousel-previous")
+    val nextButton = findCarouselAction(record, store, "carousel-next")
+    val latestPrev by rememberUpdatedState(prevButton)
+    val latestNext by rememberUpdatedState(nextButton)
+    val latestIsVertical by rememberUpdatedState(isVertical)
+    val latestIsRtl by rememberUpdatedState(isRtl)
+    Box(
+        modifier
+            .clip(shape)
+            .pointerInput(record.id, isVertical, isRtl) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val touchSlop = viewConfiguration.touchSlop
+                    var totalX = 0f
+                    var totalY = 0f
+                    var locked: Boolean? = null
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            break
+                        }
+                        val delta = change.position - change.previousPosition
+                        totalX += delta.x
+                        totalY += delta.y
+                        if (locked == null) {
+                            val absX = kotlin.math.abs(totalX)
+                            val absY = kotlin.math.abs(totalY)
+                            if (maxOf(absX, absY) >= touchSlop) {
+                                val vertical = latestIsVertical
+                                val primary = if (vertical) totalY else if (latestIsRtl) -totalX else totalX
+                                val cross = if (vertical) totalX else totalY
+                                val axisMatch = kotlin.math.abs(primary) > kotlin.math.abs(cross) ||
+                                    (vertical && kotlin.math.abs(primary) == kotlin.math.abs(cross))
+                                val target = if (primary < 0f) latestNext else latestPrev
+                                if (!axisMatch || target == null) {
+                                    locked = false
+                                    break
+                                }
+                                locked = true
+                                change.consume()
+                            }
+                        } else {
+                            change.consume()
+                        }
+                    }
+                    if (locked == true) {
+                        val vertical = latestIsVertical
+                        val primary = if (vertical) totalY else if (latestIsRtl) -totalX else totalX
+                        val span = if (vertical) size.height.toFloat() else size.width.toFloat()
+                        val threshold = maxOf(24f, minOf(64f, span * 0.2f))
+                        if (kotlin.math.abs(primary) >= threshold) {
+                            val target = if (primary < 0f) latestNext else latestPrev
+                            if (target != null) {
+                                bridge.send(
+                                    EventId.TAP,
+                                    target.id,
+                                    target.props[PropId.VALUE]?.label.orEmpty(),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+    ) {
         if (isVertical) {
             Column(
                 Modifier.fillMaxSize(),

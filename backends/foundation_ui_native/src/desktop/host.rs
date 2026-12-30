@@ -897,7 +897,7 @@ struct Surface {
     scrollbar_states: scrollbar::ScrollbarStates,
     list_insertion: Option<(u32, bool)>,
     carousel_tracks: carousel_track::Tracks,
-    carousel_swipe: Option<carousel_input::Swipe>,
+    carousel_swipe: carousel_input::Input,
     slider_drag: Option<(ButtonFocusKey, SliderDrag)>,
     wheel_drag: Option<ButtonFocusKey>,
     divider_drag: Option<layout_input::DividerGesture>,
@@ -1032,7 +1032,7 @@ impl Surface {
             scrollbar_states: scrollbar::ScrollbarStates::default(),
             list_insertion: None,
             carousel_tracks: carousel_track::Tracks::default(),
-            carousel_swipe: None,
+            carousel_swipe: carousel_input::Input::default(),
             slider_drag: None,
             wheel_drag: None,
             divider_drag: None,
@@ -4266,7 +4266,7 @@ fn render_stack_node<'a>(
         return carousel_track::viewport(view, node, surface, scope, cx);
     }
     let view = carousel_track::place(view, node, surface, viewport);
-    let mut view = carousel_input::attach(view, node, cx);
+    let mut view = carousel_input::attach(view, node, direction, cx);
     if super::keyboard::has_class(node, "pressable") {
         view = interactive::pressable(view, node, surface, cx);
     }

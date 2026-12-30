@@ -1,6 +1,10 @@
-//! Route a phased swipe to a carousel navigation button.
+//! Route phased swipes and wheel bursts to a carousel navigation button.
 
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::Cell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
 use foundation_ui::shared::carousel::{CAROUSEL_HORIZONTAL_CLASS, CAROUSEL_VERTICAL_CLASS};
 use gpui::{
@@ -8,17 +12,30 @@ use gpui::{
     ScrollEvent, ScrollSource, Stateful, Styled, TouchPhase,
 };
 
-use super::{DesktopCarouselKey, DesktopNode, Surface};
+use super::{DesktopCarouselKey, DesktopDirection, DesktopNode, Surface};
 
-pub(super) struct Swipe {
+#[derive(Default)]
+pub(super) struct Input {
+    swipe: Option<Swipe>,
+    burst: Option<(u32, Instant, bool)>,
+}
+
+struct Swipe {
     owner: u32,
     source: ScrollSource,
     delta: Point<Pixels>,
 }
 
+enum ScrollOutcome {
+    Ignore,
+    Consume,
+    Trigger(DesktopCarouselKey),
+}
+
 pub(super) fn attach(
     view: Stateful<Div>,
     node: &DesktopNode,
+    direction: DesktopDirection,
     cx: &Context<Surface>,
 ) -> Stateful<Div> {
     let axis = node
@@ -36,6 +53,7 @@ pub(super) fn attach(
         return view;
     }
     let owner = node.id();
+    let rtl = direction == DesktopDirection::RightToLeft;
     let span = Rc::new(Cell::new(px(0.)));
     let measured = Rc::clone(&span);
     let measure = canvas(
@@ -52,68 +70,135 @@ pub(super) fn attach(
     let mut view = view.relative().child(measure);
     view.interactivity().on_scroll(
         cx.listener(move |surface, event: &ScrollEvent, window, cx| {
-            let Some(key) = swipe_key(&mut surface.carousel_swipe, owner, axis, span.get(), event)
-            else {
-                return;
-            };
-            if let Some((action, event)) = surface.view.carousel_key_action(owner, key) {
-                surface.activate(action.to_owned(), event, window, cx);
-                cx.stop_propagation();
+            let now = cx.background_executor().now();
+            let quiet = surface.carousel_tracks.settings.quiet;
+            match swipe_key(
+                &mut surface.carousel_swipe,
+                owner,
+                axis,
+                rtl,
+                span.get(),
+                now,
+                quiet,
+                event,
+            ) {
+                ScrollOutcome::Ignore => {}
+                ScrollOutcome::Consume => cx.stop_propagation(),
+                ScrollOutcome::Trigger(key) => {
+                    let action = surface.view.carousel_key_action(owner, key);
+                    if matches!(event.delta, ScrollDelta::Lines(_)) {
+                        surface.carousel_swipe.burst = Some((owner, now, action.is_some()));
+                    }
+                    if let Some((action, event)) = action {
+                        surface.activate(action.to_owned(), event, window, cx);
+                        cx.stop_propagation();
+                    }
+                }
             }
         }),
     );
     view
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 enum Axis {
     Horizontal,
     Vertical,
 }
 
+impl Axis {
+    fn primary(self, delta: Point<f32>, rtl: bool) -> (f32, f32) {
+        match self {
+            Self::Vertical => (delta.y, delta.x),
+            Self::Horizontal if rtl => (-delta.x, delta.y),
+            Self::Horizontal => (delta.x, delta.y),
+        }
+    }
+
+    fn key(self, forward: bool, rtl: bool) -> DesktopCarouselKey {
+        match (self, forward, rtl) {
+            (Self::Vertical, true, _) => DesktopCarouselKey::Down,
+            (Self::Vertical, false, _) => DesktopCarouselKey::Up,
+            (Self::Horizontal, true, false) | (Self::Horizontal, false, true) => {
+                DesktopCarouselKey::Right
+            }
+            (Self::Horizontal, false, false) | (Self::Horizontal, true, true) => {
+                DesktopCarouselKey::Left
+            }
+        }
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "Keep scroll recognizer stateless relative to the surface"
+)]
 fn swipe_key(
-    active: &mut Option<Swipe>,
+    input: &mut Input,
     owner: u32,
     axis: Axis,
+    rtl: bool,
     span: Pixels,
+    now: Instant,
+    quiet: Duration,
     event: &ScrollEvent,
-) -> Option<DesktopCarouselKey> {
-    let ScrollDelta::Pixels(delta) = event.delta else {
-        return None;
+) -> ScrollOutcome {
+    if event.modifiers.modified() {
+        input.swipe = None;
+        return ScrollOutcome::Ignore;
+    }
+    let delta = match event.delta {
+        ScrollDelta::Lines(lines) => {
+            let (primary, cross) = axis.primary(lines, rtl);
+            if primary == 0.
+                || (primary.abs() <= cross.abs()
+                    && !(axis == Axis::Vertical && primary.abs() == cross.abs()))
+            {
+                return ScrollOutcome::Ignore;
+            }
+            if let Some((last_owner, last, consumed)) = input.burst {
+                if last_owner == owner && now.saturating_duration_since(last) < quiet {
+                    input.burst = Some((owner, now, consumed));
+                    return if consumed {
+                        ScrollOutcome::Consume
+                    } else {
+                        ScrollOutcome::Ignore
+                    };
+                }
+            }
+            return ScrollOutcome::Trigger(axis.key(primary < 0., rtl));
+        }
+        ScrollDelta::Pixels(delta) => delta,
     };
-    if event.touch_phase == TouchPhase::Started && !event.modifiers.modified() {
-        *active = Some(Swipe {
+    if event.touch_phase == TouchPhase::Started {
+        input.swipe = Some(Swipe {
             owner,
             source: event.source,
             delta,
         });
-        return None;
+        return ScrollOutcome::Ignore;
     }
-    let swipe = active
+    let Some(swipe) = input
+        .swipe
         .as_mut()
-        .filter(|swipe| swipe.owner == owner && swipe.source == event.source)?;
-    if event.touch_phase == TouchPhase::Cancelled || event.modifiers.modified() {
-        *active = None;
-        return None;
+        .filter(|swipe| swipe.owner == owner && swipe.source == event.source)
+    else {
+        return ScrollOutcome::Ignore;
+    };
+    if event.touch_phase == TouchPhase::Cancelled {
+        input.swipe = None;
+        return ScrollOutcome::Ignore;
     }
     swipe.delta += delta;
     if event.touch_phase != TouchPhase::Ended {
-        return None;
+        return ScrollOutcome::Ignore;
     }
     let delta = swipe.delta;
-    *active = None;
-    let (primary, cross) = match axis {
-        Axis::Horizontal => (delta.x, delta.y),
-        Axis::Vertical => (delta.y, delta.x),
-    };
+    input.swipe = None;
+    let (primary, cross) = axis.primary(delta.map(f32::from), rtl);
     // Move to the adjacent page when the swipe passes the nearest-page midpoint.
-    if span <= px(0.) || primary.abs() < span * 0.5 || primary.abs() <= cross.abs() {
-        return None;
+    if span <= px(0.) || primary.abs() < f32::from(span) * 0.5 || primary.abs() <= cross.abs() {
+        return ScrollOutcome::Ignore;
     }
-    Some(match (axis, primary < px(0.)) {
-        (Axis::Horizontal, true) => DesktopCarouselKey::Right,
-        (Axis::Horizontal, false) => DesktopCarouselKey::Left,
-        (Axis::Vertical, true) => DesktopCarouselKey::Down,
-        (Axis::Vertical, false) => DesktopCarouselKey::Up,
-    })
+    ScrollOutcome::Trigger(axis.key(primary < 0., rtl))
 }

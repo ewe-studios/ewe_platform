@@ -225,6 +225,32 @@ impl Desktop {
         self.0.pointer_release(to);
         self.0.redraw();
     }
+    fn wheel_lines(&mut self, section: Section, dx: f32, dy: f32) -> bool {
+        self.0.advance_animation(Duration::from_millis(40));
+        let position = self.measure(Item::Track(section)).center();
+        let before_y: f32 = self.measure(Item::Track(section)).top().into();
+        let before_pos = self.cards(section).first().map(|c| c.number);
+        self.0.scroll_event(ScrollEvent {
+            position,
+            delta: ScrollDelta::Lines(point(dx, dy)),
+            touch_phase: TouchPhase::Moved,
+            ..Default::default()
+        });
+        self.0.advance_animation(Duration::from_millis(100));
+        self.0.redraw();
+        let after_pos = self.cards(section).first().map(|c| c.number);
+        if after_pos != before_pos {
+            return true;
+        }
+        if dy != 0.0 {
+            let after_y: f32 = self.measure(Item::Track(section)).top().into();
+            // Unconsumed vertical wheel scrolls the parent page container.
+            if (before_y - after_y).abs() > 0.5 {
+                return false;
+            }
+        }
+        false
+    }
     fn wheel_pair(&mut self, section: Section) {
         let position = self.measure(Item::Track(section)).center();
         for _ in 0..2 {
@@ -525,6 +551,46 @@ impl Desktop {
             N::DragRight(percent) => return self.drag(s, -f32::from(percent) / 100.),
             N::DiagonalDrag => self.drag_diagonally(s),
             N::WheelPair => self.wheel_pair(s),
+            N::WheelNext => {
+                let (dx, dy) = if s == Section::Vertical {
+                    (0., -1.)
+                } else {
+                    (-1., 0.)
+                };
+                return Effect::Wheel {
+                    default_prevented: self.wheel_lines(s, dx, dy),
+                };
+            }
+            N::WheelPrevious => {
+                let (dx, dy) = if s == Section::Vertical {
+                    (0., 1.)
+                } else {
+                    (1., 0.)
+                };
+                return Effect::Wheel {
+                    default_prevented: self.wheel_lines(s, dx, dy),
+                };
+            }
+            N::WheelCrossAxis => {
+                let (dx, dy) = if s == Section::Vertical {
+                    (-1., 0.)
+                } else {
+                    (0., -1.)
+                };
+                return Effect::Wheel {
+                    default_prevented: self.wheel_lines(s, dx, dy),
+                };
+            }
+            N::WheelDiagonalCrossAxis => {
+                let (dx, dy) = if s == Section::Vertical {
+                    (-1., -0.2)
+                } else {
+                    (-0.2, -1.)
+                };
+                return Effect::Wheel {
+                    default_prevented: self.wheel_lines(s, dx, dy),
+                };
+            }
             N::SwipeDown => {
                 let top = self.area(Track(s)).y;
                 let mut offsets = self.swipe(s, false);

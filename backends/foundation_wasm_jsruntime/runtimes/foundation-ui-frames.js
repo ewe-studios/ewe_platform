@@ -246,6 +246,10 @@ const labeledInputWrappers = new WeakMap();
 const codeEditorWrappers = new WeakMap();
 const wiredRadioGroups = new WeakSet();
 const wiredTimeFields = new WeakSet();
+const wiredCarouselViewports = new WeakSet();
+const carouselWheelState = new WeakMap();
+const CAROUSEL_WHEEL_QUIET_MS = 40;
+const CAROUSEL_WHEEL_THRESHOLD_PX = 4;
 const wiredCodeEditors = new WeakSet();
 const mountedNode = node =>
   labeledInputWrappers.get(node)?.label ?? codeEditorWrappers.get(node)?.wrap ?? node;
@@ -835,6 +839,95 @@ function syncTimeFields(doc) {
         dispatchSegmentValue(`period:${period}`);
       }
     });
+  }
+}
+
+function findCarouselControl(viewport, selector) {
+  const group = viewport.closest(".carousel-controls-x, .carousel-controls-y")
+    ?? viewport.closest(".carousel-horizontal, .carousel-vertical")
+    ?? viewport.parentElement;
+  return group ? group.querySelector(selector) : null;
+}
+
+function isCarouselControlEnabled(button) {
+  if (!button) return false;
+  if (button.disabled) return false;
+  if (button.getAttribute("aria-disabled") === "true") return false;
+  if (button.closest("[hidden], [inert]")) return false;
+  return true;
+}
+
+function syncCarouselViewports(doc) {
+  for (const viewport of doc.querySelectorAll(".carousel-viewport")) {
+    if (wiredCarouselViewports.has(viewport)) continue;
+    wiredCarouselViewports.add(viewport);
+    viewport.addEventListener("wheel", event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const vertical = viewport.classList.contains("carousel-track-vertical");
+      const dir = doc.defaultView?.getComputedStyle?.(viewport)?.direction
+        || viewport.getAttribute("dir")
+        || "ltr";
+      const rtl = dir === "rtl";
+      const scale = event.deltaMode === 1
+        ? 16
+        : event.deltaMode === 2
+          ? Math.max(1, vertical ? viewport.clientHeight : viewport.clientWidth)
+          : 1;
+      const dx = event.deltaX * scale;
+      const dy = event.deltaY * scale;
+      const primary = vertical ? dy : (rtl ? -dx : dx);
+      const cross = vertical ? dx : dy;
+      if (primary === 0) return;
+      if (Math.abs(primary) < Math.abs(cross) || (!vertical && Math.abs(primary) === Math.abs(cross))) {
+        return;
+      }
+
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      let state = carouselWheelState.get(viewport);
+      if (!state) {
+        state = { lastAt: -Infinity, lastDir: 0, lastConsumed: false, accum: 0, accumAt: -Infinity };
+        carouselWheelState.set(viewport, state);
+      }
+
+      const forward = primary > 0;
+      const sign = forward ? 1 : -1;
+      const button = findCarouselControl(viewport, forward ? ".carousel-next" : ".carousel-previous");
+      const canMove = isCarouselControlEnabled(button);
+
+      if (sign === state.lastDir && now - state.lastAt < CAROUSEL_WHEEL_QUIET_MS) {
+        state.lastAt = now;
+        if (state.lastConsumed) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+
+      if (now - state.accumAt > 120 || (state.accum !== 0 && Math.sign(state.accum) !== sign)) {
+        state.accum = 0;
+      }
+      state.accum += primary;
+      state.accumAt = now;
+      if (Math.abs(state.accum) < CAROUSEL_WHEEL_THRESHOLD_PX) {
+        if (canMove) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+      state.accum = 0;
+
+      state.lastAt = now;
+      state.lastDir = sign;
+      state.lastConsumed = canMove;
+      if (!canMove) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      button.click();
+    }, { passive: false });
   }
 }
 
@@ -1719,6 +1812,7 @@ export class FrameApplicator {
       }
       syncRadioGroups(this.document);
       syncTimeFields(this.document);
+      syncCarouselViewports(this.document);
       syncAnchoredPopovers(this.document);
       syncCodeEditorsAndDiffs(this.document);
       for (const target of this.pendingFocus.splice(0)) {
@@ -2530,6 +2624,7 @@ export function installFrameRuntime(wasmUi, options = {}) {
   bindLiveMounts(runtime, runtime.frames);
   wasmUi.Hydrator.behaviourMarkers = registryBehaviours.hydrateMarkers;
   if (doc.body) registryBehaviours.hydrateMarkers(doc.body);
+  syncCarouselViewports(doc);
   wasmUi.ProtocolHandler.frameHook = {isFrame, splitFrames, readFrames, readViewResponse, maxFrameBytes: runtime.frames.maxFrameBytes};
   return runtime.frames;
 }

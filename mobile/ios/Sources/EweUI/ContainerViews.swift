@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+  import UIKit
+#endif
 
 /// Configurable layout and auto-dismiss timing for hoisted floating notifications on Apple platforms.
 public struct EweFloatingNotificationConfig: Sendable, Equatable {
@@ -594,12 +597,19 @@ struct EwePercentMaxWidthLayout: Layout {
   let gap: CGFloat
   let preferredWidth: CGFloat?
   let preferredHeight: CGFloat?
+  var canPrevious: Bool = false
+  var canNext: Bool = false
+  var onPrevious: (() -> Void)? = nil
+  var onNext: (() -> Void)? = nil
   @ViewBuilder let slide: (NodeRecord) -> Slide
+  @Environment(\.layoutDirection) private var layoutDirection
+
+  private var isRtl: Bool { layoutDirection == .rightToLeft }
 
   var body: some View {
     let safeVisible = max(1, visible)
     let clampedPos = max(0, min(position, max(0, nodes.count - safeVisible)))
-    GeometryReader { proxy in
+    let base = GeometryReader { proxy in
       let viewportWidth = max(1, proxy.size.width)
       let viewportHeight = max(1, proxy.size.height)
       if isVertical {
@@ -637,8 +647,138 @@ struct EwePercentMaxWidthLayout: Layout {
     .frame(minWidth: 0, maxWidth: preferredWidth ?? .infinity)
     .frame(height: preferredHeight ?? 180)
     .clipped()
+
+    #if os(iOS)
+      base.background(
+        CarouselPanHook(
+          isVertical: isVertical,
+          isRtl: isRtl,
+          canPrevious: canPrevious,
+          canNext: canNext,
+          onPrevious: onPrevious,
+          onNext: onNext
+        )
+      )
+    #else
+      base.gesture(
+        DragGesture(minimumDistance: 20)
+          .onEnded { value in
+            let primary = isVertical
+              ? value.translation.height
+              : (isRtl ? -value.translation.width : value.translation.width)
+            let cross = isVertical ? value.translation.width : value.translation.height
+            guard abs(primary) >= 24,
+              abs(primary) > abs(cross) || (isVertical && abs(primary) == abs(cross))
+            else { return }
+            if primary < 0 {
+              if canNext { onNext?() }
+            } else if canPrevious {
+              onPrevious?()
+            }
+          }
+      )
+    #endif
   }
 }
+
+#if os(iOS)
+  private struct CarouselPanHook: UIViewRepresentable {
+    var isVertical: Bool
+    var isRtl: Bool
+    var canPrevious: Bool
+    var canNext: Bool
+    var onPrevious: (() -> Void)?
+    var onNext: (() -> Void)?
+
+    func makeUIView(context: Context) -> HookView { HookView() }
+
+    func updateUIView(_ view: HookView, context: Context) {
+      view.isVertical = isVertical
+      view.isRtl = isRtl
+      view.canPrevious = canPrevious
+      view.canNext = canNext
+      view.onPrevious = onPrevious
+      view.onNext = onNext
+      view.bindScrollDependencies()
+    }
+
+    static func dismantleUIView(_ view: HookView, coordinator: ()) { view.detach() }
+
+    final class HookView: UIView, UIGestureRecognizerDelegate {
+      var isVertical = false
+      var isRtl = false
+      var canPrevious = false
+      var canNext = false
+      var onPrevious: (() -> Void)?
+      var onNext: (() -> Void)?
+      private var recognizer: UIPanGestureRecognizer?
+
+      override func didMoveToWindow() {
+        super.didMoveToWindow()
+        detach()
+        guard let window else { return }
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+        pan.cancelsTouchesInView = true
+        pan.delegate = self
+        window.addGestureRecognizer(pan)
+        recognizer = pan
+        bindScrollDependencies()
+      }
+
+      func bindScrollDependencies() {
+        guard let pan = recognizer else { return }
+        var current: UIView? = superview
+        while let view = current {
+          if let scrollView = view as? UIScrollView {
+            scrollView.panGestureRecognizer.require(toFail: pan)
+          }
+          current = view.superview
+        }
+      }
+
+      func detach() {
+        if let recognizer {
+          recognizer.view?.removeGestureRecognizer(recognizer)
+        }
+        recognizer = nil
+      }
+
+      override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === recognizer, let pan = recognizer, window != nil else {
+          return super.gestureRecognizerShouldBegin(gestureRecognizer)
+        }
+        let location = pan.location(in: self)
+        guard bounds.contains(location) else { return false }
+        let velocity = pan.velocity(in: self)
+        let primary = isVertical ? velocity.y : (isRtl ? -velocity.x : velocity.x)
+        let cross = isVertical ? velocity.x : velocity.y
+        if primary == 0 { return false }
+        if abs(primary) < abs(cross) || (!isVertical && abs(primary) == abs(cross)) {
+          return false
+        }
+        return primary < 0 ? canNext : canPrevious
+      }
+
+      @objc private func handlePan(_ pan: UIPanGestureRecognizer) {
+        guard pan.state == .ended else { return }
+        let translation = pan.translation(in: self)
+        let primary = isVertical ? translation.y : (isRtl ? -translation.x : translation.x)
+        let cross = isVertical ? translation.x : translation.y
+        guard abs(primary) > abs(cross) || (isVertical && abs(primary) == abs(cross)) else {
+          return
+        }
+        let span = isVertical ? bounds.height : bounds.width
+        let threshold = max(24, min(64, span * 0.2))
+        guard abs(primary) >= threshold else { return }
+        if primary < 0 {
+          if canNext { onNext?() }
+        } else if canPrevious {
+          onPrevious?()
+        }
+      }
+    }
+  }
+#endif
 
 /// Horizontal wrapping layout for utility classes with flex-wrap: wrap.
 struct EweWrapLayout: Layout {
