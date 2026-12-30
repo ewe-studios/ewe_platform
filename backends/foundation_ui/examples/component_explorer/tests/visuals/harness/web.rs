@@ -135,6 +135,15 @@ impl WebVisualPage<'_> {
             .unwrap_or_else(|error| panic!("Click {selector}: {error}"));
     }
 
+    /// Dispatch a real browser key press against a CSS selector.
+    #[allow(dead_code)]
+    pub(crate) fn press_key(&self, selector: &str, key: &str) {
+        self.page
+            .locator(selector)
+            .press(key)
+            .unwrap_or_else(|error| panic!("Press {key} on {selector}: {error}"));
+    }
+
     /// Scroll a named element into view without clicking it.
     #[allow(dead_code)]
     pub(crate) fn scroll_into_view(&self, element_id: &str) {

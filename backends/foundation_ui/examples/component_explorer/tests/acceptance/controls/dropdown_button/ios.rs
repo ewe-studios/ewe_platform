@@ -1,18 +1,23 @@
 //! Run the shared `DropdownButton` executable specification against the live iOS Simulator.
 
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
-use foundation_ui_native::inspect::visual::VisualRenderMode;
+use foundation_ui_native::{
+    infrastructure::testing::ios::IosElementState, inspect::visual::VisualRenderMode,
+};
 
 use super::{
     dsl::{DropdownButtonSpec, Step},
     protocol::{Check, DropdownButtonPanel, Group, Input},
     spec::{
         DEFAULT_GALLERY, DISMISS_OPEN_MENUS, EXPORT_PRIMARY_AND_MENU, OUTSIDE_CLICK_DISMISSES_MENU,
-        RECENT_PRIMARY_AND_MENU, SAVE_PRIMARY_AND_MENU, TOOLBAR_DISABLED_BLOCKS_CONTROLS,
-        TOOLBAR_LOADING_ONLY_SAVE_BUSY, TOOLBAR_SELECTED_AND_SHADOW, TOOLBAR_SIZE_SELECTION,
+        RECENT_PRIMARY_AND_MENU, SAVE_PRIMARY_AND_MENU, TOOLBAR_COMPACT_AND_ALL_SIZES,
+        TOOLBAR_DISABLED_BLOCKS_CONTROLS, TOOLBAR_LOADING_ONLY_SAVE_BUSY,
+        TOOLBAR_SELECTED_AND_SHADOW, TOOLBAR_SIZE_SELECTION,
     },
 };
 use crate::support::ios::IosExplorerDriver;
+
+const MAX_SCROLL_STEPS: usize = 8;
 
 const MENU_IDS: [&str; 5] = [
     "dropdown-export-menu",
@@ -42,7 +47,53 @@ struct IosDropdownButton<'a> {
 }
 
 impl IosDropdownButton<'_> {
+    fn is_on_screen(state: &IosElementState) -> bool {
+        state.exists
+            && (state.hittable || !state.enabled)
+            && state
+                .frame
+                .is_some_and(|frame| frame.y >= 0.0 && frame.width > 0.0 && frame.height > 0.0)
+    }
+
+    async fn scroll_to_element(&mut self, id: &str) -> bool {
+        if let Ok(state) = self.driver.read_element(id).await {
+            if Self::is_on_screen(&state) {
+                return true;
+            }
+        }
+        for _ in 0..MAX_SCROLL_STEPS {
+            let direction = match self.driver.read_element(id).await {
+                Ok(state) if Self::is_on_screen(&state) => return true,
+                Ok(state) if state.exists && state.frame.is_some_and(|frame| frame.y < 0.0) => {
+                    "down"
+                }
+                _ => "up",
+            };
+            let _ = self.driver.scroll(direction, None).await;
+            let _ = self.driver.wait_settled().await;
+            if let Ok(state) = self.driver.read_element(id).await {
+                if Self::is_on_screen(&state) {
+                    return true;
+                }
+            }
+        }
+        for _ in 0..MAX_SCROLL_STEPS {
+            let _ = self.driver.scroll("down", None).await;
+            let _ = self.driver.wait_settled().await;
+            if let Ok(state) = self.driver.read_element(id).await {
+                if Self::is_on_screen(&state) {
+                    return true;
+                }
+            }
+        }
+        self.driver
+            .read_element(id)
+            .await
+            .is_ok_and(|state| state.exists)
+    }
+
     async fn wait_for_text(&mut self, id: &str, expected: &str) {
+        let _ = self.scroll_to_element(id).await;
         let description = format!("iOS #{id} text == {expected:?}");
         self.driver
             .wait_for_element(id, &description, |state| {
@@ -65,8 +116,10 @@ impl IosDropdownButton<'_> {
 
     async fn verify_menu_open(&mut self, group: Group, expected: &[&str]) {
         let key = group.key();
+        let menu_id = format!("dropdown-{key}-menu");
+        let _ = self.scroll_to_element(&menu_id).await;
         let mut ids = Vec::with_capacity(expected.len() + 1);
-        ids.push(format!("dropdown-{key}-menu"));
+        ids.push(menu_id);
         for index in 0..expected.len() {
             ids.push(format!("dropdown-{key}-item-{index}"));
         }
@@ -92,6 +145,7 @@ impl IosDropdownButton<'_> {
         item_ids: &[&str],
         expected: &[(&str, bool)],
     ) {
+        let _ = self.scroll_to_element(menu_id).await;
         let mut ids = Vec::with_capacity(item_ids.len() + 1);
         ids.push(menu_id);
         ids.extend_from_slice(item_ids);
@@ -119,20 +173,24 @@ impl DropdownButtonPanel for IosDropdownButton<'_> {
             Input::Observe => {}
             Input::ChoosePrimary(group) => {
                 let id = format!("dropdown-{}-primary", group.key());
+                let _ = self.scroll_to_element(&id).await;
                 let _ = self.driver.tap(&id).await;
             }
             Input::OpenMenu(group) => {
                 let id = format!("dropdown-{}-arrow", group.key());
+                let _ = self.scroll_to_element(&id).await;
                 let _ = self.driver.tap(&id).await;
             }
             Input::ChooseItem(group, index) => {
                 let id = format!("dropdown-{}-item-{index}", group.key());
+                let _ = self.scroll_to_element(&id).await;
                 self.driver
                     .tap(&id)
                     .await
                     .unwrap_or_else(|error| panic!("Tap iOS {id}: {error}"));
             }
             Input::OpenOptions => {
+                let _ = self.scroll_to_element("dropdown-options").await;
                 self.driver
                     .tap("dropdown-options")
                     .await
@@ -140,12 +198,14 @@ impl DropdownButtonPanel for IosDropdownButton<'_> {
             }
             Input::ToggleOption(option) => {
                 let id = option.id();
+                let _ = self.scroll_to_element(id).await;
                 self.driver
                     .tap(id)
                     .await
                     .unwrap_or_else(|error| panic!("Tap iOS {id}: {error}"));
             }
             Input::OpenSizes => {
+                let _ = self.scroll_to_element("dropdown-size").await;
                 self.driver
                     .tap("dropdown-size")
                     .await
@@ -153,6 +213,7 @@ impl DropdownButtonPanel for IosDropdownButton<'_> {
             }
             Input::ChooseSize(size) => {
                 let id = size.id();
+                let _ = self.scroll_to_element(id).await;
                 self.driver
                     .tap(id)
                     .await
@@ -162,6 +223,7 @@ impl DropdownButtonPanel for IosDropdownButton<'_> {
                 let _ = self.driver.press_key("escape").await;
             }
             Input::ClickOutside => {
+                let _ = self.scroll_to_element("dropdown-last-prefix").await;
                 self.driver
                     .tap("dropdown-last-prefix")
                     .await
@@ -192,6 +254,7 @@ impl DropdownButtonPanel for IosDropdownButton<'_> {
             Check::Disabled(group, expected) => {
                 let primary = format!("dropdown-{}-primary", group.key());
                 let arrow = format!("dropdown-{}-arrow", group.key());
+                let _ = self.scroll_to_element(&primary).await;
                 let ids = [primary.as_str(), arrow.as_str()];
                 let description = format!("iOS {primary}/{arrow} disabled == {expected}");
                 self.driver
@@ -206,7 +269,9 @@ impl DropdownButtonPanel for IosDropdownButton<'_> {
                     .unwrap_or_else(|error| panic!("Expected {description}: {error}"));
             }
             Check::Busy(group, expected) => {
+                let primary = format!("dropdown-{}-primary", group.key());
                 let loader = format!("dropdown-{}-loader", group.key());
+                let _ = self.scroll_to_element(&primary).await;
                 let description = format!("iOS {loader} present == {expected}");
                 self.driver
                     .wait_for_element(&loader, &description, |state| state.exists == expected)
@@ -216,6 +281,7 @@ impl DropdownButtonPanel for IosDropdownButton<'_> {
             Check::Selected(group, expected) => {
                 let primary = format!("dropdown-{}-primary", group.key());
                 let arrow = format!("dropdown-{}-arrow", group.key());
+                let _ = self.scroll_to_element(&primary).await;
                 let ids = [primary.as_str(), arrow.as_str()];
                 let description = format!("iOS {primary}/{arrow} selected == {expected}");
                 self.driver
@@ -303,6 +369,11 @@ macro_rules! ios_dropdown_button_scenarios {
             #[valtron_test]
             fn toolbar_selected_and_shadow_options_toggle_cleanly() {
                 run_ios_scenario($mode, TOOLBAR_SELECTED_AND_SHADOW);
+            }
+
+            #[valtron_test]
+            fn toolbar_compact_and_all_sizes_toggle_cleanly() {
+                run_ios_scenario($mode, TOOLBAR_COMPACT_AND_ALL_SIZES);
             }
         }
     };

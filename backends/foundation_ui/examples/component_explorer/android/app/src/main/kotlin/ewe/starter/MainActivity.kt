@@ -4,7 +4,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -58,11 +57,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
@@ -311,10 +312,11 @@ private fun MobileExplorerHost(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategoryId by rememberSaveable { mutableStateOf("category-all") }
 
+    val canvasColor = explorerCanvasColor(designStyle, darkTheme)
     if (!inCatalog) {
         Scaffold(
             modifier = Modifier.semantics { testTagsAsResourceId = true },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = canvasColor,
             topBar = {
                 TopAppBar(
                     title = { Text("Component Explorer", fontWeight = FontWeight.SemiBold) },
@@ -323,8 +325,8 @@ private fun MobileExplorerHost(
                         ThemeToggleAction(darkTheme, onToggleTheme)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = canvasColor,
+                        scrolledContainerColor = canvasColor,
                     ),
                 )
             },
@@ -357,7 +359,7 @@ private fun MobileExplorerHost(
         }
         Scaffold(
             modifier = Modifier.semantics { testTagsAsResourceId = true },
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = canvasColor,
             topBar = {
                 TopAppBar(
                     title = {
@@ -386,8 +388,8 @@ private fun MobileExplorerHost(
                         ThemeToggleAction(darkTheme, onToggleTheme)
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = canvasColor,
+                        scrolledContainerColor = canvasColor,
                     ),
                 )
             },
@@ -452,7 +454,7 @@ private fun MobileExplorerHost(
 
     Scaffold(
         modifier = Modifier.semantics { testTagsAsResourceId = true },
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = canvasColor,
         topBar = {
             TopAppBar(
                 title = {
@@ -467,8 +469,8 @@ private fun MobileExplorerHost(
                     ThemeToggleAction(darkTheme, onToggleTheme)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = canvasColor,
+                    scrolledContainerColor = canvasColor,
                 ),
             )
         },
@@ -478,79 +480,84 @@ private fun MobileExplorerHost(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                SegmentedButton(
-                    selected = !showingStories,
-                    onClick = {
-                        searchQuery = ""
-                        selectedCategoryId = "category-all"
-                        componentsTab?.let { bridge.send(EventId.TAP, it.id, it.valueProp()) }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                ) {
-                    Text("Components")
-                }
-                SegmentedButton(
-                    selected = showingStories,
-                    onClick = {
-                        searchQuery = ""
-                        selectedCategoryId = "story-category-all"
-                        storiesTab?.let { bridge.send(EventId.TAP, it.id, it.valueProp()) }
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                ) {
-                    Text("Stories")
-                }
-            }
-
             MobileCatalogSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 placeholder = if (showingStories) "Search stories" else "Search components",
                 designStyle = designStyle,
+                darkTheme = darkTheme,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .testTag("mobile-catalog-search"),
             )
 
-            if (categories.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(categories, key = { it.id }) { category ->
-                        FilterChip(
-                            selected = selectedCategoryId == category.id,
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag(if (showingStories) "mobile-story-list" else "mobile-component-list"),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(key = "catalog-section-tabs") {
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                    ) {
+                        SegmentedButton(
+                            selected = !showingStories,
                             onClick = {
-                                selectedCategoryId = category.id
-                                bridge.send(EventId.TAP, category.nodeId, category.value)
+                                searchQuery = ""
+                                selectedCategoryId = "category-all"
+                                componentsTab?.let { bridge.send(EventId.TAP, it.id, it.valueProp()) }
                             },
-                            label = { Text(category.label) },
-                        )
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        ) {
+                            Text("Components")
+                        }
+                        SegmentedButton(
+                            selected = showingStories,
+                            onClick = {
+                                searchQuery = ""
+                                selectedCategoryId = "story-category-all"
+                                storiesTab?.let { bridge.send(EventId.TAP, it.id, it.valueProp()) }
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        ) {
+                            Text("Stories")
+                        }
                     }
                 }
-            }
 
-            if (!showingStories) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("mobile-component-list"),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                if (categories.isNotEmpty()) {
+                    item(key = "catalog-category-chips") {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(categories, key = { it.id }) { category ->
+                                FilterChip(
+                                    selected = selectedCategoryId == category.id,
+                                    onClick = {
+                                        selectedCategoryId = category.id
+                                        bridge.send(EventId.TAP, category.nodeId, category.value)
+                                    },
+                                    label = { Text(category.label) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (!showingStories) {
                     if (filteredEntries.isEmpty()) {
-                        item {
+                        item(key = "empty-components") {
                             Text(
                                 "No matching components",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
                             )
                         }
                     } else {
@@ -560,6 +567,8 @@ private fun MobileExplorerHost(
                                 description = entry.description,
                                 tag = "mobile-item-${entry.key}",
                                 designStyle = designStyle,
+                                darkTheme = darkTheme,
+                                modifier = Modifier.padding(horizontal = 16.dp),
                                 onClick = {
                                     activeDetailTitle = entry.title
                                     bridge.send(EventId.TAP, entry.openNodeId, entry.openValue)
@@ -567,22 +576,14 @@ private fun MobileExplorerHost(
                             )
                         }
                     }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("mobile-story-list"),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                } else {
                     if (filteredStories.isEmpty()) {
-                        item {
+                        item(key = "empty-stories") {
                             Text(
                                 "No matching stories",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
                             )
                         }
                     } else {
@@ -592,6 +593,8 @@ private fun MobileExplorerHost(
                                 description = story.group,
                                 tag = "mobile-story-${story.nodeId}",
                                 designStyle = designStyle,
+                                darkTheme = darkTheme,
+                                modifier = Modifier.padding(horizontal = 16.dp),
                                 onClick = {
                                     activeDetailTitle = story.title
                                     bridge.send(EventId.TAP, story.nodeId, story.value)
@@ -605,6 +608,30 @@ private fun MobileExplorerHost(
     }
 }
 
+@Composable
+private fun explorerCanvasColor(designStyle: EweDesignStyle, darkTheme: Boolean): Color =
+    if (designStyle == EweDesignStyle.GPUIKIT) {
+        if (darkTheme) Color(0xFF09090B) else Color(0xFFE4E5EA)
+    } else {
+        if (darkTheme) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceDim
+    }
+
+@Composable
+private fun explorerCardColor(designStyle: EweDesignStyle, darkTheme: Boolean): Color =
+    if (designStyle == EweDesignStyle.GPUIKIT) {
+        if (darkTheme) Color(0xFF18181B) else Color(0xFFF7F7FA)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+
+@Composable
+private fun explorerCardBorderColor(designStyle: EweDesignStyle, darkTheme: Boolean): Color =
+    if (designStyle == EweDesignStyle.GPUIKIT) {
+        if (darkTheme) Color(0xFF3F3F46) else Color(0xFFC4C6CE)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MobileCatalogSearchBar(
@@ -612,19 +639,20 @@ private fun MobileCatalogSearchBar(
     onQueryChange: (String) -> Unit,
     placeholder: String,
     designStyle: EweDesignStyle,
+    darkTheme: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val isMaterial = designStyle == EweDesignStyle.MATERIAL
     val containerColor = if (isMaterial) {
         SearchBarDefaults.colors().containerColor
     } else {
-        MaterialTheme.colorScheme.surface
+        explorerCardColor(designStyle, darkTheme)
     }
     val shape = if (isMaterial) CircleShape else RoundedCornerShape(8.dp)
     val border = if (isMaterial) {
         null
     } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        BorderStroke(1.dp, explorerCardBorderColor(designStyle, darkTheme))
     }
     val minHeight = if (isMaterial) 56.dp else 44.dp
     val textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -700,10 +728,11 @@ private fun MobileCatalogSearchBar(
 private fun StyleToggleAction(designStyle: EweDesignStyle, onToggle: () -> Unit) {
     val label = if (designStyle == EweDesignStyle.MATERIAL) "Material" else "GPUIKit"
     Surface(
+        onClick = onToggle,
         modifier = Modifier
             .padding(end = 4.dp)
             .testTag("mobile-style-toggle")
-            .clickable(role = Role.Button, onClick = onToggle),
+            .semantics { role = Role.Button },
         shape = RoundedCornerShape(if (designStyle == EweDesignStyle.MATERIAL) 20.dp else 6.dp),
         color = if (designStyle == EweDesignStyle.MATERIAL) {
             MaterialTheme.colorScheme.secondaryContainer
@@ -750,22 +779,21 @@ private fun MobileCatalogRow(
     description: String,
     tag: String,
     designStyle: EweDesignStyle = EweDesignStyle.MATERIAL,
+    darkTheme: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val isMaterial = designStyle == EweDesignStyle.MATERIAL
     Surface(
-        modifier = Modifier
+        onClick = onClick,
+        modifier = modifier
             .fillMaxWidth()
             .sizeIn(minHeight = 72.dp)
             .testTag(tag)
-            .clickable(role = Role.Button, onClick = onClick),
+            .semantics { role = Role.Button },
         shape = RoundedCornerShape(if (isMaterial) 16.dp else 8.dp),
-        color = if (isMaterial) {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = explorerCardColor(designStyle, darkTheme),
+        border = BorderStroke(1.dp, explorerCardBorderColor(designStyle, darkTheme)),
     ) {
         Row(
             modifier = Modifier

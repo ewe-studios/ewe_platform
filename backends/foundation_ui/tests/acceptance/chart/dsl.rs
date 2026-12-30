@@ -1,6 +1,6 @@
 //! Compare only the saved readings.
 #[cfg(feature = "web-acceptance")]
-use super::protocol::{ChartInteractionState, ChartSurface, ChartVisualProbe};
+use super::protocol::{ChartFamilyAudit, ChartInteractionState, ChartSurface, ChartVisualProbe};
 use super::protocol::{Inputs, Reading, Report};
 
 pub(super) struct ReportSteps<D> {
@@ -137,6 +137,7 @@ pub(super) struct ChartSurfaceSteps<D> {
     escape_state: Option<ChartInteractionState>,
     visual_probe: Option<ChartVisualProbe>,
     replay_probe: Option<ChartVisualProbe>,
+    family_audits: Vec<ChartFamilyAudit>,
 }
 
 #[cfg(feature = "web-acceptance")]
@@ -151,6 +152,7 @@ impl<D: ChartSurface> ChartSurfaceSteps<D> {
             escape_state: None,
             visual_probe: None,
             replay_probe: None,
+            family_audits: Vec::new(),
         }
     }
 
@@ -261,6 +263,97 @@ impl<D: ChartSurface> ChartSurfaceSteps<D> {
             probe.replay_settled_ink_pixels > 100,
             "Expected chart to paint visible ink after Replay entrance completes, got {} pixels",
             probe.replay_settled_ink_pixels
+        );
+    }
+
+    pub(super) fn when_i_interact_with_every_chart_family(&mut self) {
+        self.family_audits = self.surface.audit_all_chart_families();
+    }
+
+    pub(super) fn then_every_chart_family_supports_hover_and_keyboard(&self) {
+        assert_eq!(
+            self.family_audits.len(),
+            8,
+            "Expected all 8 chart families to be audited"
+        );
+        let mut failures = Vec::new();
+        for audit in &self.family_audits {
+            if let Some(blocker) = &audit.pointer_blocked_by {
+                failures.push(format!(
+                    "{} ({}): pointer blocked by overlay {blocker}",
+                    audit.family, audit.plot_id
+                ));
+            }
+            if !audit.hover_first.tooltip_visible || audit.hover_first.tooltip_text.is_empty() {
+                failures.push(format!(
+                    "{} ({}): first hover did not show tooltip (got {:?})",
+                    audit.family, audit.plot_id, audit.hover_first
+                ));
+            }
+            if !audit.hover_second.tooltip_visible || audit.hover_second.tooltip_text.is_empty() {
+                failures.push(format!(
+                    "{} ({}): second hover did not show tooltip (got {:?})",
+                    audit.family, audit.plot_id, audit.hover_second
+                ));
+            }
+            if !audit.hover_first.tooltip_text.is_empty()
+                && audit.hover_first.tooltip_text == audit.hover_second.tooltip_text
+            {
+                failures.push(format!(
+                    "{} ({}): hover tooltip did not update between two points (stayed {:?})",
+                    audit.family, audit.plot_id, audit.hover_first.tooltip_text
+                ));
+            }
+            if audit.hover_leave.tooltip_visible || !audit.hover_leave.aria_description.is_empty() {
+                failures.push(format!(
+                    "{} ({}): pointerleave did not clear tooltip/aria (got {:?})",
+                    audit.family, audit.plot_id, audit.hover_leave
+                ));
+            }
+            if audit.key_home.tabindex.as_deref() != Some("0") {
+                failures.push(format!(
+                    "{} ({}): missing tabindex='0' (got {:?})",
+                    audit.family, audit.plot_id, audit.key_home.tabindex
+                ));
+            }
+            if !audit.key_home.tooltip_visible || audit.key_home.aria_description.is_empty() {
+                failures.push(format!(
+                    "{} ({}): Home key did not activate guide (got {:?})",
+                    audit.family, audit.plot_id, audit.key_home
+                ));
+            }
+            if !audit.key_right.tooltip_visible
+                || audit.key_right.aria_description == audit.key_home.aria_description
+            {
+                failures.push(format!(
+                    "{} ({}): ArrowRight did not advance guide (home={:?}, right={:?})",
+                    audit.family,
+                    audit.plot_id,
+                    audit.key_home.aria_description,
+                    audit.key_right.aria_description
+                ));
+            }
+            if audit.key_left.aria_description != audit.key_home.aria_description {
+                failures.push(format!(
+                    "{} ({}): ArrowLeft did not return to Home guide (home={:?}, left={:?})",
+                    audit.family,
+                    audit.plot_id,
+                    audit.key_home.aria_description,
+                    audit.key_left.aria_description
+                ));
+            }
+            if audit.key_escape.tooltip_visible || !audit.key_escape.aria_description.is_empty() {
+                failures.push(format!(
+                    "{} ({}): Escape did not clear guide (got {:?})",
+                    audit.family, audit.plot_id, audit.key_escape
+                ));
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "Chart family interaction failures ({}):\n  - {}",
+            failures.len(),
+            failures.join("\n  - ")
         );
     }
 }

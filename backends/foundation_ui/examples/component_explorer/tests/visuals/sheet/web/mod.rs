@@ -151,6 +151,10 @@ fn sheet_web_scrollable_custom_size_and_no_overlay() {
         );
         page.settle_reactive();
         page.click_id("sheet-option-overlay");
+        page.wait_for_condition(
+            "overlay option unchecked",
+            "!document.getElementById('sheet-option-overlay-check')",
+        );
         page.settle_reactive();
 
         open_sheet(page, "sheet-open-right", "sheet-no-overlay");

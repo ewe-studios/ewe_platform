@@ -28,6 +28,8 @@ public struct EweFloatingNotificationConfig: Sendable, Equatable {
   let config: EweFloatingNotificationConfig
   @ViewBuilder let content: () -> Content
   @State private var dismissed = false
+  @Environment(\.eweDesignStyle) private var designStyle
+  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
     if !dismissed {
@@ -55,7 +57,8 @@ public struct EweFloatingNotificationConfig: Sendable, Equatable {
           .frame(maxWidth: config.maxWidth)
           #if os(iOS)
             .background(
-              Color(uiColor: .secondarySystemGroupedBackground),
+              EweTheme.iosSurfaceBackground(
+                .card, designStyle: designStyle, dark: colorScheme == .dark),
               in: RoundedRectangle(cornerRadius: 12)
             )
           #else
@@ -238,75 +241,270 @@ struct EwePercentMaxWidthLayout: Layout {
   }
 }
 
-/// Vector path canvas that renders a decoded DrawingSpec in normalized coordinates.
+/// Vector path canvas that renders a decoded DrawingSpec in normalized coordinates
+/// with full chart theme styling and touch/drag mark hit-testing.
 @MainActor struct EweDrawingCanvas: View {
   let drawing: DrawingSpec
   var tintColor: Color? = nil
+  var style: ResolvedStyle = ResolvedStyle()
+  var classes: Set<String> = []
+  var readings: [String: String] = [:]
+  @State private var selectedMark: (name: String, label: String, normalized: CGPoint)? = nil
+
+  private var isInteractiveChart: Bool {
+    drawing.marks.count > 1 && !classes.contains("icon") && !classes.contains("decorative-icon")
+  }
+
+  private func plotBounds(for size: CGSize) -> (originX: CGFloat, originY: CGFloat, scaleX: CGFloat, scaleY: CGFloat) {
+    let il = min(style.plotInsetLeft, size.width)
+    let it = min(style.plotInsetTop, size.height)
+    let aw = max(0, size.width - il)
+    let ah = max(0, size.height - it - style.plotInsetBottom)
+    switch drawing.fit {
+    case .stretch:
+      return (il, it, aw, ah)
+    case .contain:
+      let side = min(aw, ah)
+      return (il + (aw - side) / 2, it + (ah - side) / 2, side, side)
+    }
+  }
+
+  private func markCenter(_ mark: DrawingMark) -> CGPoint? {
+    var minX: CGFloat = 1, minY: CGFloat = 1, maxX: CGFloat = 0, maxY: CGFloat = 0
+    var hasPoint = false
+    for cmd in mark.commands {
+      let pt: (Float, Float)?
+      switch cmd {
+      case .move(let x, let y), .line(let x, let y): pt = (x, y)
+      case .cubic(_, _, _, _, let x, let y): pt = (x, y)
+      case .close: pt = nil
+      }
+      if let (px, py) = pt {
+        hasPoint = true
+        minX = min(minX, CGFloat(px))
+        minY = min(minY, CGFloat(py))
+        maxX = max(maxX, CGFloat(px))
+        maxY = max(maxY, CGFloat(py))
+      }
+    }
+    return hasPoint ? CGPoint(x: (minX + maxX) / 2, y: (minY + maxY) / 2) : nil
+  }
+
+  private func nearestMark(at location: CGPoint, in size: CGSize) -> (String, String, CGPoint)? {
+    guard size.width > 0, size.height > 0 else { return nil }
+    let b = plotBounds(for: size)
+    let nx = (location.x - b.originX) / max(1, b.scaleX)
+    let ny = (location.y - b.originY) / max(1, b.scaleY)
+    let spokeGuide = classes.contains("spoke-guide")
+    let sharedX = classes.contains("shared-x-guide")
+    let colGuide = classes.contains("column-guide")
+    let rowGuide = classes.contains("row-guide")
+    var best: (String, String, CGPoint)? = nil
+    var bestDist = CGFloat.infinity
+    let hasMatchingReading = drawing.marks.contains { mark in
+      readings[mark.name] != nil || readings["\(mark.name)-tooltip"] != nil
+    }
+    for mark in drawing.marks {
+      if mark.name.contains("-ring-") || mark.name.contains("-axis-") || mark.name.hasSuffix("-stroke") {
+        continue
+      }
+      if hasMatchingReading && readings[mark.name] == nil && readings["\(mark.name)-tooltip"] == nil {
+        continue
+      }
+      guard let c = markCenter(mark) else { continue }
+      let dist: CGFloat
+      if spokeGuide {
+        let a1 = atan2(ny - 0.5, nx - 0.5)
+        let a2 = atan2(c.y - 0.5, c.x - 0.5)
+        dist = 1 - cos(a1 - a2)
+      } else if sharedX || colGuide {
+        dist = abs(nx - c.x)
+      } else if rowGuide {
+        dist = abs(ny - c.y)
+      } else {
+        dist = hypot(nx - c.x, ny - c.y)
+      }
+      if dist < bestDist {
+        bestDist = dist
+        let label = readings["\(mark.name)-tooltip"] ?? readings[mark.name] ?? mark.name
+        best = (mark.name, label, c)
+      }
+    }
+    return best
+  }
 
   var body: some View {
-    Canvas { context, size in
-      guard size.width > 0, size.height > 0 else { return }
-      let originX: CGFloat
-      let originY: CGFloat
-      let scaleX: CGFloat
-      let scaleY: CGFloat
-      switch drawing.fit {
-      case .stretch:
-        originX = 0
-        originY = 0
-        scaleX = size.width
-        scaleY = size.height
-      case .contain:
-        let side = min(size.width, size.height)
-        originX = (size.width - side) / 2
-        originY = (size.height - side) / 2
-        scaleX = side
-        scaleY = side
-      }
-      let shortSide = min(scaleX, scaleY)
-      func point(_ x: Float, _ y: Float) -> CGPoint {
-        CGPoint(x: originX + CGFloat(x) * scaleX, y: originY + CGFloat(y) * scaleY)
-      }
-      for mark in drawing.marks {
-        var path = Path()
-        for command in mark.commands {
-          switch command {
-          case .move(let x, let y):
-            path.move(to: point(x, y))
-          case .line(let x, let y):
-            path.addLine(to: point(x, y))
-          case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y):
-            path.addCurve(
-              to: point(x, y),
-              control1: point(c1x, c1y),
-              control2: point(c2x, c2y))
-          case .close:
-            path.closeSubpath()
+    GeometryReader { proxy in
+      ZStack(alignment: .topTrailing) {
+        Canvas { context, size in
+          guard size.width > 0, size.height > 0 else { return }
+          let b = plotBounds(for: size)
+          let shortSide = min(b.scaleX, b.scaleY)
+          func point(_ x: Float, _ y: Float) -> CGPoint {
+            CGPoint(x: b.originX + CGFloat(x) * b.scaleX, y: b.originY + CGFloat(y) * b.scaleY)
+          }
+
+          // 1. Background plot grid.
+          if style.plotGridIntervals > 0, let gridColor = style.plotGridColor {
+            let extent = style.plotGridVertical ? b.scaleX : b.scaleY
+            let spanLen = max(0, extent - style.plotGridTop - style.plotGridBottom)
+            let axisIdx = min(style.plotGridIntervals, max(0, style.plotGridAxis ?? style.plotGridIntervals))
+            let axisColor = style.plotGridAxisColor ?? gridColor
+            for i in 0...style.plotGridIntervals {
+              if i == style.plotGridIntervals && axisIdx > 0 && axisIdx < style.plotGridIntervals { continue }
+              let pos = min(max(0, extent - 1), style.plotGridTop + spanLen * CGFloat(i) / CGFloat(style.plotGridIntervals))
+              let isAxis = i == axisIdx
+              var line = Path()
+              if style.plotGridVertical {
+                line.move(to: CGPoint(x: b.originX + pos, y: b.originY))
+                line.addLine(to: CGPoint(x: b.originX + pos, y: b.originY + b.scaleY))
+              } else {
+                line.move(to: CGPoint(x: b.originX, y: b.originY + pos))
+                line.addLine(to: CGPoint(x: b.originX + b.scaleX, y: b.originY + pos))
+              }
+              let dash: [CGFloat] = (!isAxis && style.plotGridDashed) ? [4, 2] : []
+              context.stroke(line, with: .color(isAxis ? axisColor : gridColor), style: StrokeStyle(lineWidth: 1, dash: dash))
+            }
+          }
+
+          // 2. Marks with rounded bar corners, gradients, area-fade, and dots.
+          let areaFade = classes.contains("area-fade")
+          let dimOthers = selectedMark != nil && (classes.contains("column-guide") || classes.contains("row-guide"))
+          for mark in drawing.marks {
+            let isGrid = mark.name.contains("-ring-") || mark.name.contains("-axis-")
+            let rgba = mark.color
+            let alpha = Double(rgba & 0xff) / 255.0
+            let dimFactor = (dimOthers && mark.strokeWidth <= 0 && mark.name != selectedMark?.name) ? 0.55 : 1.0
+            let color: Color
+            if isGrid, let gc = style.drawingGridColor {
+              color = gc
+            } else if let tintColor {
+              color = tintColor.opacity(alpha * dimFactor)
+            } else {
+              color = Color(
+                .sRGB,
+                red: Double((rgba >> 24) & 0xff) / 255.0,
+                green: Double((rgba >> 16) & 0xff) / 255.0,
+                blue: Double((rgba >> 8) & 0xff) / 255.0,
+                opacity: alpha * dimFactor)
+            }
+
+            if let dotR = style.plotDotRadius, dotR > 0, mark.strokeWidth <= 0, mark.commands.count == 13,
+               let c = markCenter(mark) {
+              let pt = point(Float(c.x), Float(c.y))
+              context.fill(Path(ellipseIn: CGRect(x: pt.x - dotR, y: pt.y - dotR, width: dotR * 2, height: dotR * 2)), with: .color(color))
+              continue
+            }
+
+            if mark.strokeWidth <= 0 && (style.barCorners != nil || style.barGradient != nil) {
+              var minX = CGFloat.infinity, minY = CGFloat.infinity, maxX = -CGFloat.infinity, maxY = -CGFloat.infinity
+              for cmd in mark.commands {
+                let pt: CGPoint?
+                switch cmd {
+                case .move(let x, let y), .line(let x, let y): pt = point(x, y)
+                case .cubic(_, _, _, _, let x, let y): pt = point(x, y)
+                case .close: pt = nil
+                }
+                if let p = pt {
+                  minX = min(minX, p.x); minY = min(minY, p.y)
+                  maxX = max(maxX, p.x); maxY = max(maxY, p.y)
+                }
+              }
+              if minX.isFinite && maxX > minX && maxY > minY {
+                var rect = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+                if let grad = style.barGradient {
+                  if grad == "down" {
+                    let c = min(rect.height, 30)
+                    rect = CGRect(x: rect.minX, y: rect.minY + (rect.height - c) / 2, width: rect.width, height: c)
+                  } else {
+                    let c = min(rect.width, 30)
+                    rect = CGRect(x: rect.minX + (rect.width - c) / 2, y: rect.minY, width: c, height: rect.height)
+                  }
+                  let r = min(style.barRadius, min(rect.width, rect.height) / 2)
+                  let p = Path(roundedRect: rect, cornerRadius: r)
+                  let endColor = grad == "diagonal" ? (style.barEndColor ?? color) : color.opacity(0.7)
+                  let startPt = grad == "diagonal" ? CGPoint(x: rect.minX, y: rect.maxY) : CGPoint(x: rect.minX, y: rect.minY)
+                  let endPt = grad == "down" ? CGPoint(x: rect.minX, y: rect.maxY) : CGPoint(x: rect.maxX, y: rect.minY)
+                  context.fill(p, with: .linearGradient(Gradient(colors: [color, endColor]), startPoint: startPt, endPoint: endPt))
+                  continue
+                } else {
+                  let r = min(style.barRadius, min(rect.width, rect.height) / 2)
+                  let p = Path(roundedRect: rect, cornerRadius: r)
+                  context.fill(p, with: .color(color))
+                  if style.barCorners == "top" && r > 0 && rect.height > r {
+                    context.fill(Path(CGRect(x: rect.minX, y: rect.maxY - r, width: rect.width, height: r)), with: .color(color))
+                  }
+                  continue
+                }
+              }
+            }
+
+            var path = Path()
+            for command in mark.commands {
+              switch command {
+              case .move(let x, let y):
+                path.move(to: point(x, y))
+              case .line(let x, let y):
+                path.addLine(to: point(x, y))
+              case .cubic(let c1x, let c1y, let c2x, let c2y, let x, let y):
+                path.addCurve(
+                  to: point(x, y),
+                  control1: point(c1x, c1y),
+                  control2: point(c2x, c2y))
+              case .close:
+                path.closeSubpath()
+              }
+            }
+            if mark.strokeWidth > 0 {
+              let lineWidth = style.plotStrokeWidth ?? max(0.5, CGFloat(mark.strokeWidth) * shortSide)
+              context.stroke(
+                path,
+                with: .color(color),
+                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+            } else if areaFade && alpha > 0 {
+              context.fill(
+                path,
+                with: .linearGradient(
+                  Gradient(colors: [color, color.opacity(0)]),
+                  startPoint: CGPoint(x: b.originX, y: b.originY),
+                  endPoint: CGPoint(x: b.originX, y: b.originY + b.scaleY)))
+            } else if alpha > 0 {
+              context.fill(path, with: .color(color))
+            }
+          }
+
+          if let selected = selectedMark {
+            let pt = point(Float(selected.normalized.x), Float(selected.normalized.y))
+            let halo = CGRect(x: pt.x - 8, y: pt.y - 8, width: 16, height: 16)
+            context.fill(Path(ellipseIn: halo), with: .color(Color.accentColor.opacity(0.22)))
+            let dot = CGRect(x: pt.x - 4, y: pt.y - 4, width: 8, height: 8)
+            context.fill(Path(ellipseIn: dot), with: .color(Color.accentColor))
           }
         }
-        let rgba = mark.color
-        let alpha = Double(rgba & 0xff) / 255.0
-        let color: Color
-        if let tintColor {
-          color = alpha < 1.0 ? tintColor.opacity(alpha) : tintColor
-        } else {
-          color = Color(
-            .sRGB,
-            red: Double((rgba >> 24) & 0xff) / 255.0,
-            green: Double((rgba >> 16) & 0xff) / 255.0,
-            blue: Double((rgba >> 8) & 0xff) / 255.0,
-            opacity: alpha)
-        }
-        if mark.strokeWidth > 0 {
-          let lineWidth = max(0.5, CGFloat(mark.strokeWidth) * shortSide)
-          context.stroke(
-            path,
-            with: .color(color),
-            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-        } else {
-          context.fill(path, with: .color(color))
+        if let selected = selectedMark {
+          VStack(alignment: .leading, spacing: 2) {
+            let lines = selected.label.split(separator: "\n").map(String.init)
+            ForEach(Array(lines.enumerated()), id: \.offset) { idx, line in
+              Text(line)
+                .font(idx == 0 ? .caption2.weight(.semibold) : .caption2)
+            }
+          }
+          .padding(.horizontal, 8)
+          .padding(.vertical, 5)
+          .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+          .padding(6)
+          .allowsHitTesting(false)
         }
       }
+      .contentShape(Rectangle())
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { value in
+            guard isInteractiveChart else { return }
+            selectedMark = nearestMark(at: value.location, in: proxy.size)
+          }
+      )
+      .accessibilityValue(selectedMark?.label.replacingOccurrences(of: "\n", with: " · ") ?? "")
     }
   }
 }
@@ -578,6 +776,7 @@ extension View {
   let node: NodeRecord
   @ViewBuilder let content: () -> Content
   @Environment(\.eweDesignStyle) private var designStyle
+  @Environment(\.colorScheme) private var colorScheme
 
   private var anchorId: String? {
     let classes = node.props[.utilityClasses]?.description ?? ""
@@ -691,7 +890,10 @@ extension View {
         ScrollView { panel.padding(inset) }
       }
       #if os(iOS)
-        .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.97), in: shape)
+        .background(
+          EweTheme.iosSurfaceBackground(
+            .card, designStyle: .appleIOS, dark: colorScheme == .dark).opacity(0.97),
+          in: shape)
         .overlay(shape.stroke(Color(uiColor: .separator).opacity(0.45), lineWidth: 0.5))
       #else
         .background(.regularMaterial, in: shape)
@@ -708,11 +910,18 @@ extension View {
         ScrollView { panel.padding(inset) }
       }
       #if os(iOS)
-        .background(Color(uiColor: .systemBackground), in: shape)
+        .background(
+          EweTheme.iosSurfaceBackground(
+            .card, designStyle: .gpuiKit, dark: colorScheme == .dark),
+          in: shape)
+        .overlay(
+          shape.stroke(
+            EweTheme.iosSurfaceBorder(designStyle: .gpuiKit, dark: colorScheme == .dark),
+            lineWidth: 1))
       #else
         .background(.background, in: shape)
+        .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
       #endif
-      .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
     }
   }
 
@@ -797,6 +1006,10 @@ extension View {
       || Self.hasClassToken("sheet-overlay-locked", in: node, children: screen.records(node))
   }
 
+  private var isAlertDialog: Bool {
+    Self.hasClassToken("alert-dialog", in: node, children: screen.records(node))
+  }
+
   private var hasNoOverlay: Bool {
     Self.hasClassToken("sheet-no-overlay", in: node, children: screen.records(node))
   }
@@ -852,8 +1065,17 @@ extension View {
   }
 
   private func dismiss() {
-    guard !isLocked else { return }
+    guard !isLocked && !isAlertDialog else { return }
     guard let control = cancelControl(in: node) ?? singleActionFallback(in: node) else { return }
+    screen.bridge.send(.tap, node: control.id, value: control.props[.value]?.description ?? "")
+  }
+
+  private func escapeDismiss() {
+    guard !isLocked else { return }
+    let control = isAlertDialog
+      ? cancelControl(in: node)
+      : (cancelControl(in: node) ?? singleActionFallback(in: node))
+    guard let control else { return }
     screen.bridge.send(.tap, node: control.id, value: control.props[.value]?.description ?? "")
   }
 
@@ -917,7 +1139,10 @@ extension View {
           ScrollView { panel.padding(22) }
         }
         #if os(iOS)
-        .background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.96), in: shape)
+        .background(
+          EweTheme.iosSurfaceBackground(
+            .card, designStyle: .appleIOS, dark: colorScheme == .dark).opacity(0.96),
+          in: shape)
         .overlay(shape.stroke(Color(uiColor: .separator).opacity(0.35), lineWidth: 0.5))
         #else
         .background(.regularMaterial, in: shape)
@@ -933,18 +1158,25 @@ extension View {
           ScrollView { panel.padding(16) }
         }
         #if os(iOS)
-        .background(Color(uiColor: .systemBackground), in: shape)
+        .background(
+          EweTheme.iosSurfaceBackground(
+            .card, designStyle: .gpuiKit, dark: colorScheme == .dark),
+          in: shape)
+        .overlay(
+          shape.stroke(
+            EweTheme.iosSurfaceBorder(designStyle: .gpuiKit, dark: colorScheme == .dark),
+            lineWidth: 1))
         #else
         .background(.background, in: shape)
-        #endif
         .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
+        #endif
         .frame(maxWidth: customWidth ?? .infinity)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .accessibilityAction(.escape, dismiss)
+    .accessibilityAction(.escape, escapeDismiss)
   }
 
   @ViewBuilder private var panel: some View {
@@ -1006,6 +1238,7 @@ extension EnvironmentValues {
   @ViewBuilder let content: () -> Content
   @State private var draft = SheetDraft()
   @Environment(\.eweDesignStyle) private var designStyle
+  @Environment(\.colorScheme) private var colorScheme
 
   var body: some View {
     let topRadius: CGFloat = designStyle == .appleIOS ? 32 : 8
@@ -1030,12 +1263,14 @@ extension EnvironmentValues {
       #if os(iOS)
         shape
           .fill(
-            designStyle == .appleIOS
-              ? Color(uiColor: .secondarySystemGroupedBackground)
-              : Color(uiColor: .systemBackground))
+            EweTheme.iosSurfaceBackground(
+              .card, designStyle: designStyle, dark: colorScheme == .dark))
           .overlay(
             designStyle == .gpuiKit
-              ? shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1) : nil)
+              ? shape.stroke(
+                EweTheme.iosSurfaceBorder(designStyle: .gpuiKit, dark: colorScheme == .dark),
+                lineWidth: 1)
+              : nil)
           .shadow(
             color: designStyle == .appleIOS ? Color.black.opacity(0.18) : .clear,
             radius: 20, x: 0, y: -4)

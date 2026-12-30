@@ -1,5 +1,6 @@
 //! Verify Form behavior through live Web, Android, and iOS host drivers.
 
+#[cfg(feature = "android-acceptance")]
 mod android;
 mod dsl;
 #[cfg(all(feature = "ios-acceptance", target_os = "macos"))]

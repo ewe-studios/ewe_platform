@@ -177,6 +177,31 @@ struct ResolvedStyle: Equatable {
   var keepButtonPalette = false
   var accentColor: Color?
   var drawingColor: Color?
+  var drawingGridColor: Color?
+  var plotGridIntervals: Int = 0
+  var plotGridDashed: Bool = false
+  var plotGridTop: CGFloat = 0
+  var plotGridBottom: CGFloat = 0
+  var plotGridVertical: Bool = false
+  var plotGridAxis: Int? = nil
+  var plotGridColor: Color?
+  var plotGridAxisColor: Color?
+  var plotStrokeWidth: CGFloat?
+  var plotDotRadius: CGFloat?
+  var plotInsetLeft: CGFloat = 0
+  var plotInsetTop: CGFloat = 0
+  var plotInsetBottom: CGFloat = 0
+  var barCorners: String?
+  var barRadius: CGFloat = 0
+  var barGradient: String?
+  var barEndColor: Color?
+  var ribbonAlpha: Double?
+  var ribbonFadedAlpha: Double?
+  var stackBandLimit: CGFloat?
+  var flowTextColor: Color?
+  var flowMutedColor: Color?
+  var flowGrowthColor: Color?
+  var flowDeclineColor: Color?
   var placeholderColor: Color?
   var caretColor: Color?
 
@@ -341,6 +366,31 @@ public struct EweTheme {
     style.keepButtonPalette = raw["keep-button-palette"] == "true"
     style.accentColor = raw["accent-color"].flatMap(Self.color)
     style.drawingColor = raw["drawing-color"].flatMap(Self.color)
+    style.drawingGridColor = raw["drawing-grid-color"].flatMap(Self.color)
+    style.plotGridIntervals = raw["plot-grid-intervals"].flatMap(Self.length).map { Int($0) } ?? 0
+    style.plotGridDashed = raw["plot-grid-dashed"] == "true"
+    style.plotGridTop = raw["plot-grid-top"].flatMap(Self.length) ?? 0
+    style.plotGridBottom = raw["plot-grid-bottom"].flatMap(Self.length) ?? 0
+    style.plotGridVertical = raw["plot-grid-direction"] == "vertical"
+    style.plotGridAxis = raw["plot-grid-axis"].flatMap(Self.length).map { Int($0) }
+    style.plotGridColor = raw["plot-grid-color"].flatMap(Self.color)
+    style.plotGridAxisColor = raw["plot-grid-axis-color"].flatMap(Self.color) ?? style.plotGridColor
+    style.plotStrokeWidth = raw["plot-stroke-width"].flatMap(Self.length)
+    style.plotDotRadius = raw["plot-dot-radius"].flatMap(Self.length)
+    style.plotInsetLeft = raw["plot-inset-left"].flatMap(Self.length) ?? 0
+    style.plotInsetTop = raw["plot-inset-top"].flatMap(Self.length) ?? 0
+    style.plotInsetBottom = raw["plot-inset-bottom"].flatMap(Self.length) ?? 0
+    style.barCorners = raw["bar-corners"]
+    style.barRadius = raw["bar-radius"].flatMap(Self.length) ?? 0
+    style.barGradient = raw["bar-gradient"]
+    style.barEndColor = raw["bar-end-color"].flatMap(Self.color)
+    style.ribbonAlpha = raw["ribbon-alpha"].flatMap(Self.length).map { Double($0) }
+    style.ribbonFadedAlpha = raw["ribbon-faded-alpha"].flatMap(Self.length).map { Double($0) }
+    style.stackBandLimit = raw["stack-band-limit"].flatMap(Self.length)
+    style.flowTextColor = raw["flow-text-color"].flatMap(Self.color)
+    style.flowMutedColor = raw["flow-muted-color"].flatMap(Self.color)
+    style.flowGrowthColor = raw["flow-growth-color"].flatMap(Self.color)
+    style.flowDeclineColor = raw["flow-decline-color"].flatMap(Self.color)
     style.placeholderColor = raw["placeholder-color"].flatMap(Self.color)
     style.caretColor = raw["caret-color"].flatMap(Self.color)
 
@@ -466,9 +516,24 @@ public struct EweTheme {
   private static func supports(_ property: String, _ value: String) -> Bool {
     switch property {
     case "color", "background", "border-color", "accent-color", "drawing-color",
+      "drawing-grid-color", "plot-grid-color", "plot-grid-axis-color", "bar-end-color",
+      "flow-text-color", "flow-muted-color", "flow-growth-color", "flow-decline-color",
       "placeholder-color", "caret-color", "hover-background", "active-background",
       "top-rule-color":
       color(value) != nil
+    case "plot-grid-intervals", "plot-grid-top", "plot-grid-bottom", "plot-grid-axis",
+      "plot-stroke-width", "plot-dot-radius",
+      "plot-inset-left", "plot-inset-top", "plot-inset-bottom",
+      "bar-radius", "ribbon-alpha", "ribbon-faded-alpha", "stack-band-limit":
+      length(value) != nil
+    case "plot-grid-dashed":
+      value == "true" || value == "false"
+    case "plot-grid-direction":
+      value == "horizontal" || value == "vertical"
+    case "bar-corners":
+      value == "top" || value == "all"
+    case "bar-gradient":
+      value == "across" || value == "down" || value == "diagonal"
     case "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
       "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
       "gap", "border-width", "border-top-width", "border-right-width", "border-bottom-width",
@@ -634,6 +699,61 @@ public struct EweTheme {
     guard let rgba = rgbaValue(string) else { return false }
     return (rgba & 255) == 0
   }
+
+  static func isWhiteHex(_ string: String) -> Bool {
+    rgbaValue(string) == 0xFFFF_FFFF
+  }
+
+  #if os(iOS)
+  /// Three-tier surface levels for native iOS Apple HIG and GPUIKit styles.
+  enum IosSurfaceLevel {
+    case canvas
+    case card
+    case nested
+  }
+
+  static func iosSurfaceBackground(
+    _ level: IosSurfaceLevel, designStyle: EweDesignStyle, dark: Bool
+  ) -> Color {
+    switch (designStyle, dark, level) {
+    case (.appleIOS, false, .canvas):
+      return color("#E5E5EA") ?? Color(uiColor: .systemGray5)
+    case (.appleIOS, false, .card):
+      return color("#F7F7FA") ?? Color(uiColor: .secondarySystemGroupedBackground)
+    case (.appleIOS, false, .nested):
+      return color("#EBEBF0") ?? Color(uiColor: .systemGray5)
+    case (.appleIOS, true, .canvas):
+      return Color(uiColor: .systemGroupedBackground)
+    case (.appleIOS, true, .card):
+      return Color(uiColor: .secondarySystemGroupedBackground)
+    case (.appleIOS, true, .nested):
+      return Color(uiColor: .tertiarySystemGroupedBackground)
+    case (.gpuiKit, false, .canvas):
+      return color("#E4E5EA") ?? Color(uiColor: .systemGray5)
+    case (.gpuiKit, false, .card):
+      return color("#F7F7FA") ?? Color.white
+    case (.gpuiKit, false, .nested):
+      return color("#EAEBF0") ?? Color(uiColor: .systemGray5)
+    case (.gpuiKit, true, .canvas):
+      return color("#09090B") ?? Color(uiColor: .systemGroupedBackground)
+    case (.gpuiKit, true, .card):
+      return color("#18181B") ?? Color(uiColor: .secondarySystemGroupedBackground)
+    case (.gpuiKit, true, .nested):
+      return color("#242429") ?? Color(uiColor: .tertiarySystemGroupedBackground)
+    }
+  }
+
+  static func iosSurfaceBorder(designStyle: EweDesignStyle, dark: Bool) -> Color {
+    switch (designStyle, dark) {
+    case (.appleIOS, _):
+      return Color(uiColor: .separator)
+    case (.gpuiKit, false):
+      return color("#C4C6CE") ?? Color(uiColor: .separator)
+    case (.gpuiKit, true):
+      return color("#3F3F46") ?? Color(uiColor: .separator)
+    }
+  }
+  #endif
 
   private static func rgbaValue(_ string: String) -> UInt32? {
     guard string.hasPrefix("#") else { return nil }
@@ -850,15 +970,24 @@ struct EweNodeStyle: ViewModifier {
     var style = theme.resolve(classes, dark: dark, compact: compact)
     let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
     #if os(iOS)
-    if node.kind == .searchInput {
+    let isEmbeddedSearch =
+      classTokens.contains("kit-combo-search") || classTokens.contains("select-search-input")
+    if node.kind == .searchInput && !isEmbeddedSearch {
       style.background = nil
+      style.backgroundIsTransparent = false
       style.borderColor = nil
       style.borderWidth = nil
+      style.borderRadius = ThemeCornerRadii()
       style.padding = ThemeEdgeInsets()
       style.hasPadding = false
+      style.height = nil
+      style.minHeight = nil
+      style.shadow = nil
     }
     if designStyle == .appleIOS {
       applyAppleIOSStyle(&style, node: node, classTokens: classTokens, dark: dark)
+    } else if !dark {
+      applyGpuiKitIOSLightStyle(&style, theme: theme, classes: classes, node: node, classTokens: classTokens)
     }
     EweTheme.applyJoinedEdgeTokens(&style, classTokens: classTokens)
     #endif
@@ -943,7 +1072,7 @@ struct EweNodeStyle: ViewModifier {
         style.borderWidth = 0
         style.borderRadius = ThemeCornerRadii()
         #if os(iOS)
-        style.color = Color(uiColor: .tertiaryLabel)
+        style.color = Color(uiColor: .secondaryLabel)
         #endif
       } else if classTokens.contains("explorer-card-title") {
         style.fontSize = 16
@@ -1021,6 +1150,89 @@ struct EweNodeStyle: ViewModifier {
   }
 
   #if os(iOS)
+  private static func isPageSurfaceToken(_ hasExact: (String) -> Bool) -> Bool {
+    hasExact("explorer-page") || hasExact("explorer-detail-body")
+      || hasExact("catalog-page") || hasExact("explorer-shell") || hasExact("gallery-shell")
+  }
+
+  private static func isLevel2SurfaceToken(_ hasExact: (String) -> Bool) -> Bool {
+    hasExact("example-frame") || hasExact("kit-alert-frame")
+      || hasExact("att-frame") || hasExact("att-file")
+      || hasExact("ms-chat-card") || hasExact("ms-preview-box")
+      || hasExact("explorer-chart-case") || hasExact("gallery-preview")
+  }
+
+  private static func isCardSurfaceToken(_ hasExact: (String) -> Bool) -> Bool {
+    hasExact("explorer-detail-sample") || hasExact("explorer-card")
+      || hasExact("explorer-card-details") || hasExact("gallery-card")
+      || hasExact("gallery-control-sample") || hasExact("kit-confirm-frame")
+      || hasExact("accordion-group") || hasExact("popover")
+  }
+
+  private static func isNotificationBannerToken(_ hasExact: (String) -> Bool) -> Bool {
+    hasExact("notification-card") || hasExact("kit-confirm-toast") || hasExact("att-toast")
+  }
+
+  private static func isEmbeddedSearchToken(_ hasExact: (String) -> Bool) -> Bool {
+    hasExact("kit-combo-search") || hasExact("select-search-input")
+  }
+
+  private static func applyGpuiKitIOSLightStyle(
+    _ style: inout ResolvedStyle,
+    theme: EweTheme,
+    classes: String,
+    node: NodeRecord,
+    classTokens: [Substring]
+  ) {
+    let hasExact: (String) -> Bool = { token in
+      classTokens.contains(where: { $0 == token })
+    }
+    let hasClass: (String) -> Bool = { needle in
+      classTokens.contains(where: { $0 == needle || $0.contains(needle) })
+    }
+    if node.kind == .searchInput && !isEmbeddedSearchToken(hasExact) {
+      return
+    }
+    let cardBg = EweTheme.iosSurfaceBackground(.card, designStyle: .gpuiKit, dark: false)
+    let nestedBg = EweTheme.iosSurfaceBackground(.nested, designStyle: .gpuiKit, dark: false)
+    let border = EweTheme.iosSurfaceBorder(designStyle: .gpuiKit, dark: false)
+    let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
+
+    if node.kind == .stack {
+      if isPageSurfaceToken(hasExact) {
+        style.background = EweTheme.iosSurfaceBackground(.canvas, designStyle: .gpuiKit, dark: false)
+        style.borderColor = nil
+        return
+      }
+      if isLevel2SurfaceToken(hasExact) {
+        style.background = nestedBg
+        if !isError, style.borderColor != nil {
+          style.borderColor = border
+        }
+        return
+      }
+      if isCardSurfaceToken(hasExact) || hasExact("input-group") || hasExact("kit-combo-popup")
+        || isNotificationBannerToken(hasExact)
+      {
+        style.background = cardBg
+        if !isError, style.borderColor != nil {
+          style.borderColor = border
+        }
+        return
+      }
+    }
+
+    if !style.keepButtonPalette, !hasExact("color-swatch") {
+      let raw = theme.values(classes, dark: false)
+      if let bgRaw = raw["background"], EweTheme.isWhiteHex(bgRaw) {
+        style.background = cardBg
+      }
+      if !isError, style.borderColor != nil, raw["border-color"] != nil {
+        style.borderColor = border
+      }
+    }
+  }
+
   private static func applyAppleIOSStyle(
     _ style: inout ResolvedStyle, node: NodeRecord, classTokens: [Substring], dark: Bool
   ) {
@@ -1030,6 +1242,10 @@ struct EweNodeStyle: ViewModifier {
     let hasClass: (String) -> Bool = { needle in
       classTokens.contains(where: { $0 == needle || $0.contains(needle) })
     }
+    let cardBg = EweTheme.iosSurfaceBackground(.card, designStyle: .appleIOS, dark: dark)
+    let nestedBg = EweTheme.iosSurfaceBackground(.nested, designStyle: .appleIOS, dark: dark)
+    let canvasBg = EweTheme.iosSurfaceBackground(.canvas, designStyle: .appleIOS, dark: dark)
+    let border = EweTheme.iosSurfaceBorder(designStyle: .appleIOS, dark: dark)
     if node.kind == .submitButton || node.kind == .cancelButton || node.kind == .destructiveButton {
       style.background = nil
       style.borderColor = nil
@@ -1043,18 +1259,18 @@ struct EweNodeStyle: ViewModifier {
     }
     if node.kind == .button {
       if hasExact("explorer-card") || hasExact("explorer-card-details") {
-        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.background = cardBg
         style.color = Color(uiColor: .label)
-        style.borderColor = Color(uiColor: .separator).opacity(0.35)
+        style.borderColor = border
         style.borderWidth = 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
         return
       }
       if hasExact("explorer-category-trigger") {
-        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.background = cardBg
         style.color = Color(uiColor: .label)
-        style.borderColor = Color(uiColor: .separator).opacity(0.4)
+        style.borderColor = border
         style.borderWidth = 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
@@ -1160,7 +1376,7 @@ struct EweNodeStyle: ViewModifier {
       } else if isSecondary {
         style.background = Color(uiColor: .tertiarySystemFill)
         style.color = hasClass("outline") || hasClass("secondary") ? Color.accentColor : Color(uiColor: .label)
-        style.borderColor = isJoined ? Color(uiColor: .separator).opacity(0.45) : nil
+        style.borderColor = isJoined ? Color(uiColor: .separator) : nil
         style.borderWidth = isJoined ? 0.5 : 0
         style.minHeight = max(style.minHeight ?? 0, 36)
         style.borderRadius = ThemeCornerRadii(
@@ -1185,9 +1401,9 @@ struct EweNodeStyle: ViewModifier {
         }
         style.color = Color(uiColor: .label)
       } else if hasExact("kit-combo-trigger") {
-        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.background = cardBg
         style.color = Color(uiColor: .label)
-        style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        style.borderColor = border
         style.borderWidth = 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
@@ -1201,20 +1417,23 @@ struct EweNodeStyle: ViewModifier {
       style.height = nil
       return
     }
+    if node.kind == .searchInput && !isEmbeddedSearchToken(hasExact) {
+      return
+    }
     if node.kind == .textInput || node.kind == .searchInput {
       let isBorderlessControl =
         hasExact("input-group-control") || hasExact("picker-hex")
-        || hasExact("kit-combo-search") || hasExact("select-search-input")
-      if hasExact("kit-combo-search") || hasExact("select-search-input") {
+        || isEmbeddedSearchToken(hasExact)
+      if isEmbeddedSearchToken(hasExact) {
         style.height = nil
         style.minHeight = max(style.minHeight ?? 0, 38)
         style.color = Color(uiColor: .label)
       } else if !isBorderlessControl {
         let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
-        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.background = cardBg
         style.color = Color(uiColor: .label)
         if !isError {
-          style.borderColor = Color(uiColor: .separator).opacity(0.55)
+          style.borderColor = border
         }
         style.borderWidth = isError ? 1 : 0.5
         style.borderRadius = ThemeCornerRadii(
@@ -1229,32 +1448,29 @@ struct EweNodeStyle: ViewModifier {
     }
 
     if node.kind == .stack {
-      let isPage = hasExact("explorer-page") || hasExact("explorer-detail-body")
-        || hasExact("catalog-page")
-      let isNotificationBanner =
-        hasExact("notification-card") || hasExact("kit-confirm-toast") || hasExact("att-toast")
+      let isPage = isPageSurfaceToken(hasExact)
+      let isNotificationBanner = isNotificationBannerToken(hasExact)
       let isInputGroup = hasExact("input-group")
       let isSegmentedTrack =
         hasExact("kit-tabs-segmented") || hasExact("tabs-segmented")
-      let isCardSurface = hasExact("explorer-detail-sample") || hasExact("explorer-card")
-        || hasExact("example-frame") || hasExact("kit-confirm-frame")
-        || hasExact("accordion-group")
-        || hasExact("popover")
+      let isLevel2Surface = isLevel2SurfaceToken(hasExact)
+      let isElevatedMessageSurface = hasExact("bubble-muted") || hasExact("msg-custom-surface")
+      let isCardSurface = isCardSurfaceToken(hasExact)
       if isPage {
-        style.background = Color(uiColor: .systemGroupedBackground)
+        style.background = canvasBg
         style.borderColor = nil
       } else if isInputGroup {
         let isError = hasClass("error") || hasClass("invalid") || hasClass("danger")
-        style.background = Color(uiColor: .secondarySystemGroupedBackground)
+        style.background = cardBg
         if !isError {
-          style.borderColor = Color(uiColor: .separator).opacity(0.55)
+          style.borderColor = border
         }
         style.borderWidth = isError ? 1 : 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 10, topTrailing: 10, bottomTrailing: 10, bottomLeading: 10)
       } else if hasExact("kit-combo-popup") {
-        style.background = Color(uiColor: .secondarySystemGroupedBackground)
-        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.background = cardBg
+        style.borderColor = border
         style.borderWidth = 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
@@ -1263,7 +1479,7 @@ struct EweNodeStyle: ViewModifier {
       } else if hasExact("kit-combo-search-bar") {
         style.height = nil
         style.minHeight = max(style.minHeight ?? 0, 44)
-        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.borderColor = border
         style.padding = ThemeEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
         style.hasPadding = true
       } else if isSegmentedTrack {
@@ -1273,15 +1489,25 @@ struct EweNodeStyle: ViewModifier {
         style.padding = ThemeEdgeInsets(top: 3, leading: 3, bottom: 3, trailing: 3)
         style.hasPadding = true
       } else if isNotificationBanner {
-        style.background = Color(uiColor: .secondarySystemGroupedBackground)
-        style.borderColor = Color(uiColor: .separator).opacity(0.45)
+        style.background = cardBg
+        style.borderColor = border
         style.borderWidth = 0.5
         style.borderRadius = ThemeCornerRadii(
           topLeading: 24, topTrailing: 24, bottomTrailing: 24, bottomLeading: 24)
         style.shadow = .medium
+      } else if isElevatedMessageSurface {
+        style.background = EweTheme.color(dark ? "#3A3A3C" : "#E5E5EA")
+        style.borderColor = border
+        style.borderWidth = 0.5
+      } else if isLevel2Surface {
+        style.background = nestedBg
+        style.borderColor = border
+        style.borderWidth = 0.5
+        style.borderRadius = ThemeCornerRadii(
+          topLeading: 12, topTrailing: 12, bottomTrailing: 12, bottomLeading: 12)
       } else if isCardSurface {
-        style.background = Color(uiColor: .secondarySystemGroupedBackground)
-        style.borderColor = Color(uiColor: .separator).opacity(0.55)
+        style.background = cardBg
+        style.borderColor = border
         style.borderWidth = 0.5
         let radius: CGFloat = hasExact("explorer-detail-sample") || hasExact("explorer-card") ? 14 : 12
         style.borderRadius = ThemeCornerRadii(

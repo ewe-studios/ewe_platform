@@ -33,6 +33,14 @@ const SHADOW_ON_OPTIONS: &[(&str, bool)] = &[
     ("Shadow", true),
 ];
 
+const COMPACT_ON_OPTIONS: &[(&str, bool)] = &[
+    ("Disabled", false),
+    ("Loading", false),
+    ("Selected", false),
+    ("Compact", true),
+    ("Shadow", true),
+];
+
 const DEFAULT_SIZES: &[(&str, bool)] = &[
     ("XSmall", false),
     ("Small", false),
@@ -262,5 +270,59 @@ pub(super) const TOOLBAR_SELECTED_AND_SHADOW: &[Step] = &[
     Step {
         input: Input::OpenOptions,
         checks: &[Check::OptionsMenu(SHADOW_ON_OPTIONS)],
+    },
+];
+
+pub(super) const TOOLBAR_COMPACT_AND_ALL_SIZES: &[Step] = &[
+    Step {
+        input: Input::OpenSizes,
+        checks: &[Check::SizesMenu(DEFAULT_SIZES)],
+    },
+    Step {
+        input: Input::ChooseSize(SizeChoice::XSmall),
+        checks: &[Check::SizeLabel("Size: XSmall"), Check::AllMenusClosed],
+    },
+    Step {
+        input: Input::OpenSizes,
+        checks: &[],
+    },
+    Step {
+        input: Input::ChooseSize(SizeChoice::Small),
+        checks: &[Check::SizeLabel("Size: Small"), Check::AllMenusClosed],
+    },
+    Step {
+        input: Input::OpenSizes,
+        checks: &[],
+    },
+    Step {
+        input: Input::ChooseSize(SizeChoice::Medium),
+        checks: &[Check::SizeLabel("Size: Medium"), Check::AllMenusClosed],
+    },
+    Step {
+        input: Input::OpenOptions,
+        checks: &[Check::OptionsMenu(DEFAULT_OPTIONS)],
+    },
+    Step {
+        input: Input::ToggleOption(OptionName::Compact),
+        checks: &[Check::AllMenusClosed],
+    },
+    Step {
+        input: Input::OpenOptions,
+        checks: &[Check::OptionsMenu(COMPACT_ON_OPTIONS)],
+    },
+    Step {
+        input: Input::ToggleOption(OptionName::Compact),
+        checks: &[Check::AllMenusClosed],
+    },
+    Step {
+        input: Input::ChoosePrimary(Group::Export),
+        checks: &[
+            Check::LastAction("Exported current view"),
+            Check::AllMenusClosed,
+        ],
+    },
+    Step {
+        input: Input::OpenOptions,
+        checks: &[Check::OptionsMenu(DEFAULT_OPTIONS)],
     },
 ];

@@ -602,6 +602,21 @@ impl RadioPanel for WebRadio<'_> {
             .and_then(|value| value.as_bool());
         ready(selected)
     }
+
+    fn section_text(&mut self, id: &str) -> impl Future<Output = Option<String>> {
+        let text = self
+            .page
+            .eval(&format!(
+                "(() => {{ \
+                    const el = document.getElementById('{id}'); \
+                    if (!el) return null; \
+                    return (el.textContent || '').trim(); \
+                }})()"
+            ))
+            .ok()
+            .and_then(|value| value.as_str().map(ToOwned::to_owned));
+        ready(text)
+    }
 }
 
 macro_rules! register_web_case {
@@ -656,4 +671,6 @@ mod web_server {
     register_web_case!(go_back_after_detail_selection => going_back_keeps_express_and_restores_card_focus);
     register_web_case!(reopen_detail => reopening_detail_keeps_both_choices);
     register_web_case!(reset_after_reopening => reset_restores_both_defaults);
+    register_web_case!(headings_and_descriptions => headings_and_descriptions_match_radio_cards);
+    register_web_case!(reset_in_detail => reset_in_detail_restores_both_defaults);
 }

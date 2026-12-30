@@ -1,15 +1,248 @@
-//! Verify `AlertDialog` floating notification behavior on Android.
+//! Verify `AlertDialog` behavior and floating notifications on Android.
 //!
-//! Checks that `"Sync cancelled"` renders inside a bounded card below the `TopAppBar`,
-//! does not overlap the `TopAppBar` or back arrow, dismisses via its close button and
-//! auto-dismiss timeout, and never blocks tapping the `←` Back arrow button.
+//! Runs the shared executable specification in both render modes and verifies
+//! that `"Sync cancelled"` renders inside a bounded card below the `TopAppBar`,
+//! dismisses cleanly, and never blocks tapping the `←` Back arrow button.
 
-use std::time::Duration;
+use std::{
+    future::{ready, Future},
+    time::Duration,
+};
 
-use foundation_core::valtron::valtron_test;
-use foundation_ui_native::inspect::visual::VisualRenderMode;
+use foundation_core::valtron::{block_on_future_scoped, valtron_test};
+use foundation_ui_native::inspect::visual::{AndroidBounds, VisualRenderMode};
 
+use super::{
+    dsl::{AlertDialogExample, Step},
+    protocol::{Action, AlertDialogPanel, Key as ProtocolKey, Layout, Target},
+    spec::{alert_dialog_examples, AlertDialogSpec},
+};
 use crate::support::android::AndroidExplorerDriver;
+
+struct AndroidAlertDialog {
+    driver: AndroidExplorerDriver,
+}
+
+impl AndroidAlertDialog {
+    fn open(mode: VisualRenderMode) -> Self {
+        let mut driver = AndroidExplorerDriver::launch(mode)
+            .unwrap_or_else(|error| panic!("Launch Android explorer ({}): {error}", mode.slug()));
+        driver
+            .open_component("AlertDialog")
+            .unwrap_or_else(|error| panic!("Open AlertDialog panel on Android: {error}"));
+        Self { driver }
+    }
+
+    fn bounds_of(&self, target: Target) -> Option<AndroidBounds> {
+        self.driver.bounds(target.id()).ok().flatten()
+    }
+
+    fn ensure_scrolled_if_gallery_item(&self, target: Target) {
+        let id = target.id();
+        if !matches!(
+            target,
+            Target::Modal
+                | Target::Body
+                | Target::Title
+                | Target::Message
+                | Target::Footer
+                | Target::Cancel
+                | Target::Confirm
+                | Target::Icon
+                | Target::Cross
+                | Target::CrossIcon
+                | Target::Notification
+                | Target::Result
+        ) {
+            let _ = self.driver.scroll_to(id);
+        }
+    }
+}
+
+impl AlertDialogPanel for AndroidAlertDialog {
+    fn act(&mut self, action: Action) -> impl Future<Output = ()> {
+        match action {
+            Action::Click(target) => {
+                let id = target.id();
+                self.ensure_scrolled_if_gallery_item(target);
+                self.driver
+                    .tap(id)
+                    .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
+            }
+            Action::ClickBackdrop => {
+                if let Some(modal) = self.bounds_of(Target::Modal) {
+                    let y = if modal.top > 80 {
+                        40
+                    } else {
+                        modal.bottom + 40
+                    };
+                    let _ = self.driver.ui().tap_point(20, y);
+                }
+            }
+            Action::Key(key) => match key {
+                ProtocolKey::Escape => {
+                    self.driver
+                        .press_back()
+                        .unwrap_or_else(|error| panic!("Press Back: {error}"));
+                }
+                ProtocolKey::Tab | ProtocolKey::ShiftTab => {
+                    let _ = self.driver.press_key("KEYCODE_TAB");
+                }
+            },
+        }
+        let _ = self.driver.wait_for_settled();
+        ready(())
+    }
+
+    fn closed(&mut self) -> impl Future<Output = bool> {
+        ready(self.driver.wait_for_id_absent(Target::Modal.id()).is_ok())
+    }
+
+    fn visible(&mut self, target: Target) -> impl Future<Output = bool> {
+        self.ensure_scrolled_if_gallery_item(target);
+        ready(self.driver.is_visible(target.id()).unwrap_or(false))
+    }
+
+    fn opener_restored(&mut self, opener: Target) -> impl Future<Output = bool> {
+        self.ensure_scrolled_if_gallery_item(opener);
+        ready(self.driver.is_visible(opener.id()).unwrap_or(false))
+    }
+
+    fn text(&mut self, target: Target) -> impl Future<Output = Option<String>> {
+        self.ensure_scrolled_if_gallery_item(target);
+        ready(
+            self.driver
+                .text(target.id())
+                .ok()
+                .flatten()
+                .map(|value| value.trim().to_owned()),
+        )
+    }
+
+    fn layout(&mut self, expected: Layout) -> impl Future<Output = bool> {
+        let ok = match expected {
+            Layout::VerticalActions => {
+                match (
+                    self.bounds_of(Target::Footer),
+                    self.bounds_of(Target::Confirm),
+                    self.bounds_of(Target::Cancel),
+                ) {
+                    (Some(f), Some(c), Some(x)) => {
+                        c.top >= f.top - 4
+                            && x.top >= c.bottom - 4
+                            && (c.width() - f.width()).abs() <= 8
+                            && (x.width() - f.width()).abs() <= 8
+                    }
+                    _ => false,
+                }
+            }
+            Layout::HorizontalActions => {
+                match (
+                    self.bounds_of(Target::Confirm),
+                    self.bounds_of(Target::Cancel),
+                ) {
+                    (Some(c), Some(x)) => c.left >= x.right - 4 && (c.top - x.top).abs() <= 8,
+                    _ => false,
+                }
+            }
+            Layout::FullWidthConfirm => {
+                match (
+                    self.bounds_of(Target::Footer),
+                    self.bounds_of(Target::Confirm),
+                ) {
+                    (Some(f), Some(c)) => (c.width() - f.width()).abs() <= 8,
+                    _ => false,
+                }
+            }
+            Layout::HeaderIconLeading => {
+                match (self.bounds_of(Target::Icon), self.bounds_of(Target::Title)) {
+                    (Some(i), Some(t)) => i.right <= t.left + 4 && (i.top - t.top).abs() <= 12,
+                    _ => false,
+                }
+            }
+            Layout::HeaderIconTopCentered => {
+                match (
+                    self.bounds_of(Target::Modal),
+                    self.bounds_of(Target::Icon),
+                    self.bounds_of(Target::Title),
+                ) {
+                    (Some(m), Some(i), Some(t)) => {
+                        i.bottom <= t.top + 4 && (i.center().0 - m.center().0).abs() <= 12
+                    }
+                    _ => false,
+                }
+            }
+            Layout::CrossInHeader => {
+                match (
+                    self.bounds_of(Target::Modal),
+                    self.bounds_of(Target::Cross),
+                    self.bounds_of(Target::Message),
+                ) {
+                    (Some(m), Some(x), Some(b)) => x.center().0 > m.center().0 && x.top < b.top,
+                    _ => false,
+                }
+            }
+        };
+        ready(ok)
+    }
+}
+
+fn run_android_case(mode: VisualRenderMode, example: &AlertDialogExample, name: &str) {
+    let mut alert_dialog = AndroidAlertDialog::open(mode);
+    block_on_future_scoped(AlertDialogSpec::new(&mut alert_dialog).act_and_observe(example, name));
+    alert_dialog
+        .driver
+        .close()
+        .expect("Close Android Component Explorer after scenario");
+}
+
+macro_rules! case_name {
+    (_) => {
+        None
+    };
+    ($name:ident) => {
+        Some(stringify!($name))
+    };
+}
+
+macro_rules! register_case {
+    ($mode:expr, $example:ident, _) => {};
+    ($mode:expr, $example:ident, $name:ident) => {
+        #[valtron_test]
+        fn $name() {
+            run_android_case($mode, &$example, stringify!($name));
+        }
+    };
+}
+
+macro_rules! android_mode {
+    ($mod_name:ident, $mode:expr, $($example:ident { $($name:tt),+ })+) => {
+        mod $mod_name {
+            use super::*;
+
+            $($(register_case!($mode, $example, $name);)+)+
+        }
+    };
+}
+
+macro_rules! register_android_modes {
+    ($($example:ident { $($name:tt => $action:expr, $then:expr,)+ })+) => {
+        $(
+            const $example: AlertDialogExample = AlertDialogExample {
+                steps: &[$(Step {
+                    name: case_name!($name),
+                    action: $action,
+                    then: &$then,
+                },)+],
+            };
+        )+
+
+        android_mode!(server_rendered, VisualRenderMode::ServerRendered, $($example { $($name),+ })+);
+        android_mode!(on_device, VisualRenderMode::OnDevice, $($example { $($name),+ })+);
+    };
+}
+
+alert_dialog_examples!(register_android_modes);
 
 fn trigger_sync_cancelled(driver: &AndroidExplorerDriver) {
     driver
@@ -57,9 +290,8 @@ async fn alert_dialog_sync_notification_and_back_navigation_on_android() {
         .wait_for_id("mobile-detail-back")
         .expect("Wait for AlertDialog TopAppBar Back arrow");
 
-    // 1. Trigger "Sync cancelled" and verify bounded card placement strictly below TopAppBar.
+    // Verify "Sync cancelled" renders inside a bounded card strictly below the TopAppBar.
     trigger_sync_cancelled(&driver);
-    eprintln!("[alert_dialog android] step 1: Sync cancelled visible");
     let hierarchy = driver.dump_hierarchy().expect("Dump AlertDialog hierarchy");
     let viewport = hierarchy
         .viewport_bounds()
@@ -103,7 +335,7 @@ async fn alert_dialog_sync_notification_and_back_navigation_on_android() {
         viewport
     );
 
-    // 2. Manual dismiss button removes the notification cleanly.
+    // Verify manual dismiss removes the notification cleanly.
     let dismiss_button = hierarchy
         .by_id("ewe-notification-dismiss")
         .expect("Floating notification must include a dismiss button (ewe-notification-dismiss)");
@@ -118,7 +350,7 @@ async fn alert_dialog_sync_notification_and_back_navigation_on_android() {
         })
         .expect("Notification must disappear after tapping dismiss button");
 
-    // 3. Auto-dismiss removes the notification automatically after its timeout.
+    // Verify auto-dismiss removes the notification after its timeout.
     trigger_sync_cancelled(&driver);
     driver
         .wait_for("Sync cancelled auto-dismissed", |tree| {
@@ -126,7 +358,7 @@ async fn alert_dialog_sync_notification_and_back_navigation_on_android() {
         })
         .expect("Notification must auto-dismiss after its configured timeout");
 
-    // 4. Tapping the top-left Back arrow works immediately even while the notification is visible.
+    // Verify tapping the top-left Back arrow works while the notification is visible.
     trigger_sync_cancelled(&driver);
     let active_tree = driver
         .dump_hierarchy()

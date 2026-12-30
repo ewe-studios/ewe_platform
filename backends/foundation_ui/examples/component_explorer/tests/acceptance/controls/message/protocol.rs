@@ -25,7 +25,6 @@ pub(super) trait MessagePanel {
     async fn text(&mut self, name: &str) -> Option<String>;
     async fn bounds(&mut self, name: &str) -> Option<Rect>;
     async fn has_node(&mut self, name: &str) -> bool;
-    async fn image_end(&mut self, name: &str) -> Option<String>;
     async fn focused(&mut self) -> Option<String>;
     async fn clipboard(&mut self) -> Option<String>;
     async fn link_requests(&mut self) -> Vec<String>;

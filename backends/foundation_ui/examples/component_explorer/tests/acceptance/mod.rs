@@ -3,13 +3,16 @@
 #[cfg(feature = "server")]
 #[path = "controls/accordion/live.rs"]
 mod accordion;
-#[cfg(feature = "android-acceptance")]
+#[cfg(feature = "server")]
 #[path = "controls/alert_dialog/live.rs"]
 mod alert_dialog_live;
 #[cfg(feature = "android-acceptance")]
 mod android;
 #[cfg(feature = "server")]
 mod browser;
+#[cfg(feature = "server")]
+#[path = "controls/button/live.rs"]
+mod button;
 #[cfg(feature = "server")]
 #[path = "controls/calendar/live.rs"]
 mod calendar;
@@ -18,6 +21,9 @@ mod calendar;
 mod carousel;
 #[cfg(feature = "server")]
 mod catalog;
+#[cfg(feature = "server")]
+#[path = "controls/chart/live.rs"]
+mod chart;
 #[cfg(feature = "server")]
 mod collection;
 #[cfg(feature = "server")]
@@ -33,8 +39,17 @@ mod date_picker;
 #[path = "controls/dialog/live.rs"]
 mod dialog;
 #[cfg(feature = "server")]
+#[path = "controls/diff/live.rs"]
+mod diff;
+#[cfg(feature = "server")]
 #[path = "controls/dropdown_button/live.rs"]
 mod dropdown_button;
+#[cfg(feature = "server")]
+#[path = "controls/editor/live.rs"]
+mod editor;
+#[cfg(feature = "server")]
+#[path = "controls/editor_diff/live.rs"]
+mod editor_diff;
 #[cfg(feature = "server")]
 mod focus_fixture;
 #[cfg(feature = "server")]
@@ -47,6 +62,11 @@ mod order;
 mod radio;
 #[cfg(feature = "server")]
 mod settings;
+#[cfg(feature = "server")]
+#[path = "controls/sheet/live.rs"]
+mod sheet;
+#[cfg(feature = "android-acceptance")]
+mod shell_scroll_android;
 #[cfg(feature = "server")]
 pub(crate) mod support;
 #[cfg(feature = "server")]
@@ -62,7 +82,12 @@ mod local_overlap;
 mod interrupt;
 
 #[cfg(feature = "server")]
+#[path = "controls/message/live.rs"]
 mod message;
+
+#[cfg(feature = "server")]
+#[path = "message.rs"]
+mod message_attachments;
 
 #[cfg(feature = "server")]
 mod visuals;

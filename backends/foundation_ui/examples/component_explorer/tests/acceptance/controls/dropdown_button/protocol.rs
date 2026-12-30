@@ -22,7 +22,6 @@ impl Group {
 }
 
 /// Identify one toggleable entry in the toolbar Options menu.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum OptionName {
     Disabled,
@@ -46,7 +45,6 @@ impl OptionName {
 }
 
 /// Identify one entry in the toolbar Size menu.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SizeChoice {
     XSmall,

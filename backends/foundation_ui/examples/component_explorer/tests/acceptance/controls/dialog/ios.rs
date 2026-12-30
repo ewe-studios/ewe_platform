@@ -1,7 +1,9 @@
 //! Run the shared Dialog executable specification against the live iOS Simulator.
 
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
-use foundation_ui_native::inspect::visual::VisualRenderMode;
+use foundation_ui_native::{
+    infrastructure::testing::ios::IosElementState, inspect::visual::VisualRenderMode,
+};
 
 use super::{
     dsl::{Example, Step},
@@ -25,6 +27,7 @@ fn target_id(target: Target) -> &'static str {
         Target::Compact => "dialog-width",
         Target::Content => "dialog-content",
         Target::Title => "dialog-title",
+        Target::HeaderClose => "dialog-header-close",
         Target::Draft => "dialog-draft",
         Target::DraftStatus => "dialog-draft-status",
         Target::Reply => "dialog-form-input",
@@ -36,13 +39,100 @@ fn target_id(target: Target) -> &'static str {
         Target::Rows => "dialog-rows",
         Target::Notes => "dialog-notes",
         Target::Brief => "dialog-brief",
+        Target::TableRow2 => "dialog-table-row-2",
         Target::Message => "dialog-message",
+        Target::Options => "dialog-options",
+        Target::OptionsMenu => "dialog-options-menu",
+        Target::OptOverlay => "dialog-option-overlay",
+        Target::OptClosable => "dialog-option-closable",
+        Target::OptCloseButton => "dialog-option-close-button",
+        Target::OptKeyboard => "dialog-option-keyboard",
+        Target::EntranceSlide => "dialog-entrance-slide",
+        Target::EntranceFade => "dialog-entrance-fade",
+        Target::EntranceFadeSlide => "dialog-entrance-fade-slide",
+        Target::EntranceNone => "dialog-entrance-none",
+        Target::RunAction => "dialog-run-action",
+        Target::ActionNotice => "dialog-action-ran",
+        Target::ShareOpen => "dialog-share-open",
+        Target::ShareBody => "dialog-share-body",
+        Target::ShareFile => "dialog-share-file",
+        Target::ShareRecipient => "dialog-share-recipient",
+        Target::ShareAccess => "dialog-share-access",
+        Target::ShareChoices => "dialog-share-choices",
+        Target::ShareView => "dialog-share-view",
+        Target::ShareEdit => "dialog-share-edit",
+        Target::ShareNote => "dialog-share-note",
+        Target::ShareClose => "dialog-share-close",
+        Target::ShareCancel => "dialog-share-cancel",
+        Target::ShareConfirm => "dialog-share-confirm",
+        Target::ShareConfirmed => "dialog-share-confirmed",
+        Target::ShareSavedNote => "dialog-share-saved-note",
+        Target::ShareReset => "dialog-share-reset",
+        Target::OpenHeading => "dialog-open-heading",
+        Target::CustomHeading => "dialog-custom-heading",
+        Target::ScrollHeading => "dialog-scroll-heading",
+        Target::TableHeading => "dialog-table-heading",
+        Target::UntitledHeading => "dialog-untitled-heading",
+        Target::PaddingHeading => "dialog-padding-heading",
+        Target::StyleHeading => "dialog-style-heading",
+        Target::WidthHeading => "dialog-width-heading",
+        Target::TextHeading => "dialog-text-heading",
+        Target::FocusHeading => "dialog-focus-heading",
     }
 }
+
+const MAX_SCROLL_STEPS: usize = 8;
 
 struct IosDialog<'a> {
     driver: &'a mut IosExplorerDriver,
     draft: Option<String>,
+}
+
+impl IosDialog<'_> {
+    fn is_visible_element(state: &IosElementState) -> bool {
+        state.exists
+            && state.hittable
+            && state
+                .frame
+                .is_some_and(|frame| frame.y >= 0.0 && frame.width > 0.0 && frame.height > 0.0)
+    }
+
+    async fn scroll_to_element(&mut self, id: &str) -> bool {
+        if let Ok(state) = self.driver.read_element(id).await {
+            if Self::is_visible_element(&state) {
+                return true;
+            }
+        }
+        for _ in 0..MAX_SCROLL_STEPS {
+            let direction = match self.driver.read_element(id).await {
+                Ok(state) if Self::is_visible_element(&state) => return true,
+                Ok(state) if state.exists && state.frame.is_some_and(|frame| frame.y < 0.0) => {
+                    "down"
+                }
+                _ => "up",
+            };
+            let _ = self.driver.scroll(direction, None).await;
+            let _ = self.driver.wait_settled().await;
+            if let Ok(state) = self.driver.read_element(id).await {
+                if Self::is_visible_element(&state) {
+                    return true;
+                }
+            }
+        }
+        for _ in 0..MAX_SCROLL_STEPS {
+            let _ = self.driver.scroll("down", None).await;
+            let _ = self.driver.wait_settled().await;
+            if let Ok(state) = self.driver.read_element(id).await {
+                if Self::is_visible_element(&state) {
+                    return true;
+                }
+            }
+        }
+        self.driver
+            .read_element(id)
+            .await
+            .is_ok_and(|state| state.exists)
+    }
 }
 
 impl DialogPanel for IosDialog<'_> {
@@ -50,13 +140,18 @@ impl DialogPanel for IosDialog<'_> {
         match action {
             Action::Enter(target) | Action::Click(target) => {
                 let id = target_id(target);
+                let _ = self.scroll_to_element(id).await;
                 self.driver
                     .tap(id)
                     .await
                     .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
             }
+            Action::ClickBackdrop => {
+                let _ = self.driver.tap("ewe-modal-backdrop").await;
+            }
             Action::Focus(target) => {
                 let id = target_id(target);
+                let _ = self.scroll_to_element(id).await;
                 self.driver
                     .tap(id)
                     .await
@@ -64,6 +159,7 @@ impl DialogPanel for IosDialog<'_> {
             }
             Action::Type(target, text) => {
                 let id = target_id(target);
+                let _ = self.scroll_to_element(id).await;
                 self.driver
                     .type_text(id, text)
                     .await
@@ -109,6 +205,26 @@ impl DialogPanel for IosDialog<'_> {
 
     async fn visible(&mut self, target: Target) -> bool {
         let id = target_id(target);
+        if matches!(
+            target,
+            Target::OpenHeading
+                | Target::CustomHeading
+                | Target::ScrollHeading
+                | Target::TableHeading
+                | Target::UntitledHeading
+                | Target::PaddingHeading
+                | Target::StyleHeading
+                | Target::WidthHeading
+                | Target::TextHeading
+                | Target::FocusHeading
+                | Target::ShareOpen
+                | Target::ShareConfirmed
+                | Target::ShareSavedNote
+                | Target::RunAction
+                | Target::ActionNotice
+        ) {
+            let _ = self.scroll_to_element(id).await;
+        }
         self.driver
             .read_element(id)
             .await
@@ -117,14 +233,26 @@ impl DialogPanel for IosDialog<'_> {
 
     async fn focused(&mut self, target: Target) -> bool {
         let id = target_id(target);
+        let _ = self.scroll_to_element(id).await;
         self.driver
             .read_element(id)
             .await
-            .is_ok_and(|state| state.exists)
+            .is_ok_and(|state| state.exists && state.enabled && state.hittable)
+    }
+
+    async fn checked(&mut self, target: Target) -> Option<bool> {
+        let id = target_id(target);
+        let _ = self.scroll_to_element(id).await;
+        self.driver
+            .read_element(id)
+            .await
+            .ok()
+            .map(|state| state.selected)
     }
 
     async fn draft(&mut self, target: Target) -> Option<String> {
         let id = target_id(target);
+        let _ = self.scroll_to_element(id).await;
         self.driver
             .read_element(id)
             .await
@@ -133,10 +261,12 @@ impl DialogPanel for IosDialog<'_> {
     }
 
     async fn saved_draft_preserved(&mut self) -> bool {
+        let id = target_id(Target::Draft);
+        let _ = self.scroll_to_element(id).await;
         let initial = self.draft.as_deref().expect("Capture the unsent draft");
         let current = self
             .driver
-            .read_element(target_id(Target::Draft))
+            .read_element(id)
             .await
             .ok()
             .and_then(|state| state.value);
@@ -145,6 +275,7 @@ impl DialogPanel for IosDialog<'_> {
 
     async fn text(&mut self, target: Target) -> Option<String> {
         let id = target_id(target);
+        let _ = self.scroll_to_element(id).await;
         self.driver.read_element(id).await.ok().map(|state| {
             if state.label.is_empty() {
                 state.value.unwrap_or_default()
@@ -156,6 +287,7 @@ impl DialogPanel for IosDialog<'_> {
 
     async fn selected(&mut self, target: Target) -> Option<bool> {
         let id = target_id(target);
+        let _ = self.scroll_to_element(id).await;
         self.driver
             .read_element(id)
             .await

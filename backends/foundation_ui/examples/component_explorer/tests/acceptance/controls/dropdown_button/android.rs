@@ -10,8 +10,9 @@ use super::{
     protocol::{Check, DropdownButtonPanel, Group, Input},
     spec::{
         DEFAULT_GALLERY, DISMISS_OPEN_MENUS, EXPORT_PRIMARY_AND_MENU, OUTSIDE_CLICK_DISMISSES_MENU,
-        RECENT_PRIMARY_AND_MENU, SAVE_PRIMARY_AND_MENU, TOOLBAR_DISABLED_BLOCKS_CONTROLS,
-        TOOLBAR_LOADING_ONLY_SAVE_BUSY, TOOLBAR_SELECTED_AND_SHADOW, TOOLBAR_SIZE_SELECTION,
+        RECENT_PRIMARY_AND_MENU, SAVE_PRIMARY_AND_MENU, TOOLBAR_COMPACT_AND_ALL_SIZES,
+        TOOLBAR_DISABLED_BLOCKS_CONTROLS, TOOLBAR_LOADING_ONLY_SAVE_BUSY,
+        TOOLBAR_SELECTED_AND_SHADOW, TOOLBAR_SIZE_SELECTION,
     },
 };
 use crate::support::android::AndroidExplorerDriver;
@@ -57,6 +58,10 @@ impl AndroidDropdownButton {
             .open_component("DropdownButton")
             .unwrap_or_else(|error| panic!("Open DropdownButton panel on Android: {error}"));
         Self { driver }
+    }
+
+    fn ensure_visible(&self, id: &str) {
+        let _ = self.driver.scroll_to(id);
     }
 
     fn verify_all_menus_closed(&self) {
@@ -120,19 +125,25 @@ impl DropdownButtonPanel for AndroidDropdownButton {
             Input::Observe => {}
             Input::ChoosePrimary(group) => {
                 let id = format!("dropdown-{}-primary", group.key());
+                self.ensure_visible(&id);
                 let _ = self.driver.tap(&id);
             }
             Input::OpenMenu(group) => {
                 let id = format!("dropdown-{}-arrow", group.key());
+                self.ensure_visible(&id);
                 let _ = self.driver.tap(&id);
             }
             Input::ChooseItem(group, index) => {
                 let id = format!("dropdown-{}-item-{index}", group.key());
                 self.driver
+                    .wait_for_id(&id)
+                    .unwrap_or_else(|error| panic!("Wait for Android {id}: {error}"));
+                self.driver
                     .tap(&id)
                     .unwrap_or_else(|error| panic!("Tap Android {id}: {error}"));
             }
             Input::OpenOptions => {
+                self.ensure_visible("dropdown-options");
                 self.driver
                     .tap("dropdown-options")
                     .unwrap_or_else(|error| panic!("Tap Android dropdown-options: {error}"));
@@ -140,16 +151,23 @@ impl DropdownButtonPanel for AndroidDropdownButton {
             Input::ToggleOption(option) => {
                 let id = option.id();
                 self.driver
+                    .wait_for_id(id)
+                    .unwrap_or_else(|error| panic!("Wait for Android {id}: {error}"));
+                self.driver
                     .tap(id)
                     .unwrap_or_else(|error| panic!("Tap Android {id}: {error}"));
             }
             Input::OpenSizes => {
+                self.ensure_visible("dropdown-size");
                 self.driver
                     .tap("dropdown-size")
                     .unwrap_or_else(|error| panic!("Tap Android dropdown-size: {error}"));
             }
             Input::ChooseSize(size) => {
                 let id = size.id();
+                self.driver
+                    .wait_for_id(id)
+                    .unwrap_or_else(|error| panic!("Wait for Android {id}: {error}"));
                 self.driver
                     .tap(id)
                     .unwrap_or_else(|error| panic!("Tap Android {id}: {error}"));
@@ -167,6 +185,7 @@ impl DropdownButtonPanel for AndroidDropdownButton {
                         panic!("Tap outside Android popover backdrop: {error}")
                     });
                 } else {
+                    self.ensure_visible("dropdown-last-prefix");
                     self.driver
                         .tap("dropdown-last-prefix")
                         .unwrap_or_else(|error| {
@@ -182,6 +201,7 @@ impl DropdownButtonPanel for AndroidDropdownButton {
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::LastAction(expected) => {
+                self.ensure_visible("dropdown-last");
                 self.driver
                     .wait_for_text("dropdown-last", expected)
                     .unwrap_or_else(|error| {
@@ -197,6 +217,7 @@ impl DropdownButtonPanel for AndroidDropdownButton {
                 self.verify_checkable_menu("dropdown-size-menu", &SIZE_IDS, expected);
             }
             Check::SizeLabel(expected) => {
+                self.ensure_visible("dropdown-size");
                 self.driver
                     .wait_for_text("dropdown-size", expected)
                     .unwrap_or_else(|error| {
@@ -205,6 +226,7 @@ impl DropdownButtonPanel for AndroidDropdownButton {
             }
             Check::PrimaryLabel(group, expected) => {
                 let id = format!("dropdown-{}-primary", group.key());
+                self.ensure_visible(&id);
                 self.driver
                     .wait_for_text(&id, expected)
                     .unwrap_or_else(|error| panic!("Verify Android {id} == {expected:?}: {error}"));
@@ -212,6 +234,7 @@ impl DropdownButtonPanel for AndroidDropdownButton {
             Check::Disabled(group, expected) => {
                 let primary = format!("dropdown-{}-primary", group.key());
                 let arrow = format!("dropdown-{}-arrow", group.key());
+                self.ensure_visible(&primary);
                 self.driver
                     .wait_for(
                         &format!("Android {primary}/{arrow} disabled == {expected}"),
@@ -226,7 +249,9 @@ impl DropdownButtonPanel for AndroidDropdownButton {
                     });
             }
             Check::Busy(group, expected) => {
+                let primary = format!("dropdown-{}-primary", group.key());
                 let loader = format!("dropdown-{}-loader", group.key());
+                self.ensure_visible(&primary);
                 self.driver
                     .wait_for(
                         &format!("Android {loader} present == {expected}"),
@@ -239,6 +264,7 @@ impl DropdownButtonPanel for AndroidDropdownButton {
             Check::Selected(group, expected) => {
                 let primary = format!("dropdown-{}-primary", group.key());
                 let arrow = format!("dropdown-{}-arrow", group.key());
+                self.ensure_visible(&primary);
                 self.driver
                     .wait_for(
                         &format!("Android {primary}/{arrow} selected == {expected}"),
@@ -272,63 +298,58 @@ macro_rules! android_dropdown_button_scenarios {
             use super::*;
 
             #[valtron_test]
-            #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
             fn default_gallery_renders_split_buttons() {
                 run_android_scenario($mode, DEFAULT_GALLERY);
             }
 
             #[valtron_test]
-            #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
             fn export_primary_and_menu_actions_update_report() {
                 run_android_scenario($mode, EXPORT_PRIMARY_AND_MENU);
             }
 
             #[valtron_test]
-            #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
             fn save_primary_and_menu_actions_update_report() {
                 run_android_scenario($mode, SAVE_PRIMARY_AND_MENU);
             }
 
             #[valtron_test]
-            #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
             fn recent_primary_and_menu_actions_update_report() {
                 run_android_scenario($mode, RECENT_PRIMARY_AND_MENU);
             }
 
             #[valtron_test]
-            #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
             fn escape_dismisses_open_dropdown_menus() {
                 run_android_scenario($mode, DISMISS_OPEN_MENUS);
             }
 
             #[valtron_test]
-            #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
             fn outside_click_dismisses_open_dropdown_menu() {
                 run_android_scenario($mode, OUTSIDE_CLICK_DISMISSES_MENU);
             }
 
             #[valtron_test]
-            #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
             fn toolbar_size_menu_switches_to_large() {
                 run_android_scenario($mode, TOOLBAR_SIZE_SELECTION);
             }
 
             #[valtron_test]
-            #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
             fn toolbar_disabled_blocks_all_split_buttons() {
                 run_android_scenario($mode, TOOLBAR_DISABLED_BLOCKS_CONTROLS);
             }
 
             #[valtron_test]
-            #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
             fn toolbar_loading_marks_only_save_busy_and_keeps_menu_openable() {
                 run_android_scenario($mode, TOOLBAR_LOADING_ONLY_SAVE_BUSY);
             }
 
             #[valtron_test]
-            #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
             fn toolbar_selected_and_shadow_options_toggle_cleanly() {
                 run_android_scenario($mode, TOOLBAR_SELECTED_AND_SHADOW);
+            }
+
+            #[valtron_test]
+            fn toolbar_compact_and_all_sizes_toggle_cleanly() {
+                run_android_scenario($mode, TOOLBAR_COMPACT_AND_ALL_SIZES);
             }
         }
     };

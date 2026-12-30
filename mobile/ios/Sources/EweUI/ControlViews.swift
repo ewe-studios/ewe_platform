@@ -266,6 +266,15 @@ import SwiftUI
   }
 
   var body: some View {
+    if classTokens.contains("editor-code-surface") {
+      EweCodeEditorView(node: node, bridge: bridge)
+    } else {
+      plainTextAreaBody
+    }
+  }
+
+  @ViewBuilder
+  private var plainTextAreaBody: some View {
     let binding = Binding<String>(
       get: { sheetDraft?.value(for: node) ?? text },
       set: { value in

@@ -10,8 +10,9 @@ use super::{
     protocol::{Check, DropdownButtonPanel, Group, Input},
     spec::{
         DEFAULT_GALLERY, DISMISS_OPEN_MENUS, EXPORT_PRIMARY_AND_MENU, OUTSIDE_CLICK_DISMISSES_MENU,
-        RECENT_PRIMARY_AND_MENU, SAVE_PRIMARY_AND_MENU, TOOLBAR_DISABLED_BLOCKS_CONTROLS,
-        TOOLBAR_LOADING_ONLY_SAVE_BUSY, TOOLBAR_SELECTED_AND_SHADOW, TOOLBAR_SIZE_SELECTION,
+        RECENT_PRIMARY_AND_MENU, SAVE_PRIMARY_AND_MENU, TOOLBAR_COMPACT_AND_ALL_SIZES,
+        TOOLBAR_DISABLED_BLOCKS_CONTROLS, TOOLBAR_LOADING_ONLY_SAVE_BUSY,
+        TOOLBAR_SELECTED_AND_SHADOW, TOOLBAR_SIZE_SELECTION,
     },
 };
 use crate::browser::{click, read, run_browser, wait_until_ready, POLL, TIMEOUT};
@@ -397,4 +398,9 @@ fn toolbar_loading_marks_only_save_busy_and_keeps_menu_openable() {
 #[test]
 fn toolbar_selected_and_shadow_options_toggle_cleanly() {
     run_web_scenario(TOOLBAR_SELECTED_AND_SHADOW);
+}
+
+#[test]
+fn toolbar_compact_and_all_sizes_toggle_cleanly() {
+    run_web_scenario(TOOLBAR_COMPACT_AND_ALL_SIZES);
 }

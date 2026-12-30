@@ -767,11 +767,8 @@ import SwiftUI
         let tokens = classes.split(whereSeparator: { $0.isWhitespace })
         if tokens.contains("badge-dot") {
           content = AnyView(Color.clear)
-        } else if tokens.contains("editor-diff-code") {
-          content = AnyView(
-            Text(n.text ?? "")
-              .lineLimit(1)
-              .fixedSize(horizontal: true, vertical: false))
+        } else if tokens.contains("editor-diff-code") || tokens.contains("diff-line") {
+          content = AnyView(EweCodeLineView(text: n.text ?? ""))
         } else if (compact && tokens.contains("explorer-card-description"))
           || tokens.contains("co-mask")
         {
@@ -794,7 +791,13 @@ import SwiftUI
               onSelect: { payload in screen.bridge.send(.change, node: n.id, value: payload) })
             content = label.isEmpty ? AnyView(wheel) : AnyView(wheel.accessibilityLabel(label))
           } else {
-            let canvas = EweDrawingCanvas(drawing: spec, tintColor: resolved.drawingColor)
+            let readings = Self.collectChartReadings(store: screen.store, canvasNode: n)
+            let canvas = EweDrawingCanvas(
+              drawing: spec,
+              tintColor: resolved.drawingColor,
+              style: resolved,
+              classes: Set(surfaceTokens.map(String.init)),
+              readings: readings)
             content = label.isEmpty ? AnyView(canvas) : AnyView(canvas.accessibilityLabel(label))
           }
         } else {
@@ -1427,6 +1430,36 @@ import SwiftUI
         return resolved
       }
       return nil
+    }
+
+    private static func collectChartReadings(store: NodeStore, canvasNode: NodeRecord) -> [String: String] {
+      var scope = canvasNode.parent.flatMap { store.record($0) }
+      var depth = 0
+      while let current = scope, depth < 8 {
+        let cls = current.props[.utilityClasses]?.description ?? ""
+        if cls.contains("explorer-chart-case") { break }
+        let hasReadings = current.children.contains { cid in
+          (store.record(cid)?.props[.utilityClasses]?.description ?? "").contains("chart-readings")
+        }
+        if hasReadings { break }
+        scope = current.parent.flatMap { store.record($0) }
+        depth += 1
+      }
+      guard let root = scope else { return [:] }
+      var out: [String: String] = [:]
+      func walk(_ node: NodeRecord) {
+        if node.id != canvasNode.id && node.children.isEmpty {
+          if let id = node.props[.id]?.description, !id.isEmpty,
+             let text = node.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+            out[id] = text
+          }
+        }
+        for cid in node.children {
+          if let child = store.record(cid) { walk(child) }
+        }
+      }
+      walk(root)
+      return out
     }
 
     private static func sfSymbolName(for source: String) -> String? {

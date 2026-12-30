@@ -146,8 +146,19 @@ class EweTheme(
         }
 
         internal fun isSupportedProperty(key: String, value: String): Boolean = when (key) {
-            "color", "background", "border-color", "accent-color", "placeholder-color", "drawing-color" ->
+            "color", "background", "border-color", "accent-color", "placeholder-color", "drawing-color",
+            "drawing-grid-color", "plot-grid-color", "plot-grid-axis-color", "bar-end-color",
+            "flow-text-color", "flow-muted-color", "flow-growth-color", "flow-decline-color" ->
                 color(value) != null
+            "plot-grid-intervals", "plot-grid-top", "plot-grid-bottom", "plot-grid-axis",
+            "plot-stroke-width", "plot-dot-radius",
+            "plot-inset-left", "plot-inset-top", "plot-inset-bottom",
+            "bar-radius", "ribbon-alpha", "ribbon-faded-alpha", "stack-band-limit" ->
+                length(value) != null
+            "plot-grid-dashed" -> bool(value) != null
+            "plot-grid-direction" -> value in setOf("horizontal", "vertical")
+            "bar-corners" -> value in setOf("top", "all")
+            "bar-gradient" -> value in setOf("across", "down", "diagonal")
             "padding", "padding-narrow", "padding-top", "padding-bottom", "padding-left", "padding-right",
             "padding-horizontal", "padding-vertical", "padding-x", "padding-y",
             "gap", "font-size", "font-size-narrow", "line-height",
@@ -288,6 +299,31 @@ internal class NodeAppearance(
     val accent: Color? = values["accent-color"]?.let(EweTheme::color)
     val placeholderColor: Color? = values["placeholder-color"]?.let(EweTheme::color)
     val drawingColor: Color? = values["drawing-color"]?.let(EweTheme::color)
+    val drawingGridColor: Color? = values["drawing-grid-color"]?.let(EweTheme::color)
+    val plotGridIntervals: Int = values["plot-grid-intervals"]?.let(EweTheme::length)?.toInt() ?: 0
+    val plotGridDashed: Boolean = values["plot-grid-dashed"]?.let(EweTheme::bool) ?: false
+    val plotGridTop: Float = values["plot-grid-top"]?.let(EweTheme::length) ?: 0f
+    val plotGridBottom: Float = values["plot-grid-bottom"]?.let(EweTheme::length) ?: 0f
+    val plotGridVertical: Boolean = values["plot-grid-direction"] == "vertical"
+    val plotGridAxis: Int? = values["plot-grid-axis"]?.let(EweTheme::length)?.toInt()
+    val plotGridColor: Color? = values["plot-grid-color"]?.let(EweTheme::color)
+    val plotGridAxisColor: Color? = values["plot-grid-axis-color"]?.let(EweTheme::color) ?: plotGridColor
+    val plotStrokeWidth: Float? = values["plot-stroke-width"]?.let(EweTheme::length)
+    val plotDotRadius: Float? = values["plot-dot-radius"]?.let(EweTheme::length)
+    val plotInsetLeft: Float = values["plot-inset-left"]?.let(EweTheme::length) ?: 0f
+    val plotInsetTop: Float = values["plot-inset-top"]?.let(EweTheme::length) ?: 0f
+    val plotInsetBottom: Float = values["plot-inset-bottom"]?.let(EweTheme::length) ?: 0f
+    val barCorners: String? = values["bar-corners"]
+    val barRadius: Float = values["bar-radius"]?.let(EweTheme::length) ?: 0f
+    val barGradient: String? = values["bar-gradient"]
+    val barEndColor: Color? = values["bar-end-color"]?.let(EweTheme::color)
+    val ribbonAlpha: Int? = values["ribbon-alpha"]?.let(EweTheme::length)?.toInt()
+    val ribbonFadedAlpha: Int? = values["ribbon-faded-alpha"]?.let(EweTheme::length)?.toInt()
+    val stackBandLimit: Float? = values["stack-band-limit"]?.let(EweTheme::length)
+    val flowTextColor: Color? = values["flow-text-color"]?.let(EweTheme::color)
+    val flowMutedColor: Color? = values["flow-muted-color"]?.let(EweTheme::color)
+    val flowGrowthColor: Color? = values["flow-growth-color"]?.let(EweTheme::color)
+    val flowDeclineColor: Color? = values["flow-decline-color"]?.let(EweTheme::color)
 
     // Typography
     val font: TextStyle?

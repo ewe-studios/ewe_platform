@@ -470,6 +470,7 @@ runs = ["--all-features", "--no-default-features"]
 # Prepare both web hosts before the browser tests. Each browser uses a separate profile.
 explorer-preparation = true
 runs = ["overlap-acceptance"]
+macos-runs = ["overlap-acceptance,web-visuals"]
 test-args = ["--test-threads=1"]
 # Compile every display profile during linting. Execute them only in the desktop job.
 clippy-runs = ["--all-features"]

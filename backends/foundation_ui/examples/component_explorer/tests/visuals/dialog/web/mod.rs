@@ -1,7 +1,8 @@
 //! Web visual acceptance tests for the `Dialog` component.
 //!
-//! Each `Dialog` section, open modal variant, and interactive state has a
-//! cropped Portable Network Graphics (PNG) reference in
+//! Each `Dialog` section, open modal variant, and interactive state compares a
+//! live Document Object Model (DOM) element crop against its co-located
+//! Portable Network Graphics (PNG) reference in
 //! `tests/visuals/dialog/web/references/`.
 
 use foundation_ui_native::inspect::visual::{
@@ -136,6 +137,15 @@ fn dialog_web_trigger_sections_and_focus_card() {
             ".kit-dialog-focus-card",
             "section-focus-return",
         );
+
+        page.set_theme("light");
+        page.click_id("dialog-run-action");
+        page.wait_for_condition(
+            "run action notice shown",
+            "Boolean(document.getElementById('dialog-action-ran'))",
+        );
+        page.settle_reactive();
+        assert_element_light_and_dark(page, config, "#dialog-action-ran", "notice-run-action");
     });
 }
 
@@ -262,7 +272,7 @@ fn dialog_web_dismiss_interactions_light_and_dark() {
     with_web_session(config, |page| {
         page.open_panel("Dialog");
 
-        // Header close button dismisses default/form dialog.
+        // Header close button dismisses default dialog.
         page.set_theme("light");
         open_modal(page, "dialog-open");
         assert_element_light_and_dark(page, config, "#dialog-modal", "modal-default");
@@ -271,16 +281,14 @@ fn dialog_web_dismiss_interactions_light_and_dark() {
 
         // Escape key dismisses default dialog.
         open_modal(page, "dialog-open");
-        let _ = page.eval(
-            "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))",
-        );
+        page.press_key("#dialog-form-input", "Escape");
         page.wait_for_condition(
             "dialog modal closed via Escape key",
             "!document.getElementById('dialog-modal')",
         );
         page.settle_reactive();
 
-        // Outside/backdrop click dismisses default dialog.
+        // Backdrop click dismisses default dialog.
         open_modal(page, "dialog-open");
         let _ = page.eval("document.getElementById('dialog-modal')?.click()");
         page.wait_for_condition(

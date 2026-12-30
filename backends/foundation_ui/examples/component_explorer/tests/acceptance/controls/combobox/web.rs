@@ -9,8 +9,12 @@ use super::{
     dsl::{ComboboxSpec, Step},
     protocol::{Check, ComboboxPanel, Input, Picker},
     spec::{
-        CLEAR_SEARCH_QUERY, FILTER_MIXED_CASE, FOOTER_ADD_UNIVERSITY, GROUPS_AND_DISABLED,
-        MULTIPLE_SELECTION, OPEN_DEFAULT, REMOVE_BADGE, SEARCH_EMPTY_STATE, SELECT_FILTERED_OPTION,
+        CHECK_ICON_CUSTOM_MARK, CLEAR_SEARCH_QUERY, COUNT_BADGE_AND_REPORT,
+        CUSTOM_TRIGGER_AND_PILL, DISABLED_ITEMS_REJECT_SELECTION, FILTER_MIXED_CASE,
+        FOOTER_ADD_UNIVERSITY, GROUPS_AND_DISABLED, ICONS_IN_OPTIONS_AND_TRIGGER,
+        MAXIMUM_SELECTIONS_LIMIT, MULTIPLE_SELECTION, OPEN_DEFAULT,
+        OVERFLOW_CHIPS_COLLAPSE_AND_PROMOTE, PINNED_ITEMS_STAY_CHECKED, REMOVE_BADGE,
+        RICH_ITEMS_FEATURED_BADGE, SEARCH_EMPTY_STATE, SELECT_FILTERED_OPTION,
     },
 };
 use crate::browser::{click, read, run_browser, wait_until_ready, POLL, TIMEOUT};
@@ -103,13 +107,20 @@ impl WebCombobox<'_> {
         });
     }
 
-    fn verify_row_disabled(&self, picker: Picker, index: usize) {
+    fn verify_row_disabled_state(&self, picker: Picker, index: usize, disabled: bool) {
         let id = format!("{}-row-{index}", picker.prefix());
-        let script = format!(
-            "(() => {{ const el = document.getElementById('{id}'); return !!el && (el.disabled === true || el.getAttribute('aria-disabled') === 'true'); }})()"
-        );
+        let script = if disabled {
+            format!(
+                "(() => {{ const el = document.getElementById('{id}'); return !!el && (el.disabled === true || el.getAttribute('aria-disabled') === 'true'); }})()"
+            )
+        } else {
+            format!(
+                "(() => {{ const el = document.getElementById('{id}'); return !!el && el.disabled !== true && el.getAttribute('aria-disabled') !== 'true'; }})()"
+            )
+        };
+        let label = if disabled { "disabled" } else { "enabled" };
         block_on_future_scoped(self.page.wait_for_observation(
-            &format!("#{id} disabled"),
+            &format!("#{id} {label}"),
             TIMEOUT,
             POLL,
             || {
@@ -118,7 +129,7 @@ impl WebCombobox<'_> {
                     .map(|value| (value.as_bool() == Some(true)).then_some(()))
             },
         ))
-        .unwrap_or_else(|error| panic!("Expected #{id} to be disabled: {error}"));
+        .unwrap_or_else(|error| panic!("Expected #{id} to be {label}: {error}"));
     }
 }
 
@@ -181,7 +192,31 @@ impl ComboboxPanel for WebCombobox<'_> {
                 let (id, _) = report.id_and_key();
                 read(self.page, id, expected);
             }
-            Check::RowDisabled(picker, index) => self.verify_row_disabled(picker, index),
+            Check::RowDisabled(picker, index) => {
+                self.verify_row_disabled_state(picker, index, true);
+            }
+            Check::RowEnabled(picker, index) => {
+                self.verify_row_disabled_state(picker, index, false);
+            }
+            Check::RowChecked(picker, index, expected) => {
+                let id = format!("{}-row-{index}-mark", picker.prefix());
+                self.wait_for_element(&id, expected);
+            }
+            Check::RowBadge(picker, index, expected) => {
+                let id = format!("{}-row-{index}-badge", picker.prefix());
+                match expected {
+                    Some(text) => read(self.page, &id, text),
+                    None => self.wait_for_element(&id, false),
+                }
+            }
+            Check::ElementPresent(picker, suffix, present) => {
+                let id = format!("{}-{suffix}", picker.prefix());
+                self.wait_for_element(&id, present);
+            }
+            Check::ElementText(picker, suffix, expected) => {
+                let id = format!("{}-{suffix}", picker.prefix());
+                read(self.page, &id, expected);
+            }
         }
         std::future::ready(())
     }
@@ -236,6 +271,26 @@ fn groups_and_disabled_items() {
 }
 
 #[test]
+fn disabled_items_reject_selection() {
+    run_web_scenario(DISABLED_ITEMS_REJECT_SELECTION);
+}
+
+#[test]
+fn icons_in_options_and_trigger() {
+    run_web_scenario(ICONS_IN_OPTIONS_AND_TRIGGER);
+}
+
+#[test]
+fn custom_check_icon_marks_selected_row() {
+    run_web_scenario(CHECK_ICON_CUSTOM_MARK);
+}
+
+#[test]
+fn custom_trigger_icon_and_pill_selection() {
+    run_web_scenario(CUSTOM_TRIGGER_AND_PILL);
+}
+
+#[test]
 fn remove_badge_updates_selection_and_report() {
     run_web_scenario(REMOVE_BADGE);
 }
@@ -243,4 +298,29 @@ fn remove_badge_updates_selection_and_report() {
 #[test]
 fn footer_adds_typed_university() {
     run_web_scenario(FOOTER_ADD_UNIVERSITY);
+}
+
+#[test]
+fn maximum_selections_limit_enforced_and_released() {
+    run_web_scenario(MAXIMUM_SELECTIONS_LIMIT);
+}
+
+#[test]
+fn pinned_items_stay_checked_and_locked() {
+    run_web_scenario(PINNED_ITEMS_STAY_CHECKED);
+}
+
+#[test]
+fn rich_items_render_featured_badge() {
+    run_web_scenario(RICH_ITEMS_FEATURED_BADGE);
+}
+
+#[test]
+fn overflow_chips_collapse_and_promote() {
+    run_web_scenario(OVERFLOW_CHIPS_COLLAPSE_AND_PROMOTE);
+}
+
+#[test]
+fn count_badge_and_report_update() {
+    run_web_scenario(COUNT_BADGE_AND_REPORT);
 }

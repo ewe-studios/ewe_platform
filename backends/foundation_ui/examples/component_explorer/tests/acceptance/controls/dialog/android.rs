@@ -27,6 +27,7 @@ fn target_id(target: Target) -> &'static str {
         Target::Compact => "dialog-width",
         Target::Content => "dialog-content",
         Target::Title => "dialog-title",
+        Target::HeaderClose => "dialog-header-close",
         Target::Draft => "dialog-draft",
         Target::DraftStatus => "dialog-draft-status",
         Target::Reply => "dialog-form-input",
@@ -38,7 +39,45 @@ fn target_id(target: Target) -> &'static str {
         Target::Rows => "dialog-rows",
         Target::Notes => "dialog-notes",
         Target::Brief => "dialog-brief",
+        Target::TableRow2 => "dialog-table-row-2",
         Target::Message => "dialog-message",
+        Target::Options => "dialog-options",
+        Target::OptionsMenu => "dialog-options-menu",
+        Target::OptOverlay => "dialog-option-overlay",
+        Target::OptClosable => "dialog-option-closable",
+        Target::OptCloseButton => "dialog-option-close-button",
+        Target::OptKeyboard => "dialog-option-keyboard",
+        Target::EntranceSlide => "dialog-entrance-slide",
+        Target::EntranceFade => "dialog-entrance-fade",
+        Target::EntranceFadeSlide => "dialog-entrance-fade-slide",
+        Target::EntranceNone => "dialog-entrance-none",
+        Target::RunAction => "dialog-run-action",
+        Target::ActionNotice => "dialog-action-ran",
+        Target::ShareOpen => "dialog-share-open",
+        Target::ShareBody => "dialog-share-body",
+        Target::ShareFile => "dialog-share-file",
+        Target::ShareRecipient => "dialog-share-recipient",
+        Target::ShareAccess => "dialog-share-access",
+        Target::ShareChoices => "dialog-share-choices",
+        Target::ShareView => "dialog-share-view",
+        Target::ShareEdit => "dialog-share-edit",
+        Target::ShareNote => "dialog-share-note",
+        Target::ShareClose => "dialog-share-close",
+        Target::ShareCancel => "dialog-share-cancel",
+        Target::ShareConfirm => "dialog-share-confirm",
+        Target::ShareConfirmed => "dialog-share-confirmed",
+        Target::ShareSavedNote => "dialog-share-saved-note",
+        Target::ShareReset => "dialog-share-reset",
+        Target::OpenHeading => "dialog-open-heading",
+        Target::CustomHeading => "dialog-custom-heading",
+        Target::ScrollHeading => "dialog-scroll-heading",
+        Target::TableHeading => "dialog-table-heading",
+        Target::UntitledHeading => "dialog-untitled-heading",
+        Target::PaddingHeading => "dialog-padding-heading",
+        Target::StyleHeading => "dialog-style-heading",
+        Target::WidthHeading => "dialog-width-heading",
+        Target::TextHeading => "dialog-text-heading",
+        Target::FocusHeading => "dialog-focus-heading",
     }
 }
 
@@ -66,18 +105,32 @@ impl DialogPanel for AndroidDialog {
         match action {
             Action::Enter(target) | Action::Click(target) => {
                 let id = target_id(target);
+                let _ = self.driver.scroll_to(id);
                 self.driver
                     .tap(id)
                     .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
             }
+            Action::ClickBackdrop => {
+                if let Ok(Some(content)) = self.driver.bounds(target_id(Target::Content)) {
+                    let x = if content.left > 40 {
+                        20
+                    } else {
+                        content.right + 20
+                    };
+                    let y = content.top + 40;
+                    let _ = self.driver.ui().tap_point(x, y);
+                }
+            }
             Action::Focus(target) => {
                 let id = target_id(target);
+                let _ = self.driver.scroll_to(id);
                 self.driver
                     .tap(id)
                     .unwrap_or_else(|error| panic!("Focus {id}: {error}"));
             }
             Action::Type(target, text) => {
                 let id = target_id(target);
+                let _ = self.driver.scroll_to(id);
                 self.driver
                     .type_text(id, text)
                     .unwrap_or_else(|error| panic!("Type {text:?} into {id}: {error}"));
@@ -125,6 +178,21 @@ impl DialogPanel for AndroidDialog {
 
     fn visible(&mut self, target: Target) -> impl Future<Output = bool> {
         let id = target_id(target);
+        if matches!(
+            target,
+            Target::OpenHeading
+                | Target::CustomHeading
+                | Target::ScrollHeading
+                | Target::TableHeading
+                | Target::UntitledHeading
+                | Target::PaddingHeading
+                | Target::StyleHeading
+                | Target::WidthHeading
+                | Target::TextHeading
+                | Target::FocusHeading
+        ) {
+            let _ = self.driver.scroll_to(id);
+        }
         ready(self.driver.is_visible(id).unwrap_or(false))
     }
 
@@ -137,6 +205,11 @@ impl DialogPanel for AndroidDialog {
             .flatten()
             .is_some_and(|node| node.focused);
         ready(focused)
+    }
+
+    fn checked(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
+        let id = target_id(target);
+        ready(self.driver.is_checked(id).ok().flatten())
     }
 
     fn draft(&mut self, target: Target) -> impl Future<Output = Option<String>> {
@@ -208,7 +281,6 @@ macro_rules! register_case {
     ($mode:expr, $example:ident, _) => {};
     ($mode:expr, $example:ident, $name:ident) => {
         #[valtron_test]
-        #[ignore = "Requires a live Android emulator or device with Component Explorer installed"]
         fn $name() {
             run_android_case($mode, &$example, stringify!($name));
         }
