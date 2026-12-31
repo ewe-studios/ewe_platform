@@ -1,8 +1,8 @@
 //! Apply one size to the named desktop fields. Keep their local drafts mounted.
 use super::{button, ActionResult, Context, Ctx, Html, Interaction, Site};
-use crate::stories::explorer::{
-    catalog::native_sample_style,
-    document::{render_context, Document},
+use crate::{
+    components::NativeDetailStyle,
+    stories::explorer::document::{render_context, Document},
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -117,7 +117,9 @@ pub(super) fn apply<const SERVER: bool, T>(
         site,
         render.surface(),
     );
-    native_sample_style(&mut body, true);
+    NativeDetailStyle::new()
+        .with_form_flow(true)
+        .apply(&mut body);
     let mut names = Vec::from(OPTIONS.map(|(id, _)| id));
     names.extend(SIZED_FIELDS);
     Some(

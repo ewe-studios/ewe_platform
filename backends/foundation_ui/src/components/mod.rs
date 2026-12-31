@@ -36,7 +36,10 @@ pub mod language;
 pub mod menus;
 pub use menus::{InBuiltDropdown, NativeDropdown};
 pub mod navigation;
-pub use navigation::NavigationTitle;
+pub use navigation::{
+    CardListPresentation, MasterDetailShell, NativeCardList, NativeDetailStyle, NavigationTitle,
+    ShellLayoutMode, SplitView,
+};
 pub mod visuals;
 
 mod forms;

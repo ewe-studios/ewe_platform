@@ -6,6 +6,10 @@ mod status_bar;
 mod welcome;
 
 pub use reveal_tab_focus::RevealTabFocusField;
+pub use shell::{
+    CardListPresentation, MasterDetailShell, NativeCardList, NativeDetailStyle, ShellLayoutMode,
+    SplitView,
+};
 pub use welcome::{
     WELCOME_ECOSYSTEM_ROWS, WELCOME_FEATURES, WELCOME_LAYER_COLUMNS, WELCOME_LAYER_ROWS,
     WELCOME_LINKS, WelcomeLinkSpec,
