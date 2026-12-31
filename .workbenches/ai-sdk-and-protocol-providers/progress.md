@@ -24,6 +24,11 @@ Workbench complete and awaiting owner merge of Pull Request #3063 or `letsagent 
   - The update adds Google `@google/genai` `3.12.0` Interactions Application Programming Interface (API) streaming (`ai.interactions.create`) for `antigravity-*` agents (`antigravity-preview-09-2026`) in `GeminiJsProvider`. It rebuilds `dist/providers.bundle.mjs` and passes `11/11` Miniflare `workerd` tests and embedded V8 integration tests.
   - It adds top flagship defaults (`gpt-6.3-astra`, `gemini-4-neon`, and `gemini-4-neon-high`) and `backends/foundation_ai_js_providers/examples/chatgpt_and_gemini_live.rs`. The example supports `--mode live`, `--mode acp`, and `--mode hybrid` with zero mock demo servers.
   - Checks verify live streaming against local `agy acp` (`acp:antigravity/gemini-4-neon-high`) with zero credential scraping.
+- **Post-Story-05 hardening and shared JSON-RPC crate (`2026-12-31`)**:
+  - Commit `1947fbe241` adds Antigravity Interactions environment configuration and remote-sandbox timeout limits, and checks verify live `antigravity-preview-09-2026` streaming.
+  - Commit `9955da5b1c` updates `#[valtron]` to skip Valtron thread pool re-initialization when a pool already runs.
+  - A new lean pure-Rust crate `backends/foundation_jsonrpc` extracts shared JavaScript Object Notation Remote Procedure Call (JSON-RPC) 2.0 types, dialect decoding, and incremental stream framing.
+  - `foundation_ai` reuses `foundation_jsonrpc` across both ACP and A2A, and `foundation_connectrpc` re-exports it as `foundation_connectrpc::jsonrpc`.
 
 ## Next
 

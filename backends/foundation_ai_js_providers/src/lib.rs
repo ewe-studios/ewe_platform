@@ -62,7 +62,8 @@ pub use providers::{
 };
 pub use redaction::SecretRedactor;
 pub use routing::{
-    descriptor_from_js_auth, BuiltMultiLayerRouter, JsRouterPreset, MultiLayerRouterBuilder,
+    descriptor_from_js_auth, BuiltMultiLayerRouter, JsPresets, JsRouterPreset,
+    MultiLayerRouterBuilder,
 };
 pub use state::{
     AbortFuture, AbortToken, DiagnosticLog, EmitOutcome, ExecutionChannel, ExecutionState,

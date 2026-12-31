@@ -530,26 +530,34 @@ async fn install_candidate(out: &Path, files: [PathBuf; 3]) -> TaskResult {
         .open(out.join(".stage.lock"))
         .map_err(TaskError::operation)?;
     lock.try_lock().map_err(TaskError::operation)?;
-    for item in &files {
-        let existing = out.join(
-            item.file_name()
-                .ok_or_else(|| TaskError::operation("Missing release filename"))?,
-        );
-        if existing.exists() && digest(&existing).await? != digest(item).await? {
-            return Err(TaskError::operation(format!(
-                "Different release input for {}",
-                existing.display()
-            )));
+    let result = async {
+        for item in &files {
+            let existing = out.join(
+                item.file_name()
+                    .ok_or_else(|| TaskError::operation("Missing release filename"))?,
+            );
+            if existing.exists() && digest(&existing).await? != digest(item).await? {
+                return Err(TaskError::operation(format!(
+                    "Different release input for {}",
+                    existing.display()
+                )));
+            }
         }
+        for item in files {
+            let target = out.join(
+                item.file_name()
+                    .ok_or_else(|| TaskError::operation("Missing release filename"))?,
+            );
+            fs::rename(&item, target).map_err(TaskError::operation)?;
+        }
+        Ok(())
     }
-    for item in files {
-        let target = out.join(
-            item.file_name()
-                .ok_or_else(|| TaskError::operation("Missing release filename"))?,
-        );
-        fs::rename(&item, target).map_err(TaskError::operation)?;
-    }
-    Ok(())
+    .await;
+    // Release the flock explicitly before closing so an in-flight fork/exec in
+    // another thread cannot keep the open file description locked.
+    let _ = lock.unlock();
+    drop(lock);
+    result
 }
 
 #[derive(clap::Args)]

@@ -69,6 +69,7 @@ web-sys = { workspace = true, optional = true, features = [
 # entropy; it draws from the seed of the run.
 ewe_specs = { workspace = true }
 fastrand = "2.3.0"
+foundation_storage_cas = { workspace = true }
 wasm-bindgen-test.workspace = true
 tracing-test = { version = "0.2", features = ["no-env-filter"] }
 tracing-subscriber = "0.3"
@@ -157,7 +158,7 @@ required-features = ["valtron"]
 
 [[example]]
 name = "durable_promises_full"
-required-features = ["valtron", "test-clock"]
+required-features = ["valtron"]
 
 [[example]]
 name = "durable_streams_basic"

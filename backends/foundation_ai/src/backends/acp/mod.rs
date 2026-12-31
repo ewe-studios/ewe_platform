@@ -11,11 +11,12 @@ pub mod jsonrpc;
 pub mod provider;
 pub mod transport;
 
-pub use config::{AcpAuthMode, AcpConfig, AcpFramingMode, AcpHarnessKind};
+pub use config::{AcpAuthMode, AcpConfig, AcpFramingMode, AcpHarnessKind, AcpProtocolDialect};
 pub use error::{AcpError, AcpRedactor};
 pub use jsonrpc::{
-    AcpSessionUpdate, FrameEncoder, IncrementalFrameDecoder, JsonRpcError, JsonRpcId,
-    JsonRpcMessage, JsonRpcNotification, JsonRpcRequest, JsonRpcResponse, JSONRPC_VERSION,
+    AcpSessionUpdate, FrameEncoder, IncrementalFrameDecoder, JsonRpcCodecError, JsonRpcDialect,
+    JsonRpcError, JsonRpcFramingMode, JsonRpcId, JsonRpcMessage, JsonRpcNotification,
+    JsonRpcRequest, JsonRpcResponse, JSONRPC_VERSION,
 };
 pub use provider::{AcpModel, AcpModelStream, AcpProvider};
 pub use transport::{

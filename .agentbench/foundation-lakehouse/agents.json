@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "revision": 2,
+  "workbench": "foundation-lakehouse",
+  "status": "active",
+  "agents": {},
+  "coordination": {
+    "schedule": {
+      "strategy": "repeating_backoff",
+      "intervals_minutes": [
+        5,
+        10,
+        15
+      ],
+      "reset_on_worker_start": true,
+      "reset_on_resume": true,
+      "cancel_when_complete": true
+    },
+    "sequence": 0,
+    "last_event": 0,
+    "reviewed_through": 0,
+    "remaining_work": "blocked",
+    "events": []
+  },
+  "main_agent": {
+    "name": "main-agent",
+    "record": "main-agent.md",
+    "parent": null,
+    "role": "main-agent",
+    "assignment": "Coordinate foundation-lakehouse.",
+    "status": "active",
+    "revision": 1,
+    "resume_required": true,
+    "pending": false,
+    "history": [],
+    "worktree": ".worktrees/foundation-lakehouse",
+    "worktree_owned": false,
+    "agent_id": null,
+    "resume_id": "083162e5-e621-4056-940b-adb1bcbfa587",
+    "worktree_history": [],
+    "worktree_path": ".worktrees/foundation-lakehouse",
+    "worktree_name": "foundation-lakehouse",
+    "branch": "foundation-lakehouse",
+    "session_id": "083162e5-e621-4056-940b-adb1bcbfa587",
+    "harness": "antigravity"
+  }
+}

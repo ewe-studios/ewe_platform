@@ -5776,6 +5776,7 @@ dependencies = [
  "foundation_db",
  "foundation_deployment_huggingface",
  "foundation_errstacks",
+ "foundation_jsonrpc",
  "foundation_jsonschema",
  "foundation_macros",
  "foundation_nativeapis",
@@ -6837,6 +6838,7 @@ dependencies = [
  "foundation_core",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_jsonrpc",
  "foundation_macros",
  "foundation_netio",
  "foundation_reactor",
@@ -6907,6 +6909,7 @@ dependencies = [
  "foundation_macros",
  "foundation_nostd",
  "foundation_storage",
+ "foundation_storage_cas",
  "foundation_wasm",
  "futures-core",
  "futures-lite",
@@ -7626,6 +7629,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_jsonrpc"
+version = "0.0.1"
+dependencies = [
+ "derive_more",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "foundation_jsonschema"
 version = "0.0.5"
 dependencies = [
@@ -8214,10 +8226,12 @@ dependencies = [
  "ewe_specs",
  "foundation_compact",
  "foundation_core",
+ "foundation_nativeapis",
  "foundation_storage",
  "futures-core",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

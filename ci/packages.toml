@@ -262,6 +262,12 @@ fmt = "enforce"
 [packages.foundation_errstacks]
 fmt = "enforce"
 
+[packages.foundation_jsonrpc]
+fmt = "enforce"
+clippy-deny-warnings = true
+wasm = "enforce"
+wasm-deny-warnings = true
+
 [packages.foundation_logging]
 fmt = "enforce"
 

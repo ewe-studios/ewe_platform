@@ -33,15 +33,33 @@ fn request() -> WindowRequest {
         selector("panel-description", ElementRole::Text),
         selector(SIZE, ElementRole::Button),
     ];
-    // Filled tags use high-contrast dark borders over pastel fills in light mode.
-    // Outline tags keep vivid status borders. Accept both sRGB and macOS Display-P3 captures.
+    // The light Kit theme uses darker contrast borders on filled tags and bright
+    // status borders on outline tags. Accept both standard Red Green Blue (sRGB)
+    // and macOS Display-P3 color captures.
     let filled_colors: &[(&str, &[[u8; 3]])] = &[
         ("primary", &[[23, 23, 23]]),
         ("secondary", &[[225, 225, 225], [229, 229, 229]]),
-        ("danger", &[[153, 27, 27], [140, 35, 31], [254, 226, 226]]),
-        ("success", &[[22, 101, 52], [38, 100, 56], [220, 252, 231]]),
-        ("warning", &[[146, 64, 14], [137, 66, 24], [254, 243, 199]]),
-        ("info", &[[14, 116, 144], [38, 114, 141], [207, 250, 254]]),
+        (
+            "danger",
+            &[[153, 27, 27], [140, 35, 31], [140, 40, 34], [254, 226, 226]],
+        ),
+        (
+            "success",
+            &[[22, 101, 52], [38, 100, 56], [48, 99, 57], [220, 252, 231]],
+        ),
+        (
+            "warning",
+            &[[146, 64, 14], [137, 66, 24], [136, 69, 29], [254, 243, 199]],
+        ),
+        (
+            "info",
+            &[
+                [14, 116, 144],
+                [38, 114, 141],
+                [52, 114, 141],
+                [207, 250, 254],
+            ],
+        ),
         ("custom", &[[81, 89, 233], [99, 102, 241]]),
     ];
     let outline_colors: &[(&str, &[[u8; 3]])] = &[
@@ -54,12 +72,12 @@ fn request() -> WindowRequest {
         ("custom", &[[81, 89, 233], [99, 102, 241]]),
     ];
     for row in ["filled", "outline", "rounded", "square"] {
-        let row_colors = if row == "outline" {
+        let status_colors = if row == "outline" {
             outline_colors
         } else {
             filled_colors
         };
-        for &(name, colors) in row_colors {
+        for &(name, colors) in status_colors {
             if name == "custom" && matches!(row, "rounded" | "square") {
                 continue;
             }

@@ -115,7 +115,7 @@ testing = [
 
 [[example]]
 name = "promise_server_hooks_and_auth"
-required-features = ["multi", "testing"]
+required-features = ["multi"]
 
 [[example]]
 name = "stream_server_native"
