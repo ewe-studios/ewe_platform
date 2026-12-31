@@ -130,6 +130,19 @@ image = { version = "0.25.10", default-features = false }
 foundation_cloudflare_storage = { path = "backends/cloudflare/storage", version = "0.3.0" }
 foundation_cloudflare_zones = { path = "backends/cloudflare/zones", version = "0.3.0" }
 foundation_netio = { path = "backends/foundation_netio", version = "0.0.22", default-features = false }
+# Match deno_core 0.414 and its web extensions already resolved in Cargo.lock.
+# Deliberately omit deno_crypto to avoid its aes =0.8.3 pin against turso's aes ^0.8.4.
+deno_core = "0.414"
+deno_web = "0.292"
+deno_webidl = "0.261"
+deno_fetch = "0.285"
+deno_net = "0.253"
+deno_permissions = "0.120"
+deno_error = "0.7"
+sys_traits = { version = "0.1", features = ["real", "libc"] }
+tokio = { version = "1.54.1", default-features = false }
+idna = "1.1"
+foundation_ai = { path = "backends/foundation_ai", version = "0.0.11", default-features = false }
 foundation_core = { path = "backends/foundation_core", version = "0.0.28" }
 foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }
 foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.0.20", default-features = false }

@@ -137,6 +137,8 @@ pub enum ModelProviders {
     OPENCODE,
     KIMICODING,
     LLAMACPP,
+    ACP,
+    A2A,
     Custom(String),
 }
 
@@ -166,6 +168,8 @@ impl From<&'static str> for ModelProviders {
             "huggingface" => Self::HUGGINGFACE,
             "opencode" => Self::OPENCODE,
             "kimi-coding" => Self::KIMICODING,
+            "acp" => Self::ACP,
+            "a2a" => Self::A2A,
             _ => Self::Custom(value.to_string()),
         }
     }
@@ -197,6 +201,8 @@ impl From<String> for ModelProviders {
             "huggingface" => Self::HUGGINGFACE,
             "opencode" => Self::OPENCODE,
             "kimi-coding" => Self::KIMICODING,
+            "acp" => Self::ACP,
+            "a2a" => Self::A2A,
             _ => Self::Custom(value),
         }
     }
