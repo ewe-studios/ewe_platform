@@ -2,7 +2,7 @@
 
 Use this guide to deploy the `cf-promise` durable promise server and dynamic worker Durable Objects (DOs) to a personal Cloudflare control plane.
 
-The example source lives in [cf-promise](../../../foundation_promise/examples/cf-promise/README.md).
+The example source lives in [cf-promise](../../../foundation_durables/examples/cf-promise/README.md).
 
 ## Prerequisites
 
@@ -50,7 +50,7 @@ Do not combine `CONFIG` with inline directives (`COMPATIBILITY_DATE`, `MAIN`, `B
 1. On your local workstation, enter the example directory and deploy:
 
 ```sh
-cd backends/foundation_promise/examples/cf-promise
+cd backends/foundation_durables/examples/cf-promise
 ewe_sandbox deploy --host cf-promises --name cf-promise .
 ```
 
@@ -64,7 +64,7 @@ This pathway uses `Sandboxfile.wrangler` (`FROM Cloudflare/wrangler:4.170.0`) to
 2. Activate the Wrangler recipe and deploy:
 
 ```sh
-cd backends/foundation_promise/examples/cf-promise
+cd backends/foundation_durables/examples/cf-promise
 cp Sandboxfile.wrangler Sandboxfile
 ewe_sandbox deploy --host cf-promises --name cf-promise .
 ```
@@ -121,10 +121,10 @@ ewe_sandbox stop --host cf-promises --name cf-promise
 
 ## Verification status
 
-- Verified on Apple Silicon macOS (29 December 2026): `foundation_promise` (`worker` and `wasm-client` features) and `cf-promise` compile cleanly for `wasm32-unknown-unknown`.
+- Verified on Apple Silicon macOS (29 December 2026): `foundation_durables` (`worker` and `wasm-client` features) and `cf-promise` compile cleanly for `wasm32-unknown-unknown`.
 - Verified on Apple Silicon macOS (29 December 2026): `ewe_sandbox` (`--features deploy-cloudflare-cli,native-lan`) deploys a personal Cloudflare control plane (`example-cf`) and registers the local alias `promise-demo`.
-- Verified live on Cloudflare Edge (29 December 2026): `ewe_sandbox deploy --host promise-demo --name cf-promise backends/foundation_promise/examples/cf-promise` builds the 4.7 MB WebAssembly bundle via `FROM ewe/Cloudflare:0.5.0`, publishes `PromiseServerDo` and `PromiseWorkerDo` with SQLite migration `v1`, and returns the live `workers.dev` endpoint.
+- Verified live on Cloudflare Edge (29 December 2026): `ewe_sandbox deploy --host promise-demo --name cf-promise backends/foundation_durables/examples/cf-promise` builds the 4.7 MB WebAssembly bundle via `FROM ewe/Cloudflare:0.5.0`, publishes `PromiseServerDo` and `PromiseWorkerDo` with SQLite migration `v1`, and returns the live `workers.dev` endpoint.
 - Verified live on Cloudflare Edge (29 December 2026): `GET /healthz` returns Hypertext Transfer Protocol (HTTP) 200 with `{"status":"ok"}`.
-- Verified live on Cloudflare Edge (29 December 2026): the native `cf-promise` client (`cargo run --offline --manifest-path backends/foundation_promise/examples/cf-promise/Cargo.toml --bin client -- --url <live-url> --order-id order-100`) executes `process_order` across three distinct worker Durable Objects (`worker-1`, `worker-2`, `worker-3`), settles to `Resolved` with `order_settled:order-100(inventory_ok:order-100,charged:order-100)` and `document_version=1`, and returns a 10-event SQLite audit trail.
+- Verified live on Cloudflare Edge (29 December 2026): the native `cf-promise` client (`cargo run --offline --manifest-path backends/foundation_durables/examples/cf-promise/Cargo.toml --bin client -- --url <live-url> --order-id order-100`) executes `process_order` across three distinct worker Durable Objects (`worker-1`, `worker-2`, `worker-3`), settles to `Resolved` with `order_settled:order-100(inventory_ok:order-100,charged:order-100)` and `document_version=1`, and returns a 10-event SQLite audit trail.
 - Verified live on Cloudflare Edge (29 December 2026): `GET /v1/workers` lists all three automatically registered worker Durable Objects (`worker-1`, `worker-2`, `worker-3`) with distinct Edwards-curve Digital Signature Algorithm (Ed25519) public keys and capabilities (`charge_payment`, `process_order`, `validate_inventory`).
 - Verified on Apple Silicon macOS: `foundation_sandbox` test `project_snapshot_forwards_durable_object_bindings_and_migrations` confirms `wrangler.toml` Durable Object bindings and `new_sqlite_classes` migrations forward into `PreparedWorkloadModules` and pass `DeploymentPlan` validation.

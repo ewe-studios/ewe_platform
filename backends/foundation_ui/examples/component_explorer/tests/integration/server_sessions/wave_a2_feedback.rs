@@ -31,7 +31,10 @@ async fn signed_sheet_keeps_sessions_independent_and_preserves_food_selection() 
     search.value = "Sushi".into();
     first.frame = first
         .server
-        .dispatch_request(&first.connection, signed_action("server:explorer_sheet_action", search))
+        .dispatch_request(
+            &first.connection,
+            signed_action("server:explorer_sheet_action", search),
+        )
         .await;
     assert!(first.view.receive(&first.frame));
     assert!(has_node(&first.view, "sheet-food-row-43"));
@@ -64,20 +67,24 @@ async fn signed_shimmer_replays_one_shot_sweep_without_affecting_sibling_session
     let mut first = Panel::open("Shimmer").await;
     let second = Panel::open("Shimmer").await;
 
-    assert!(named(&first.view, "shimmer-play-once-label")["props"]["UTILITY_CLASSES"]
-        .as_str()
-        .unwrap()
-        .contains("shimmer-static"));
+    assert!(
+        named(&first.view, "shimmer-play-once-label")["props"]["UTILITY_CLASSES"]
+            .as_str()
+            .unwrap()
+            .contains("shimmer-static")
+    );
     first.tap("shimmer-replay").await;
     let label = named(&first.view, "shimmer-play-once-label");
     let classes = label["props"]["UTILITY_CLASSES"].as_str().unwrap();
     assert!(classes.contains("shimmer-running"));
     assert!(classes.contains("shimmer-gen-1"));
 
-    assert!(named(&second.view, "shimmer-play-once-label")["props"]["UTILITY_CLASSES"]
-        .as_str()
-        .unwrap()
-        .contains("shimmer-static"));
+    assert!(
+        named(&second.view, "shimmer-play-once-label")["props"]["UTILITY_CLASSES"]
+            .as_str()
+            .unwrap()
+            .contains("shimmer-static")
+    );
 }
 
 #[valtron_test]
@@ -119,15 +126,27 @@ async fn signed_spinner_updates_size_independently_across_sessions() {
     let second = Panel::open("Spinner").await;
 
     assert_eq!(named(&first.view, "spinner-size")["text"], "Size: Medium");
-    assert_eq!(named(&first.view, "spinner-default-0")["props"]["WIDTH"], "16pt");
+    assert_eq!(
+        named(&first.view, "spinner-default-0")["props"]["WIDTH"],
+        "16pt"
+    );
 
     first.tap("spinner-size").await;
     first.tap("spinner-size-large").await;
 
     assert_eq!(named(&first.view, "spinner-size")["text"], "Size: Large");
-    assert_eq!(named(&first.view, "spinner-default-0")["props"]["WIDTH"], "24pt");
-    assert_eq!(named(&first.view, "spinner-custom-0")["props"]["WIDTH"], "64pt");
+    assert_eq!(
+        named(&first.view, "spinner-default-0")["props"]["WIDTH"],
+        "24pt"
+    );
+    assert_eq!(
+        named(&first.view, "spinner-custom-0")["props"]["WIDTH"],
+        "64pt"
+    );
 
     assert_eq!(named(&second.view, "spinner-size")["text"], "Size: Medium");
-    assert_eq!(named(&second.view, "spinner-default-0")["props"]["WIDTH"], "16pt");
+    assert_eq!(
+        named(&second.view, "spinner-default-0")["props"]["WIDTH"],
+        "16pt"
+    );
 }

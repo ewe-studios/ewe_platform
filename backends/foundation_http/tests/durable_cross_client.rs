@@ -9,8 +9,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use foundation_core::durable::client::{ClientConfig, ClientError, DurableClient, ReadMode};
-use foundation_core::durable::{DurableStream, MemoryVfs, StreamName};
+use foundation_core::durable::streams::client::{
+    ClientConfig, ClientError, DurableClient, ReadMode,
+};
+use foundation_core::durable::streams::{DurableStream, MemoryVfs, StreamName};
 use foundation_core::valtron::{block_on_future_scoped, initialize_pool};
 use foundation_http::native::durable::DurableHandler;
 use foundation_http::native::serve::Serve;

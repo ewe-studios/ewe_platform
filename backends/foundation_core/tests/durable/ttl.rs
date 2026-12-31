@@ -2,7 +2,7 @@
 
 use core::time::Duration;
 use foundation_context::{Clock, Ctx};
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CreateSpec, DurableStream, DurableStreams, Expiry, ForkSpec, MemoryVfs,
     ReadFrom, ReadLimit, ReadRequest, StoreError, StreamName,
 };
@@ -181,7 +181,7 @@ fn given_a_ttl_source_when_it_expires_then_a_living_fork_keeps_its_own_window() 
         streams
             .stream(fork.clone())
             .create(CreateSpec {
-                fork: Some(foundation_core::durable::ForkSpec {
+                fork: Some(foundation_core::durable::streams::ForkSpec {
                     source: source.clone(),
                     at: None,
                     sub_offset: 0,

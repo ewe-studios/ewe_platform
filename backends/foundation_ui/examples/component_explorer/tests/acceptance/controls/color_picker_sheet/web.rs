@@ -136,6 +136,62 @@ impl SheetHost for WebSheet<'_> {
         self.wait_for_mutation("DOM mutation after dragging color wheel");
     }
 
+    fn press_wheel(&mut self, scope: &str, point: WheelPoint) {
+        let id = Self::wheel_id(scope);
+        self.wait_for_element(&id);
+        let px = point.x;
+        let py = point.y;
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                el.scrollIntoView({{ block: 'center', inline: 'center' }}); \
+                const r = el.getBoundingClientRect(); \
+                const cx = r.left + r.width * {px}; \
+                const cy = r.top + r.height * {py}; \
+                el.dispatchEvent(new PointerEvent('pointerdown', {{ bubbles: true, cancelable: true, clientX: cx, clientY: cy, pointerId: 1, button: 0, buttons: 1 }})); \
+            }})()"
+        );
+        self.page.eval(&script).expect("Dispatch wheel pointerdown");
+        self.settle();
+    }
+
+    fn move_wheel(&mut self, scope: &str, point: WheelPoint) {
+        let id = Self::wheel_id(scope);
+        self.wait_for_element(&id);
+        let px = point.x;
+        let py = point.y;
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                const r = el.getBoundingClientRect(); \
+                const cx = r.left + r.width * {px}; \
+                const cy = r.top + r.height * {py}; \
+                el.dispatchEvent(new PointerEvent('pointermove', {{ bubbles: true, cancelable: true, clientX: cx, clientY: cy, pointerId: 1, button: 0, buttons: 1 }})); \
+            }})()"
+        );
+        self.arm_mutation_watch();
+        self.page.eval(&script).expect("Dispatch wheel pointermove");
+        self.wait_for_mutation("DOM mutation after moving color wheel dot");
+    }
+
+    fn release_wheel(&mut self, scope: &str, point: WheelPoint) {
+        let id = Self::wheel_id(scope);
+        self.wait_for_element(&id);
+        let px = point.x;
+        let py = point.y;
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                const r = el.getBoundingClientRect(); \
+                const cx = r.left + r.width * {px}; \
+                const cy = r.top + r.height * {py}; \
+                el.dispatchEvent(new PointerEvent('pointerup', {{ bubbles: true, cancelable: true, clientX: cx, clientY: cy, pointerId: 1, button: 0, buttons: 0 }})); \
+            }})()"
+        );
+        self.page.eval(&script).expect("Dispatch wheel pointerup");
+        self.settle();
+    }
+
     fn wheel_dot(&self, scope: &str) -> Option<WheelPoint> {
         let id = Self::wheel_id(scope);
         let val = self
@@ -176,6 +232,22 @@ impl SheetHost for WebSheet<'_> {
         self.arm_mutation_watch();
         self.page.eval(&script).expect("Set opacity slider value");
         self.wait_for_mutation("DOM mutation after setting opacity slider");
+    }
+
+    fn slide_opacity_input(&mut self, scope: &str, value: u32) {
+        let id = self.slider_id(scope);
+        self.wait_for_element(&id);
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; \
+                setter.call(el, '{value}'); \
+                el.dispatchEvent(new Event('input', {{ bubbles: true }})); \
+            }})()"
+        );
+        self.arm_mutation_watch();
+        self.page.eval(&script).expect("Slide opacity slider input");
+        self.wait_for_mutation("DOM mutation after opacity slider input");
     }
 
     fn click_id(&mut self, id: &str) {
@@ -292,6 +364,8 @@ web_cases!(
     wheel_click_updates_color_and_dot,
     wheel_drag_updates_color_and_dot,
     opacity_slider_updates_alpha,
+    opacity_slider_continuous_input_updates_hex_without_change,
+    wheel_dot_drag_updates_hex_and_dot_continuously_before_release,
     format_stepper_cycles_readout_modes,
     recent_swatch_updates_color_and_dot,
     popover_sheet_opens_and_interacts,

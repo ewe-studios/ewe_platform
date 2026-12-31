@@ -77,8 +77,11 @@ impl<'a, P: DockPanel> DockSpec<'a, P> {
         let mut s = DockSteps::new(self.panel);
         s.open().await;
         assert!(s.act(Input::Enter("dock-tab-search")).await);
-        s.expect_text("dock-body-search-text", "Two panels can share one tab group.")
-            .await;
+        s.expect_text(
+            "dock-body-search-text",
+            "Two panels can share one tab group.",
+        )
+        .await;
         assert!(!s.has_node("dock-body-explorer").await);
         assert!(s.has_node("dock-tab-explorer").await);
     }
@@ -291,8 +294,11 @@ impl<'a, P: DockPanel> DockSpec<'a, P> {
         )
         .await;
         assert!(s.act(Input::Enter("dock-tab-search")).await);
-        s.expect_text("dock-body-search-text", "Two panels can share one tab group.")
-            .await;
+        s.expect_text(
+            "dock-body-search-text",
+            "Two panels can share one tab group.",
+        )
+        .await;
         assert!(s.act(Input::Enter("dock-tab-problems")).await);
         s.expect_text("dock-body-problems-text", "No problems detected.")
             .await;

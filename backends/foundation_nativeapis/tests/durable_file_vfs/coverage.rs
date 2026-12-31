@@ -4,7 +4,9 @@
 //! need an operating-system fault, such as a permission error, have no test.
 
 use crate::{meta, stream, TempDir};
-use foundation_core::durable::{DurableStreamVfs, ForkInfo, StreamName, VfsError, VfsOffset};
+use foundation_core::durable::streams::{
+    DurableStreamVfs, ForkInfo, StreamName, VfsError, VfsOffset,
+};
 use foundation_core::valtron::block_on_future_scoped;
 use foundation_nativeapis::native::vfs::durable_file::FileVfs;
 use std::fmt::Write as _;

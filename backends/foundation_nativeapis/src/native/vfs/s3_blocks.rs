@@ -2,7 +2,7 @@
 //! system (VFS).
 //!
 //! [`S3BlockStore`] implements the block-store contract over one HTTP object
-//! store. The SQL VFS (`foundation_core::durable::sql::SqlVfs`) writes immutable
+//! store. The SQL VFS (`foundation_core::durable::streams::sql::SqlVfs`) writes immutable
 //! blocks through this tier and reads byte ranges back.
 //!
 //! A block key is deterministic, so a retried `put` writes the same bytes to the
@@ -15,7 +15,7 @@
 
 use super::object_http::{HttpObjectStore, ObjectTransport};
 use crate::shared::vfs::durable::{ObjectError, ObjectStore};
-use foundation_core::durable::shared::sql::block::{BlockError, BlockFuture, BlockStore};
+use foundation_core::durable::streams::shared::sql::block::{BlockError, BlockFuture, BlockStore};
 
 /// An object store that serves as the block tier of the SQL VFS.
 pub struct S3BlockStore<T: ObjectTransport> {

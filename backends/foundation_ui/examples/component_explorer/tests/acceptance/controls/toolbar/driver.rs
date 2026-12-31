@@ -43,7 +43,9 @@ impl Desktop {
             .host
             .named_bounds(id)
             .map(|b| b.center())
-            .filter(|p| p.x > px(0.) && p.x < px(self.width) && p.y > px(0.) && p.y < px(self.height))
+            .filter(|p| {
+                p.x > px(0.) && p.x < px(self.width) && p.y > px(0.) && p.y < px(self.height)
+            })
             .unwrap_or_else(|| panic!("Cannot locate {id} in the viewport"));
         self.host.pointer_press(center);
         self.host.pointer_release(center);
@@ -247,11 +249,15 @@ impl ToolbarDriver for Desktop {
         };
         let size_menu_has_divider = self.host.named_bounds("toolbar-size-divider").is_some();
 
-        let dividers = ["toolbar-divider-1", "toolbar-divider-2", "toolbar-divider-3"]
-            .into_iter()
-            .map(|id| self.face(id, &paint))
-            .filter(|face| face.present)
-            .collect();
+        let dividers = [
+            "toolbar-divider-1",
+            "toolbar-divider-2",
+            "toolbar-divider-3",
+        ]
+        .into_iter()
+        .map(|id| self.face(id, &paint))
+        .filter(|face| face.present)
+        .collect();
 
         let mixed_dividers = self
             .host
@@ -285,7 +291,10 @@ impl ToolbarDriver for Desktop {
             Vec::new()
         };
 
-        let order_menu_open = self.host.named_bounds("toolbar-order-status-menu").is_some();
+        let order_menu_open = self
+            .host
+            .named_bounds("toolbar-order-status-menu")
+            .is_some();
         let order_options = if order_menu_open {
             self.menu_options("toolbar-order-status-results", "toolbar-order-status-")
         } else {
@@ -298,7 +307,10 @@ impl ToolbarDriver for Desktop {
                 .host
                 .named_text("panel-description")
                 .unwrap_or_default(),
-            status: self.host.named_text("panel-status-name").unwrap_or_default(),
+            status: self
+                .host
+                .named_text("panel-status-name")
+                .unwrap_or_default(),
             sidebar_search: self
                 .host
                 .named_value("panel-side-search")
@@ -356,7 +368,10 @@ impl ToolbarDriver for Desktop {
 
             font_picker: self.face("toolbar-font", &paint),
             font_trigger: self.face("toolbar-font-trigger", &paint),
-            font_label: self.host.named_text("toolbar-font-label").unwrap_or_default(),
+            font_label: self
+                .host
+                .named_text("toolbar-font-label")
+                .unwrap_or_default(),
             font_menu_open,
             font_options,
 

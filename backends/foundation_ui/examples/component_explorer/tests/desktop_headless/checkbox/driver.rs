@@ -1,6 +1,6 @@
 //! Use visible desktop input and capture plain observations.
 use super::domain::*;
-use gpui::{Bounds, Pixels, point};
+use gpui::{point, Bounds, Pixels};
 impl Choice {
     fn id(self) -> &'static str {
         use Choice::*;
@@ -93,7 +93,7 @@ pub(super) struct Paint {
     pub icons: Vec<(f32, f32, f32, f32)>,
     pub fill: Option<u32>,
 }
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 pub(super) struct Driver(HeadlessDesktop);
 impl Driver {
     pub(super) async fn open(server: bool) -> Self {

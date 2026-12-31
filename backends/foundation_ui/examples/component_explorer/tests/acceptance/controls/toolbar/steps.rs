@@ -274,10 +274,22 @@ impl<D: ToolbarDriver> Steps<D> {
         );
 
         // Distinct icons for each command.
-        assert_eq!(self.now.new_icon.as_deref(), Some("/explorer-media/plus.svg"));
-        assert_eq!(self.now.save_icon.as_deref(), Some("/explorer-media/save.svg"));
-        assert_eq!(self.now.undo_icon.as_deref(), Some("/explorer-media/undo-2.svg"));
-        assert_eq!(self.now.redo_icon.as_deref(), Some("/explorer-media/redo-2.svg"));
+        assert_eq!(
+            self.now.new_icon.as_deref(),
+            Some("/explorer-media/plus.svg")
+        );
+        assert_eq!(
+            self.now.save_icon.as_deref(),
+            Some("/explorer-media/save.svg")
+        );
+        assert_eq!(
+            self.now.undo_icon.as_deref(),
+            Some("/explorer-media/undo-2.svg")
+        );
+        assert_eq!(
+            self.now.redo_icon.as_deref(),
+            Some("/explorer-media/redo-2.svg")
+        );
         assert_eq!(
             self.now.search_icon.as_deref(),
             Some("/explorer-media/search.svg")
@@ -292,7 +304,11 @@ impl<D: ToolbarDriver> Steps<D> {
         );
 
         // Three vertical dividers in Default row, none in Mixed controls, no visible group captions.
-        assert_eq!(self.now.dividers.len(), 3, "Expected three vertical dividers");
+        assert_eq!(
+            self.now.dividers.len(),
+            3,
+            "Expected three vertical dividers"
+        );
         for divider in &self.now.dividers {
             assert!(
                 (divider.bounds.width - 1.0).abs() <= 0.5,
@@ -305,7 +321,10 @@ impl<D: ToolbarDriver> Steps<D> {
                 divider.bounds.height
             );
         }
-        assert_eq!(self.now.mixed_dividers, 0, "Mixed controls must have no dividers");
+        assert_eq!(
+            self.now.mixed_dividers, 0,
+            "Mixed controls must have no dividers"
+        );
         for hidden_name in ["Document", "History", "Formatting", "Bold on", "Bold off"] {
             assert!(
                 !self
@@ -324,7 +343,10 @@ impl<D: ToolbarDriver> Steps<D> {
         );
         assert!(self.now.search_input.present, "Search must be present");
         assert_eq!(self.now.market_label, "All markets");
-        assert!(self.now.order_trigger.present, "Order status must be present");
+        assert!(
+            self.now.order_trigger.present,
+            "Order status must be present"
+        );
         assert!(self.now.refresh_cmd.present, "Refresh must be present");
         assert!(
             self.now.configure_cmd.present,
@@ -358,7 +380,10 @@ impl<D: ToolbarDriver> Steps<D> {
         assert_eq!(self.now.bold.checked, self.before.bold.checked);
         assert_eq!(self.now.italic.checked, self.before.italic.checked);
         assert_eq!(self.now.underline.checked, self.before.underline.checked);
-        assert!(!self.now.font_menu_open, "Arrow navigation must not open Font");
+        assert!(
+            !self.now.font_menu_open,
+            "Arrow navigation must not open Font"
+        );
     }
 
     pub(super) fn then_left_arrows_visited_all_controls_without_activation(&self) {
@@ -379,7 +404,10 @@ impl<D: ToolbarDriver> Steps<D> {
         assert_eq!(self.now.bold.checked, self.before.bold.checked);
         assert_eq!(self.now.italic.checked, self.before.italic.checked);
         assert_eq!(self.now.underline.checked, self.before.underline.checked);
-        assert!(!self.now.font_menu_open, "Arrow navigation must not open Font");
+        assert!(
+            !self.now.font_menu_open,
+            "Arrow navigation must not open Font"
+        );
     }
 
     pub(super) fn then_only_bold_is_pressed_and_font_stays_inter(&self) {
@@ -398,7 +426,10 @@ impl<D: ToolbarDriver> Steps<D> {
             .map(|(_, label)| label.as_str())
             .collect();
         assert_eq!(choices, vec!["Inter", "SF Pro", "Helvetica", "Georgia"]);
-        assert!(!self.now.font_menu_open, "Font menu must close after choice");
+        assert!(
+            !self.now.font_menu_open,
+            "Font menu must close after choice"
+        );
         assert_eq!(self.now.font_label, "Georgia");
         assert_eq!(self.now.font_picker.value.as_deref(), Some("georgia"));
     }
@@ -498,7 +529,8 @@ impl<D: ToolbarDriver> Steps<D> {
         // Follow-up: Restored Medium matches original heights and values.
         assert_eq!(self.restored_snapshot.size_trigger.text, "Size: Medium");
         assert!(
-            (self.restored_snapshot.default_bar.bounds.height - self.before.default_bar.bounds.height)
+            (self.restored_snapshot.default_bar.bounds.height
+                - self.before.default_bar.bounds.height)
                 .abs()
                 <= 0.5
         );

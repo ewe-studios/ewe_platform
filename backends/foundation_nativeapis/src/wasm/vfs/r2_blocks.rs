@@ -12,7 +12,7 @@
 //! `foundation_db` uses.
 
 use foundation_compact::SendWrapper;
-use foundation_core::durable::sql::{BlockError, BlockFuture, BlockStore};
+use foundation_core::durable::streams::sql::{BlockError, BlockFuture, BlockStore};
 use foundation_db::wasm::bindgen::{R2Bucket, R2ObjectBody};
 use foundation_db::wasm::wasm_storage::R2WasmStorage;
 use js_sys::Uint8Array;

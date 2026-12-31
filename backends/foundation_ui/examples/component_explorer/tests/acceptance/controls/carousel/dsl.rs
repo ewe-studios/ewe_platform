@@ -294,6 +294,18 @@ impl<D: Gallery> Steps<D> {
     pub fn when_i_scroll_twice(&mut self) {
         self.navigate(Multiple, Navigation::WheelPair);
     }
+    pub fn when_i_wheel(&mut self, s: Section, action: Navigation) {
+        self.navigate(s, action);
+    }
+    pub fn then_the_wheel_was_consumed(&self, expected: bool) {
+        let Effect::Wheel { default_prevented } = self.effect() else {
+            panic!("Missing wheel effect")
+        };
+        assert_eq!(
+            *default_prevented, expected,
+            "Expected wheel consumed={expected}, got {default_prevented}"
+        );
+    }
     pub fn when_i_cancel_the_swipe(&mut self) {
         self.navigate(Basic, Navigation::CancelSwipe);
     }

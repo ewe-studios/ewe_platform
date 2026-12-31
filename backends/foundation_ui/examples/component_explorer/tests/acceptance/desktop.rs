@@ -6,15 +6,15 @@ use foundation_context::Ctx;
 use foundation_resources::BundledLaunchAssets;
 use foundation_ui_http::http::ShutdownSignal;
 use foundation_ui_native::{
-    CoreError, NativeCore, NativePlatform,
     desktop::{
-        DesktopControl, DesktopError, DesktopReplyHold, DesktopStreams, GeneratedTheme,
-        HttpActionTransport, LaunchAssets, TitlebarOptions, WindowOptions, run_action,
-        run_remote_action, run_remote_action_with_streams,
+        run_action, run_remote_action, run_remote_action_with_streams, DesktopControl,
+        DesktopError, DesktopReplyHold, DesktopStreams, GeneratedTheme, HttpActionTransport,
+        LaunchAssets, TitlebarOptions, WindowOptions,
     },
     infrastructure::testing::desktop::{
         CurrentApplicationInspector, ElementRole, ElementSelector, WindowObservation, WindowRequest,
     },
+    CoreError, NativeCore, NativePlatform,
 };
 use foundation_ui_wire::WireLimits;
 

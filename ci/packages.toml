@@ -115,7 +115,7 @@ manifests = [
   "backends/foundation_secrets/examples/cf-private-secrets-worker/Cargo.toml",
   "backends/foundation_secrets/worker/Cargo.toml",
   "backends/foundation_core/examples/cf-valtron-counter/Cargo.toml",
-  "backends/foundation_promise/examples/cf-promise/Cargo.toml",
+  "backends/foundation_durables/examples/cf-promise/Cargo.toml",
 ]
 recipe = "example-applications"
 build-members = ["answerme-agent"]
@@ -264,6 +264,12 @@ fmt = "enforce"
 [packages.foundation_errstacks]
 fmt = "enforce"
 
+[packages.foundation_jsonrpc]
+fmt = "enforce"
+clippy-deny-warnings = true
+wasm = "enforce"
+wasm-deny-warnings = true
+
 [packages.foundation_logging]
 fmt = "enforce"
 
@@ -388,6 +394,13 @@ reason = "4 pedantic warnings; clear them and delete this override (#441)"
 
 # ---------------------------------------------------------------------------
 # Packages that need specific features for their tests.
+
+[packages.foundation_ai_js_providers]
+fmt = "enforce"
+clippy-deny-warnings = true
+runs = ["", "--no-default-features"]
+wasm = "enforce"
+wasm-runs = ["--no-default-features"]
 
 [packages.foundation_ai]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
@@ -621,6 +634,10 @@ wasm-runs = ["--no-default-features --features wasm"]
 clippy-deny-warnings = true
 wasm = "enforce"
 
+[packages.foundation_storage_cas]
+clippy-deny-warnings = true
+wasm = "enforce"
+
 [packages.foundation_db]
 # Test the storage providers and fault injection helpers together.
 # Keep `rusqlite` separate because its native SQLite symbol set conflicts with `turso`/`libsql`.
@@ -715,7 +732,7 @@ wasm = "off"
 # The browser object store and local Wrangler service require separate hosts.
 # The preload adapter replaces system calls. Run its tests in a separate process.
 runs = [
-    "native-linux,tap,vfs-fuse,vfs-search-fff,vfs-sqlite,vfs-ipc,vfs-fjall,vfs-nfs,vfs-ptrace,vfs-d1,vfs-r2,vfs-arrow,vfs-object-netio",
+    "native-linux,tap,vfs-fuse,vfs-search-fff,vfs-sqlite,vfs-ipc,vfs-fjall,vfs-nfs,vfs-ptrace,vfs-d1,vfs-r2,vfs-arrow,vfs-object-netio,cas",
     "vfs-preload",
 ]
 clippy-runs = ["--all-features"]
@@ -725,7 +742,7 @@ clippy-deny-warnings = true
 # set, the `vfs,vfs-search` set that foundation_ai's wasm build enables, and the
 # `vfs-object-wasm` set that holds the R2 block tier are all checked.
 wasm = "enforce"
-wasm-runs = ["", "--no-default-features --features vfs,vfs-search", "--no-default-features --features vfs-object-wasm"]
+wasm-runs = ["", "--no-default-features --features vfs,vfs-search", "--no-default-features --features vfs-object-wasm", "--no-default-features --features vfs-object-wasm,cas"]
 # `uring_completion_*` and `completion_source_seam` skip on a kernel without
 # io_uring. Set the variable so CI fails instead of silently losing the suite.
 # The ptrace spawn tests must likewise fail on a kernel that cannot trace a
@@ -739,12 +756,12 @@ container-options = "--security-opt seccomp=unconfined"
 # handler (default `signal`), the polling watcher (`watcher-macos`), the Mach
 # port IPC transport (`vfs-ipc`) and the userspace data plane (`netstack`). The
 # `tun` (needs root), `uring`, `ptrace`, FUSE and preload sets are Linux-only.
-macos-runs = ["fd,watcher-macos,netstack,tap,vfs-native,vfs-ipc,vfs-object-http"]
+macos-runs = ["fd,watcher-macos,netstack,tap,vfs-native,vfs-ipc,vfs-object-http,cas"]
 # Windows runs (job `windows-test`): the Windows signal handler (default
 # `signal`), the polling watcher (`watcher-windows`), the named-pipe IPC
 # transport (`ipc`) and native file offsets (`vfs-native`, #1734).
 # `fd`, `uring`, `ptrace`, FUSE and preload are Unix-only.
-windows-runs = ["watcher-windows,ipc,vfs-object-http,vfs-native"]
+windows-runs = ["watcher-windows,ipc,vfs-object-http,vfs-native,cas"]
 
 [packages.foundation_iogate]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
@@ -993,15 +1010,16 @@ wasm = "enforce"
 # The crate carries no clippy warnings in its default and test trees.
 clippy-deny-warnings = true
 
-[packages.foundation_promise]
+[packages.foundation_durables]
 fmt = "enforce"
-runs = ["", "h3", "testing,h3"]
-clippy-runs = ["", "h3", "testing,h3"]
+runs = ["", "h3", "testing,h3", "native-file-vfs,native-object-vfs"]
+clippy-runs = ["", "h3", "testing,h3", "native-file-vfs,native-object-vfs"]
 clippy-deny-warnings = true
 wasm = "enforce"
 wasm-runs = [
   "--no-default-features --features wasm-client",
   "--no-default-features --features worker",
+  "--no-default-features --features worker-r2",
 ]
 wasm-deny-warnings = true
 

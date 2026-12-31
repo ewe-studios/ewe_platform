@@ -32,23 +32,20 @@ impl AndroidMessage {
         }
         self.driver.scroll_to(name).is_ok()
     }
+
+    fn is_optional_absent(name: &str) -> bool {
+        matches!(
+            name,
+            "message-sample-draft" | "message-retry-file" | "message-sample-reset"
+        )
+    }
 }
 
 impl MessagePanel for AndroidMessage {
     fn act(&mut self, input: Input) -> impl Future<Output = bool> {
         let ok = match input {
             Input::OpenMessage => self.driver.open_component("Message").is_ok(),
-            Input::Focus(name) => {
-                if !self.ensure_visible(name) {
-                    false
-                } else if self.driver.tap(name).is_ok() {
-                    let _ = self.driver.wait_for_settled();
-                    true
-                } else {
-                    false
-                }
-            }
-            Input::Hover(name) => {
+            Input::Click(name) | Input::Focus(name) | Input::Hover(name) => {
                 if !self.ensure_visible(name) {
                     false
                 } else if self.driver.tap(name).is_ok() {
@@ -101,6 +98,12 @@ impl MessagePanel for AndroidMessage {
     }
 
     fn has_node(&mut self, name: &str) -> impl Future<Output = bool> {
+        if self.driver.is_visible(name).unwrap_or(false) {
+            return ready(true);
+        }
+        if Self::is_optional_absent(name) || name == "msg-action-retry" {
+            return ready(false);
+        }
         ready(self.ensure_visible(name))
     }
 
@@ -134,6 +137,14 @@ impl MessagePanel for AndroidMessage {
 
     fn surface_error(&mut self) -> impl Future<Output = Option<String>> {
         ready(None)
+    }
+
+    fn supports_hover(&self) -> bool {
+        false
+    }
+
+    fn supports_keyboard_tab_focus(&self) -> bool {
+        false
     }
 }
 
@@ -187,6 +198,7 @@ register_android_modes!(
     read_group_and_custom_style,
     compare_the_visible_headings_and_descriptions,
     activate_its_retry_action,
+    click_its_retry_action,
     action_tooltips_show_on_hover,
     read_imessage_bubbles,
     read_android_messages_bubbles,

@@ -72,11 +72,7 @@ impl NotificationPanel for DesktopNotification {
     }
 
     fn text(&mut self, name: &str) -> impl Future<Output = Option<String>> {
-        ready(
-            self.0
-                .named_text(name)
-                .or_else(|| self.0.hidden_text(name)),
-        )
+        ready(self.0.named_text(name).or_else(|| self.0.hidden_text(name)))
     }
 
     fn bounds(&mut self, name: &str) -> impl Future<Output = Option<Rect>> {
@@ -109,7 +105,10 @@ impl NotificationPanel for DesktopNotification {
                         .and_then(|v| v.as_str())
                         .is_some_and(|s| s.contains(needle));
                     usize::from(here)
-                        + map.values().map(|v| count_matches(v, needle)).sum::<usize>()
+                        + map
+                            .values()
+                            .map(|v| count_matches(v, needle))
+                            .sum::<usize>()
                 }
                 _ => 0,
             }

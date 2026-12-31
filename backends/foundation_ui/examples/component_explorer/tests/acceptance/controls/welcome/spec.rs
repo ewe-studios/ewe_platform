@@ -18,7 +18,9 @@ impl<'a, P: WelcomePanel> WelcomeSpec<'a, P> {
 
     pub(super) async fn open_introduction(&mut self) {
         self.steps.open().await;
-        self.steps.expect_text("welcome-brand-title", "GPUI Kit").await;
+        self.steps
+            .expect_text("welcome-brand-title", "GPUI Kit")
+            .await;
         let scroll = self.steps.bounds("welcome-scroll").await;
         let logo = self.steps.bounds("welcome-brand-logo").await;
         let title = self.steps.bounds("welcome-brand-title").await;
@@ -49,9 +51,15 @@ impl<'a, P: WelcomePanel> WelcomeSpec<'a, P> {
         let c0 = self.steps.bounds("welcome-layer-col-0").await;
         let c1 = self.steps.bounds("welcome-layer-col-1").await;
         let c2 = self.steps.bounds("welcome-layer-col-2").await;
-        self.steps.expect_text("welcome-layer-col-0", "gpui-component").await;
-        self.steps.expect_text("welcome-layer-col-1", "gpui-base").await;
-        self.steps.expect_text("welcome-layer-col-2", "gpui-shell").await;
+        self.steps
+            .expect_text("welcome-layer-col-0", "gpui-component")
+            .await;
+        self.steps
+            .expect_text("welcome-layer-col-1", "gpui-base")
+            .await;
+        self.steps
+            .expect_text("welcome-layer-col-2", "gpui-shell")
+            .await;
         assert!(c0.right() <= c1.left + 2.0);
         assert!(c1.right() <= c2.left + 2.0);
 
@@ -82,9 +90,15 @@ impl<'a, P: WelcomePanel> WelcomeSpec<'a, P> {
             .select_and_copy("welcome-summary", "a comprehensive", "editing capabilities")
             .await;
         assert!(!full.is_empty(), "Partial paragraph selection copies text");
-        assert!(full.len() > 10, "Copied partial selection should span text: `{full}`");
+        assert!(
+            full.len() > 10,
+            "Copied partial selection should span text: `{full}`"
+        );
         let full_body = "GPUI Kit is a comprehensive Rust desktop application framework. It combines a production-ready UI system with application-grade data, layout, and editing capabilities, all built on a reusable foundation of behavior, state, and infrastructure. GPUI Kit ships 75+ documented components and primitives, WebAssembly support, AccessKit accessibility, UI integration testing, and an optional JavaScript extension runtime.";
-        assert!(full_body.contains(&full), "Copied text `{full}` comes from first paragraph");
+        assert!(
+            full_body.contains(&full),
+            "Copied text `{full}` comes from first paragraph"
+        );
         assert_ne!(full, full_body, "Selection covers part of the paragraph");
     }
 
@@ -94,8 +108,12 @@ impl<'a, P: WelcomePanel> WelcomeSpec<'a, P> {
         assert!(self.steps.scroll_offset("welcome-scroll").await < -10.0);
         self.steps.scroll_top().await;
         assert!(self.steps.scroll_offset("welcome-scroll").await.abs() < 1.0);
-        self.steps.expect_text("welcome-brand-title", "GPUI Kit").await;
-        self.steps.expect_text("welcome-link-english", "English").await;
+        self.steps
+            .expect_text("welcome-brand-title", "GPUI Kit")
+            .await;
+        self.steps
+            .expect_text("welcome-link-english", "English")
+            .await;
         self.steps.expect_text("welcome-link-zh", "简体中文").await;
     }
 

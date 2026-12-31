@@ -273,10 +273,7 @@ impl TextInput {
 
     /// Highlight multiple non-overlapping atomic token ranges in document order.
     #[must_use]
-    pub fn with_atomic_ranges(
-        mut self,
-        ranges: impl IntoIterator<Item = Range<usize>>,
-    ) -> Self {
+    pub fn with_atomic_ranges(mut self, ranges: impl IntoIterator<Item = Range<usize>>) -> Self {
         self = self.with_local_selection();
         for range in ranges {
             if !range.is_empty() {
@@ -334,7 +331,11 @@ impl TextInput {
     #[must_use]
     pub fn masked(mut self, masked: bool) -> Self {
         if masked {
-            self.classes.push("masked-input".into());
+            if !self.classes.iter().any(|class| class == "masked-input") {
+                self.classes.push("masked-input".into());
+            }
+        } else {
+            self.classes.retain(|class| class != "masked-input");
         }
         self
     }
@@ -410,7 +411,14 @@ impl TextInput {
         }
         let is_textarea = kind == "Textarea";
         let mut classes = Vec::with_capacity(self.classes.len() + 6);
-        classes.push(if is_textarea { "textarea" } else { "text-input" }.into());
+        classes.push(
+            if is_textarea {
+                "textarea"
+            } else {
+                "text-input"
+            }
+            .into(),
+        );
         if !self.appearance {
             classes.push(
                 if is_textarea {

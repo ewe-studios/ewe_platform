@@ -90,7 +90,10 @@ impl Session {
             .server
             .dispatch_request(&self.panel.connection, signed_action(&reference, input))
             .await;
-        assert!(self.panel.view.receive(&reply), "Apply {event_name} on {id}");
+        assert!(
+            self.panel.view.receive(&reply),
+            "Apply {event_name} on {id}"
+        );
         self.frames.push(reply);
     }
 }
@@ -246,7 +249,10 @@ async fn signed_theme_colors_previews_filters_and_copies_independently() {
     first.tap("theme-colors-options").await;
     first.tap("theme-colors-option-inherited").await;
     first.send("theme-colors-search", "change", "switch").await;
-    assert!(has_node(&first.panel.view, "theme-colors-name-switch-thumb"));
+    assert!(has_node(
+        &first.panel.view,
+        "theme-colors-name-switch-thumb"
+    ));
     assert!(has_node(&second.panel.view, "theme-colors-group-primary"));
 
     first.send("theme-colors-search", "change", "").await;
@@ -292,18 +298,24 @@ async fn signed_marker_delivers_links_buttons_and_shimmer_classes_independently(
     let mut first = Session::open("Marker").await;
     let second = Session::open("Marker").await;
 
-    assert!(named(&first.panel.view, "marker-loading-thinking-text")["props"]["UTILITY_CLASSES"]
-        .as_str()
-        .unwrap_or_default()
-        .contains("shimmer-running"));
-    assert!(named(&first.panel.view, "marker-shimmer-once-text")["props"]["UTILITY_CLASSES"]
-        .as_str()
-        .unwrap_or_default()
-        .contains("shimmer-once"));
-    assert!(named(&first.panel.view, "marker-shimmer-disabled-text")["props"]["UTILITY_CLASSES"]
-        .as_str()
-        .unwrap_or_default()
-        .contains("shimmer-static"));
+    assert!(
+        named(&first.panel.view, "marker-loading-thinking-text")["props"]["UTILITY_CLASSES"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("shimmer-running")
+    );
+    assert!(
+        named(&first.panel.view, "marker-shimmer-once-text")["props"]["UTILITY_CLASSES"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("shimmer-once")
+    );
+    assert!(
+        named(&first.panel.view, "marker-shimmer-disabled-text")["props"]["UTILITY_CLASSES"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("shimmer-static")
+    );
 
     first.tap("marker-retry-send").await;
     first.tap("marker-open-draft").await;

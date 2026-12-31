@@ -14,7 +14,7 @@
 ))]
 use std::sync::Arc;
 
-use foundation_ai_agentrpc::core::registry::{Scope, object_key};
+use foundation_ai_agentrpc::core::registry::{object_key, Scope};
 #[cfg(any(
     feature = "model",
     feature = "multi",

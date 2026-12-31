@@ -24,8 +24,9 @@ foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # foundation_deployment_huggingface is native-only (uses reqwest/std networking)
 # pulled in by llamacpp/candle features via the native target gate below
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", features = ["to_structured"] }
+foundation_jsonrpc = { workspace = true }
 foundation_jsonschema = { path = "../foundation_jsonschema", version = "0.0.5" }
-foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["serde"] }
+foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["serde", "crypto-blake3", "crypto-ed25519"] }
 foundation_arrow = { path = "../foundation_arrow", version = "0.0.6" }
 # DocumentStore / KeyValueStore traits + StorageResult for the agentic memory
 # stores (F07). default-features=false → just the core traits + in-memory backends
@@ -33,6 +34,7 @@ foundation_arrow = { path = "../foundation_arrow", version = "0.0.6" }
 foundation_db = { workspace = true }
 # VFS abstraction for file search tools (F32). vfs + vfs-search — no native/turso/etc.
 foundation_vectors = { path = "../foundation_vectors", version = "0.0.8" }
+foundation_connectrpc = { workspace = true }
 concurrent-queue = "2.5.0"
 
 # -- Other dependencies
@@ -60,6 +62,7 @@ foundation_deployment_huggingface = { path = "../foundation_deployment_huggingfa
 [target.'cfg(target_family = "wasm")'.dependencies]
 foundation_auth = { path = "../foundation_auth", version = "0.0.20", features = ["wasm"], default-features = false }
 foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false, features = ["wasm-fetch"] }
+foundation_connectrpc = { workspace = true, features = ["wasm-fetch"] }
 # VFS traits + in-code searcher only (`vfs` + `vfs-search`, no `vfs-search-fff`:
 # the fff engine and the CLI rg/grep cascade are native-only, already
 # cfg(not(target_family = "wasm"))-gated in foundation_nativeapis).
@@ -106,6 +109,8 @@ candle-core = { version = "0.11", optional = true, features = ["metal"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+ewe_specs = { workspace = true }
+proptest = { workspace = true }
 # `test-clock` provides `SimulatedClock`, so a test can prove a stamped model
 # call time comes from the injected clock.
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
@@ -129,6 +134,11 @@ path = "tests/agentic_tests.rs"
 # inside mod.rs, which meant a run without `testing` reported "188 passed" while
 # silently skipping 44 — a suite that looks green while omitting the half that
 # drives real turns.
+required-features = ["testing"]
+
+[[test]]
+name = "agentic_v2"
+path = "tests/agentic_v2/main.rs"
 required-features = ["testing"]
 
 [[test]]
@@ -267,6 +277,11 @@ path = "examples/manual_claude_router.rs"
 [[example]]
 name = "manual_openrouter"
 path = "examples/manual_openrouter.rs"
+
+[[example]]
+name = "agentic_v2_durable"
+path = "examples/agentic_v2_durable.rs"
+required-features = ["multi"]
 
 [lints]
 workspace = true

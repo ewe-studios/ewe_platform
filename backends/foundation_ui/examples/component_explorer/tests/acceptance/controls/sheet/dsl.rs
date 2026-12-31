@@ -73,4 +73,28 @@ impl<'a, P: SheetPanel> SheetSteps<'a, P> {
     pub(super) async fn viewport(&mut self) -> Rect {
         self.panel.viewport().await
     }
+
+    pub(super) fn enforces_desktop_px(&self) -> bool {
+        self.panel.enforces_desktop_px()
+    }
+
+    pub(super) fn supports_focus_restore(&self) -> bool {
+        self.panel.supports_focus_restore()
+    }
+
+    pub(super) async fn expect_focus_restored(&mut self, name: &str) {
+        if self.supports_focus_restore() {
+            self.expect_focused(name).await;
+        } else {
+            self.expect_present(name, true).await;
+        }
+    }
+
+    pub(super) async fn expect_count_at_least(&mut self, prefix: &str, min_expected: usize) {
+        let actual = self.panel.count_prefix(prefix).await;
+        assert!(
+            actual >= min_expected,
+            "Count of {prefix}: expected at least {min_expected}, got {actual}"
+        );
+    }
 }

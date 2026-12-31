@@ -19,8 +19,13 @@ use std::{path::PathBuf, time::Duration};
 
 use serde_json::Value;
 
-use crate::accessibility::{AccessibilityLimits, AccessibilityTree};
-use crate::browser::{BrowserScriptError, RequestRecording};
+use crate::accessibility::{
+    AccessibilityLimits, AccessibilityTree, AxStabilityConfig, PartialAxNode,
+};
+use crate::browser::{
+    BrowserConsoleError, BrowserDialogEvent, BrowserScriptError, RequestRecording,
+};
+use crate::cdp::fetch::{FetchConfig, NetworkInterceptor};
 use crate::error::{BrowserError, Result};
 use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState};
 use crate::screenshots::{ScreenshotCapture, ScreenshotLimits, ScreenshotMode};
@@ -54,6 +59,38 @@ pub(crate) trait Backend {
         })
     }
 
+    /// Return buffered JavaScript console errors (`console.error` and uncaught exceptions).
+    fn console_errors(&self) -> Result<Vec<BrowserConsoleError>> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "collect page console errors",
+        })
+    }
+
+    /// Clear buffered JavaScript console errors for this page.
+    fn clear_console_errors(&self) -> Result<()> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "clear page console errors",
+        })
+    }
+
+    /// Return auto-dismissed JavaScript dialogs (`alert`, `confirm`, `prompt`) observed on this page.
+    fn dialogs(&self) -> Result<Vec<BrowserDialogEvent>> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "collect page dialogs",
+        })
+    }
+
+    /// Clear buffered JavaScript dialog events for this page.
+    fn clear_dialogs(&self) -> Result<()> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "clear page dialogs",
+        })
+    }
+
     fn add_init_script(&self, _script: &str) -> Result<()> {
         Err(BrowserError::Unsupported {
             browser: "Firefox",
@@ -74,6 +111,23 @@ pub(crate) trait Backend {
             browser: "Firefox",
             operation: "observe accessibility tree",
         })
+    }
+
+    /// Query `Accessibility.getPartialAXTree` for one selector and verify DOM node identity stability.
+    fn observe_partial_ax_node(
+        &self,
+        _selector: &str,
+        _config: AxStabilityConfig,
+    ) -> Result<PartialAxNode> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "observe partial accessibility node",
+        })
+    }
+
+    /// Probe renderer liveness using the configured `page_silent_after` threshold.
+    fn check_renderer_alive(&self, _op: &str) -> Result<()> {
+        Ok(())
     }
 
     /// Capture a CSP-safe serialized DOM snapshot from the live page.
@@ -165,4 +219,20 @@ pub(crate) trait Backend {
         timeout: Duration,
         open: &mut dyn FnMut() -> Result<()>,
     ) -> Result<()>;
+
+    /// Grant browser permissions for `origin`.
+    fn grant_permissions(&self, _origin: Option<&str>, _permissions: &[&str]) -> Result<()> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "grant browser permissions",
+        })
+    }
+
+    /// Enable CDP `Fetch` network interception on this page session.
+    fn intercept_network(&self, _config: &FetchConfig) -> Result<NetworkInterceptor<'_>> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "intercept network requests",
+        })
+    }
 }

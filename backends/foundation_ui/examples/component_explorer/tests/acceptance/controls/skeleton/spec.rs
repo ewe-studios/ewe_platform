@@ -111,7 +111,11 @@ impl<'a, P: SkeletonPanel> SkeletonSpec<'a, P> {
             "skeleton-card-second",
         ] {
             s.act(Input::ClickShape(shape)).await;
-            assert_eq!(s.focused().await, initial_focus, "Focus after clicking {shape}");
+            assert_eq!(
+                s.focused().await,
+                initial_focus,
+                "Focus after clicking {shape}"
+            );
         }
     }
 }

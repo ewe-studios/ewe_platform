@@ -1,0 +1,39 @@
+[package]
+name = "foundation_storage_cas"
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Standalone Content-Addressable Storage (CAS) engine with streaming chunking, integrity verification, pins, and garbage collection."
+keywords = ["cas", "storage", "chunking", "blake3", "deduplication"]
+
+[dependencies]
+foundation_compact = { workspace = true, features = ["crypto-blake3"] }
+foundation_storage = { workspace = true }
+futures-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+ewe_specs = { workspace = true }
+foundation_core = { workspace = true, features = ["multi"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+foundation_nativeapis = { workspace = true, default-features = false, features = ["cas"] }
+tempfile = { workspace = true }
+
+[[example]]
+name = "cas_local_store"
+
+[[test]]
+name = "cas"
+path = "tests/cas/main.rs"
+
+[[test]]
+name = "units"
+path = "tests/units/mod.rs"
+
+[lints]
+workspace = true

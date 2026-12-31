@@ -1,6 +1,8 @@
+pub mod authz;
 pub mod core;
 pub mod storage;
 
+pub use self::authz::{CedarAuthorizer, CedarPolicyLimits};
 pub use self::core::engine::CedarEngine;
 pub use self::core::errors::CedarError;
 pub use self::core::policy::{

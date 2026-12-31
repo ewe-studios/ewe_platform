@@ -7,8 +7,11 @@ pub mod llamacpp;
 #[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
 pub mod llamacpp_helpers;
 
+pub mod a2a;
+pub mod acp;
 pub mod anthropic_messages_provider;
 pub mod backend_utils;
+pub mod compliance;
 pub mod model_info;
 pub mod openai_provider;
 pub mod openai_responses_provider;

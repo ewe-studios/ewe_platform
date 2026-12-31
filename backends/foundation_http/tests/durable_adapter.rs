@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     DurableService, DurableStream, MemoryVfs, StoreError, StreamName, StreamOffset,
 };
 use foundation_http::native::durable::{

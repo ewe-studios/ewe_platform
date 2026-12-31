@@ -1,5 +1,7 @@
 //! Inspect named Accordion elements through the simulated desktop.
 
+use std::future::{ready, Future};
+
 use super::protocol::{Panel, Rect};
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
@@ -37,7 +39,7 @@ fn channels(color: gpui::Hsla) -> [u8; 4] {
 }
 
 impl Panel for Accordion {
-    fn click(&mut self, name: &str) {
+    fn click(&mut self, name: &str) -> impl Future<Output = ()> {
         let point = self
             .0
             .named_bounds(name)
@@ -49,53 +51,72 @@ impl Panel for Accordion {
         );
         self.0.pointer_press(point);
         self.0.pointer_release(point);
+        ready(())
     }
-    fn enable_motion(&mut self) {
+    fn enable_motion(&mut self) -> impl Future<Output = ()> {
         self.0.set_reduce_motion(false);
+        ready(())
     }
-    fn angle(&self, name: &str) -> Option<f32> {
-        self.0.disclosure_angle(name)
+    fn angle(&self, name: &str) -> impl Future<Output = Option<f32>> {
+        ready(self.0.disclosure_angle(name))
     }
-    fn advance(&mut self, duration: std::time::Duration) {
+    fn advance(&mut self, duration: std::time::Duration) -> impl Future<Output = ()> {
         self.0.advance_animation(duration);
+        ready(())
     }
-    fn focus(&mut self, name: &str) -> bool {
-        self.0.focus_named(name)
+    fn focus(&mut self, name: &str) -> impl Future<Output = bool> {
+        ready(self.0.focus_named(name))
     }
-    fn key(&mut self, key: &str) {
+    fn key(&mut self, key: &str) -> impl Future<Output = ()> {
         self.0.press_key(key);
+        ready(())
     }
-    fn focused(&mut self) -> Option<String> {
-        self.0.focused_name()
+    fn focused(&mut self) -> impl Future<Output = Option<String>> {
+        ready(self.0.focused_name())
     }
-    fn text(&mut self, name: &str) -> Option<String> {
-        self.0.named_text(name)
+    fn text(&mut self, name: &str) -> impl Future<Output = Option<String>> {
+        ready(self.0.named_text(name))
     }
-    fn image(&self, name: &str) -> Option<String> {
-        self.0.image_source(name)
+    fn image(&self, name: &str) -> impl Future<Output = Option<String>> {
+        ready(self.0.image_source(name))
     }
-    fn bounds(&self, name: &str) -> Option<Rect> {
-        let b = self.0.named_bounds(name)?;
-        Some(Rect {
+    fn bounds(&mut self, name: &str) -> impl Future<Output = Option<Rect>> {
+        ready(self.0.named_bounds(name).map(|b| Rect {
             x: f32::from(b.left()),
             y: f32::from(b.top()),
             width: f32::from(b.size.width),
             height: f32::from(b.size.height),
-        })
+        }))
     }
-    fn expanded(&self, name: &str) -> Option<bool> {
-        self.0.named_expanded(name)
+    fn expanded(&mut self, name: &str) -> impl Future<Output = Option<bool>> {
+        ready(self.0.named_expanded(name))
     }
-    fn selected(&self, name: &str) -> Option<bool> {
-        self.0.selected_flag(name)
+    fn selected(&mut self, name: &str) -> impl Future<Output = Option<bool>> {
+        ready(self.0.selected_flag(name))
     }
-    fn checked(&self, name: &str) -> Option<bool> {
-        self.0.checked_flag(name)
+    fn checked(&mut self, name: &str) -> impl Future<Output = Option<bool>> {
+        ready(self.0.checked_flag(name))
     }
-    fn outlined(&mut self, name: &str) -> bool {
-        self.outline_color(name).is_some()
+    fn outlined(&mut self, name: &str) -> impl Future<Output = bool> {
+        ready(
+            self.0.named_bounds(name).is_some() && {
+                let scale = self.0.scale_factor();
+                let bounds = self
+                    .0
+                    .named_bounds(name)
+                    .expect("Find the frame")
+                    .scale(scale);
+                let edge = gpui::ScaledPixels(scale);
+                self.0.painted_quads().iter().any(|quad| {
+                    let b = &quad.border_widths;
+                    quad.bounds == bounds
+                        && quad.border_color.a > 0.
+                        && [b.left, b.top, b.right, b.bottom] == [edge; 4]
+                })
+            },
+        )
     }
-    fn fills(&mut self, name: &str) -> Vec<[u8; 4]> {
+    fn fills(&mut self, name: &str) -> impl Future<Output = Vec<[u8; 4]>> {
         let scale = self.0.scale_factor();
         let bounds = self.0.named_bounds(name).expect(name).scale(scale);
         // The renderer splits a rounded rectangle into an interior and four masked edge strips.
@@ -106,7 +127,7 @@ impl Panel for Accordion {
             .filter(|q| q.bounds == bounds && !q.background.is_transparent())
             .collect();
         let Some(first) = fragments.first() else {
-            return Vec::new();
+            return ready(Vec::new());
         };
         let fill = channels(first.background.as_solid().expect("Expect a solid fill"));
         let area = |b: gpui::Bounds<gpui::ScaledPixels>| b.size.width.0 * b.size.height.0;
@@ -133,9 +154,9 @@ impl Panel for Accordion {
             "Incomplete fill on {name}. Covered {covered}, expected {}",
             area(bounds)
         );
-        vec![fill]
+        ready(vec![fill])
     }
-    fn outline_color(&mut self, name: &str) -> Option<[u8; 4]> {
+    fn outline_color(&mut self, name: &str) -> impl Future<Output = Option<[u8; 4]>> {
         let scale = self.0.scale_factor();
         let bounds = self
             .0
@@ -143,15 +164,17 @@ impl Panel for Accordion {
             .expect("Find the frame")
             .scale(scale);
         let edge = gpui::ScaledPixels(scale);
-        self.0
-            .painted_quads()
-            .iter()
-            .find(|quad| {
-                let b = &quad.border_widths;
-                quad.bounds == bounds
-                    && quad.border_color.a > 0.
-                    && [b.left, b.top, b.right, b.bottom] == [edge; 4]
-            })
-            .map(|quad| channels(quad.border_color))
+        ready(
+            self.0
+                .painted_quads()
+                .iter()
+                .find(|quad| {
+                    let b = &quad.border_widths;
+                    quad.bounds == bounds
+                        && quad.border_color.a > 0.
+                        && [b.left, b.top, b.right, b.bottom] == [edge; 4]
+                })
+                .map(|quad| channels(quad.border_color)),
+        )
     }
 }

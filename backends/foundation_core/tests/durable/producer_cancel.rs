@@ -16,11 +16,11 @@ use std::task::{Context as TaskContext, Poll, Waker};
 use std::time::Duration;
 
 use foundation_context::{Ctx, MonotonicClock};
-use foundation_core::durable::client::{
+use foundation_core::durable::streams::client::{
     AppendResult, ClientConfig, ClientError, ClientFuture, ClientRequest, ClientResponse,
     ClientTransport, DurableClient, Producer, RetryPolicy,
 };
-use foundation_core::durable::StreamName;
+use foundation_core::durable::streams::StreamName;
 use foundation_core::env::{CounterSource, Env, SeededEntropy, Timer, TimerFuture};
 
 /// The polls a healthy flush needs, with a wide margin. A parked flush stays

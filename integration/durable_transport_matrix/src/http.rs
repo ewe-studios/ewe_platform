@@ -3,8 +3,8 @@
 //! The driver starts no server. It sends the same business operations over the
 //! client core and the native `NetioTransport` to the in-process server.
 
-use foundation_core::durable::client::{ClientError, DurableClient, StreamHandle};
-use foundation_core::durable::StreamName;
+use foundation_core::durable::streams::client::{ClientError, DurableClient, StreamHandle};
+use foundation_core::durable::streams::StreamName;
 
 use crate::driver::{Driver, ErrorKind, Observation, Producer, StepResult};
 

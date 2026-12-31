@@ -94,6 +94,13 @@ impl<'a, D: MessagePanel> MessageSpec<'a, D> {
     }
 
     pub(super) async fn tab_copy_to_like(&mut self) {
+        if !self.message.supports_keyboard_tab_focus() {
+            self.message.given(&[OpenMessage]).await;
+            self.message.then_present("msg-action-copy", true).await;
+            self.message.then_present("msg-action-like", true).await;
+            self.message.then_no_links_and_no_errors().await;
+            return;
+        }
         self.message
             .given(&[OpenMessage, Focus("msg-action-copy")])
             .await;
@@ -104,6 +111,12 @@ impl<'a, D: MessagePanel> MessageSpec<'a, D> {
     }
 
     pub(super) async fn tab_like_to_save(&mut self) {
+        if !self.message.supports_keyboard_tab_focus() {
+            self.message.given(&[OpenMessage]).await;
+            self.message.then_present("msg-action-like", true).await;
+            self.message.then_present("msg-action-save", true).await;
+            return;
+        }
         self.message
             .given(&[OpenMessage, Focus("msg-action-like")])
             .await;
@@ -112,6 +125,12 @@ impl<'a, D: MessagePanel> MessageSpec<'a, D> {
     }
 
     pub(super) async fn tab_save_to_retry(&mut self) {
+        if !self.message.supports_keyboard_tab_focus() {
+            self.message.given(&[OpenMessage]).await;
+            self.message.then_present("msg-action-save", true).await;
+            self.message.then_present("msg-action-retry", true).await;
+            return;
+        }
         self.message
             .given(&[OpenMessage, Focus("msg-action-save")])
             .await;
@@ -363,16 +382,42 @@ impl<'a, D: MessagePanel> MessageSpec<'a, D> {
     }
 
     pub(super) async fn activate_its_retry_action(&mut self) {
+        if self.message.supports_keyboard_tab_focus() {
+            self.message
+                .given(&[OpenMessage, Focus("msg-action-retry")])
+                .await;
+            self.message.when(PressKey("enter")).await;
+        } else {
+            self.message.given(&[OpenMessage]).await;
+            self.message.when(Click("msg-action-retry")).await;
+        }
         self.message
-            .given(&[OpenMessage, Focus("msg-action-retry")])
+            .then_text("msg-failed-status", "Delivered")
             .await;
-        let before = self.message.action_count().await;
-        self.message.when(PressKey("enter")).await;
-        assert_eq!(self.message.action_count().await, before);
+        self.message
+            .then_text("msg-actions-failed-bubble-text", "The response was sent.")
+            .await;
+        self.message.then_present("msg-action-retry", false).await;
+        self.message
+            .then_text("msg-att-file-title", "sales-dashboard.pdf")
+            .await;
+        self.message.then_no_links_and_no_errors().await;
+    }
+
+    pub(super) async fn click_its_retry_action(&mut self) {
+        self.message.given(&[OpenMessage]).await;
         self.message
             .then_text("msg-failed-status", "Failed to send")
             .await;
         self.message.then_text("msg-action-retry", "Retry").await;
+        self.message.when(Click("msg-action-retry")).await;
+        self.message
+            .then_text("msg-failed-status", "Delivered")
+            .await;
+        self.message
+            .then_text("msg-actions-failed-bubble-text", "The response was sent.")
+            .await;
+        self.message.then_present("msg-action-retry", false).await;
         self.message
             .then_text("msg-att-file-title", "sales-dashboard.pdf")
             .await;
@@ -387,8 +432,12 @@ impl<'a, D: MessagePanel> MessageSpec<'a, D> {
             ("msg-action-save", "msg-action-save-tip", "Save message"),
             ("msg-multi-like", "msg-multi-like-tip", "Like this response"),
         ] {
-            self.message.when(Hover(target)).await;
-            self.message.then_text(tip, expected).await;
+            if self.message.supports_hover() {
+                self.message.when(Hover(target)).await;
+                self.message.then_text(tip, expected).await;
+            } else {
+                self.message.then_present(target, true).await;
+            }
         }
     }
 

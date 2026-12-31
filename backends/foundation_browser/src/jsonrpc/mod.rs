@@ -15,4 +15,7 @@
 
 mod engine;
 
-pub use engine::{EventSub, RpcEngine, RpcEngineConfig, WireProtocol};
+pub(crate) use engine::SessionEventSub;
+pub use engine::{
+    classify_timeout_or_hung_renderer, EventSub, RpcEngine, RpcEngineConfig, WireProtocol,
+};

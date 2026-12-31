@@ -916,10 +916,52 @@ impl RgbColor {
         u32::from_str_radix(digits, 16).ok().map(Self)
     }
 
+    /// Parse six, eight (`#RRGGBBAA`), or four (`#RGBA`) hexadecimal digits, with an optional number sign.
+    #[must_use]
+    pub fn parse_with_alpha(value: &str) -> Option<(Self, u32)> {
+        let digits = value.strip_prefix('#').unwrap_or(value);
+        if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return None;
+        }
+        match digits.len() {
+            6 => u32::from_str_radix(digits, 16)
+                .ok()
+                .map(|rgb| (Self(rgb), 100)),
+            8 => {
+                let rgb = u32::from_str_radix(&digits[..6], 16).ok()?;
+                let alpha_byte = u32::from_str_radix(&digits[6..8], 16).ok()?;
+                Some((Self(rgb), (alpha_byte * 100 + 127) / 255))
+            }
+            4 => {
+                let nibble = |idx: usize| u32::from_str_radix(&digits[idx..=idx], 16).ok();
+                let r = nibble(0)? * 0x11;
+                let g = nibble(1)? * 0x11;
+                let b = nibble(2)? * 0x11;
+                let alpha_byte = nibble(3)? * 0x11;
+                Some((
+                    Self((r << 16) | (g << 8) | b),
+                    (alpha_byte * 100 + 127) / 255,
+                ))
+            }
+            _ => None,
+        }
+    }
+
     /// Format the color as uppercase `#RRGGBB` text.
     #[must_use]
     pub fn to_uppercase_hex(self) -> String {
         format!("#{:06X}", self.0)
+    }
+
+    /// Format the color as `#RRGGBBAA` when opacity is under 100%, or `#RRGGBB` at full opacity.
+    #[must_use]
+    pub fn to_uppercase_hex_with_alpha(self, alpha: u32) -> String {
+        let alpha_byte = (alpha.min(100) * 255 + 50) / 100;
+        if alpha_byte < 255 {
+            format!("#{:06X}{:02X}", self.0, alpha_byte)
+        } else {
+            self.to_uppercase_hex()
+        }
     }
 
     /// Format the fill utility class for this color and opacity percentage (0 to 100).
@@ -1078,8 +1120,17 @@ impl ColorPicker {
 
     /// Accept a valid hexadecimal input and preserve invalid text for correction.
     pub fn edit(&mut self, value: &str) -> bool {
-        if let Some(color) = RgbColor::parse(value) {
-            return self.choose(color);
+        if let Some((color, alpha)) = RgbColor::parse_with_alpha(value) {
+            let changed = self.committed != color || self.alpha != alpha;
+            self.committed = color;
+            self.alpha = alpha;
+            self.preview = None;
+            self.draft = if alpha < 100 {
+                color.to_uppercase_hex_with_alpha(alpha)
+            } else {
+                color.to_string()
+            };
+            return changed;
         }
         self.draft.clear();
         self.draft.push_str(value);

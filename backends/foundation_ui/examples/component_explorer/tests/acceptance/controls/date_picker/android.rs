@@ -70,12 +70,15 @@ fn target_name(target: Target) -> String {
 
 struct AndroidDatePicker {
     driver: AndroidExplorerDriver,
+    preview_uses_range: bool,
+    focused_time: Option<String>,
 }
 
 impl AndroidDatePicker {
     fn open(mode: VisualRenderMode, start: Start) -> Self {
         let mut driver = AndroidExplorerDriver::launch(mode)
             .unwrap_or_else(|error| panic!("Launch Android explorer ({}): {error}", mode.slug()));
+        let mut preview_uses_range = false;
         match start {
             Start::Detail => {
                 driver
@@ -83,29 +86,121 @@ impl AndroidDatePicker {
                     .unwrap_or_else(|error| panic!("Open DatePicker panel on Android: {error}"));
             }
             Start::FilteredGallery => {
-                driver
-                    .type_text("mobile-catalog-search", "datepicker")
-                    .or_else(|_| driver.type_text("component-search", "datepicker"))
-                    .unwrap_or_else(|error| {
-                        panic!("Filter Android catalog for DatePicker: {error}")
+                let is_mobile_host = driver
+                    .dump_hierarchy()
+                    .is_ok_and(|tree| tree.by_id("mobile-catalog-search").is_some());
+                if is_mobile_host {
+                    driver.open_component("DatePicker").unwrap_or_else(|error| {
+                        panic!("Open DatePicker panel on Android mobile host: {error}")
                     });
-                driver
-                    .wait_for_id("gallery-date-picker-range-open")
-                    .unwrap_or_else(|error| {
-                        panic!("Wait for DatePicker preview on Android: {error}")
-                    });
+                    preview_uses_range = true;
+                } else {
+                    driver
+                        .type_text("component-search", "datepicker")
+                        .unwrap_or_else(|error| {
+                            panic!("Filter Android catalog for DatePicker: {error}")
+                        });
+                    driver
+                        .wait_for_id("gallery-date-picker-range-open")
+                        .unwrap_or_else(|error| {
+                            panic!("Wait for DatePicker preview on Android: {error}")
+                        });
+                }
             }
         }
-        Self { driver }
+        Self {
+            driver,
+            preview_uses_range,
+            focused_time: None,
+        }
+    }
+
+    fn resolve_picker(&self, picker: Picker) -> Picker {
+        if self.preview_uses_range && matches!(picker, Picker::Preview) {
+            Picker::Range
+        } else {
+            picker
+        }
+    }
+
+    fn resolve_target(&self, target: Target) -> Target {
+        if !self.preview_uses_range {
+            return target;
+        }
+        match target {
+            Target::Open(p) => Target::Open(self.resolve_picker(p)),
+            Target::Popup(p) => Target::Popup(self.resolve_picker(p)),
+            Target::Day(p, d) => Target::Day(self.resolve_picker(p), d),
+            Target::Preset(p, days) => Target::Preset(self.resolve_picker(p), days),
+            Target::Clear(p) => Target::Clear(self.resolve_picker(p)),
+            Target::Prev(p) => Target::Prev(self.resolve_picker(p)),
+            Target::Next(p) => Target::Next(self.resolve_picker(p)),
+            Target::MonthView(p) => Target::MonthView(self.resolve_picker(p)),
+            Target::PickMonth(p, m) => Target::PickMonth(self.resolve_picker(p), m),
+            Target::YearView(p) => Target::YearView(self.resolve_picker(p)),
+            Target::PickYear(p, y) => Target::PickYear(self.resolve_picker(p), y),
+            Target::Time(p, part) => Target::Time(self.resolve_picker(p), part),
+            other => other,
+        }
+    }
+    fn is_popup_child(target: Target) -> bool {
+        matches!(
+            target,
+            Target::Day(_, _)
+                | Target::Preset(_, _)
+                | Target::Prev(_)
+                | Target::Next(_)
+                | Target::MonthView(_)
+                | Target::PickMonth(_, _)
+                | Target::YearView(_)
+                | Target::PickYear(_, _)
+                | Target::Time(_, _)
+                | Target::ChooseSize(_)
+        )
+    }
+
+    fn find_target_node(
+        &self,
+        resolved: Target,
+        id: &str,
+    ) -> Option<foundation_ui_native::inspect::visual::AndroidUiNode> {
+        if Self::is_popup_child(resolved) {
+            self.driver.node(id).ok().flatten()
+        } else {
+            self.driver.scroll_to(id).ok()
+        }
+    }
+
+    fn wait_after_enter(&self, resolved: Target) {
+        if let Target::Open(picker) = resolved {
+            let prefix = picker_name(picker);
+            let _ = self.driver.wait_for("DatePicker popup visible", |tree| {
+                (tree.by_id(&format!("{prefix}-popup")).is_some()
+                    || tree.by_id(&format!("{prefix}-popup-body")).is_some()
+                    || tree.by_id(&format!("{prefix}-prev")).is_some())
+                .then_some(())
+            });
+        } else if let Target::Preset(picker, _) = resolved {
+            let prefix = picker_name(picker);
+            let _ = self
+                .driver
+                .wait_for("DatePicker popup closed after preset", |tree| {
+                    (tree.by_id(&format!("{prefix}-popup")).is_none()
+                        && tree.by_id(&format!("{prefix}-popup-body")).is_none())
+                    .then_some(())
+                });
+        }
     }
 }
 
 impl DatePickerPanel for AndroidDatePicker {
     fn act(&mut self, action: Action) -> impl Future<Output = Option<bool>> {
         match action {
+            Action::Enter(Target::Detail) if self.preview_uses_range => ready(Some(true)),
             Action::Enter(target) => {
-                let id = target_name(target);
-                let Ok(node) = self.driver.scroll_to(&id) else {
+                let resolved = self.resolve_target(target);
+                let id = target_name(resolved);
+                let Some(node) = self.find_target_node(resolved, &id) else {
                     return ready(Some(false));
                 };
                 if node.is_disabled() {
@@ -115,24 +210,32 @@ impl DatePickerPanel for AndroidDatePicker {
                     .tap(&id)
                     .unwrap_or_else(|error| panic!("Tap {id}: {error}"));
                 let _ = self.driver.wait_for_settled();
+                self.wait_after_enter(resolved);
                 ready(Some(true))
             }
             Action::Focus(target) => {
-                let id = target_name(target);
-                let Ok(node) = self.driver.scroll_to(&id) else {
+                let resolved = self.resolve_target(target);
+                let id = target_name(resolved);
+                let Some(node) = self.find_target_node(resolved, &id) else {
                     return ready(Some(false));
                 };
                 if node.is_disabled() {
                     return ready(Some(false));
                 }
-                self.driver
-                    .tap(&id)
-                    .unwrap_or_else(|error| panic!("Focus {id}: {error}"));
-                let _ = self.driver.wait_for_settled();
+                if matches!(resolved, Target::Time(_, _)) {
+                    self.focused_time = Some(id);
+                } else {
+                    self.focused_time = None;
+                    self.driver
+                        .tap(&id)
+                        .unwrap_or_else(|error| panic!("Focus {id}: {error}"));
+                    let _ = self.driver.wait_for_settled();
+                }
                 ready(Some(true))
             }
             Action::ClickDay(picker, date) => {
-                let id = day_name(picker, date);
+                let id = day_name(self.resolve_picker(picker), date);
+                let _ = self.driver.wait_for_id(&id);
                 self.driver
                     .tap(&id)
                     .unwrap_or_else(|error| panic!("Tap day {id}: {error}"));
@@ -140,9 +243,15 @@ impl DatePickerPanel for AndroidDatePicker {
                 ready(None)
             }
             Action::Increment => {
-                self.driver
-                    .press_key("KEYCODE_DPAD_UP")
-                    .expect("Press DPAD_UP on Android DatePicker time segment");
+                if let Some(id) = self.focused_time.clone() {
+                    self.driver.tap(&id).unwrap_or_else(|error| {
+                        panic!("Tap Android DatePicker time segment {id}: {error}")
+                    });
+                } else {
+                    self.driver
+                        .press_key("KEYCODE_DPAD_UP")
+                        .expect("Press DPAD_UP on Android DatePicker time segment");
+                }
                 let _ = self.driver.wait_for_settled();
                 ready(None)
             }
@@ -158,7 +267,7 @@ impl DatePickerPanel for AndroidDatePicker {
 
     fn display(&mut self, display: Display) -> impl Future<Output = Option<String>> {
         let id = match display {
-            Display::Value(picker) => format!("{}-value", picker_name(picker)),
+            Display::Value(picker) => format!("{}-value", picker_name(self.resolve_picker(picker))),
             Display::DateValue => "date-picker-value".to_owned(),
             Display::TimeValue => "date-picker-time-value".to_owned(),
         };
@@ -173,7 +282,7 @@ impl DatePickerPanel for AndroidDatePicker {
     }
 
     fn expanded(&mut self, picker: Picker) -> impl Future<Output = Option<bool>> {
-        let prefix = picker_name(picker);
+        let prefix = picker_name(self.resolve_picker(picker));
         let open = self
             .driver
             .is_visible(&format!("{prefix}-popup"))
@@ -190,7 +299,7 @@ impl DatePickerPanel for AndroidDatePicker {
     }
 
     fn present(&mut self, target: Target) -> impl Future<Output = bool> {
-        let visible = match target {
+        let visible = match self.resolve_target(target) {
             Target::Popup(picker) => {
                 let prefix = picker_name(picker);
                 self.driver
@@ -214,7 +323,7 @@ impl DatePickerPanel for AndroidDatePicker {
     }
 
     fn focused(&mut self, target: Target) -> impl Future<Output = bool> {
-        let id = target_name(target);
+        let id = target_name(self.resolve_target(target));
         ready(
             self.driver
                 .node(&id)

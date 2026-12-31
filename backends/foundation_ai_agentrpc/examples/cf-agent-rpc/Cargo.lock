@@ -1435,10 +1435,12 @@ dependencies = [
  "foundation_arrow",
  "foundation_auth",
  "foundation_compact",
+ "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_db",
  "foundation_errstacks",
+ "foundation_jsonrpc",
  "foundation_jsonschema",
  "foundation_macros",
  "foundation_nativeapis",
@@ -1528,6 +1530,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_email",
  "foundation_infracore",
  "foundation_nativeapis",
  "foundation_netio",
@@ -1548,6 +1551,7 @@ dependencies = [
  "time",
  "tracing",
  "urlencoding",
+ "uuid",
  "zeroize",
 ]
 
@@ -1609,6 +1613,7 @@ dependencies = [
  "foundation_core",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_jsonrpc",
  "foundation_macros",
  "foundation_netio",
  "foundation_reactor",
@@ -1668,6 +1673,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "futures-core",
  "futures-lite",
  "js-sys",
@@ -1697,6 +1703,7 @@ dependencies = [
  "foundation_core",
  "foundation_macros",
  "foundation_netio",
+ "foundation_storage",
  "foundation_vfs",
  "futures-core",
  "futures-lite",
@@ -1712,6 +1719,23 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "worker",
+ "zeroize",
+]
+
+[[package]]
+name = "foundation_email"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_netio",
+ "serde",
+ "serde_json",
+ "tracing",
  "zeroize",
 ]
 
@@ -1763,6 +1787,7 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "hmac 0.13.0",
+ "serde",
  "sha2 0.11.2",
 ]
 
@@ -1775,6 +1800,15 @@ dependencies = [
  "foundation_netio",
  "foundation_reactor",
  "tracing",
+]
+
+[[package]]
+name = "foundation_jsonrpc"
+version = "0.0.1"
+dependencies = [
+ "derive_more",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1922,6 +1956,7 @@ version = "0.0.10"
 dependencies = [
  "async-trait",
  "base64",
+ "blake3",
  "bytes",
  "derive_more",
  "foundation_auth",
@@ -1963,6 +1998,8 @@ name = "foundation_storage"
 version = "0.0.1"
 dependencies = [
  "foundation_vfs",
+ "futures-core",
+ "serde",
 ]
 
 [[package]]
@@ -4818,6 +4855,7 @@ version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
+ "getrandom 0.4.3",
  "js-sys",
  "wasm-bindgen",
 ]

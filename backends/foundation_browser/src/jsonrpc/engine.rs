@@ -67,6 +67,7 @@ pub struct RpcEngineConfig {
     call_timeout: Duration,
     read_timeout: Duration,
     idle_sleep: Duration,
+    page_silent_after: Duration,
 }
 
 impl Default for RpcEngineConfig {
@@ -88,6 +89,10 @@ impl Default for RpcEngineConfig {
             // Back-off after the transport reports no message. The same 1 ms
             // the engine used before the value became configuration.
             idle_sleep: Duration::from_millis(1),
+            // Hung-renderer silence threshold: a responsive page answers a
+            // minimal liveness probe in a few milliseconds; 3 s separates a
+            // hung renderer from a missing element cleanly.
+            page_silent_after: Duration::from_secs(3),
         }
     }
 }
@@ -116,6 +121,14 @@ impl RpcEngineConfig {
         self
     }
 
+    /// Set how long the page may remain silent on a liveness probe before
+    /// reporting [`BrowserError::HungRenderer`].
+    #[must_use]
+    pub fn with_page_silent_after(mut self, threshold: Duration) -> Self {
+        self.page_silent_after = threshold;
+        self
+    }
+
     /// The budget of one command.
     #[must_use]
     pub fn call_timeout(&self) -> Duration {
@@ -133,6 +146,39 @@ impl RpcEngineConfig {
     pub fn idle_sleep(&self) -> Duration {
         self.idle_sleep
     }
+
+    /// How long the page may remain silent before being classified as hung.
+    #[must_use]
+    pub fn page_silent_after(&self) -> Duration {
+        self.page_silent_after
+    }
+}
+
+/// Classify a timed-out operation using the result of a bounded renderer liveness probe.
+///
+/// Returns [`BrowserError::HungRenderer`] when the probe itself timed out,
+/// [`BrowserError::ConnectionLost`] when the transport closed, or
+/// [`BrowserError::Timeout`] when the renderer is alive and only the waited condition expired.
+#[must_use]
+pub fn classify_timeout_or_hung_renderer(
+    op: &str,
+    liveness_result: &Result<Value>,
+    silent_after: Duration,
+    original_timeout: Duration,
+) -> BrowserError {
+    match liveness_result {
+        Err(BrowserError::Timeout { .. }) => BrowserError::HungRenderer {
+            op: op.to_owned(),
+            silent_for_ms: u64::try_from(silent_after.as_millis()).unwrap_or(u64::MAX),
+        },
+        Err(BrowserError::ConnectionLost { reason }) => BrowserError::ConnectionLost {
+            reason: reason.clone(),
+        },
+        _ => BrowserError::Timeout {
+            op: op.to_owned(),
+            after_ms: u64::try_from(original_timeout.as_millis()).unwrap_or(u64::MAX),
+        },
+    }
 }
 
 /// JSON-RPC engine: one WebSocket connection, one reader thread, `id`→pending
@@ -147,6 +193,7 @@ pub struct RpcEngine {
     last_reader_error: Arc<Mutex<Option<String>>>,
     reader: Option<JoinHandle<()>>,
     call_timeout: Duration,
+    page_silent_after: Duration,
 }
 
 impl RpcEngine {
@@ -242,7 +289,14 @@ impl RpcEngine {
             last_reader_error,
             reader: Some(reader),
             call_timeout: config.call_timeout,
+            page_silent_after: config.page_silent_after,
         })
+    }
+
+    /// Return the configured hung-renderer silence threshold.
+    #[must_use]
+    pub fn page_silent_after(&self) -> Duration {
+        self.page_silent_after
     }
 
     /// The reason this connection is closed, or `None` while it is alive.
@@ -279,6 +333,59 @@ impl RpcEngine {
             subs: &self.subs,
             method,
             id,
+        }
+    }
+
+    /// Send one protocol command with an explicit call timeout.
+    pub(crate) fn call_with_timeout(
+        &self,
+        method: &str,
+        params: &Value,
+        session: Option<&str>,
+        timeout: Duration,
+    ) -> Result<Value> {
+        // A closed connection never answers. Fail now instead of waiting for
+        // the call deadline (invariant I6).
+        if let Some(reason) = self.closed_reason() {
+            return Err(BrowserError::ConnectionLost { reason });
+        }
+        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
+        let mut frame = json!({ "id": id, "method": method, "params": params });
+        if let Some(s) = session {
+            frame["sessionId"] = json!(s);
+        }
+        let (tx, rx) = sync_channel(1);
+        self.pending
+            .lock()
+            .expect("pending poisoned")
+            .insert(id, tx);
+        // The reader marks the flag before it drains the waiters, so one of the
+        // two checks sees a close that races this call.
+        if let Some(reason) = self.closed_reason() {
+            self.pending.lock().expect("pending poisoned").remove(&id);
+            return Err(BrowserError::ConnectionLost { reason });
+        }
+        tracing::debug!(id, method, session = session.unwrap_or(""), "cdp send");
+        if let Err(e) = self
+            .delivery
+            .send(WebSocketMessage::Text(frame.to_string()))
+        {
+            self.pending.lock().expect("pending poisoned").remove(&id);
+            return Err(BrowserError::ConnectionLost {
+                reason: format!("write failed: {e}"),
+            });
+        }
+        if let Ok(result) = rx.recv_timeout(timeout) {
+            result
+        } else {
+            self.pending.lock().expect("pending poisoned").remove(&id);
+            if let Some(reason) = self.closed_reason() {
+                return Err(BrowserError::ConnectionLost { reason });
+            }
+            Err(BrowserError::Timeout {
+                op: method.to_string(),
+                after_ms: u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX),
+            })
         }
     }
 }
@@ -348,49 +455,7 @@ fn dispatch(txt: &str, pending: &Pending, subs: &Subs) {
 
 impl WireProtocol for RpcEngine {
     fn call(&self, method: &str, params: Value, session: Option<&str>) -> Result<Value> {
-        // A closed connection never answers. Fail now instead of waiting for
-        // the call deadline (invariant I6).
-        if let Some(reason) = self.closed_reason() {
-            return Err(BrowserError::ConnectionLost { reason });
-        }
-        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        let mut frame = json!({ "id": id, "method": method, "params": params });
-        if let Some(s) = session {
-            frame["sessionId"] = json!(s);
-        }
-        let (tx, rx) = sync_channel(1);
-        self.pending
-            .lock()
-            .expect("pending poisoned")
-            .insert(id, tx);
-        // The reader marks the flag before it drains the waiters, so one of the
-        // two checks sees a close that races this call.
-        if let Some(reason) = self.closed_reason() {
-            self.pending.lock().expect("pending poisoned").remove(&id);
-            return Err(BrowserError::ConnectionLost { reason });
-        }
-        tracing::debug!(id, method, session = session.unwrap_or(""), "cdp send");
-        if let Err(e) = self
-            .delivery
-            .send(WebSocketMessage::Text(frame.to_string()))
-        {
-            self.pending.lock().expect("pending poisoned").remove(&id);
-            return Err(BrowserError::ConnectionLost {
-                reason: format!("write failed: {e}"),
-            });
-        }
-        if let Ok(result) = rx.recv_timeout(self.call_timeout) {
-            result
-        } else {
-            self.pending.lock().expect("pending poisoned").remove(&id);
-            if let Some(reason) = self.closed_reason() {
-                return Err(BrowserError::ConnectionLost { reason });
-            }
-            Err(BrowserError::Timeout {
-                op: method.to_string(),
-                after_ms: u64::try_from(self.call_timeout.as_millis()).unwrap_or(u64::MAX),
-            })
-        }
+        self.call_with_timeout(method, &params, session, self.call_timeout)
     }
 
     fn subscribe(&self, method: &str) -> EventSub {

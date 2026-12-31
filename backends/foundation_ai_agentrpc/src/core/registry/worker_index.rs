@@ -1,6 +1,6 @@
 //! Schema migration for the Cloudflare Worker instance index.
 
-use foundation_core::durable::sql::{SqlExecutor, SqlStatement};
+use foundation_core::durable::streams::sql::{SqlExecutor, SqlStatement};
 
 use crate::error::{AgentRpcError, AgentRpcResult};
 

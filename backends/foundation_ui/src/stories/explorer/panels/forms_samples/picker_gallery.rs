@@ -2,7 +2,7 @@
 
 use super::{action, ActionResult, Document, Html, Site};
 use crate::components::{
-    pickers::{Select, SelectActions, SelectOption, SelectState},
+    pickers::{Select, SelectActions, SelectDismissButton, SelectOption, SelectState},
     Button, NativePicker, NativePickerKind, PickerPresentation, Picture,
 };
 use foundation_ui_runtime::action::{Context, Interaction};
@@ -17,9 +17,9 @@ const PICKER_CONTROLS: [&str; 14] = [
     "picker-font",
     "picker-dropdown-trigger",
     "picker-dropdown-dismiss",
-    "picker-dropdown-opt-macos",
-    "picker-dropdown-opt-linux",
-    "picker-dropdown-opt-windows",
+    "picker-dropdown-macos",
+    "picker-dropdown-linux",
+    "picker-dropdown-windows",
     "picker-notif-permission",
     "picker-notif-send",
 ];
@@ -259,6 +259,12 @@ impl Gallery {
             ],
         )
         .with_presentation(PickerPresentation::Native)
+        .with_dismiss_button(SelectDismissButton::new(
+            "picker-dropdown-dismiss",
+            "Close",
+            "dismiss",
+        ))
+        .with_action_state(SERVER)
         .render(&self.dropdown, true);
         let dropdown_selected = match self.dropdown.selected() {
             Some("linux") => "Linux Desktop",
@@ -424,9 +430,9 @@ fn apply_interaction(gallery: &mut Gallery, target: &str, value: &str) {
             }
         }
         "picker-dropdown-dismiss" => gallery.dropdown.close(),
-        "picker-dropdown-opt-macos"
-        | "picker-dropdown-opt-linux"
-        | "picker-dropdown-opt-windows" => gallery.dropdown.choose(value.to_owned()),
+        "picker-dropdown-macos" | "picker-dropdown-linux" | "picker-dropdown-windows" => {
+            gallery.dropdown.choose(value.to_owned());
+        }
         "picker-notif-permission" => {
             gallery.notification_permission = format_permission_status(value);
         }

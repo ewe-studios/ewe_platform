@@ -89,6 +89,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
+name = "async-trait"
+version = "0.1.95"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e479a42d1e9018dfd6bc42c7c719078ec5a9f697a53520cbdf076569af6fcf9"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
 name = "base64"
 version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -479,6 +490,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "foundation_wasm",
  "futures-core",
  "futures-lite",
@@ -545,6 +557,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_vfs",
+ "futures-core",
+ "serde",
+]
+
+[[package]]
 name = "foundation_theme"
 version = "0.0.6"
 dependencies = [
@@ -565,6 +586,18 @@ name = "foundation_ui_traits"
 version = "0.0.8"
 dependencies = [
  "foundation_i18n",
+]
+
+[[package]]
+name = "foundation_vfs"
+version = "0.0.3"
+dependencies = [
+ "async-trait",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_errstacks",
+ "serde",
 ]
 
 [[package]]

@@ -70,7 +70,10 @@ impl SelectSession {
         }
     }
 
-    fn run<R: Send + 'static>(&self, f: impl FnOnce(&mut HeadlessDesktop) -> R + Send + 'static) -> R {
+    fn run<R: Send + 'static>(
+        &self,
+        f: impl FnOnce(&mut HeadlessDesktop) -> R + Send + 'static,
+    ) -> R {
         let (reply_tx, reply_rx) = mpsc::channel();
         self.tx
             .as_ref()
@@ -193,7 +196,12 @@ fn read_sections(app: &mut HeadlessDesktop, entries: &[(String, Option<f32>)]) -
         let position = app
             .named_bounds(id)
             .filter(|bounds| bounds.size.width > px(0.) && bounds.size.height > px(0.))
-            .map(|bounds| (f64::from(f32::from(bounds.left())), f64::from(f32::from(bounds.top()))));
+            .map(|bounds| {
+                (
+                    f64::from(f32::from(bounds.left())),
+                    f64::from(f32::from(bounds.top())),
+                )
+            });
         Some(Caption { text, position })
     };
     let mut sections = vec![Section {
@@ -238,9 +246,7 @@ fn read(app: &mut HeadlessDesktop, field: Field) -> Selection {
         .into_iter()
         .filter(|(id, _)| id.starts_with("select-") && seen_ids.insert(id.clone()))
         .map(|(id, _)| {
-            let top = app
-                .named_bounds(&id)
-                .map(|bounds| f32::from(bounds.top()));
+            let top = app.named_bounds(&id).map(|bounds| f32::from(bounds.top()));
             (id, top)
         })
         .collect();
@@ -344,10 +350,18 @@ impl<const SERVER: bool> SelectProtocol for Fixture<SERVER> {
             let base = prefix(field);
             match action {
                 OwnedAction::Open => {
-                    click_named(app, &format!("{base}-trigger"), Some("select-country-heading"));
+                    click_named(
+                        app,
+                        &format!("{base}-trigger"),
+                        Some("select-country-heading"),
+                    );
                 }
                 OwnedAction::FocusSearch => {
-                    click_named(app, &format!("{base}-query"), Some("select-country-heading"));
+                    click_named(
+                        app,
+                        &format!("{base}-query"),
+                        Some("select-country-heading"),
+                    );
                 }
                 OwnedAction::Search(query) => type_text(app, &query),
                 OwnedAction::Choose(value) => {

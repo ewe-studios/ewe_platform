@@ -68,6 +68,16 @@ pub enum BrowserError {
         after_ms: u64,
     },
 
+    /// The page renderer stopped responding to liveness probes beyond `page_silent_after`.
+    #[display("renderer hung during '{op}' (page silent for {silent_for_ms}ms)")]
+    #[from(ignore)]
+    HungRenderer {
+        /// The operation in flight when the renderer stopped responding.
+        op: String,
+        /// Configured silence threshold in milliseconds.
+        silent_for_ms: u64,
+    },
+
     /// The protocol connection ended, so the command can never be answered.
     #[display("connection lost: {reason}")]
     #[from(ignore)]
@@ -90,6 +100,37 @@ pub enum BrowserError {
         expected: String,
         /// What was observed.
         actual: String,
+    },
+
+    /// A click target is hidden or covered by another element at the click point.
+    #[display("element `{selector}` at ({x:.1}, {y:.1}) is obstructed by `{obstructed_by}`")]
+    Obstructed {
+        /// The target locator selector.
+        selector: String,
+        /// The click X coordinate in CSS pixels.
+        x: f64,
+        /// The click Y coordinate in CSS pixels.
+        y: f64,
+        /// A concise descriptor of the obstructing element or visibility failure.
+        obstructed_by: String,
+    },
+
+    /// The page layout shifted during screenshot capture across all allowed retries.
+    #[display("screenshot layout shifted across {attempts} attempt(s): {reason}")]
+    UnstableScreenshot {
+        /// Number of capture attempts made.
+        attempts: u32,
+        /// Description of the layout or revision drift.
+        reason: String,
+    },
+
+    /// All slots in the single-occupancy browser pool are busy until the acquire timeout.
+    #[display("browser pool exhausted ({max_browsers} active browser(s)) after {after_ms}ms")]
+    PoolExhausted {
+        /// Configured maximum pooled browsers.
+        max_browsers: usize,
+        /// Elapsed wait time in milliseconds.
+        after_ms: u64,
     },
 
     /// An I/O error (process spawn, file write, …).

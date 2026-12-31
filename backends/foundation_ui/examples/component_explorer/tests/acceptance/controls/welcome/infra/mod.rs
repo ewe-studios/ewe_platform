@@ -35,10 +35,9 @@ impl WelcomePanel for DesktopWelcome {
                 } else {
                     "welcome-scroll"
                 };
-                if let (Some(viewport), Some(target)) = (
-                    self.app.named_bounds(scroller),
-                    self.app.named_bounds(name),
-                ) {
+                if let (Some(viewport), Some(target)) =
+                    (self.app.named_bounds(scroller), self.app.named_bounds(name))
+                {
                     let current = self
                         .app
                         .vertical_scroll_offset(scroller)
@@ -117,13 +116,12 @@ impl WelcomePanel for DesktopWelcome {
     }
 
     fn scroll_offset(&mut self, name: &str) -> impl Future<Output = Option<f32>> {
-        let target = if name == "welcome-scroll"
-            && self.app.named_bounds("panel-detail-scroll").is_some()
-        {
-            "panel-detail-scroll"
-        } else {
-            name
-        };
+        let target =
+            if name == "welcome-scroll" && self.app.named_bounds("panel-detail-scroll").is_some() {
+                "panel-detail-scroll"
+            } else {
+                name
+            };
         ready(self.app.vertical_scroll_offset(target).map(f32::from))
     }
 }

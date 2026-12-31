@@ -452,11 +452,7 @@ impl<'a, D: TreePanel> TreeSpec<'a, D> {
 
         self.tree.when(Press(Escape)).await;
         self.tree
-            .then(&[
-                Visible(Open, false),
-                Focused(TreeRs),
-                CommandCount(0),
-            ])
+            .then(&[Visible(Open, false), Focused(TreeRs), CommandCount(0)])
             .await;
 
         self.tree

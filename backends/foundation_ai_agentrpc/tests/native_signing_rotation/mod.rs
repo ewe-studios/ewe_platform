@@ -3,7 +3,7 @@ use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, mpsc};
+use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use ed25519_compact::{KeyPair, Seed};
@@ -101,13 +101,11 @@ impl InitialHost {
     }
 
     fn stop(&mut self) {
-        assert!(
-            Command::new("/bin/kill")
-                .args(["-TERM", &self.0.id().to_string()])
-                .status()
-                .expect("stop the old host")
-                .success()
-        );
+        assert!(Command::new("/bin/kill")
+            .args(["-TERM", &self.0.id().to_string()])
+            .status()
+            .expect("stop the old host")
+            .success());
         let deadline = std::time::Instant::now() + Duration::from_secs(30);
         loop {
             if let Some(status) = self.0.try_wait().expect("wait for the old host") {

@@ -76,10 +76,7 @@ impl IosAlertDialog<'_> {
                 }
             }
         }
-        self.driver
-            .read_element(id)
-            .await
-            .is_ok_and(|state| state.exists)
+        false
     }
 
     async fn frame(&mut self, target: Target) -> Option<(f64, f64, f64, f64)> {
@@ -130,13 +127,23 @@ impl AlertDialogPanel for IosAlertDialog<'_> {
     }
 
     async fn visible(&mut self, target: Target) -> bool {
-        if Self::is_gallery_target(target) {
-            let _ = self.scroll_to_element(target.id()).await;
-        }
-        self.driver
+        if self
+            .driver
             .read_element(target.id())
             .await
             .is_ok_and(|state| state.exists)
+        {
+            return true;
+        }
+        if Self::is_gallery_target(target) {
+            let _ = self.scroll_to_element(target.id()).await;
+            return self
+                .driver
+                .read_element(target.id())
+                .await
+                .is_ok_and(|state| state.exists);
+        }
+        false
     }
 
     async fn opener_restored(&mut self, opener: Target) -> bool {
@@ -148,10 +155,11 @@ impl AlertDialogPanel for IosAlertDialog<'_> {
     }
 
     async fn text(&mut self, target: Target) -> Option<String> {
-        if Self::is_gallery_target(target) {
+        let mut state = self.driver.read_element(target.id()).await.ok()?;
+        if !state.exists && Self::is_gallery_target(target) {
             let _ = self.scroll_to_element(target.id()).await;
+            state = self.driver.read_element(target.id()).await.ok()?;
         }
-        let state = self.driver.read_element(target.id()).await.ok()?;
         if !state.exists {
             return None;
         }
@@ -180,13 +188,13 @@ impl AlertDialogPanel for IosAlertDialog<'_> {
                     && (xw - fw).abs() <= 4.0
             }
             Layout::HorizontalActions => {
-                let Some((cx, cy, _, _)) = self.frame(Target::Confirm).await else {
+                let Some((cx, cy, _, ch)) = self.frame(Target::Confirm).await else {
                     return false;
                 };
-                let Some((xx, xy, xw, _)) = self.frame(Target::Cancel).await else {
+                let Some((xx, xy, xw, xh)) = self.frame(Target::Cancel).await else {
                     return false;
                 };
-                cx >= xx + xw - 2.0 && (cy - xy).abs() <= 4.0
+                cx >= xx + xw - 2.0 && ((cy + ch / 2.0) - (xy + xh / 2.0)).abs() <= 4.0
             }
             Layout::FullWidthConfirm => {
                 let Some((_, _, fw, _)) = self.frame(Target::Footer).await else {
@@ -207,16 +215,23 @@ impl AlertDialogPanel for IosAlertDialog<'_> {
                 ix + iw <= tx + 2.0 && (iy - ty).abs() <= 6.0
             }
             Layout::HeaderIconTopCentered => {
-                let Some((mx, _, mw, _)) = self.frame(Target::Modal).await else {
-                    return false;
-                };
                 let Some((ix, iy, iw, ih)) = self.frame(Target::Icon).await else {
                     return false;
                 };
                 let Some((_, ty, _, _)) = self.frame(Target::Title).await else {
                     return false;
                 };
-                iy + ih <= ty + 2.0 && ((ix + iw / 2.0) - (mx + mw / 2.0)).abs() <= 6.0
+                let container = match self.frame(Target::Modal).await {
+                    Some((mx, my, mw, mh)) if my <= iy && my + mh >= iy + ih => Some((mx, mw)),
+                    _ => self
+                        .frame(Target::Footer)
+                        .await
+                        .map(|(fx, _, fw, _)| (fx, fw)),
+                };
+                let Some((cx, cw)) = container else {
+                    return false;
+                };
+                iy + ih <= ty + 2.0 && ((ix + iw / 2.0) - (cx + cw / 2.0)).abs() <= 6.0
             }
             Layout::CrossInHeader => {
                 let Some((mx, _, mw, _)) = self.frame(Target::Modal).await else {

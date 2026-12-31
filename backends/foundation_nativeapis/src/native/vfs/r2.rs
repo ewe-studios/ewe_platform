@@ -11,7 +11,7 @@ use crate::shared::vfs::durable::vfs::{
 };
 use crate::shared::vfs::durable::{ObjectStore, ObjectVfsConfig, Provider, ProviderSettings};
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     DurableStreamVfs, NotifierRef, StreamName, VfsEntry, VfsError, VfsFuture, VfsMeta, VfsOffset,
 };
 use std::sync::Arc;

@@ -17,6 +17,19 @@ fn server_spec(name: impl Into<String>) -> StillVisualSpec {
         .with_render_mode(VisualRenderMode::ServerRendered)
 }
 
+fn click_and_wait_frame(page: &WebVisualPage<'_>, element_id: &str) {
+    let before = page
+        .eval("window.__primalFrames?.seq ?? 0")
+        .as_u64()
+        .unwrap_or(0);
+    page.click_id(element_id);
+    page.wait_for_condition(
+        &format!("server frame after clicking #{element_id}"),
+        &format!("(window.__primalFrames?.seq ?? 0) > {before}"),
+    );
+    page.settle_reactive();
+}
+
 fn assert_section_light_and_dark(
     page: &WebVisualPage<'_>,
     config: VisualCaptureConfig,
@@ -146,12 +159,12 @@ fn checkbox_web_toggle_checked_and_unchecked_interaction() {
             .capture_element("#checkbox-default-frame")
             .expect("Capture Checkbox Default section before toggle");
 
-        page.click_id("checkbox-updates");
+        click_and_wait_frame(page, "checkbox-updates");
         page.wait_for_condition(
             "Product updates checked",
             "document.getElementById('checkbox-updates')?.checked === true",
         );
-        page.click_id("checkbox-remember");
+        click_and_wait_frame(page, "checkbox-remember");
         page.wait_for_condition(
             "Remember this device unchecked",
             "document.getElementById('checkbox-remember')?.checked === false",
@@ -197,7 +210,7 @@ fn checkbox_web_indeterminate_group_interaction() {
             .capture_element("#checkbox-indeterminate-frame")
             .expect("Capture Indeterminate section in initial mixed state");
 
-        page.click_id("checkbox-all");
+        click_and_wait_frame(page, "checkbox-all");
         page.wait_for_condition(
             "All files and children checked",
             "document.getElementById('checkbox-all')?.checked === true \
@@ -235,7 +248,7 @@ fn checkbox_web_indeterminate_group_interaction() {
         );
 
         page.set_theme("light");
-        page.click_id("checkbox-all");
+        click_and_wait_frame(page, "checkbox-all");
         page.wait_for_condition(
             "All files and children unchecked",
             "document.getElementById('checkbox-all')?.checked === false \

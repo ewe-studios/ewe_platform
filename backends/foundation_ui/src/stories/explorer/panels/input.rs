@@ -58,18 +58,102 @@ const COMPLETION_VARS: [(&str, &str); 8] = [
 ];
 
 const CONTENT_TYPES: [(&str, &str, InputPurpose, &str, &str, bool); 12] = [
-    ("input-ct-name", "Name", InputPurpose::Name, "Full name", "Jane Doe", false),
-    ("input-ct-username", "Username", InputPurpose::Username, "Username", "jane.doe", false),
-    ("input-ct-password", "Password", InputPurpose::Password, "Current password", "current-password", true),
-    ("input-ct-new-password", "New password", InputPurpose::NewPassword, "New password", "new-password", true),
-    ("input-ct-otp", "One-time code", InputPurpose::OneTimeCode, "123456", "123456", false),
-    ("input-ct-email", "Email", InputPurpose::Email, "Email address", "jane.doe@example.com", false),
-    ("input-ct-phone", "Telephone", InputPurpose::Telephone, "Telephone number", "+1 415 555 0198", false),
-    ("input-ct-url", "URL", InputPurpose::Url, "Website URL", "https://example.com", false),
-    ("input-ct-card", "Credit card number", InputPurpose::CreditCardNumber, "Card number", "4242 4242 4242 4242", false),
-    ("input-ct-exp", "Credit card expiration", InputPurpose::CreditCardExpiration, "MM/YY", "12/28", false),
-    ("input-ct-cvc", "Credit card security code", InputPurpose::CreditCardSecurityCode, "CVC", "123", true),
-    ("input-ct-postal", "Postal code", InputPurpose::PostalCode, "Postal code", "94107", false),
+    (
+        "input-ct-name",
+        "Name",
+        InputPurpose::Name,
+        "Full name",
+        "Jane Doe",
+        false,
+    ),
+    (
+        "input-ct-username",
+        "Username",
+        InputPurpose::Username,
+        "Username",
+        "jane.doe",
+        false,
+    ),
+    (
+        "input-ct-password",
+        "Password",
+        InputPurpose::Password,
+        "Current password",
+        "current-password",
+        true,
+    ),
+    (
+        "input-ct-new-password",
+        "New password",
+        InputPurpose::NewPassword,
+        "New password",
+        "new-password",
+        true,
+    ),
+    (
+        "input-ct-otp",
+        "One-time code",
+        InputPurpose::OneTimeCode,
+        "123456",
+        "123456",
+        false,
+    ),
+    (
+        "input-ct-email",
+        "Email",
+        InputPurpose::Email,
+        "Email address",
+        "jane.doe@example.com",
+        false,
+    ),
+    (
+        "input-ct-phone",
+        "Telephone",
+        InputPurpose::Telephone,
+        "Telephone number",
+        "+1 415 555 0198",
+        false,
+    ),
+    (
+        "input-ct-url",
+        "URL",
+        InputPurpose::Url,
+        "Website URL",
+        "https://example.com",
+        false,
+    ),
+    (
+        "input-ct-card",
+        "Credit card number",
+        InputPurpose::CreditCardNumber,
+        "Card number",
+        "4242 4242 4242 4242",
+        false,
+    ),
+    (
+        "input-ct-exp",
+        "Credit card expiration",
+        InputPurpose::CreditCardExpiration,
+        "MM/YY",
+        "12/28",
+        false,
+    ),
+    (
+        "input-ct-cvc",
+        "Credit card security code",
+        InputPurpose::CreditCardSecurityCode,
+        "CVC",
+        "123",
+        true,
+    ),
+    (
+        "input-ct-postal",
+        "Postal code",
+        InputPurpose::PostalCode,
+        "Postal code",
+        "94107",
+        false,
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -336,8 +420,10 @@ fn icon_btn<const SERVER: bool>(
     let mut icon = Icon::new(format!("{id}-icon"), label.to_owned())
         .with_utility_classes("icon-tint kit-ig-btn-icon")
         .render(asset.to_owned());
-    icon.attributes
-        .extend([("width".into(), "14".into()), ("height".into(), "14".into())]);
+    icon.attributes.extend([
+        ("width".into(), "14".into()),
+        ("height".into(), "14".into()),
+    ]);
     let mut btn = Button::new(id, label.to_owned(), action.to_owned())
         .with_value(value.to_owned())
         .with_utility_classes(format!("kit-ig-icon-btn center-face {classes}"));
@@ -353,7 +439,15 @@ fn clear_btn<const SERVER: bool>(
     action: &str,
     enabled: bool,
 ) -> Html {
-    icon_btn::<SERVER>(id, "Clear", value, "/explorer-media/close.svg", "", action, enabled)
+    icon_btn::<SERVER>(
+        id,
+        "Clear",
+        value,
+        "/explorer-media/close.svg",
+        "",
+        action,
+        enabled,
+    )
 }
 
 fn info_btn<const SERVER: bool>(id: &'static str, action: &str, enabled: bool) -> Html {
@@ -417,32 +511,35 @@ fn render_toolbar<const SERVER: bool>(state: &State, action: &str) -> Html {
         action,
         true,
     );
-    let menu = state.size_open.then(|| {
-        let items = InputSizeChoice::ALL
-            .into_iter()
-            .map(|choice| {
-                let mut btn = Button::new(
-                    format!("input-story-size-{}", choice.key()),
-                    choice.label(),
-                    action.to_owned(),
-                )
-                .with_value(format!("size:{}", choice.key()))
-                .with_utility_classes("picker-option menu-item")
-                .with_selected(choice == state.story_size);
-                if SERVER {
-                    btn = btn.with_action_state();
-                }
-                btn.render(true)
+    let menu = state
+        .size_open
+        .then(|| {
+            let items = InputSizeChoice::ALL
+                .into_iter()
+                .map(|choice| {
+                    let mut btn = Button::new(
+                        format!("input-story-size-{}", choice.key()),
+                        choice.label(),
+                        action.to_owned(),
+                    )
+                    .with_value(format!("size:{}", choice.key()))
+                    .with_utility_classes("picker-option menu-item")
+                    .with_selected(choice == state.story_size);
+                    if SERVER {
+                        btn = btn.with_action_state();
+                    }
+                    btn.render(true)
+                })
+                .collect::<Vec<_>>();
+            let mut popup = Popover::new("input-story-size-menu", "Select size")
+                .with_anchor("input-story-size")
+                .with_utility_classes("kit-textarea-size-menu");
+            popup.open();
+            popup.render(foundation_ui_runtime::html! {
+                <Stack width="126" spacing="2">{items}</Stack>
             })
-            .collect::<Vec<_>>();
-        let mut popup = Popover::new("input-story-size-menu", "Select size")
-            .with_anchor("input-story-size")
-            .with_utility_classes("kit-textarea-size-menu");
-        popup.open();
-        popup.render(foundation_ui_runtime::html! {
-            <Stack width="126" spacing="2">{items}</Stack>
         })
-    }).flatten();
+        .flatten();
     foundation_ui_runtime::html! {
         <Stack class="kit-textarea-toolbar" align="end">
             <Stack>{trigger}{menu}</Stack>
@@ -458,14 +555,17 @@ fn render_upper_sections<const SERVER: bool>(
 ) -> Vec<Html> {
     let mut default_group = InputGroup::new(
         "input-default-1-group",
-        input_field::<SERVER>("input-default-1", "Default text", size, action)
-            .with_public_draft(),
+        input_field::<SERVER>("input-default-1", "Default text", size, action).with_public_draft(),
     )
     .with_size(size)
     .with_utility_classes("kit-ig-frame");
     if !state.input1.is_empty() {
-        default_group =
-            default_group.with_inline_end(clear_btn::<SERVER>("input-default-1-clear", "clear:input1", action, true));
+        default_group = default_group.with_inline_end(clear_btn::<SERVER>(
+            "input-default-1-clear",
+            "clear:input1",
+            action,
+            true,
+        ));
     }
     let email_input = input_field::<SERVER>("input-default-2", "Email", size, action)
         .with_email_role()
@@ -527,8 +627,8 @@ fn render_upper_sections<const SERVER: bool>(
                 } else {
                     "/explorer-media/eye.svg"
                 };
-                let mut field = input_field::<SERVER>(id, label, size, action)
-                    .with_placeholder(placeholder);
+                let mut field =
+                    input_field::<SERVER>(id, label, size, action).with_placeholder(placeholder);
                 if revealed {
                     // Keep the content-type role class while showing plain text.
                     field = field.with_utility_classes(purpose.class());
@@ -840,7 +940,9 @@ fn render_middle_sections<const SERVER: bool>(
             "input-escape-sec",
             "Clear on Escape",
             "Clear a value with its action or Escape.",
-            narrow_col(vec![escape_group.render_frame(state.escape_text.clone(), true)]),
+            narrow_col(vec![
+                escape_group.render_frame(state.escape_text.clone(), true)
+            ]),
         ),
     ]
 }
@@ -853,11 +955,12 @@ fn render_lower_sections<const SERVER: bool>(
 ) -> Vec<Html> {
     let focused_readout = TextInput::focused_value("input-focused-value", "Value: None");
 
-    let custom_input = input_field::<SERVER>("input-custom-field", "Custom appearance", size, action)
-        .with_appearance(false)
-        .with_placeholder("Custom Input use monospace, 0123456789.")
-        .with_utility_classes("kit-input-custom-field")
-        .render(state.custom_text.clone());
+    let custom_input =
+        input_field::<SERVER>("input-custom-field", "Custom appearance", size, action)
+            .with_appearance(false)
+            .with_placeholder("Custom Input use monospace, 0123456789.")
+            .with_utility_classes("kit-input-custom-field")
+            .render(state.custom_text.clone());
 
     let context_field = input_field::<SERVER>("input-context-field", "Context menu", size, action)
         .with_placeholder("Input with custom context menu...")
@@ -871,36 +974,39 @@ fn render_lower_sections<const SERVER: bool>(
         action,
         true,
     );
-    let context_menu = state.context_open.then(|| {
-        let custom = text_btn::<SERVER>(
-            "input-context-custom",
-            "Custom Action",
-            "context:custom",
-            "menu-item",
-            action,
-            true,
-        );
-        let copy = Button::new("input-context-copy", "Copy", action.to_owned())
-            .with_value(state.context_text.clone())
-            .with_utility_classes(format!("menu-item {CLIPBOARD_VALUE_CLASS}"))
-            .render(!state.context_text.is_empty());
-        let paste = context_field
-            .paste_action(
-                Button::new("input-context-paste", "Paste", action.to_owned())
-                    .with_utility_classes("menu-item"),
-            )
-            .render(true);
-        let close = CancelButton::new("input-context-close", "Cancel", action.to_owned())
-            .with_value("context:close")
-            .with_utility_classes("menu-item")
-            .render(true);
-        let mut popup = Popover::new("input-context-popup", "Context menu")
-            .with_anchor("input-context-field");
-        popup.open();
-        popup.render(foundation_ui_runtime::html! {
-            <Stack width="188" spacing="2">{custom}{copy}{paste}{close}</Stack>
+    let context_menu = state
+        .context_open
+        .then(|| {
+            let custom = text_btn::<SERVER>(
+                "input-context-custom",
+                "Custom Action",
+                "context:custom",
+                "menu-item",
+                action,
+                true,
+            );
+            let copy = Button::new("input-context-copy", "Copy", action.to_owned())
+                .with_value(state.context_text.clone())
+                .with_utility_classes(format!("menu-item {CLIPBOARD_VALUE_CLASS}"))
+                .render(!state.context_text.is_empty());
+            let paste = context_field
+                .paste_action(
+                    Button::new("input-context-paste", "Paste", action.to_owned())
+                        .with_utility_classes("menu-item"),
+                )
+                .render(true);
+            let close = CancelButton::new("input-context-close", "Cancel", action.to_owned())
+                .with_value("context:close")
+                .with_utility_classes("menu-item")
+                .render(true);
+            let mut popup = Popover::new("input-context-popup", "Context menu")
+                .with_anchor("input-context-field");
+            popup.open();
+            popup.render(foundation_ui_runtime::html! {
+                <Stack width="188" spacing="2">{custom}{copy}{paste}{close}</Stack>
+            })
         })
-    }).flatten();
+        .flatten();
     let context_status = state.context_status.as_ref().map(|status| {
         let status = status.clone();
         foundation_ui_runtime::html! {
@@ -919,67 +1025,81 @@ fn render_lower_sections<const SERVER: bool>(
         .with_placeholder("Metric, such as cpu.load")
         .with_submit(action.to_owned())
         .render(state.metric.clone());
-    let metric_menu = state.metric_open.then(|| {
-        let query = state.metric.to_ascii_lowercase();
-        let items = METRICS
-            .into_iter()
-            .filter(|item| item.contains(&query) && *item != query)
-            .enumerate()
-            .map(|(ix, item)| {
-                text_btn::<SERVER>(
-                    &format!("input-metric-item-{ix}"),
-                    item,
-                    &format!("metric:{item}"),
-                    "menu-item",
-                    action,
-                    true,
-                )
-            })
-            .collect::<Vec<_>>();
-        (!items.is_empty()).then(|| {
-            let mut popup = Popover::new("input-metric-popup", "Metric suggestions")
-                .with_anchor("input-metric-field");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="512" spacing="2">{items}</Stack>
-            })
-        }).flatten()
-    }).flatten();
+    let metric_menu = state
+        .metric_open
+        .then(|| {
+            let query = state.metric.to_ascii_lowercase();
+            let items = METRICS
+                .into_iter()
+                .filter(|item| item.contains(&query) && *item != query)
+                .enumerate()
+                .map(|(ix, item)| {
+                    text_btn::<SERVER>(
+                        &format!("input-metric-item-{ix}"),
+                        item,
+                        &format!("metric:{item}"),
+                        "menu-item",
+                        action,
+                        true,
+                    )
+                })
+                .collect::<Vec<_>>();
+            (!items.is_empty())
+                .then(|| {
+                    let mut popup = Popover::new("input-metric-popup", "Metric suggestions")
+                        .with_anchor("input-metric-field");
+                    popup.open();
+                    popup.render(foundation_ui_runtime::html! {
+                        <Stack width="512" spacing="2">{items}</Stack>
+                    })
+                })
+                .flatten()
+        })
+        .flatten();
 
-    let completion_input =
-        input_field::<SERVER>("input-completion-field", "Variable completion", size, action)
-            .with_placeholder("Type $ to complete a variable")
-            .with_submit(action.to_owned())
-            .render(state.completion.clone());
-    let completion_menu = state.completion_open.then(|| {
-        let query = state
-            .completion
-            .rsplit_once('$')
-            .map_or_default(|(_, q)| q.to_ascii_lowercase());
-        let items = COMPLETION_VARS
-            .into_iter()
-            .filter(|(name, _)| name.to_ascii_lowercase().contains(&query))
-            .enumerate()
-            .map(|(ix, (name, desc))| {
-                text_btn::<SERVER>(
-                    &format!("input-completion-item-{ix}"),
-                    &format!("{name}  {desc}"),
-                    &format!("complete:{name}"),
-                    "menu-item",
-                    action,
-                    true,
-                )
-            })
-            .collect::<Vec<_>>();
-        (!items.is_empty()).then(|| {
-            let mut popup = Popover::new("input-completion-popup", "Variable completion")
-                .with_anchor("input-completion-field");
-            popup.open();
-            popup.render(foundation_ui_runtime::html! {
-                <Stack width="288" spacing="2">{items}</Stack>
-            })
-        }).flatten()
-    }).flatten();
+    let completion_input = input_field::<SERVER>(
+        "input-completion-field",
+        "Variable completion",
+        size,
+        action,
+    )
+    .with_placeholder("Type $ to complete a variable")
+    .with_submit(action.to_owned())
+    .render(state.completion.clone());
+    let completion_menu = state
+        .completion_open
+        .then(|| {
+            let query = state
+                .completion
+                .rsplit_once('$')
+                .map_or_default(|(_, q)| q.to_ascii_lowercase());
+            let items = COMPLETION_VARS
+                .into_iter()
+                .filter(|(name, _)| name.to_ascii_lowercase().contains(&query))
+                .enumerate()
+                .map(|(ix, (name, desc))| {
+                    text_btn::<SERVER>(
+                        &format!("input-completion-item-{ix}"),
+                        &format!("{name}  {desc}"),
+                        &format!("complete:{name}"),
+                        "menu-item",
+                        action,
+                        true,
+                    )
+                })
+                .collect::<Vec<_>>();
+            (!items.is_empty())
+                .then(|| {
+                    let mut popup = Popover::new("input-completion-popup", "Variable completion")
+                        .with_anchor("input-completion-field");
+                    popup.open();
+                    popup.render(foundation_ui_runtime::html! {
+                        <Stack width="288" spacing="2">{items}</Stack>
+                    })
+                })
+                .flatten()
+        })
+        .flatten();
     let completion_status = state.completion_status.clone();
 
     let focused_box = foundation_ui_runtime::html! {
@@ -1067,7 +1187,11 @@ fn render_single_tokens<const SERVER: bool>(
         ("cmd", InlineTokenKind::Command, "input-single-tokens-cmd"),
         ("img", InlineTokenKind::Image, "input-single-tokens-img"),
         ("skill", InlineTokenKind::Skill, "input-single-tokens-skill"),
-        ("mention", InlineTokenKind::Mention, "input-single-tokens-mention"),
+        (
+            "mention",
+            InlineTokenKind::Mention,
+            "input-single-tokens-mention",
+        ),
     ];
     let mut group = InputGroup::new("input-single-tokens-group", editor)
         .with_size(size)
@@ -1154,7 +1278,14 @@ fn render_single_tokens<const SERVER: bool>(
     let raw_text = tokens.text.clone();
     let refs_text = refs
         .iter()
-        .map(|item| format!("{} {}..{}", item.kind.id(), item.range.start, item.range.end))
+        .map(|item| {
+            format!(
+                "{} {}..{}",
+                item.kind.id(),
+                item.range.start,
+                item.range.end
+            )
+        })
         .collect::<Vec<_>>()
         .join(", ");
     let tokens_row = (!refs.is_empty()).then(|| {
@@ -1438,7 +1569,9 @@ fn submit<const SERVER: bool, T>(
             }
             return Ok(());
         }
-        if site.owns(document, "input-default-2", event) || site.owns(document, "input-preview", event) {
+        if site.owns(document, "input-default-2", event)
+            || site.owns(document, "input-preview", event)
+        {
             document.panel_state.input.input2 = value;
             return Ok(());
         }
@@ -1536,7 +1669,12 @@ fn submit<const SERVER: bool, T>(
         if site.owns(document, "input-single-tokens", event) {
             let state = &mut document.panel_state.input;
             if !state.single_tokens.readonly && !state.single_tokens.disabled {
+                let before_refs = !state.single_tokens.references().is_empty();
                 state.single_tokens.text = value;
+                let after_refs = !state.single_tokens.references().is_empty();
+                if before_refs != after_refs || !after_refs {
+                    return site.replace::<SERVER>(ctx, document, "Input");
+                }
                 return site.refresh::<SERVER>(
                     ctx,
                     document,

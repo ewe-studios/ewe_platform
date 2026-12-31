@@ -1,4 +1,9 @@
 import SwiftUI
+#if os(iOS)
+  import UIKit
+#elseif os(macOS)
+  import AppKit
+#endif
 
 /// Configurable layout and auto-dismiss timing for hoisted floating notifications on Apple platforms.
 public struct EweFloatingNotificationConfig: Sendable, Equatable {
@@ -162,6 +167,8 @@ struct EwePercentMaxWidthLayout: Layout {
   let onSelect: (String) -> Void
   @State private var dragHue: Double? = nil
   @State private var dragSat: Double? = nil
+  @State private var isDragging = false
+  @State private var lastSent: String? = nil
 
   private var parsed: (Double, Double) {
     if let valueText {
@@ -190,7 +197,11 @@ struct EwePercentMaxWidthLayout: Layout {
     let sat = min(100.0, max(0.0, (clamped / maxR) * 100.0))
     dragHue = deg
     dragSat = sat
-    onSelect("\(Int(deg.rounded())),\(Int(sat.rounded()))")
+    let payload = "\(Int(deg.rounded())),\(Int(sat.rounded()))"
+    if payload != lastSent {
+      lastSent = payload
+      onSelect(payload)
+    }
   }
 
   var body: some View {
@@ -225,18 +236,28 @@ struct EwePercentMaxWidthLayout: Layout {
           .overlay(Circle().stroke(Color.black.opacity(0.28), lineWidth: 1).padding(-1.25))
           .shadow(color: .black.opacity(0.32), radius: 3, y: 1)
           .position(x: thumbX, y: thumbY)
+          .allowsHitTesting(false)
       }
       .frame(width: proxy.size.width, height: proxy.size.height)
       .contentShape(Rectangle())
       .gesture(
-        DragGesture(minimumDistance: 0)
-          .onChanged { value in update(location: value.location, size: proxy.size) }
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+          .onChanged { value in
+            isDragging = true
+            update(location: value.location, size: proxy.size)
+          }
           .onEnded { value in
             update(location: value.location, size: proxy.size)
-            dragHue = nil
-            dragSat = nil
+            isDragging = false
           }
       )
+      .onChange(of: valueText) { _, _ in
+        if !isDragging {
+          dragHue = nil
+          dragSat = nil
+          lastSent = nil
+        }
+      }
     }
   }
 }
@@ -250,6 +271,43 @@ struct EwePercentMaxWidthLayout: Layout {
   var classes: Set<String> = []
   var readings: [String: String] = [:]
   @State private var selectedMark: (name: String, label: String, normalized: CGPoint)? = nil
+  @Environment(\.colorScheme) private var colorScheme
+
+  private func ensureGridContrast(_ color: Color, dark: Bool, isRadar: Bool) -> Color {
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 1
+    #if os(iOS)
+      guard UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a) else {
+        return color
+      }
+    #elseif os(macOS)
+      guard let srgb = NSColor(color).usingColorSpace(.sRGB) else {
+        return color
+      }
+      srgb.getRed(&r, green: &g, blue: &b, alpha: &a)
+    #endif
+    let bgR: CGFloat = dark ? 36 : 234
+    let bgG: CGFloat = dark ? 36 : 235
+    let bgB: CGFloat = dark ? 41 : 240
+    let compR = (r * 255) * a + bgR * (1 - a)
+    let compG = (g * 255) * a + bgG * (1 - a)
+    let compB = (b * 255) * a + bgB * (1 - a)
+    let bgLuma = 0.2126 * bgR + 0.7152 * bgG + 0.0722 * bgB
+    let blendedLuma = 0.2126 * compR + 0.7152 * compG + 0.0722 * compB
+    let signedDelta = dark ? (blendedLuma - bgLuma) : (bgLuma - blendedLuma)
+    if isRadar {
+      if signedDelta >= 38 { return color }
+      return dark
+        ? Color(.sRGB, red: 244 / 255, green: 244 / 255, blue: 247 / 255, opacity: 92 / 255)
+        : Color(.sRGB, red: 71 / 255, green: 85 / 255, blue: 105 / 255, opacity: 92 / 255)
+    }
+    if signedDelta >= 22 { return color }
+    return dark
+      ? Color(.sRGB, red: 244 / 255, green: 244 / 255, blue: 247 / 255, opacity: 46 / 255)
+      : Color(.sRGB, red: 71 / 255, green: 85 / 255, blue: 105 / 255, opacity: 46 / 255)
+  }
 
   private var isInteractiveChart: Bool {
     drawing.marks.count > 1 && !classes.contains("icon") && !classes.contains("decorative-icon")
@@ -344,12 +402,14 @@ struct EwePercentMaxWidthLayout: Layout {
             CGPoint(x: b.originX + CGFloat(x) * b.scaleX, y: b.originY + CGFloat(y) * b.scaleY)
           }
 
+          let isDark = colorScheme == .dark
           // 1. Background plot grid.
-          if style.plotGridIntervals > 0, let gridColor = style.plotGridColor {
+          if style.plotGridIntervals > 0, let rawGridColor = style.plotGridColor {
+            let gridColor = ensureGridContrast(rawGridColor, dark: isDark, isRadar: false)
             let extent = style.plotGridVertical ? b.scaleX : b.scaleY
             let spanLen = max(0, extent - style.plotGridTop - style.plotGridBottom)
             let axisIdx = min(style.plotGridIntervals, max(0, style.plotGridAxis ?? style.plotGridIntervals))
-            let axisColor = style.plotGridAxisColor ?? gridColor
+            let axisColor = ensureGridContrast(style.plotGridAxisColor ?? gridColor, dark: isDark, isRadar: false)
             for i in 0...style.plotGridIntervals {
               if i == style.plotGridIntervals && axisIdx > 0 && axisIdx < style.plotGridIntervals { continue }
               let pos = min(max(0, extent - 1), style.plotGridTop + spanLen * CGFloat(i) / CGFloat(style.plotGridIntervals))
@@ -376,8 +436,14 @@ struct EwePercentMaxWidthLayout: Layout {
             let alpha = Double(rgba & 0xff) / 255.0
             let dimFactor = (dimOthers && mark.strokeWidth <= 0 && mark.name != selectedMark?.name) ? 0.55 : 1.0
             let color: Color
-            if isGrid, let gc = style.drawingGridColor {
-              color = gc
+            if isGrid {
+              let rawGrid = style.drawingGridColor ?? Color(
+                .sRGB,
+                red: Double((rgba >> 24) & 0xff) / 255.0,
+                green: Double((rgba >> 16) & 0xff) / 255.0,
+                blue: Double((rgba >> 8) & 0xff) / 255.0,
+                opacity: alpha)
+              color = ensureGridContrast(rawGrid, dark: isDark, isRadar: true)
             } else if let tintColor {
               color = tintColor.opacity(alpha * dimFactor)
             } else {
@@ -526,6 +592,82 @@ struct EwePercentMaxWidthLayout: Layout {
   }
 }
 
+/// Horizontal or vertical separator line with optional dashed style and centered label.
+@MainActor struct EweSeparatorView<Label: View>: View {
+  let vertical: Bool
+  let dashed: Bool
+  let color: Color
+  let hasLabel: Bool
+  @ViewBuilder let label: () -> Label
+
+  @ViewBuilder
+  private func rule() -> some View {
+    if dashed {
+      EweSeparatorLineShape(vertical: vertical)
+        .stroke(color, style: StrokeStyle(lineWidth: 1, dash: [4, 2]))
+        .frame(
+          minWidth: vertical ? 1 : 0,
+          maxWidth: vertical ? 1 : .infinity,
+          minHeight: vertical ? 0 : 1,
+          maxHeight: vertical ? .infinity : 1
+        )
+    } else {
+      Rectangle()
+        .fill(color)
+        .frame(
+          minWidth: vertical ? 1 : 0,
+          maxWidth: vertical ? 1 : .infinity,
+          minHeight: vertical ? 0 : 1,
+          maxHeight: vertical ? .infinity : 1
+        )
+    }
+  }
+
+  var body: some View {
+    if vertical {
+      VStack(spacing: 0) {
+        rule()
+        if hasLabel {
+          label()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .fixedSize()
+          rule()
+        }
+      }
+      .frame(minHeight: 12)
+    } else {
+      HStack(spacing: 0) {
+        rule()
+        if hasLabel {
+          label()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .fixedSize()
+          rule()
+        }
+      }
+      .frame(maxWidth: .infinity)
+    }
+  }
+}
+
+private struct EweSeparatorLineShape: Shape {
+  let vertical: Bool
+
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    if vertical {
+      path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+      path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+    } else {
+      path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+      path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+    }
+    return path
+  }
+}
+
 /// Circular progress ring rendered with SwiftUI Circle().trim.
 @MainActor struct EweProgressRing: View {
   let percent: Double
@@ -578,12 +720,19 @@ struct EwePercentMaxWidthLayout: Layout {
   let gap: CGFloat
   let preferredWidth: CGFloat?
   let preferredHeight: CGFloat?
+  var canPrevious: Bool = false
+  var canNext: Bool = false
+  var onPrevious: (() -> Void)? = nil
+  var onNext: (() -> Void)? = nil
   @ViewBuilder let slide: (NodeRecord) -> Slide
+  @Environment(\.layoutDirection) private var layoutDirection
+
+  private var isRtl: Bool { layoutDirection == .rightToLeft }
 
   var body: some View {
     let safeVisible = max(1, visible)
     let clampedPos = max(0, min(position, max(0, nodes.count - safeVisible)))
-    GeometryReader { proxy in
+    let base = GeometryReader { proxy in
       let viewportWidth = max(1, proxy.size.width)
       let viewportHeight = max(1, proxy.size.height)
       if isVertical {
@@ -621,8 +770,138 @@ struct EwePercentMaxWidthLayout: Layout {
     .frame(minWidth: 0, maxWidth: preferredWidth ?? .infinity)
     .frame(height: preferredHeight ?? 180)
     .clipped()
+
+    #if os(iOS)
+      base.background(
+        CarouselPanHook(
+          isVertical: isVertical,
+          isRtl: isRtl,
+          canPrevious: canPrevious,
+          canNext: canNext,
+          onPrevious: onPrevious,
+          onNext: onNext
+        )
+      )
+    #else
+      base.gesture(
+        DragGesture(minimumDistance: 20)
+          .onEnded { value in
+            let primary = isVertical
+              ? value.translation.height
+              : (isRtl ? -value.translation.width : value.translation.width)
+            let cross = isVertical ? value.translation.width : value.translation.height
+            guard abs(primary) >= 24,
+              abs(primary) > abs(cross) || (isVertical && abs(primary) == abs(cross))
+            else { return }
+            if primary < 0 {
+              if canNext { onNext?() }
+            } else if canPrevious {
+              onPrevious?()
+            }
+          }
+      )
+    #endif
   }
 }
+
+#if os(iOS)
+  private struct CarouselPanHook: UIViewRepresentable {
+    var isVertical: Bool
+    var isRtl: Bool
+    var canPrevious: Bool
+    var canNext: Bool
+    var onPrevious: (() -> Void)?
+    var onNext: (() -> Void)?
+
+    func makeUIView(context: Context) -> HookView { HookView() }
+
+    func updateUIView(_ view: HookView, context: Context) {
+      view.isVertical = isVertical
+      view.isRtl = isRtl
+      view.canPrevious = canPrevious
+      view.canNext = canNext
+      view.onPrevious = onPrevious
+      view.onNext = onNext
+      view.bindScrollDependencies()
+    }
+
+    static func dismantleUIView(_ view: HookView, coordinator: ()) { view.detach() }
+
+    final class HookView: UIView, UIGestureRecognizerDelegate {
+      var isVertical = false
+      var isRtl = false
+      var canPrevious = false
+      var canNext = false
+      var onPrevious: (() -> Void)?
+      var onNext: (() -> Void)?
+      private var recognizer: UIPanGestureRecognizer?
+
+      override func didMoveToWindow() {
+        super.didMoveToWindow()
+        detach()
+        guard let window else { return }
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+        pan.cancelsTouchesInView = true
+        pan.delegate = self
+        window.addGestureRecognizer(pan)
+        recognizer = pan
+        bindScrollDependencies()
+      }
+
+      func bindScrollDependencies() {
+        guard let pan = recognizer else { return }
+        var current: UIView? = superview
+        while let view = current {
+          if let scrollView = view as? UIScrollView {
+            scrollView.panGestureRecognizer.require(toFail: pan)
+          }
+          current = view.superview
+        }
+      }
+
+      func detach() {
+        if let recognizer {
+          recognizer.view?.removeGestureRecognizer(recognizer)
+        }
+        recognizer = nil
+      }
+
+      override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard gestureRecognizer === recognizer, let pan = recognizer, window != nil else {
+          return super.gestureRecognizerShouldBegin(gestureRecognizer)
+        }
+        let location = pan.location(in: self)
+        guard bounds.contains(location) else { return false }
+        let velocity = pan.velocity(in: self)
+        let primary = isVertical ? velocity.y : (isRtl ? -velocity.x : velocity.x)
+        let cross = isVertical ? velocity.x : velocity.y
+        if primary == 0 { return false }
+        if abs(primary) < abs(cross) || (!isVertical && abs(primary) == abs(cross)) {
+          return false
+        }
+        return primary < 0 ? canNext : canPrevious
+      }
+
+      @objc private func handlePan(_ pan: UIPanGestureRecognizer) {
+        guard pan.state == .ended else { return }
+        let translation = pan.translation(in: self)
+        let primary = isVertical ? translation.y : (isRtl ? -translation.x : translation.x)
+        let cross = isVertical ? translation.x : translation.y
+        guard abs(primary) > abs(cross) || (isVertical && abs(primary) == abs(cross)) else {
+          return
+        }
+        let span = isVertical ? bounds.height : bounds.width
+        let threshold = max(24, min(64, span * 0.2))
+        guard abs(primary) >= threshold else { return }
+        if primary < 0 {
+          if canNext { onNext?() }
+        } else if canPrevious {
+          onPrevious?()
+        }
+      }
+    }
+  }
+#endif
 
 /// Horizontal wrapping layout for utility classes with flex-wrap: wrap.
 struct EweWrapLayout: Layout {
@@ -719,6 +998,8 @@ struct EweWrapLayout: Layout {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         child(panel).layoutPriority(1)
+      } else if nodes.count == 1 {
+        child(nodes[0])
       } else {
         ForEach(nodes, id: \.renderIdentity, content: child)
       }
@@ -853,7 +1134,11 @@ extension View {
             .padding(.vertical, 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(iOS)
+          .background(EweEscapeKeyBridge(onEscape: dismiss))
+        #endif
       }
+      .ignoresSafeArea(.keyboard)
       .accessibilityAction(.escape, dismiss)
     }
   }
@@ -1176,6 +1461,9 @@ extension View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    #if os(iOS)
+      .background(EweEscapeKeyBridge(onEscape: escapeDismiss))
+    #endif
     .accessibilityAction(.escape, escapeDismiss)
   }
 
@@ -1189,6 +1477,139 @@ extension View {
     }
   }
 }
+
+#if os(iOS)
+  /// Captures hardware Escape key presses on iOS for active overlays (popovers and modals).
+  private struct EweEscapeKeyBridge: UIViewControllerRepresentable {
+    let onEscape: () -> Void
+
+    func makeUIViewController(context: Context) -> EscapeKeyViewController {
+      let controller = EscapeKeyViewController()
+      controller.onEscape = onEscape
+      return controller
+    }
+
+    func updateUIViewController(_ uiViewController: EscapeKeyViewController, context: Context) {
+      uiViewController.onEscape = onEscape
+    }
+
+    final class EscapeKeyViewController: UIViewController {
+      private static let darwinEscapeName = CFNotificationName("io.ewe.ui.escape" as CFString)
+      var onEscape: (() -> Void)?
+      private var registeredDarwin = false
+
+      override var canBecomeFirstResponder: Bool { true }
+
+      override var keyCommands: [UIKeyCommand]? {
+        let command = UIKeyCommand(
+          input: UIKeyCommand.inputEscape,
+          modifierFlags: [],
+          action: #selector(handleEscape)
+        )
+        command.wantsPriorityOverSystemBehavior = true
+        return [command]
+      }
+
+      override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        registerDarwinObserver()
+        claimFirstResponderIfIdle()
+      }
+
+      override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        unregisterDarwinObserver()
+      }
+
+      deinit {
+        if registeredDarwin {
+          let observer = Unmanaged.passUnretained(self).toOpaque()
+          CFNotificationCenterRemoveObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            observer,
+            Self.darwinEscapeName,
+            nil
+          )
+        }
+      }
+
+      override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+        if parent != nil {
+          registerDarwinObserver()
+          claimFirstResponderIfIdle()
+        } else {
+          unregisterDarwinObserver()
+        }
+      }
+
+      private func registerDarwinObserver() {
+        guard !registeredDarwin else { return }
+        registeredDarwin = true
+        let observer = Unmanaged.passUnretained(self).toOpaque()
+        CFNotificationCenterAddObserver(
+          CFNotificationCenterGetDarwinNotifyCenter(),
+          observer,
+          { _, observer, _, _, _ in
+            guard let observer else { return }
+            let controller = Unmanaged<EscapeKeyViewController>.fromOpaque(observer)
+              .takeUnretainedValue()
+            Task { @MainActor in
+              controller.onEscape?()
+            }
+          },
+          Self.darwinEscapeName.rawValue,
+          nil,
+          .deliverImmediately
+        )
+      }
+
+      private func unregisterDarwinObserver() {
+        guard registeredDarwin else { return }
+        registeredDarwin = false
+        let observer = Unmanaged.passUnretained(self).toOpaque()
+        CFNotificationCenterRemoveObserver(
+          CFNotificationCenterGetDarwinNotifyCenter(),
+          observer,
+          Self.darwinEscapeName,
+          nil
+        )
+      }
+
+      private func claimFirstResponderIfIdle() {
+        DispatchQueue.main.async { [weak self] in
+          guard let self, self.view.window != nil, !self.hasActiveTextResponder() else { return }
+          self.becomeFirstResponder()
+        }
+      }
+
+      override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.contains(where: { $0.key?.keyCode == .keyboardEscape }) {
+          onEscape?()
+          return
+        }
+        super.pressesBegan(presses, with: event)
+      }
+
+      @objc private func handleEscape() {
+        onEscape?()
+      }
+
+      private func hasActiveTextResponder() -> Bool {
+        guard let window = view.window else { return false }
+        func findFirstResponder(in current: UIView) -> UIResponder? {
+          if current.isFirstResponder { return current }
+          for subview in current.subviews {
+            if let found = findFirstResponder(in: subview) { return found }
+          }
+          return nil
+        }
+        guard let responder = findFirstResponder(in: window) else { return false }
+        return responder is UITextInput
+      }
+    }
+  }
+#endif
 
 @Observable @MainActor final class SheetDraft {
   private enum Key: Hashable {
@@ -1326,7 +1747,8 @@ extension EnvironmentValues {
 @MainActor extension EweScreen {
   func sendButton(_ button: NodeRecord, draft: SheetDraft?) {
     let classes = button.props[.utilityClasses]?.description ?? ""
-    if classes.split(whereSeparator: { $0.isWhitespace }).contains("external-link") {
+    let classTokens = classes.split(whereSeparator: { $0.isWhitespace })
+    if classTokens.contains("external-link") {
       let candidate = button.props[.value]?.description ?? button.props[.source]?.description ?? ""
       if let url = URL(string: candidate),
         let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme)
@@ -1334,16 +1756,40 @@ extension EnvironmentValues {
         _ = store.commands?.run(.openUrl, args: ["url": .text(candidate)])
       }
     }
+    var copyAction: (@MainActor () -> Void)? = nil
+    if classTokens.contains("clipboard-copy-value") {
+      let value = button.props[.value]?.description ?? ""
+      copyAction = { EweScreen.writePasteboard(value) }
+    }
     guard let draft, button.kind == .submitButton else {
-      bridge.send(.tap, node: button.id, value: button.props[.value]?.description ?? "")
+      bridge.send(
+        .tap,
+        node: button.id,
+        value: button.props[.value]?.description ?? "",
+        onAccepted: copyAction
+      )
       return
     }
     let field = submitField(for: button)
     if button.actions[.tap] != nil {
-      bridge.send(.tap, node: button.id, value: field.map(draft.value(for:)) ?? "")
+      bridge.send(
+        .tap,
+        node: button.id,
+        value: field.map(draft.value(for:)) ?? "",
+        onAccepted: copyAction
+      )
     } else if let field {
       bridge.send(.submit, node: field.id, value: draft.value(for: field))
     }
+  }
+
+  static func writePasteboard(_ text: String) {
+    #if os(iOS)
+      UIPasteboard.general.string = text
+    #elseif os(macOS)
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text, forType: .string)
+    #endif
   }
 
   func submitField(for button: NodeRecord) -> NodeRecord? {

@@ -21,6 +21,7 @@ register_message_sample_modes!(DesktopMessage, MessageSpec;
     read_group_and_custom_style,
     compare_the_visible_headings_and_descriptions,
     activate_its_retry_action,
+    click_its_retry_action,
     action_tooltips_show_on_hover,
     read_imessage_bubbles,
     read_android_messages_bubbles,

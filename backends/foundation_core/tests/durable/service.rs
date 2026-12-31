@@ -1,7 +1,7 @@
 //! Tests for the transport-neutral service.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CreateSpec, DurableLimits, DurableService, DurableStream, MemoryVfs,
     ReadFrom, ReadLimit, ReadRequest, StreamName,
 };
@@ -48,7 +48,7 @@ fn given_a_service_when_the_business_api_runs_then_it_uses_the_driver() {
 
 #[test]
 fn given_protocol_limits_when_built_then_each_value_is_configurable() {
-    let limits = foundation_core::durable::DurableLimits::default()
+    let limits = foundation_core::durable::streams::DurableLimits::default()
         .with_page_bytes(4096)
         .with_page_chunks(8)
         .with_long_poll_timeout_ms(1_000)
@@ -63,7 +63,7 @@ fn given_protocol_limits_when_built_then_each_value_is_configurable() {
 #[test]
 fn given_a_page_limit_when_a_read_runs_then_no_page_exceeds_it() {
     foundation_core::valtron::block_on_future_scoped(async {
-        use foundation_core::durable::{
+        use foundation_core::durable::streams::{
             AppendRequest, Chunk, CreateSpec, DurableLimits, DurableService, DurableStream,
             MemoryVfs, ReadFrom, ReadLimit, ReadRequest, StreamName,
         };
@@ -117,7 +117,7 @@ fn given_a_page_limit_when_a_read_runs_then_no_page_exceeds_it() {
 #[test]
 fn given_a_chunk_limit_when_a_json_read_runs_then_no_page_exceeds_it() {
     foundation_core::valtron::block_on_future_scoped(async {
-        use foundation_core::durable::{
+        use foundation_core::durable::streams::{
             AppendRequest, Chunk, ContentType, CreateSpec, DurableLimits, DurableService,
             DurableStream, MemoryVfs, ReadFrom, ReadLimit, ReadRequest, StreamName,
         };
@@ -184,7 +184,7 @@ fn given_a_chunk_limit_when_a_json_read_runs_then_no_page_exceeds_it() {
 #[test]
 fn given_a_byte_limit_when_a_json_read_runs_then_the_page_respects_it() {
     foundation_core::valtron::block_on_future_scoped(async {
-        use foundation_core::durable::{
+        use foundation_core::durable::streams::{
             AppendRequest, Chunk, ContentType, CreateSpec, DurableLimits, DurableService,
             DurableStream, MemoryVfs, ReadFrom, ReadLimit, ReadRequest, StreamName,
         };
@@ -238,7 +238,7 @@ fn given_a_byte_limit_when_a_json_read_runs_then_the_page_respects_it() {
 #[test]
 fn given_a_message_larger_than_the_page_when_it_is_read_then_it_arrives_whole() {
     foundation_core::valtron::block_on_future_scoped(async {
-        use foundation_core::durable::{
+        use foundation_core::durable::streams::{
             AppendRequest, Chunk, ContentType, CreateSpec, DurableLimits, DurableService,
             DurableStream, MemoryVfs, ReadFrom, ReadLimit, ReadRequest, StreamName,
         };
@@ -292,7 +292,7 @@ fn given_a_message_larger_than_the_page_when_it_is_read_then_it_arrives_whole() 
 #[test]
 fn given_a_byte_limit_when_reads_walk_the_stream_then_every_message_appears_once() {
     foundation_core::valtron::block_on_future_scoped(async {
-        use foundation_core::durable::{
+        use foundation_core::durable::streams::{
             AppendRequest, Chunk, ContentType, CreateSpec, DurableLimits, DurableService,
             DurableStream, MemoryVfs, ReadFrom, ReadLimit, ReadRequest, StreamName,
         };

@@ -26,6 +26,134 @@ pub struct AccessibilityLimits {
     pub max_depth: usize,
 }
 
+/// Configuration for `Accessibility.getPartialAXTree` DOM-node identity stability checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AxStabilityConfig {
+    /// Maximum retries when the target DOM node swaps or detaches mid-query. Default: 2.
+    pub max_stability_retries: u32,
+}
+
+impl Default for AxStabilityConfig {
+    fn default() -> Self {
+        Self {
+            max_stability_retries: 2,
+        }
+    }
+}
+
+impl AxStabilityConfig {
+    /// Create stability check settings with default values.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the maximum retry count when a DOM node identity changes during an AX query.
+    #[must_use]
+    pub const fn with_max_stability_retries(mut self, retries: u32) -> Self {
+        self.max_stability_retries = retries;
+        self
+    }
+}
+
+/// Verified accessibility summary for one DOM node queried via `Accessibility.getPartialAXTree`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PartialAxNode {
+    /// Stable CDP backend DOM node identifier verified before and after the query.
+    pub backend_dom_node_id: i64,
+    /// CDP accessibility node identifier.
+    pub node_id: String,
+    /// Computed accessibility role reported by the browser.
+    pub role: String,
+    /// Computed accessible name reported by the browser.
+    pub accessible_name: String,
+    /// Whether the browser marked the node as ignored in the accessibility tree.
+    pub ignored: bool,
+}
+
+/// Verify that a DOM node kept the same backend identity and remained connected
+/// before and after an `Accessibility.getPartialAXTree` call.
+///
+/// # Errors
+/// Returns [`BrowserError::Protocol`] when the node detached or swapped identity.
+pub fn verify_dom_node_identity_stable(
+    before_backend_id: i64,
+    after_backend_id: Option<i64>,
+    is_connected: bool,
+) -> Result<()> {
+    if !is_connected {
+        return Err(BrowserError::Protocol {
+            code: 0,
+            message: format!(
+                "DOM node {before_backend_id} detached before Accessibility.getPartialAXTree completed"
+            ),
+        });
+    }
+    match after_backend_id {
+        Some(after_id) if after_id == before_backend_id => Ok(()),
+        Some(after_id) => Err(BrowserError::Protocol {
+            code: 0,
+            message: format!(
+                "DOM node identity swapped during Accessibility.getPartialAXTree (before={before_backend_id}, after={after_id})"
+            ),
+        }),
+        None => Err(BrowserError::Protocol {
+            code: 0,
+            message: format!(
+                "DOM node {before_backend_id} disappeared during Accessibility.getPartialAXTree"
+            ),
+        }),
+    }
+}
+
+/// Parse one [`PartialAxNode`] from a CDP `Accessibility.getPartialAXTree` response.
+///
+/// # Errors
+/// Returns [`BrowserError::Protocol`] when `nodes` is missing or no node matches
+/// `expected_backend_dom_node_id`.
+pub fn parse_partial_ax_node(
+    response: &Value,
+    expected_backend_dom_node_id: i64,
+) -> Result<PartialAxNode> {
+    let raw_nodes = response
+        .get("nodes")
+        .and_then(Value::as_array)
+        .ok_or_else(|| BrowserError::Protocol {
+            code: 0,
+            message: "Accessibility.getPartialAXTree returned no nodes array".into(),
+        })?;
+
+    let matched = raw_nodes
+        .iter()
+        .find(|raw| raw.get("backendDOMNodeId").and_then(Value::as_i64) == Some(expected_backend_dom_node_id))
+        .ok_or_else(|| BrowserError::Protocol {
+            code: 0,
+            message: format!(
+                "Accessibility.getPartialAXTree returned no node for backendDOMNodeId {expected_backend_dom_node_id}"
+            ),
+        })?;
+
+    let node_id = matched
+        .get("nodeId")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let role = ax_string_field(matched, "role").unwrap_or_default();
+    let accessible_name = ax_string_field(matched, "name").unwrap_or_default();
+    let ignored = matched
+        .get("ignored")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+
+    Ok(PartialAxNode {
+        backend_dom_node_id: expected_backend_dom_node_id,
+        node_id,
+        role,
+        accessible_name,
+        ignored,
+    })
+}
+
 impl Default for AccessibilityLimits {
     fn default() -> Self {
         Self {

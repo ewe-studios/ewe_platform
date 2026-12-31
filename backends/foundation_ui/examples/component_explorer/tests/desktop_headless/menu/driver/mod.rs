@@ -1,7 +1,7 @@
 //! Start one unfiltered desktop and send input through visible targets.
 use super::protocol::{Action, Driver, Page, Scroll};
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
-use gpui::{Bounds, Pixels, ScrollDelta, ScrollEvent, TouchPhase, point};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use gpui::{point, Bounds, Pixels, ScrollDelta, ScrollEvent, TouchPhase};
 mod readings;
 type Area = Bounds<Pixels>;
 pub(super) struct Desktop {

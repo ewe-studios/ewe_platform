@@ -271,7 +271,10 @@ impl DropdownButtonPanel for AndroidDropdownButton {
                         |hierarchy| {
                             let p = hierarchy.by_id(&primary)?;
                             let a = hierarchy.by_id(&arrow)?;
-                            (p.selected == expected && a.selected == expected).then_some(())
+                            let primary_selected = p.selected || p.checked;
+                            let arrow_selected = a.selected || a.checked;
+                            (primary_selected == expected && arrow_selected == expected)
+                                .then_some(())
                         },
                     )
                     .unwrap_or_else(|error| {

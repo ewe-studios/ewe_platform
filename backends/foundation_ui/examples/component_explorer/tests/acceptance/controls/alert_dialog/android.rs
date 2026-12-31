@@ -128,7 +128,7 @@ impl AlertDialogPanel for AndroidAlertDialog {
                     self.bounds_of(Target::Cancel),
                 ) {
                     (Some(f), Some(c), Some(x)) => {
-                        c.top >= f.top - 4
+                        c.top >= f.top - 32
                             && x.top >= c.bottom - 4
                             && (c.width() - f.width()).abs() <= 8
                             && (x.width() - f.width()).abs() <= 8

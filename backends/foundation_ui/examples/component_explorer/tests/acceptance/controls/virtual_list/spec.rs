@@ -52,11 +52,15 @@ impl<'a, P: VirtualListPanel> VirtualListSpec<'a, P> {
         assert!(r50.right() <= c25.left + 1.0);
         assert!(c25.right() <= bottom.left + 1.0);
 
-        self.steps.expect_text("virtual-list-row-0-0", "row: 0").await;
+        self.steps
+            .expect_text("virtual-list-row-0-0", "row: 0")
+            .await;
         self.steps.expect_text("virtual-list-row-0-1", "1").await;
         self.steps.expect_text("virtual-list-row-0-2", "2").await;
         self.steps.expect_text("virtual-list-row-0-3", "3").await;
-        self.steps.expect_text("virtual-list-row-1-0", "row: 1").await;
+        self.steps
+            .expect_text("virtual-list-row-1-0", "row: 1")
+            .await;
         self.steps.expect_text("virtual-list-row-1-1", "1").await;
     }
 
@@ -72,7 +76,10 @@ impl<'a, P: VirtualListPanel> VirtualListSpec<'a, P> {
         let range = self.steps.text("virtual-list-visible-range").await;
         assert!(range.starts_with("Visible: "), "{range}");
         let (start, end) = parse_range(&range);
-        assert!(start <= 50 && 50 < end, "Range `{range}` should cover row 50");
+        assert!(
+            start <= 50 && 50 < end,
+            "Range `{range}` should cover row 50"
+        );
     }
 
     pub(super) async fn choose_center_25(&mut self) {
@@ -110,7 +117,9 @@ impl<'a, P: VirtualListPanel> VirtualListSpec<'a, P> {
             .expect_text("virtual-list-row-4999-0", "row: 4999")
             .await;
         self.steps.click("virtual-list-top").await;
-        self.steps.expect_text("virtual-list-row-0-0", "row: 0").await;
+        self.steps
+            .expect_text("virtual-list-row-0-0", "row: 0")
+            .await;
         self.steps
             .expect_text("virtual-list-visible-range", "Visible: 0..34")
             .await;
@@ -120,7 +129,9 @@ impl<'a, P: VirtualListPanel> VirtualListSpec<'a, P> {
         self.steps.open().await;
         self.steps.click("virtual-list-dataset").await;
         self.steps.click("virtual-list-dataset-wide").await;
-        self.steps.expect_text("virtual-list-dataset", "Dataset: Wide").await;
+        self.steps
+            .expect_text("virtual-list-dataset", "Dataset: Wide")
+            .await;
         self.steps.click("virtual-list-bottom").await;
         self.steps.scroll_right_end("virtual-list-rows").await;
         self.steps
@@ -171,7 +182,10 @@ impl<'a, P: VirtualListPanel> VirtualListSpec<'a, P> {
     pub(super) async fn choose_vertical_axis(&mut self) {
         self.steps.open().await;
         self.steps.click("virtual-list-axis").await;
-        assert_eq!(self.steps.checked("virtual-list-axis-both").await, Some(true));
+        assert_eq!(
+            self.steps.checked("virtual-list-axis-both").await,
+            Some(true)
+        );
         assert_eq!(
             self.steps.checked("virtual-list-axis-vertical").await,
             Some(false)
@@ -215,7 +229,9 @@ impl<'a, P: VirtualListPanel> VirtualListSpec<'a, P> {
         self.steps.click("virtual-list-axis-horizontal").await;
         self.steps.click("virtual-list-axis").await;
         self.steps.click("virtual-list-axis-both").await;
-        self.steps.expect_text("virtual-list-axis", "Axis: Both").await;
+        self.steps
+            .expect_text("virtual-list-axis", "Axis: Both")
+            .await;
         let y_before = self.steps.vertical_offset("virtual-list-rows").await;
         let x_before = self.steps.bounds("virtual-list-row-0-0").await.left;
         self.steps.wheel("virtual-list-rows", -180.0, -180.0).await;
@@ -238,7 +254,9 @@ impl<'a, P: VirtualListPanel> VirtualListSpec<'a, P> {
 
     pub(super) async fn scroll_across_first_row(&mut self) {
         self.steps.open().await;
-        self.steps.expect_text("virtual-list-row-0-0", "row: 0").await;
+        self.steps
+            .expect_text("virtual-list-row-0-0", "row: 0")
+            .await;
         self.steps.scroll_right_end("virtual-list-rows").await;
         self.steps.expect_text("virtual-list-row-0-99", "99").await;
         assert!(!self.steps.has_node("virtual-list-row-0-100").await);
@@ -249,7 +267,10 @@ impl<'a, P: VirtualListPanel> VirtualListSpec<'a, P> {
         self.steps.click("virtual-list-dataset").await;
         self.steps.click("virtual-list-dataset-wide").await;
         self.steps.click("virtual-list-dataset").await;
-        assert_eq!(self.steps.checked("virtual-list-dataset-wide").await, Some(true));
+        assert_eq!(
+            self.steps.checked("virtual-list-dataset-wide").await,
+            Some(true)
+        );
         self.steps.click("virtual-list-dataset-standard").await;
         self.steps
             .expect_text("virtual-list-dataset", "Dataset: Standard")
@@ -302,7 +323,9 @@ impl<'a, P: VirtualListPanel> VirtualListSpec<'a, P> {
 }
 
 fn parse_range(label: &str) -> (usize, usize) {
-    let body = label.strip_prefix("Visible: ").expect("Visible range prefix");
+    let body = label
+        .strip_prefix("Visible: ")
+        .expect("Visible range prefix");
     let (a, b) = body.split_once("..").expect("Range separator");
     (a.parse().unwrap(), b.parse().unwrap())
 }

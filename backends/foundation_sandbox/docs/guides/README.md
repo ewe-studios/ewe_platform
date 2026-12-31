@@ -93,7 +93,9 @@ they used. Identify staged assets, simulated checks, and pending live evidence.
 This preview covers the prepared Worker format and the project publication authority.
 Hosted named publication still needs its acceptance checks.
 
-[Deploy durable promise workers on Cloudflare](how-to-deploy-promise-workers-cloudflare.md). The [cf-promise example](../../../foundation_promise/examples/cf-promise/README.md) builds for `wasm32-unknown-unknown`, and [workload build tests](../../tests/deploy/workload_build.rs) verify Durable Object bindings and `new_sqlite_classes` migration forwarding. Hosted Cloudflare deployment remains pending.
+[Deploy durable promise workers on Cloudflare](how-to-deploy-promise-workers-cloudflare.md). The [cf-promise example](../../../foundation_durables/examples/cf-promise/README.md) builds for `wasm32-unknown-unknown`, and [workload build tests](../../tests/deploy/workload_build.rs) verify Durable Object bindings and `new_sqlite_classes` migration forwarding. Hosted Cloudflare deployment remains pending.
+
+[Deploy Artificial Intelligence JavaScript providers on Cloudflare](how-to-deploy-ai-js-providers-cloudflare.md). The [Cloudflare Worker example](../../../foundation_ai_js_providers/examples/cloudflare_worker/README.md) passes local Cloudflare `workerd` tests ([worker.test.mjs](../../../foundation_ai_js_providers/examples/cloudflare_worker/test/worker.test.mjs)) and `wrangler deploy --dry-run` on Apple Silicon macOS. Live Cloudflare deployment remains pending.
 
 [Deploy a secrets vault Worker on Cloudflare](how-to-deploy-secrets-vault-cloudflare.md). Local Miniflare tests verify Durable Object and Service-Binding isolation in [test_service_binding.mjs](../../../foundation_secrets/examples/cf-private-secrets-worker/test_service_binding.mjs). Live `ewe_sandbox` Cloudflare Edge deployment runs in Wave 7 and operator verification.
 

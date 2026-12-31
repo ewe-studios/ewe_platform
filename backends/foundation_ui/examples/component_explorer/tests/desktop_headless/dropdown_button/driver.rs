@@ -1,8 +1,8 @@
 //! Use the installed gallery and send pointer and keyboard events to its visible controls.
 mod reading;
 use super::protocol::{Group, OptionName, Page, SplitButtons};
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
-use gpui::{ScrollDelta, ScrollEvent, TouchPhase, point};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use gpui::{point, ScrollDelta, ScrollEvent, TouchPhase};
 use std::time::Duration;
 
 pub(super) struct Desktop {

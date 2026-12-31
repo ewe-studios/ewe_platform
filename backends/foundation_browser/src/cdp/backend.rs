@@ -15,31 +15,130 @@ use foundation_context::Ctx;
 use serde_json::{json, Value};
 
 use crate::accessibility::{
-    extract_dom_metadata, parse_cdp_ax_tree, AccessibilityLimits, AccessibilityTree,
+    extract_dom_metadata, parse_cdp_ax_tree, parse_partial_ax_node,
+    verify_dom_node_identity_stable, AccessibilityLimits, AccessibilityTree, AxStabilityConfig,
+    PartialAxNode,
 };
 use crate::backend::Backend;
-use crate::browser::{BrowserRequest, BrowserScriptError, RequestRecording};
-use crate::cdp::attach_page;
+use crate::browser::{
+    BrowserConsoleError, BrowserDialogEvent, BrowserRequest, BrowserScriptError, RequestRecording,
+};
+use crate::cdp::context::{grant_permissions_in_context, BrowserContextId};
+use crate::cdp::fetch::{FetchConfig, NetworkInterceptor};
+use crate::cdp::{attach_page, attach_page_in_context};
 use crate::error::{BrowserError, Result};
 use crate::geometry::Rect;
-use crate::jsonrpc::{RpcEngine, WireProtocol};
+use crate::jsonrpc::{classify_timeout_or_hung_renderer, RpcEngine, WireProtocol};
 use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState, OVERLAY_JS};
+use crate::pause::{pause, WaitConfig};
 use crate::screenshots::{
-    decode_png_dimensions, normalize_clip, ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
+    capture_with_stability_bracket, check_password_overlap, decode_png_dimensions, normalize_clip,
+    LayoutSnapshot, PasswordFieldOverlap, ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
 };
 use crate::snapshot_dom::{
     parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
     SnapshotDom, SnapshotDomLimits, NATIVES_STASH_JS, SNAPSHOT_PROBE_JS,
 };
 
-/// A CDP page backend: a borrowed engine + the attached `sessionId`.
+/// Configuration for automatic retry of `Runtime.evaluate` when page navigation
+/// destroys the active JavaScript execution context.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EvalRetryConfig {
+    /// Maximum number of retries on transient execution-context destruction. Default: 1.
+    pub max_retries: u32,
+    /// Clock wait interval between retries. Default: 50 ms.
+    pub retry_delay: Duration,
+}
+
+impl Default for EvalRetryConfig {
+    fn default() -> Self {
+        Self {
+            max_retries: 1,
+            retry_delay: Duration::from_millis(50),
+        }
+    }
+}
+
+impl EvalRetryConfig {
+    /// Set the maximum retry count on transient context-destruction errors.
+    #[must_use]
+    pub const fn with_max_retries(mut self, retries: u32) -> Self {
+        self.max_retries = retries;
+        self
+    }
+
+    /// Set the wait interval between retries.
+    #[must_use]
+    pub const fn with_retry_delay(mut self, delay: Duration) -> Self {
+        self.retry_delay = delay;
+        self
+    }
+
+    /// Return whether `err` represents a transient navigation context destruction.
+    #[must_use]
+    pub fn is_transient_context_error(err: &BrowserError) -> bool {
+        let BrowserError::Protocol { message, .. } = err else {
+            return false;
+        };
+        message.contains("Cannot find context with specified id")
+            || message.contains("Execution context was destroyed")
+            || message.contains("Inspected target navigated or closed")
+    }
+
+    /// Execute `op`, retrying up to `self.max_retries` on transient context destruction.
+    ///
+    /// # Errors
+    /// Returns the first non-transient error or the final error after retries exhaust.
+    pub fn run<T>(&self, ctx: &Ctx, mut op: impl FnMut() -> Result<T>) -> Result<T> {
+        let wait = WaitConfig::default();
+        let mut attempt: u32 = 0;
+        loop {
+            match op() {
+                Ok(value) => return Ok(value),
+                Err(err)
+                    if attempt < self.max_retries && Self::is_transient_context_error(&err) =>
+                {
+                    attempt = attempt.saturating_add(1);
+                    if !self.retry_delay.is_zero() {
+                        pause(ctx, self.retry_delay, &wait);
+                    }
+                }
+                Err(err) => return Err(err),
+            }
+        }
+    }
+}
+
+/// A CDP page backend: a borrowed engine + the attached `targetId` and `sessionId`.
 pub(crate) struct CdpBackend<'e> {
     engine: &'e RpcEngine,
+    target_id: String,
     session: String,
+    browser_context_id: Option<BrowserContextId>,
     ctx: &'e Ctx,
     navigate_timeout: Duration,
+    eval_retry: EvalRetryConfig,
     drain_script_errors: Box<dyn Fn() -> Vec<BrowserScriptError> + 'e>,
     script_errors: Mutex<Vec<BrowserScriptError>>,
+    drain_console_errors: Box<dyn Fn() -> Vec<BrowserConsoleError> + 'e>,
+    console_errors: Mutex<Vec<BrowserConsoleError>>,
+    drain_dialogs: Box<dyn Fn() -> Vec<BrowserDialogEvent> + 'e>,
+    dialogs: Mutex<Vec<BrowserDialogEvent>>,
+}
+
+impl Drop for CdpBackend<'_> {
+    fn drop(&mut self) {
+        if self.engine.closed_reason().is_some() {
+            return;
+        }
+        if let Err(error) = self.engine.call(
+            "Target.closeTarget",
+            json!({ "targetId": self.target_id }),
+            None,
+        ) {
+            tracing::debug!(%error, target = %self.target_id, "Failed to close CDP target on CdpBackend drop");
+        }
+    }
 }
 
 impl<'e> CdpBackend<'e> {
@@ -51,14 +150,42 @@ impl<'e> CdpBackend<'e> {
         ctx: &'e Ctx,
         navigate_timeout: Duration,
     ) -> Result<Self> {
-        Self::for_session(engine, ctx, navigate_timeout, attach_page(engine)?)
+        let target = attach_page(engine)?;
+        Self::for_session(
+            engine,
+            ctx,
+            navigate_timeout,
+            target.target_id,
+            target.session_id,
+            None,
+        )
+    }
+
+    /// Create a fresh page target inside an isolated `BrowserContext` and attach a flattened session.
+    pub(crate) fn attach_in_context(
+        engine: &'e RpcEngine,
+        ctx: &'e Ctx,
+        navigate_timeout: Duration,
+        context_id: BrowserContextId,
+    ) -> Result<Self> {
+        let target = attach_page_in_context(engine, &context_id)?;
+        Self::for_session(
+            engine,
+            ctx,
+            navigate_timeout,
+            target.target_id,
+            target.session_id,
+            Some(context_id),
+        )
     }
 
     pub(crate) fn for_session(
         engine: &'e RpcEngine,
         ctx: &'e Ctx,
         navigate_timeout: Duration,
+        target_id: String,
         session: String,
+        browser_context_id: Option<BrowserContextId>,
     ) -> Result<Self> {
         engine.call(
             "Page.setLifecycleEventsEnabled",
@@ -71,9 +198,12 @@ impl<'e> CdpBackend<'e> {
             json!({ "source": NATIVES_STASH_JS }),
             Some(&session),
         )?;
-        // Subscribe to runtime exceptions and JavaScript log errors before navigation.
+        // Subscribe to runtime exceptions, console errors, and JS dialogs before navigation.
         let exception_sub = engine.subscribe_session("Runtime.exceptionThrown", &session);
         let log_sub = engine.subscribe_session("Log.entryAdded", &session);
+        let console_sub = engine.subscribe_session("Runtime.consoleAPICalled", &session);
+        let console_exc_sub = engine.subscribe_session("Runtime.exceptionThrown", &session);
+        let dialog_sub = engine.subscribe_session("Page.javascriptDialogOpening", &session);
         let _ = engine.call("Log.enable", json!({}), Some(&session));
         let drain_script_errors: Box<dyn Fn() -> Vec<BrowserScriptError> + 'e> =
             Box::new(move || {
@@ -90,14 +220,138 @@ impl<'e> CdpBackend<'e> {
                 }
                 collected
             });
+        let drain_console_errors: Box<dyn Fn() -> Vec<BrowserConsoleError> + 'e> =
+            Box::new(move || {
+                let mut collected = Vec::new();
+                for event in console_sub.receiver.try_iter() {
+                    if let Some(error) = parse_console_api_error(&event) {
+                        collected.push(error);
+                    }
+                }
+                for event in console_exc_sub.receiver.try_iter() {
+                    if let Some(exc) = parse_runtime_exception(&event) {
+                        collected.push(BrowserConsoleError {
+                            level: "exception".to_owned(),
+                            text: exc.message,
+                            source_url: exc.source_url,
+                            line: exc.line,
+                        });
+                    }
+                }
+                collected
+            });
+        let dialog_session = session.clone();
+        let drain_dialogs: Box<dyn Fn() -> Vec<BrowserDialogEvent> + 'e> = Box::new(move || {
+            let mut collected = Vec::new();
+            for event in dialog_sub.receiver.try_iter() {
+                if let Ok(dialog) =
+                    handle_javascript_dialog_opening(engine, Some(&dialog_session), &event, true)
+                {
+                    collected.push(dialog);
+                }
+            }
+            collected
+        });
         Ok(Self {
             engine,
+            target_id,
             session,
+            browser_context_id,
             ctx,
             navigate_timeout,
+            eval_retry: EvalRetryConfig::default(),
             drain_script_errors,
             script_errors: Mutex::new(Vec::new()),
+            drain_console_errors,
+            console_errors: Mutex::new(Vec::new()),
+            drain_dialogs,
+            dialogs: Mutex::new(Vec::new()),
         })
+    }
+
+    fn read_layout_snapshot(&self) -> Result<LayoutSnapshot> {
+        let value = self.evaluate(
+            r"(() => {
+                const de = document.documentElement;
+                const rev = (globalThis.__primalFrames && Number(globalThis.__primalFrames.count)) || 0;
+                return {
+                    scroll_x: window.scrollX || 0,
+                    scroll_y: window.scrollY || 0,
+                    doc_width: (de && de.scrollWidth) || window.innerWidth || 0,
+                    doc_height: (de && de.scrollHeight) || window.innerHeight || 0,
+                    viewport_width: window.innerWidth || 0,
+                    viewport_height: window.innerHeight || 0,
+                    frame_revision: rev
+                };
+            })()",
+        )?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    fn query_visible_password_fields(&self) -> Result<Vec<PasswordFieldOverlap>> {
+        let val = self.evaluate(
+            r"(() => {
+                const out = [];
+                for (const el of document.querySelectorAll('input[type=password]')) {
+                    const r = el.getBoundingClientRect();
+                    const s = getComputedStyle(el);
+                    if (r.width <= 0 || r.height <= 0 || s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') continue;
+                    let sel = 'input[type=password]';
+                    if (el.id) sel = 'input#' + el.id;
+                    else if (el.name) sel = 'input[name=' + el.name + ']';
+                    out.push({ selector: sel, bounds: { x: r.x, y: r.y, width: r.width, height: r.height } });
+                }
+                return out;
+            })()",
+        )?;
+        Ok(serde_json::from_value(val)?)
+    }
+
+    fn evaluate_once(&self, expression: &str) -> Result<Value> {
+        let incoming_dialogs = (self.drain_dialogs)();
+        if !incoming_dialogs.is_empty() {
+            self.dialogs
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .extend(incoming_dialogs);
+        }
+        let res = match self.call(
+            "Runtime.evaluate",
+            json!({ "expression": expression, "returnByValue": true, "awaitPromise": true }),
+        ) {
+            Ok(value) => value,
+            Err(BrowserError::Timeout { after_ms, .. }) => {
+                let silent_after = self.engine.page_silent_after();
+                let probe = self.engine.call_with_timeout(
+                    "Runtime.evaluate",
+                    &json!({ "expression": "1", "returnByValue": true }),
+                    Some(&self.session),
+                    silent_after,
+                );
+                return Err(classify_timeout_or_hung_renderer(
+                    "Runtime.evaluate",
+                    &probe,
+                    silent_after,
+                    Duration::from_millis(after_ms),
+                ));
+            }
+            Err(err) => return Err(err),
+        };
+        if let Some(details) = res.get("exceptionDetails") {
+            return Err(BrowserError::Protocol {
+                code: 0,
+                message: details
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .unwrap_or("evaluate threw")
+                    .to_string(),
+            });
+        }
+        Ok(res
+            .get("result")
+            .and_then(|r| r.get("value"))
+            .cloned()
+            .unwrap_or(Value::Null))
     }
 
     fn ensure_snapshot_probe(&self) -> Result<()> {
@@ -190,6 +444,39 @@ impl<'e> CdpBackend<'e> {
             width,
             height,
         })
+    }
+
+    fn resolve_backend_node_id(&self, selector: &str) -> Result<Option<i64>> {
+        if selector.trim().is_empty() {
+            return Ok(None);
+        }
+        let doc = self.call("DOM.getDocument", json!({ "depth": 1, "pierce": true }))?;
+        let Some(root_id) = doc
+            .get("root")
+            .and_then(|r| r.get("nodeId"))
+            .and_then(Value::as_i64)
+        else {
+            return Ok(None);
+        };
+        let query = self.call(
+            "DOM.querySelector",
+            json!({ "nodeId": root_id, "selector": selector }),
+        )?;
+        let Some(node_id) = query
+            .get("nodeId")
+            .and_then(Value::as_i64)
+            .filter(|id| *id > 0)
+        else {
+            return Ok(None);
+        };
+        let described = self.call(
+            "DOM.describeNode",
+            json!({ "nodeId": node_id, "depth": 0, "pierce": false }),
+        )?;
+        Ok(described
+            .get("node")
+            .and_then(|n| n.get("backendNodeId"))
+            .and_then(Value::as_i64))
     }
 
     fn resolve_element_clip(&self, selector: &str) -> Result<Rect> {
@@ -416,6 +703,58 @@ impl Backend for CdpBackend<'_> {
         Ok(tree)
     }
 
+    fn observe_partial_ax_node(
+        &self,
+        selector: &str,
+        config: AxStabilityConfig,
+    ) -> Result<PartialAxNode> {
+        self.call("Accessibility.enable", json!({}))?;
+        let max_attempts = config.max_stability_retries.saturating_add(1);
+        let mut last_err: Option<BrowserError> = None;
+
+        for _ in 0..max_attempts {
+            let before_id = self
+                .resolve_backend_node_id(selector)?
+                .ok_or_else(|| BrowserError::SelectorNotFound(selector.to_owned()))?;
+            let response = self.call(
+                "Accessibility.getPartialAXTree",
+                json!({ "backendNodeId": before_id, "fetchRelatives": false }),
+            )?;
+            let is_connected = self
+                .evaluate(&format!(
+                    "(() => {{ const el = document.querySelector({sel}); return Boolean(el && el.isConnected); }})()",
+                    sel = json!(selector)
+                ))?
+                .as_bool()
+                .unwrap_or(false);
+            let after_id = self.resolve_backend_node_id(selector)?;
+            match verify_dom_node_identity_stable(before_id, after_id, is_connected) {
+                Ok(()) => return parse_partial_ax_node(&response, before_id),
+                Err(err) => last_err = Some(err),
+            }
+        }
+
+        Err(last_err.unwrap_or_else(|| BrowserError::SelectorNotFound(selector.to_owned())))
+    }
+
+    fn check_renderer_alive(&self, op: &str) -> Result<()> {
+        let silent_after = self.engine.page_silent_after();
+        let probe = self.engine.call_with_timeout(
+            "Runtime.evaluate",
+            &json!({ "expression": "1", "returnByValue": true }),
+            Some(&self.session),
+            silent_after,
+        );
+        match probe {
+            Ok(_) => Ok(()),
+            Err(BrowserError::Timeout { .. }) => Err(BrowserError::HungRenderer {
+                op: op.to_owned(),
+                silent_for_ms: u64::try_from(silent_after.as_millis()).unwrap_or(u64::MAX),
+            }),
+            Err(err) => Err(err),
+        }
+    }
+
     fn capture_snapshot_dom(&self, limits: &SnapshotDomLimits) -> Result<SnapshotDom> {
         limits.validate()?;
         self.ensure_snapshot_probe()?;
@@ -520,6 +859,45 @@ impl Backend for CdpBackend<'_> {
         Ok(stored.clone())
     }
 
+    fn console_errors(&self) -> Result<Vec<BrowserConsoleError>> {
+        let _ = self.evaluate("void 0");
+        let incoming = (self.drain_console_errors)();
+        let mut stored = self
+            .console_errors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        stored.extend(incoming);
+        Ok(stored.clone())
+    }
+
+    fn clear_console_errors(&self) -> Result<()> {
+        let _ = (self.drain_console_errors)();
+        self.console_errors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        Ok(())
+    }
+
+    fn dialogs(&self) -> Result<Vec<BrowserDialogEvent>> {
+        let incoming = (self.drain_dialogs)();
+        let mut stored = self
+            .dialogs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        stored.extend(incoming);
+        Ok(stored.clone())
+    }
+
+    fn clear_dialogs(&self) -> Result<()> {
+        let _ = (self.drain_dialogs)();
+        self.dialogs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        Ok(())
+    }
+
     fn navigate(&self, url: &str) -> Result<()> {
         // Clear errors from the previous document before starting the new navigation.
         let _ = (self.drain_script_errors)();
@@ -584,25 +962,8 @@ impl Backend for CdpBackend<'_> {
     }
 
     fn evaluate(&self, expression: &str) -> Result<Value> {
-        let res = self.call(
-            "Runtime.evaluate",
-            json!({ "expression": expression, "returnByValue": true, "awaitPromise": true }),
-        )?;
-        if let Some(details) = res.get("exceptionDetails") {
-            return Err(BrowserError::Protocol {
-                code: 0,
-                message: details
-                    .get("text")
-                    .and_then(Value::as_str)
-                    .unwrap_or("evaluate threw")
-                    .to_string(),
-            });
-        }
-        Ok(res
-            .get("result")
-            .and_then(|r| r.get("value"))
-            .cloned()
-            .unwrap_or(Value::Null))
+        self.eval_retry
+            .run(self.ctx, || self.evaluate_once(expression))
     }
 
     fn activate(&self) -> Result<()> {
@@ -611,20 +972,28 @@ impl Backend for CdpBackend<'_> {
     }
 
     fn screenshot_png(&self) -> Result<Vec<u8>> {
-        let res = self.call("Page.captureScreenshot", json!({ "format": "png" }))?;
-        let data =
-            res.get("data")
-                .and_then(Value::as_str)
-                .ok_or_else(|| BrowserError::Protocol {
-                    code: 0,
-                    message: "captureScreenshot returned no data".into(),
+        let limits = ScreenshotLimits::default();
+        let wait_cfg = WaitConfig::default();
+        capture_with_stability_bracket(
+            &limits,
+            || self.read_layout_snapshot(),
+            || {
+                let res = self.call("Page.captureScreenshot", json!({ "format": "png" }))?;
+                let data = res.get("data").and_then(Value::as_str).ok_or_else(|| {
+                    BrowserError::Protocol {
+                        code: 0,
+                        message: "captureScreenshot returned no data".into(),
+                    }
                 })?;
-        base64::engine::general_purpose::STANDARD
-            .decode(data)
-            .map_err(|e| BrowserError::Protocol {
-                code: 0,
-                message: format!("bad base64: {e}"),
-            })
+                base64::engine::general_purpose::STANDARD
+                    .decode(data)
+                    .map_err(|e| BrowserError::Protocol {
+                        code: 0,
+                        message: format!("bad base64: {e}"),
+                    })
+            },
+            |delay| pause(self.ctx, delay, &wait_cfg),
+        )
     }
 
     fn capture_screenshot_mode(
@@ -633,41 +1002,58 @@ impl Backend for CdpBackend<'_> {
         limits: &ScreenshotLimits,
     ) -> Result<ScreenshotCapture> {
         limits.validate()?;
-        let device_scale_factor = self.device_scale_factor()?;
-
-        match mode {
-            ScreenshotMode::Viewport => {
-                let (png_bytes, width, height) = self.capture_cdp_png(
-                    json!({
-                        "format": "png",
-                        "captureBeyondViewport": false
-                    }),
-                    limits,
-                )?;
-                Ok(ScreenshotCapture {
-                    mode: mode.clone(),
-                    png_bytes,
-                    width,
-                    height,
-                    device_scale_factor,
-                    clip: None,
-                    tile_count: 1,
-                })
-            }
-            ScreenshotMode::Clip(rect) => {
-                let clip = normalize_clip(*rect)?;
-                self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
-            }
-            ScreenshotMode::FullPage => {
-                let clip = self.full_page_clip(limits)?;
-                self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
-            }
-            ScreenshotMode::Stitched => self.capture_stitched(limits, device_scale_factor),
-            ScreenshotMode::Element { selector } => {
-                let clip = self.resolve_element_clip(selector)?;
-                self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
-            }
+        if limits.check_passwords {
+            let fields = self.query_visible_password_fields()?;
+            let clip_hint = match mode {
+                ScreenshotMode::Clip(rect) => Some(normalize_clip(*rect)?),
+                ScreenshotMode::Element { selector } => Some(self.resolve_element_clip(selector)?),
+                ScreenshotMode::Viewport | ScreenshotMode::FullPage | ScreenshotMode::Stitched => {
+                    None
+                }
+            };
+            check_password_overlap(clip_hint, &fields)?;
         }
+        let device_scale_factor = self.device_scale_factor()?;
+        let wait_cfg = WaitConfig::default();
+
+        capture_with_stability_bracket(
+            limits,
+            || self.read_layout_snapshot(),
+            || match mode {
+                ScreenshotMode::Viewport => {
+                    let (png_bytes, width, height) = self.capture_cdp_png(
+                        json!({
+                            "format": "png",
+                            "captureBeyondViewport": false
+                        }),
+                        limits,
+                    )?;
+                    Ok(ScreenshotCapture {
+                        mode: mode.clone(),
+                        png_bytes,
+                        width,
+                        height,
+                        device_scale_factor,
+                        clip: None,
+                        tile_count: 1,
+                    })
+                }
+                ScreenshotMode::Clip(rect) => {
+                    let clip = normalize_clip(*rect)?;
+                    self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
+                }
+                ScreenshotMode::FullPage => {
+                    let clip = self.full_page_clip(limits)?;
+                    self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
+                }
+                ScreenshotMode::Stitched => self.capture_stitched(limits, device_scale_factor),
+                ScreenshotMode::Element { selector } => {
+                    let clip = self.resolve_element_clip(selector)?;
+                    self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
+                }
+            },
+            |delay| pause(self.ctx, delay, &wait_cfg),
+        )
     }
 
     fn click_at(&self, x: f64, y: f64) -> Result<()> {
@@ -698,7 +1084,10 @@ impl Backend for CdpBackend<'_> {
         let base = json!({ "key": key, "code": code, "windowsVirtualKeyCode": vk });
         let mut down = base.clone();
         down["type"] = json!("keyDown");
-        if key.chars().count() == 1 {
+        if key == "Enter" {
+            down["text"] = json!("\r");
+            down["unmodifiedText"] = json!("\r");
+        } else if key.chars().count() == 1 {
             down["text"] = json!(key);
         }
         self.call("Input.dispatchKeyEvent", down)?;
@@ -768,6 +1157,125 @@ impl Backend for CdpBackend<'_> {
         );
         selected.and(reset.map(|_| ()))
     }
+
+    fn grant_permissions(&self, origin: Option<&str>, permissions: &[&str]) -> Result<()> {
+        if let Some(context_id) = &self.browser_context_id {
+            return grant_permissions_in_context(self.engine, context_id, origin, permissions);
+        }
+        let mut params = json!({ "permissions": permissions });
+        if let Some(origin) = origin {
+            params["origin"] = json!(origin);
+        }
+        self.engine.call("Browser.grantPermissions", params, None)?;
+        Ok(())
+    }
+
+    fn intercept_network(&self, config: &FetchConfig) -> Result<NetworkInterceptor<'_>> {
+        NetworkInterceptor::enable_session(self.engine, &self.session, config)
+    }
+}
+
+/// Parse one CDP `Runtime.consoleAPICalled` event when its type is `"error"`.
+#[must_use]
+pub fn parse_console_api_error(event: &Value) -> Option<BrowserConsoleError> {
+    let level = event.get("type").and_then(Value::as_str)?;
+    if !level.eq_ignore_ascii_case("error") {
+        return None;
+    }
+    let parts: Vec<String> = event
+        .get("args")
+        .and_then(Value::as_array)
+        .map_or_default(|args| {
+            args.iter()
+                .filter_map(|arg| {
+                    arg.get("value")
+                        .and_then(|v| {
+                            v.as_str()
+                                .map(ToOwned::to_owned)
+                                .or_else(|| Some(v.to_string()))
+                        })
+                        .or_else(|| {
+                            arg.get("description")
+                                .and_then(Value::as_str)
+                                .map(ToOwned::to_owned)
+                        })
+                })
+                .collect()
+        });
+    let text = parts.join(" ").trim().to_owned();
+    if text.is_empty() {
+        return None;
+    }
+    let top_frame = event
+        .get("stackTrace")
+        .and_then(|trace| trace.get("callFrames"))
+        .and_then(Value::as_array)
+        .and_then(|frames| frames.first());
+    let source_url = top_frame
+        .and_then(|frame| frame.get("url"))
+        .and_then(Value::as_str)
+        .filter(|url| !url.trim().is_empty())
+        .map(ToOwned::to_owned);
+    let line = top_frame
+        .and_then(|frame| frame.get("lineNumber"))
+        .and_then(Value::as_u64)
+        .and_then(|num| u32::try_from(num).ok())
+        .map(|num| num.saturating_add(1));
+    Some(BrowserConsoleError {
+        level: "error".to_owned(),
+        text,
+        source_url,
+        line,
+    })
+}
+
+/// Parse one CDP `Page.javascriptDialogOpening` event payload.
+#[must_use]
+pub fn parse_javascript_dialog_event(event: &Value) -> Option<BrowserDialogEvent> {
+    let dialog_type = event.get("type").and_then(Value::as_str)?.to_owned();
+    let message = event
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let url = event
+        .get("url")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let default_prompt = event
+        .get("defaultPrompt")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    Some(BrowserDialogEvent {
+        dialog_type,
+        message,
+        url,
+        default_prompt,
+    })
+}
+
+/// Parse a `Page.javascriptDialogOpening` event and auto-dismiss it via `Page.handleJavaScriptDialog`.
+///
+/// # Errors
+/// Returns a protocol error if the event is malformed or CDP rejects dismissal.
+pub fn handle_javascript_dialog_opening<P: WireProtocol>(
+    proto: &P,
+    session: Option<&str>,
+    event: &Value,
+    accept: bool,
+) -> Result<BrowserDialogEvent> {
+    let parsed = parse_javascript_dialog_event(event).ok_or_else(|| BrowserError::Protocol {
+        code: 0,
+        message: "Page.javascriptDialogOpening missing dialog type".into(),
+    })?;
+    proto.call(
+        "Page.handleJavaScriptDialog",
+        json!({ "accept": accept }),
+        session,
+    )?;
+    Ok(parsed)
 }
 
 /// Parse one Chrome `DevTools` Protocol (CDP) `Runtime.exceptionThrown` event payload.

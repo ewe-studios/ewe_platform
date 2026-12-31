@@ -1055,9 +1055,9 @@ pub(super) fn separator<'a>(
     )
     .unwrap_or_else(|| {
         rgb(if scope.viewport.dark {
-            0x0027_272a
+            0x005a_5a66
         } else {
-            0x00e2_e2e2
+            0x009e_a2b0
         })
     });
     if vertical {

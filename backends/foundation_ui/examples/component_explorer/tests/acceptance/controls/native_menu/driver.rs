@@ -42,14 +42,16 @@ impl Desktop {
     }
 
     fn bounds_of(&self, id: &str) -> Bounds {
-        self.host.named_bounds(id).map_or_else(Bounds::default, |b| Bounds {
-            left: b.left().into(),
-            top: b.top().into(),
-            right: b.right().into(),
-            bottom: b.bottom().into(),
-            width: b.size.width.into(),
-            height: b.size.height.into(),
-        })
+        self.host
+            .named_bounds(id)
+            .map_or_else(Bounds::default, |b| Bounds {
+                left: b.left().into(),
+                top: b.top().into(),
+                right: b.right().into(),
+                bottom: b.bottom().into(),
+                width: b.size.width.into(),
+                height: b.size.height.into(),
+            })
     }
 
     fn choose_side(&mut self, rail: &str) {
@@ -156,10 +158,10 @@ impl NativeMenuDriver for Desktop {
     }
 
     fn right_click(&mut self, id: &str) {
-        let center = self
-            .host
-            .named_bounds(id)
-            .map_or_else(|| panic!("Cannot locate {id} for right-click"), |b| b.center());
+        let center = self.host.named_bounds(id).map_or_else(
+            || panic!("Cannot locate {id} for right-click"),
+            |b| b.center(),
+        );
         self.last_right_click = Some([center.x.into(), center.y.into()]);
         self.host.pointer_secondary_click(center);
         self.host.advance_animation(Duration::from_millis(200));
@@ -226,7 +228,10 @@ impl NativeMenuDriver for Desktop {
                 .host
                 .named_text("panel-description")
                 .unwrap_or_default(),
-            status: self.host.named_text("panel-status-name").unwrap_or_default(),
+            status: self
+                .host
+                .named_text("panel-status-name")
+                .unwrap_or_default(),
             sidebar_search: self
                 .host
                 .draft_value("panel-side-search")
@@ -241,15 +246,9 @@ impl NativeMenuDriver for Desktop {
                 .host
                 .named_text("nm-builder-description")
                 .unwrap_or_default(),
-            builder_trigger_text: self
-                .host
-                .named_text("nm-builder-label")
-                .unwrap_or_default(),
+            builder_trigger_text: self.host.named_text("nm-builder-label").unwrap_or_default(),
             builder_trigger_bounds: self.bounds_of("nm-builder-trigger"),
-            items_heading: self
-                .host
-                .named_text("nm-items-heading")
-                .unwrap_or_default(),
+            items_heading: self.host.named_text("nm-items-heading").unwrap_or_default(),
             items_description: self
                 .host
                 .named_text("nm-items-description")

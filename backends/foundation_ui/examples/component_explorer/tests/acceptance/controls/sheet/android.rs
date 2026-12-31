@@ -52,6 +52,7 @@ impl SheetPanel for AndroidSheet {
             }
             Input::SearchFood(query) => {
                 let _ = self.driver.scroll_to("sheet-food-search");
+                let _ = self.driver.clear_text("sheet-food-search");
                 let ok = self.driver.type_text("sheet-food-search", query).is_ok();
                 let _ = self.driver.press_key("KEYCODE_ENTER");
                 let _ = self.driver.wait_for_settled();
@@ -70,18 +71,19 @@ impl SheetPanel for AndroidSheet {
                 ok
             }
             Input::ClickBackdrop => {
-                let Ok(Some(panel)) = self.driver.bounds("sheet-panel") else {
-                    return ready(false);
-                };
-                let x = if panel.left > 40 {
-                    20
+                if let Ok(Some(panel)) = self.driver.bounds("sheet-panel") {
+                    let x = if panel.left > 40 {
+                        20
+                    } else {
+                        panel.right + 20
+                    };
+                    let y = panel.top + 120;
+                    let ok = self.driver.ui().tap_point(x, y).is_ok();
+                    let _ = self.driver.wait_for_settled();
+                    ok
                 } else {
-                    panel.right + 20
-                };
-                let y = panel.top + 120;
-                let ok = self.driver.ui().tap_point(x, y).is_ok();
-                let _ = self.driver.wait_for_settled();
-                ok
+                    self.tap_id("ewe-modal-backdrop")
+                }
             }
             Input::ScrollToBottomLine => {
                 let ok = self.driver.scroll_to("sheet-scroll-line-150").is_ok();
@@ -165,7 +167,13 @@ impl SheetPanel for AndroidSheet {
     }
 
     fn is_checked(&mut self, name: &str) -> impl Future<Output = Option<bool>> {
-        ready(self.driver.is_checked(name).ok().flatten())
+        let checked = self
+            .driver
+            .node(name)
+            .ok()
+            .flatten()
+            .map(|node| node.checked || node.selected);
+        ready(checked)
     }
 
     fn input_value(&mut self, name: &str) -> impl Future<Output = Option<String>> {
@@ -187,6 +195,14 @@ impl SheetPanel for AndroidSheet {
                 .count()
         });
         ready(count)
+    }
+
+    fn enforces_desktop_px(&self) -> bool {
+        false
+    }
+
+    fn supports_focus_restore(&self) -> bool {
+        false
     }
 }
 

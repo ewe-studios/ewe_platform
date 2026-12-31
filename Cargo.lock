@@ -5765,15 +5765,18 @@ dependencies = [
  "candle-transformers",
  "concurrent-queue",
  "derive_more",
+ "ewe_specs",
  "fastrand",
  "foundation_arrow",
  "foundation_auth",
  "foundation_compact",
+ "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_db",
  "foundation_deployment_huggingface",
  "foundation_errstacks",
+ "foundation_jsonrpc",
  "foundation_jsonschema",
  "foundation_macros",
  "foundation_nativeapis",
@@ -5786,6 +5789,7 @@ dependencies = [
  "infrastructure_llama_cpp",
  "lazy-regex",
  "minijinja",
+ "proptest",
  "regex",
  "serde",
  "serde_json",
@@ -5846,6 +5850,45 @@ dependencies = [
  "web-sys",
  "worker",
  "x509-parser 0.18.1",
+ "zeroize",
+]
+
+[[package]]
+name = "foundation_ai_js_providers"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "deno_core",
+ "deno_error",
+ "deno_fetch",
+ "deno_net",
+ "deno_permissions",
+ "deno_web",
+ "deno_webidl",
+ "derive_more",
+ "ewe_specs",
+ "foundation_ai",
+ "foundation_auth",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "futures-lite",
+ "idna",
+ "js-sys",
+ "proptest",
+ "rustls 0.23.48",
+ "serde",
+ "serde_json",
+ "sys_traits",
+ "tokio",
+ "tokio-rustls 0.26.4",
+ "tracing",
+ "url",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "webpki-roots 1.0.12",
  "zeroize",
 ]
 
@@ -6029,7 +6072,9 @@ dependencies = [
  "cedar-policy",
  "foundation_core",
  "foundation_db",
+ "foundation_infracore",
  "futures-lite",
+ "futures-util",
  "serde",
  "serde_json",
  "smol_str",
@@ -6057,6 +6102,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "serde_yaml_ng",
  "sha1 0.11.0",
  "sha2 0.11.1",
  "shlex 2.0.1",
@@ -6793,6 +6839,7 @@ dependencies = [
  "foundation_core",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_jsonrpc",
  "foundation_macros",
  "foundation_netio",
  "foundation_reactor",
@@ -6862,6 +6909,8 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
+ "foundation_storage_cas",
  "foundation_wasm",
  "futures-core",
  "futures-lite",
@@ -6922,6 +6971,8 @@ dependencies = [
  "foundation_macros",
  "foundation_nativeapis",
  "foundation_netio",
+ "foundation_storage",
+ "foundation_storage_cas",
  "foundation_vfs",
  "futures-core",
  "futures-lite",
@@ -7283,6 +7334,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_durables"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "buffa",
+ "buffa-build",
+ "derive_more",
+ "ewe_specs",
+ "foundation_auth",
+ "foundation_cedar",
+ "foundation_compact",
+ "foundation_connectrpc",
+ "foundation_connectrpc_codegen",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_errstacks",
+ "foundation_http",
+ "foundation_nativeapis",
+ "foundation_netio",
+ "foundation_nostd",
+ "futures",
+ "futures-lite",
+ "futures-util",
+ "js-sys",
+ "prost 0.14.1",
+ "prost-types",
+ "serde",
+ "serde_json",
+ "tracing",
+ "tracing-subscriber",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "worker",
+]
+
+[[package]]
 name = "foundation_email"
 version = "0.0.1"
 dependencies = [
@@ -7540,6 +7630,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_jsonrpc"
+version = "0.0.1"
+dependencies = [
+ "derive_more",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "foundation_jsonschema"
 version = "0.0.5"
 dependencies = [
@@ -7667,6 +7766,8 @@ dependencies = [
  "foundation_netio",
  "foundation_nostd",
  "foundation_reactor",
+ "foundation_storage",
+ "foundation_storage_cas",
  "foundation_vfs",
  "fuser",
  "futures-lite",
@@ -7829,41 +7930,6 @@ dependencies = [
  "tauri-build",
  "tracing",
  "wat",
-]
-
-[[package]]
-name = "foundation_promise"
-version = "0.0.1"
-dependencies = [
- "async-trait",
- "buffa",
- "buffa-build",
- "derive_more",
- "ewe_specs",
- "foundation_compact",
- "foundation_connectrpc",
- "foundation_connectrpc_codegen",
- "foundation_context",
- "foundation_core",
- "foundation_db",
- "foundation_errstacks",
- "foundation_http",
- "foundation_netio",
- "foundation_nostd",
- "futures",
- "futures-lite",
- "futures-util",
- "js-sys",
- "prost 0.14.1",
- "prost-types",
- "serde",
- "serde_json",
- "tracing",
- "tracing-subscriber",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "worker",
 ]
 
 [[package]]
@@ -8031,6 +8097,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "base85rs",
+ "blake3",
  "bytes",
  "clap",
  "derive_more",
@@ -8186,6 +8253,23 @@ dependencies = [
  "foundation_core",
  "foundation_nativeapis",
  "foundation_vfs",
+ "futures-core",
+ "serde",
+]
+
+[[package]]
+name = "foundation_storage_cas"
+version = "0.0.1"
+dependencies = [
+ "ewe_specs",
+ "foundation_compact",
+ "foundation_core",
+ "foundation_nativeapis",
+ "foundation_storage",
+ "futures-core",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -8458,6 +8542,7 @@ dependencies = [
  "async-channel",
  "async-trait",
  "base64 0.22.1",
+ "blake3",
  "blocking",
  "clap",
  "criterion 0.5.1",

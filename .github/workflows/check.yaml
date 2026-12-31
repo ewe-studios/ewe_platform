@@ -864,6 +864,45 @@ jobs:
           # Only master writes caches, so PR runs can't evict each other.
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
+      - name: Install the pinned Worker tools for the local examples
+        if: contains(format(' {0} ', matrix.packages), ' foundation_toolings ')
+        shell: bash
+        run: |
+          set -euo pipefail
+          build=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['worker_build_version'])")
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['wrangler_version'])")
+          tools="$RUNNER_TEMP/worker-tools"
+          cargo install --root "$tools" --locked --version "=$build" worker-build
+          npm install --global --prefix "$tools" "wrangler@$version"
+          "$tools/bin/worker-build" --version
+          "$tools/bin/wrangler" --version
+          echo "$tools/bin" >> "$GITHUB_PATH"
+          # Wrangler starts a second listener. Concurrent examples can select the same port.
+          echo "RUST_TEST_THREADS=1" >> "$GITHUB_ENV"
+
+      - name: Install Homebrew LLVM for WebAssembly C builds
+        # Apple clang does not include the wasm32 target. Point wasm32 C builds
+        # (such as sqlite-wasm-rs and zstd) at Homebrew LLVM before tests run.
+        if: >-
+          matrix['wasm-packages'] != '' ||
+          contains(format(' {0} ', matrix.packages), ' ui_gallery ') ||
+          contains(format(' {0} ', matrix.packages), ' component_explorer ') ||
+          contains(format(' {0} ', matrix.packages), ' ui_todo ') ||
+          contains(format(' {0} ', matrix.packages), ' foundation_toolings ')
+        shell: bash
+        run: |
+          set -euo pipefail
+          llvm="$(brew --prefix llvm 2>/dev/null || true)"
+          if [ -z "$llvm" ] || [ ! -x "$llvm/bin/clang" ]; then
+            brew install llvm
+            llvm="$(brew --prefix llvm)"
+          fi
+          "$llvm/bin/clang" --print-targets | grep -q "wasm32 "
+          echo "$llvm/bin" >> "$GITHUB_PATH"
+          echo "CC_wasm32_unknown_unknown=$llvm/bin/clang" >> "$GITHUB_ENV"
+          echo "CXX_wasm32_unknown_unknown=$llvm/bin/clang++" >> "$GITHUB_ENV"
+          echo "AR_wasm32_unknown_unknown=$llvm/bin/llvm-ar" >> "$GITHUB_ENV"
+
       - name: Check iOS native core
         if: contains(format(' {0} ', matrix.packages), ' foundation_ui_native ')
         run: |
@@ -877,10 +916,7 @@ jobs:
       - name: Install the wasm group tools
         # The `examples` and `sandbox_worker` shards run their recipe build and
         # clippy steps. They need the wasm-bindgen CLI and wrangler, as the Linux
-        # image has them (issue #1461). Both are pinned in mise.toml. The C parts
-        # of the wasm graph (zstd, SQLite) need a clang with the WebAssembly
-        # backend; Apple clang has none, so install Homebrew LLVM and point the
-        # wasm `cc`/`ar` at it.
+        # image has them (issue #1461). Both are pinned in mise.toml.
         if: matrix['wasm-packages'] != ''
         shell: bash
         env:
@@ -896,16 +932,6 @@ jobs:
           npm install --global --prefix "$RUNNER_TEMP/wasm-tools" "wrangler@$version"
           echo "$RUNNER_TEMP/wasm-tools/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/wasm-tools/bin/wrangler" --version
-          llvm="$(brew --prefix llvm 2>/dev/null || true)"
-          if [ -z "$llvm" ] || [ ! -x "$llvm/bin/clang" ]; then
-            brew install llvm
-            llvm="$(brew --prefix llvm)"
-          fi
-          "$llvm/bin/clang" --print-targets | grep -q "wasm32 "
-          echo "$llvm/bin" >> "$GITHUB_PATH"
-          echo "CC_wasm32_unknown_unknown=$llvm/bin/clang" >> "$GITHUB_ENV"
-          echo "CXX_wasm32_unknown_unknown=$llvm/bin/clang++" >> "$GITHUB_ENV"
-          echo "AR_wasm32_unknown_unknown=$llvm/bin/llvm-ar" >> "$GITHUB_ENV"
 
       - name: wasm group build checks
         # `examples` and `sandbox_worker` set `test = "off"`; their checks are

@@ -69,19 +69,26 @@ public struct EventInput: Sendable {
     store.error(code, message)
   }
 
-  public func send(_ event: EventId, node: UInt32, value: String = "", checked: Bool = false) {
-    submit(event, node: node, value: value, checked: checked, json: nil)
+  public func send(
+    _ event: EventId, node: UInt32, value: String = "", checked: Bool = false,
+    onAccepted: (@MainActor () -> Void)? = nil
+  ) {
+    submit(event, node: node, value: value, checked: checked, json: nil, onAccepted: onAccepted)
   }
 
   /// Submit a value defined by the form author with the state of the triggering control.
   public func sendStructured<E: Encodable>(_ event: EventId, node: UInt32, value: E) throws {
     let data = try JSONEncoder().encode(value)
-    submit(event, node: node, value: "", checked: false, json: data)
+    submit(event, node: node, value: "", checked: false, json: data, onAccepted: nil)
   }
 
-  private func submit(_ event: EventId, node: UInt32, value: String, checked: Bool, json: Data?) {
+  private func submit(
+    _ event: EventId, node: UInt32, value: String, checked: Bool, json: Data?,
+    onAccepted: (@MainActor () -> Void)?
+  ) {
     guard let n = store.record(node), let reference = n.actions[event] else { return }
     let isSearch = n.kind == .searchInput && event == .change && json == nil
+    let searchElementName = isSearch ? n.props[.id]?.description : nil
     if isSearch && !activeSearches.insert(node).inserted {
       queuedSearches[node] = value
       return
@@ -107,15 +114,29 @@ public struct EventInput: Sendable {
         if checkedChange { pendingChanges.remove(node) }
         if isSearch {
           activeSearches.remove(node)
-          // Read fresh action state after the previous search reply.
-          if let query = queuedSearches.removeValue(forKey: node), store.record(node) === n {
-            send(.change, node: node, value: query)
+          // Read fresh action state after the previous search reply, including after Replace frames.
+          if let query = queuedSearches.removeValue(forKey: node) {
+            if store.record(node) === n {
+              send(.change, node: node, value: query)
+            } else if let name = searchElementName,
+              let freshId = store.records.values.first(where: {
+                $0.kind == .searchInput && $0.props[.id]?.description == name
+              })?.id
+            {
+              send(.change, node: freshId, value: query)
+            }
           }
         }
       }
       do {
         if let reply = try await core.trigger(reference: reference, event: input) {
-          store.receive(reply)
+          let errorsBefore = store.errorLog.count
+          let applied = store.receive(reply)
+          if applied && store.errorLog.count == errorsBefore {
+            onAccepted?()
+          }
+        } else {
+          onAccepted?()
         }
       } catch { store.error("ActionFailed", String(describing: error)) }
     }

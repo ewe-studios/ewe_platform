@@ -118,8 +118,7 @@ impl<'a, P: InputGroupPanel> InputGroupSpec<'a, P> {
         s.act(Input::Click("input-group-menu-file-trigger")).await;
         s.expect_present("input-group-menu-file-popup", true).await;
         s.act(Input::Click("input-group-menu-file-clear")).await;
-        s.expect_present("input-group-menu-file-popup", false)
-            .await;
+        s.expect_present("input-group-menu-file-popup", false).await;
         s.expect_draft("input-group-menu-filename", "").await;
 
         s.act(Input::Click("input-group-menu-file-trigger")).await;
@@ -128,8 +127,7 @@ impl<'a, P: InputGroupPanel> InputGroupSpec<'a, P> {
             .await;
 
         s.act(Input::Click("input-group-menu-scope-trigger")).await;
-        s.expect_present("input-group-menu-scope-popup", true)
-            .await;
+        s.expect_present("input-group-menu-scope-popup", true).await;
         s.act(Input::Click("input-group-menu-scope-1")).await;
         s.expect_text("input-group-menu-scope-trigger-label", "Blog posts")
             .await;
@@ -171,18 +169,12 @@ impl<'a, P: InputGroupPanel> InputGroupSpec<'a, P> {
         s.expect_draft("input-group-actions-project", "Input Group")
             .await;
         s.act(Input::Click("input-group-actions-copy")).await;
-        assert_eq!(
-            s.panel.clipboard().await.as_deref(),
-            Some("Input Group")
-        );
+        assert_eq!(s.panel.clipboard().await.as_deref(), Some("Input Group"));
 
         s.act(Input::Submit("input-group-shortcut-search", "Calendar"))
             .await;
-        s.expect_text(
-            "input-group-shortcut-result",
-            "Submitted search: Calendar",
-        )
-        .await;
+        s.expect_text("input-group-shortcut-result", "Submitted search: Calendar")
+            .await;
         s.expect_text("input-group-loading-status", "Please wait…")
             .await;
     }
@@ -223,15 +215,11 @@ impl<'a, P: InputGroupPanel> InputGroupSpec<'a, P> {
         s.expect_enabled("input-group-disabled-input", false).await;
         s.expect_draft("input-group-disabled-input", "Unavailable")
             .await;
-        s.expect_enabled("input-group-disabled-search", false)
-            .await;
+        s.expect_enabled("input-group-disabled-search", false).await;
         s.expect_enabled("input-group-disabled-invalid-input", false)
             .await;
-        s.expect_draft(
-            "input-group-disabled-invalid-input",
-            "Invalid saved value",
-        )
-        .await;
+        s.expect_draft("input-group-disabled-invalid-input", "Invalid saved value")
+            .await;
         s.expect_text(
             "input-group-disabled-invalid-message",
             "The error remains visible while editing is unavailable.",

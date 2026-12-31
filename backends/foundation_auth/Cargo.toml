@@ -13,8 +13,8 @@ keywords.workspace = true
 hex = { workspace = true, optional = true }
 foundation_core = { path = "../foundation_core", version = "0.0.28" }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
-# The shared Signature Version 4 (SigV4) signer of the AWS KMS backend.
-foundation_infracore = { workspace = true }
+# The shared Signature Version 4 (SigV4) signer of the AWS KMS backend and shared authz boundary.
+foundation_infracore = { workspace = true, features = ["authz"] }
 foundation_secrets = { workspace = true, optional = true }
 foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false }
 foundation_db = { workspace = true }

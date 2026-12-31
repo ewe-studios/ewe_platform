@@ -144,9 +144,9 @@ fn then_the_face_matches(d: &mut Desktop, slot: usize) {
         }
         1 | 4 => {
             if dark {
-                [21., 21., 21., 255.]
+                [24., 24., 27., 255.]
             } else {
-                [255.; 4]
+                [247., 247., 250., 255.]
             }
         }
         2 => {
@@ -174,9 +174,9 @@ fn then_the_face_matches(d: &mut Desktop, slot: usize) {
         channels(
             color,
             if dark {
-                [42., 42., 42., 255.]
+                [113., 113., 122., 255.]
             } else {
-                [224., 224., 224., 255.]
+                [107., 110., 120., 255.]
             },
         );
     } else {

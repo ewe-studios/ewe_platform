@@ -2,7 +2,7 @@
 
 use core::time::Duration;
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, BadRequestKind, Chunk, ContentType, CreateSpec, DurableStream, DurableStreams,
     Expiry, ForkSpec, MemoryVfs, ReadFrom, ReadLimit, ReadRequest, StoreError, StreamName,
     StreamOffset,
@@ -225,7 +225,7 @@ fn given_a_closed_source_when_forked_then_the_fork_starts_open() {
         append(&streams, &source, b"abc").await;
         streams
             .stream(source.clone())
-            .close(foundation_core::durable::CloseRequest {
+            .close(foundation_core::durable::streams::CloseRequest {
                 final_chunk: None,
                 producer: None,
             })

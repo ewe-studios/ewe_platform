@@ -5,7 +5,8 @@ use std::{
     future::Future,
     path::Path,
     pin::Pin,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Condvar, Mutex, PoisonError},
+    time::{Duration, Instant},
 };
 
 use foundation_netio::shared::http::SendSafeBody;
@@ -16,24 +17,64 @@ use serde::de::DeserializeOwned;
 use crate::tasks::device::ios::Simulator;
 
 pub use super::ios_driver::{
-    IosAcceptanceBridge, IosCommand, IosCommandResponse, IosDriverConfig, IosElementFrame,
-    IosElementState,
+    capture_stall_diagnostics, find_recent_ips_crash_summary, parse_ips_crash_report,
+    patch_xctestrun_attachment_policy, prepare_xctestrun_for_session, BackboarddTouchWatch,
+    DroppedTouchEvent, IosAcceptanceBridge, IosCommand, IosCommandResponse, IosDriverConfig,
+    IosElementFrame, IosElementState, IosFailureDiagnosticBundle, IosRelaunchConfig,
+    IosStallDiagnostics, IpsCrashSummary,
 };
 
 /// Default maximum response body size for `Mailbox` JSON observations (1 MiB,
 /// matching common server request-body defaults such as nginx `client_max_body_size`).
 pub const DEFAULT_MAILBOX_MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 
+/// Default long-poll wait duration for `/next` command fetches (250 milliseconds).
+pub const DEFAULT_MAILBOX_LONG_POLL_TIMEOUT: Duration = Duration::from_millis(250);
+
+/// Configuration for [`Mailbox`] payload limits and long-poll wakeup timing.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MailboxConfig {
+    /// Maximum JSON observation payload size in bytes (default: 1 MiB).
+    pub max_response_bytes: usize,
+    /// Maximum duration `/next` waits for an incoming command before replying `"wait"` (default: 250ms).
+    pub long_poll_timeout: Duration,
+}
+
+impl Default for MailboxConfig {
+    fn default() -> Self {
+        Self {
+            max_response_bytes: DEFAULT_MAILBOX_MAX_RESPONSE_BYTES,
+            long_poll_timeout: DEFAULT_MAILBOX_LONG_POLL_TIMEOUT,
+        }
+    }
+}
+
+impl MailboxConfig {
+    /// Override the maximum observation response size in bytes.
+    #[must_use]
+    pub const fn with_max_response_bytes(mut self, max_bytes: usize) -> Self {
+        self.max_response_bytes = max_bytes;
+        self
+    }
+
+    /// Override the long-poll wait timeout for `/next`.
+    #[must_use]
+    pub const fn with_long_poll_timeout(mut self, timeout: Duration) -> Self {
+        self.long_poll_timeout = timeout;
+        self
+    }
+}
+
 /// A loopback service for one `XCTest` case.
 pub struct Mailbox<T> {
     server: TestHttpServer,
-    commands: Arc<Mutex<VecDeque<String>>>,
+    commands: Arc<(Mutex<VecDeque<String>>, Condvar)>,
     observations: async_channel::Receiver<T>,
 }
 
 impl<T: DeserializeOwned + Send + 'static> Default for Mailbox<T> {
     fn default() -> Self {
-        Self::with_max_response_bytes(DEFAULT_MAILBOX_MAX_RESPONSE_BYTES)
+        Self::with_config(MailboxConfig::default())
     }
 }
 
@@ -41,20 +82,44 @@ impl<T: DeserializeOwned + Send + 'static> Mailbox<T> {
     /// Create a loopback mailbox with a configurable maximum observation payload size.
     #[must_use]
     pub fn with_max_response_bytes(max_response_bytes: usize) -> Self {
+        Self::with_config(MailboxConfig::default().with_max_response_bytes(max_response_bytes))
+    }
+
+    /// Create a loopback mailbox with explicit payload and long-poll configuration.
+    #[must_use]
+    pub fn with_config(config: MailboxConfig) -> Self {
         let (send, observations) = async_channel::unbounded();
-        let commands = Arc::new(Mutex::new(VecDeque::new()));
-        let queue = Arc::clone(&commands);
-        let max_bytes = max_response_bytes.max(1);
+        let commands = Arc::new((Mutex::new(VecDeque::new()), Condvar::new()));
+        let queue_pair = Arc::clone(&commands);
+        let max_bytes = config.max_response_bytes.max(1);
+        let long_poll = config.long_poll_timeout;
         let server = TestHttpServer::with_response(move |request| {
             let path = request.path.url.as_str();
             match path {
-                "/next" => HttpResponse::ok(
-                    queue
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .pop_front()
-                        .unwrap_or_else(|| "wait".to_owned()),
-                ),
+                "/next" => {
+                    let (lock, condvar) = &*queue_pair;
+                    let mut guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
+                    if let Some(cmd) = guard.pop_front() {
+                        return HttpResponse::ok(cmd);
+                    }
+                    if !long_poll.is_zero() {
+                        let deadline = Instant::now() + long_poll;
+                        while guard.is_empty() {
+                            let Some(remaining) = deadline.checked_duration_since(Instant::now())
+                            else {
+                                break;
+                            };
+                            let (next_guard, wait_res) = condvar
+                                .wait_timeout(guard, remaining)
+                                .unwrap_or_else(PoisonError::into_inner);
+                            guard = next_guard;
+                            if wait_res.timed_out() {
+                                break;
+                            }
+                        }
+                    }
+                    HttpResponse::ok(guard.pop_front().unwrap_or_else(|| "wait".to_owned()))
+                }
                 "/finished" => HttpResponse::ok("finished"),
                 "/observed" => {
                     let payload: &[u8] = match &request.body {
@@ -117,6 +182,15 @@ impl<T> Mailbox<T> {
         self.server.url("")
     }
 
+    /// Push one command onto the mailbox queue and wake any waiting `/next` long-poll.
+    pub fn enqueue_command_for_test(&self, command: impl Into<String>) {
+        let (lock, condvar) = &*self.commands;
+        lock.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push_back(command.into());
+        condvar.notify_one();
+    }
+
     /// Run the simulator test while its host requests observations.
     #[must_use]
     pub fn start(self, simulator: Simulator, command: ProcessCommand) -> TestSession<T> {
@@ -162,11 +236,13 @@ impl<T> TestSession<T> {
             .runner
             .as_mut()
             .ok_or_else(|| TaskError::operation("The simulator test has ended"))?;
-        self.mailbox
-            .commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push_back(command.to_owned());
+        {
+            let (lock, condvar) = &*self.mailbox.commands;
+            lock.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push_back(command.to_owned());
+            condvar.notify_one();
+        }
         let observations = &self.mailbox.observations;
         match futures_lite::future::race(async { Ok(observations.recv().await) }, async {
             Err(runner.as_mut().await)
@@ -203,11 +279,13 @@ impl<T> TestSession<T> {
         let Some(runner) = self.runner.take() else {
             return Ok(());
         };
-        self.mailbox
-            .commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push_back("finish".into());
+        {
+            let (lock, condvar) = &*self.mailbox.commands;
+            lock.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push_back("finish".into());
+            condvar.notify_one();
+        }
         self.done.send(()).await.map_err(TaskError::operation)?;
         runner.await?;
         if let Some(export) = export {

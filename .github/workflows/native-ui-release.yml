@@ -49,6 +49,7 @@ jobs:
           unset ANDROID_SDK_ROOT
           mise install --locked --yes github:google/flatbuffers java gradle kotlin http:android-sdk github:bbqsrc/cargo-ndk python github:wasm-bindgen/wasm-bindgen
           mise exec -- wasm-bindgen --version
+          mise exec -- cargo ndk-env --version
           mise run toolchain:android
       - name: Build the native task command
         run: |
@@ -60,12 +61,12 @@ jobs:
       - name: Check platform bindings and build the starter applications
         run: |
           unset ANDROID_SDK_ROOT
-          native-task task run native:bindings:sync-ios --check
-          native-task task run native:bindings:sync-android --check
+          mise exec -- native-task task run native:bindings:sync-ios --check
+          mise exec -- native-task task run native:bindings:sync-android --check
           python3 scripts/ui/check_behaviours.py ios
           python3 scripts/ui/check_behaviours.py android
-          native-task task run native:release:prepare --output target/native-ui/candidate
-          native-task task run native:release:verify --candidate target/native-ui/candidate --templates both
+          mise exec -- native-task task run native:release:prepare --output target/native-ui/candidate
+          mise exec -- native-task task run native:release:verify --candidate target/native-ui/candidate --templates both
       - name: Run both iPhone todo apps
         run: mise exec -- native-task task run native:todo:test-ios
       - uses: actions/upload-artifact@v7

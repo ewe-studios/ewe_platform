@@ -10,10 +10,10 @@
 //! the SQL virtual file system (VFS) flush and vacuumed read.
 
 use foundation_context::Ctx;
-use foundation_core::durable::sql::{
+use foundation_core::durable::streams::sql::{
     BlockError, BlockStore, SqlExecutor, SqlStatement, SqlVfs, SqlVfsConfig,
 };
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     ContentType, DurableStreamVfs, StreamName, VfsMeta, VfsOffset, WriterState,
 };
 use foundation_db::D1Executor;

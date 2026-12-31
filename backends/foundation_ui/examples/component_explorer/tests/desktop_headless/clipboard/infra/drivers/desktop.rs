@@ -1,5 +1,5 @@
 use crate::clipboard::protocol::{Action, Driver, Input, Layout, Paint, Reading};
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use gpui::{Bounds, Pixels};
 pub(in crate::clipboard) struct Desktop(HeadlessDesktop);
 const FIELD: &str = "clipboard-input";

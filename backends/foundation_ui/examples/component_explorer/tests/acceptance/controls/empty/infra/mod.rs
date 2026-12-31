@@ -1,9 +1,9 @@
 //! Drive the `Empty` gallery through `HeadlessDesktop` in local and signed server modes.
 
-use std::future::{Future, ready};
+use std::future::{ready, Future};
 
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
-use gpui::{ScrollDelta, ScrollEvent, TouchPhase, point};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use gpui::{point, ScrollDelta, ScrollEvent, TouchPhase};
 
 use super::protocol::{EmptyPanel, Input, Rect};
 

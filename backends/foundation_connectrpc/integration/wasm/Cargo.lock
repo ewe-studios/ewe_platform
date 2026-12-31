@@ -753,6 +753,7 @@ dependencies = [
  "foundation_core",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_jsonrpc",
  "foundation_macros",
  "foundation_netio",
  "foundation_reactor",
@@ -824,6 +825,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "futures-core",
  "futures-lite",
  "js-sys",
@@ -853,6 +855,7 @@ dependencies = [
  "foundation_core",
  "foundation_macros",
  "foundation_netio",
+ "foundation_storage",
  "foundation_vfs",
  "futures-core",
  "futures-lite",
@@ -921,6 +924,15 @@ dependencies = [
  "foundation_netio",
  "foundation_reactor",
  "tracing",
+]
+
+[[package]]
+name = "foundation_jsonrpc"
+version = "0.0.1"
+dependencies = [
+ "derive_more",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1023,6 +1035,15 @@ dependencies = [
  "libc",
  "tracing",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_vfs",
+ "futures-core",
+ "serde",
 ]
 
 [[package]]

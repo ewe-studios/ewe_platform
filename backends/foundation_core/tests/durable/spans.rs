@@ -1,7 +1,7 @@
 //! Span tests for the Durable Streams protocol core.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CreateSpec, DurableLimits, DurableService, DurableStream, MemoryVfs,
     ReadFrom, ReadLimit, ReadRequest, StreamName,
 };

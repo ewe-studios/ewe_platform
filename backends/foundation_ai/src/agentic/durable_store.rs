@@ -28,7 +28,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, MutexGuard};
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, ContentType, CreateSpec, DurableStream, DurableStreams, ForkSpec,
     ReadFrom, ReadLimit, ReadRequest, StoreError, StreamName, StreamOffset,
 };
@@ -44,7 +44,7 @@ const DEFAULT_NAMESPACE: &str = "ai/session";
 /// Limits for [`DurableDocumentStore`].
 ///
 /// Every value is configuration, not a constant. The defaults follow the
-/// protocol service limits in [`foundation_core::durable::DurableLimits`].
+/// protocol service limits in [`foundation_core::durable::streams::DurableLimits`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DurableDocumentStoreConfig {
     /// The stream path prefix (default `ai/session`).

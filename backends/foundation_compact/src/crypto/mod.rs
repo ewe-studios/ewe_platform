@@ -11,12 +11,12 @@ pub mod signing;
 pub mod chacha;
 
 pub use key::{EncryptionKey, SecureBytes, SecureString};
-#[cfg(feature = "crypto-blake3")]
-pub use signing::Blake3Hasher;
 #[cfg(feature = "crypto-sha2")]
 pub use signing::Sha256Hasher;
 pub use signing::{
     ActorPublicKey, ActorSigner, ByteHasher, RequestSignature, SignatureVerifier, SigningError,
 };
+#[cfg(feature = "crypto-blake3")]
+pub use signing::{Blake3Hasher, Blake3StreamHasher};
 #[cfg(feature = "crypto-ed25519")]
 pub use signing::{Ed25519ActorSigner, Ed25519SignatureVerifier};

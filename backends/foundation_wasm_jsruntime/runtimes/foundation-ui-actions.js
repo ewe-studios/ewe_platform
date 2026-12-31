@@ -103,6 +103,9 @@ function finishRequest(builder, request, stream, sequence) {
 }
 
 function isCheckedControlChange(element, type) {
+  if (type === "change" && element?.tagName === "BUTTON" && element.classList?.contains("ewe-toggle-button")) {
+    return true;
+  }
   return type === "change" && element?.tagName === "INPUT" &&
     element.type === "checkbox" &&
     (element.classList?.contains("ewe-toggle") || element.classList?.contains("ewe-checkbox"));
@@ -195,6 +198,10 @@ function watchLatestPress(doc, frames, trigger) {
 
 export class WebActionManager {
   #busy = new Set();
+  #continuousPending = new Map();
+  #lastSliderValues = new WeakMap();
+  #clipboardActive = new Map();
+  #clipboardNotices = new Map();
   #advertised;
   #structured = false;
   #next = 1n;
@@ -283,6 +290,11 @@ export class WebActionManager {
   #latest = new WeakMap();
 
   async trigger(reference, el, event = {}, type = event.type) {
+    if (el?.tagName === "INPUT" && el?.type === "range") {
+      const current = String(el.value ?? "");
+      if (type === "change" && this.#lastSliderValues.get(el) === current) return;
+      if (type === "input" || type === "change") this.#lastSliderValues.set(el, current);
+    }
     const submit = () => this.#submit(reference, el, event, type, undefined);
     if (type !== "click" || !el?.matches?.(latestButton)) return submit();
     const frames = this.deps.frames;
@@ -316,7 +328,74 @@ export class WebActionManager {
     }
   }
 
-  cancelPendingClicks() { this.#latest = new WeakMap(); }
+  cancelPendingClicks() {
+    this.#latest = new WeakMap();
+    const clear = (this.deps.document?.defaultView ?? globalThis)?.clearTimeout ?? clearTimeout;
+    for (const entry of this.#clipboardActive.values()) clear(entry.timer);
+    this.#clipboardActive.clear();
+    for (const entry of this.#clipboardNotices.values()) clear(entry.timer);
+    this.#clipboardNotices.clear();
+  }
+
+  #clipboardKey(el) {
+    return el?.id || el;
+  }
+
+  #isClipboardActive(el) {
+    const key = this.#clipboardKey(el);
+    if (!key) return false;
+    const entry = this.#clipboardActive.get(key);
+    if (!entry) return false;
+    const now = (el?.ownerDocument?.defaultView ?? globalThis).performance?.now?.() ?? Date.now();
+    if (entry.until > now) return true;
+    this.#clipboardActive.delete(key);
+    return false;
+  }
+
+  #applyClipboardFeedback(doc, el, config) {
+    if (!doc || !config) return;
+    const win = doc.defaultView ?? globalThis;
+    const setTimer = win.setTimeout?.bind(win) ?? setTimeout;
+    const clearTimer = win.clearTimeout?.bind(win) ?? clearTimeout;
+    const now = win.performance?.now?.() ?? Date.now();
+
+    if (config.iconName && config.confirmIcon && config.confirmMs > 0) {
+      const key = this.#clipboardKey(el);
+      const prior = this.#clipboardActive.get(key);
+      if (prior) clearTimer(prior.timer);
+      const icon = doc.getElementById(config.iconName);
+      const originalSrc = prior?.originalSrc ?? icon?.getAttribute("src") ?? "";
+      if (icon) icon.setAttribute("src", config.confirmIcon);
+      const timer = setTimer(() => {
+        const current = this.#clipboardActive.get(key);
+        if (current?.timer !== timer) return;
+        this.#clipboardActive.delete(key);
+        const liveIcon = doc.getElementById(config.iconName);
+        if (liveIcon && originalSrc) liveIcon.setAttribute("src", originalSrc);
+      }, config.confirmMs);
+      this.#clipboardActive.set(key, {
+        until: now + config.confirmMs,
+        timer,
+        iconName: config.iconName,
+        originalSrc,
+      });
+    }
+
+    if (config.noticeName && config.noticeMs > 0) {
+      const priorNotice = this.#clipboardNotices.get(config.noticeName);
+      if (priorNotice) clearTimer(priorNotice.timer);
+      const notice = doc.getElementById(config.noticeName);
+      if (notice) notice.removeAttribute("hidden");
+      const timer = setTimer(() => {
+        const current = this.#clipboardNotices.get(config.noticeName);
+        if (current?.timer !== timer) return;
+        this.#clipboardNotices.delete(config.noticeName);
+        const liveNotice = doc.getElementById(config.noticeName);
+        if (liveNotice) liveNotice.setAttribute("hidden", "");
+      }, config.noticeMs);
+      this.#clipboardNotices.set(config.noticeName, { timer });
+    }
+  }
 
   async triggerStructured(reference, el, payload, event = {}, type = event.type) {
     if (payload === undefined) return this.onError({ code: "InvalidInput" });
@@ -346,6 +425,14 @@ export class WebActionManager {
       if (ref.error) return fail({ code: ref.error });
       if (isCheckedControlChange(el, type) && (el.matches(":disabled") || el.hidden)) return;
       if (!parent && el.closest("[data-ewe-unavailable]")) return fail({ code: "UnavailableAction" });
+      const doc = el?.ownerDocument ?? this.deps.document ?? globalThis.document;
+      const clipboardAction = !parent
+        && el?.classList?.contains?.("clipboard-copy-value")
+        && (type === "click" || type === "tap")
+        && !el.matches?.(":disabled");
+      if (clipboardAction && this.#isClipboardActive(el)) return;
+      const clipboardValue = clipboardAction ? String(clickValue ?? el.value ?? "") : "";
+      const clipboardConfig = clipboardAction ? readClipboardConfig(doc, el) : null;
       const registry = this.deps.registry;
       const entry = registry.lookup(ref.origin, ref.name, "web");
       const scope = this.deps.scope ?? globalThis;
@@ -366,8 +453,27 @@ export class WebActionManager {
         return this.#submit(name, viewMount ?? el, {}, "", value, true, {viewMount});
       };
       const root = el?.closest("[data-ewe-root]") ?? el;
+      const continuous = !delivery && (
+        type === "input"
+        || (el?.tagName === "INPUT" && el?.type === "range")
+        || el?.classList?.contains?.("color-sheet-wheel")
+      );
       if (!delivery) {
-        if (this.#busy.has(root)) return fail({ code: "Busy" });
+        if (this.#busy.has(root)) {
+          if (continuous) {
+            this.#continuousPending.set(root, {
+              reference,
+              el,
+              id: el?.id || null,
+              doc: el?.ownerDocument ?? this.deps.document,
+              event,
+              type,
+              value: el?.value,
+            });
+            return;
+          }
+          return fail({ code: "Busy" });
+        }
         claimed = root;
         this.#busy.add(root);
       }
@@ -375,7 +481,18 @@ export class WebActionManager {
         if (clickValue !== undefined && el.matches(virtualGroup)) return fail({code: "UnsupportedAction"});
         fault = "HostThrew";
         const result = await page.call(el, { node: el, parent: el?.parentElement, event, callAction, data: payload === undefined ? ui.buildEventData(type, event, el) : payload });
-        for (const bytes of (Array.isArray(result) ? result : [result])) if (bytes instanceof Uint8Array) await this.receive(bytes, viewMount);
+        let hasError = false;
+        for (const bytes of (Array.isArray(result) ? result : [result])) {
+          if (bytes instanceof Uint8Array) {
+            if (findReplyError(bytes)) hasError = true;
+            await this.receive(bytes, viewMount);
+          }
+        }
+        if (clipboardAction && !hasError) {
+          this.deps.frames?.flush?.();
+          await writeClipboardText(doc, clipboardValue);
+          this.#applyClipboardFeedback(doc, el, clipboardConfig);
+        }
         return;
       }
       const state = parent ? null : stateBytes(el.getAttribute("primal::state"), this.limit);
@@ -396,28 +513,111 @@ export class WebActionManager {
       if (choice.route === "host") replies = await transport.send(bytes, callAction);
       else if (parent && transport.sendChild) replies = await transport.sendChild(bytes);
       else replies = await transport.send(bytes);
+      let hasError = false;
       for (const reply of replies) {
+        if (findReplyError(reply)) hasError = true;
         await this.receive(reply, viewMount);
         if (parent) checkChildReply(reply);
+      }
+      if (clipboardAction && !hasError) {
+        this.deps.frames?.flush?.();
+        await writeClipboardText(doc, clipboardValue);
+        this.#applyClipboardFeedback(doc, el, clipboardConfig);
       }
     } catch (cause) {
       if (parent) throw Object.assign(new Error(cause.message ?? String(cause)), {code: cause.code ?? fault});
       this.onError({ code: fault, detail: String(cause) });
     } finally {
-      if (claimed) this.#busy.delete(claimed);
+      if (claimed) {
+        this.#busy.delete(claimed);
+        const queued = this.#continuousPending.get(claimed);
+        if (queued) {
+          this.#continuousPending.delete(claimed);
+          this.deps.frames?.flush?.();
+          const target = (queued.el?.isConnected ? queued.el
+            : queued.id && queued.doc?.getElementById?.(queued.id)) ?? queued.el;
+          if (target && queued.value !== undefined && target.value !== queued.value) {
+            target.value = queued.value;
+          }
+          if (target?.isConnected !== false) {
+            const nextRef = target?.getAttribute?.("primal:on" + queued.type) ?? queued.reference;
+            await this.#submit(nextRef, target, queued.event, queued.type, undefined);
+          }
+        }
+      }
     }
   }
 }
 
-function checkChildReply(bytes) {
+function findReplyError(bytes) {
   const frame = wire.Frame.getRootAsFrame(new wire.ByteBuffer(bytes));
+  if (frame.kindType() !== wire.FrameKind.FrameMessage) return null;
   const body = frame.kind(new wire.FrameMessage());
+  if (!body) return null;
   for (let i = 0; i < body.messagesLength(); i++) {
     const control = body.messages(i)?.control();
     const error = control?.error();
     const code = error ? wire.ErrorCode[error.code()] : control?.stateExpired() ? "StateExpired" :
       control?.updateRequired() ? "UpdateRequired" : null;
-    if (code) throw Object.assign(new Error(error?.message() || code), {code});
+    if (code) return Object.assign(new Error(error?.message() || code), {code});
+  }
+  return null;
+}
+
+function checkChildReply(bytes) {
+  const error = findReplyError(bytes);
+  if (error) throw error;
+}
+
+function readClipboardVar(style, name) {
+  const raw = style?.getPropertyValue?.(name)?.trim() ?? "";
+  return raw.replace(/^["']|["']$/g, "");
+}
+
+function readClipboardConfig(doc, el) {
+  const style = (doc?.defaultView ?? globalThis)?.getComputedStyle?.(el);
+  if (!style) return null;
+  const confirmMs = Number.parseFloat(readClipboardVar(style, "--ewe-clipboard-confirmation-ms"));
+  const noticeMs = Number.parseFloat(readClipboardVar(style, "--ewe-clipboard-notification-ms"));
+  return {
+    iconName: readClipboardVar(style, "--ewe-clipboard-icon-name"),
+    confirmIcon: readClipboardVar(style, "--ewe-clipboard-confirmation-icon"),
+    confirmMs: Number.isFinite(confirmMs) && confirmMs > 0 ? confirmMs : 0,
+    noticeName: readClipboardVar(style, "--ewe-clipboard-notification-name"),
+    noticeMs: Number.isFinite(noticeMs) && noticeMs > 0 ? noticeMs : 0,
+  };
+}
+
+async function writeClipboardText(doc, text) {
+  const nav = doc?.defaultView?.navigator ?? globalThis.navigator;
+  if (nav?.clipboard && typeof nav.clipboard.writeText === "function") {
+    try {
+      await nav.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      // Fall back to a hidden textarea selection copy when Clipboard API fails.
+    }
+  }
+  if (!doc?.createElement || !doc.body || typeof doc.execCommand !== "function") return false;
+  const textarea = doc.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.top = "-9999px";
+  textarea.style.left = "-9999px";
+  textarea.style.opacity = "0";
+  const previousFocus = doc.activeElement;
+  doc.body.appendChild(textarea);
+  try {
+    textarea.focus?.({ preventScroll: true });
+    textarea.select?.();
+    textarea.setSelectionRange?.(0, text.length);
+    return doc.execCommand("copy");
+  } finally {
+    textarea.remove();
+    if (previousFocus && typeof previousFocus.focus === "function" && previousFocus.isConnected) {
+      previousFocus.focus({ preventScroll: true });
+    }
   }
 }
 

@@ -1,0 +1,181 @@
+# Serialized mobile test suites and component groups for continuous integration (CI).
+
+runner:
+  lock_poll_millis: 25
+  lock_timeout_seconds: 1800
+  step_timeout_seconds: 900
+  step_retries: 0
+  retry_delay_millis: 1000
+  prebuild: true
+  preflight: true
+  preflight_timeout_seconds: 15
+  diagnostic_tail_lines: 40
+  diagnostic_line_bytes: 512
+  prebuild_line_bytes: 1048576
+  max_parallel_android: 1
+  max_parallel_ios: 1
+  clean_app_container: false
+  timing_history_max_bytes: 4194304
+
+defaults:
+  android:
+    device: emulator-5554
+    device_env: EWE_ANDROID_SERIAL
+    profile: uat
+  ios:
+    device: "3EB9B00E-CB1F-43CE-9112-87F089994590"
+    device_env: EWE_IOS_UDID
+    profile: uat
+
+suites:
+  android:
+    acceptance:
+      package: component_explorer
+      test: acceptance
+      features: "server,android-acceptance"
+      extra_args:
+        - "--test-threads=1"
+      filter_template: "{component}::android::"
+      component_filters:
+        alert_dialog: "alert_dialog_live::android::"
+        color_picker: "color_picker_sheet::"
+        shell: "shell_scroll_android::"
+      component_skips:
+        diff:
+          - "editor_diff::"
+        sheet:
+          - "color_picker_sheet::"
+        button:
+          - "dropdown_button::"
+        picker:
+          - "date_picker::"
+          - "color_picker::"
+    visuals:
+      package: component_explorer
+      test: visuals
+      features: "server,android-visuals"
+      extra_args:
+        - "--test-threads=1"
+      filter_template: "{component}::android::"
+      component_filters: {}
+      component_skips:
+        diff:
+          - "editor_diff::"
+        sheet:
+          - "color_picker_sheet::"
+        button:
+          - "dropdown_button::"
+        picker:
+          - "date_picker::"
+          - "color_picker::"
+  ios:
+    acceptance:
+      package: component_explorer
+      test: acceptance
+      features: "server,ios-acceptance"
+      extra_args:
+        - "--test-threads=1"
+      filter_template: "{component}::ios::"
+      component_filters:
+        alert_dialog: "alert_dialog_live::ios::"
+        color_picker: "color_picker_sheet::"
+      component_skips:
+        diff:
+          - "editor_diff::"
+        sheet:
+          - "color_picker_sheet::"
+        button:
+          - "dropdown_button::"
+        picker:
+          - "date_picker::"
+          - "color_picker::"
+    visuals:
+      package: component_explorer
+      test: visuals
+      features: "server,ios-visuals"
+      extra_args:
+        - "--test-threads=1"
+      filter_template: "{component}::ios::"
+      component_filters: {}
+      component_skips:
+        diff:
+          - "editor_diff::"
+        sheet:
+          - "color_picker_sheet::"
+        button:
+          - "dropdown_button::"
+        picker:
+          - "date_picker::"
+          - "color_picker::"
+
+groups:
+  tier1:
+    - diff
+    - editor
+    - editor_diff
+    - sheet
+    - message
+    - chart
+    - dialog
+    - alert_dialog
+    - combobox
+    - date_picker
+    - dropdown_button
+    - form
+    - radio
+    - accordion
+  tier2:
+    - button
+    - input
+    - checkbox
+    - switch
+    - menu
+    - tabs
+    - select
+    - slider
+    - alert
+    - color_picker
+    - shell
+    - notification
+    - popover
+    - tooltip
+    - carousel
+    - calendar
+    - table
+    - tree
+    - picker
+  tier3: []
+  all:
+    - diff
+    - editor
+    - editor_diff
+    - sheet
+    - message
+    - chart
+    - dialog
+    - alert_dialog
+    - combobox
+    - date_picker
+    - dropdown_button
+    - form
+    - radio
+    - accordion
+    - button
+    - input
+    - checkbox
+    - switch
+    - menu
+    - tabs
+    - select
+    - slider
+    - alert
+    - color_picker
+    - shell
+    - notification
+    - popover
+    - tooltip
+    - carousel
+    - calendar
+    - table
+    - tree
+    - picker

@@ -7,13 +7,14 @@ use std::time::Duration;
 
 use foundation_context::Ctx;
 
+use crate::controls::BrowserClockMode;
 use crate::error::{BrowserError, Result};
 use crate::jsonrpc::RpcEngineConfig;
 use crate::pause::WaitConfig;
 use crate::supervisor::TestBrowserProfile;
 
 /// Which browser to drive: Chromium over CDP, or Firefox over `WebDriver` `BiDi`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Browser {
     /// Chromium / Chrome (CDP).
     #[default]
@@ -293,6 +294,16 @@ pub struct LaunchConfig {
     /// under a second on macOS, and a full page with a wasm module takes about
     /// a second. A dead navigation must still fail in bounded time.
     pub navigate_timeout: Duration,
+    /// Force launching a dedicated browser process instead of using the single-occupancy pool.
+    ///
+    /// Required for tests that touch the host OS clipboard, persist profiles across restarts,
+    /// or pass process-wide flags. Default: `false`.
+    pub fresh_process: bool,
+    /// Clock mode for pages opened from this launch configuration.
+    ///
+    /// Default: [`BrowserClockMode::Real`]. Opt into [`BrowserClockMode::Virtual`]
+    /// per test or session to drive browser timers from `foundation_context::Clock`.
+    pub clock_mode: BrowserClockMode,
 }
 
 impl fmt::Debug for LaunchConfig {
@@ -306,6 +317,8 @@ impl fmt::Debug for LaunchConfig {
             .field("wait", &self.wait)
             .field("engine", &self.engine)
             .field("navigate_timeout", &self.navigate_timeout)
+            .field("fresh_process", &self.fresh_process)
+            .field("clock_mode", &self.clock_mode)
             .finish()
     }
 }
@@ -321,6 +334,8 @@ impl Default for LaunchConfig {
             wait: WaitConfig::default(),
             engine: RpcEngineConfig::default(),
             navigate_timeout: Duration::from_secs(30),
+            fresh_process: false,
+            clock_mode: BrowserClockMode::Real,
         }
     }
 }
@@ -344,6 +359,8 @@ impl LaunchConfig {
             wait: WaitConfig::default(),
             engine: RpcEngineConfig::default(),
             navigate_timeout: Duration::from_secs(30),
+            fresh_process: false,
+            clock_mode: BrowserClockMode::Real,
         }
     }
 
@@ -387,6 +404,57 @@ impl LaunchConfig {
     pub fn navigate_timeout(mut self, timeout: Duration) -> Self {
         self.navigate_timeout = timeout;
         self
+    }
+
+    /// Opt out of single-occupancy Chromium pooling and launch a dedicated process.
+    #[must_use]
+    pub const fn fresh_process(mut self, fresh: bool) -> Self {
+        self.fresh_process = fresh;
+        self
+    }
+
+    /// Select the browser clock mode ([`BrowserClockMode::Real`] or [`BrowserClockMode::Virtual`]).
+    #[must_use]
+    pub const fn clock_mode(mut self, mode: BrowserClockMode) -> Self {
+        self.clock_mode = mode;
+        self
+    }
+
+    /// Return the reason why this configuration must bypass the Chromium pool,
+    /// or `None` when it is safe to share a single-occupancy pooled process.
+    #[must_use]
+    pub fn requires_fresh_process(&self) -> Option<&'static str> {
+        const PROCESS_WIDE_FLAGS: &[&str] = &[
+            "--enable-gpu",
+            "--disable-gpu",
+            "--force-prefers-color-scheme",
+            "--ignore-certificate-errors",
+            "--allow-insecure-localhost",
+            "--user-data-dir",
+            "--window-size",
+        ];
+        if self.fresh_process {
+            return Some("fresh_process requested");
+        }
+        if self.test_profile.is_some() {
+            return Some("test_profile is set");
+        }
+        if !self.headless {
+            return Some("headful mode is enabled");
+        }
+        if self.browser == Browser::Firefox {
+            return Some("Firefox is not pooled");
+        }
+        for arg in &self.extra_args {
+            let trimmed = arg.trim();
+            if PROCESS_WIDE_FLAGS
+                .iter()
+                .any(|flag| trimmed == *flag || trimmed.starts_with(&format!("{flag}=")))
+            {
+                return Some("process-wide browser flag in extra_args");
+            }
+        }
+        None
     }
 
     /// The hermetic flag set (subset of Playwright's `chromiumSwitches`). The

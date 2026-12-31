@@ -12,7 +12,7 @@
 
 use core::time::Duration;
 use foundation_context::{Clock, Ctx, Instant, SystemTime};
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendKind, AppendRequest, Chunk, CloseRequest, CreateSpec, DurableLimits, DurableService,
     DurableStream, DurableStreams, Expiry, ForkSpec, MemoryVfs, Producer, ProducerId, ReadFrom,
     ReadLimit, ReadPage, ReadRequest, StoreError, StreamName, StreamOffset, StreamSeq,

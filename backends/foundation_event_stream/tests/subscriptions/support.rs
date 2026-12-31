@@ -1,7 +1,7 @@
 //! Shared test support: a manual clock, a recording webhook sender and a harness.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, ContentType, CreateSpec, DurableStream, DurableStreamStore,
     DurableStreamVfs, MemoryVfs, StreamName,
 };

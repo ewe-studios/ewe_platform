@@ -53,9 +53,6 @@ impl<'a, P: SpinnerPanel> SpinnerSteps<'a, P> {
     }
 
     pub(super) async fn menu_checked(&mut self, choice: SizeChoice) -> bool {
-        self.panel
-            .menu_checked(choice)
-            .await
-            .unwrap_or(false)
+        self.panel.menu_checked(choice).await.unwrap_or(false)
     }
 }

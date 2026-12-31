@@ -21,6 +21,14 @@
 | L15 | Story 8 delayed promises, cron schedules, Valtron PromiseSchedulerTask, and Durable Object alarms | Story 8 | 2026-12-29 |
 | L16 | Story 9 wire retry and quarantine codecs, HTTP/JSON routes, and DO alarm sync on SettleTask | Story 9 | 2026-12-29 |
 | L17 | Story 10 verbatim ancestry codec, create-time AncestrySnapshot wire responses, and GetAncestryLatest | Story 10 | 2026-12-29 |
+| L18 | Story 11 Durable Streams hosts, prefix stripping, DurableStreamDo state cloning, and Wasm timers | Story 11 | 2026-12-30 |
+| L19 | Story 12 cron holiday calendars wire codec, unspecified policy fallback, and active window completion | Story 12 | 2026-12-30 |
+| L20 | Story 13 external triggers, operational metrics, TriggerTarget serde fix, and DurableStream snapshot read fix | Story 13 | 2026-12-30 |
+| L21 | Story 14 hooks, ServerEvent adjacent serde tagging, PrefixRouter boundaries, and EventQueue drivers | Story 14 | 2026-12-30 |
+| L22 | Story 15 opt-in PromiseDocument::Cas wiring, zero-migration metadata decoding, and lockfile updates | Story 15 | 2026-12-30 |
+| L23 | Story 16 action routing, unscoped worker wire sentinel, approval stream rollback, and Wasm mutex guards | Story 16 | 2026-12-30 |
+| L24 | Story 17 durable agentic_v2 runtime, DurableStream adapter, and sandbox-free agentrpc v2 feature | Story 17 | 2026-12-30 |
+| L25 | Story 18 runnable examples, SimulatedClock wall-time setup, and cf-promise showcase subcommands | Story 18 | 2026-12-31 |
 
 ## L1
 
@@ -191,3 +199,79 @@ Story 10 (`10-ancestry-group-id`) settles and verifies these server and wire les
 - `CreatePromiseResponse` and `CreateTaskResponse` carry `AncestrySnapshot` over Protocol Buffers (Protobuf) and Connect Remote Procedure Call (ConnectRPC). Plain Hypertext Transfer Protocol (HTTP) JavaScript Object Notation (JSON) `POST /v1/promises` and `POST /v1/tasks` unpack `outcome.into_parts()` and include `"ancestry"` in the response body.
 - `PromiseErrorKind::InvalidAncestryGroupId` (`42`) maps `PromiseStoreError::InvalidAncestryGroupId` losslessly over ConnectRPC and maps to HTTP `400` (`invalid_argument`) over plain HTTP/JSON.
 - `GetAncestryLatest` (`NO_SIDE_EFFECTS`) and `GET /v1/ancestry/:group_id` (with optional `?exclude_promise_id=<uuid>`) expose read-only `AncestrySnapshot` queries across native and Cloudflare Worker hosts.
+
+## L18
+
+Story 11 (`11-durables-streams`) settles and verifies these implementation lessons:
+
+- `PrefixedDurableServe` strips `route_prefix` from `req.request_url.url` before delegating to `DurableHandler`, and rewrites `Location` on `PUT` responses. All HTTP, WebSocket (WS), and ConnectRPC surfaces therefore resolve the exact same `StreamName`.
+- `worker::State::_inner(self)` consumes `self`, and `DurableObjectState` dereferences to `js_sys::Object`. Convert the cloned JavaScript (JS) handle via `JsValue::from(raw.clone()).unchecked_into::<DurableObjectState>()` so `DurableStreamDo` keeps `worker::State` for `alarm()` while initializing `DoSqlExecutor::new`.
+- `foundation_context::timer` is native-only on `wasm32-unknown-unknown`. Use `ctx.try_timer()` with `Timer::sleep_until` in shared code so both native and WebAssembly (Wasm) targets compile with zero global timers.
+- `StreamWorkerHost` uses `foundation_netio::wasm::response::streaming_response_with` and `CfConn::set_response` to stream live Server-Sent Events (SSE) chunks over a pull-based JS `ReadableStream` without buffering the stream.
+- `WasmFetchStreamTransport` and `StubStreamTransport` share an incremental `ReadableStreamDefaultReader` SSE line parser over `SendWrapper` so browser and Worker clients stream events without full-response buffering.
+
+## L19
+
+Story 12 (`12-cron-calendars-and-windows`) settles and verifies these wire and transport lessons:
+
+- `core/codec.rs` validates integer width bounds (`i16::try_from`, `i8::try_from`) and rejects `OBSERVED_RULE_UNSPECIFIED` and `WEEKDAY_UNSPECIFIED` at decode time.
+- `core/codec.rs` maps `HOLIDAY_POLICY_UNSPECIFIED` to `HolidayPolicy::Skip` so older clients stay compatible.
+- `core/codec.rs` decodes `CalendarDate` and `DateRange` fields verbatim without semantic date validation. This preserves client-signed bytes so the store returns typed `PromiseStoreError::InvalidSchedule` (Hypertext Transfer Protocol (HTTP) 400) for invalid ranges such as `start > end`.
+- Plain HTTP JavaScript Object Notation (JSON) `POST /v1/schedules` accepts payloads that omit `calendar` and `holiday_policy` because both fields use `#[serde(default)]` (`None` and `Skip`).
+- `HolidayCalendar::us_federal()` with an active date window skips observed holidays, returns exact `next_run_at` timestamps, and clears `next_run_at` to `None` after the final window tick across Connect Remote Procedure Call (ConnectRPC) and plain HTTP/JSON.
+
+## L20
+
+Story 13 (`13-external-triggers-and-metrics`) settles and verifies these server, stream, and serialization lessons:
+
+- Internally tagged `#[serde(tag = "kind")]` fails to serialize newtype enum variants that contain strings (`TriggerTarget::ById` and `TriggerTarget::ByName`). Adding `content = "value"` (`#[serde(tag = "kind", content = "value", rename_all = "snake_case")]`) fixes JavaScript Object Notation (JSON) serialization across plain Hypertext Transfer Protocol (HTTP) routes and `TriggerStreamMessage`.
+- `DurableStream::read` previously read from the virtual file system (VFS) without capping `read_at` to `meta.len - start`, then clamped `end` to `meta.len`. Under concurrent appends, that race returned new chunks while leaving `cursor.next` at the old offset. Capping `read_at` to `available = meta.len.saturating_sub(start.0)` keeps every read snapshot-consistent.
+- `TriggerStreamReader` registers the stream `Notifier` callback before re-checking `service.read` and stores its active `ResumeSignal` so `TriggerStreamHandle::stop()` wakes a parked reader immediately with zero lost wakeups.
+- `PromiseServer::trigger_promise` notifies `WorkerNotifier` only when `outcome.is_triggered()`, `!is_delayed`, and the linked task status is `Pending` or `Unlocked`.
+- `PromiseServerDo::should_sync_alarm` includes `procedure::TRIGGER_PROMISE` and `POST /v1/promises/.../trigger` so Cloudflare Durable Object (DO) alarms stay synchronized after external triggers.
+
+## L21
+
+Story 14 (`14-hooks-and-event-streams`) settles and verifies these hook and event-stream lessons:
+
+- Internally tagged `#[serde(tag = "kind")]` on `ServerEvent` collides with `QuarantineAlert::kind` during JavaScript Object Notation (JSON) serialization and deserialization. Adjacently tagged `#[serde(tag = "kind", content = "payload", rename_all = "snake_case")]` eliminates the field collision for all event variants.
+- `PrefixRouter` separates open separator-terminated prefixes (`orders.`, `orders.eu::`) from bare boundary prefixes (`orders`, `orders.eu`). Boundary targets match only at end-of-name or before `.` or `::`, so `orders` matches `orders.100` and `orders.eu::123` and never matches `orders2.100`.
+- `PromiseServer` pumps the audit tail and drains `QuarantineAlertBridge` on both `Ok` and `Err` store mutation paths when hooks are active. This delivers `QuarantineAlert` entries on `Err(Quarantined)` rejections while keeping a single `OnceLock::get()` fast path when no hooks attach.
+- `StreamEventHookDriver` drains `HookSignal` before calling `DurableEventStreams::read` and parks on `TaskStatus::Depends(share_readiness(signal.readiness()))`. Any append during the read pushes into Valtron's `EventQueue` and wakes the driver immediately with zero lost wakeups.
+
+## L22
+
+Story 15 (`15-content-addressable-storage`) Step 3 settles and verifies these opt-in promise attachment lessons:
+
+- `foundation_core` depends only on lightweight `foundation_storage` for `CasDocumentRef` and `CasDigest`. Promise stores never depend on `foundation_storage_cas` or invoke Content-Addressable Storage (CAS) engines.
+- `decode_stored_document` inspects `value.get("kind")` explicitly in `document_metadata`. `"kind": "cas"` requires `document_blob == None`, any other `"kind"` returns `PromiseStoreError::Storage`, and absent `"kind"` decodes legacy `External` and `Inline` records with zero database migration.
+- `CanonicalSigningPayload` assigns tag byte `3` to `PromiseDocument::Cas`, binding `manifest_digest`, `content_digest`, `total_bytes`, `chunk_count`, `content_type`, optional `namespace`, and `attributes`.
+- `PromiseDocument::Cas` exposes `cas_ref.content_digest.to_hex()` in `document_content_hash_hex` across Memory, SQLite, and PostgreSQL stores.
+- Adding `foundation_storage` to `foundation_core` updates nested `Cargo.lock` files across workspace examples and harnesses. Updating those lockfiles keeps `foundation_ci check-lockfiles` green across all `47` manifests.
+
+## L23
+
+Story 16 (`16-action-routing-scope-and-auth`) Step 3 settles and verifies these server, wire, and WebAssembly (Wasm) lessons:
+
+- An empty string (`Some("")`) in `worker_scope` on Connect Remote Procedure Call (ConnectRPC) `GetById`, `GetByName`, and `LockTask` distinguishes an unscoped worker (`*_scoped(..., None)`) from a non-worker client (`worker_scope == None`) without adding extra Protocol Buffers (Protobuf) fields.
+- Inside `service PromiseService`, naming an RPC method identically to its request message (`GetApprovalRequest`) requires a fully qualified parameter type (`.ewe.promise.v1.GetApprovalRequest`) for `protoc` to resolve the message type.
+- `PromiseServer::with_approval_stream_vfs` shares a lazy `OnceLock<Arc<DurableService<DurableStream>>>` with `attach_hooks`, so `RequireApproval` publishes to `"approval-requests"` both with and without attached hooks and rolls back `Pending` rows on audit or stream failure.
+- On `wasm32-unknown-unknown`, `ctx.rng().lock()` returns `foundation_nostd::primitives::poison::PoisonError`, so shared code unwraps it with a closure (`|err| err.into_inner()`) rather than `std::sync::PoisonError::into_inner`.
+- Adding `Option<String>` to `WorkerConfig` makes it non-`const`-droppable on the pinned nightly compiler, so `PromiseWorkerDo::with_worker_config` uses `pub fn` instead of `pub const fn`.
+
+## L24
+
+Story 17 (`17-durable-agentic-v2`) Step 2 settles and verifies these implementation lessons:
+
+- Implementing `AgenticStreamStore` directly for `foundation_core::durable::streams::shared::DurableStream` lets `agentic_v2` tests and hosts reuse real `DurableStream<MemoryVfs>` without custom stream stubs.
+- `ActionRegistry::register_instance` rejects dots in task names, so `register_builtin_agentic_v2_actions` maps canonical dotted tool names (`vfs.read`) to underscored task names (`vfs_read`) via a thin `DurableTask` adapter.
+- Gating `foundation_ai_agentrpc::v2` on an explicit `v2 = ["dep:foundation_ai", "dep:foundation_db"]` feature keeps `AgentRpcV2Service` independent of `foundation_sandbox` and `agent-storage`.
+- Explicit `foundation_compact` features (`crypto-blake3`, `crypto-ed25519`) in `foundation_ai/Cargo.toml` make BLAKE3 approval hashing and deterministic Ed25519 request signing available on both native and WebAssembly (Wasm) targets without adding lockfile dependencies.
+
+## L25
+
+Story 18 (`18-comprehensive-examples`) Steps 1 and 2 settle and verify these example and client lessons:
+
+- `SimulatedClock::new(duration)` initializes monotonic time while wall time starts at zero. Examples that compute absolute Unix millisecond deadlines must call `clock.advance_wall(...)` before creating approval or promise deadlines.
+- `DurableStream::read` returns `ReadPage { chunks, cursor }` and each `Chunk` exposes `.as_bytes()` rather than `AsRef<[u8]>`. Reading `"approval-requests"` directly decodes `BoundApprovalRequest` from `chunks[0].as_bytes()`.
+- Making the `cf-promise` native client subcommands optional (`#[command(subcommand)] command: Option<Command>`) adds showcase commands for holiday schedules, ancestry snapshots, external triggers, operational Dead-Letter Queue (DLQ) metrics, and Content-Addressed Storage (CAS) documents while keeping the default `--order-id` invocation unchanged and avoiding `Cargo.toml` or `Cargo.lock` edits.

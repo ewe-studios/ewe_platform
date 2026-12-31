@@ -14,6 +14,7 @@ impl Rect {
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Input {
     OpenMessage,
+    Click(&'static str),
     Focus(&'static str),
     Hover(&'static str),
     PressKey(&'static str),
@@ -30,4 +31,14 @@ pub(super) trait MessagePanel {
     async fn link_requests(&mut self) -> Vec<String>;
     async fn action_count(&mut self) -> usize;
     async fn surface_error(&mut self) -> Option<String>;
+
+    /// Return whether this host exposes pointer hover tooltips.
+    fn supports_hover(&self) -> bool {
+        true
+    }
+
+    /// Return whether this host supports desktop keyboard Tab focus traversal across buttons.
+    fn supports_keyboard_tab_focus(&self) -> bool {
+        true
+    }
 }

@@ -25,11 +25,11 @@ desktop = ["dep:accesskit", "dep:futures-channel", "dep:gpui", "dep:gpui_platfor
 desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
 desktop-test = ["dep:foundation_mobile", "inspect", "desktop-hello", "tasks", "test-infrastructure"]
 desktop-test-control = ["desktop"]
-desktop-headless-tests = ["desktop-test-control", "visual-inspect", "gpui/test-support", "gpui/bench-support", "gpui_platform/text-system", "gpui_platform/test-support"]
+desktop-headless-tests = ["desktop-test-control", "visual-inspect", "gpui/test-support", "gpui/bench-support", "gpui_platform/test-support"]
 inspection-driver = ["dep:foundation_inspect", "foundation_ui/inspection-driver", "dep:serde", "dep:serde_json"]
 test-infrastructure = ["visual-inspect", "dep:foundation_testing", "dep:foundation_core", "dep:foundation_http", "foundation_ui/gpui-inspection", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
 inspect = ["visual-inspect"]
-visual-inspect = ["dep:image", "dep:foundation_inspect"]
+visual-inspect = ["dep:image", "dep:foundation_inspect", "dep:foundation_mobile"]
 window-inspection-tests = ["inspect", "dep:foundation_inspect", "dep:foundation_mobile", "foundation_ui/gpui-inspection"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 greeting-acceptance = ["desktop-test"]
@@ -99,6 +99,10 @@ gpui_platform_apple = { workspace = true, optional = true, features = ["runtime_
 ash.workspace = true
 libc.workspace = true
 ndk = { version = "0.9", default-features = false, features = ["rwh_06", "nativewindow"] }
+
+# Disable blake3 C NEON intrinsics on aarch64 Android so no aarch64-linux-android-clang is needed.
+[target.'cfg(all(target_arch = "aarch64", target_os = "android"))'.dependencies]
+blake3 = { version = "1.8.5", default-features = false, features = ["no_neon"] }
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
 objc2.workspace = true

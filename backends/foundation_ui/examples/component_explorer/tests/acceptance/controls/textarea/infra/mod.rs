@@ -68,9 +68,9 @@ impl TextareaPanel for DesktopTextarea {
                 true
             }
             Input::InsertToken(kind) => self.app.enter_named(token_btn_id(kind)),
-            Input::TapTokenChip(index) => {
-                self.app.enter_named(&format!("textarea-tokens-chip-{index}"))
-            }
+            Input::TapTokenChip(index) => self
+                .app
+                .enter_named(&format!("textarea-tokens-chip-{index}")),
             Input::PasteText(id, text) => {
                 if !self.app.focus_named(id) {
                     return ready(false);

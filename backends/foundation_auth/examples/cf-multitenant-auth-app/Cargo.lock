@@ -1143,6 +1143,7 @@ dependencies = [
  "async-trait",
  "cedar-policy",
  "foundation_db",
+ "foundation_infracore",
  "futures-lite",
  "serde",
  "serde_json",
@@ -1208,6 +1209,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "futures-core",
  "futures-lite",
  "js-sys",
@@ -1237,6 +1239,7 @@ dependencies = [
  "foundation_core",
  "foundation_macros",
  "foundation_netio",
+ "foundation_storage",
  "foundation_vfs",
  "futures-core",
  "futures-lite",
@@ -1316,6 +1319,7 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "hmac",
+ "serde",
  "sha2",
 ]
 
@@ -1454,6 +1458,15 @@ dependencies = [
  "toml",
  "tracing",
  "zeroize",
+]
+
+[[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_vfs",
+ "futures-core",
+ "serde",
 ]
 
 [[package]]

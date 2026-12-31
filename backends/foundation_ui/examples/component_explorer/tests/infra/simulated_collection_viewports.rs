@@ -76,7 +76,10 @@ impl CollectionPanel for SimulatedCollection {
     fn act(&mut self, input: Input) -> impl Future<Output = Result<(), InputRejected>> {
         match input {
             Input::Activate(Control::ToggleDocuments) => {
-                crate::simulated_tree::click(&mut self.host, control_name(Control::ToggleDocuments));
+                crate::simulated_tree::click(
+                    &mut self.host,
+                    control_name(Control::ToggleDocuments),
+                );
             }
             Input::Activate(Control::CloseFileMenu) => {
                 self.host.press_key("escape");

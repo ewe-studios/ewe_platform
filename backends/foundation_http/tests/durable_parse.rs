@@ -1,7 +1,7 @@
 //! Tests for the Durable Streams HTTP parsers.
 
 use core::time::Duration;
-use foundation_core::durable::{BadRequestKind, ReadFrom, StoreError, StreamOffset};
+use foundation_core::durable::streams::{BadRequestKind, ReadFrom, StoreError, StreamOffset};
 use foundation_http::shared::durable::{
     decode_offset, encode_offset, parse_offset, parse_producer, parse_stream_closed, parse_ttl,
 };

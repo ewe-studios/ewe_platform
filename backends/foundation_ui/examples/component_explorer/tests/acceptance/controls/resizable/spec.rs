@@ -31,7 +31,8 @@ impl<'a, P: ResizablePanel> ResizableSpec<'a, P> {
         s.expect_text("resizable-nested-bottom-label", "Bottom (80px .. 150px)")
             .await;
 
-        s.expect_text("resizable-growing-left-label", "Left 2").await;
+        s.expect_text("resizable-growing-left-label", "Left 2")
+            .await;
         s.expect_text("resizable-growing-right-label", "Right (Grow)")
             .await;
         assert!(s.has_node("resizable-flex-group").await);
@@ -124,7 +125,11 @@ impl<'a, P: ResizablePanel> ResizableSpec<'a, P> {
         s.drag("resizable-nested-bottom-divider", 0.0, -100.0).await;
         let bottom = s.bounds("resizable-nested-bottom").await;
         let after_mid = s.bounds("resizable-nested-center-mid").await;
-        assert!(near(bottom.height, 180.0), "Bottom height {}", bottom.height);
+        assert!(
+            near(bottom.height, 180.0),
+            "Bottom height {}",
+            bottom.height
+        );
         assert!(near(before_mid.height - after_mid.height, 100.0));
         s.expect_text("resizable-nested-bottom-label", "Bottom (80px .. 150px)")
             .await;
@@ -215,7 +220,8 @@ impl<'a, P: ResizablePanel> ResizableSpec<'a, P> {
         let mut s = ResizableSteps::new(self.panel);
         s.open().await;
         s.expect_text("panel-title", "Resizable").await;
-        s.expect_text("panel-description", "The resizable panels.").await;
+        s.expect_text("panel-description", "The resizable panels.")
+            .await;
         s.expect_text("resizable-nested-heading", "Nested Panels")
             .await;
         s.expect_text(

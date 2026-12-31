@@ -2,7 +2,7 @@
 //!
 //! Nothing here names Hypertext Transfer Protocol (HTTP), a socket or a global runtime. The host
 //! supplies the clock and entropy through [`foundation_context::Ctx`], storage through a
-//! [`foundation_core::durable::DurableStreamVfs`], and the webhook transport through
+//! [`foundation_core::durable::streams::DurableStreamVfs`], and the webhook transport through
 //! [`webhook::WebhookSender`].
 
 pub mod config;

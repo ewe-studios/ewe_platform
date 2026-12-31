@@ -37,6 +37,7 @@ class EweThemeTest {
                 "margin-top": ["24", "24"],
                 "margin-inline-start": ["-14", "-14"],
                 "gap": ["6", "6"],
+                "grid-columns": ["3", "3"],
                 "border-width": ["1", "1"],
                 "border-color": ["#E5E5E5", "#262626"],
                 "border-style": ["solid", "solid"],
@@ -78,6 +79,7 @@ class EweThemeTest {
         assertEquals(EdgeInsets(start = 12f, top = 8f, end = 12f, bottom = 16f), light.paddingInsets)
         assertEquals(EdgeInsets(start = -14f, top = 24f, end = 0f, bottom = 0f), light.marginInsets)
         assertEquals(6f, light.gap)
+        assertEquals(3, light.gridColumns)
         assertEquals(1f, light.borderWidth)
         assertEquals("solid", light.borderStyle)
         assertEquals(8f, light.radius)
@@ -399,5 +401,28 @@ class EweThemeTest {
             RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 4.dp),
             receivedApp.shape,
         )
+    }
+
+    @Test
+    fun liftsNearInvisibleRadarAndPlotGridColors() {
+        val lowLightRadar = EweTheme.color("#E5E5E599")!!
+        val lowDarkRadar = EweTheme.color("#26262699")!!
+        val strongLightRadar = EweTheme.color("#4755695C")!!
+        val strongDarkRadar = EweTheme.color("#F4F4F75C")!!
+
+        assertEquals(strongLightRadar, ensureGridContrast(lowLightRadar, dark = false, isRadar = true))
+        assertEquals(strongDarkRadar, ensureGridContrast(lowDarkRadar, dark = true, isRadar = true))
+        assertEquals(strongLightRadar, ensureGridContrast(strongLightRadar, dark = false, isRadar = true))
+        assertEquals(strongDarkRadar, ensureGridContrast(strongDarkRadar, dark = true, isRadar = true))
+
+        val lowLightPlot = EweTheme.color("#EDEDED")!!
+        val lowDarkPlot = EweTheme.color("#222222")!!
+        val strongLightPlot = EweTheme.color("#4755692E")!!
+        val strongDarkPlot = EweTheme.color("#F4F4F72E")!!
+
+        assertEquals(strongLightPlot, ensureGridContrast(lowLightPlot, dark = false, isRadar = false))
+        assertEquals(strongDarkPlot, ensureGridContrast(lowDarkPlot, dark = true, isRadar = false))
+        assertEquals(strongLightPlot, ensureGridContrast(strongLightPlot, dark = false, isRadar = false))
+        assertEquals(strongDarkPlot, ensureGridContrast(strongDarkPlot, dark = true, isRadar = false))
     }
 }

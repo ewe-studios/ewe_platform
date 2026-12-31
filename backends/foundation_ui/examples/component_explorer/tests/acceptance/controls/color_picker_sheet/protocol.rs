@@ -15,11 +15,23 @@ pub trait SheetHost {
     /// Drag from one normalized point to another across the color wheel.
     fn drag_wheel(&mut self, scope: &str, from: WheelPoint, to: WheelPoint);
 
+    /// Press down on the color wheel without releasing yet.
+    fn press_wheel(&mut self, scope: &str, point: WheelPoint);
+
+    /// Move an active pointer across the color wheel without releasing yet.
+    fn move_wheel(&mut self, scope: &str, point: WheelPoint);
+
+    /// Release an active pointer drag on the color wheel.
+    fn release_wheel(&mut self, scope: &str, point: WheelPoint);
+
     /// Read the wheel indicator dot center in normalized `(0.0..=1.0)` coordinates.
     fn wheel_dot(&self, scope: &str) -> Option<WheelPoint>;
 
     /// Set the opacity slider to an integer percentage (`0..=100`).
     fn set_opacity(&mut self, scope: &str, value: u32);
+
+    /// Slide the opacity slider via `input` only (without releasing / `change`).
+    fn slide_opacity_input(&mut self, scope: &str, value: u32);
 
     /// Click an element by its DOM or view ID.
     fn click_id(&mut self, id: &str);

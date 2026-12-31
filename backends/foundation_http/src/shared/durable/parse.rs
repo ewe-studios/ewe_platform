@@ -1,7 +1,7 @@
 //! Header and query parsing for the Durable Streams HTTP adapter.
 
 use core::time::Duration;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     BadRequestKind, Producer, ProducerId, ReadFrom, StoreError, StreamOffset, StreamSeq,
 };
 
@@ -128,7 +128,7 @@ pub fn parse_offset(value: &str) -> Result<ReadFrom, StoreError> {
 /// bytes. A client passes the text back unchanged.
 #[must_use]
 pub fn encode_offset(offset: &StreamOffset) -> String {
-    foundation_core::durable::wire::offset_text(offset)
+    foundation_core::durable::streams::wire::offset_text(offset)
 }
 
 /// Decode wire text into the internal offset bytes.
@@ -138,6 +138,6 @@ pub fn encode_offset(offset: &StreamOffset) -> String {
 /// Returns [`StoreError::BadRequest`] with [`BadRequestKind::Offset`] when the
 /// text is not a valid offset.
 pub fn decode_offset(value: &str) -> Result<StreamOffset, StoreError> {
-    foundation_core::durable::wire::parse_offset(value)
+    foundation_core::durable::streams::wire::parse_offset(value)
         .ok_or(StoreError::BadRequest(BadRequestKind::Offset))
 }
