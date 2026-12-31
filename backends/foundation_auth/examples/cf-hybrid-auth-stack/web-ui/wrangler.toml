@@ -1,0 +1,9 @@
+name = "cf-hybrid-web-ui"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+
+# Zero D1, Durable Object, or email bindings.
+# Auth Core is reached over the AUTH_CORE Service Binding or AUTH_CORE_URL fallback.
+[[services]]
+binding = "AUTH_CORE"
+service = "cf-hybrid-auth-core"

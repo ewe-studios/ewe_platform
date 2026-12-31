@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Platform Owner Setup</title>
+</head>
+<body>
+  <main>
+    <h1>Platform Owner Setup</h1>
+    <p>Complete first-time platform owner bootstrap via Auth Core.</p>
+    <form id="setup-form" method="post" action="/auth/v1/platform/ownership/start">
+      <label>Setup Secret <input type="password" name="setup_secret" required /></label>
+      <label>Owner Email <input type="email" name="email" required /></label>
+      <button type="submit">Start Owner Bootstrap</button>
+    </form>
+  </main>
+</body>
+</html>

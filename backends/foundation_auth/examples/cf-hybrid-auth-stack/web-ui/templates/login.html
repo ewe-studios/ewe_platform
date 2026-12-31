@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Sign In</title>
+</head>
+<body>
+  <main>
+    <h1>Sign In</h1>
+    <form id="login-form" method="post" action="/auth/v1/oidc/authorize">
+      <label>Email <input type="email" name="email" required /></label>
+      <label>Password <input type="password" name="password" required /></label>
+      <button type="submit">Sign In</button>
+    </form>
+  </main>
+</body>
+</html>

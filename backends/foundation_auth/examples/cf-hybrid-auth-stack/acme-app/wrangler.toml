@@ -1,0 +1,12 @@
+name = "cf-hybrid-acme-app"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+
+# Zero platform bindings: no D1, no Durable Objects, no SEND_EMAIL,
+# no SECRETS_VAULT, and no AUTH_CORE Service Binding.
+[vars]
+AUTH_ISSUER_URL = "http://localhost:8801"
+APP_BASE_URL = "http://localhost:8803"
+OIDC_CLIENT_ID = "acme-app-client"
+TENANT_ID = "tenant-acme"
+TENANT_NAME = "Acme Corp"
