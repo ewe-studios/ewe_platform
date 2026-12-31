@@ -3605,13 +3605,19 @@ impl<T: ProcessController + Clone> LocalThreadExecutor<T> {
             }
 
             // JS: intercept NoWork → stop and return to JS
-            #[cfg(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm"))]
+            #[cfg(all(
+                target_family = "wasm",
+                any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+            ))]
             if matches!(&response, ProgressIndicator::NoWork) {
                 break;
             }
 
             // JS: intercept Reschedule → yield, let JS do other work
-            #[cfg(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm"))]
+            #[cfg(all(
+                target_family = "wasm",
+                any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+            ))]
             if matches!(
                 &response,
                 ProgressIndicator::CanProgress(Some(State::Reschedule))
@@ -3621,20 +3627,29 @@ impl<T: ProcessController + Clone> LocalThreadExecutor<T> {
 
             // if we get recommended spin duration then lets spin that long
             if let ProgressIndicator::SpinWait(spin_duration) = response {
-                #[cfg(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm"))]
+                #[cfg(all(
+                    target_family = "wasm",
+                    any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+                ))]
                 {
                     let signal = self.yielder.yield_for(spin_duration);
                     if self.yielder.should_stop(&signal) {
                         break;
                     }
                 }
-                #[cfg(not(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")))]
+                #[cfg(not(all(
+                    target_family = "wasm",
+                    any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+                )))]
                 self.yielder.yield_for(spin_duration);
                 continue;
             }
 
             // JS: intercept Wait → yield to event loop with short timer
-            #[cfg(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm"))]
+            #[cfg(all(
+                target_family = "wasm",
+                any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+            ))]
             if matches!(&response, ProgressIndicator::Wait) {
                 let signal = self.yielder.yield_for(self.wait_check_interval);
                 if self.yielder.should_stop(&signal) {
@@ -3669,7 +3684,10 @@ impl<T: ProcessController + Clone> LocalThreadExecutor<T> {
             // checker has already had the chance to stop on it. Keep driving rather
             // than sleeping out the idle back-off: the task is still runnable, and
             // native async work progresses on other threads.
-            #[cfg(not(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")))]
+            #[cfg(not(all(
+                target_family = "wasm",
+                any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+            )))]
             if matches!(response, ProgressIndicator::Wait) && self.state.has_runnable_work() {
                 continue;
             }
@@ -3699,14 +3717,20 @@ impl<T: ProcessController + Clone> LocalThreadExecutor<T> {
             // (its timers and microtasks cannot run) and queueing a timer per
             // spin. The wake of a `ReadinessWaker` still resumes the executor
             // earlier by a microtask.
-            #[cfg(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm"))]
+            #[cfg(all(
+                target_family = "wasm",
+                any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+            ))]
             {
                 let signal = self.yielder.yield_for(wait);
                 if self.yielder.should_stop(&signal) {
                     break;
                 }
             }
-            #[cfg(not(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")))]
+            #[cfg(not(all(
+                target_family = "wasm",
+                any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+            )))]
             self.yielder.yield_for(wait);
         }
     }
@@ -3745,42 +3769,40 @@ impl<T: ProcessController + Clone> LocalThreadExecutor<T> {
 
                 match progress {
                     ProgressIndicator::NoWork => {
-                        #[cfg(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm"))]
-                        {
-                            break 'main_loop; // Nothing to do, return to JS
-                        }
-                        #[cfg(not(any(
-                            feature = "js-wasmbindgen",
-                            feature = "js-foundation-wasm"
-                        )))]
                         break 'main_loop;
                     }
                     ProgressIndicator::SpinWait(duration) => {
-                        #[cfg(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm"))]
+                        #[cfg(all(
+                            target_family = "wasm",
+                            any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+                        ))]
                         {
                             let signal = self.yielder.yield_for(duration);
                             if self.yielder.should_stop(&signal) {
                                 break 'main_loop; // JS event loop will resume us
                             }
                         }
-                        #[cfg(not(any(
-                            feature = "js-wasmbindgen",
-                            feature = "js-foundation-wasm"
+                        #[cfg(not(all(
+                            target_family = "wasm",
+                            any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
                         )))]
                         self.yielder.yield_for(duration);
                     }
                     ProgressIndicator::CanProgress(_) => {}
                     ProgressIndicator::Wait => {
-                        #[cfg(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm"))]
+                        #[cfg(all(
+                            target_family = "wasm",
+                            any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+                        ))]
                         {
                             let signal = self.yielder.yield_for(self.wait_check_interval);
                             if self.yielder.should_stop(&signal) {
                                 break 'main_loop; // JS event loop will check for new tasks
                             }
                         }
-                        #[cfg(not(any(
-                            feature = "js-wasmbindgen",
-                            feature = "js-foundation-wasm"
+                        #[cfg(not(all(
+                            target_family = "wasm",
+                            any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
                         )))]
                         self.yielder.yield_for(self.no_work_yield);
                     }
@@ -3793,14 +3815,20 @@ impl<T: ProcessController + Clone> LocalThreadExecutor<T> {
                 .unwrap_or(self.no_work_yield);
             // JS: the timer queued by this yield re-enters the executor; return to
             // the event loop instead of spinning until it is due.
-            #[cfg(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm"))]
+            #[cfg(all(
+                target_family = "wasm",
+                any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+            ))]
             {
                 let signal = self.yielder.yield_for(yield_duration);
                 if self.yielder.should_stop(&signal) {
                     break 'main_loop;
                 }
             }
-            #[cfg(not(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")))]
+            #[cfg(not(all(
+                target_family = "wasm",
+                any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+            )))]
             self.yielder.yield_for(yield_duration);
         }
     }

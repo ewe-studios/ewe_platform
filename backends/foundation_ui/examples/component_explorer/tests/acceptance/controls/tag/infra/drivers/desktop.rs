@@ -33,9 +33,19 @@ fn request() -> WindowRequest {
         selector("panel-description", ElementRole::Text),
         selector(SIZE, ElementRole::Button),
     ];
-    // The light Kit theme uses the same edge color for each occurrence of a status.
-    // Accept standard Red Green Blue (sRGB) and macOS Display-P3 color captures.
-    let status_colors: &[(&str, &[[u8; 3]])] = &[
+    // The light Kit theme uses darker contrast borders on filled tags and bright
+    // status borders on outline tags. Accept both standard Red Green Blue (sRGB)
+    // and macOS Display-P3 color captures.
+    let filled_colors: &[(&str, &[[u8; 3]])] = &[
+        ("primary", &[[23, 23, 23]]),
+        ("secondary", &[[225, 225, 225], [229, 229, 229]]),
+        ("danger", &[[153, 27, 27], [140, 40, 34]]),
+        ("success", &[[22, 101, 52], [48, 99, 57]]),
+        ("warning", &[[146, 64, 14], [136, 69, 29]]),
+        ("info", &[[14, 116, 144], [52, 114, 141]]),
+        ("custom", &[[81, 89, 233], [99, 102, 241]]),
+    ];
+    let outline_colors: &[(&str, &[[u8; 3]])] = &[
         ("primary", &[[23, 23, 23]]),
         ("secondary", &[[225, 225, 225], [229, 229, 229]]),
         ("danger", &[[236, 55, 62], [239, 68, 68]]),
@@ -45,6 +55,11 @@ fn request() -> WindowRequest {
         ("custom", &[[81, 89, 233], [99, 102, 241]]),
     ];
     for row in ["filled", "outline", "rounded", "square"] {
+        let status_colors = if row == "outline" {
+            outline_colors
+        } else {
+            filled_colors
+        };
         for &(name, colors) in status_colors {
             if name == "custom" && matches!(row, "rounded" | "square") {
                 continue;
