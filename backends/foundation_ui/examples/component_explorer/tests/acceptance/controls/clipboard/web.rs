@@ -188,7 +188,7 @@ impl LiveClipboardPanel for WebClipboard<'_> {
                     ))
                     .expect("Seed real browser clipboard");
             }
-            Input::EditInput(text) => self.edit_input("clipboard-input", text),
+            Input::EditField(text) => self.edit_input("clipboard-input", text),
             Input::TapCopy(control) => self.click_id(control.id()),
             Input::PressEnterCopy(control) => self.press_enter_id(control.id()),
             Input::AdvanceMs(ms) => {
@@ -246,6 +246,7 @@ impl LiveClipboardPanel for WebClipboard<'_> {
         ready(())
     }
 
+    #[allow(clippy::too_many_lines)]
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::Title(expected) => read(self.page, "panel-title", expected),
@@ -253,126 +254,19 @@ impl LiveClipboardPanel for WebClipboard<'_> {
                 self.scroll_into_view("panel-description");
                 read(self.page, "panel-description", expected);
             }
-            Check::ElementVisible(id) => {
-                self.scroll_into_view(id);
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("visible #{id}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&format!(
-                                "(() => {{ \
-                                    const el = document.getElementById('{id}'); \
-                                    if (!el || el.hidden) return false; \
-                                    const r = el.getBoundingClientRect(); \
-                                    return r.width > 0 && r.height > 0; \
-                                }})()"
-                            ))
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected visible #{id}: {error}"));
-            }
+            Check::ElementVisible(id) => self.verify_element_visible(id),
             Check::TextEquals(id, expected) => {
                 self.scroll_into_view(id);
                 read(self.page, id, expected);
             }
-            Check::InputValue(id, expected) => {
-                self.scroll_into_view(id);
-                let expected_json = serde_json::to_string(expected).unwrap();
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} value == {expected:?}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&format!(
-                                "document.getElementById('{id}')?.value === {expected_json}"
-                            ))
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| {
-                    let actual = self
-                        .page
-                        .eval(&format!("document.getElementById('{id}')?.value"))
-                        .ok();
-                    panic!("Expected #{id} value {expected:?}: {error}. Actual: {actual:?}");
-                });
-            }
-            Check::Icons(first, second) => {
-                let first_expected = format!("/explorer-media/{first}");
-                let second_expected = format!("/explorer-media/{second}");
-                let first_json = serde_json::to_string(&first_expected).unwrap();
-                let second_json = serde_json::to_string(&second_expected).unwrap();
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("clipboard icons ({first_expected}, {second_expected})"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&format!(
-                                "(() => {{ \
-                                    const a = document.getElementById('clipboard-default-icon')?.getAttribute('src'); \
-                                    const b = document.getElementById('clipboard-suffix-icon')?.getAttribute('src'); \
-                                    return a === {first_json} && b === {second_json}; \
-                                }})()"
-                            ))
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| {
-                    let actual = self
-                        .page
-                        .eval("[document.getElementById('clipboard-default-icon')?.getAttribute('src'), document.getElementById('clipboard-suffix-icon')?.getAttribute('src')]")
-                        .ok();
-                    panic!("Expected icons ({first_expected}, {second_expected}): {error}. Actual: {actual:?}");
-                });
-            }
-            Check::NoticeVisible(expected) => {
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#clipboard-notice visible == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&format!(
-                                "(() => {{ \
-                                    const el = document.getElementById('clipboard-notice'); \
-                                    if (!el) return false; \
-                                    const visible = !el.hidden && getComputedStyle(el).display !== 'none'; \
-                                    return visible === {expected}; \
-                                }})()"
-                            ))
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #clipboard-notice visible={expected}: {error}"));
-            }
+            Check::InputValue(id, expected) => self.verify_input_value(id, expected),
+            Check::Icons(first, second) => self.verify_icons(first, second),
+            Check::NoticeVisible(expected) => self.verify_notice_visible(expected),
             Check::ConfirmationText(expected) => {
                 self.scroll_into_view("clipboard-confirmation");
                 read(self.page, "clipboard-confirmation", expected);
             }
-            Check::ClipboardText(expected) => {
-                let expected_json = serde_json::to_string(expected).unwrap();
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("real browser clipboard == {expected:?}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&format!(
-                                "(async () => (await navigator.clipboard.readText()) === {expected_json})()"
-                            ))
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| {
-                    let actual = self.page.eval("navigator.clipboard.readText()").ok();
-                    panic!("Expected real browser clipboard {expected:?}: {error}. Actual: {actual:?}");
-                });
-            }
+            Check::ClipboardText(expected) => self.verify_clipboard_text(expected),
             Check::ClipboardWriteCount(expected) => {
                 let writes = self
                     .page
@@ -386,31 +280,152 @@ impl LiveClipboardPanel for WebClipboard<'_> {
                     "Expected {expected} real browser clipboard write(s)"
                 );
             }
-            Check::SuffixFitsInRow => {
-                let result = self
-                    .page
-                    .eval(
-                        "(() => { \
-                            const field = document.getElementById('clipboard-input'); \
-                            const btn = document.getElementById('clipboard-copy'); \
-                            if (!field || !btn) return { ok: false, reason: 'missing' }; \
-                            const f = field.getBoundingClientRect(); \
-                            const b = btn.getBoundingClientRect(); \
-                            const ok = b.width > 0 && b.height > 0 \
-                                && b.left >= f.left && b.right <= f.right + 1 \
-                                && b.top >= f.top - 1 && b.bottom <= f.bottom + 1; \
-                            return { ok, f, b }; \
-                        })()",
-                    )
-                    .expect("Measure suffix fit in narrow viewport");
-                assert_eq!(
-                    result.get("ok").and_then(serde_json::Value::as_bool),
-                    Some(true),
-                    "Expected #clipboard-copy to fit inside #clipboard-input: {result}"
-                );
-            }
+            Check::SuffixFitsInRow => self.verify_suffix_fits_in_row(),
         }
         ready(())
+    }
+}
+
+impl WebClipboard<'_> {
+    fn verify_element_visible(&self, id: &str) {
+        self.scroll_into_view(id);
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("visible #{id}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&format!(
+                        "(() => {{ \
+                            const el = document.getElementById('{id}'); \
+                            if (!el || el.hidden) return false; \
+                            const r = el.getBoundingClientRect(); \
+                            return r.width > 0 && r.height > 0; \
+                        }})()"
+                    ))
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected visible #{id}: {error}"));
+    }
+
+    fn verify_input_value(&self, id: &str, expected: &str) {
+        self.scroll_into_view(id);
+        let expected_json = serde_json::to_string(expected).unwrap();
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} value == {expected:?}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&format!(
+                        "document.getElementById('{id}')?.value === {expected_json}"
+                    ))
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| {
+            let actual = self
+                .page
+                .eval(&format!("document.getElementById('{id}')?.value"))
+                .ok();
+            panic!("Expected #{id} value {expected:?}: {error}. Actual: {actual:?}");
+        });
+    }
+
+    fn verify_icons(&self, first: &str, second: &str) {
+        let first_expected = format!("/explorer-media/{first}");
+        let second_expected = format!("/explorer-media/{second}");
+        let first_json = serde_json::to_string(&first_expected).unwrap();
+        let second_json = serde_json::to_string(&second_expected).unwrap();
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("clipboard icons ({first_expected}, {second_expected})"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&format!(
+                        "(() => {{ \
+                            const a = document.getElementById('clipboard-default-icon')?.getAttribute('src'); \
+                            const b = document.getElementById('clipboard-suffix-icon')?.getAttribute('src'); \
+                            return a === {first_json} && b === {second_json}; \
+                        }})()"
+                    ))
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| {
+            let actual = self
+                .page
+                .eval("[document.getElementById('clipboard-default-icon')?.getAttribute('src'), document.getElementById('clipboard-suffix-icon')?.getAttribute('src')]")
+                .ok();
+            panic!("Expected icons ({first_expected}, {second_expected}): {error}. Actual: {actual:?}");
+        });
+    }
+
+    fn verify_notice_visible(&self, expected: bool) {
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#clipboard-notice visible == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&format!(
+                        "(() => {{ \
+                            const el = document.getElementById('clipboard-notice'); \
+                            if (!el) return false; \
+                            const visible = !el.hidden && getComputedStyle(el).display !== 'none'; \
+                            return visible === {expected}; \
+                        }})()"
+                    ))
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #clipboard-notice visible={expected}: {error}"));
+    }
+
+    fn verify_clipboard_text(&self, expected: &str) {
+        let expected_json = serde_json::to_string(expected).unwrap();
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("real browser clipboard == {expected:?}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&format!(
+                        "(async () => (await navigator.clipboard.readText()) === {expected_json})()"
+                    ))
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| {
+            let actual = self.page.eval("navigator.clipboard.readText()").ok();
+            panic!("Expected real browser clipboard {expected:?}: {error}. Actual: {actual:?}");
+        });
+    }
+
+    fn verify_suffix_fits_in_row(&self) {
+        let result = self
+            .page
+            .eval(
+                "(() => { \
+                    const field = document.getElementById('clipboard-input'); \
+                    const btn = document.getElementById('clipboard-copy'); \
+                    if (!field || !btn) return { ok: false, reason: 'missing' }; \
+                    const f = field.getBoundingClientRect(); \
+                    const b = btn.getBoundingClientRect(); \
+                    const ok = b.width > 0 && b.height > 0 \
+                        && b.left >= f.left && b.right <= f.right + 1 \
+                        && b.top >= f.top - 1 && b.bottom <= f.bottom + 1; \
+                    return { ok, f, b }; \
+                })()",
+            )
+            .expect("Measure suffix fit in narrow viewport");
+        assert_eq!(
+            result.get("ok").and_then(serde_json::Value::as_bool),
+            Some(true),
+            "Expected #clipboard-copy to fit inside #clipboard-input: {result}"
+        );
     }
 }
 

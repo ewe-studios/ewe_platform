@@ -363,6 +363,17 @@ impl AvatarSize {
             Self::Large => "avatar-overlap-lg",
         }
     }
+
+    /// Return the square pixel diameter for this portrait size.
+    #[must_use]
+    pub const fn diameter(self) -> u16 {
+        match self {
+            Self::XSmall => 16,
+            Self::Small => 24,
+            Self::Medium => 48,
+            Self::Large => 80,
+        }
+    }
 }
 
 /// A named portrait with a readable fallback.
@@ -452,7 +463,9 @@ impl Avatar {
                 .render(source);
         }
         if let Some(marks) = &self.fallback_icon {
+            let side = self.size.map_or(52, AvatarSize::diameter);
             if let Some(icon) = Icon::new(self.name.clone(), self.person.clone())
+                .with_size(side)
                 .with_utility_classes(self.build_classes("avatar-placeholder"))
                 .render_inline(marks.clone())
             {

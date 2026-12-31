@@ -28,7 +28,10 @@ impl<'a, P: QuestionnairePanel> QuestionnaireSpec<'a, P> {
                 .await,
             Some(false)
         );
-        assert!(!s.has_node("questionnaire-flow-direction-both-description").await);
+        assert!(
+            !s.has_node("questionnaire-flow-direction-both-description")
+                .await
+        );
         s.expect_text(
             "questionnaire-nav-current",
             "Current: direction · enabled items: 3 · complete: false",
@@ -45,8 +48,10 @@ impl<'a, P: QuestionnairePanel> QuestionnaireSpec<'a, P> {
         let mut s = QuestionnaireSteps::new(self.panel);
         s.open().await;
         assert!(
-            s.act(Input::Enter("questionnaire-flow-direction-question_prompts"))
-                .await
+            s.act(Input::Enter(
+                "questionnaire-flow-direction-question_prompts"
+            ))
+            .await
         );
         // Single-choice selection holds for 150ms before advancing.
         assert_eq!(
@@ -84,7 +89,10 @@ impl<'a, P: QuestionnairePanel> QuestionnaireSpec<'a, P> {
         );
 
         assert!(s.act(Input::Enter("questionnaire-flow-tools-editor")).await);
-        assert!(s.act(Input::Enter("questionnaire-flow-tools-terminal")).await);
+        assert!(
+            s.act(Input::Enter("questionnaire-flow-tools-terminal"))
+                .await
+        );
         assert_eq!(
             s.checked("questionnaire-flow-tools-editor").await,
             Some(true)
@@ -97,7 +105,10 @@ impl<'a, P: QuestionnairePanel> QuestionnaireSpec<'a, P> {
             s.checked("questionnaire-flow-tools-browser").await,
             Some(false)
         );
-        assert!(!s.act(Input::Enter("questionnaire-flow-tools-browser")).await);
+        assert!(
+            !s.act(Input::Enter("questionnaire-flow-tools-browser"))
+                .await
+        );
         assert_eq!(
             s.draft("questionnaire-flow-freeform").await.as_deref(),
             Some("Terminal")
@@ -140,8 +151,10 @@ impl<'a, P: QuestionnairePanel> QuestionnaireSpec<'a, P> {
         .await;
 
         assert!(
-            s.act(Input::Enter("questionnaire-flow-direction-question_prompts"))
-                .await
+            s.act(Input::Enter(
+                "questionnaire-flow-direction-question_prompts"
+            ))
+            .await
         );
         s.act(Input::AdvanceMs(150)).await;
         assert!(s.act(Input::Enter("questionnaire-flow-previous")).await);
@@ -160,8 +173,7 @@ impl<'a, P: QuestionnairePanel> QuestionnaireSpec<'a, P> {
         )
         .await;
         assert_eq!(
-            s.checked("questionnaire-external-workspace-personal")
-                .await,
+            s.checked("questionnaire-external-workspace-personal").await,
             Some(true)
         );
 
@@ -172,8 +184,11 @@ impl<'a, P: QuestionnairePanel> QuestionnaireSpec<'a, P> {
             s.checked("questionnaire-external-workspace-team").await,
             Some(true)
         );
-        s.expect_text("questionnaire-external-submitted", "Submitted workspace: team")
-            .await;
+        s.expect_text(
+            "questionnaire-external-submitted",
+            "Submitted workspace: team",
+        )
+        .await;
         assert_eq!(
             s.checked("questionnaire-flow-direction-question_prompts")
                 .await,
@@ -185,8 +200,10 @@ impl<'a, P: QuestionnairePanel> QuestionnaireSpec<'a, P> {
         let mut s = QuestionnaireSteps::new(self.panel);
         s.open().await;
         assert!(
-            s.act(Input::Enter("questionnaire-flow-direction-question_prompts"))
-                .await
+            s.act(Input::Enter(
+                "questionnaire-flow-direction-question_prompts"
+            ))
+            .await
         );
         s.act(Input::AdvanceMs(150)).await;
         assert!(s.act(Input::Enter("questionnaire-flow-reset")).await);
@@ -426,9 +443,7 @@ impl<'a, P: QuestionnairePanel> QuestionnaireSpec<'a, P> {
                 (internal_input.height - field_h).abs() <= 2.0,
                 "internal_input height mismatch for {label}: expected {field_h}, got {internal_input:?}"
             );
-            let badge = s
-                .bounds("questionnaire-flow-tools-editor-shortcut")
-                .await;
+            let badge = s.bounds("questionnaire-flow-tools-editor-shortcut").await;
             assert!(
                 (badge.width - badge_s).abs() <= 2.0,
                 "badge width mismatch for {label}: expected {badge_s}, got {badge:?}"

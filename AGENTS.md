@@ -189,6 +189,24 @@ This file contains project rules. The shared agent configuration is in `.agents/
     - iOS: audited Apple HIG Figma references.
     - `GPUIKit` and Web: audited Desktop GPUI references.
 
+23. **Enforce real browser input, rendered visibility, golden comparison, and shared-asset regression checks.**
+    Apply these five rules to every Web acceptance test and Web visual test:
+    - **Real input only**: Web acceptance tests must drive real Chrome DevTools Protocol (CDP) pointer and wheel input.
+      Use `mouse_down`, `mouse_move`, `mouse_up`, `mouse_drag`, and `mouse_wheel`.
+      Never use synthetic JavaScript `dispatchEvent(new PointerEvent/MouseEvent/Event)` calls or direct `HTMLInputElement.prototype.value` mutations.
+    - **Rendered visibility and zero errors**: Document Object Model (DOM) existence (`getElementById !== null`) never proves rendering.
+      Interactive control checks must verify a non-zero bounding box (`width > 0 && height > 0`).
+      Checks must verify visible computed styles (`display !== 'none'`, `visibility === 'visible'`, `opacity > 0`) and `elementFromPoint` hit-testing.
+      Every browser test must fail automatically on any console error or uncaught script error.
+    - **Real visual golden comparison**: Every Web visual test must open the real component route (`/components/<slug>`).
+      Each Web visual test must compare rendered pixels against its audited Desktop Graphical Processing Unit Interface (GPUI) golden.
+      Never use pixel-variance shortcuts such as `assert_non_uniform_crop`.
+      Never silently crop height mismatches to `min(height)`.
+    - **Direct deep-link coverage**: Every component Web test suite must test direct `/components/<slug>` navigation in addition to catalog navigation.
+    - **Shared-asset regression gate**: Any edit to shared Web styles, scripts, or theme tokens requires a full Web regression run.
+      Covered files include `shell.css`, `explorer.css`, `explorer.js`, and `native-theme.json`.
+      Execute the full Web acceptance suite across all components before completion.
+
 ---
 
 ## Migration Notice

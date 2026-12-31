@@ -1,7 +1,7 @@
 //! Drive a fresh desktop and read its current gallery.
 use super::protocol::{Commands, Palette, Reading};
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
-use gpui::{ScrollDelta, ScrollEvent, TouchPhase, point};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
+use gpui::{point, ScrollDelta, ScrollEvent, TouchPhase};
 use std::time::Duration;
 mod readings;
 

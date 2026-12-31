@@ -19,7 +19,7 @@ use foundation_ui_wire::{ops, MessageT};
 use futures_lite::StreamExt;
 use std::time::Duration;
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn prepares_new_http_responses_while_a_subscription_is_open() {
     const LIVE: &str = "/live";
     let timeout = Duration::from_secs(10);
@@ -275,7 +275,7 @@ async fn next_event_data(subscription: &mut BoxedSseFutureStream) -> String {
     panic!("the live fixture stream closed before the update")
 }
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn retains_the_selected_response_for_each_overlapping_request() {
     use foundation_netio::shared::http::{SimpleHeaders, SimpleResponse};
     use std::sync::Arc;
@@ -373,7 +373,7 @@ async fn retains_the_selected_response_for_each_overlapping_request() {
     assert!(next.exchanges().is_empty());
 }
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn held_view_sends_headers_before_releasing_the_body() {
     use foundation_netio::shared::http::{SimpleHeaders, SimpleResponse};
     use std::sync::Arc;
@@ -431,7 +431,7 @@ async fn held_view_sends_headers_before_releasing_the_body() {
     stub.shutdown().await.expect("stop the fixture server");
 }
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn interrupted_response_sends_the_requested_prefix_before_the_error() {
     use foundation_netio::{
         http::NativeHttpClient,
@@ -541,7 +541,7 @@ fn assert_response(entry: &Exchange, path: &str, status: usize, body: &[u8]) {
 }
 
 #[cfg(feature = "desktop")]
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn desktop_action_transport_rejects_invalid_and_multiple_reply_frames() {
     use foundation_ui_native::{desktop::HttpActionTransport, HostTransport};
     use foundation_ui_runtime::network::client_hello;

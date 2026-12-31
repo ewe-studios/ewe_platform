@@ -218,7 +218,132 @@ fn tap_and_wait_absent(driver: &AndroidUiDriver, package: &str, trigger_id: &str
         .unwrap_or_else(|error| panic!("Wait for {absent_id} closed: {error}"));
 }
 
+fn capture_radio_selection_variants(
+    driver: &AndroidUiDriver,
+    package: &str,
+    theme: VisualThemeVariant,
+    mode: VisualRenderMode,
+) {
+    let delivery_default = match_element_by_bounds(
+        driver,
+        package,
+        "radio-delivery-sec-frame",
+        "delivery-light",
+        theme,
+        mode,
+    );
+    let billing_default = match_element_by_bounds(
+        driver,
+        package,
+        "radio-billing-sec-frame",
+        "billing-light",
+        theme,
+        mode,
+    );
+
+    driver
+        .scroll_to_id(Some(package), "radio-express")
+        .expect("Scroll to radio-express");
+    driver
+        .tap_id(Some(package), "radio-express")
+        .expect("Select Express delivery");
+    let _ = driver.wait_for_settled(Some(package));
+    let delivery_express = match_element_by_bounds(
+        driver,
+        package,
+        "radio-delivery-sec-frame",
+        "delivery-express-light",
+        theme,
+        mode,
+    );
+    assert_ne!(
+        delivery_default, delivery_express,
+        "Selecting Express delivery must change the Delivery card visually"
+    );
+
+    driver
+        .scroll_to_id(Some(package), "radio-monthly")
+        .expect("Scroll to radio-monthly");
+    driver
+        .tap_id(Some(package), "radio-monthly")
+        .expect("Select Monthly billing");
+    let _ = driver.wait_for_settled(Some(package));
+    let billing_monthly = match_element_by_bounds(
+        driver,
+        package,
+        "radio-billing-sec-frame",
+        "billing-monthly-light",
+        theme,
+        mode,
+    );
+    assert_ne!(
+        billing_default, billing_monthly,
+        "Selecting Monthly billing must change the Billing card visually"
+    );
+}
+
+fn capture_radio_size_variants(
+    driver: &AndroidUiDriver,
+    package: &str,
+    theme: VisualThemeVariant,
+    mode: VisualRenderMode,
+) {
+    tap_and_wait_present(driver, package, "radio-size", "radio-size-choices");
+    match_element_by_bounds(
+        driver,
+        package,
+        "radio-size-choices",
+        "size-menu-light",
+        theme,
+        mode,
+    );
+    tap_and_wait_absent(driver, package, "radio-size-xsmall", "radio-size-choices");
+    let xsmall_crop = match_element_by_bounds(
+        driver,
+        package,
+        "radio-delivery-sec-frame",
+        "size-xsmall-light",
+        theme,
+        mode,
+    );
+
+    tap_and_wait_present(driver, package, "radio-size", "radio-size-choices");
+    tap_and_wait_absent(driver, package, "radio-size-small", "radio-size-choices");
+    match_element_by_bounds(
+        driver,
+        package,
+        "radio-delivery-sec-frame",
+        "size-small-light",
+        theme,
+        mode,
+    );
+
+    tap_and_wait_present(driver, package, "radio-size", "radio-size-choices");
+    tap_and_wait_absent(driver, package, "radio-size-large", "radio-size-choices");
+    let large_crop = match_element_by_bounds(
+        driver,
+        package,
+        "radio-delivery-sec-frame",
+        "size-large-light",
+        theme,
+        mode,
+    );
+    assert_ne!(
+        xsmall_crop, large_crop,
+        "XSmall and Large Radio layouts must differ visually"
+    );
+
+    driver
+        .scroll_to_id(Some(package), "radio-reset")
+        .expect("Scroll to radio-reset");
+    driver
+        .tap_id(Some(package), "radio-reset")
+        .expect("Restore Radio defaults");
+    let _ = driver.wait_for_settled(Some(package));
+}
+
 #[test]
+#[allow(clippy::too_many_lines)]
 fn radio_android_capture_sections() {
     let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(
@@ -269,116 +394,8 @@ fn radio_android_capture_sections() {
                 scroll_to_top(&driver, package);
             }
             select_theme_variant(&driver, package, theme);
-
-            let delivery_default = match_element_by_bounds(
-                &driver,
-                package,
-                "radio-delivery-sec-frame",
-                "delivery-light",
-                theme,
-                mode,
-            );
-            let billing_default = match_element_by_bounds(
-                &driver,
-                package,
-                "radio-billing-sec-frame",
-                "billing-light",
-                theme,
-                mode,
-            );
-
-            driver
-                .scroll_to_id(Some(package), "radio-express")
-                .expect("Scroll to radio-express");
-            driver
-                .tap_id(Some(package), "radio-express")
-                .expect("Select Express delivery");
-            let _ = driver.wait_for_settled(Some(package));
-            let delivery_express = match_element_by_bounds(
-                &driver,
-                package,
-                "radio-delivery-sec-frame",
-                "delivery-express-light",
-                theme,
-                mode,
-            );
-            assert_ne!(
-                delivery_default, delivery_express,
-                "Selecting Express delivery must change the Delivery card visually"
-            );
-
-            driver
-                .scroll_to_id(Some(package), "radio-monthly")
-                .expect("Scroll to radio-monthly");
-            driver
-                .tap_id(Some(package), "radio-monthly")
-                .expect("Select Monthly billing");
-            let _ = driver.wait_for_settled(Some(package));
-            let billing_monthly = match_element_by_bounds(
-                &driver,
-                package,
-                "radio-billing-sec-frame",
-                "billing-monthly-light",
-                theme,
-                mode,
-            );
-            assert_ne!(
-                billing_default, billing_monthly,
-                "Selecting Monthly billing must change the Billing card visually"
-            );
-
-            tap_and_wait_present(&driver, package, "radio-size", "radio-size-choices");
-            match_element_by_bounds(
-                &driver,
-                package,
-                "radio-size-choices",
-                "size-menu-light",
-                theme,
-                mode,
-            );
-            tap_and_wait_absent(&driver, package, "radio-size-xsmall", "radio-size-choices");
-            let xsmall_crop = match_element_by_bounds(
-                &driver,
-                package,
-                "radio-delivery-sec-frame",
-                "size-xsmall-light",
-                theme,
-                mode,
-            );
-
-            tap_and_wait_present(&driver, package, "radio-size", "radio-size-choices");
-            tap_and_wait_absent(&driver, package, "radio-size-small", "radio-size-choices");
-            match_element_by_bounds(
-                &driver,
-                package,
-                "radio-delivery-sec-frame",
-                "size-small-light",
-                theme,
-                mode,
-            );
-
-            tap_and_wait_present(&driver, package, "radio-size", "radio-size-choices");
-            tap_and_wait_absent(&driver, package, "radio-size-large", "radio-size-choices");
-            let large_crop = match_element_by_bounds(
-                &driver,
-                package,
-                "radio-delivery-sec-frame",
-                "size-large-light",
-                theme,
-                mode,
-            );
-            assert_ne!(
-                xsmall_crop, large_crop,
-                "XSmall and Large Radio layouts must differ visually"
-            );
-
-            driver
-                .scroll_to_id(Some(package), "radio-reset")
-                .expect("Scroll to radio-reset");
-            driver
-                .tap_id(Some(package), "radio-reset")
-                .expect("Restore Radio defaults");
-            let _ = driver.wait_for_settled(Some(package));
+            capture_radio_selection_variants(&driver, package, theme, mode);
+            capture_radio_size_variants(&driver, package, theme, mode);
         }
 
         let _ = driver.force_stop(package);

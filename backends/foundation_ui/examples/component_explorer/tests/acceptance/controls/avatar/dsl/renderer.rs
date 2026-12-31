@@ -20,13 +20,12 @@ impl<D: Renderer> AvatarDsl<'_, D> {
     }
     pub(in super::super) fn then_jason_uses_the_original_file(&self) {
         self.then_jason_has_a_portrait();
-        assert!(
-            self.read
-                .evidence
-                .original
-                .as_ref()
-                .is_some_and(|file| file.ends_with("avatar-jason.png"))
-        );
+        assert!(self
+            .read
+            .evidence
+            .original
+            .as_ref()
+            .is_some_and(|file| file.ends_with("avatar-jason.png")));
     }
     pub(in super::super) fn when_i_return_to_the_preview(&mut self) {
         self.read.portrait = Some(self.driver.visit_preview());

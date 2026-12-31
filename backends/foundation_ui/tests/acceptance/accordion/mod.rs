@@ -397,7 +397,7 @@ mod web_accordion {
     use std::{cell::RefCell, rc::Rc};
 
     use foundation_ui::web::{
-        accordion, AccordionConfig, AccordionItem as WebAccordionItem, BEHAVIOURS,
+        accordion, accordion::BEHAVIOURS, AccordionConfig, AccordionItem as WebAccordionItem,
     };
     use foundation_ui_traits::Html;
     use foundation_ui_wire::{OperationT, WebOperationT as Web};

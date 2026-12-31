@@ -12,8 +12,14 @@ impl<'a, P: SeparatorPanel> SeparatorSteps<'a, P> {
     }
 
     pub(super) async fn open(&mut self) {
-        assert!(self.panel.act(Input::Search("separator")).await, "Search separator");
-        assert!(self.panel.has_node("Separator").await, "Separator card listed");
+        assert!(
+            self.panel.act(Input::Search("separator")).await,
+            "Search separator"
+        );
+        assert!(
+            self.panel.has_node("Separator").await,
+            "Separator card listed"
+        );
         assert!(
             !self.panel.has_node("separator-gallery").await,
             "Detail remains closed before opening"

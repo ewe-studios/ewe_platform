@@ -15,12 +15,12 @@ mod macos_compare {
     use foundation_core::valtron::block_on_future_scoped;
     use foundation_ui::components::fields::CalendarDate;
     use foundation_ui_native::{
-        NativeCore, NativePlatform,
-        desktop::{DesktopView, VisualAppearance, VisualDesktop, VisualDesktopOptions, px, size},
+        desktop::{px, size, DesktopView, VisualAppearance, VisualDesktop, VisualDesktopOptions},
         inspect::{
-            VisualComparison, VisualCropRect, compare_png_regions, save_comparison_triptych_png,
-            save_motion_strip_with_reference_png,
+            compare_png_regions, save_comparison_triptych_png,
+            save_motion_strip_with_reference_png, VisualComparison, VisualCropRect,
         },
+        NativeCore, NativePlatform,
     };
 
     type CompareResult<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;

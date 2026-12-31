@@ -2,7 +2,7 @@
 use crate::description_list::protocol::{
     Choice, Navigation, Panel, Reading, Setting, Size, SizeChange, Summary,
 };
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 #[derive(Debug, Clone, Copy)]
 struct Rect {

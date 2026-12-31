@@ -127,7 +127,12 @@ fn is_outlined(app: &mut HeadlessDesktop, id: &str) -> Option<bool> {
     Some(matches_rgb(color, OUTLINE))
 }
 
-fn observe(app: &mut HeadlessDesktop, prefix: &str, hints: &[Hint], sample_edges: bool) -> Shortcuts {
+fn observe(
+    app: &mut HeadlessDesktop,
+    prefix: &str,
+    hints: &[Hint],
+    sample_edges: bool,
+) -> Shortcuts {
     let caps = hints
         .iter()
         .map(|&hint| {
@@ -135,9 +140,7 @@ fn observe(app: &mut HeadlessDesktop, prefix: &str, hints: &[Hint], sample_edges
             let bounds = app
                 .named_bounds(&id)
                 .unwrap_or_else(|| panic!("Measure {id}"));
-            let text = app
-                .named_text(&id)
-                .unwrap_or_else(|| panic!("Read {id}"));
+            let text = app.named_text(&id).unwrap_or_else(|| panic!("Read {id}"));
             let outlined = sample_edges.then(|| is_outlined(app, &id).unwrap_or(false));
             (
                 hint,
@@ -224,7 +227,10 @@ impl<const SERVER: bool> ShortcutReader for Fixture<SERVER> {
                     }
                     if matches!(
                         id.as_str(),
-                        "kbd-hints" | "kbd-default-frame" | "kbd-outlined-frame" | "kbd-label-frame"
+                        "kbd-hints"
+                            | "kbd-default-frame"
+                            | "kbd-outlined-frame"
+                            | "kbd-label-frame"
                     ) {
                         return None;
                     }

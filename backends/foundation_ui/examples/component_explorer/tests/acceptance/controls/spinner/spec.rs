@@ -105,11 +105,27 @@ impl<'a, P: SpinnerPanel> SpinnerSpec<'a, P> {
         )
         .await;
         for (id, heading, description) in [
-            ("spinner-default", "Default", "An indeterminate loading indicator."),
-            ("spinner-color", "Color", "Use a color that suits the surrounding status."),
-            ("spinner-custom-size", "Custom size", "A fixed pixel size is also supported."),
+            (
+                "spinner-default",
+                "Default",
+                "An indeterminate loading indicator.",
+            ),
+            (
+                "spinner-color",
+                "Color",
+                "Use a color that suits the surrounding status.",
+            ),
+            (
+                "spinner-custom-size",
+                "Custom size",
+                "A fixed pixel size is also supported.",
+            ),
             ("spinner-icon", "Icon", "Replace the default spinner glyph."),
-            ("spinner-easing", "Easing", "Customize the rotation timing curve."),
+            (
+                "spinner-easing",
+                "Easing",
+                "Customize the rotation timing curve.",
+            ),
         ] {
             s.expect_text(&format!("{id}-heading"), heading).await;
             s.expect_text(&format!("{id}-description"), description)
@@ -121,8 +137,14 @@ impl<'a, P: SpinnerPanel> SpinnerSpec<'a, P> {
         let mut s = SpinnerSteps::new(self.panel);
         s.open().await;
         assert!(s.source("spinner-default-0").await.ends_with("loader.svg"));
-        assert!(s.source("spinner-icon-0").await.ends_with("loader-circle.svg"));
-        assert!(s.source("spinner-icon-1").await.ends_with("loader-circle.svg"));
+        assert!(s
+            .source("spinner-icon-0")
+            .await
+            .ends_with("loader-circle.svg"));
+        assert!(s
+            .source("spinner-icon-1")
+            .await
+            .ends_with("loader-circle.svg"));
         let icon_0 = s.symbol("spinner-icon-0").await;
         let icon_1 = s.symbol("spinner-icon-1").await;
         assert!(icon_1.color[2] > icon_1.color[0]);

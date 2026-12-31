@@ -41,6 +41,8 @@ pub struct ScreenshotLimits {
     pub max_stability_retries: u32,
     /// Wait interval between torn-screenshot stability retries. Default: 50 ms.
     pub stability_retry_delay: Duration,
+    /// Reject screenshots overlapping visible `<input type="password">` fields (default: `false`).
+    pub check_passwords: bool,
 }
 
 impl Default for ScreenshotLimits {
@@ -52,6 +54,7 @@ impl Default for ScreenshotLimits {
             max_png_bytes: 32 * 1024 * 1024,
             max_stability_retries: 2,
             stability_retry_delay: Duration::from_millis(50),
+            check_passwords: false,
         }
     }
 }
@@ -102,6 +105,13 @@ impl ScreenshotLimits {
     #[must_use]
     pub const fn with_stability_retry_delay(mut self, delay: Duration) -> Self {
         self.stability_retry_delay = delay;
+        self
+    }
+
+    /// Enable or disable rejecting screenshots that overlap visible password inputs.
+    #[must_use]
+    pub const fn with_check_passwords(mut self, check: bool) -> Self {
+        self.check_passwords = check;
         self
     }
 
@@ -383,4 +393,44 @@ where
         attempts: total_attempts,
         reason: last_reason,
     })
+}
+
+/// One visible `<input type="password">` element discovered before screenshot capture.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PasswordFieldOverlap {
+    /// Concise selector or descriptor for the password input.
+    pub selector: String,
+    /// Bounding box in viewport CSS pixels.
+    pub bounds: Rect,
+}
+
+/// Reject a screenshot when any visible password input overlaps `clip` (or the viewport when `clip` is `None`).
+///
+/// # Errors
+/// Returns [`BrowserError::Protocol`] naming the overlapping password input.
+pub fn check_password_overlap(clip: Option<Rect>, fields: &[PasswordFieldOverlap]) -> Result<()> {
+    for field in fields {
+        if field.bounds.is_empty() {
+            continue;
+        }
+        let overlaps = match clip {
+            None => true,
+            Some(c) => {
+                field.bounds.x < c.x + c.width
+                    && field.bounds.x + field.bounds.width > c.x
+                    && field.bounds.y < c.y + c.height
+                    && field.bounds.y + field.bounds.height > c.y
+            }
+        };
+        if overlaps {
+            return Err(BrowserError::Protocol {
+                code: 0,
+                message: format!(
+                    "screenshot blocked by check_passwords: visible password input '{}' overlaps capture region",
+                    field.selector
+                ),
+            });
+        }
+    }
+    Ok(())
 }

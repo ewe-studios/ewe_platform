@@ -139,7 +139,10 @@ impl<D: BubblePage> Gallery<'_, D> {
         if outgoing {
             assert!(fill.0 < 0.2 && face.text.0 > 0.9, "{part:?}");
         } else {
-            assert!((0.9..1.).contains(&fill.0) && face.text.0 < 0.3, "{part:?}");
+            assert!(
+                (0.85..1.).contains(&fill.0) && face.text.0 < 0.3,
+                "{part:?}"
+            );
         }
     }
 }

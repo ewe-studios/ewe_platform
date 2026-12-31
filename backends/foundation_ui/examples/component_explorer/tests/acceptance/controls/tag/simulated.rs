@@ -13,16 +13,16 @@ mod valtron {
 
 use std::{
     collections::BTreeSet,
-    future::{Future, ready},
+    future::{ready, Future},
 };
 
 use ewe_specs::AsyncFixture;
-use foundation_ui_native::desktop::{HeadlessDesktop, px};
+use foundation_ui_native::desktop::{px, HeadlessDesktop};
 use num_traits::ToPrimitive;
 use protocol::{Gallery, Item, TagReader};
-use spec::{TagSpec, cases};
+use spec::{cases, TagSpec};
 
-use super::{HeadlessSession, click_named};
+use super::{click_named, HeadlessSession};
 
 const SIZE: &str = "tag-size";
 

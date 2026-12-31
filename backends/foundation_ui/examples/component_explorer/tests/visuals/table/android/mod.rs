@@ -254,7 +254,63 @@ fn table_android_audited_golden_exists_and_decodes() {
     assert_non_uniform_png(&bytes, "simple_table.png");
 }
 
+fn select_table_size(driver: &AndroidUiDriver, package: &str, option_id: &str, capture_menu: bool) {
+    scroll_to_top(driver, package);
+    driver
+        .tap_id(Some(package), "table-size")
+        .expect("Open table-size menu");
+    driver
+        .wait_for_id(Some(package), "table-size-menu")
+        .expect("Wait for table-size-menu");
+    if capture_menu {
+        let _ = capture_element_by_bounds(driver, package, "table-size-menu");
+    }
+    driver
+        .tap_id(Some(package), option_id)
+        .unwrap_or_else(|error| panic!("Select {option_id}: {error}"));
+    driver
+        .wait_for_id_absent(Some(package), "table-size-menu")
+        .expect("Wait for table-size-menu to close");
+}
+
+fn capture_table_theme_sections(
+    driver: &AndroidUiDriver,
+    package: &str,
+    theme: VisualThemeVariant,
+) -> Vec<u8> {
+    set_dark_mode(driver, package, false);
+
+    let _ = capture_element_by_bounds(driver, package, SECTION_FRAMES[0]);
+    let frame_default = capture_element_by_bounds(driver, package, SECTION_FRAMES[1]);
+    let _ = capture_element_by_bounds(driver, package, SECTION_FRAMES[2]);
+
+    scroll_to_top(driver, package);
+    set_dark_mode(driver, package, true);
+    let frame_default_dark = capture_element_by_bounds(driver, package, SECTION_FRAMES[1]);
+    assert_ne!(
+        frame_default, frame_default_dark,
+        "Light and Dark Table frames must differ on Android ({theme:?})"
+    );
+    set_dark_mode(driver, package, false);
+
+    // Capture size menu and compare XSmall vs Large density presets.
+    select_table_size(driver, package, "table-size-xsmall", true);
+    let xsmall_default = capture_element_by_bounds(driver, package, "table-default-frame");
+
+    select_table_size(driver, package, "table-size-large", false);
+    let large_default = capture_element_by_bounds(driver, package, "table-default-frame");
+    assert_ne!(
+        xsmall_default, large_default,
+        "XSmall and Large Table density presets must render distinctly ({theme:?})"
+    );
+
+    // Restore Medium preset before next theme variant.
+    select_table_size(driver, package, "table-size-medium", false);
+    frame_default
+}
+
 #[test]
+#[allow(clippy::too_many_lines)]
 fn table_android_capture_sections() {
     let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(
@@ -306,72 +362,7 @@ fn table_android_capture_sections() {
                 scroll_to_top(&driver, package);
             }
             select_theme_variant(&driver, package, theme);
-            set_dark_mode(&driver, package, false);
-
-            let _ = capture_element_by_bounds(&driver, package, SECTION_FRAMES[0]);
-            let frame_default = capture_element_by_bounds(&driver, package, SECTION_FRAMES[1]);
-            let _ = capture_element_by_bounds(&driver, package, SECTION_FRAMES[2]);
-            theme_captures.push(frame_default.clone());
-
-            scroll_to_top(&driver, package);
-            set_dark_mode(&driver, package, true);
-            let frame_default_dark = capture_element_by_bounds(&driver, package, SECTION_FRAMES[1]);
-            assert_ne!(
-                frame_default, frame_default_dark,
-                "Light and Dark Table frames must differ on Android ({theme:?})"
-            );
-            set_dark_mode(&driver, package, false);
-
-            // Capture size menu and compare XSmall vs Large density presets.
-            scroll_to_top(&driver, package);
-            driver
-                .tap_id(Some(package), "table-size")
-                .expect("Open table-size menu");
-            driver
-                .wait_for_id(Some(package), "table-size-menu")
-                .expect("Wait for table-size-menu");
-            let _ = capture_element_by_bounds(&driver, package, "table-size-menu");
-            driver
-                .tap_id(Some(package), "table-size-xsmall")
-                .expect("Select table-size-xsmall");
-            driver
-                .wait_for_id_absent(Some(package), "table-size-menu")
-                .expect("Wait for table-size-menu to close");
-            let xsmall_default = capture_element_by_bounds(&driver, package, "table-default-frame");
-
-            scroll_to_top(&driver, package);
-            driver
-                .tap_id(Some(package), "table-size")
-                .expect("Reopen table-size menu");
-            driver
-                .wait_for_id(Some(package), "table-size-menu")
-                .expect("Wait for table-size-menu");
-            driver
-                .tap_id(Some(package), "table-size-large")
-                .expect("Select table-size-large");
-            driver
-                .wait_for_id_absent(Some(package), "table-size-menu")
-                .expect("Wait for table-size-menu to close");
-            let large_default = capture_element_by_bounds(&driver, package, "table-default-frame");
-            assert_ne!(
-                xsmall_default, large_default,
-                "XSmall and Large Table density presets must render distinctly ({theme:?})"
-            );
-
-            // Restore Medium preset before next theme variant.
-            scroll_to_top(&driver, package);
-            driver
-                .tap_id(Some(package), "table-size")
-                .expect("Open table-size menu");
-            driver
-                .wait_for_id(Some(package), "table-size-menu")
-                .expect("Wait for table-size-menu");
-            driver
-                .tap_id(Some(package), "table-size-medium")
-                .expect("Restore table-size-medium");
-            driver
-                .wait_for_id_absent(Some(package), "table-size-menu")
-                .expect("Wait for table-size-menu to close");
+            theme_captures.push(capture_table_theme_sections(&driver, package, theme));
         }
 
         if theme_captures.len() == 2 {

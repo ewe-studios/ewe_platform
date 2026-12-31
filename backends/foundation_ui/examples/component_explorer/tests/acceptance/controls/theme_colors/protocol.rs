@@ -30,11 +30,8 @@ pub(super) trait ThemeColorsPanel {
     fn clipboard(&mut self) -> impl Future<Output = Option<String>>;
     fn is_dark_window(&mut self) -> impl Future<Output = bool>;
     fn checker_color(&mut self, row: u16, col: u16) -> impl Future<Output = Option<u32>>;
-    fn checker_bounds(
-        &mut self,
-        row: u16,
-        col: u16,
-    ) -> impl Future<Output = Option<Vec<[f32; 2]>>>;
+    fn checker_bounds(&mut self, row: u16, col: u16)
+        -> impl Future<Output = Option<Vec<[f32; 2]>>>;
     fn swatch_color(&mut self, slug: &str) -> impl Future<Output = Option<u32>>;
     fn has_node(&mut self, name: &str) -> impl Future<Output = bool>;
     fn bounds(&mut self, name: &str) -> impl Future<Output = Option<Rect>>;

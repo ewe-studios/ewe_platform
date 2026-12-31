@@ -402,4 +402,27 @@ class EweThemeTest {
             receivedApp.shape,
         )
     }
+
+    @Test
+    fun liftsNearInvisibleRadarAndPlotGridColors() {
+        val lowLightRadar = EweTheme.color("#E5E5E599")!!
+        val lowDarkRadar = EweTheme.color("#26262699")!!
+        val strongLightRadar = EweTheme.color("#4755695C")!!
+        val strongDarkRadar = EweTheme.color("#F4F4F75C")!!
+
+        assertEquals(strongLightRadar, ensureGridContrast(lowLightRadar, dark = false, isRadar = true))
+        assertEquals(strongDarkRadar, ensureGridContrast(lowDarkRadar, dark = true, isRadar = true))
+        assertEquals(strongLightRadar, ensureGridContrast(strongLightRadar, dark = false, isRadar = true))
+        assertEquals(strongDarkRadar, ensureGridContrast(strongDarkRadar, dark = true, isRadar = true))
+
+        val lowLightPlot = EweTheme.color("#EDEDED")!!
+        val lowDarkPlot = EweTheme.color("#222222")!!
+        val strongLightPlot = EweTheme.color("#4755692E")!!
+        val strongDarkPlot = EweTheme.color("#F4F4F72E")!!
+
+        assertEquals(strongLightPlot, ensureGridContrast(lowLightPlot, dark = false, isRadar = false))
+        assertEquals(strongDarkPlot, ensureGridContrast(lowDarkPlot, dark = true, isRadar = false))
+        assertEquals(strongLightPlot, ensureGridContrast(strongLightPlot, dark = false, isRadar = false))
+        assertEquals(strongDarkPlot, ensureGridContrast(strongDarkPlot, dark = true, isRadar = false))
+    }
 }

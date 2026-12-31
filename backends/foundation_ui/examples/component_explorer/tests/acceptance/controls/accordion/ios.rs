@@ -116,9 +116,10 @@ impl IosAccordion<'_> {
 
 impl Panel for IosAccordion<'_> {
     async fn click(&mut self, name: &str) {
-        if !self.scroll_to_element(name).await {
-            panic!("Find iOS element {name}");
-        }
+        assert!(
+            self.scroll_to_element(name).await,
+            "Find iOS element {name}"
+        );
         if let Ok(state) = self.driver.read_element(name).await {
             if state.exists && state.enabled {
                 self.driver
@@ -161,9 +162,9 @@ impl Panel for IosAccordion<'_> {
         let _ = self.driver.wait_settled().await;
     }
 
-    async fn focused(&mut self) -> Option<String> {
+    fn focused(&mut self) -> impl Future<Output = Option<String>> {
         // IosElementState does not report keyboard focus; never synthesize local focus state.
-        None
+        ready(None)
     }
 
     async fn text(&mut self, name: &str) -> Option<String> {

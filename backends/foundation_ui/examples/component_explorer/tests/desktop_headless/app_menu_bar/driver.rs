@@ -1,7 +1,7 @@
 //! Simulated desktop driver for `AppMenuBar` acceptance scenarios.
 
 use foundation_ui::gpui::NativeMenuCommand;
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use gpui::{OwnedMenu, OwnedMenuItem};
 
 use super::protocol::{ActiveHeadingStyle, Driver, MenuStructure, MenuSyncState};

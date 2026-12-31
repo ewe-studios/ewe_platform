@@ -3,6 +3,8 @@
 mod acceptance;
 mod android_ui;
 mod mobile;
+mod occlusion;
+mod scroll_progress;
 
 pub use acceptance::{
     assert_motion_matches, assert_still_matches, crop_png, should_keep_scans,
@@ -11,11 +13,15 @@ pub use acceptance::{
     KEEP_STILLS_FLAG, UPDATE_REFERENCES_ENV,
 };
 pub use android_ui::{
-    encode_adb_input_text, parse_android_crash_summary, validate_tap_bounds, AndroidBounds,
-    AndroidCrashSummary, AndroidShellTransport, AndroidUiConfig, AndroidUiDriver,
+    encode_adb_input_text, parse_android_crash_summary, parse_android_dropbox,
+    parse_android_exit_info, parse_pm_path_output, parse_sha256sum_output,
+    parse_ui_automation_conflict_packages, validate_tap_bounds, AndroidBounds, AndroidCrashSummary,
+    AndroidDropboxEntry, AndroidExitInfo, AndroidShellTransport, AndroidUiConfig, AndroidUiDriver,
     AndroidUiHierarchy, AndroidUiNode, SavedAnimationScales,
 };
 pub use mobile::{AndroidVisualDriver, IosVisualDriver};
+pub use occlusion::{OcclusionHit, OcclusionIndex, OcclusionNodeInput, OcclusionRect};
+pub use scroll_progress::{fnv1a_64, ScrollProgress, ScrollProgressConfig, ScrollProgressStatus};
 
 use std::{fs, path::Path};
 
@@ -99,6 +105,51 @@ impl VisualCropRect {
     }
 }
 
+/// Exact per-pixel match statistics so small diffs never hide behind rounded percentages.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ImageMatchStats {
+    /// Exact count of pixels whose maximum channel delta exceeded the tolerance.
+    pub differing_pixels: u64,
+    /// Total number of compared pixels (`width * height`).
+    pub total_pixels: u64,
+    /// Exact fraction of matching pixels in `[0.0, 1.0]` (`1.0` only when `differing_pixels == 0`).
+    pub match_ratio: f64,
+}
+
+impl ImageMatchStats {
+    /// Compute [`ImageMatchStats`] from exact differing and total pixel counts.
+    #[must_use]
+    pub fn from_counts(differing_pixels: u64, total_pixels: u64) -> Self {
+        let clamped_diff = differing_pixels.min(total_pixels);
+        let match_ratio = if total_pixels == 0 || clamped_diff == 0 {
+            1.0
+        } else {
+            #[allow(
+                clippy::cast_precision_loss,
+                reason = "Image pixel counts fit cleanly within 53-bit f64 precision"
+            )]
+            let ratio = (total_pixels - clamped_diff) as f64 / total_pixels as f64;
+            // Ensure a non-zero differing pixel count never rounds up to 1.0.
+            if ratio >= 1.0 {
+                f64::from_bits(1.0_f64.to_bits().saturating_sub(1))
+            } else {
+                ratio
+            }
+        };
+        Self {
+            differing_pixels: clamped_diff,
+            total_pixels,
+            match_ratio,
+        }
+    }
+
+    /// Return `true` when zero compared pixels differed.
+    #[must_use]
+    pub const fn is_exact_match(self) -> bool {
+        self.differing_pixels == 0
+    }
+}
+
 /// Pixel diagnostics comparing a rendered screenshot against a golden reference image.
 #[derive(Clone, Copy, Debug)]
 pub struct VisualComparison {
@@ -124,6 +175,57 @@ pub struct VisualComparison {
     pub mean_rgb_diff: f64,
     /// Percentage of pixels in `[0.0, 100.0]` whose max RGB channel delta exceeds tolerance.
     pub differing_pixel_percent: f64,
+    /// Exact zero-tolerance differing pixel count, total pixel count, and match ratio.
+    pub match_stats: ImageMatchStats,
+}
+
+/// Compute exact differing-pixel statistics between two in-memory RGBA images.
+///
+/// Pixels outside the overlapping region are counted as differing when dimensions mismatch.
+#[must_use]
+pub fn compute_image_match_stats(
+    reference: &RgbaImage,
+    actual: &RgbaImage,
+    channel_tolerance: u8,
+) -> ImageMatchStats {
+    let common_w = reference.width().min(actual.width());
+    let common_h = reference.height().min(actual.height());
+    let max_w = reference.width().max(actual.width());
+    let max_h = reference.height().max(actual.height());
+    let total_pixels = u64::from(max_w) * u64::from(max_h);
+    let common_pixels = u64::from(common_w) * u64::from(common_h);
+    let mut differing_pixels = total_pixels.saturating_sub(common_pixels);
+
+    for y in 0..common_h {
+        for x in 0..common_w {
+            let ref_px = reference.get_pixel(x, y).0;
+            let act_px = actual.get_pixel(x, y).0;
+            let differs = (0..4).any(|ch| ref_px[ch].abs_diff(act_px[ch]) > channel_tolerance);
+            if differs {
+                differing_pixels = differing_pixels.saturating_add(1);
+            }
+        }
+    }
+
+    ImageMatchStats::from_counts(differing_pixels, total_pixels)
+}
+
+/// Load two PNG files and compute exact differing-pixel [`ImageMatchStats`].
+///
+/// # Errors
+/// Returns an error if either image cannot be opened or decoded.
+pub fn compare_png_match_stats(
+    reference_path: &Path,
+    actual_path: &Path,
+    channel_tolerance: u8,
+) -> Result<ImageMatchStats, VisualCompareError> {
+    let reference = load_and_crop(reference_path, None, "reference")?;
+    let actual = load_and_crop(actual_path, None, "actual")?;
+    Ok(compute_image_match_stats(
+        &reference,
+        &actual,
+        channel_tolerance,
+    ))
 }
 
 /// Compare an actual screenshot against a golden reference image and return pixel diagnostics.
@@ -658,6 +760,7 @@ fn compute_visual_comparison(
     let mut total_channel_diff: u64 = 0;
     let mut total_delta_e: f64 = 0.0;
     let mut differing_pixels: u64 = 0;
+    let mut exact_differing_pixels: u64 = 0;
     let pixel_count = u64::from(common_w) * u64::from(common_h);
 
     for y in 0..common_h {
@@ -672,6 +775,9 @@ fn compute_visual_comparison(
             }
             if max_delta > 12 {
                 differing_pixels += 1;
+            }
+            if ref_px != act_px {
+                exact_differing_pixels += 1;
             }
             total_delta_e += rgb_delta_e(ref_px, act_px);
         }
@@ -698,6 +804,7 @@ fn compute_visual_comparison(
         (mean_rgb, total_delta_e / count_f, diff_pct)
     };
 
+    let match_stats = ImageMatchStats::from_counts(exact_differing_pixels, pixel_count);
     let ssim_score = compute_luminance_ssim(reference, &aligned, common_w, common_h)?;
 
     Ok(VisualComparison {
@@ -712,6 +819,7 @@ fn compute_visual_comparison(
         mean_delta_e,
         mean_rgb_diff,
         differing_pixel_percent,
+        match_stats,
     })
 }
 

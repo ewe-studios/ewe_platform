@@ -60,6 +60,10 @@ pub(super) trait TablePanel {
     fn bounds(&mut self, name: &str) -> impl Future<Output = Option<Rect>>;
     fn has_node(&mut self, name: &str) -> impl Future<Output = bool>;
     fn menu_checked(&mut self, size: Size) -> impl Future<Output = Option<bool>>;
-    fn row_fill(&mut self, section: TableSection, row: usize) -> impl Future<Output = Option<[u8; 3]>>;
+    fn row_fill(
+        &mut self,
+        section: TableSection,
+        row: usize,
+    ) -> impl Future<Output = Option<[u8; 3]>>;
     fn tag_outline(&mut self, row: usize) -> impl Future<Output = Option<[u8; 3]>>;
 }

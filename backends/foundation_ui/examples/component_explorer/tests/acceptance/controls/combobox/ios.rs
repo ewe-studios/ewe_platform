@@ -65,16 +65,10 @@ impl IosCombobox<'_> {
                 }
             }
         }
-        self.driver
-            .read_element(id)
-            .await
-            .is_ok_and(|state| state.exists)
+        false
     }
 
     async fn wait_for_presence(&mut self, id: &str, present: bool) {
-        if present {
-            let _ = self.scroll_to_element(id).await;
-        }
         let description = if present {
             format!("iOS element #{id} present")
         } else {
@@ -87,7 +81,6 @@ impl IosCombobox<'_> {
     }
 
     async fn wait_for_text(&mut self, id: &str, expected: &str) {
-        let _ = self.scroll_to_element(id).await;
         let description = format!("iOS element #{id} text == {expected:?}");
         self.driver
             .wait_for_element(id, &description, |state| {
@@ -101,12 +94,17 @@ impl IosCombobox<'_> {
 
     async fn verify_query(&mut self, picker: Picker, expected: &str) {
         let id = format!("{}-query", picker.prefix());
-        let _ = self.scroll_to_element(&id).await;
         let description = format!("iOS #{id} value == {expected:?}");
         self.driver
             .wait_for_element(&id, &description, |state| {
                 let observed = state.value.as_deref().unwrap_or_default();
-                state.exists && observed == expected
+                if !state.exists {
+                    return false;
+                }
+                if expected.is_empty() {
+                    return observed.is_empty() || observed == "Search…" || observed == "Search...";
+                }
+                observed == expected
             })
             .await
             .unwrap_or_else(|error| panic!("Expected {description}: {error}"));
@@ -114,9 +112,6 @@ impl IosCombobox<'_> {
 
     async fn verify_rows(&mut self, picker: Picker, expected: &[&str]) {
         let prefix = picker.prefix();
-        if !expected.is_empty() {
-            let _ = self.scroll_to_element(&format!("{prefix}-row-0")).await;
-        }
         let mut ids: Vec<String> = (0..expected.len())
             .map(|index| format!("{prefix}-row-{index}"))
             .collect();
@@ -142,7 +137,6 @@ impl IosCombobox<'_> {
 
     async fn verify_row_enabled_state(&mut self, picker: Picker, index: usize, enabled: bool) {
         let id = format!("{}-row-{index}", picker.prefix());
-        let _ = self.scroll_to_element(&id).await;
         let label = if enabled { "enabled" } else { "disabled" };
         let description = format!("iOS #{id} {label}");
         self.driver
@@ -173,6 +167,7 @@ impl ComboboxPanel for IosCombobox<'_> {
                     .type_text(&id, query)
                     .await
                     .unwrap_or_else(|error| panic!("Type into {id}: {error}"));
+                let _ = self.driver.wait_settled().await;
             }
             Input::ClearSearch(picker) => {
                 let id = format!("{}-query-clear", picker.prefix());

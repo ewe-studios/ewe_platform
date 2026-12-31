@@ -177,7 +177,7 @@ impl SpeechMotionState {
             let animate = capturing && !static_preview && !reduced;
             let entry = previous
                 .remove(&key)
-                .unwrap_or_else(|| Rc::new(RefCell::new(SpeechNodeState::new())));
+                .unwrap_or_else(|| Rc::new(RefCell::new(SpeechNodeState::new(now))));
             {
                 let mut state = entry.borrow_mut();
                 state.ingest(&extracted, now);
@@ -217,11 +217,11 @@ pub(super) fn render(
         return view.into_any_element();
     };
     let color = resolve_color(node, surface, dark);
+    let now = cx.background_executor().now();
     let node_state = surface
         .speech_motion
         .get(node)
-        .unwrap_or_else(|| Rc::new(RefCell::new(SpeechNodeState::new())));
-    let now = cx.background_executor().now();
+        .unwrap_or_else(|| Rc::new(RefCell::new(SpeechNodeState::new(now))));
     let reduced = cx.reduce_motion();
     #[cfg(feature = "desktop-headless-tests")]
     let name = node.name().map(str::to_owned);
@@ -593,14 +593,14 @@ struct SpeechNodeState {
 }
 
 impl SpeechNodeState {
-    fn new() -> Self {
+    fn new(now: Instant) -> Self {
         Self {
             timeline: LevelTimeline::new(),
             surfaces: LiquidSurfaces::default(),
             last_extracted: Vec::new(),
             animate: false,
             static_preview: false,
-            last_now: Instant::now(),
+            last_now: now,
         }
     }
 

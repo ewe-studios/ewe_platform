@@ -1,8 +1,9 @@
 # Releases
 
 All 18 stories are complete and verified.
-Stories 1 through 7 are merged to `master`.
-Stories 8 through 18 are complete on their feature branches.
+Stories 1 through 7 merge to `master` in earlier Pull Requests (PRs).
+Stories 8 through 18 merge to `master` via PR #3070.
+Builders, production durable examples, and durable guides merge to `master` via PR #3073.
 
 ## Completed stories
 

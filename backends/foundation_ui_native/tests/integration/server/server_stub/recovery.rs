@@ -101,7 +101,7 @@ async fn frame(stream: &mut AsyncSendSafeBody, expected: u64) {
     assert_eq!((frame.stream_id(), frame.sequence_id()), (7, expected));
 }
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn disconnect_preserves_peer_and_replays_only_missing_updates() {
     let ctx = host();
     let mut stub = ServerStub::start(ctx.clone(), Some((7, "/live"))).unwrap();
@@ -140,7 +140,7 @@ async fn disconnect_preserves_peer_and_replays_only_missing_updates() {
     stub.shutdown().await.unwrap();
 }
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn bounded_replay_and_forced_expiry_preserve_the_next_valid_resume() {
     let ctx = host();
     let mut stub = ServerStub::start_with_backlog(
@@ -194,7 +194,7 @@ fn views(stub: &ServerStub, method: SimpleMethod, path: &str) -> Arc<AtomicUsize
     count
 }
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn views_keep_their_captured_bytes_and_actions_wait_before_side_effects() {
     let ctx = host();
     let mut stub = ServerStub::start(ctx.clone(), None).unwrap();
@@ -251,7 +251,7 @@ async fn views_keep_their_captured_bytes_and_actions_wait_before_side_effects() 
     assert!(matches!(all.hold_actions(), Err(StubError::Closed)));
 }
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn shutdown_and_drop_cancel_pending_work_without_dispatching_actions() {
     let ctx = host();
     for explicit in [true, false] {
@@ -320,7 +320,7 @@ async fn next_frame(body: &mut AsyncSendSafeBody) -> Vec<u8> {
         .unwrap()
 }
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn managed_resume_sends_replay_to_the_original_session_after_expiry() {
     let ctx = host();
     let mut stub =
@@ -367,7 +367,7 @@ async fn managed_resume_sends_replay_to_the_original_session_after_expiry() {
     stub.shutdown().await.unwrap();
 }
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn a_held_fourth_revision_replays_the_fifth_while_another_platform_stays_live() {
     let ctx = host();
     let mut stub = ServerStub::start_with_backlog(
@@ -433,7 +433,7 @@ async fn a_held_fourth_revision_replays_the_fifth_while_another_platform_stays_l
     stub.shutdown().await.unwrap();
 }
 
-#[valtron_test]
+#[valtron_test(threads = 8)]
 async fn controls_do_not_pause_the_same_platform_on_another_stub() {
     let ctx = host();
     let mut first = ServerStub::start(ctx.clone(), Some((7, "/live"))).unwrap();

@@ -48,8 +48,11 @@ impl<'a, P: GridLayoutPanel> GridLayoutSpec<'a, P> {
             assert!(s.has_node(&format!("grid-handle-tile-{id}")).await);
             assert!(s.has_node(&format!("grid-handle-tile-{id}-resize")).await);
         }
-        s.expect_text("grid-dash-report", "Rearrange a tile to see the saved layout.")
-            .await;
+        s.expect_text(
+            "grid-dash-report",
+            "Rearrange a tile to see the saved layout.",
+        )
+        .await;
     }
 
     pub(super) async fn drag_orders_to_empty_position(&mut self) {
@@ -458,8 +461,11 @@ impl<'a, P: GridLayoutPanel> GridLayoutSpec<'a, P> {
         let dash_after = s.bounds("grid-dash-tile-orders").await;
         assert!(orders_after.top > orders_before.top + 100.0);
         assert!(near(dash_before.top, dash_after.top));
-        s.expect_text("grid-dash-report", "Rearrange a tile to see the saved layout.")
-            .await;
+        s.expect_text(
+            "grid-dash-report",
+            "Rearrange a tile to see the saved layout.",
+        )
+        .await;
     }
 
     pub(super) async fn select_orders_before_moving(&mut self) {

@@ -10,7 +10,9 @@ use std::{
 };
 
 use foundation_ui_native::inspect::visual::{
-    encode_adb_input_text, parse_android_crash_summary, validate_tap_bounds, AndroidBounds,
+    encode_adb_input_text, parse_android_crash_summary, parse_android_dropbox,
+    parse_android_exit_info, parse_pm_path_output, parse_sha256sum_output,
+    parse_ui_automation_conflict_packages, validate_tap_bounds, AndroidBounds,
     AndroidShellTransport, AndroidUiConfig, AndroidUiDriver, AndroidUiHierarchy,
 };
 
@@ -612,4 +614,72 @@ fn phase3_android_logcat_crash_and_anr_parser_and_timeout_diagnosis() {
         "timeout error must include logcat crash diagnosis: {err}"
     );
     assert!(err.contains("io.ewe.explorer"));
+}
+
+#[test]
+fn phase5_android_ui_automation_conflict_and_apk_sha256_skip() {
+    let instr_out = "Instrumentation: ComponentInfo{io.other.uiautomator/androidx.test.runner.AndroidJUnitRunner}\n\
+        target=io.ewe.explorer\n";
+    let parsed = parse_ui_automation_conflict_packages(instr_out);
+    assert_eq!(parsed, vec!["io.other.uiautomator", "io.ewe.explorer"]);
+
+    let transport = Arc::new(MockAndroidTransport::new(vec![
+        Ok(instr_out.to_owned()),
+        Ok(String::new()),
+    ]));
+    let driver = AndroidUiDriver::with_transport(AndroidUiConfig::default(), transport.clone());
+    let stopped = driver
+        .check_ui_automation_conflict(Some("io.ewe.explorer"))
+        .expect("check conflict");
+    assert_eq!(stopped, vec!["io.other.uiautomator"]);
+    assert_eq!(
+        transport.commands(),
+        vec![
+            "cmd activity get-current-instrumentation",
+            "am force-stop io.other.uiautomator"
+        ]
+    );
+
+    let digest = "a".repeat(64);
+    assert_eq!(
+        parse_pm_path_output("package:/data/app/io.ewe.explorer/base.apk\n").as_deref(),
+        Some("/data/app/io.ewe.explorer/base.apk")
+    );
+    assert_eq!(
+        parse_sha256sum_output(&format!("{digest}  /data/app/io.ewe.explorer/base.apk\n"))
+            .as_deref(),
+        Some(digest.as_str())
+    );
+
+    let sha_transport = Arc::new(MockAndroidTransport::new(vec![
+        Ok("package:/data/app/io.ewe.explorer/base.apk\n".to_owned()),
+        Ok(format!("{digest}  /data/app/io.ewe.explorer/base.apk\n")),
+    ]));
+    let sha_driver = AndroidUiDriver::with_transport(AndroidUiConfig::default(), sha_transport);
+    assert!(sha_driver
+        .installed_apk_matches_sha256("io.ewe.explorer", &digest)
+        .expect("sha match"));
+}
+
+#[test]
+fn phase5_android_unrooted_dropbox_and_exit_info_parsers() {
+    let dropbox = "2026-12-30 10:00:00 data_app_crash (text, 1234 bytes)\n\
+        2026-12-30 10:01:00 unrelated_tag (text, 100 bytes)\n\
+        2026-12-30 10:02:00 SYSTEM_TOMBSTONE (compressed text, 8192 bytes)\n\
+        2026-12-30 10:03:00 data_app_anr (text, 2048 bytes)\n";
+    let entries = parse_android_dropbox(dropbox, 8);
+    assert_eq!(entries.len(), 3);
+    assert_eq!(entries[0].tag, "data_app_crash");
+    assert_eq!(entries[1].tag, "SYSTEM_TOMBSTONE");
+    assert_eq!(entries[2].tag, "data_app_anr");
+
+    let exit_info = "ApplicationExitInfo #0:\n\
+        timestamp=2026-12-30 pid=4242 realUid=10150 process=io.ewe.explorer reason=3 (LOW_MEMORY) subreason=0 (UNKNOWN)\n\
+        timestamp=2026-12-30 pid=4243 realUid=10150 process=io.ewe.other reason=6 (ANR) subreason=10 (INPUT_DISPATCHING_TIMED_OUT)\n";
+    let exits = parse_android_exit_info(exit_info, 8);
+    assert_eq!(exits.len(), 2);
+    assert_eq!(exits[0].pid, Some(4242));
+    assert_eq!(exits[0].process, "io.ewe.explorer");
+    assert!(exits[0].is_lmk);
+    assert!(!exits[1].is_lmk);
 }

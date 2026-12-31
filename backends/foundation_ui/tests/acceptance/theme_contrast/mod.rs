@@ -627,3 +627,95 @@ fn separator_contrast_and_definition() {
         failures.join("\n")
     );
 }
+
+fn srgb_luma_255(color: Rgba) -> f64 {
+    255.0 * (0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b)
+}
+
+#[test]
+fn chart_radar_and_plot_grid_contrast() {
+    let manifest = load_manifest();
+    let mut failures = Vec::new();
+
+    let radar_grid_tokens = [("spoke-guide", "drawing-grid-color")];
+    let plot_grid_tokens = [
+        ("revenue-bars", "plot-grid-color"),
+        ("signup-bars", "plot-grid-color"),
+        ("bar-grid", "plot-grid-color"),
+        ("bar-grid", "plot-grid-axis-color"),
+        ("session-grid", "plot-grid-color"),
+        ("month-line-grid", "plot-grid-color"),
+        ("visitor-grid", "plot-grid-color"),
+        ("cash-axis-grid", "plot-grid-axis-color"),
+    ];
+
+    for mode in [0usize, 1usize] {
+        let surface = match token_rgba(&manifest, "explorer-chart-case", "background", mode) {
+            Ok(color) => color,
+            Err(error) => {
+                failures.push(format!("[{}] {error}", mode_name(mode)));
+                continue;
+            }
+        };
+        let surface_hex =
+            token_hex(&manifest, "explorer-chart-case", "background", mode).unwrap_or("?");
+        let surface_luma = srgb_luma_255(surface);
+
+        for (class_name, prop) in radar_grid_tokens {
+            let color = match token_rgba(&manifest, class_name, prop, mode) {
+                Ok(color) => color,
+                Err(error) => {
+                    failures.push(format!("[{}] {error}", mode_name(mode)));
+                    continue;
+                }
+            };
+            let hex = token_hex(&manifest, class_name, prop, mode).unwrap_or("?");
+            let blended = composite_over(color, surface);
+            let ratio = contrast_ratio(blended, surface);
+            let blended_luma = srgb_luma_255(blended);
+            let signed_delta = if mode == 1 {
+                blended_luma - surface_luma
+            } else {
+                surface_luma - blended_luma
+            };
+            if ratio < 1.65 || signed_delta < 38.0 {
+                failures.push(format!(
+                    "[{}] Radar grid {class_name}.{prop} ({hex}) on explorer-chart-case ({surface_hex}): contrast {ratio:.2}:1 (signed dLuma={signed_delta:.1}), need >= 1.65:1 and dLuma >= 38.0",
+                    mode_name(mode)
+                ));
+            }
+        }
+
+        for (class_name, prop) in plot_grid_tokens {
+            let color = match token_rgba(&manifest, class_name, prop, mode) {
+                Ok(color) => color,
+                Err(error) => {
+                    failures.push(format!("[{}] {error}", mode_name(mode)));
+                    continue;
+                }
+            };
+            let hex = token_hex(&manifest, class_name, prop, mode).unwrap_or("?");
+            let blended = composite_over(color, surface);
+            let ratio = contrast_ratio(blended, surface);
+            let blended_luma = srgb_luma_255(blended);
+            let signed_delta = if mode == 1 {
+                blended_luma - surface_luma
+            } else {
+                surface_luma - blended_luma
+            };
+            if ratio < 1.25 || signed_delta < 22.0 {
+                failures.push(format!(
+                    "[{}] Plot grid {class_name}.{prop} ({hex}) on explorer-chart-case ({surface_hex}): contrast {ratio:.2}:1 (signed dLuma={signed_delta:.1}), need >= 1.25:1 and dLuma >= 22.0",
+                    mode_name(mode)
+                ));
+            }
+        }
+    }
+
+    assert!(
+        failures.is_empty(),
+        "Chart radar and plot grid contrast failures ({}):\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}

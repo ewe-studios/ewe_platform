@@ -20,4 +20,9 @@ backends/foundation_core/src/valtron/ctx.rs  # SimulatedClock: base Instant, an 
 backends/foundation_ai_agentrpc/src/core/registry/local.rs  # process shutdown grace reads real time at the host boundary
 # The rustdoc wrapper is a stand-alone process. Its lock timeout is wall time.
 backends/foundation_ci/src/rustdoc_lock.rs  # rustdoc wrapper process lock timeout
+# Mobile device and simulator inspection drivers poll external hosts with real wall-clock timeouts.
+backends/foundation_ui_native/src/infrastructure/testing/ios.rs  # iOS simulator test host poll timeout
+backends/foundation_ui_native/src/infrastructure/testing/ios_driver.rs  # iOS simulator UI driver settle timeout
+backends/foundation_ui_native/src/inspect/visual/android_ui.rs  # Android UI driver poll timeout
+backends/foundation_ui_native/src/inspect/visual/mobile.rs  # mobile visual inspection poll timeout
 

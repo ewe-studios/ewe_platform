@@ -12,7 +12,10 @@ impl<'a, P: InputGroupPanel> InputGroupSteps<'a, P> {
     }
 
     pub(super) async fn open(&mut self) {
-        assert!(self.panel.act(Input::OpenInputGroup).await, "Open InputGroup");
+        assert!(
+            self.panel.act(Input::OpenInputGroup).await,
+            "Open InputGroup"
+        );
     }
 
     pub(super) async fn act(&mut self, input: Input) {

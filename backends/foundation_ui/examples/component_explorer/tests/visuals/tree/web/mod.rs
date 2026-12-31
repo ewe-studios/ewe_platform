@@ -123,7 +123,7 @@ fn tree_web_expanded_selection_and_depth_indentation() {
             })()",
         );
         assert!(
-            indent_info.get("ok").and_then(|v| v.as_bool()) == Some(true),
+            indent_info.get("ok").and_then(serde_json::Value::as_bool) == Some(true),
             "Tree rows must indent progressively by depth on Web: {indent_info}"
         );
 

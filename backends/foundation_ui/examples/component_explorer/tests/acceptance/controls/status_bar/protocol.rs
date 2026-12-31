@@ -3,7 +3,10 @@
 use std::future::Future;
 
 #[derive(Clone, Copy, Debug)]
-#[expect(dead_code, reason = "Rect preserves full layout geometry across drivers")]
+#[expect(
+    dead_code,
+    reason = "Rect preserves full layout geometry across drivers"
+)]
 pub(super) struct Rect {
     pub(super) left: f32,
     pub(super) top: f32,

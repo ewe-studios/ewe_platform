@@ -21,8 +21,16 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
         self.steps
             .expect_text("marker-variants-separator-text", "Earlier messages")
             .await;
-        assert!(self.steps.has_node("marker-variants-separator-line-before").await);
-        assert!(self.steps.has_node("marker-variants-separator-line-after").await);
+        assert!(
+            self.steps
+                .has_node("marker-variants-separator-line-before")
+                .await
+        );
+        assert!(
+            self.steps
+                .has_node("marker-variants-separator-line-after")
+                .await
+        );
         self.steps
             .expect_text("marker-variants-border-text", "Unread messages")
             .await;
@@ -87,7 +95,10 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
             .await;
 
         self.steps
-            .expect_text("marker-status-failed-text", "Message could not be delivered")
+            .expect_text(
+                "marker-status-failed-text",
+                "Message could not be delivered",
+            )
             .await;
         self.steps
             .expect_icon_suffix("marker-status-failed-icon", "info.svg")
@@ -128,7 +139,10 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
     pub(super) async fn compare_loading_indicators(&mut self) {
         self.steps.open().await;
         self.steps
-            .expect_text("marker-loading-spinner-text", "shadcn/ui · Loading messages…")
+            .expect_text(
+                "marker-loading-spinner-text",
+                "shadcn/ui · Loading messages…",
+            )
             .await;
         assert!(self.steps.has_node("marker-loading-spinner-glyph").await);
         self.steps
@@ -232,7 +246,11 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
             .sweep("marker-shimmer-once-text")
             .await
             .expect("One-time sweep at rest");
-        assert!(self.steps.sweep("marker-shimmer-disabled-text").await.is_none());
+        assert!(self
+            .steps
+            .sweep("marker-shimmer-disabled-text")
+            .await
+            .is_none());
         let repeat_0 = self
             .steps
             .sweep("marker-shimmer-faster-text")
@@ -245,7 +263,11 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
             .sweep("marker-shimmer-once-text")
             .await
             .expect("One-time stays still");
-        assert!(self.steps.sweep("marker-shimmer-disabled-text").await.is_none());
+        assert!(self
+            .steps
+            .sweep("marker-shimmer-disabled-text")
+            .await
+            .is_none());
         let repeat_1 = self
             .steps
             .sweep("marker-shimmer-faster-text")
@@ -283,8 +305,18 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
                 "New replies since your last visit",
             )
             .await;
-        assert!(!self.steps.has_node("marker-border-replies-line-before").await);
-        assert!(!self.steps.has_node("marker-border-replies-line-after").await);
+        assert!(
+            !self
+                .steps
+                .has_node("marker-border-replies-line-before")
+                .await
+        );
+        assert!(
+            !self
+                .steps
+                .has_node("marker-border-replies-line-after")
+                .await
+        );
     }
 
     pub(super) async fn read_links_and_buttons(&mut self) {
@@ -293,7 +325,10 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
             .expect_icon_suffix("marker-links-doc-icon", "info.svg")
             .await;
         self.steps
-            .expect_text("marker-documentation-link", "Open the component documentation")
+            .expect_text(
+                "marker-documentation-link",
+                "Open the component documentation",
+            )
             .await;
         self.steps.click("marker-documentation-link").await;
         assert_eq!(self.steps.take_links().await, ["https://gpui-kit.com/"]);
@@ -304,7 +339,9 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
         self.steps
             .expect_text("marker-links-draft-text", "A saved draft is ready")
             .await;
-        self.steps.expect_text("marker-open-draft", "Open draft").await;
+        self.steps
+            .expect_text("marker-open-draft", "Open draft")
+            .await;
     }
 
     pub(super) async fn retry_a_failed_send(&mut self) {
@@ -336,7 +373,12 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
         self.steps
             .expect_text("marker-custom-pinned-text", "Pinned message")
             .await;
-        assert!(!self.steps.has_node("marker-custom-pinned-line-before").await);
+        assert!(
+            !self
+                .steps
+                .has_node("marker-custom-pinned-line-before")
+                .await
+        );
         assert!(!self.steps.has_node("marker-custom-pinned-line-after").await);
     }
 
@@ -411,7 +453,10 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
             .await;
         assert!(self.steps.has_node("marker-retry-send").await);
         self.steps
-            .expect_text("marker-status-failed-text", "Message could not be delivered")
+            .expect_text(
+                "marker-status-failed-text",
+                "Message could not be delivered",
+            )
             .await;
         self.steps
             .expect_color("marker-status-failed-text", "#ef4444")
@@ -462,6 +507,10 @@ impl<'a, P: MarkerPanel> MarkerSpec<'a, P> {
         self.steps
             .expect_text("marker-loading-thinking-text", "ChatGPT · Thinking")
             .await;
-        assert!(self.steps.sweep("marker-loading-thinking-text").await.is_none());
+        assert!(self
+            .steps
+            .sweep("marker-loading-thinking-text")
+            .await
+            .is_none());
     }
 }

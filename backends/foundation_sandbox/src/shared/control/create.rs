@@ -569,9 +569,9 @@ pub async fn create_sandbox(
             endpoint,
             deadline,
         } => Some(
-            prepare(
+            Box::pin(prepare(
                 ctx, task, id, spec, substrate, root, mounts, client, info, endpoint, deadline,
-            )
+            ))
             .await,
         ),
         CreateState::Finish { result } => {

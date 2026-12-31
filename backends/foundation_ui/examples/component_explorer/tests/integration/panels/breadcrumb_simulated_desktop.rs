@@ -1,7 +1,7 @@
 //! Verify the desktop path layout, keyboard actions and accessibility tree.
 use crate::{breadcrumb::protocol::Breadcrumb, simulated_breadcrumb::DesktopBreadcrumb};
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 #[valtron_test]
 fn both_frames_match_the_reference() {

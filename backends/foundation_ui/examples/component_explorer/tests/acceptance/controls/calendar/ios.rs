@@ -105,10 +105,10 @@ impl IosCalendar {
             .scroll_to_element(id)
             .await
             .unwrap_or_else(|| panic!("Locate iOS element {id} within viewport"));
-        let raw = if !state.label.is_empty() {
-            state.label
-        } else {
+        let raw = if state.label.is_empty() {
             state.value.unwrap_or_default()
+        } else {
+            state.label
         };
         assert!(!raw.is_empty(), "Read text for iOS element {id}");
         raw.trim().to_owned()

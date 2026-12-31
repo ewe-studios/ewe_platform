@@ -46,7 +46,9 @@ impl<'a, P: ScrollbarPanel> ScrollbarSteps<'a, P> {
 
     pub(super) async fn drag_thumb(&mut self, viewport: &'static str, axis: Axis, delta: f32) {
         assert!(
-            self.panel.act(Input::DragThumb(viewport, axis, delta)).await,
+            self.panel
+                .act(Input::DragThumb(viewport, axis, delta))
+                .await,
             "Drag thumb on {viewport}"
         );
     }

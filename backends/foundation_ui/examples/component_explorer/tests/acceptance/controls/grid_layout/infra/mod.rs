@@ -54,8 +54,18 @@ impl GridLayoutPanel for DesktopGridLayout {
                     let dx = dx_cols * step_x;
                     let dy = dy_rows * row_step;
                     let nudge = gpui::point(
-                        start.x + px(if dx.abs() > 1.0 { dx.signum() * 6.0 } else { 0.0 }),
-                        start.y + px(if dy.abs() > 1.0 { dy.signum() * 6.0 } else { 0.0 }),
+                        start.x
+                            + px(if dx.abs() > 1.0 {
+                                dx.signum() * 6.0
+                            } else {
+                                0.0
+                            }),
+                        start.y
+                            + px(if dy.abs() > 1.0 {
+                                dy.signum() * 6.0
+                            } else {
+                                0.0
+                            }),
                     );
                     let end = gpui::point(start.x + px(dx), start.y + px(dy));
                     self.app.pointer_press(start);
@@ -80,8 +90,18 @@ impl GridLayoutPanel for DesktopGridLayout {
                     let dx = dx_cols * step_x;
                     let dy = dy_rows * row_step;
                     let nudge = gpui::point(
-                        start.x + px(if dx.abs() > 1.0 { dx.signum() * 6.0 } else { 0.0 }),
-                        start.y + px(if dy.abs() > 1.0 { dy.signum() * 6.0 } else { 0.0 }),
+                        start.x
+                            + px(if dx.abs() > 1.0 {
+                                dx.signum() * 6.0
+                            } else {
+                                0.0
+                            }),
+                        start.y
+                            + px(if dy.abs() > 1.0 {
+                                dy.signum() * 6.0
+                            } else {
+                                0.0
+                            }),
                     );
                     let end = gpui::point(start.x + px(dx), start.y + px(dy));
                     self.app.pointer_press(start);

@@ -1312,7 +1312,10 @@ where
         // bridge then returns `Poll::Pending`) instead of re-polling a task that
         // may wait forever. On JS the executor's own `Wait` arm yields to the
         // event loop on a short timer and returns, so this is native-only.
-        #[cfg(not(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")))]
+        #[cfg(not(all(
+            target_family = "wasm",
+            any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+        )))]
         if matches!(indicator, ProgressIndicator::Wait) {
             return true;
         }

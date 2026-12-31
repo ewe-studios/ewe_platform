@@ -400,9 +400,8 @@ mod web_select {
     use std::{cell::RefCell, rc::Rc};
 
     use foundation_ui::web::{
-        behaviour::BEHAVIOURS,
         machinery::listbox::LISTBOX_JS,
-        pickers::SELECT_ALIGN_JS,
+        pickers::{BEHAVIOURS, SELECT_ALIGN_JS},
         positioning::{PlacementAlign, PlacementSide},
         select, PickItem, SelectConfig,
     };
