@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 213,
+  "revision": 217,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -1546,6 +1546,35 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "lock-outbox-superadmin": {
+      "name": "lock-outbox-superadmin",
+      "record": "workers/lock-outbox-superadmin.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Lock Captured Email Inbox and /api/demo/outbox strictly to authenticated SuperAdmin in cf-multitenant-auth-app, remove inbox drawer from /login and /register, update tests and design specs, and redeploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "86694904-1607-461c-bffc-9f73c378076c",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -1560,9 +1589,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 107,
-    "last_event": 53,
-    "reviewed_through": 53,
+    "sequence": 109,
+    "last_event": 54,
+    "reviewed_through": 54,
     "remaining_work": "none",
     "events": []
   },
@@ -1573,7 +1602,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 51,
+    "revision": 52,
     "resume_required": true,
     "pending": false,
     "history": [],

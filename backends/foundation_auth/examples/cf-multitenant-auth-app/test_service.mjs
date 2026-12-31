@@ -252,15 +252,32 @@ async function runTests() {
     return { status: res.status, res, json, cookie: extractCookieHeader(res) };
   }
 
-  async function latestEmailFor(recipient, subjectSubstring = '') {
-    const out = await reqJson('GET', '/api/demo/outbox');
+  async function latestEmailFromD1(recipient, subjectSubstring = '') {
+    const db = await mf.getD1Database('DB');
+    const { results } = await db
+      .prepare(
+        'SELECT id, recipient, subject, text_body, html_body, delivery_status, delivery_error, created_at ' +
+          'FROM demo_outbox ORDER BY created_at DESC, id DESC LIMIT 50',
+      )
+      .all();
+    const found = (results || []).find(
+      (e) =>
+        e.recipient.toLowerCase().includes(recipient.toLowerCase()) &&
+        (!subjectSubstring || e.subject.toLowerCase().includes(subjectSubstring.toLowerCase())),
+    );
+    assert.ok(found, `Expected D1 captured email for ${recipient} (${subjectSubstring})`);
+    return found;
+  }
+
+  async function latestEmailForSuperAdmin(cookie, recipient, subjectSubstring = '') {
+    const out = await reqJson('GET', '/api/demo/outbox', undefined, cookie);
     assert.equal(out.status, 200);
     const found = out.json.emails.find(
       (e) =>
         e.recipient.toLowerCase().includes(recipient.toLowerCase()) &&
         (!subjectSubstring || e.subject.toLowerCase().includes(subjectSubstring.toLowerCase())),
     );
-    assert.ok(found, `Expected captured email for ${recipient} (${subjectSubstring})`);
+    assert.ok(found, `Expected SuperAdmin outbox email for ${recipient} (${subjectSubstring})`);
     return found;
   }
 
@@ -283,7 +300,18 @@ async function runTests() {
     assert.equal(jwks.status, 200);
     assert.ok(Array.isArray(jwks.json.keys) && jwks.json.keys.length >= 1);
     assert.equal(jwks.json.keys[0].alg, 'EdDSA');
-    pass('1. Health check, OIDC discovery, and JWKS');
+
+    // Unauthenticated demo endpoints must be rejected with HTTP 401.
+    const unauthOutbox = await reqJson('GET', '/api/demo/outbox');
+    assert.equal(unauthOutbox.status, 401);
+    assert.equal(unauthOutbox.json.error, 'invalid_token');
+
+    const unauthAudit = await reqJson('GET', '/api/demo/audit');
+    assert.equal(unauthAudit.status, 401);
+
+    const unauthUsers = await reqJson('GET', '/api/demo/users');
+    assert.equal(unauthUsers.status, 401);
+    pass('1. Health check, OIDC discovery, JWKS, and unauthenticated 401 guards');
 
     // -----------------------------------------------------------------------
     // 2. Password registration, login, /api/demo/me, logout, password reset
@@ -313,6 +341,11 @@ async function runTests() {
     assert.equal(meAlice.json.user_id, aliceId);
     assert.equal(meAlice.json.is_super_admin, false);
 
+    // Authenticated non-SuperAdmin must receive HTTP 403 from /api/demo/outbox.
+    const aliceOutbox = await reqJson('GET', '/api/demo/outbox', undefined, loginAlice.cookie);
+    assert.equal(aliceOutbox.status, 403);
+    assert.equal(aliceOutbox.json.error, 'forbidden');
+
     const logoutAlice = await reqJson('POST', '/auth/v1/oidc/logout', {}, loginAlice.cookie);
     assert.equal(logoutAlice.status, 200);
     const meAfterLogout = await reqJson('GET', '/api/demo/me', undefined, loginAlice.cookie);
@@ -320,7 +353,9 @@ async function runTests() {
 
     const reqReset = await reqJson('POST', '/auth/v1/users/request_reset', { email: aliceEmail });
     assert.equal(reqReset.status, 202);
-    const resetEmail = await latestEmailFor(aliceEmail, 'reset');
+    const resetEmail = await latestEmailFromD1(aliceEmail, 'reset');
+    assert.equal(resetEmail.delivery_status, 'captured');
+    assert.equal(resetEmail.delivery_error, null);
     const codeMatch = resetEmail.text_body.match(/Code:\s*([A-Za-z0-9_-]+)/);
     assert.ok(codeMatch, `reset code not found in: ${resetEmail.text_body}`);
     const resetCode = codeMatch[1];
@@ -351,7 +386,7 @@ async function runTests() {
     // -----------------------------------------------------------------------
     const mlReq = await reqJson('POST', '/auth/v1/magic-link/request', { email: aliceEmail });
     assert.equal(mlReq.status, 202);
-    const mlEmail = await latestEmailFor(aliceEmail, 'sign-in link');
+    const mlEmail = await latestEmailFromD1(aliceEmail, 'sign-in link');
     const mlMatch = mlEmail.text_body.match(/[?&]token=([A-Za-z0-9_-]+)/);
     assert.ok(mlMatch, `magic token not found in: ${mlEmail.text_body}`);
     const magicToken = decodeURIComponent(mlMatch[1]);
@@ -372,7 +407,7 @@ async function runTests() {
     // -----------------------------------------------------------------------
     const otpReq = await reqJson('POST', '/auth/v1/email-otp/request', { email: aliceEmail });
     assert.equal(otpReq.status, 202);
-    const otpEmail = await latestEmailFor(aliceEmail, 'verification code');
+    const otpEmail = await latestEmailFromD1(aliceEmail, 'verification code');
     const otpMatch = otpEmail.text_body.match(/verification code is:\s*(\d{6})/i);
     assert.ok(otpMatch, `OTP code not found in: ${otpEmail.text_body}`);
     const otpCode = otpMatch[1];
@@ -522,7 +557,12 @@ async function runTests() {
     assert.equal(startOwn.status, 200);
     assert.equal(startOwn.json.status, 'verification_sent');
 
-    const ownEmail = await latestEmailFor(ownerEmail, 'platform owner');
+    // Before claiming SuperAdmin, owner cannot access /api/demo/outbox (HTTP 403).
+    const preClaimOutbox = await reqJson('GET', '/api/demo/outbox', undefined, ownerCookie);
+    assert.equal(preClaimOutbox.status, 403);
+    assert.equal(preClaimOutbox.json.error, 'forbidden');
+
+    const ownEmail = await latestEmailFromD1(ownerEmail, 'platform owner');
     const ownTokenMatch = ownEmail.text_body.match(/Platform setup verification token:\s*([A-Za-z0-9_-]+)/);
     assert.ok(ownTokenMatch, `ownership token not found in: ${ownEmail.text_body}`);
     const ownToken = ownTokenMatch[1];
@@ -552,7 +592,14 @@ async function runTests() {
     const meOwner = await reqJson('GET', '/api/demo/me', undefined, ownerCookie);
     assert.equal(meOwner.json.is_super_admin, true);
     assert.equal(meOwner.json.role, 'super_admin');
-    pass('7. Story 00 Platform Ownership setup, claim, and closed gate');
+
+    // Once SuperAdmin ownership is claimed, /api/demo/outbox returns HTTP 200.
+    const superAdminOutbox = await reqJson('GET', '/api/demo/outbox', undefined, ownerCookie);
+    assert.equal(superAdminOutbox.status, 200);
+    assert.ok(Array.isArray(superAdminOutbox.json.emails) && superAdminOutbox.json.emails.length >= 4);
+    assert.equal(superAdminOutbox.json.emails[0].delivery_status, 'captured');
+    assert.equal(superAdminOutbox.json.emails[0].delivery_error, null);
+    pass('7. Story 00 Platform Ownership setup, claim, closed gate, and SuperAdmin outbox access');
 
     // -----------------------------------------------------------------------
     // 8. Story 02 Multi-Tenancy: create tenants, appoint & transfer TenantOwner,
@@ -644,7 +691,11 @@ async function runTests() {
     const invitationId = inviteAlex.json.id;
     assert.ok(invitationId);
 
-    const invEmail = await latestEmailFor(alexEmail, 'Invitation to join acme');
+    // Non-SuperAdmin TenantOwner Pat still cannot access /api/demo/outbox (HTTP 403).
+    const patOutbox = await reqJson('GET', '/api/demo/outbox', undefined, patCookie);
+    assert.equal(patOutbox.status, 403);
+
+    const invEmail = await latestEmailForSuperAdmin(ownerCookie, alexEmail, 'Invitation to join acme');
     const proofMatch = invEmail.text_body.match(/Mailbox proof:\s*([A-Za-z0-9_-]+)/i);
     assert.ok(proofMatch, `invitation proof not found in: ${invEmail.text_body}`);
     const invProof = proofMatch[1];
@@ -777,7 +828,7 @@ async function runTests() {
     // -----------------------------------------------------------------------
     // 10. Fail-closed Audit Log verification
     // -----------------------------------------------------------------------
-    const auditRes = await reqJson('GET', '/api/demo/audit');
+    const auditRes = await reqJson('GET', '/api/demo/audit', undefined, ownerCookie);
     assert.equal(auditRes.status, 200);
     const actions = new Set(auditRes.json.logs.map((l) => l.action));
     for (const expectedAction of [
@@ -814,10 +865,14 @@ async function runTests() {
     const loginPage = await reqJson('GET', '/login');
     assert.equal(loginPage.status, 200);
     assert.ok((loginPage.res.headers.get('content-type') || '').includes('text/html'));
+    assert.ok(!loginPage.json.raw.includes('Captured Email Inbox'), '/login must not include Captured Email Inbox');
+    assert.ok(!loginPage.json.raw.includes('/api/demo/outbox'), '/login must not call /api/demo/outbox');
 
     const registerPage = await reqJson('GET', '/register');
     assert.equal(registerPage.status, 200);
     assert.ok((registerPage.res.headers.get('content-type') || '').includes('text/html'));
+    assert.ok(!registerPage.json.raw.includes('Captured Email Inbox'), '/register must not include Captured Email Inbox');
+    assert.ok(!registerPage.json.raw.includes('/api/demo/outbox'), '/register must not call /api/demo/outbox');
 
     // Passkey-first registration for a brand-new user (no password required).
     const pkFirstEmail = 'pkfirst@example.com';
@@ -929,7 +984,7 @@ async function runTests() {
     assert.equal(ensureMl.status, 200);
     const reqMlNew = await reqJson('POST', '/auth/v1/magic-link/request', { email: mlRegEmail });
     assert.equal(reqMlNew.status, 202);
-    const mlNewMail = await latestEmailFor(mlRegEmail, 'sign-in link');
+    const mlNewMail = await latestEmailForSuperAdmin(ownerCookie, mlRegEmail, 'sign-in link');
     const mlNewToken = decodeURIComponent(mlNewMail.text_body.match(/[?&]token=([A-Za-z0-9_-]+)/)[1]);
     const verMlNew = await reqJson('POST', '/auth/v1/magic-link/verify', { token: mlNewToken });
     assert.equal(verMlNew.status, 202);
@@ -940,7 +995,7 @@ async function runTests() {
     assert.equal(ensureOtp.status, 200);
     const reqOtpNew = await reqJson('POST', '/auth/v1/email-otp/request', { email: otpRegEmail });
     assert.equal(reqOtpNew.status, 202);
-    const otpNewMail = await latestEmailFor(otpRegEmail, 'verification code');
+    const otpNewMail = await latestEmailForSuperAdmin(ownerCookie, otpRegEmail, 'verification code');
     const otpNewCode = otpNewMail.text_body.match(/verification code is:\s*(\d{6})/i)[1];
     const verOtpNew = await reqJson('POST', '/auth/v1/email-otp/verify', {
       email: otpRegEmail,

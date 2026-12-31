@@ -248,8 +248,8 @@ impl EmailSender for D1CapturedEmailSender {
 
         self.storage
             .execute(
-                "INSERT INTO demo_outbox (id, recipient, subject, text_body, html_body, created_at) \
-                 VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO demo_outbox (id, recipient, subject, text_body, html_body, delivery_status, delivery_error, created_at) \
+                 VALUES (?, ?, ?, ?, ?, 'captured', NULL, ?)",
                 &[
                     DataValue::Text(message_id.clone()),
                     DataValue::Text(recipient),
@@ -263,8 +263,31 @@ impl EmailSender for D1CapturedEmailSender {
             .map_err(|e| EmailError::Transport(format!("failed to capture email in D1: {e}")))?;
 
         if let Some(cf_sender) = self.cf_sender.as_ref() {
-            if let Err(err) = cf_sender.send(message, ctx).await {
-                log::warn!("Cloudflare SEND_EMAIL forward failed (outbox still captured): {err}");
+            let (delivery_status, delivery_error) = match cf_sender.send(message, ctx).await {
+                Ok(_) => ("sent", DataValue::Null),
+                Err(err) => {
+                    let err_msg = err.to_string();
+                    log::warn!(
+                        "Cloudflare SEND_EMAIL forward failed (outbox still captured): {err_msg}"
+                    );
+                    ("failed", DataValue::Text(err_msg))
+                }
+            };
+            if let Err(err) = self
+                .storage
+                .execute(
+                    "UPDATE demo_outbox SET delivery_status = ?, delivery_error = ? WHERE id = ?",
+                    &[
+                        DataValue::Text(delivery_status.to_string()),
+                        delivery_error,
+                        DataValue::Text(message_id.clone()),
+                    ],
+                )
+                .await
+            {
+                log::warn!(
+                    "Failed to record delivery status in demo_outbox for {message_id}: {err}"
+                );
             }
         }
 
@@ -326,6 +349,26 @@ fn normalize_issuer_origin(req_url: &Url) -> String {
     }
 }
 
+async fn ensure_demo_outbox_column(
+    storage: &D1WasmStorage,
+    column_def: &str,
+) -> Result<(), String> {
+    let sql = format!("ALTER TABLE demo_outbox ADD COLUMN {column_def}");
+    match storage.execute(&sql, &[]).await {
+        Ok(_) => Ok(()),
+        Err(e) => {
+            let msg = e.to_string().to_ascii_lowercase();
+            if msg.contains("duplicate column") {
+                Ok(())
+            } else {
+                Err(format!(
+                    "demo_outbox column migration failed ({column_def}): {e}"
+                ))
+            }
+        }
+    }
+}
+
 async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp>, String> {
     if let Some(app) = LAZY_APP.get() {
         return Ok(Arc::clone(app));
@@ -353,12 +396,21 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
                 subject TEXT NOT NULL, \
                 text_body TEXT NOT NULL, \
                 html_body TEXT, \
+                delivery_status TEXT NOT NULL DEFAULT 'captured', \
+                delivery_error TEXT, \
                 created_at INTEGER NOT NULL \
             )",
             &[],
         )
         .await
         .map_err(|e| format!("demo_outbox schema init failed: {e:?}"))?;
+
+    ensure_demo_outbox_column(
+        storage.as_ref(),
+        "delivery_status TEXT NOT NULL DEFAULT 'captured'",
+    )
+    .await?;
+    ensure_demo_outbox_column(storage.as_ref(), "delivery_error TEXT").await?;
 
     let migrations_applied = count_applied_migrations(storage.as_ref())
         .await
@@ -692,11 +744,43 @@ fn handle_demo_health(app: &LazyApp) -> web_sys::Response {
     )
 }
 
-async fn handle_demo_outbox(app: &LazyApp) -> web_sys::Response {
+async fn handle_demo_outbox(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
+    let Some((user_id, _, _)) = current_session_user(app, req).await else {
+        return json_response(
+            &serde_json::json!({
+                "error": "invalid_token",
+                "error_description": "Authentication required",
+            }),
+            401,
+        );
+    };
+
+    let super_admin = match is_super_admin(app.storage.as_ref(), &user_id).await {
+        Ok(flag) => flag,
+        Err(e) => {
+            return json_response(
+                &serde_json::json!({
+                    "error": "server_error",
+                    "error_description": format!("SuperAdmin check failed: {e}"),
+                }),
+                500,
+            );
+        }
+    };
+    if !super_admin {
+        return json_response(
+            &serde_json::json!({
+                "error": "forbidden",
+                "error_description": "SuperAdmin access required",
+            }),
+            403,
+        );
+    }
+
     let stream = match app
         .storage
         .query(
-            "SELECT id, recipient, subject, text_body, html_body, created_at \
+            "SELECT id, recipient, subject, text_body, html_body, delivery_status, delivery_error, created_at \
              FROM demo_outbox ORDER BY created_at DESC, id DESC LIMIT 50",
             &[],
         )
@@ -730,6 +814,12 @@ async fn handle_demo_outbox(app: &LazyApp) -> web_sys::Response {
                 "subject": row.get_by_name::<String>("subject").unwrap_or_default(),
                 "text_body": row.get_by_name::<String>("text_body").unwrap_or_default(),
                 "html_body": row.get_by_name::<Option<String>>("html_body").ok().flatten(),
+                "delivery_status": row
+                    .get_by_name::<Option<String>>("delivery_status")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| "captured".to_string()),
+                "delivery_error": row.get_by_name::<Option<String>>("delivery_error").ok().flatten(),
                 "created_at": row.get_by_name::<i64>("created_at").unwrap_or(0),
             })
         })
@@ -738,7 +828,17 @@ async fn handle_demo_outbox(app: &LazyApp) -> web_sys::Response {
     json_response(&serde_json::json!({ "emails": emails }), 200)
 }
 
-async fn handle_demo_audit(app: &LazyApp) -> web_sys::Response {
+async fn handle_demo_audit(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
+    if current_session_user(app, req).await.is_none() {
+        return json_response(
+            &serde_json::json!({
+                "error": "invalid_token",
+                "error_description": "Authentication required",
+            }),
+            401,
+        );
+    }
+
     let stream = match app
         .storage
         .query(
@@ -908,7 +1008,17 @@ async fn load_user_memberships(
         .collect()
 }
 
-async fn handle_demo_users(app: &LazyApp) -> web_sys::Response {
+async fn handle_demo_users(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
+    if current_session_user(app, req).await.is_none() {
+        return json_response(
+            &serde_json::json!({
+                "error": "invalid_token",
+                "error_description": "Authentication required",
+            }),
+            401,
+        );
+    }
+
     let Ok(stream) = app
         .storage
         .query(
@@ -1640,16 +1750,16 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
         return handle_demo_health(&app);
     }
     if method == "GET" && path == "/api/demo/outbox" {
-        return handle_demo_outbox(&app).await;
+        return handle_demo_outbox(&app, &req).await;
     }
     if method == "GET" && path == "/api/demo/audit" {
-        return handle_demo_audit(&app).await;
+        return handle_demo_audit(&app, &req).await;
     }
     if method == "GET" && path == "/api/demo/me" {
         return handle_demo_me(&app, &req).await;
     }
     if method == "GET" && path == "/api/demo/users" {
-        return handle_demo_users(&app).await;
+        return handle_demo_users(&app, &req).await;
     }
     if method == "GET" && path == "/api/demo/passkeys" {
         return handle_demo_passkeys(&app, &req).await;

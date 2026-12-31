@@ -221,7 +221,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
+      gap: 6px;
       height: 36px;
       padding: 0 10px;
       border: 1px solid transparent;
@@ -230,6 +230,7 @@
       color: var(--ink-secondary);
       font-size: 13px;
       font-weight: 500;
+      white-space: nowrap;
       cursor: pointer;
       transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
     }
@@ -267,6 +268,7 @@
       color: var(--surface-pure);
       font-size: 14px;
       font-weight: 500;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -294,6 +296,7 @@
       color: var(--ink-primary);
       font-size: 13px;
       font-weight: 500;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -394,45 +397,12 @@
       max-width: 390px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: 12px;
       padding-top: 20px;
       font-size: 12px;
       color: var(--ink-secondary);
-    }
-
-    .inbox-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      border: 1px solid var(--border-control);
-      border-radius: 9999px;
-      background: var(--surface-pure);
-      color: var(--ink-label);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-
-    .inbox-toggle:hover {
-      background: var(--surface-showcase);
-      color: var(--ink-primary);
-    }
-
-    .inbox-pill {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
-      border-radius: 9999px;
-      background: var(--surface-track);
-      color: var(--ink-primary);
-      font-size: 11px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     /* Right Showcase Pane */
@@ -553,112 +523,6 @@
     .dot.active {
       width: 14px;
       background: var(--ink-cta);
-    }
-
-    /* Slide-over Captured Inbox Drawer */
-    .drawer-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.24);
-      z-index: 40;
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .drawer-panel {
-      width: 100%;
-      max-width: 440px;
-      height: 100%;
-      background: var(--surface-pure);
-      border-left: 1px solid var(--border-subtle);
-      display: flex;
-      flex-direction: column;
-    }
-
-    .drawer-head {
-      padding: 18px 20px;
-      border-bottom: 1px solid var(--border-subtle);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .drawer-head h2 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--ink-primary);
-    }
-
-    .drawer-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .drawer-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      background: var(--canvas-workspace);
-    }
-
-    .mail-item {
-      padding: 14px;
-      border-radius: 10px;
-      background: var(--surface-pure);
-      border: 1px solid var(--border-subtle);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .mail-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .mail-subject {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--ink-primary);
-    }
-
-    .mail-time {
-      font-size: 12px;
-      color: var(--ink-secondary);
-      font-variant-numeric: tabular-nums;
-      flex-shrink: 0;
-    }
-
-    .mail-recipient {
-      font-size: 12px;
-      color: var(--ink-secondary);
-      font-family: var(--font-mono);
-    }
-
-    .mail-preview {
-      margin: 2px 0 4px;
-      padding: 8px 10px;
-      border-radius: 6px;
-      background: var(--surface-showcase);
-      color: var(--ink-label);
-      font-size: 12px;
-      font-family: var(--font-mono);
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    .mail-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
     }
 
     @media (max-width: 960px) {
@@ -800,40 +664,36 @@
         <!-- Panel 3: Email magic link registration -->
         <section id="panel-magic" class="method-panel" role="tabpanel" aria-labelledby="tab-magic" hidden>
           <form id="form-register-magic-request" novalidate data-testid="form-register-magic-request">
-            <p class="helper-copy">Create your identity and receive a single-use verification link at the email address above.</p>
+            <p class="helper-copy">Send a single-use sign-in link to your email.</p>
             <button id="btn-magic-send" type="submit" class="btn-primary" data-testid="btn-magic-send">Send magic link</button>
           </form>
 
           <form id="form-register-magic-verify" class="subflow-panel" data-testid="form-register-magic-verify" hidden>
             <p class="subflow-title">Verify magic link</p>
+            <p class="helper-copy" style="margin:0">Check your inbox for your sign-in link.</p>
             <div class="field" style="margin:0">
               <label for="magic-token-input">Magic link token</label>
-              <input id="magic-token-input" type="text" class="text-input" placeholder="Paste token or open captured inbox" data-testid="magic-token-input">
+              <input id="magic-token-input" type="text" class="text-input" placeholder="Paste token from your email" data-testid="magic-token-input">
             </div>
-            <div class="action-row">
-              <button type="submit" class="btn-primary" data-testid="btn-magic-verify">Verify magic link</button>
-              <button type="button" class="btn-secondary" data-open-inbox="true" data-testid="btn-magic-inbox">View captured inbox</button>
-            </div>
+            <button type="submit" class="btn-primary" data-testid="btn-magic-verify">Verify magic link</button>
           </form>
         </section>
 
         <!-- Panel 4: Email magic code registration -->
         <section id="panel-otp" class="method-panel" role="tabpanel" aria-labelledby="tab-otp" hidden>
           <form id="form-register-otp-request" novalidate data-testid="form-register-otp-request">
-            <p class="helper-copy">Create your identity and confirm it with a 6-digit code sent to the email address above.</p>
+            <p class="helper-copy">Send a 6-digit verification code to your email.</p>
             <button id="btn-otp-send" type="submit" class="btn-primary" data-testid="btn-otp-send">Send 6-digit code</button>
           </form>
 
           <form id="form-register-otp-verify" class="subflow-panel" data-testid="form-register-otp-verify" hidden>
             <p class="subflow-title">Verify and create account</p>
+            <p class="helper-copy" style="margin:0">Enter the 6-digit code sent to your email.</p>
             <div class="field" style="margin:0">
               <label for="otp-code-input">6-digit code</label>
               <input id="otp-code-input" type="text" inputmode="numeric" maxlength="6" class="text-input otp-input" placeholder="000000" data-testid="otp-code-input">
             </div>
-            <div class="action-row">
-              <button type="submit" class="btn-primary" data-testid="btn-otp-verify">Verify &amp; create account</button>
-              <button type="button" class="btn-secondary" data-open-inbox="true" data-testid="btn-otp-inbox">View captured inbox</button>
-            </div>
+            <button type="submit" class="btn-primary" data-testid="btn-otp-verify">Verify &amp; create account</button>
           </form>
         </section>
 
@@ -844,14 +704,6 @@
 
       <footer class="auth-footer">
         <span>Foundation Auth on Cloudflare D1</span>
-        <button id="btn-toggle-inbox" type="button" class="inbox-toggle" data-testid="btn-toggle-inbox">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2"/>
-            <path d="M3 7l9 6 9-6"/>
-          </svg>
-          <span>Captured Email Inbox</span>
-          <span id="inbox-count" class="inbox-pill">0</span>
-        </button>
       </footer>
     </main>
 
@@ -971,20 +823,6 @@
     </aside>
   </div>
 
-  <!-- Slide-over Captured Email Inbox Drawer -->
-  <div id="inbox-drawer" class="drawer-backdrop" data-testid="inbox-drawer" hidden>
-    <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="inbox-drawer-title">
-      <div class="drawer-head">
-        <h2 id="inbox-drawer-title">Captured Email Inbox</h2>
-        <div class="drawer-actions">
-          <button id="btn-refresh-inbox" type="button" class="btn-secondary btn-compact">Refresh</button>
-          <button id="btn-close-inbox" type="button" class="btn-secondary btn-compact" aria-label="Close captured inbox">Close</button>
-        </div>
-      </div>
-      <div id="inbox-list" class="drawer-body" data-testid="inbox-list"></div>
-    </div>
-  </div>
-
   <script>
     (function () {
       'use strict';
@@ -1091,11 +929,6 @@
         return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       }
 
-      function fmtTime(ms) {
-        if (!ms) return '';
-        try { return new Date(ms).toLocaleTimeString(); } catch { return ''; }
-      }
-
       // 1. Password registration -> auto sign-in -> /dashboard
       $('form-register-password').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1197,8 +1030,7 @@
           const r = await api('POST', '/auth/v1/magic-link/request', { email });
           if (r.ok) {
             $('form-register-magic-verify').hidden = false;
-            showNotice('Magic link sent to ' + email + '. Verify below or open the captured inbox.');
-            await refreshInboxCount();
+            showNotice('Check your inbox for your sign-in link.');
           } else {
             showError(r.data.error_description || 'Could not send magic link.');
           }
@@ -1245,8 +1077,7 @@
           if (r.ok) {
             $('form-register-otp-verify').hidden = false;
             $('otp-code-input').focus();
-            showNotice('6-digit code sent to ' + email + '. Open the captured inbox to fill it.');
-            await refreshInboxCount();
+            showNotice('Enter the 6-digit code sent to your email.');
           } else {
             showError(r.data.error_description || 'Could not send verification code.');
           }
@@ -1273,118 +1104,6 @@
         showError(r.data.error_description || 'Invalid or expired verification code.');
       });
 
-      // Captured Email Inbox drawer
-      async function refreshInboxCount() {
-        const r = await api('GET', '/api/demo/outbox');
-        if (r.ok && Array.isArray(r.data.emails)) {
-          $('inbox-count').textContent = String(r.data.emails.length);
-          return r.data.emails;
-        }
-        return [];
-      }
-
-      async function renderInbox() {
-        const list = $('inbox-list');
-        list.textContent = '';
-        const emails = await refreshInboxCount();
-        if (emails.length === 0) {
-          const empty = document.createElement('p');
-          empty.className = 'helper-copy';
-          empty.textContent = 'No captured emails yet. Send a magic link or 6-digit code first.';
-          list.appendChild(empty);
-          return;
-        }
-
-        emails.forEach((em) => {
-          const card = document.createElement('div');
-          card.className = 'mail-item';
-
-          const head = document.createElement('div');
-          head.className = 'mail-head';
-          const subj = document.createElement('span');
-          subj.className = 'mail-subject';
-          subj.textContent = em.subject;
-          const time = document.createElement('span');
-          time.className = 'mail-time';
-          time.textContent = fmtTime(em.created_at);
-          head.appendChild(subj);
-          head.appendChild(time);
-          card.appendChild(head);
-
-          const to = document.createElement('div');
-          to.className = 'mail-recipient';
-          to.textContent = 'To: ' + em.recipient;
-          card.appendChild(to);
-
-          const preview = document.createElement('div');
-          preview.className = 'mail-preview';
-          preview.textContent = em.text_body || '';
-          card.appendChild(preview);
-
-          const actions = document.createElement('div');
-          actions.className = 'mail-actions';
-          const body = em.text_body || '';
-
-          const magicMatch = body.match(/[?&]token=([A-Za-z0-9_-]+)/);
-          if (magicMatch) {
-            const token = decodeURIComponent(magicMatch[1]);
-            const openBtn = document.createElement('button');
-            openBtn.type = 'button';
-            openBtn.className = 'btn-secondary btn-compact';
-            openBtn.textContent = 'Open Magic Link';
-            openBtn.addEventListener('click', async () => {
-              closeInboxDrawer();
-              switchMethod('magic');
-              $('form-register-magic-verify').hidden = false;
-              $('magic-token-input').value = token;
-              await verifyMagicToken(token);
-            });
-            actions.appendChild(openBtn);
-          }
-
-          const otpMatch = body.match(/verification code is:\s*(\d{6})/i);
-          if (otpMatch) {
-            const codeBtn = document.createElement('button');
-            codeBtn.type = 'button';
-            codeBtn.className = 'btn-secondary btn-compact';
-            codeBtn.textContent = 'Fill Code ' + otpMatch[1];
-            codeBtn.addEventListener('click', () => {
-              $('auth-email').value = em.recipient;
-              switchMethod('otp');
-              $('form-register-otp-verify').hidden = false;
-              $('otp-code-input').value = otpMatch[1];
-              closeInboxDrawer();
-              $('otp-code-input').focus();
-            });
-            actions.appendChild(codeBtn);
-          }
-
-          if (actions.childNodes.length > 0) {
-            card.appendChild(actions);
-          }
-          list.appendChild(card);
-        });
-      }
-
-      function openInboxDrawer() {
-        $('inbox-drawer').hidden = false;
-        renderInbox();
-      }
-
-      function closeInboxDrawer() {
-        $('inbox-drawer').hidden = true;
-      }
-
-      $('btn-toggle-inbox').addEventListener('click', openInboxDrawer);
-      $('btn-close-inbox').addEventListener('click', closeInboxDrawer);
-      $('btn-refresh-inbox').addEventListener('click', renderInbox);
-      $('inbox-drawer').addEventListener('click', (e) => {
-        if (e.target === $('inbox-drawer')) closeInboxDrawer();
-      });
-      document.querySelectorAll('[data-open-inbox="true"]').forEach((btn) => {
-        btn.addEventListener('click', openInboxDrawer);
-      });
-
       const params = new URLSearchParams(window.location.search);
       const urlMagicToken = params.get('magic_token') || params.get('token');
       if (urlMagicToken) {
@@ -1393,8 +1112,6 @@
         $('magic-token-input').value = urlMagicToken;
         verifyMagicToken(urlMagicToken);
       }
-
-      refreshInboxCount();
     })();
   </script>
 </body>

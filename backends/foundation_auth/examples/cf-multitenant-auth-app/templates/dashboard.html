@@ -1018,7 +1018,7 @@
           </span>
         </button>
 
-        <button id="nav-inbox" type="button" class="nav-item" data-section="inbox" data-testid="nav-inbox">
+        <button id="nav-inbox" type="button" class="nav-item" data-section="inbox" data-testid="nav-inbox" hidden>
           <span class="nav-item-left">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="5" width="18" height="14" rx="2"/>
@@ -1026,7 +1026,7 @@
             </svg>
             <span>Email Inbox</span>
           </span>
-          <span id="sidebar-inbox-count" class="nav-badge" data-testid="sidebar-inbox-count">0</span>
+          <span id="sidebar-inbox-count" class="nav-badge" data-testid="sidebar-inbox-count" hidden>0</span>
         </button>
 
         <button id="nav-audit" type="button" class="nav-item" data-section="audit" data-testid="nav-audit">
@@ -1070,13 +1070,13 @@
               <circle cx="11" cy="11" r="7"/>
               <path d="M20 20l-3.5-3.5"/>
             </svg>
-            <input id="global-search" type="search" class="search-input" placeholder="Search tenants, inbox, or audit log..." aria-label="Search workspace">
+            <input id="global-search" type="search" class="search-input" placeholder="Search tenants or audit log..." aria-label="Search workspace">
           </div>
         </div>
 
         <div class="topbar-right">
           <span id="health-badge" class="pill active" data-testid="health-badge">D1 OK</span>
-          <button id="btn-bell-inbox" type="button" class="bell-btn" aria-label="Open Email Inbox" title="Captured Email Inbox">
+          <button id="btn-bell-inbox" type="button" class="bell-btn" aria-label="Open Email Inbox" title="Captured Email Inbox" data-testid="btn-bell-inbox" hidden>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/>
               <path d="M13.7 21a2 2 0 0 1-3.4 0"/>
@@ -1167,7 +1167,7 @@
               </div>
               <div class="kpi-bottom">
                 <span id="kpi-audit-value" class="kpi-value">0</span>
-                <span id="kpi-inbox-pill" class="pill active">0 emails</span>
+                <span id="kpi-inbox-pill" class="pill active" data-testid="kpi-inbox-pill" hidden>0 emails</span>
               </div>
             </div>
           </div>
@@ -1323,15 +1323,15 @@
 
             <div class="card">
               <h2 class="card-title">Step 2: Claim SuperAdmin Ownership</h2>
-              <p class="card-desc">Paste the verification token from Email Inbox to close setup and claim SuperAdmin.</p>
+              <p class="card-desc">Paste the verification token sent to your email to close setup and claim SuperAdmin.</p>
               <form id="form-ownership-claim" data-testid="form-ownership-claim">
                 <div class="field">
                   <label for="ownership-claim-token">Mailbox proof token</label>
-                  <input id="ownership-claim-token" type="text" class="input mono" required placeholder="Token from captured inbox">
+                  <input id="ownership-claim-token" type="text" class="input mono" required placeholder="Verification token from your email">
                 </div>
                 <div class="btn-row">
                   <button type="submit" class="btn-teal" data-testid="btn-ownership-claim">Claim platform ownership</button>
-                  <button id="btn-ownership-open-inbox" type="button" class="btn-secondary">Open Email Inbox</button>
+                  <button id="btn-ownership-open-inbox" type="button" class="btn-secondary" hidden>Open Email Inbox</button>
                 </div>
               </form>
             </div>
@@ -1524,7 +1524,7 @@
           <div class="grid-2">
             <div class="card">
               <h2 class="card-title">Invite Company Member</h2>
-              <p class="card-desc">Send an invitation as TenantOwner or Administrator. The proof token appears in Email Inbox.</p>
+              <p class="card-desc">Send an invitation as TenantOwner or Administrator. The proof token is emailed to the recipient.</p>
               <form id="form-invite-create" data-testid="form-invite-create">
                 <div class="field">
                   <label for="inv-create-tenant">Tenant ID</label>
@@ -1886,8 +1886,36 @@
         return span;
       }
 
+      function isSuperAdmin() {
+        return state.me.authenticated === true && state.me.is_super_admin === true;
+      }
+
+      function syncSuperAdminInboxUi() {
+        const visible = isSuperAdmin();
+        $('nav-inbox').hidden = !visible;
+        $('sidebar-inbox-count').hidden = !visible;
+        $('btn-bell-inbox').hidden = !visible;
+        $('kpi-inbox-pill').hidden = !visible;
+        $('btn-ownership-open-inbox').hidden = !visible;
+        $('global-search').placeholder = visible
+          ? 'Search tenants, inbox, or audit log...'
+          : 'Search tenants or audit log...';
+        if (!visible) {
+          state.outbox = [];
+          $('bell-dot').hidden = true;
+          $('sidebar-inbox-count').textContent = '0';
+          $('outbox-count-pill').textContent = '0 messages';
+          if (state.activeSection === 'inbox') {
+            switchSection('overview');
+          }
+        }
+      }
+
       // Sidebar navigation
       function switchSection(name) {
+        if (name === 'inbox' && !isSuperAdmin()) {
+          name = 'overview';
+        }
         state.activeSection = name;
         document.querySelectorAll('.nav-item').forEach((btn) => {
           const active = btn.getAttribute('data-section') === name;
@@ -1951,6 +1979,7 @@
         $('superadmin-badge').hidden = state.me.is_super_admin !== true;
         $('ownership-owner-email').value = state.me.email || '';
         $('kpi-users-pill').textContent = state.me.is_super_admin ? 'SuperAdmin' : (state.me.role || 'User');
+        syncSuperAdminInboxUi();
 
         // Security password card mode
         const hasPw = Boolean(state.me.has_password);
@@ -2170,6 +2199,9 @@
       }
 
       function renderOutbox() {
+        if (!isSuperAdmin()) {
+          return;
+        }
         const q = ($('global-search').value || '').trim().toLowerCase();
         const list = state.outbox.filter((em) => {
           if (!q) return true;
@@ -2178,10 +2210,11 @@
             || (em.text_body || '').toLowerCase().includes(q);
         });
 
-        $('sidebar-inbox-count').textContent = String(state.outbox.length);
-        $('outbox-count-pill').textContent = state.outbox.length + ' messages';
-        $('kpi-inbox-pill').textContent = state.outbox.length + ' emails';
-        $('bell-dot').hidden = state.outbox.length === 0;
+        const count = state.outbox.length;
+        $('sidebar-inbox-count').textContent = String(count);
+        $('outbox-count-pill').textContent = count === 1 ? '1 message' : count + ' messages';
+        $('kpi-inbox-pill').textContent = count === 1 ? '1 email' : count + ' emails';
+        $('bell-dot').hidden = count === 0;
 
         const tbody = $('outbox-list');
         tbody.textContent = '';
@@ -2260,7 +2293,10 @@
           }
 
           if (row.childNodes.length === 0) {
-            row.appendChild(makePill('Captured', 'neutral', false));
+            const status = em.delivery_status || 'captured';
+            const variant = status === 'sent' ? 'active' : status === 'failed' ? 'danger' : 'neutral';
+            const label = status === 'sent' ? 'Sent' : status === 'failed' ? 'Failed' : 'Captured';
+            row.appendChild(makePill(label, variant, false));
           }
           tdAct.appendChild(row);
 
@@ -2273,6 +2309,10 @@
       }
 
       async function refreshOutbox() {
+        if (!isSuperAdmin()) {
+          state.outbox = [];
+          return;
+        }
         const r = await api('GET', '/api/demo/outbox');
         state.outbox = (r.ok && Array.isArray(r.data.emails)) ? r.data.emails : [];
         renderOutbox();
@@ -2328,7 +2368,7 @@
         });
 
         $('kpi-audit-value').textContent = String(state.audit.length);
-        $('audit-count-pill').textContent = state.audit.length + ' records';
+        $('audit-count-pill').textContent = state.audit.length === 1 ? '1 record' : state.audit.length + ' records';
         renderActivityChart(state.audit);
 
         const tbody = $('audit-list');
@@ -2572,21 +2612,26 @@
 
       async function refreshAll() {
         await refreshMe();
-        await Promise.all([
+        const tasks = [
           refreshHealth(),
           refreshOwnership(),
           refreshUsers(),
-          refreshOutbox(),
           refreshAudit(),
           refreshPasskeys(),
-        ]);
+        ];
+        if (isSuperAdmin()) {
+          tasks.push(refreshOutbox());
+        }
+        await Promise.all(tasks);
         await refreshTenants();
       }
 
       // Search & Filter listeners
       $('global-search').addEventListener('input', () => {
         applyTenantFilters();
-        renderOutbox();
+        if (isSuperAdmin()) {
+          renderOutbox();
+        }
         renderAudit();
       });
       $('overview-tenant-search').addEventListener('input', applyTenantFilters);
@@ -2661,7 +2706,7 @@
           secret: $('ownership-secret').value,
         });
         showToast(
-          r.ok ? 'Verification token sent to ' + r.data.recipient + '. Open Email Inbox.' : (r.data.error_description || 'Ownership start failed.'),
+          r.ok ? 'Verification token sent to ' + r.data.recipient + '. Check your email.' : (r.data.error_description || 'Ownership start failed.'),
           !r.ok,
         );
         await refreshAll();
@@ -2730,10 +2775,12 @@
           role: $('inv-create-role').value,
         });
         showToast(
-          r.ok ? 'Invitation ' + r.data.id + ' sent. Check Email Inbox.' : (r.data.error_description || 'Invitation failed.'),
+          r.ok ? 'Invitation ' + r.data.id + ' sent.' : (r.data.error_description || 'Invitation failed.'),
           !r.ok,
         );
-        await refreshOutbox();
+        if (isSuperAdmin()) {
+          await refreshOutbox();
+        }
         await refreshAudit();
         if (r.ok) {
           $('inv-list-tenant').value = tid;

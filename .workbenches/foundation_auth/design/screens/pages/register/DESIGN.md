@@ -10,6 +10,7 @@ This specification applies [DESIGN.md](../../../core/DESIGN.md) to the dedicated
 
 `/register` creates new user accounts in `foundation_auth` and stays strictly separate from `/login`.
 Existing users navigate to `/login` through the footer link.
+`/register` never renders a captured email inbox drawer and never calls `/api/demo/outbox`.
 
 ## Layout Architecture
 
@@ -31,11 +32,10 @@ Existing users navigate to `/login` through the footer link.
 5. **Independent Method Forms:** Each option renders an isolated form container so password rules never block Passkeys, magic link, or magic code submission:
    - **Password:** Pairs the shared email input with optional **Username** and **Password** with an eye SVG toggle. A full-width `#0F172A` `"Create account"` Call to Action (CTA) button (`44px` height) submits it.
    - **Passkeys:** Pairs the shared email input with optional **Passkey device name** (`"MacBook Touch ID"`) and `"Register with Passkey"` CTA button. It triggers Web Authentication (WebAuthn) credential creation.
-   - **Email magic link:** Pairs the shared email input with helper copy and `"Send magic link"` CTA button. Users access captured links via the inbox drawer.
-   - **Email magic code:** Sends a code via `"Send 6-digit code"`. Once sent, it shows a six-digit tabular input and `"Verify & create account"` CTA button.
+   - **Email magic link:** Pairs the shared email input with concise text and a `"Send magic link"` button. Users check their inbox for the sign-in link.
+   - **Email magic code:** Sends a code with `"Send 6-digit code"`. After sending, it shows a six-digit input and `"Verify & create account"` button.
 6. **Inline Validation and Feedback:** Shows a `#DC2626` circular exclamation SVG icon beside `13px` `#DC2626` error copy directly under the relevant input.
-7. **Demo Captured Inbox Drawer:** An expandable `#F8F9FB` panel (`1px solid #ECEEF2`, `12px` radius) lists captured registration magic links and six-digit codes for one-click verification.
-8. **Footer Link:** Centered `"Already have an account? Sign in"` linking directly to `/login`.
+7. **Footer Link:** Centered `"Already have an account? Sign in"` links directly to `/login`. A centered footer label sits below without any inbox drawer button.
 
 ## Right Pane Structure (Showcase)
 

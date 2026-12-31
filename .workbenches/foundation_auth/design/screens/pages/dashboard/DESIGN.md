@@ -20,14 +20,14 @@ This specification applies [DESIGN.md](../../../core/DESIGN.md) to the `/dashboa
     3. `Tenants`
     4. `Members & Roles`
     5. `Invitations`
-    6. `Email Inbox` (includes right-aligned unread count pill)
+    6. `Email Inbox` (hidden by default; renders only for an authenticated SuperAdmin with a right-aligned count pill)
     7. `Audit Log`
     8. `Security`
   - Active item uses `#F3F4F6` fill and `#111827` weight `600` text; inactive items use `#4B5563` text with `#F9FAFB` hover fill.
   - Below `960px`, a header toggle button slides the sidebar over the workspace cleanly.
 - **Top Bar (`64px` height, `#FFFFFF`, `1px solid #ECEEF2` bottom border):**
   - Left: workspace search input (`max-width: 340px`, `36px` height, `1px solid #E5E7EB`, `8px` radius, search SVG icon).
-  - Right utility group: Cloudflare D1 database (D1) health chip (`#DCFCE7` / `#15803D`), inbox bell button, `32px` avatar, and user email. A `Sign Out` button (`1px solid #E5E7EB`, `8px` radius) sits at far right.
+  - Right utility group: Cloudflare D1 database (D1) health chip (`#DCFCE7` / `#15803D`), SuperAdmin-only inbox bell button (hidden by default), `32px` avatar, and user email. A `Sign Out` button (`1px solid #E5E7EB`, `8px` radius) sits at far right.
 
 ## Main Workspace (`#F7F8FA` Canvas, `24px` Padding)
 
@@ -40,7 +40,7 @@ This specification applies [DESIGN.md](../../../core/DESIGN.md) to the `/dashboa
     1. **Platform Status:** Amber tile (`#F59E0B`), ownership state (`Claimed` or `Open`), SuperAdmin badge.
     2. **Tenants:** Indigo tile (`#6366F1`), total tenant count, active count label.
     3. **Members:** Coral tile (`#F97316`), total member count, active role summary.
-    4. **Captured Emails:** Green tile (`#65A30D`), captured message count, unread count label.
+    4. **Audit Events:** Green tile (`#65A30D`), total audit count, and a SuperAdmin-only captured email count badge (hidden for other roles).
 
 ### Data Tables and Inline Action Panels
 
@@ -63,6 +63,6 @@ This specification applies [DESIGN.md](../../../core/DESIGN.md) to the `/dashboa
 - **Tenants:** Lists tenant names, identifiers, owner emails, member counts, status pills, and inline tenant creation or ownership transfer panels.
 - **Members & Roles:** Lists members, assigned roles, tenant scope, passkey/Multi-Factor Authentication (MFA) badges, and inline role assignment controls.
 - **Invitations:** Lists pending, accepted, and revoked email invitations with inline invite creation and revocation actions.
-- **Email Inbox:** Lists captured verification emails, magic links, and six-digit codes with one-click copy and inline preview pane.
+- **Email Inbox (SuperAdmin Only):** Stays hidden by default across the sidebar navigation item, top bar bell button, badge pills, and outbox panel. The dashboard reveals these controls and fetches `/api/demo/outbox` only when the signed-in session has `is_super_admin === true`. Non-SuperAdmin sessions never request `/api/demo/outbox`. Lists captured emails, delivery status, and one-click token helpers for SuperAdmin inspection.
 - **Audit Log:** Displays chronological security events with actor, action, target, timestamp, and outcome pills.
 - **Security:** Displays active session policies, Web Authentication (WebAuthn) enforcement, and OpenID Connect (OIDC) client settings.

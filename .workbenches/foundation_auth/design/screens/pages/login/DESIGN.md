@@ -10,6 +10,7 @@ This specification applies [DESIGN.md](../../../core/DESIGN.md) to the dedicated
 
 `/login` authenticates existing users into `foundation_auth` and handles no account registration forms.
 New users navigate to `/register` through the footer link.
+`/login` never renders a captured email inbox drawer and never calls `/api/demo/outbox`.
 
 ## Layout Architecture
 
@@ -32,12 +33,10 @@ New users navigate to `/register` through the footer link.
 5. **Method-Specific Panel:** Renders only the fields required by the selected method:
    - **Password:** Renders a password input with an eye SVG toggle, inline error slot, `"Remember me"`, and `"Forgot password?"`. A full-width `#0F172A` `"Sign in"` Call to Action (CTA) button (`44px` height) submits it.
    - **Passkeys:** Concise helper text explaining Web Authentication (WebAuthn) verification for the entered email, plus full-width `#0F172A` `"Sign in with Passkey"` CTA button.
-   - **Email magic link:** Concise note that the link sends to the entered email, plus full-width `#0F172A` `"Send magic link"` CTA button.
-   - **Email magic code:** An initial `"Send 6-digit code"` CTA button requests a code. Once sent, the panel reveals a six-digit tabular input and `"Verify & sign in"` button.
+   - **Email magic link:** Displays concise text telling the user to check their inbox for a sign-in link, plus a full-width `#0F172A` `"Send magic link"` button.
+   - **Email magic code:** Requests a code with `"Send 6-digit code"`. After sending, it shows a six-digit input and a `"Verify code"` button.
 6. **Inline Error Message:** Displays a `#DC2626` circular exclamation SVG icon beside `13px` `#DC2626` error text directly below the failing field.
-7. **Demo Captured Inbox Drawer:** An `"Open Demo Captured Inbox"` toggle sits below the CTA button. It expands an inline `#F8F9FB` panel (`1px solid #ECEEF2`, `12px` radius).
-   - Lists recent captured magic links and six-digit codes for one-click sign-in verification during local evaluation.
-8. **Footer Link:** Centered `"New to Foundation Auth? Create an account"` linking directly to `/register`.
+7. **Footer Link:** Centered `"New to Foundation Auth? Create an account"` links directly to `/register`. A centered footer label sits below without any inbox drawer button.
 
 ## Right Pane Structure (Showcase)
 
