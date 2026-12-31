@@ -71,7 +71,10 @@ impl rustls::client::danger::ServerCertVerifier for NoServerCertVerify {
 
 #[must_use]
 pub fn initialize_tls_provider() -> Option<CryptoProvider> {
-    if cfg!(any(feature = "ssl-provider-ring", feature = "ssl-provider-awsrc")) {
+    if cfg!(any(
+        feature = "ssl-provider-ring",
+        feature = "ssl-provider-awsrc"
+    )) {
         Some(super::configured_rustls_provider())
     } else {
         None
@@ -684,10 +687,11 @@ impl RustlsAcceptor {
         let certs = certs_result?;
         let p_key = PrivateKeyDer::from_pem_slice(private_key.as_slice())?;
 
-        let tls_conf = rustls::ServerConfig::builder_with_provider(super::rustls_connection_provider())
-            .with_safe_default_protocol_versions()?
-            .with_no_client_auth()
-            .with_single_cert(certs, p_key)?;
+        let tls_conf =
+            rustls::ServerConfig::builder_with_provider(super::rustls_connection_provider())
+                .with_safe_default_protocol_versions()?
+                .with_no_client_auth()
+                .with_single_cert(certs, p_key)?;
 
         Ok(Self(Arc::new(tls_conf)))
     }

@@ -1,6 +1,6 @@
 //! Tests for the cache and collapsing-cursor helpers.
 
-use foundation_core::durable::cache::{etag, generate_cursor, CachePolicy, CursorConfig};
+use foundation_core::durable::streams::cache::{etag, generate_cursor, CachePolicy, CursorConfig};
 
 #[test]
 fn given_a_read_range_when_it_closes_then_the_etag_changes() {

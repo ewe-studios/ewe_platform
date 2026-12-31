@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
-use foundation_core::valtron::{PoolGuard, collect_one, execute, initialize_pool};
+use foundation_core::valtron::{collect_one, execute, initialize_pool, PoolGuard};
 use foundation_nativeapis::FileWatcherTask;
 use foundation_nativeapis::{NativeWatcher, PollWatcher};
 

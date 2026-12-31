@@ -93,7 +93,7 @@ they used. Identify staged assets, simulated checks, and pending live evidence.
 This preview covers the prepared Worker format and the project publication authority.
 Hosted named publication still needs its acceptance checks.
 
-[Deploy durable promise workers on Cloudflare](how-to-deploy-promise-workers-cloudflare.md). The [cf-promise example](../../../foundation_promise/examples/cf-promise/README.md) builds for `wasm32-unknown-unknown`, and [workload build tests](../../tests/deploy/workload_build.rs) verify Durable Object bindings and `new_sqlite_classes` migration forwarding. Hosted Cloudflare deployment remains pending.
+[Deploy durable promise workers on Cloudflare](how-to-deploy-promise-workers-cloudflare.md). The [cf-promise example](../../../foundation_durables/examples/cf-promise/README.md) builds for `wasm32-unknown-unknown`, and [workload build tests](../../tests/deploy/workload_build.rs) verify Durable Object bindings and `new_sqlite_classes` migration forwarding. Hosted Cloudflare deployment remains pending.
 
 [Provision and verify two personal agent Workers](how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers).
 This check uses two approved identities and verifies cross-owner denial before the model call.

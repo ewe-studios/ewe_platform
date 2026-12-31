@@ -25,21 +25,28 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::{Clock, Ctx};
 use foundation_core::durable::promises::shared::{
-    ActionFuture, ActionRegistry, AuditEventQuery, AuditEventType, BackoffStrategy,
-    CancelPromiseRequest, ClearQuarantineRequest, ClientConfig, ClientError, CompactId,
-    CreateOutcome, CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest,
-    DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask, DurableTaskClient,
-    DurableWorker, IntentKey, LocalStoreTransport, LockTaskRequest, MisfirePolicy, NameLimits,
-    NameSegment, OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
-    PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus, PromiseStore,
-    PromiseStoreError, PromiseTransport, QuarantineListQuery, QuarantinePolicy, QuarantineStatus,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, ScheduleListQuery,
-    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext,
-    TaskRunFuture, TaskStatus, UpdateDocumentRequest, WorkerConfig, WorkerError,
+    ActionFailureCount, ActionFuture, ActionRegistry, ApprovalDecision, ApprovalRequest,
+    ApprovalStatus, AuditDeleteFilter, AuditEventQuery, AuditEventType, AuditStreamFilter,
+    BackoffStrategy, CalendarDate, CancelPromiseRequest, CasDigest, CasDocumentRef,
+    ClearQuarantineRequest, ClientConfig, ClientError, CompactId, ConsumeApprovalRequest,
+    CreateOutcome, CreatePromiseRequest, CreateScheduleRequest, CreateTaskRequest, DateRange,
+    DeadLetterQuery, DeleteScheduleRequest, DocumentMetadata, DurableAction, DurableTask,
+    DurableTaskClient, DurableWorker, GuardAuditEntry, GuardAuditStatus, HolidayCalendar,
+    HolidayPolicy, HolidayRule, IntentKey, LocalStoreTransport, LockTaskRequest, MetricsTimeFilter,
+    MisfirePolicy, NameLimits, NameSegment, ObservedRule, OperationalMetrics,
+    OperationalMetricsQuery, OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent,
+    PromiseConfig, PromiseDocument, PromiseId, PromiseName, PromisePayload, PromiseStatus,
+    PromiseStore, PromiseStoreError, PromiseStreamFilter, PromiseTransport, QuarantineListQuery,
+    QuarantinePolicy, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, RetryPolicy, ScheduleListQuery, ScheduleStatus, SettlePromiseRequest,
+    SettleTaskRequest, SignedRequest, TaskContext, TaskRunFuture, TaskStatus,
+    TriggerPromiseRequest, TriggerTarget, UpdateDocumentRequest, Weekday, WorkerConfig,
+    WorkerError,
 };
 use foundation_core::durable::promises::valtron::{DurablePromises, ValtronTaskExecutor};
 use foundation_core::valtron::{self, valtron_test, SimulatedClock};
 use foundation_db::{QueryStore, RunSummary, StorageResult};
+use serde_json::json;
 
 /// Initial simulated wall-clock time (2026-01-01T00:00:00Z in seconds).
 const INITIAL_WALL_SECS: u64 = 1_767_225_600;
@@ -358,6 +365,8 @@ fn sign_root_promise(
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign root promise")
@@ -387,6 +396,8 @@ fn sign_root_task(
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign root task")
@@ -421,6 +432,8 @@ fn sign_child_task(
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign child task")
@@ -454,6 +467,8 @@ fn sign_child_promise(
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign child promise")
@@ -779,7 +794,7 @@ async fn spec_migrations_idempotency<D: PromiseStoreDriver>() {
     };
 
     let first = fx.migrate().await.expect("first migrate");
-    assert_eq!(first.applied.len(), 1, "first run must apply 1 migration");
+    assert_eq!(first.applied.len(), 2, "first run must apply 2 migrations");
     assert!(
         first.unknown_groups.is_empty(),
         "first run must report 0 unknown groups"
@@ -1211,6 +1226,8 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -1240,6 +1257,8 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -1268,6 +1287,8 @@ async fn spec_naming_lineage_and_limits<D: PromiseStoreDriver>() {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -1981,6 +2002,8 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -2010,6 +2033,8 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -2040,6 +2065,8 @@ async fn spec_edge_case_4_idempotent_replay_after_settlement<D: PromiseStoreDriv
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -2609,6 +2636,8 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             },
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign inline create");
@@ -2658,6 +2687,8 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign dup create");
@@ -2694,6 +2725,8 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
             document: PromiseDocument::External(ext_meta.clone()),
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign external create");
@@ -2705,6 +2738,106 @@ async fn spec_attached_documents<D: PromiseStoreDriver>() {
         .into_promise();
     assert_eq!(created_ext.document_version, 0);
     assert_eq!(created_ext.document, PromiseDocument::External(ext_meta));
+
+    // 2b. Content-Addressable Storage (CAS) document create, reload, update, and audit hash.
+    let mut cas_attrs = BTreeMap::new();
+    cas_attrs.insert("chunker".to_owned(), "fastcdc".to_owned());
+    let cas_ref = CasDocumentRef {
+        manifest_digest: CasDigest::from_bytes(Blake3Hasher::hash_bytes(b"sql-cas-manifest")),
+        content_digest: CasDigest::from_bytes(Blake3Hasher::hash_bytes(b"sql-cas-content")),
+        total_bytes: 131_072,
+        chunk_count: 2,
+        content_type: "application/octet-stream".to_owned(),
+        namespace: Some("uploads".to_owned()),
+        attributes: cas_attrs,
+    };
+    let create_cas_request = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: "doc_cas_1".to_owned(),
+            root_scope: "doc_cas_1".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "run_action".to_owned(),
+            version: Some("1.0.0".to_owned()),
+            data: PromisePayload::binary(b"cas"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::Cas(cas_ref.clone()),
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
+        },
+    )
+    .expect("sign cas create");
+    let created_cas = fx
+        .store
+        .create_promise(create_cas_request)
+        .await
+        .expect("create cas promise")
+        .into_promise();
+    assert_eq!(created_cas.document_version, 0);
+    assert_eq!(created_cas.document, PromiseDocument::Cas(cas_ref.clone()));
+    let loaded_cas = fx
+        .store
+        .get_by_id(created_cas.id)
+        .await
+        .expect("get_by_id cas")
+        .expect("cas promise exists");
+    assert_eq!(loaded_cas.document, PromiseDocument::Cas(cas_ref));
+
+    let cas_ref_v1 = CasDocumentRef {
+        manifest_digest: CasDigest::from_bytes(Blake3Hasher::hash_bytes(b"sql-cas-manifest-v1")),
+        content_digest: CasDigest::from_bytes(Blake3Hasher::hash_bytes(b"sql-cas-content-v1")),
+        total_bytes: 0,
+        chunk_count: 0,
+        content_type: "application/octet-stream".to_owned(),
+        namespace: None,
+        attributes: BTreeMap::new(),
+    };
+    let updated_cas = fx
+        .store
+        .update_document(
+            SignedRequest::sign(
+                &fx.requester,
+                UpdateDocumentRequest {
+                    promise_id: created_cas.id,
+                    expected_fence: None,
+                    expected_document_version: 0,
+                    document: PromiseDocument::Cas(cas_ref_v1.clone()),
+                },
+            )
+            .expect("sign cas update"),
+        )
+        .await
+        .expect("update cas document");
+    assert_eq!(updated_cas.document_version, 1);
+    assert_eq!(
+        updated_cas.document,
+        PromiseDocument::Cas(cas_ref_v1.clone())
+    );
+    let cas_audit = fx
+        .store
+        .list_audit_events(AuditEventQuery {
+            promise_id: Some(created_cas.id),
+            root_scope: None,
+            after_seq: None,
+            limit: Some(20),
+        })
+        .await
+        .expect("list cas audit events");
+    let cas_doc_event = cas_audit
+        .events
+        .iter()
+        .find(|ev| ev.event_type == AuditEventType::DocumentUpdated)
+        .expect("DocumentUpdated audit event must exist for CAS update");
+    assert_eq!(
+        cas_doc_event.details["content_hash"].as_str(),
+        Some(cas_ref_v1.content_digest.to_hex().as_str())
+    );
 
     // 3. Taskless update_document + replay protection + authority check.
     let upd_v0 = SignedRequest::sign(
@@ -3004,6 +3137,8 @@ async fn spec_payload_variants_round_trip<D: PromiseStoreDriver>() {
                         document: PromiseDocument::None,
                         quarantine_policy: None,
                         ancestry_group_id: None,
+                        awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign create_promise"),
@@ -3939,6 +4074,8 @@ async fn spec_child_steps_and_replay<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign worker_a pending child"),
@@ -4514,6 +4651,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign delayed_ok"),
@@ -4544,6 +4683,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign too_long"),
@@ -4572,6 +4713,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign bad_window"),
@@ -4600,6 +4743,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign conflict"),
@@ -4630,6 +4775,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign delayed_gate"),
@@ -4699,6 +4846,8 @@ async fn spec_schedules_and_delayed_promises<D: PromiseStoreDriver>() {
                 retry_policy: None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                calendar: None,
+                holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
             },
         )
         .expect("sign create schedule")
@@ -5084,8 +5233,592 @@ macro_rules! define_driver_suite {
             async fn ancestry() {
                 spec_ancestry::<$driver>().await;
             }
+
+            #[valtron_test]
+            async fn cron_calendars() {
+                spec_cron_calendars::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn external_triggers_and_metrics() {
+                spec_external_triggers_and_metrics::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn quarantine_cursor_pagination() {
+                spec_quarantine_cursor_pagination::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn audit_streaming_and_pruning() {
+                spec_audit_streaming_and_pruning::<$driver>().await;
+            }
+
+            #[valtron_test]
+            async fn action_routing_scope_and_auth() {
+                spec_action_routing_scope_and_auth::<$driver>().await;
+            }
         }
     };
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_action_routing_scope_and_auth<D: PromiseStoreDriver>() {
+    let Some(fx) =
+        setup_driver_with_config::<D>(true, PromiseConfig::default().with_max_scope_bytes(32))
+            .await
+    else {
+        return;
+    };
+    let deadline = fx.now_ms() + 60_000;
+
+    // 1. Promise scope defaults to None, preserves valid dotted/underscore scope,
+    // rejects invalid/oversized scopes, and detects idempotency scope conflict.
+    let unscoped = fx
+        .store
+        .create_promise(sign_root_promise(
+            &fx.requester,
+            "s16_unscoped",
+            b"u",
+            Some(deadline),
+        ))
+        .await
+        .expect("create unscoped promise")
+        .into_promise();
+    assert_eq!(unscoped.scope, None);
+
+    let scoped_req = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: String::from("s16_scoped"),
+            root_scope: String::from("s16_scoped"),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: String::from("jobs.run"),
+            version: Some(String::from("1.0.0")),
+            data: PromisePayload::binary(b"s"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: Some(String::from("sandbox_linux_1.build_job")),
+        },
+    )
+    .expect("sign scoped promise");
+    let scoped = fx
+        .store
+        .create_promise(scoped_req)
+        .await
+        .expect("create scoped promise")
+        .into_promise();
+    assert_eq!(scoped.scope.as_deref(), Some("sandbox_linux_1.build_job"));
+
+    // Idempotency conflict when scope differs on same unique_name.
+    let conflict_req = SignedRequest::sign(
+        &fx.requester,
+        CreatePromiseRequest {
+            unique_name: String::from("s16_scoped"),
+            root_scope: String::from("s16_scoped"),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: String::from("jobs.run"),
+            version: Some(String::from("1.0.0")),
+            data: PromisePayload::binary(b"s"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: Some(String::from("sandbox_linux_1.other")),
+        },
+    )
+    .expect("sign conflicting scope promise");
+    assert_eq!(
+        fx.store.create_promise(conflict_req).await.unwrap_err(),
+        PromiseStoreError::ParameterConflict
+    );
+
+    // Invalid and oversized scopes fail before persistence.
+    for bad in [
+        "",
+        "Upper",
+        ".leading",
+        "trailing.",
+        "bad..dots",
+        "this_scope_is_definitely_longer_than_32_bytes",
+    ] {
+        let bad_req = SignedRequest::sign(
+            &fx.requester,
+            CreatePromiseRequest {
+                unique_name: String::from("s16_bad_scope"),
+                root_scope: String::from("s16_bad_scope"),
+                parent: None,
+                parent_fence: None,
+                detached: false,
+                action_name: String::from("jobs.run"),
+                version: Some(String::from("1.0.0")),
+                data: PromisePayload::empty(),
+                metadata: BTreeMap::new(),
+                start_at: None,
+                deadline: Some(deadline),
+                document: PromiseDocument::None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
+                awaiting_trigger: false,
+                scope: Some(bad.to_owned()),
+            },
+        )
+        .expect("sign bad scope");
+        assert!(matches!(
+            fx.store.create_promise(bad_req).await,
+            Err(PromiseStoreError::InvalidScope { .. })
+        ));
+    }
+
+    // 2. Underscore-safe worker scope isolation across poll, get_by_id, get_by_name, lock_task.
+    let create_scoped_task = |name: &str, scope: Option<&str>| {
+        SignedRequest::sign(
+            &fx.requester,
+            CreateTaskRequest {
+                unique_name: name.to_owned(),
+                root_scope: name.to_owned(),
+                parent: None,
+                parent_fence: None,
+                detached: false,
+                action_name: String::from("jobs.run"),
+                version: String::from("1.0.0"),
+                data: PromisePayload::empty(),
+                metadata: BTreeMap::new(),
+                start_at: None,
+                deadline: Some(deadline),
+                document: PromiseDocument::None,
+                retry_policy: None,
+                quarantine_policy: None,
+                ancestry_group_id: None,
+                awaiting_trigger: false,
+                scope: scope.map(ToOwned::to_owned),
+            },
+        )
+        .expect("sign task")
+    };
+
+    // Advance 1ms between creates so created_at ordering is deterministic.
+    let t_wildcard_trap = fx
+        .store
+        .create_task(create_scoped_task(
+            "s16_t_trap",
+            Some("sandboxxlinuxx1.run"),
+        ))
+        .await
+        .expect("create trap task")
+        .into_promise();
+    fx.advance_ms(1);
+    let t_collision = fx
+        .store
+        .create_task(create_scoped_task(
+            "s16_t_collision",
+            Some("sandbox_linux_10"),
+        ))
+        .await
+        .expect("create collision task")
+        .into_promise();
+    fx.advance_ms(1);
+    let t_child = fx
+        .store
+        .create_task(create_scoped_task(
+            "s16_t_child",
+            Some("sandbox_linux_1.build"),
+        ))
+        .await
+        .expect("create child task")
+        .into_promise();
+    fx.advance_ms(1);
+    let t_unscoped = fx
+        .store
+        .create_task(create_scoped_task("s16_t_unscoped", None))
+        .await
+        .expect("create unscoped task")
+        .into_promise();
+
+    let caps = vec![(String::from("jobs.run"), String::from("1.0.0"))];
+    // Underscore must match literally: sandbox_linux_1 must skip sandboxxlinuxx1.run and sandbox_linux_10!
+    let polled_scoped = fx
+        .store
+        .poll_pending_task_scoped(&caps, Some("sandbox_linux_1"))
+        .await
+        .expect("poll scoped")
+        .expect("must find child task");
+    assert_eq!(polled_scoped.id, t_child.id);
+
+    // Unscoped worker sees ONLY unscoped tasks.
+    let polled_unscoped = fx
+        .store
+        .poll_pending_task_scoped(&caps, None)
+        .await
+        .expect("poll unscoped")
+        .expect("must find unscoped task");
+    assert_eq!(polled_unscoped.id, t_unscoped.id);
+
+    // Direct lookups and lock enforce strict scope isolation without mutating state.
+    assert_eq!(
+        fx.store
+            .get_by_id_scoped(t_wildcard_trap.id, Some("sandbox_linux_1"))
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ScopeMismatch
+    );
+    assert_eq!(
+        fx.store
+            .get_by_name_scoped(&t_collision.unique_name, Some("sandbox_linux_1"))
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ScopeMismatch
+    );
+    assert_eq!(
+        fx.store
+            .get_by_id_scoped(t_unscoped.id, Some("sandbox_linux_1"))
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ScopeMismatch
+    );
+    assert_eq!(
+        fx.store
+            .lock_task_scoped(sign_lock(&fx.worker_a, t_child.id, 5_000), None)
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ScopeMismatch
+    );
+    let locked_child = fx
+        .store
+        .lock_task_scoped(
+            sign_lock(&fx.worker_a, t_child.id, 5_000),
+            Some("sandbox_linux_1"),
+        )
+        .await
+        .expect("scoped worker locks in-scope child");
+    assert_eq!(
+        locked_child.task.as_ref().expect("task").status,
+        TaskStatus::Locked
+    );
+
+    // 3. Approval request lifecycle: create, rollback delete, decide, consume, expiry, replay.
+    let now = fx.now_ms();
+    let req_rollback = ApprovalRequest {
+        approval_id: String::from("s16-appr-rollback"),
+        requester_kind: String::from("agent"),
+        requester_subject: String::from("agent-1"),
+        action_name: String::from("pay.charge"),
+        target_scope: String::from("pay_us"),
+        reason: String::from("requires approval"),
+        expires_at_ms: now + 10_000,
+        status: ApprovalStatus::Pending,
+        granted_scope: None,
+        granted_expires_at_ms: None,
+        decided_by_subject: None,
+        decision_reason: None,
+        created_at_ms: now,
+        updated_at_ms: now,
+    };
+    fx.store
+        .create_approval_request(req_rollback)
+        .await
+        .expect("create rollback approval");
+    assert!(fx
+        .store
+        .delete_pending_approval_request("s16-appr-rollback")
+        .await
+        .expect("delete pending approval"));
+    assert!(fx
+        .store
+        .get_approval_request("s16-appr-rollback")
+        .await
+        .expect("get deleted approval")
+        .is_none());
+
+    let req_main = ApprovalRequest {
+        approval_id: String::from("s16-appr-1"),
+        requester_kind: String::from("agent"),
+        requester_subject: String::from("agent-1"),
+        action_name: String::from("pay.charge"),
+        target_scope: String::from("pay_us"),
+        reason: String::from("requires human approval"),
+        expires_at_ms: now + 10_000,
+        status: ApprovalStatus::Pending,
+        granted_scope: None,
+        granted_expires_at_ms: None,
+        decided_by_subject: None,
+        decision_reason: None,
+        created_at_ms: now,
+        updated_at_ms: now,
+    };
+    fx.store
+        .create_approval_request(req_main)
+        .await
+        .expect("create main approval");
+
+    // Self-approval rejected.
+    assert_eq!(
+        fx.store
+            .decide_approval(
+                "s16-appr-1",
+                "agent-1",
+                ApprovalDecision::Approved {
+                    granted_scope: String::from("pay_us"),
+                    granted_expires_at_ms: now + 5_000,
+                    reason: None,
+                },
+                now,
+            )
+            .await
+            .unwrap_err(),
+        PromiseStoreError::SelfApprovalForbidden
+    );
+
+    // Empty denial reason rejected.
+    assert!(matches!(
+        fx.store
+            .decide_approval(
+                "s16-appr-1",
+                "alice",
+                ApprovalDecision::Denied {
+                    reason: String::from("   "),
+                },
+                now,
+            )
+            .await,
+        Err(PromiseStoreError::ApprovalInvalid { .. })
+    ));
+
+    // Wider scope and later expiry rejected.
+    assert!(matches!(
+        fx.store
+            .decide_approval(
+                "s16-appr-1",
+                "alice",
+                ApprovalDecision::Approved {
+                    granted_scope: String::from("pay_us_other"),
+                    granted_expires_at_ms: now + 5_000,
+                    reason: None,
+                },
+                now,
+            )
+            .await,
+        Err(PromiseStoreError::ApprovalInvalid { .. })
+    ));
+    assert!(matches!(
+        fx.store
+            .decide_approval(
+                "s16-appr-1",
+                "alice",
+                ApprovalDecision::Approved {
+                    granted_scope: String::from("pay_us.charge"),
+                    granted_expires_at_ms: now + 20_000,
+                    reason: None,
+                },
+                now,
+            )
+            .await,
+        Err(PromiseStoreError::ApprovalInvalid { .. })
+    ));
+
+    // Valid approval with narrower scope succeeds.
+    let approved = fx
+        .store
+        .decide_approval(
+            "s16-appr-1",
+            "alice",
+            ApprovalDecision::Approved {
+                granted_scope: String::from("pay_us.charge"),
+                granted_expires_at_ms: now + 5_000,
+                reason: Some(String::from("approved")),
+            },
+            now,
+        )
+        .await
+        .expect("approve request");
+    assert_eq!(approved.status, ApprovalStatus::Approved);
+
+    // Second decision fails with ApprovalAlreadyDecided.
+    assert_eq!(
+        fx.store
+            .decide_approval(
+                "s16-appr-1",
+                "bob",
+                ApprovalDecision::Denied {
+                    reason: String::from("too late"),
+                },
+                now,
+            )
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ApprovalAlreadyDecided(String::from("s16-appr-1"))
+    );
+
+    // Mismatched requester or wider scope leaves Approved intact.
+    assert!(matches!(
+        fx.store
+            .consume_approval(ConsumeApprovalRequest {
+                approval_id: String::from("s16-appr-1"),
+                requester_kind: String::from("agent"),
+                requester_subject: String::from("agent-2"),
+                action_name: String::from("pay.charge"),
+                requested_scope: String::from("pay_us.charge"),
+                now_ms: now + 100,
+            })
+            .await,
+        Err(PromiseStoreError::ApprovalInvalid { .. })
+    ));
+    assert!(matches!(
+        fx.store
+            .consume_approval(ConsumeApprovalRequest {
+                approval_id: String::from("s16-appr-1"),
+                requester_kind: String::from("agent"),
+                requester_subject: String::from("agent-1"),
+                action_name: String::from("pay.charge"),
+                requested_scope: String::from("payxus.charge"),
+                now_ms: now + 100,
+            })
+            .await,
+        Err(PromiseStoreError::ApprovalInvalid { .. })
+    ));
+
+    // Valid consume transitions Approved -> Consumed; replay fails with ApprovalConsumed.
+    let consumed = fx
+        .store
+        .consume_approval(ConsumeApprovalRequest {
+            approval_id: String::from("s16-appr-1"),
+            requester_kind: String::from("agent"),
+            requester_subject: String::from("agent-1"),
+            action_name: String::from("pay.charge"),
+            requested_scope: String::from("pay_us.charge.fast"),
+            now_ms: now + 100,
+        })
+        .await
+        .expect("consume approval");
+    assert_eq!(consumed.status, ApprovalStatus::Consumed);
+    assert_eq!(
+        fx.store
+            .consume_approval(ConsumeApprovalRequest {
+                approval_id: String::from("s16-appr-1"),
+                requester_kind: String::from("agent"),
+                requester_subject: String::from("agent-1"),
+                action_name: String::from("pay.charge"),
+                requested_scope: String::from("pay_us.charge.fast"),
+                now_ms: now + 200,
+            })
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ApprovalConsumed(String::from("s16-appr-1"))
+    );
+
+    // Lazy expiry on decide_approval marks Expired.
+    let req_exp = ApprovalRequest {
+        approval_id: String::from("s16-appr-exp"),
+        requester_kind: String::from("agent"),
+        requester_subject: String::from("agent-1"),
+        action_name: String::from("pay.charge"),
+        target_scope: String::from("pay_us"),
+        reason: String::from("requires approval"),
+        expires_at_ms: now + 1_000,
+        status: ApprovalStatus::Pending,
+        granted_scope: None,
+        granted_expires_at_ms: None,
+        decided_by_subject: None,
+        decision_reason: None,
+        created_at_ms: now,
+        updated_at_ms: now,
+    };
+    fx.store
+        .create_approval_request(req_exp)
+        .await
+        .expect("create expiring approval");
+    assert_eq!(
+        fx.store
+            .decide_approval(
+                "s16-appr-exp",
+                "alice",
+                ApprovalDecision::Denied {
+                    reason: String::from("nope"),
+                },
+                now + 1_000,
+            )
+            .await
+            .unwrap_err(),
+        PromiseStoreError::ApprovalExpired(String::from("s16-appr-exp"))
+    );
+    let stored_exp = fx
+        .store
+        .get_approval_request("s16-appr-exp")
+        .await
+        .expect("get expired approval")
+        .expect("expired approval exists");
+    assert_eq!(stored_exp.status, ApprovalStatus::Expired);
+
+    // 4. Guard audit persistence: Pending -> Succeeded, Pending -> Failed, and ordering.
+    let audit_1 = GuardAuditEntry {
+        audit_id: String::from("s16-audit-1"),
+        event_type: String::from("mutation_audit"),
+        status: GuardAuditStatus::Pending,
+        principal_kind: String::from("human"),
+        principal_subject: String::from("alice"),
+        action_name: String::from("pay.charge"),
+        action_kind: String::from("write"),
+        resource_scope: Some(String::from("pay_us")),
+        approval_id: Some(String::from("s16-appr-1")),
+        reason: None,
+        occurred_at_ms: now,
+        updated_at_ms: now,
+        details: json!({"step": "pending"}),
+    };
+    fx.store
+        .record_guard_audit(audit_1)
+        .await
+        .expect("record pending guard audit");
+    let finalized = fx
+        .store
+        .update_guard_audit_outcome(
+            "s16-audit-1",
+            GuardAuditStatus::Succeeded,
+            None,
+            now + 50,
+            json!({"step": "done"}),
+        )
+        .await
+        .expect("finalize guard audit");
+    assert_eq!(finalized.status, GuardAuditStatus::Succeeded);
+    assert_eq!(finalized.details, json!({"step": "done"}));
+
+    // Updating a non-pending audit entry fails.
+    assert!(matches!(
+        fx.store
+            .update_guard_audit_outcome(
+                "s16-audit-1",
+                GuardAuditStatus::Failed,
+                Some(String::from("late")),
+                now + 60,
+                json!({}),
+            )
+            .await,
+        Err(PromiseStoreError::AuditFailure(_))
+    ));
+
+    let entries = fx
+        .store
+        .list_guard_audit_entries()
+        .await
+        .expect("list guard audits");
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].audit_id, "s16-audit-1");
+    assert_eq!(entries[0].status, GuardAuditStatus::Succeeded);
+
+    fx.cleanup().await;
 }
 
 #[allow(clippy::too_many_lines)]
@@ -5118,6 +5851,8 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
             }),
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign perm task");
@@ -5189,6 +5924,8 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
             }),
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign exp task");
@@ -5323,6 +6060,8 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
             }),
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign lease task");
@@ -5422,6 +6161,8 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                         retry_policy: None,
                         quarantine_policy: Some(q_policy),
                         ancestry_group_id: None,
+                        awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign fail child"),
@@ -5484,6 +6225,8 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     retry_policy: None,
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign scope_b child"),
@@ -5514,6 +6257,8 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     retry_policy: None,
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign replay"),
@@ -5545,6 +6290,8 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                         retry_policy: None,
                         quarantine_policy: Some(q_policy),
                         ancestry_group_id: None,
+                        awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign rej"),
@@ -5575,6 +6322,8 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     retry_policy: None,
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign probe_fail"),
@@ -5640,6 +6389,8 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                     retry_policy: None,
                     quarantine_policy: Some(q_policy),
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign rec");
@@ -5705,6 +6456,8 @@ async fn spec_retries_and_quarantine<D: PromiseStoreDriver>() {
                         retry_policy: None,
                         quarantine_policy: Some(q_policy),
                         ancestry_group_id: None,
+                        awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign reenter"),
@@ -5800,6 +6553,8 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     quarantine_policy: None,
                     ancestry_group_id: Some("  Stream-Orders_01  ".to_owned()),
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign anc_norm_1"),
@@ -5848,6 +6603,8 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign anc_ungrouped"),
@@ -5882,6 +6639,8 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                         document: PromiseDocument::None,
                         quarantine_policy: None,
                         ancestry_group_id: Some(bad.to_owned()),
+                        awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign bad ancestry"),
@@ -5926,6 +6685,8 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                         document: PromiseDocument::None,
                         quarantine_policy: None,
                         ancestry_group_id: wrong_group,
+                        awaiting_trigger: false,
+                        scope: None,
                     },
                 )
                 .expect("sign conflict replay"),
@@ -5958,6 +6719,8 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     quarantine_policy: None,
                     ancestry_group_id: Some(group.to_owned()),
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign anc_off_1"),
@@ -5998,6 +6761,8 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
         document: PromiseDocument::None,
         quarantine_policy: None,
         ancestry_group_id: Some(group.to_owned()),
+        awaiting_trigger: false,
+        scope: None,
     };
     let p2 = fx
         .store
@@ -6042,6 +6807,8 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
                     document: PromiseDocument::None,
                     quarantine_policy: None,
                     ancestry_group_id: Some(group.to_owned()),
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign anc_off_3"),
@@ -6116,6 +6883,8 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
         retry_policy: None,
         quarantine_policy: None,
         ancestry_group_id: Some("  Nightly-Rollup  ".to_owned()),
+        calendar: None,
+        holiday_policy: foundation_core::durable::promises::shared::HolidayPolicy::Skip,
     };
     let sched = fx
         .store
@@ -6217,6 +6986,1365 @@ async fn spec_ancestry<D: PromiseStoreDriver>() {
         run2_prior.latest_resolved.as_ref().map(|p| p.id),
         Some(run1_id)
     );
+
+    fx.cleanup().await;
+}
+
+fn utc_ms_for_calendar_spec(year: i64, month: i64, day: i64, hour: i64, min: i64, sec: i64) -> u64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let total_secs = days * 86_400 + hour * 3_600 + min * 60 + sec;
+    u64::try_from(total_secs * 1_000).expect("positive unix timestamp")
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_cron_calendars<D: PromiseStoreDriver>() {
+    let Some(fx) = setup_driver::<D>(true).await else {
+        return;
+    };
+
+    // Initial clock is 2026-01-01T00:00:00Z.
+    // 1. Custom calendar round-trip across get_schedule_by_id, get_schedule_by_name, and list_schedules.
+    let custom_cal = HolidayCalendar::new("acme_ops")
+        .with_rule(HolidayRule::FixedDate {
+            month: 1,
+            day: 1,
+            observed: ObservedRule::NearestWeekday,
+        })
+        .with_rule(HolidayRule::NthWeekdayOfMonth {
+            month: 1,
+            weekday: Weekday::Monday,
+            nth: 3,
+        })
+        .with_rule(HolidayRule::ExactDate(
+            CalendarDate::parse("2026-01-02").expect("exact"),
+        ))
+        .with_rule(HolidayRule::DateRange(
+            DateRange::new(
+                CalendarDate::parse("2026-12-24").expect("bstart"),
+                CalendarDate::parse("2026-12-26").expect("bend"),
+            )
+            .expect("blackout"),
+        ))
+        .with_active_window(
+            DateRange::new(
+                CalendarDate::parse("2026-01-01").expect("astart"),
+                CalendarDate::parse("2026-12-31").expect("aend"),
+            )
+            .expect("active"),
+        )
+        .with_exclude_weekends(true);
+
+    let custom_req = CreateScheduleRequest {
+        unique_name: "cal_roundtrip".to_owned(),
+        cron: "0 9 1 * *".to_owned(),
+        timezone: "UTC".to_owned(),
+        action_name: "payroll".to_owned(),
+        version: "1.0.0".to_owned(),
+        data: PromisePayload::text("run"),
+        metadata: BTreeMap::new(),
+        promise_timeout_ms: 60_000,
+        overlap_policy: OverlapPolicy::Allow,
+        misfire_policy: MisfirePolicy::FireOnce,
+        retry_policy: None,
+        quarantine_policy: None,
+        ancestry_group_id: None,
+        calendar: Some(custom_cal.clone()),
+        holiday_policy: HolidayPolicy::ShiftNextBusinessDay,
+    };
+    let created = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(&fx.requester, custom_req.clone()).expect("sign custom"),
+        )
+        .await
+        .expect("create custom calendar schedule")
+        .into_schedule();
+    assert_eq!(created.calendar.as_ref(), Some(&custom_cal));
+    assert_eq!(created.holiday_policy, HolidayPolicy::ShiftNextBusinessDay);
+    // 2026-01-01 is holiday, 2026-01-02 is ExactDate, 2026-01-03/04 weekend -> Monday 2026-01-05 09:00 UTC.
+    assert_eq!(
+        created.next_run_at,
+        Some(utc_ms_for_calendar_spec(2026, 1, 5, 9, 0, 0))
+    );
+
+    let by_id = fx
+        .store
+        .get_schedule_by_id(created.id)
+        .await
+        .expect("get_schedule_by_id")
+        .expect("schedule exists");
+    assert_eq!(by_id.calendar, Some(custom_cal.clone()));
+    assert_eq!(by_id.holiday_policy, HolidayPolicy::ShiftNextBusinessDay);
+
+    let by_name = fx
+        .store
+        .get_schedule_by_name("cal_roundtrip")
+        .await
+        .expect("get_schedule_by_name")
+        .expect("schedule exists");
+    assert_eq!(by_name.calendar, Some(custom_cal.clone()));
+    assert_eq!(by_name.holiday_policy, HolidayPolicy::ShiftNextBusinessDay);
+
+    let page = fx
+        .store
+        .list_schedules(ScheduleListQuery::default())
+        .await
+        .expect("list_schedules");
+    assert_eq!(page.schedules.len(), 1);
+    assert_eq!(page.schedules[0].calendar, Some(custom_cal.clone()));
+    assert_eq!(
+        page.schedules[0].holiday_policy,
+        HolidayPolicy::ShiftNextBusinessDay
+    );
+
+    // 2. Idempotent replay succeeds; mismatched calendar or holiday_policy returns ParameterConflict.
+    let replay = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(&fx.requester, custom_req.clone()).expect("sign replay"),
+        )
+        .await
+        .expect("idempotent replay");
+    assert!(replay.is_existing());
+
+    let mut wrong_policy = custom_req.clone();
+    wrong_policy.holiday_policy = HolidayPolicy::Skip;
+    let err_policy = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(&fx.requester, wrong_policy).expect("sign wrong policy"),
+        )
+        .await
+        .expect_err("wrong holiday_policy must conflict");
+    assert!(matches!(err_policy, PromiseStoreError::ParameterConflict));
+
+    let mut wrong_cal = custom_req;
+    wrong_cal.calendar = Some(HolidayCalendar::uk_bank());
+    let err_cal = fx
+        .store
+        .create_schedule(SignedRequest::sign(&fx.requester, wrong_cal).expect("sign wrong cal"))
+        .await
+        .expect_err("wrong calendar must conflict");
+    assert!(matches!(err_cal, PromiseStoreError::ParameterConflict));
+
+    // 3. Active window completion clears next_run_at cleanly during tick_schedules,
+    //    and MisfirePolicy::FireOnce handles an ended active window without error.
+    let two_day_cal = HolidayCalendar::new("two_day").with_active_window(
+        DateRange::new(
+            CalendarDate::parse("2026-01-01").expect("w1"),
+            CalendarDate::parse("2026-01-02").expect("w2"),
+        )
+        .expect("win"),
+    );
+    let win_sched = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateScheduleRequest {
+                    unique_name: "cal_window".to_owned(),
+                    cron: "0 9 * * *".to_owned(),
+                    timezone: "UTC".to_owned(),
+                    action_name: "window_act".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("win"),
+                    metadata: BTreeMap::new(),
+                    promise_timeout_ms: 60_000,
+                    overlap_policy: OverlapPolicy::Allow,
+                    misfire_policy: MisfirePolicy::FireOnce,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    calendar: Some(two_day_cal.clone()),
+                    holiday_policy: HolidayPolicy::Skip,
+                },
+            )
+            .expect("sign window schedule"),
+        )
+        .await
+        .expect("create window schedule")
+        .into_schedule();
+    assert_eq!(
+        win_sched.next_run_at,
+        Some(utc_ms_for_calendar_spec(2026, 1, 1, 9, 0, 0))
+    );
+
+    let misfire_win_sched = fx
+        .store
+        .create_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateScheduleRequest {
+                    unique_name: "cal_misfire_window".to_owned(),
+                    cron: "0 9 * * *".to_owned(),
+                    timezone: "UTC".to_owned(),
+                    action_name: "window_misfire_act".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("misfire"),
+                    metadata: BTreeMap::new(),
+                    promise_timeout_ms: 60_000,
+                    overlap_policy: OverlapPolicy::Allow,
+                    misfire_policy: MisfirePolicy::FireOnce,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    calendar: Some(two_day_cal),
+                    holiday_policy: HolidayPolicy::Skip,
+                },
+            )
+            .expect("sign misfire window schedule"),
+        )
+        .await
+        .expect("create misfire window schedule")
+        .into_schedule();
+
+    // Advance past 2026-01-01 09:00 UTC -> fires both schedules, advances next_run_at to 2026-01-02 09:00 UTC.
+    let target_day1 = utc_ms_for_calendar_spec(2026, 1, 1, 9, 0, 0);
+    fx.advance_ms(target_day1 - fx.now_ms());
+    let tick1 = fx.store.tick_schedules().await.expect("tick day 1");
+    assert_eq!(tick1.fired_promise_ids.len(), 2);
+
+    let win_after_1 = fx
+        .store
+        .get_schedule_by_id(win_sched.id)
+        .await
+        .expect("get win_sched")
+        .expect("exists");
+    assert_eq!(
+        win_after_1.next_run_at,
+        Some(utc_ms_for_calendar_spec(2026, 1, 2, 9, 0, 0))
+    );
+
+    // Pause cal_window, advance past the active window end (2026-01-04 12:00 UTC),
+    // verify cal_misfire_window fires once and clears next_run_at to None,
+    // and verify resuming cal_window fails with InvalidSchedule.
+    fx.store
+        .pause_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                PauseScheduleRequest {
+                    schedule_id: win_sched.id,
+                },
+            )
+            .expect("sign pause"),
+        )
+        .await
+        .expect("pause win_sched");
+
+    let target_after_window = utc_ms_for_calendar_spec(2026, 1, 4, 12, 0, 0);
+    fx.advance_ms(target_after_window - fx.now_ms());
+    let tick2 = fx
+        .store
+        .tick_schedules()
+        .await
+        .expect("tick after window end");
+    assert_eq!(tick2.fired_promise_ids.len(), 1);
+
+    let misfire_after_2 = fx
+        .store
+        .get_schedule_by_id(misfire_win_sched.id)
+        .await
+        .expect("get misfire_win_sched")
+        .expect("exists");
+    assert_eq!(misfire_after_2.next_run_at, None);
+
+    let resume_err = fx
+        .store
+        .resume_schedule(
+            SignedRequest::sign(
+                &fx.requester,
+                ResumeScheduleRequest {
+                    schedule_id: win_sched.id,
+                },
+            )
+            .expect("sign resume"),
+        )
+        .await
+        .expect_err("resuming expired active window must fail");
+    assert!(matches!(
+        resume_err,
+        PromiseStoreError::InvalidSchedule { .. }
+    ));
+
+    // 4. Calendar validation and PromiseConfig limit enforcement.
+    fx.cleanup().await;
+    let tight_config = PromiseConfig::default()
+        .with_max_calendar_rules(1)
+        .with_max_calendar_active_windows(1)
+        .with_max_calendar_json_bytes(128);
+    let Some(fx_lim) = setup_driver_with_config::<D>(true, tight_config).await else {
+        return;
+    };
+
+    let too_many_rules = HolidayCalendar::new("two_rules")
+        .with_rule(HolidayRule::ExactDate(
+            CalendarDate::parse("2026-01-01").expect("r1"),
+        ))
+        .with_rule(HolidayRule::ExactDate(
+            CalendarDate::parse("2026-01-02").expect("r2"),
+        ));
+    let lim_err = fx_lim
+        .store
+        .create_schedule(
+            SignedRequest::sign(
+                &fx_lim.requester,
+                CreateScheduleRequest {
+                    unique_name: "cal_too_many_rules".to_owned(),
+                    cron: "0 9 * * *".to_owned(),
+                    timezone: "UTC".to_owned(),
+                    action_name: "act".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("x"),
+                    metadata: BTreeMap::new(),
+                    promise_timeout_ms: 60_000,
+                    overlap_policy: OverlapPolicy::Allow,
+                    misfire_policy: MisfirePolicy::FireOnce,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    calendar: Some(too_many_rules),
+                    holiday_policy: HolidayPolicy::Skip,
+                },
+            )
+            .expect("sign too_many_rules"),
+        )
+        .await
+        .expect_err("exceeding max_calendar_rules must fail");
+    assert!(matches!(lim_err, PromiseStoreError::LimitExceeded));
+
+    fx_lim.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_external_triggers_and_metrics<D: PromiseStoreDriver>() {
+    let config = PromiseConfig::default().with_max_list_limit(2);
+    let Some(fx) = setup_driver_with_config::<D>(true, config).await else {
+        return;
+    };
+
+    // Baseline wall clock is 2026-01-01T00:00:00Z (INITIAL_WALL_SECS).
+    let day1 = CalendarDate::parse("2026-01-01").expect("day1");
+    let day2 = CalendarDate::parse("2026-01-02").expect("day2");
+    let deadline = fx.now_ms() + 120_000;
+
+    // 1. Gated task without start_at: parked until triggered, idempotent replay, conflict rejection.
+    let gated_req = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "trig_gated".to_owned(),
+            root_scope: "trig_gated".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "approve".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: PromisePayload::text("init"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: true,
+            scope: None,
+        },
+    )
+    .expect("sign gated task");
+    let gated = fx
+        .store
+        .create_task(gated_req)
+        .await
+        .expect("create gated task")
+        .into_promise();
+    assert!(gated.awaiting_trigger);
+    assert_eq!(gated.trigger_payload, None);
+    assert_eq!(gated.triggered_at, None);
+
+    // Mismatched awaiting_trigger on idempotent replay returns ParameterConflict.
+    let conflict_req = SignedRequest::sign(
+        &fx.requester,
+        CreateTaskRequest {
+            unique_name: "trig_gated".to_owned(),
+            root_scope: "trig_gated".to_owned(),
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: "approve".to_owned(),
+            version: "1.0.0".to_owned(),
+            data: PromisePayload::text("init"),
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
+        },
+    )
+    .expect("sign conflict task");
+    assert_eq!(
+        fx.store.create_task(conflict_req).await,
+        Err(PromiseStoreError::ParameterConflict)
+    );
+
+    assert_eq!(
+        fx.store
+            .poll_pending_task(&[("approve".to_owned(), "1.0.0".to_owned())])
+            .await
+            .expect("poll"),
+        None
+    );
+    assert_eq!(
+        fx.store
+            .lock_task(sign_lock(&fx.worker_a, gated.id, 10_000))
+            .await,
+        Err(PromiseStoreError::AwaitingTrigger { start_at: None })
+    );
+
+    let payload_a = Some(PromisePayload::binary(b"approved-bytes"));
+    let trigger_ts = fx.now_ms();
+    let triggered = fx
+        .store
+        .trigger_promise(
+            SignedRequest::sign(
+                &fx.unrelated,
+                TriggerPromiseRequest {
+                    target: TriggerTarget::ByName("TRIG_GATED".to_owned()),
+                    trigger_payload: payload_a.clone(),
+                    idempotency_key: Some("evt-1".to_owned()),
+                },
+            )
+            .expect("sign trigger"),
+        )
+        .await
+        .expect("trigger_promise");
+    assert!(triggered.is_triggered());
+    assert!(!triggered.promise().awaiting_trigger);
+    assert_eq!(triggered.promise().trigger_payload, payload_a);
+    assert_eq!(triggered.promise().triggered_at, Some(trigger_ts));
+
+    // Idempotent replay with identical payload returns AlreadyTriggered and writes no extra audit row.
+    let replayed = fx
+        .store
+        .trigger_promise(
+            SignedRequest::sign(
+                &fx.unrelated,
+                TriggerPromiseRequest {
+                    target: TriggerTarget::ById(gated.id),
+                    trigger_payload: payload_a.clone(),
+                    idempotency_key: None,
+                },
+            )
+            .expect("sign replay trigger"),
+        )
+        .await
+        .expect("replay trigger");
+    assert!(replayed.is_already_triggered());
+    let audit = fx
+        .store
+        .list_audit_events(AuditEventQuery::default().for_promise(gated.id))
+        .await
+        .expect("list audit");
+    assert_eq!(
+        audit
+            .events
+            .iter()
+            .filter(|e| e.event_type == AuditEventType::PromiseTriggered)
+            .count(),
+        1
+    );
+
+    // Differing payload returns ParameterConflict.
+    let conflict_trigger = fx
+        .store
+        .trigger_promise(
+            SignedRequest::sign(
+                &fx.unrelated,
+                TriggerPromiseRequest {
+                    target: TriggerTarget::ById(gated.id),
+                    trigger_payload: Some(PromisePayload::text("different")),
+                    idempotency_key: None,
+                },
+            )
+            .expect("sign conflict trigger"),
+        )
+        .await;
+    assert_eq!(conflict_trigger, Err(PromiseStoreError::ParameterConflict));
+
+    // Task is now claimable and preserves trigger_payload and triggered_at across SQL reload.
+    let polled = fx
+        .store
+        .poll_pending_task(&[("approve".to_owned(), "1.0.0".to_owned())])
+        .await
+        .expect("poll after trigger")
+        .expect("gated task claimable");
+    assert_eq!(polled.id, gated.id);
+    assert_eq!(polled.trigger_payload, payload_a);
+    assert_eq!(polled.triggered_at, Some(trigger_ts));
+    let locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, gated.id, 10_000))
+        .await
+        .expect("lock triggered task");
+    assert_eq!(locked.trigger_payload, payload_a);
+    assert_eq!(locked.triggered_at, Some(trigger_ts));
+
+    // 2. Gated task with fallback start_at: claimable once now >= start_at, clearing awaiting_trigger.
+    let fallback_start = fx.now_ms() + 5_000;
+    let fallback = fx
+        .store
+        .create_task(
+            SignedRequest::sign(
+                &fx.requester,
+                CreateTaskRequest {
+                    unique_name: "trig_fallback".to_owned(),
+                    root_scope: "trig_fallback".to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: "fallback_act".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    data: PromisePayload::text("fb"),
+                    metadata: BTreeMap::new(),
+                    start_at: Some(fallback_start),
+                    deadline: Some(fallback_start + 60_000),
+                    document: PromiseDocument::None,
+                    retry_policy: None,
+                    quarantine_policy: None,
+                    ancestry_group_id: None,
+                    awaiting_trigger: true,
+                    scope: None,
+                },
+            )
+            .expect("sign fallback task"),
+        )
+        .await
+        .expect("create fallback task")
+        .into_promise();
+
+    assert_eq!(
+        fx.store
+            .lock_task(sign_lock(&fx.worker_a, fallback.id, 10_000))
+            .await,
+        Err(PromiseStoreError::AwaitingTrigger {
+            start_at: Some(fallback_start)
+        })
+    );
+    fx.advance_ms(5_500);
+    let fb_polled = fx
+        .store
+        .poll_pending_task(&[("fallback_act".to_owned(), "1.0.0".to_owned())])
+        .await
+        .expect("poll fallback")
+        .expect("fallback claimable");
+    assert_eq!(fb_polled.id, fallback.id);
+    let fb_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.worker_a, fallback.id, 10_000))
+        .await
+        .expect("lock fallback task");
+    assert!(!fb_locked.awaiting_trigger);
+    assert_eq!(fb_locked.triggered_at, None);
+    assert_eq!(fb_locked.trigger_payload, None);
+
+    // Late trigger on fallback-claimed task returns NotAwaitingTrigger.
+    assert_eq!(
+        fx.store
+            .trigger_promise(
+                SignedRequest::sign(
+                    &fx.unrelated,
+                    TriggerPromiseRequest {
+                        target: TriggerTarget::ById(fallback.id),
+                        trigger_payload: Some(PromisePayload::text("late")),
+                        idempotency_key: None,
+                    },
+                )
+                .expect("sign late trigger"),
+            )
+            .await,
+        Err(PromiseStoreError::NotAwaitingTrigger)
+    );
+
+    // 3. Operational metrics and dead-letter listing across UTC dates, filters, and cursors.
+    let q_policy = QuarantinePolicy {
+        failure_threshold: 1,
+        recovery_successes: 1,
+        probe_every_n: 2,
+        window_ms: None,
+    };
+    let create_and_settle =
+        |name: &str, action: &str, group: Option<&str>, q_pol: Option<QuarantinePolicy>| {
+            SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: name.to_owned(),
+                    root_scope: name.to_owned(),
+                    parent: None,
+                    parent_fence: None,
+                    detached: false,
+                    action_name: action.to_owned(),
+                    version: Some("1.0.0".to_owned()),
+                    data: PromisePayload::text(name),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    quarantine_policy: q_pol,
+                    ancestry_group_id: group.map(str::to_owned),
+                    awaiting_trigger: false,
+                    scope: None,
+                },
+            )
+            .expect("sign metric promise")
+        };
+
+    let p_res = fx
+        .store
+        .create_promise(create_and_settle("m_res", "email", Some("grp-1"), None))
+        .await
+        .expect("create m_res")
+        .into_promise();
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p_res.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::Resolved,
+                    result: None,
+                },
+            )
+            .expect("sign settle"),
+        )
+        .await
+        .expect("resolve m_res");
+
+    fx.advance_ms(1_000);
+    let p_fail1 = fx
+        .store
+        .create_promise(create_and_settle(
+            "m_fail1",
+            "charge",
+            Some("grp-1"),
+            Some(q_policy),
+        ))
+        .await
+        .expect("create m_fail1")
+        .into_promise();
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p_fail1.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::RejectedFailed,
+                    result: Some(PromisePayload::text("boom1")),
+                },
+            )
+            .expect("sign settle fail1"),
+        )
+        .await
+        .expect("fail m_fail1");
+
+    fx.advance_ms(1_000);
+    let p_cancel = fx
+        .store
+        .create_promise(create_and_settle("m_cancel", "notify", Some("grp-1"), None))
+        .await
+        .expect("create m_cancel")
+        .into_promise();
+    fx.store
+        .cancel(
+            SignedRequest::sign(
+                &fx.requester,
+                CancelPromiseRequest {
+                    promise_id: p_cancel.id,
+                    fence: None,
+                    result: None,
+                },
+            )
+            .expect("sign cancel"),
+        )
+        .await
+        .expect("cancel m_cancel");
+
+    fx.advance_ms(1_000);
+    let p_fail2 = fx
+        .store
+        .create_promise(create_and_settle("m_fail2", "email", Some("grp-2"), None))
+        .await
+        .expect("create m_fail2")
+        .into_promise();
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p_fail2.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::RejectedFailed,
+                    result: Some(PromisePayload::text("boom2")),
+                },
+            )
+            .expect("sign settle fail2"),
+        )
+        .await
+        .expect("fail m_fail2");
+
+    // Advance to Day 2 (2026-01-02 01:00:00Z) and settle a Day 2 failure.
+    let day2_ts = utc_ms_for_calendar_spec(2026, 1, 2, 1, 0, 0);
+    fx.advance_ms(day2_ts - fx.now_ms());
+    let p_day2 = fx
+        .store
+        .create_promise(create_and_settle("m_day2", "notify", Some("grp-2"), None))
+        .await
+        .expect("create m_day2")
+        .into_promise();
+    fx.store
+        .settle_promise(
+            SignedRequest::sign(
+                &fx.requester,
+                SettlePromiseRequest {
+                    promise_id: p_day2.id,
+                    version: "1.0.0".to_owned(),
+                    status: PromiseStatus::RejectedFailed,
+                    result: Some(PromisePayload::text("day2")),
+                },
+            )
+            .expect("sign settle day2"),
+        )
+        .await
+        .expect("fail m_day2");
+
+    let day1_metrics = fx
+        .store
+        .get_operational_metrics(OperationalMetricsQuery {
+            time_filter: MetricsTimeFilter::Date(day1),
+            action_name: None,
+            root_scope: None,
+            ancestry_group_id: None,
+        })
+        .await
+        .expect("day1 metrics");
+    assert_eq!(
+        day1_metrics,
+        OperationalMetrics {
+            pending: 2,
+            awaiting_trigger: 0,
+            locked: 2,
+            resolved: 1,
+            rejected_failed: 2,
+            rejected_timeout: 0,
+            rejected_cancelled: 1,
+            active_quarantines: 1,
+            total_dead_letters: 2,
+            by_action: vec![
+                ActionFailureCount {
+                    action_name: "charge".to_owned(),
+                    failed: 1,
+                    timeout: 0,
+                    cancelled: 0,
+                },
+                ActionFailureCount {
+                    action_name: "email".to_owned(),
+                    failed: 1,
+                    timeout: 0,
+                    cancelled: 0,
+                },
+                ActionFailureCount {
+                    action_name: "notify".to_owned(),
+                    failed: 0,
+                    timeout: 0,
+                    cancelled: 1,
+                },
+            ],
+        }
+    );
+
+    let day2_metrics = fx
+        .store
+        .get_operational_metrics(OperationalMetricsQuery {
+            time_filter: MetricsTimeFilter::Date(day2),
+            action_name: None,
+            root_scope: None,
+            ancestry_group_id: None,
+        })
+        .await
+        .expect("day2 metrics");
+    assert_eq!(day2_metrics.rejected_failed, 1);
+    assert_eq!(day2_metrics.active_quarantines, 1);
+
+    // Invalid DateRange returns InvalidQuery.
+    assert!(matches!(
+        fx.store
+            .get_operational_metrics(OperationalMetricsQuery {
+                time_filter: MetricsTimeFilter::DateRange {
+                    start_ms: 2_000,
+                    end_ms: 1_000,
+                },
+                ..OperationalMetricsQuery::default()
+            })
+            .await,
+        Err(PromiseStoreError::InvalidQuery { .. })
+    ));
+
+    // Dead-letter pagination with max_list_limit = 2 over all 3 failed promises (DESC).
+    let page1 = fx
+        .store
+        .list_dead_letters(DeadLetterQuery {
+            limit: 10,
+            ..DeadLetterQuery::default()
+        })
+        .await
+        .expect("dead letters page1");
+    assert_eq!(page1.items.len(), 2);
+    assert_eq!(page1.items[0].id, p_day2.id);
+    assert_eq!(page1.items[1].id, p_fail2.id);
+    let cursor1 = page1.next_cursor.expect("page1 next_cursor");
+    assert!(!cursor1.contains(':'));
+
+    let page2 = fx
+        .store
+        .list_dead_letters(DeadLetterQuery {
+            limit: 10,
+            cursor: Some(cursor1),
+            ..DeadLetterQuery::default()
+        })
+        .await
+        .expect("dead letters page2");
+    assert_eq!(page2.items.len(), 1);
+    assert_eq!(page2.items[0].id, p_fail1.id);
+    assert_eq!(page2.next_cursor, None);
+
+    // Malformed cursor returns InvalidQuery.
+    assert!(matches!(
+        fx.store
+            .list_dead_letters(DeadLetterQuery {
+                cursor: Some("bad-cursor".to_owned()),
+                ..DeadLetterQuery::default()
+            })
+            .await,
+        Err(PromiseStoreError::InvalidQuery { .. })
+    ));
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_audit_streaming_and_pruning<D: PromiseStoreDriver>() {
+    let config = PromiseConfig::default()
+        .with_max_list_limit(2)
+        .with_max_audit_page_size(2)
+        .with_audit_delete_batch_size(2);
+    let Some(fx) = setup_driver_with_config::<D>(true, config).await else {
+        return;
+    };
+
+    let day1 = CalendarDate::parse("2026-06-15").expect("day1");
+    let (day1_start, day1_end) = day1.utc_day_bounds_ms().expect("day1 bounds");
+    let now = fx.now_ms();
+    if day1_start + 1_000 > now {
+        fx.advance_ms((day1_start + 1_000) - now);
+    }
+
+    // Create and lock root task "orders" so children share root_scope = "orders".
+    let orders_root_id = fx
+        .store
+        .create_task(sign_root_task(
+            &fx.requester,
+            "orders",
+            b"root",
+            Some(fx.now_ms() + 86_400_000),
+        ))
+        .await
+        .expect("create orders root task")
+        .id();
+    let orders_root_locked = fx
+        .store
+        .lock_task(sign_lock(&fx.requester, orders_root_id, 3_600_000))
+        .await
+        .expect("lock orders root task");
+    let orders_root_fence = orders_root_locked.task.as_ref().expect("root task").fence;
+
+    let create_and_maybe_settle =
+        |unique_name: &str,
+         action_name: &str,
+         ancestry_group_id: Option<&str>,
+         settle_as: Option<PromiseStatus>| {
+            let (root_scope, parent, parent_fence, detached) =
+                if let Some((scope, _)) = unique_name.split_once('.') {
+                    (
+                        scope.to_owned(),
+                        Some(orders_root_id),
+                        Some(orders_root_fence),
+                        true,
+                    )
+                } else {
+                    (unique_name.to_owned(), None, None, false)
+                };
+            let req = SignedRequest::sign(
+                &fx.requester,
+                CreatePromiseRequest {
+                    unique_name: unique_name.to_owned(),
+                    root_scope,
+                    parent,
+                    parent_fence,
+                    detached,
+                    action_name: action_name.to_owned(),
+                    version: Some(String::from("1.0.0")),
+                    data: PromisePayload::text(unique_name),
+                    metadata: BTreeMap::new(),
+                    start_at: None,
+                    deadline: Some(fx.now_ms() + 60_000),
+                    document: PromiseDocument::None,
+                    quarantine_policy: None,
+                    ancestry_group_id: ancestry_group_id.map(str::to_owned),
+                    awaiting_trigger: false,
+                    scope: None,
+                },
+            )
+            .expect("sign create");
+            let settle_signer = fx.requester.clone();
+            let store = Arc::clone(&fx.store);
+            async move {
+                let id = store
+                    .create_promise(req)
+                    .await
+                    .expect("create promise")
+                    .id();
+                if let Some(status) = settle_as {
+                    let settle_req = SignedRequest::sign(
+                        &settle_signer,
+                        SettlePromiseRequest {
+                            promise_id: id,
+                            version: String::from("1.0.0"),
+                            status,
+                            result: Some(PromisePayload::text("done")),
+                        },
+                    )
+                    .expect("sign settle");
+                    store
+                        .settle_promise(settle_req)
+                        .await
+                        .expect("settle promise");
+                }
+                id
+            }
+        };
+
+    // 1. Paginated promise listing with date, status, action_name, root_scope, ancestry_group_id.
+    create_and_maybe_settle(
+        "orders.1",
+        "charge",
+        Some("grp-alpha"),
+        Some(PromiseStatus::Resolved),
+    )
+    .await;
+    fx.advance_ms(1_000);
+    create_and_maybe_settle(
+        "orders.2",
+        "charge",
+        Some("grp-alpha"),
+        Some(PromiseStatus::Resolved),
+    )
+    .await;
+    fx.advance_ms(1_000);
+    create_and_maybe_settle("orders.3", "charge", Some("grp-alpha"), None).await;
+    fx.advance_ms(1_000);
+    create_and_maybe_settle(
+        "billing",
+        "invoice",
+        Some("grp-beta"),
+        Some(PromiseStatus::Resolved),
+    )
+    .await;
+    fx.advance_ms(1_000);
+    create_and_maybe_settle(
+        "orders.4",
+        "charge",
+        Some("grp-alpha"),
+        Some(PromiseStatus::Resolved),
+    )
+    .await;
+
+    // Move to day 2 and create another matching promise outside day1.
+    let now2 = fx.now_ms();
+    fx.advance_ms((day1_end + 5_000).saturating_sub(now2));
+    create_and_maybe_settle(
+        "orders-day2",
+        "charge",
+        Some("grp-alpha"),
+        Some(PromiseStatus::Resolved),
+    )
+    .await;
+
+    let filter = PromiseStreamFilter::default()
+        .with_time_filter(MetricsTimeFilter::Date(day1))
+        .with_status(PromiseStatus::Resolved)
+        .with_action_name("charge")
+        .with_root_scope("ORDERS")
+        .with_ancestry_group_id("grp-alpha")
+        .with_page_size(10);
+    let mut streamed_names = Vec::new();
+    let mut cursor = None;
+    loop {
+        let page = fx
+            .store
+            .list_promises_page(filter.clone(), cursor)
+            .await
+            .expect("list promises page");
+        assert!(
+            page.items.len() <= 2,
+            "page size must be clamped to max_list_limit (2)"
+        );
+        streamed_names.extend(page.items.into_iter().map(|p| p.unique_name));
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(streamed_names, vec!["orders.1", "orders.2", "orders.4"]);
+
+    // Malformed cursor returns InvalidQuery.
+    assert!(matches!(
+        fx.store
+            .list_promises_page(
+                PromiseStreamFilter::default(),
+                Some(String::from("malformed-cursor")),
+            )
+            .await,
+        Err(PromiseStoreError::InvalidQuery { .. })
+    ));
+
+    // 2. Filtered audit streaming by ancestry_group_id + event_type.
+    let mut grp_beta_settled = Vec::new();
+    let mut after_seq = None;
+    loop {
+        let page = fx
+            .store
+            .list_audit_page(
+                AuditStreamFilter::default()
+                    .with_ancestry_group_id("grp-beta")
+                    .with_event_type(AuditEventType::Settled)
+                    .with_page_size(1),
+                after_seq,
+            )
+            .await
+            .expect("list audit page");
+        assert!(page.events.len() <= 1);
+        grp_beta_settled.extend(page.events);
+        after_seq = page.next_after_seq;
+        if after_seq.is_none() {
+            break;
+        }
+    }
+    assert_eq!(grp_beta_settled.len(), 1);
+    assert_eq!(grp_beta_settled[0].root_scope, "billing");
+
+    // 3. Audit pruning: empty ByIds, chunked ByIds (> batch_size=2), Matching(ancestry_group_id), and All.
+    assert_eq!(
+        fx.store
+            .delete_audit_logs(AuditDeleteFilter::ByIds(Vec::new()))
+            .await
+            .expect("empty ByIds"),
+        0
+    );
+
+    let mut all_events = Vec::new();
+    let mut after = None;
+    loop {
+        let page = fx
+            .store
+            .list_audit_page(AuditStreamFilter::default(), after)
+            .await
+            .expect("list all audit events");
+        all_events.extend(page.events);
+        after = page.next_after_seq;
+        if after.is_none() {
+            break;
+        }
+    }
+    // 2 events for orders root (Created, Locked) + 11 events for the 6 promises = 13 events.
+    let total_initial = all_events.len();
+    assert_eq!(total_initial, 13);
+    let max_seq_before_delete = all_events.iter().map(|e| e.seq).max().unwrap_or(0);
+    assert_eq!(max_seq_before_delete, 13);
+
+    // Chunked ByIds deletes 3 rows across two batches (batch_size = 2) inside one transaction.
+    let first_three_ids: Vec<_> = all_events.iter().take(3).map(|e| e.event_id).collect();
+    assert_eq!(
+        fx.store
+            .delete_audit_logs(AuditDeleteFilter::ByIds(first_three_ids))
+            .await
+            .expect("chunked ByIds delete"),
+        3
+    );
+
+    // Matching(ancestry_group_id = "grp-beta") uses portable subquery and deletes 2 billing events.
+    assert_eq!(
+        fx.store
+            .delete_audit_logs(AuditDeleteFilter::Matching(
+                AuditStreamFilter::default().with_ancestry_group_id("grp-beta"),
+            ))
+            .await
+            .expect("matching ancestry delete"),
+        2
+    );
+
+    // Delete all remaining audit rows.
+    assert_eq!(
+        fx.store
+            .delete_audit_logs(AuditDeleteFilter::All)
+            .await
+            .expect("delete all audit logs"),
+        8
+    );
+    let after_clear = fx
+        .store
+        .list_audit_page(AuditStreamFilter::default(), None)
+        .await
+        .expect("list audit after clear");
+    assert_eq!(after_clear.events.len(), 0);
+
+    // 4. Creating a new promise after AuditDeleteFilter::All allocates strictly higher seq.
+    create_and_maybe_settle("orders-99", "charge", None, None).await;
+    let newest = fx
+        .store
+        .list_audit_page(AuditStreamFilter::default(), None)
+        .await
+        .expect("list audit after recreate");
+    assert_eq!(newest.events.len(), 1);
+    assert!(
+        newest.events[0].seq > max_seq_before_delete,
+        "expected new seq {} > previous max {}",
+        newest.events[0].seq,
+        max_seq_before_delete
+    );
+
+    fx.cleanup().await;
+}
+
+#[allow(clippy::too_many_lines)]
+async fn spec_quarantine_cursor_pagination<D: PromiseStoreDriver>() {
+    let config = PromiseConfig::default().with_max_quarantine_page_size(2);
+    let Some(fx) = setup_driver_with_config::<D>(true, config).await else {
+        return;
+    };
+
+    let q_policy = QuarantinePolicy {
+        failure_threshold: 1,
+        probe_every_n: 5,
+        recovery_successes: 1,
+        window_ms: None,
+    };
+
+    let mut scope_roots = BTreeMap::new();
+    for scope in ["qc_scope_a", "qc_scope_b"] {
+        let root = fx
+            .store
+            .create_task(
+                SignedRequest::sign(
+                    &fx.requester,
+                    CreateTaskRequest {
+                        unique_name: scope.to_owned(),
+                        root_scope: scope.to_owned(),
+                        parent: None,
+                        parent_fence: None,
+                        detached: false,
+                        action_name: "root".to_owned(),
+                        version: "1.0.0".to_owned(),
+                        data: PromisePayload::text("root"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(fx.now_ms() + 60_000),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: None,
+                        ancestry_group_id: None,
+                        awaiting_trigger: false,
+                        scope: None,
+                    },
+                )
+                .expect("sign root"),
+            )
+            .await
+            .expect("create root")
+            .into_promise();
+        let locked = fx
+            .store
+            .lock_task(sign_lock(&fx.worker_a, root.id, 60_000))
+            .await
+            .expect("lock root");
+        scope_roots.insert(
+            scope.to_owned(),
+            (locked.id, locked.task.as_ref().expect("task").fence),
+        );
+    }
+
+    let entries = [
+        ("alpha", "1.0.0", "qc_scope_a"),
+        ("alpha", "1.0.0", "qc_scope_b"),
+        ("alpha", "2.0.0", "qc_scope_a"),
+        ("beta", "1.0.0", "qc_scope_a"),
+        ("delta", "1.0.0", "qc_scope_a"),
+        ("gamma", "1.0.0", "qc_scope_a"),
+    ];
+    for (idx, (action_name, version, scope)) in entries.into_iter().enumerate() {
+        let (root_id, root_fence) = scope_roots[scope];
+        let child = fx
+            .store
+            .create_task(
+                SignedRequest::sign(
+                    &fx.worker_a,
+                    CreateTaskRequest {
+                        unique_name: format!("{scope}.qc_{idx}"),
+                        root_scope: scope.to_owned(),
+                        parent: Some(root_id),
+                        parent_fence: Some(root_fence),
+                        detached: true,
+                        action_name: action_name.to_owned(),
+                        version: version.to_owned(),
+                        data: PromisePayload::text("fail"),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(fx.now_ms() + 60_000),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: Some(q_policy),
+                        ancestry_group_id: None,
+                        awaiting_trigger: false,
+                        scope: None,
+                    },
+                )
+                .expect("sign child"),
+            )
+            .await
+            .expect("create child")
+            .into_promise();
+        let locked = fx
+            .store
+            .lock_task(sign_lock(&fx.worker_b, child.id, 10_000))
+            .await
+            .expect("lock child");
+        fx.store
+            .settle_task(
+                SignedRequest::sign(
+                    &fx.worker_b,
+                    SettleTaskRequest {
+                        promise_id: child.id,
+                        fence: locked.task.as_ref().expect("task").fence,
+                        version: version.to_owned(),
+                        status: TaskStatus::Failed,
+                        result: Some(PromisePayload::text("boom")),
+                        retryable: false,
+                    },
+                )
+                .expect("sign settle"),
+            )
+            .await
+            .expect("settle child");
+    }
+
+    // Clear "delta" so only 5 entries remain Quarantined.
+    let _ = fx
+        .store
+        .clear_quarantine(
+            SignedRequest::sign(
+                &fx.requester,
+                ClearQuarantineRequest {
+                    action_name: "delta".to_owned(),
+                    version: "1.0.0".to_owned(),
+                    scope_key: "qc_scope_a".to_owned(),
+                },
+            )
+            .expect("sign clear"),
+        )
+        .await
+        .expect("clear delta");
+
+    let mut collected = Vec::new();
+    let mut cursor = None;
+    let mut page_count = 0usize;
+    loop {
+        let mut query = QuarantineListQuery::default()
+            .with_status(QuarantineStatus::Quarantined)
+            .with_limit(10);
+        if let Some(c) = cursor {
+            query = query.with_cursor(c);
+        }
+        let page = fx
+            .store
+            .list_quarantines(query)
+            .await
+            .expect("list_quarantines page");
+        assert!(
+            page.records.len() <= 2,
+            "must clamp to max_quarantine_page_size"
+        );
+        page_count += 1;
+        collected.extend(
+            page.records
+                .into_iter()
+                .map(|r| (r.action_name, r.version, r.scope_key)),
+        );
+        cursor = page.next_cursor;
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(page_count, 3);
+    assert_eq!(
+        collected,
+        vec![
+            (
+                "alpha".to_owned(),
+                "1.0.0".to_owned(),
+                "qc_scope_a".to_owned()
+            ),
+            (
+                "alpha".to_owned(),
+                "1.0.0".to_owned(),
+                "qc_scope_b".to_owned()
+            ),
+            (
+                "alpha".to_owned(),
+                "2.0.0".to_owned(),
+                "qc_scope_a".to_owned()
+            ),
+            (
+                "beta".to_owned(),
+                "1.0.0".to_owned(),
+                "qc_scope_a".to_owned()
+            ),
+            (
+                "gamma".to_owned(),
+                "1.0.0".to_owned(),
+                "qc_scope_a".to_owned()
+            ),
+        ]
+    );
+
+    // Invalid cursor must return InvalidQuery even when limit is 0.
+    assert!(matches!(
+        fx.store
+            .list_quarantines(
+                QuarantineListQuery::default()
+                    .with_limit(0)
+                    .with_cursor("invalid-cursor"),
+            )
+            .await,
+        Err(PromiseStoreError::InvalidQuery { .. })
+    ));
 
     fx.cleanup().await;
 }

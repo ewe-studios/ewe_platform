@@ -7,7 +7,7 @@
 //! `specifications/completed/71-durable-streams-in-valtron/features/08-conformance/report.md`.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CloseRequest, CreateSpec, DurableService, DurableStream, DurableStreams,
     MemoryVfs, ReadFrom, ReadLimit, ReadPage, ReadRequest, StreamName,
 };

@@ -1,7 +1,7 @@
 //! A Durable Object (DO) SQLite executor for the Durable Streams SQL virtual
 //! file system (VFS).
 //!
-//! The VFS engine lives in `foundation_core::durable::sql`. This module maps its
+//! The VFS engine lives in `foundation_core::durable::streams::sql`. This module maps its
 //! three calls to the Durable Object SQLite storage application programming
 //! interface (API):
 //!
@@ -17,7 +17,9 @@
 //! `transactionSync`. The binding in `crate::wasm::bindgen::do_sql` adds it.
 
 use foundation_compact::SendWrapper;
-use foundation_core::durable::sql::{SqlError, SqlExecutor, SqlFuture, SqlRow, SqlStatement};
+use foundation_core::durable::streams::sql::{
+    SqlError, SqlExecutor, SqlFuture, SqlRow, SqlStatement,
+};
 use js_sys::Array;
 use std::cell::RefCell;
 use std::rc::Rc;

@@ -70,10 +70,7 @@ impl<S: Clone> Router<S> {
     ///
     /// # Errors
     /// Returns a route error before insertion if any path is invalid.
-    pub fn mount<H: Route + IntoHandler<K, S>, K>(
-        &mut self,
-        handler: H,
-    ) -> RouteResult<()> {
+    pub fn mount<H: Route + IntoHandler<K, S>, K>(&mut self, handler: H) -> RouteResult<()> {
         self.insert_paths(
             &H::METHOD,
             std::iter::once(H::PATH).chain(H::ALIASES.iter().copied()),

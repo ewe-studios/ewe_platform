@@ -2,30 +2,39 @@
 
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::{NameLimits, NameSegment, PromiseName};
+use crate::durable::promises::shared::scope::{
+    is_scope_equal_or_narrower, normalize_and_validate_action_scope, scope_matches_filter,
+};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    normalize_ancestry_group_id, validate_and_normalize_document, AncestrySnapshot, AuditEventPage,
-    AuditEventQuery, AuditEventType, CancelPromiseRequest, ClearQuarantineRequest, CreateOutcome,
-    CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest,
-    DeleteScheduleRequest, LockTaskRequest, MisfirePolicy, NoopQuarantineAlertSink, OverlapPolicy,
-    PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument, PromiseId,
-    PromisePayload, PromiseStatus, QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink,
-    QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord, QuarantineStatus,
-    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, Schedule,
-    ScheduleId, ScheduleListQuery, SchedulePage, ScheduleStatus, SettlePromiseRequest,
-    SettleTaskRequest, SignedRequest, Task, TaskId, TaskStatus, TickSchedulesReport,
+    decode_quarantine_cursor, encode_quarantine_cursor, normalize_ancestry_group_id,
+    validate_and_normalize_document, ActionFailureCount, AncestrySnapshot, ApprovalDecision,
+    ApprovalRequest, ApprovalStatus, AuditDeleteFilter, AuditEntryId, AuditEventPage,
+    AuditEventQuery, AuditEventType, AuditStreamFilter, CancelPromiseRequest,
+    ClearQuarantineRequest, ConsumeApprovalRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
+    DeadLetterQuery, DeleteScheduleRequest, GuardAuditEntry, GuardAuditStatus, LockTaskRequest,
+    MisfirePolicy, NoopQuarantineAlertSink, OperationalMetrics, OperationalMetricsQuery,
+    OverlapPolicy, PauseScheduleRequest, Promise, PromiseAuditEvent, PromiseConfig,
+    PromiseDocument, PromiseId, PromisePage, PromisePayload, PromiseStatus, PromiseStreamFilter,
+    QuarantineAlert, QuarantineAlertKind, QuarantineAlertSink, QuarantineListQuery, QuarantinePage,
+    QuarantinePolicy, QuarantineRecord, QuarantineStatus, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, RetryPolicy, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
+    ScheduleStatus, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task, TaskId,
+    TaskStatus, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest, TriggerTarget,
     UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
 use core::task::{Context, Poll, Waker};
-use foundation_compact::cron::CronSchedule;
+use foundation_compact::cron::{CronSchedule, HolidayCalendar, HolidayPolicy};
 use foundation_compact::crypto::{ActorPublicKey, SignatureVerifier};
 use foundation_compact::time::unix_millis;
+use foundation_compact::uuid::UuidV8;
 use foundation_context::sync::Mutex;
 use foundation_context::Ctx;
-use serde_json::json;
-use std::collections::{BTreeMap, VecDeque};
+use serde_json::{json, Value as JsonValue};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use tracing::{debug, info, warn};
 
@@ -42,6 +51,8 @@ struct MemoryState {
     schedules_by_id: BTreeMap<ScheduleId, Schedule>,
     schedule_ids_by_name: BTreeMap<String, ScheduleId>,
     quarantines: BTreeMap<(String, String, String), QuarantineRecord>,
+    approvals_by_id: BTreeMap<String, ApprovalRequest>,
+    guard_audit_entries: BTreeMap<String, GuardAuditEntry>,
 }
 
 impl Default for MemoryState {
@@ -58,6 +69,8 @@ impl Default for MemoryState {
             schedules_by_id: BTreeMap::new(),
             schedule_ids_by_name: BTreeMap::new(),
             quarantines: BTreeMap::new(),
+            approvals_by_id: BTreeMap::new(),
+            guard_audit_entries: BTreeMap::new(),
         }
     }
 }
@@ -128,18 +141,19 @@ const fn task_status_str(status: TaskStatus) -> &'static str {
 
 fn document_content_hash_hex(doc: &PromiseDocument) -> Option<String> {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let hash = match doc {
+    match doc {
         PromiseDocument::None => None,
         PromiseDocument::External(meta) | PromiseDocument::Inline { metadata: meta, .. } => {
-            meta.content_hash.as_ref()
+            let hash = meta.content_hash.as_ref()?;
+            let mut out = String::with_capacity(64);
+            for &byte in hash {
+                out.push(HEX[(byte >> 4) as usize] as char);
+                out.push(HEX[(byte & 0x0f) as usize] as char);
+            }
+            Some(out)
         }
-    }?;
-    let mut out = String::with_capacity(64);
-    for &byte in hash {
-        out.push(HEX[(byte >> 4) as usize] as char);
-        out.push(HEX[(byte & 0x0f) as usize] as char);
+        PromiseDocument::Cas(cas_ref) => Some(cas_ref.content_digest.to_hex()),
     }
-    Some(out)
 }
 
 fn wake_all(wakers: Vec<Waker>) {
@@ -192,6 +206,8 @@ struct CreateSpec {
     retry_policy: Option<RetryPolicy>,
     quarantine_policy: Option<QuarantinePolicy>,
     ancestry_group_id: Option<String>,
+    awaiting_trigger: bool,
+    scope: Option<String>,
     is_task: bool,
 }
 
@@ -205,6 +221,12 @@ pub struct MemoryPromiseStore {
     name_limits: NameLimits,
     state: Mutex<MemoryState>,
     alert_sink: Arc<dyn QuarantineAlertSink>,
+}
+
+#[derive(Clone, Copy)]
+enum ScopeFilter<'a> {
+    Unfiltered,
+    Enforce(Option<&'a str>),
 }
 
 impl MemoryPromiseStore {
@@ -405,6 +427,11 @@ impl MemoryPromiseStore {
             .as_deref()
             .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
             .transpose()?;
+        spec.scope = spec
+            .scope
+            .as_deref()
+            .map(|raw| normalize_and_validate_action_scope(raw, self.config.max_scope_bytes))
+            .transpose()?;
 
         // Step 2: parse and normalize unique_name against backend NameLimits.
         let parsed = PromiseName::parse(&spec.unique_name, self.name_limits)?;
@@ -536,6 +563,10 @@ impl MemoryPromiseStore {
             document_version: 0,
             quarantine_policy: effective_quarantine_policy,
             ancestry_group_id: spec.ancestry_group_id,
+            awaiting_trigger: spec.awaiting_trigger,
+            trigger_payload: None,
+            triggered_at: None,
+            scope: spec.scope,
         };
 
         expand_ancestors_and_audit(
@@ -585,7 +616,11 @@ impl MemoryPromiseStore {
     fn lock_task_inner(
         &self,
         req: SignedRequest<LockTaskRequest>,
+        scope_filter: ScopeFilter<'_>,
     ) -> Result<Promise, PromiseStoreError> {
+        if let ScopeFilter::Enforce(Some(ws)) = scope_filter {
+            normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+        }
         req.verify(self.verifier.as_ref())?;
         if req.payload.lease_duration_ms <= 0 {
             return Err(PromiseStoreError::InvalidLeaseDuration);
@@ -595,16 +630,30 @@ impl MemoryPromiseStore {
         let now = self.now_ms();
         let id = req.payload.promise_id;
 
-        let (promise_status, start_at, deadline, task_status, locked_by_some, lock_expired) = {
+        let (
+            promise_status,
+            awaiting_trigger,
+            start_at,
+            deadline,
+            task_status,
+            locked_by_some,
+            lock_expired,
+        ) = {
             let promise = state
                 .promises_by_id
                 .get(&id)
                 .ok_or(PromiseStoreError::NotFound)?;
+            if let ScopeFilter::Enforce(worker_scope) = scope_filter {
+                if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                    return Err(PromiseStoreError::ScopeMismatch);
+                }
+            }
             let task = promise.task.as_ref().ok_or(PromiseStoreError::NotFound)?;
             let lock_expired =
                 task.locked_by.is_some() && task.lock_expires_at.is_some_and(|exp| now >= exp);
             (
                 promise.status,
+                promise.awaiting_trigger,
                 promise.start_at,
                 promise.deadline,
                 task.status,
@@ -642,7 +691,11 @@ impl MemoryPromiseStore {
             return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
         }
 
-        if let Some(scheduled_start) = start_at {
+        if awaiting_trigger {
+            if start_at.is_none_or(|scheduled| scheduled > now) {
+                return Err(PromiseStoreError::AwaitingTrigger { start_at });
+            }
+        } else if let Some(scheduled_start) = start_at {
             if scheduled_start > now {
                 return Err(PromiseStoreError::NotReadyYet {
                     start_at: scheduled_start,
@@ -1646,6 +1699,24 @@ impl MemoryPromiseStore {
             .as_deref()
             .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
             .transpose()?;
+        if let Some(ref cal) = req.calendar {
+            cal.validate()
+                .map_err(|err| PromiseStoreError::InvalidSchedule {
+                    reason: err.to_string(),
+                })?;
+            if cal.rules.len() > self.config.max_calendar_rules {
+                return Err(PromiseStoreError::LimitExceeded);
+            }
+            if cal.active_windows.len() > self.config.max_calendar_active_windows {
+                return Err(PromiseStoreError::LimitExceeded);
+            }
+            let json = serde_json::to_string(cal).map_err(|err| {
+                PromiseStoreError::Storage(format!("calendar serialization failed: {err}"))
+            })?;
+            if json.len() > self.config.max_calendar_json_bytes {
+                return Err(PromiseStoreError::LimitExceeded);
+            }
+        }
         let cron = CronSchedule::parse(&req.cron, &req.timezone).map_err(|err| {
             PromiseStoreError::InvalidSchedule {
                 reason: err.to_string(),
@@ -1681,7 +1752,9 @@ impl MemoryPromiseStore {
                     && existing.misfire_policy == req.payload.misfire_policy
                     && existing.retry_policy == req.payload.retry_policy
                     && existing.quarantine_policy == req.payload.quarantine_policy
-                    && existing.ancestry_group_id == normalized_ancestry_group_id;
+                    && existing.ancestry_group_id == normalized_ancestry_group_id
+                    && existing.calendar == req.payload.calendar
+                    && existing.holiday_policy == req.payload.holiday_policy;
                 if matches {
                     return Ok(CreateScheduleOutcome::Existing(existing.clone()));
                 }
@@ -1689,11 +1762,16 @@ impl MemoryPromiseStore {
             }
         }
 
-        let next_run_at =
-            cron.next_after_ms(now)
-                .map_err(|err| PromiseStoreError::InvalidSchedule {
-                    reason: err.to_string(),
-                })?;
+        let next_run_at = next_schedule_fire_time(
+            &cron,
+            now,
+            req.payload.calendar.as_ref(),
+            req.payload.holiday_policy,
+            self.config.max_calendar_search_days,
+        )?
+        .ok_or_else(|| PromiseStoreError::InvalidSchedule {
+            reason: String::from("no matching fire time within max_calendar_search_days"),
+        })?;
 
         let schedule = Schedule {
             id: schedule_id,
@@ -1718,6 +1796,8 @@ impl MemoryPromiseStore {
             retry_policy: req.payload.retry_policy,
             quarantine_policy: req.payload.quarantine_policy,
             ancestry_group_id: normalized_ancestry_group_id,
+            calendar: req.payload.calendar,
+            holiday_policy: req.payload.holiday_policy,
         };
 
         state
@@ -1781,11 +1861,16 @@ impl MemoryPromiseStore {
                 reason: err.to_string(),
             }
         })?;
-        let next_run_at =
-            cron.next_after_ms(now)
-                .map_err(|err| PromiseStoreError::InvalidSchedule {
-                    reason: err.to_string(),
-                })?;
+        let next_run_at = next_schedule_fire_time(
+            &cron,
+            now,
+            schedule.calendar.as_ref(),
+            schedule.holiday_policy,
+            self.config.max_calendar_search_days,
+        )?
+        .ok_or_else(|| PromiseStoreError::InvalidSchedule {
+            reason: String::from("no matching fire time within max_calendar_search_days"),
+        })?;
         schedule.status = ScheduleStatus::Active;
         schedule.next_run_at = Some(next_run_at);
         schedule.updated_at = now;
@@ -1931,11 +2016,13 @@ impl MemoryPromiseStore {
                 reason: err.to_string(),
             }
         })?;
-        let next_future =
-            cron.next_after_ms(now)
-                .map_err(|err| PromiseStoreError::InvalidSchedule {
-                    reason: err.to_string(),
-                })?;
+        let next_future = next_schedule_fire_time(
+            &cron,
+            now,
+            sched.calendar.as_ref(),
+            sched.holiday_policy,
+            self.config.max_calendar_search_days,
+        )?;
 
         let slots = select_misfire_slots(
             &cron,
@@ -1943,6 +2030,9 @@ impl MemoryPromiseStore {
             now,
             sched.misfire_policy,
             self.config.max_schedule_catch_up_runs,
+            sched.calendar.as_ref(),
+            sched.holiday_policy,
+            self.config.max_calendar_search_days,
         )?;
 
         for fire_ts in slots {
@@ -1973,7 +2063,7 @@ impl MemoryPromiseStore {
             sched.last_promise_id = Some(promise_id);
         }
 
-        sched.next_run_at = Some(next_future);
+        sched.next_run_at = next_future;
         sched.updated_at = now;
         state.schedules_by_id.insert(sched_id, sched);
         Ok(())
@@ -2082,26 +2172,52 @@ fn populate_ready_and_next_wake(state: &MemoryState, now: u64, report: &mut Tick
     };
 }
 
+fn next_schedule_fire_time(
+    cron: &CronSchedule,
+    after_ms: u64,
+    calendar: Option<&HolidayCalendar>,
+    holiday_policy: HolidayPolicy,
+    max_search_days: u32,
+) -> Result<Option<u64>, PromiseStoreError> {
+    match calendar {
+        Some(cal) => cron
+            .next_after_ms_with_calendar(after_ms, cal, holiday_policy, max_search_days)
+            .map_err(|err| PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }),
+        None => cron.next_after_ms(after_ms).map(Some).map_err(|err| {
+            PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }
+        }),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn select_misfire_slots(
     cron: &CronSchedule,
     first_due: u64,
     now: u64,
     policy: MisfirePolicy,
     max_catch_up_runs: u32,
+    calendar: Option<&HolidayCalendar>,
+    holiday_policy: HolidayPolicy,
+    max_calendar_search_days: u32,
 ) -> Result<Vec<u64>, PromiseStoreError> {
     match policy {
         MisfirePolicy::SkipMissed => Ok(Vec::new()),
         MisfirePolicy::FireOnce => {
             let mut latest = first_due;
             while latest < now {
-                match cron.next_after_ms(latest) {
-                    Ok(next) if next <= now => latest = next,
-                    Ok(_) => break,
-                    Err(err) => {
-                        return Err(PromiseStoreError::InvalidSchedule {
-                            reason: err.to_string(),
-                        });
-                    }
+                match next_schedule_fire_time(
+                    cron,
+                    latest,
+                    calendar,
+                    holiday_policy,
+                    max_calendar_search_days,
+                )? {
+                    Some(next) if next <= now => latest = next,
+                    Some(_) | None => break,
                 }
             }
             Ok(vec![latest])
@@ -2114,11 +2230,25 @@ fn select_misfire_slots(
             let mut slots = Vec::with_capacity(cap);
             slots.push(first_due);
             if cap > 1 && first_due < now {
-                let extra = cron
-                    .fire_times_between(first_due, now, cap - 1)
-                    .map_err(|err| PromiseStoreError::InvalidSchedule {
-                        reason: err.to_string(),
-                    })?;
+                let extra = match calendar {
+                    Some(cal) => cron
+                        .fire_times_between_with_calendar(
+                            first_due,
+                            now,
+                            cal,
+                            holiday_policy,
+                            max_calendar_search_days,
+                            cap - 1,
+                        )
+                        .map_err(|err| PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        })?,
+                    None => cron
+                        .fire_times_between(first_due, now, cap - 1)
+                        .map_err(|err| PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        })?,
+                };
                 slots.extend(extra);
             }
             Ok(slots)
@@ -2184,6 +2314,10 @@ fn spawn_scheduled_task_in_state(
         document_version: 0,
         quarantine_policy: schedule.quarantine_policy.or(default_quarantine_policy),
         ancestry_group_id: schedule.ancestry_group_id.clone(),
+        awaiting_trigger: false,
+        trigger_payload: None,
+        triggered_at: None,
+        scope: None,
     };
 
     state.ids_by_name.insert(unique_name, promise_id);
@@ -2286,6 +2420,10 @@ fn apply_task_lock_and_audit(
             .promises_by_id
             .get_mut(&id)
             .ok_or(PromiseStoreError::NotFound)?;
+        // Clear the trigger gate when claiming a fallback-ready task so a late trigger cannot mutate it.
+        if promise.awaiting_trigger {
+            promise.awaiting_trigger = false;
+        }
         let (task_id, new_fence) = {
             let task = promise.task.as_mut().ok_or(PromiseStoreError::NotFound)?;
             task.status = target_status;
@@ -2387,7 +2525,9 @@ fn lookup_idempotent(
                 && existing.start_at == spec.start_at
                 && existing.task.as_ref().and_then(|t| t.retry_policy) == spec.retry_policy
                 && existing.quarantine_policy == effective_quarantine_policy
-                && existing.ancestry_group_id == spec.ancestry_group_id;
+                && existing.ancestry_group_id == spec.ancestry_group_id
+                && existing.awaiting_trigger == spec.awaiting_trigger
+                && existing.scope == spec.scope;
             if matches {
                 debug!(
                     promise_id = %existing.id,
@@ -3160,6 +3300,8 @@ impl PromiseStore for MemoryPromiseStore {
                 retry_policy: None,
                 quarantine_policy: req.payload.quarantine_policy,
                 ancestry_group_id: req.payload.ancestry_group_id,
+                awaiting_trigger: req.payload.awaiting_trigger,
+                scope: req.payload.scope,
                 is_task: false,
             })
         })
@@ -3188,6 +3330,8 @@ impl PromiseStore for MemoryPromiseStore {
                 retry_policy: req.payload.retry_policy,
                 quarantine_policy: req.payload.quarantine_policy,
                 ancestry_group_id: req.payload.ancestry_group_id,
+                awaiting_trigger: req.payload.awaiting_trigger,
+                scope: req.payload.scope,
                 is_task: true,
             })
         })
@@ -3218,7 +3362,7 @@ impl PromiseStore for MemoryPromiseStore {
     }
 
     fn lock_task(&self, req: SignedRequest<LockTaskRequest>) -> PromiseFuture<'_, Promise> {
-        Box::pin(async move { self.lock_task_inner(req) })
+        Box::pin(async move { self.lock_task_inner(req, ScopeFilter::Unfiltered) })
     }
 
     fn renew_lease(&self, req: SignedRequest<RenewLeaseRequest>) -> PromiseFuture<'_, Promise> {
@@ -3276,9 +3420,12 @@ impl PromiseStore for MemoryPromiseStore {
             let now = self.now_ms();
             let mut best: Option<(u64, PromiseId, &Promise)> = None;
             for promise in state.promises_by_id.values() {
-                if promise.status != PromiseStatus::Pending
-                    || promise.deadline <= now
-                    || promise.start_at.is_some_and(|t| t > now)
+                let gate_open = if promise.awaiting_trigger {
+                    promise.start_at.is_some_and(|t| t <= now)
+                } else {
+                    promise.start_at.is_none_or(|t| t <= now)
+                };
+                if promise.status != PromiseStatus::Pending || promise.deadline <= now || !gate_open
                 {
                     continue;
                 }
@@ -3391,6 +3538,11 @@ impl PromiseStore for MemoryPromiseStore {
 
     fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
         Box::pin(async move {
+            let parsed_cursor = query
+                .cursor
+                .as_deref()
+                .map(decode_quarantine_cursor)
+                .transpose()?;
             let effective_limit = query
                 .limit
                 .unwrap_or(self.config.max_quarantine_page_size)
@@ -3398,11 +3550,13 @@ impl PromiseStore for MemoryPromiseStore {
             if effective_limit == 0 {
                 return Ok(QuarantinePage {
                     records: Vec::new(),
+                    next_cursor: None,
                 });
             }
             let normalized_scope = query.scope_key.map(|scope| scope.to_lowercase());
+            let fetch_limit = effective_limit.saturating_add(1);
             let state = self.lock_state()?;
-            let records = state
+            let mut records: Vec<QuarantineRecord> = state
                 .quarantines
                 .values()
                 .filter(|record| {
@@ -3421,12 +3575,35 @@ impl PromiseStore for MemoryPromiseStore {
                             return false;
                         }
                     }
+                    if let Some((ref c_action, ref c_version, ref c_scope)) = parsed_cursor {
+                        let key = (&record.action_name, &record.version, &record.scope_key);
+                        let cursor_key = (c_action, c_version, c_scope);
+                        if key <= cursor_key {
+                            return false;
+                        }
+                    }
                     true
                 })
-                .take(effective_limit)
+                .take(fetch_limit)
                 .cloned()
                 .collect();
-            Ok(QuarantinePage { records })
+            let has_more = records.len() > effective_limit;
+            records.truncate(effective_limit);
+            let next_cursor = if has_more {
+                records.last().map(|record| {
+                    encode_quarantine_cursor(
+                        &record.action_name,
+                        &record.version,
+                        &record.scope_key,
+                    )
+                })
+            } else {
+                None
+            };
+            Ok(QuarantinePage {
+                records,
+                next_cursor,
+            })
         })
     }
 
@@ -3488,5 +3665,1157 @@ impl PromiseStore for MemoryPromiseStore {
                 exclude_promise_id,
             ))
         })
+    }
+
+    fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, TriggerOutcome> {
+        Box::pin(async move { self.trigger_promise_inner(req) })
+    }
+
+    fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, OperationalMetrics> {
+        Box::pin(async move { self.get_operational_metrics_inner(&query) })
+    }
+
+    fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage> {
+        Box::pin(async move { self.list_dead_letters_inner(&query) })
+    }
+
+    fn list_promises_page(
+        &self,
+        filter: PromiseStreamFilter,
+        cursor: Option<String>,
+    ) -> PromiseFuture<'_, PromisePage> {
+        Box::pin(async move { self.list_promises_page_inner(&filter, cursor.as_deref()) })
+    }
+
+    fn list_audit_page(
+        &self,
+        filter: AuditStreamFilter,
+        after_seq: Option<u64>,
+    ) -> PromiseFuture<'_, AuditEventPage> {
+        Box::pin(async move { self.list_audit_page_inner(&filter, after_seq) })
+    }
+
+    fn delete_audit_logs(&self, filter: AuditDeleteFilter) -> PromiseFuture<'_, u64> {
+        Box::pin(async move { self.delete_audit_logs_inner(filter) })
+    }
+
+    fn poll_pending_task_scoped<'a>(
+        &'a self,
+        capabilities: &'a [(String, String)],
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        Box::pin(async move {
+            if let Some(ws) = worker_scope {
+                normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+            }
+            if capabilities.is_empty() {
+                return Ok(None);
+            }
+            let state = self.lock_state()?;
+            let now = self.now_ms();
+            let mut best: Option<(u64, PromiseId, &Promise)> = None;
+            for promise in state.promises_by_id.values() {
+                if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                    continue;
+                }
+                let gate_open = if promise.awaiting_trigger {
+                    promise.start_at.is_some_and(|t| t <= now)
+                } else {
+                    promise.start_at.is_none_or(|t| t <= now)
+                };
+                if promise.status != PromiseStatus::Pending || promise.deadline <= now || !gate_open
+                {
+                    continue;
+                }
+                let Some(task) = promise.task.as_ref() else {
+                    continue;
+                };
+                if !matches!(task.status, TaskStatus::Pending | TaskStatus::Unlocked) {
+                    continue;
+                }
+                let matches_capability = capabilities.iter().any(|(action, version)| {
+                    action == &promise.action_name && version == &promise.version
+                });
+                if !matches_capability {
+                    continue;
+                }
+                let created_at = state
+                    .created_at_by_id
+                    .get(&promise.id)
+                    .copied()
+                    .unwrap_or(0);
+                let replace = match best {
+                    None => true,
+                    Some((best_created, best_id, _)) => {
+                        (created_at, promise.id) < (best_created, best_id)
+                    }
+                };
+                if replace {
+                    best = Some((created_at, promise.id, promise));
+                }
+            }
+            Ok(best.map(|(_, _, promise)| promise.clone()))
+        })
+    }
+
+    fn get_by_id_scoped<'a>(
+        &'a self,
+        id: PromiseId,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        Box::pin(async move {
+            if let Some(ws) = worker_scope {
+                normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+            }
+            let state = self.lock_state()?;
+            let Some(promise) = state.promises_by_id.get(&id) else {
+                return Ok(None);
+            };
+            if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                return Err(PromiseStoreError::ScopeMismatch);
+            }
+            Ok(Some(promise.clone()))
+        })
+    }
+
+    fn get_by_name_scoped<'a>(
+        &'a self,
+        unique_name: &'a str,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        Box::pin(async move {
+            if let Some(ws) = worker_scope {
+                normalize_and_validate_action_scope(ws, self.config.max_scope_bytes)?;
+            }
+            let normalized = unique_name.to_lowercase();
+            let state = self.lock_state()?;
+            let Some(promise) = state
+                .ids_by_name
+                .get(&normalized)
+                .and_then(|id| state.promises_by_id.get(id))
+            else {
+                return Ok(None);
+            };
+            if !scope_matches_filter(promise.scope.as_deref(), worker_scope) {
+                return Err(PromiseStoreError::ScopeMismatch);
+            }
+            Ok(Some(promise.clone()))
+        })
+    }
+
+    fn lock_task_scoped<'a>(
+        &'a self,
+        req: SignedRequest<LockTaskRequest>,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Promise> {
+        Box::pin(async move { self.lock_task_inner(req, ScopeFilter::Enforce(worker_scope)) })
+    }
+
+    fn create_approval_request(&self, req: ApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        Box::pin(async move { self.create_approval_request_inner(req) })
+    }
+
+    fn delete_pending_approval_request<'a>(
+        &'a self,
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, bool> {
+        Box::pin(async move {
+            let mut state = self.lock_state()?;
+            let is_pending = state
+                .approvals_by_id
+                .get(approval_id)
+                .is_some_and(|a| a.status == ApprovalStatus::Pending);
+            if is_pending {
+                state.approvals_by_id.remove(approval_id);
+                Ok(true)
+            } else {
+                Ok(false)
+            }
+        })
+    }
+
+    fn get_approval_request<'a>(
+        &'a self,
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, Option<ApprovalRequest>> {
+        Box::pin(async move {
+            let state = self.lock_state()?;
+            Ok(state.approvals_by_id.get(approval_id).cloned())
+        })
+    }
+
+    fn decide_approval<'a>(
+        &'a self,
+        approval_id: &'a str,
+        decider_subject: &'a str,
+        decision: ApprovalDecision,
+        now_ms: u64,
+    ) -> PromiseFuture<'a, ApprovalRequest> {
+        Box::pin(async move {
+            self.decide_approval_inner(approval_id, decider_subject, decision, now_ms)
+        })
+    }
+
+    fn consume_approval(&self, req: ConsumeApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        Box::pin(async move { self.consume_approval_inner(req) })
+    }
+
+    fn record_guard_audit(&self, entry: GuardAuditEntry) -> PromiseFuture<'_, GuardAuditEntry> {
+        Box::pin(async move { self.record_guard_audit_inner(entry) })
+    }
+
+    fn update_guard_audit_outcome<'a>(
+        &'a self,
+        audit_id: &'a str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+        details: JsonValue,
+    ) -> PromiseFuture<'a, GuardAuditEntry> {
+        Box::pin(async move {
+            self.update_guard_audit_outcome_inner(audit_id, status, reason, updated_at_ms, details)
+        })
+    }
+
+    fn list_guard_audit_entries(&self) -> PromiseFuture<'_, Vec<GuardAuditEntry>> {
+        Box::pin(async move {
+            let state = self.lock_state()?;
+            let mut entries: Vec<GuardAuditEntry> =
+                state.guard_audit_entries.values().cloned().collect();
+            entries.sort_by(|a, b| {
+                a.occurred_at_ms
+                    .cmp(&b.occurred_at_ms)
+                    .then_with(|| a.audit_id.cmp(&b.audit_id))
+            });
+            Ok(entries)
+        })
+    }
+}
+
+fn encode_dead_letter_cursor(settled_at: u64, id: PromiseId) -> String {
+    format!("{settled_at}_{id}")
+}
+
+fn decode_dead_letter_cursor(raw: &str) -> Result<(u64, String), PromiseStoreError> {
+    let Some((ts_str, id_str)) = raw.split_once('_') else {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("dead-letter cursor must use '{settled_at}_{promise_id}' format"),
+        });
+    };
+    let settled_at = ts_str
+        .parse::<u64>()
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("dead-letter cursor timestamp is not a valid u64"),
+        })?;
+    let parsed_id = id_str
+        .parse::<UuidV8>()
+        .map(PromiseId::from_uuid)
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("dead-letter cursor promise_id is not a valid UUID v8"),
+        })?;
+    Ok((settled_at, parsed_id.to_string()))
+}
+
+fn encode_promise_stream_cursor(created_at: u64, id: PromiseId) -> String {
+    format!("{created_at}_{id}")
+}
+
+fn decode_promise_stream_cursor(raw: &str) -> Result<(u64, String), PromiseStoreError> {
+    let Some((ts_str, id_str)) = raw.split_once('_') else {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor must use '{created_at}_{promise_id}' format"),
+        });
+    };
+    let created_at = ts_str
+        .parse::<u64>()
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor timestamp is not a valid u64"),
+        })?;
+    let parsed_id = id_str
+        .parse::<UuidV8>()
+        .map(PromiseId::from_uuid)
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor promise_id is not a valid UUID v8"),
+        })?;
+    Ok((created_at, parsed_id.to_string()))
+}
+
+fn audit_event_matches_filter(
+    event: &PromiseAuditEvent,
+    promises_by_id: &BTreeMap<PromiseId, Promise>,
+    filter: &AuditStreamFilter,
+    root_scope_filter: Option<&str>,
+    ancestry_filter: Option<&str>,
+    bounds: Option<(u64, u64)>,
+) -> bool {
+    if let Some(promise_id) = filter.promise_id {
+        if event.promise_id != promise_id {
+            return false;
+        }
+    }
+    if let Some(scope) = root_scope_filter {
+        if event.root_scope != scope {
+            return false;
+        }
+    }
+    if let Some(group_id) = ancestry_filter {
+        let promise_group = promises_by_id
+            .get(&event.promise_id)
+            .and_then(|promise| promise.ancestry_group_id.as_deref());
+        if promise_group != Some(group_id) {
+            return false;
+        }
+    }
+    if let Some(event_type) = filter.event_type {
+        if event.event_type != event_type {
+            return false;
+        }
+    }
+    if let Some((start_ms, end_ms)) = bounds {
+        if event.occurred_at < start_ms || event.occurred_at >= end_ms {
+            return false;
+        }
+    }
+    true
+}
+
+impl MemoryPromiseStore {
+    #[allow(clippy::too_many_lines)]
+    fn trigger_promise_inner(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> Result<TriggerOutcome, PromiseStoreError> {
+        req.verify(self.verifier.as_ref())?;
+        if let Some(ref payload) = req.payload.trigger_payload {
+            if payload.encoded_byte_len() > self.config.max_data_bytes {
+                return Err(PromiseStoreError::LimitExceeded);
+            }
+        }
+
+        let mut state = self.lock_state()?;
+        let now = self.now_ms();
+        let id = match &req.payload.target {
+            TriggerTarget::ById(id) => *id,
+            TriggerTarget::ByName(name) => state
+                .ids_by_name
+                .get(&name.to_lowercase())
+                .copied()
+                .ok_or(PromiseStoreError::NotFound)?,
+        };
+
+        let (status, deadline, task_status, awaiting_trigger, triggered_at) = {
+            let promise = state
+                .promises_by_id
+                .get(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            (
+                promise.status,
+                promise.deadline,
+                promise.task.as_ref().map(|t| t.status),
+                promise.awaiting_trigger,
+                promise.triggered_at,
+            )
+        };
+
+        if status.is_terminal() {
+            let existing = state
+                .promises_by_id
+                .get(&id)
+                .cloned()
+                .ok_or(PromiseStoreError::NotFound)?;
+            return Err(PromiseStoreError::AlreadySettled(Box::new(existing)));
+        }
+
+        if now >= deadline {
+            let mut wakers = Vec::new();
+            let mut alerts = Vec::new();
+            expire_deadline_inner(
+                &mut state,
+                id,
+                now,
+                self.config.default_quarantine_policy,
+                &mut wakers,
+                &mut alerts,
+            );
+            drop(state);
+            wake_all(wakers);
+            self.emit_alerts(alerts);
+            return Err(PromiseStoreError::DeadlineExpired);
+        }
+
+        if matches!(task_status, Some(TaskStatus::Locked | TaskStatus::Blocked)) {
+            return Err(PromiseStoreError::NotAwaitingTrigger);
+        }
+
+        if awaiting_trigger {
+            let has_payload = req.payload.trigger_payload.is_some();
+            let (updated, root_scope, task_id, fence) = {
+                let promise = state
+                    .promises_by_id
+                    .get_mut(&id)
+                    .ok_or(PromiseStoreError::NotFound)?;
+                promise.awaiting_trigger = false;
+                promise.trigger_payload = req.payload.trigger_payload;
+                promise.triggered_at = Some(now);
+                (
+                    promise.clone(),
+                    promise.root_scope.clone(),
+                    promise.task.as_ref().map(|t| t.id),
+                    promise.task.as_ref().map(|t| t.fence),
+                )
+            };
+            state.record_audit_event(
+                id,
+                root_scope,
+                task_id,
+                AuditEventType::PromiseTriggered,
+                Some(req.actor),
+                fence,
+                Some("pending"),
+                "pending",
+                now,
+                json!({
+                    "triggered_at": now,
+                    "idempotency_key": req.payload.idempotency_key,
+                    "has_payload": has_payload,
+                }),
+            );
+            return Ok(TriggerOutcome::Triggered(updated));
+        }
+
+        if triggered_at.is_some() {
+            let existing = state
+                .promises_by_id
+                .get(&id)
+                .ok_or(PromiseStoreError::NotFound)?;
+            if existing.trigger_payload == req.payload.trigger_payload {
+                return Ok(TriggerOutcome::AlreadyTriggered(existing.clone()));
+            }
+            return Err(PromiseStoreError::ParameterConflict);
+        }
+
+        Err(PromiseStoreError::NotAwaitingTrigger)
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn get_operational_metrics_inner(
+        &self,
+        query: &OperationalMetricsQuery,
+    ) -> Result<OperationalMetrics, PromiseStoreError> {
+        let bounds = query.time_filter.resolve_bounds()?;
+        let root_scope_filter = query.root_scope.as_deref().map(str::to_lowercase);
+        let ancestry_filter = query.ancestry_group_id.as_deref().map(str::to_lowercase);
+
+        let state = self.lock_state()?;
+        let mut metrics = OperationalMetrics::default();
+        let mut by_action: BTreeMap<String, (u64, u64, u64)> = BTreeMap::new();
+
+        for promise in state.promises_by_id.values() {
+            if let Some(ref action) = query.action_name {
+                if promise.action_name != *action {
+                    continue;
+                }
+            }
+            if let Some(ref scope) = root_scope_filter {
+                if promise.root_scope != *scope {
+                    continue;
+                }
+            }
+            if let Some(ref group_id) = ancestry_filter {
+                if promise.ancestry_group_id.as_deref() != Some(group_id.as_str()) {
+                    continue;
+                }
+            }
+
+            if promise.status == PromiseStatus::Pending {
+                if let Some((start_ms, end_ms)) = bounds {
+                    let created_at = state
+                        .created_at_by_id
+                        .get(&promise.id)
+                        .copied()
+                        .unwrap_or(0);
+                    if created_at < start_ms || created_at >= end_ms {
+                        continue;
+                    }
+                }
+                metrics.pending = metrics.pending.saturating_add(1);
+                if promise.awaiting_trigger {
+                    metrics.awaiting_trigger = metrics.awaiting_trigger.saturating_add(1);
+                }
+                if promise
+                    .task
+                    .as_ref()
+                    .is_some_and(|t| matches!(t.status, TaskStatus::Locked | TaskStatus::Blocked))
+                {
+                    metrics.locked = metrics.locked.saturating_add(1);
+                }
+            } else {
+                if let Some((start_ms, end_ms)) = bounds {
+                    let Some(settled_at) = state.settled_at_by_id.get(&promise.id).copied() else {
+                        continue;
+                    };
+                    if settled_at < start_ms || settled_at >= end_ms {
+                        continue;
+                    }
+                }
+                match promise.status {
+                    PromiseStatus::Resolved => {
+                        metrics.resolved = metrics.resolved.saturating_add(1);
+                    }
+                    PromiseStatus::RejectedFailed => {
+                        metrics.rejected_failed = metrics.rejected_failed.saturating_add(1);
+                        let entry = by_action
+                            .entry(promise.action_name.clone())
+                            .or_insert((0, 0, 0));
+                        entry.0 = entry.0.saturating_add(1);
+                    }
+                    PromiseStatus::RejectedTimeout => {
+                        metrics.rejected_timeout = metrics.rejected_timeout.saturating_add(1);
+                        let entry = by_action
+                            .entry(promise.action_name.clone())
+                            .or_insert((0, 0, 0));
+                        entry.1 = entry.1.saturating_add(1);
+                    }
+                    PromiseStatus::RejectedCancelled => {
+                        metrics.rejected_cancelled = metrics.rejected_cancelled.saturating_add(1);
+                        let entry = by_action
+                            .entry(promise.action_name.clone())
+                            .or_insert((0, 0, 0));
+                        entry.2 = entry.2.saturating_add(1);
+                    }
+                    PromiseStatus::Pending => {}
+                }
+            }
+        }
+
+        metrics.total_dead_letters = metrics
+            .rejected_failed
+            .saturating_add(metrics.rejected_timeout);
+        metrics.by_action = by_action
+            .into_iter()
+            .map(
+                |(action_name, (failed, timeout, cancelled))| ActionFailureCount {
+                    action_name,
+                    failed,
+                    timeout,
+                    cancelled,
+                },
+            )
+            .collect();
+
+        for record in state.quarantines.values() {
+            if record.status != QuarantineStatus::Quarantined {
+                continue;
+            }
+            if let Some(ref action) = query.action_name {
+                if record.action_name != *action {
+                    continue;
+                }
+            }
+            if let Some(ref scope) = root_scope_filter {
+                if record.scope_key != *scope {
+                    continue;
+                }
+            }
+            metrics.active_quarantines = metrics.active_quarantines.saturating_add(1);
+        }
+
+        Ok(metrics)
+    }
+
+    fn list_dead_letters_inner(
+        &self,
+        query: &DeadLetterQuery,
+    ) -> Result<DeadLetterPage, PromiseStoreError> {
+        let bounds = query.time_filter.resolve_bounds()?;
+        let cursor = query
+            .cursor
+            .as_deref()
+            .map(decode_dead_letter_cursor)
+            .transpose()?;
+        let effective_limit = query.limit.min(self.config.max_list_limit);
+        if effective_limit == 0
+            || (!query.include_failed && !query.include_timeout && !query.include_cancelled)
+        {
+            return Ok(DeadLetterPage::default());
+        }
+
+        let root_scope_filter = query.root_scope.as_deref().map(str::to_lowercase);
+        let ancestry_filter = query.ancestry_group_id.as_deref().map(str::to_lowercase);
+
+        let state = self.lock_state()?;
+        let mut matched: Vec<(u64, String, &Promise)> = Vec::new();
+        for promise in state.promises_by_id.values() {
+            let status_ok = match promise.status {
+                PromiseStatus::RejectedFailed => query.include_failed,
+                PromiseStatus::RejectedTimeout => query.include_timeout,
+                PromiseStatus::RejectedCancelled => query.include_cancelled,
+                PromiseStatus::Pending | PromiseStatus::Resolved => false,
+            };
+            if !status_ok {
+                continue;
+            }
+            let Some(settled_at) = state.settled_at_by_id.get(&promise.id).copied() else {
+                continue;
+            };
+            if let Some((start_ms, end_ms)) = bounds {
+                if settled_at < start_ms || settled_at >= end_ms {
+                    continue;
+                }
+            }
+            if let Some(ref action) = query.action_name {
+                if promise.action_name != *action {
+                    continue;
+                }
+            }
+            if let Some(ref scope) = root_scope_filter {
+                if promise.root_scope != *scope {
+                    continue;
+                }
+            }
+            if let Some(ref group_id) = ancestry_filter {
+                if promise.ancestry_group_id.as_deref() != Some(group_id.as_str()) {
+                    continue;
+                }
+            }
+            let id_str = promise.id.to_string();
+            if let Some((c_settled, ref c_id)) = cursor {
+                let after_cursor =
+                    settled_at < c_settled || (settled_at == c_settled && id_str < *c_id);
+                if !after_cursor {
+                    continue;
+                }
+            }
+            matched.push((settled_at, id_str, promise));
+        }
+
+        matched.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+
+        let has_more = matched.len() > effective_limit;
+        matched.truncate(effective_limit);
+
+        let next_cursor = if has_more {
+            matched
+                .last()
+                .map(|(settled_at, _, promise)| encode_dead_letter_cursor(*settled_at, promise.id))
+        } else {
+            None
+        };
+        let items = matched
+            .into_iter()
+            .map(|(_, _, promise)| promise.clone())
+            .collect();
+
+        Ok(DeadLetterPage { items, next_cursor })
+    }
+
+    fn list_promises_page_inner(
+        &self,
+        filter: &PromiseStreamFilter,
+        cursor: Option<&str>,
+    ) -> Result<PromisePage, PromiseStoreError> {
+        let bounds = filter.time_filter.resolve_bounds()?;
+        let ancestry_filter = filter
+            .ancestry_group_id
+            .as_deref()
+            .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
+            .transpose()?;
+        let root_scope_filter = filter.root_scope.as_deref().map(str::to_lowercase);
+        let parsed_cursor = cursor.map(decode_promise_stream_cursor).transpose()?;
+
+        if self.config.max_list_limit == 0 {
+            return Ok(PromisePage::default());
+        }
+        let effective_limit = filter
+            .page_size
+            .unwrap_or(self.config.max_list_limit)
+            .clamp(1, self.config.max_list_limit);
+
+        let state = self.lock_state()?;
+        let mut matched: Vec<(u64, String, &Promise)> = Vec::new();
+        for promise in state.promises_by_id.values() {
+            let created_at = state
+                .created_at_by_id
+                .get(&promise.id)
+                .copied()
+                .unwrap_or(0);
+            if let Some((start_ms, end_ms)) = bounds {
+                if created_at < start_ms || created_at >= end_ms {
+                    continue;
+                }
+            }
+            if let Some(status) = filter.status {
+                if promise.status != status {
+                    continue;
+                }
+            }
+            if let Some(ref action) = filter.action_name {
+                if promise.action_name != *action {
+                    continue;
+                }
+            }
+            if let Some(ref scope) = root_scope_filter {
+                if promise.root_scope != *scope {
+                    continue;
+                }
+            }
+            if let Some(ref group_id) = ancestry_filter {
+                if promise.ancestry_group_id.as_deref() != Some(group_id.as_str()) {
+                    continue;
+                }
+            }
+            let id_str = promise.id.to_string();
+            if let Some((c_created_at, ref c_id)) = parsed_cursor {
+                let after_cursor =
+                    created_at > c_created_at || (created_at == c_created_at && id_str > *c_id);
+                if !after_cursor {
+                    continue;
+                }
+            }
+            matched.push((created_at, id_str, promise));
+        }
+
+        matched.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+
+        let has_more = matched.len() > effective_limit;
+        matched.truncate(effective_limit);
+
+        let next_cursor = if has_more {
+            matched.last().map(|(created_at, _, promise)| {
+                encode_promise_stream_cursor(*created_at, promise.id)
+            })
+        } else {
+            None
+        };
+        let items = matched
+            .into_iter()
+            .map(|(_, _, promise)| promise.clone())
+            .collect();
+
+        Ok(PromisePage { items, next_cursor })
+    }
+
+    fn list_audit_page_inner(
+        &self,
+        filter: &AuditStreamFilter,
+        after_seq: Option<u64>,
+    ) -> Result<AuditEventPage, PromiseStoreError> {
+        let bounds = filter.time_filter.resolve_bounds()?;
+        let ancestry_filter = filter
+            .ancestry_group_id
+            .as_deref()
+            .map(|raw| normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes))
+            .transpose()?;
+        let root_scope_filter = filter.root_scope.as_deref().map(str::to_lowercase);
+
+        if self.config.max_audit_page_size == 0 {
+            return Ok(AuditEventPage {
+                events: Vec::new(),
+                next_after_seq: None,
+            });
+        }
+        let effective_limit = filter
+            .page_size
+            .unwrap_or(self.config.max_audit_page_size)
+            .clamp(1, self.config.max_audit_page_size);
+
+        let state = self.lock_state()?;
+        let mut events: Vec<PromiseAuditEvent> = state
+            .audit_events
+            .iter()
+            .filter(|event| {
+                if let Some(after) = after_seq {
+                    if event.seq <= after {
+                        return false;
+                    }
+                }
+                audit_event_matches_filter(
+                    event,
+                    &state.promises_by_id,
+                    filter,
+                    root_scope_filter.as_deref(),
+                    ancestry_filter.as_deref(),
+                    bounds,
+                )
+            })
+            .take(effective_limit.saturating_add(1))
+            .cloned()
+            .collect();
+
+        let has_more = events.len() > effective_limit;
+        if has_more {
+            events.truncate(effective_limit);
+        }
+        let next_after_seq = if has_more {
+            events.last().map(|event| event.seq)
+        } else {
+            None
+        };
+
+        Ok(AuditEventPage {
+            events,
+            next_after_seq,
+        })
+    }
+
+    fn delete_audit_logs_inner(&self, filter: AuditDeleteFilter) -> Result<u64, PromiseStoreError> {
+        match filter {
+            AuditDeleteFilter::All => {
+                let mut state = self.lock_state()?;
+                let removed = u64::try_from(state.audit_events.len()).unwrap_or(u64::MAX);
+                state.audit_events.clear();
+                Ok(removed)
+            }
+            AuditDeleteFilter::ByIds(ids) => {
+                if ids.is_empty() {
+                    return Ok(0);
+                }
+                let id_set: BTreeSet<AuditEntryId> = ids.into_iter().collect();
+                let mut state = self.lock_state()?;
+                let before = state.audit_events.len();
+                state
+                    .audit_events
+                    .retain(|event| !id_set.contains(&event.event_id));
+                let removed = before.saturating_sub(state.audit_events.len());
+                Ok(u64::try_from(removed).unwrap_or(u64::MAX))
+            }
+            AuditDeleteFilter::Matching(stream_filter) => {
+                let bounds = stream_filter.time_filter.resolve_bounds()?;
+                let ancestry_filter = stream_filter
+                    .ancestry_group_id
+                    .as_deref()
+                    .map(|raw| {
+                        normalize_ancestry_group_id(raw, self.config.max_ancestry_group_id_bytes)
+                    })
+                    .transpose()?;
+                let root_scope_filter = stream_filter.root_scope.as_deref().map(str::to_lowercase);
+
+                let mut guard = self.lock_state()?;
+                let state = &mut *guard;
+                let promises_by_id = &state.promises_by_id;
+                let audit_events = &mut state.audit_events;
+                let before = audit_events.len();
+                audit_events.retain(|event| {
+                    !audit_event_matches_filter(
+                        event,
+                        promises_by_id,
+                        &stream_filter,
+                        root_scope_filter.as_deref(),
+                        ancestry_filter.as_deref(),
+                        bounds,
+                    )
+                });
+                let removed = before.saturating_sub(audit_events.len());
+                Ok(u64::try_from(removed).unwrap_or(u64::MAX))
+            }
+        }
+    }
+
+    fn create_approval_request_inner(
+        &self,
+        mut req: ApprovalRequest,
+    ) -> Result<ApprovalRequest, PromiseStoreError> {
+        if req.approval_id.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("approval_id must not be empty"),
+            });
+        }
+        if !matches!(req.requester_kind.as_str(), "human" | "agent" | "worker") {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: format!("invalid requester_kind: {}", req.requester_kind),
+            });
+        }
+        if req.requester_subject.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("requester_subject must not be empty"),
+            });
+        }
+        if req.action_name.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("action_name must not be empty"),
+            });
+        }
+        req.target_scope =
+            normalize_and_validate_action_scope(&req.target_scope, self.config.max_scope_bytes)?;
+        if req.reason.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("reason must not be empty"),
+            });
+        }
+        if req.expires_at_ms <= req.created_at_ms {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("expires_at_ms must be greater than created_at_ms"),
+            });
+        }
+        if req.status != ApprovalStatus::Pending {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("new approval request must start in pending status"),
+            });
+        }
+
+        let mut state = self.lock_state()?;
+        if state.approvals_by_id.contains_key(&req.approval_id) {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: format!("approval_id already exists: {}", req.approval_id),
+            });
+        }
+        state
+            .approvals_by_id
+            .insert(req.approval_id.clone(), req.clone());
+        Ok(req)
+    }
+
+    fn decide_approval_inner(
+        &self,
+        approval_id: &str,
+        decider_subject: &str,
+        decision: ApprovalDecision,
+        now_ms: u64,
+    ) -> Result<ApprovalRequest, PromiseStoreError> {
+        if decider_subject.trim().is_empty() {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("decider_subject must not be empty"),
+            });
+        }
+
+        let mut state = self.lock_state()?;
+        let record = state
+            .approvals_by_id
+            .get_mut(approval_id)
+            .ok_or_else(|| PromiseStoreError::ApprovalNotFound(approval_id.to_owned()))?;
+
+        match record.status {
+            ApprovalStatus::Expired => {
+                return Err(PromiseStoreError::ApprovalExpired(approval_id.to_owned()));
+            }
+            ApprovalStatus::Approved | ApprovalStatus::Denied | ApprovalStatus::Consumed => {
+                return Err(PromiseStoreError::ApprovalAlreadyDecided(
+                    approval_id.to_owned(),
+                ));
+            }
+            ApprovalStatus::Pending => {}
+        }
+
+        if now_ms >= record.expires_at_ms {
+            record.status = ApprovalStatus::Expired;
+            record.updated_at_ms = now_ms;
+            return Err(PromiseStoreError::ApprovalExpired(approval_id.to_owned()));
+        }
+
+        if decider_subject == record.requester_subject {
+            return Err(PromiseStoreError::SelfApprovalForbidden);
+        }
+
+        match decision {
+            ApprovalDecision::Approved {
+                granted_scope,
+                granted_expires_at_ms,
+                reason,
+            } => {
+                let normalized_scope = normalize_and_validate_action_scope(
+                    &granted_scope,
+                    self.config.max_scope_bytes,
+                )?;
+                if !is_scope_equal_or_narrower(&normalized_scope, &record.target_scope) {
+                    return Err(PromiseStoreError::ApprovalInvalid {
+                        reason: String::from(
+                            "granted_scope must be equal to or narrower than target_scope",
+                        ),
+                    });
+                }
+                if granted_expires_at_ms > record.expires_at_ms {
+                    return Err(PromiseStoreError::ApprovalInvalid {
+                        reason: String::from(
+                            "granted_expires_at_ms must not exceed requested expires_at_ms",
+                        ),
+                    });
+                }
+                if granted_expires_at_ms <= now_ms {
+                    return Err(PromiseStoreError::ApprovalInvalid {
+                        reason: String::from(
+                            "granted_expires_at_ms must be greater than current time",
+                        ),
+                    });
+                }
+                record.status = ApprovalStatus::Approved;
+                record.granted_scope = Some(normalized_scope);
+                record.granted_expires_at_ms = Some(granted_expires_at_ms);
+                record.decided_by_subject = Some(decider_subject.to_owned());
+                record.decision_reason = reason;
+                record.updated_at_ms = now_ms;
+            }
+            ApprovalDecision::Denied { reason } => {
+                if reason.trim().is_empty() {
+                    return Err(PromiseStoreError::ApprovalInvalid {
+                        reason: String::from("denial reason must not be empty"),
+                    });
+                }
+                record.status = ApprovalStatus::Denied;
+                record.decided_by_subject = Some(decider_subject.to_owned());
+                record.decision_reason = Some(reason);
+                record.updated_at_ms = now_ms;
+            }
+        }
+
+        Ok(record.clone())
+    }
+
+    fn consume_approval_inner(
+        &self,
+        req: ConsumeApprovalRequest,
+    ) -> Result<ApprovalRequest, PromiseStoreError> {
+        let normalized_scope =
+            normalize_and_validate_action_scope(&req.requested_scope, self.config.max_scope_bytes)?;
+
+        let mut state = self.lock_state()?;
+        let record = state
+            .approvals_by_id
+            .get_mut(&req.approval_id)
+            .ok_or_else(|| PromiseStoreError::ApprovalNotFound(req.approval_id.clone()))?;
+
+        match record.status {
+            ApprovalStatus::Consumed => {
+                return Err(PromiseStoreError::ApprovalConsumed(req.approval_id));
+            }
+            ApprovalStatus::Expired => {
+                return Err(PromiseStoreError::ApprovalExpired(req.approval_id));
+            }
+            ApprovalStatus::Pending | ApprovalStatus::Denied => {
+                return Err(PromiseStoreError::ApprovalInvalid {
+                    reason: format!(
+                        "approval {} is in status {} and cannot be consumed",
+                        req.approval_id,
+                        record.status.as_str()
+                    ),
+                });
+            }
+            ApprovalStatus::Approved => {}
+        }
+
+        let granted_expires_at_ms = record.granted_expires_at_ms.ok_or_else(|| {
+            PromiseStoreError::Storage(String::from(
+                "approved request missing granted_expires_at_ms",
+            ))
+        })?;
+        if req.now_ms >= granted_expires_at_ms {
+            record.status = ApprovalStatus::Expired;
+            record.updated_at_ms = req.now_ms;
+            return Err(PromiseStoreError::ApprovalExpired(req.approval_id));
+        }
+
+        if record.requester_kind != req.requester_kind
+            || record.requester_subject != req.requester_subject
+        {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("approval requester does not match caller"),
+            });
+        }
+
+        if record.action_name != req.action_name {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from("approval action_name does not match request"),
+            });
+        }
+
+        let granted_scope = record.granted_scope.as_deref().ok_or_else(|| {
+            PromiseStoreError::Storage(String::from("approved request missing granted_scope"))
+        })?;
+        if !is_scope_equal_or_narrower(&normalized_scope, granted_scope) {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: String::from(
+                    "requested_scope must be equal to or narrower than granted_scope",
+                ),
+            });
+        }
+
+        record.status = ApprovalStatus::Consumed;
+        record.updated_at_ms = req.now_ms;
+        Ok(record.clone())
+    }
+
+    fn record_guard_audit_inner(
+        &self,
+        mut entry: GuardAuditEntry,
+    ) -> Result<GuardAuditEntry, PromiseStoreError> {
+        if entry.audit_id.trim().is_empty() {
+            return Err(PromiseStoreError::AuditFailure(String::from(
+                "audit_id must not be empty",
+            )));
+        }
+        if entry.event_type.trim().is_empty() {
+            return Err(PromiseStoreError::AuditFailure(String::from(
+                "event_type must not be empty",
+            )));
+        }
+        if !matches!(
+            entry.principal_kind.as_str(),
+            "human" | "agent" | "worker" | "anonymous"
+        ) {
+            return Err(PromiseStoreError::AuditFailure(format!(
+                "invalid principal_kind: {}",
+                entry.principal_kind
+            )));
+        }
+        if !matches!(entry.action_kind.as_str(), "read" | "write" | "destructive") {
+            return Err(PromiseStoreError::AuditFailure(format!(
+                "invalid action_kind: {}",
+                entry.action_kind
+            )));
+        }
+        entry.resource_scope = entry
+            .resource_scope
+            .as_deref()
+            .map(|raw| normalize_and_validate_action_scope(raw, self.config.max_scope_bytes))
+            .transpose()?;
+
+        let mut state = self.lock_state()?;
+        if state.guard_audit_entries.contains_key(&entry.audit_id) {
+            return Err(PromiseStoreError::AuditFailure(format!(
+                "duplicate audit_id: {}",
+                entry.audit_id
+            )));
+        }
+        state
+            .guard_audit_entries
+            .insert(entry.audit_id.clone(), entry.clone());
+        Ok(entry)
+    }
+
+    fn update_guard_audit_outcome_inner(
+        &self,
+        audit_id: &str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+        details: JsonValue,
+    ) -> Result<GuardAuditEntry, PromiseStoreError> {
+        if !matches!(
+            status,
+            GuardAuditStatus::Succeeded | GuardAuditStatus::Failed
+        ) {
+            return Err(PromiseStoreError::AuditFailure(String::from(
+                "guard audit outcome status must be succeeded or failed",
+            )));
+        }
+        let mut state = self.lock_state()?;
+        let entry = state.guard_audit_entries.get_mut(audit_id).ok_or_else(|| {
+            PromiseStoreError::AuditFailure(format!("guard audit entry not found: {audit_id}"))
+        })?;
+        if entry.status != GuardAuditStatus::Pending {
+            return Err(PromiseStoreError::AuditFailure(format!(
+                "guard audit entry {audit_id} is not pending"
+            )));
+        }
+        entry.status = status;
+        entry.reason = reason;
+        entry.updated_at_ms = updated_at_ms;
+        entry.details = details;
+        Ok(entry.clone())
     }
 }

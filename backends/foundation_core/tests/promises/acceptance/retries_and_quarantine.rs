@@ -521,6 +521,8 @@ struct RetriesAndQuarantineDsl<'a, P: RetriesAndQuarantineProtocol> {
     observed_delays: Vec<u64>,
     observed_quarantine_record: Option<QuarantineRecord>,
     observed_quarantine_page: Option<QuarantinePage>,
+    quarantine_cursor_pages: Vec<QuarantinePage>,
+    quarantine_invalid_cursor_err: Option<PromiseStoreError>,
     observed_cleared_record: Option<QuarantineRecord>,
     macro_flow_result: Option<(Promise, Promise, Option<QuarantineRecord>)>,
     probe_rejections: Vec<PromiseStoreError>,
@@ -540,6 +542,8 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
             observed_delays: Vec::new(),
             observed_quarantine_record: None,
             observed_quarantine_page: None,
+            quarantine_cursor_pages: Vec::new(),
+            quarantine_invalid_cursor_err: None,
             observed_cleared_record: None,
             macro_flow_result: None,
             probe_rejections: Vec::new(),
@@ -587,6 +591,8 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
             retry_policy,
             quarantine_policy,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         }
     }
 
@@ -661,6 +667,8 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
             retry_policy,
             quarantine_policy,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         };
         self.protocol.create_task(ActorRole::WorkerA, req).await
     }
@@ -745,6 +753,8 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
             retry_policy: Some(child_retry),
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         };
         let child_created = self
             .protocol
@@ -1795,6 +1805,175 @@ impl<'a, P: RetriesAndQuarantineProtocol> RetriesAndQuarantineDsl<'a, P> {
         assert_eq!(q_record.policy.probe_every_n, 3);
         assert_eq!(q_record.policy.recovery_successes, 2);
     }
+
+    async fn given_multiple_quarantined_actions_and_versions(&mut self) {
+        let policy = QuarantinePolicy {
+            failure_threshold: 1,
+            probe_every_n: 5,
+            recovery_successes: 1,
+            window_ms: None,
+        };
+        let entries = [
+            ("alpha_act", "1.0.0", "q_scope_1"),
+            ("alpha_act", "1.0.0", "q_scope_2"),
+            ("alpha_act", "2.0.0", "q_scope_1"),
+            ("beta_act", "1.0.0", "q_scope_1"),
+            ("gamma_act", "1.0.0", "q_scope_1"),
+        ];
+        for (idx, (action_name, version, scope)) in entries.into_iter().enumerate() {
+            let (root_id, root_fence) = self.ensure_scope_root(scope).await;
+            let deadline = self.protocol.now_ms().saturating_add(DEFAULT_DEADLINE_MS);
+            let created = self
+                .protocol
+                .create_task(
+                    ActorRole::WorkerA,
+                    CreateTaskRequest {
+                        unique_name: format!("{scope}.q_{idx}"),
+                        root_scope: scope.to_owned(),
+                        parent: Some(root_id),
+                        parent_fence: Some(root_fence),
+                        detached: true,
+                        action_name: action_name.to_owned(),
+                        version: version.to_owned(),
+                        data: PromisePayload::json(json!({})),
+                        metadata: BTreeMap::new(),
+                        start_at: None,
+                        deadline: Some(deadline),
+                        document: PromiseDocument::None,
+                        retry_policy: None,
+                        quarantine_policy: Some(policy),
+                        ancestry_group_id: None,
+                        awaiting_trigger: false,
+                        scope: None,
+                    },
+                )
+                .await
+                .expect("create quarantined task")
+                .into_promise();
+            let locked = self
+                .protocol
+                .lock_task(
+                    ActorRole::WorkerA,
+                    LockTaskRequest {
+                        promise_id: created.id,
+                        lease_duration_ms: DEFAULT_LEASE_MS,
+                    },
+                )
+                .await
+                .expect("lock quarantined task");
+            self.protocol
+                .settle_task(
+                    ActorRole::WorkerA,
+                    SettleTaskRequest {
+                        promise_id: created.id,
+                        fence: locked.task.as_ref().expect("task").fence,
+                        version: version.to_owned(),
+                        status: TaskStatus::Failed,
+                        result: Some(PromisePayload::text("boom")),
+                        retryable: false,
+                    },
+                )
+                .await
+                .expect("settle quarantined task");
+        }
+    }
+
+    async fn when_paginating_quarantines_with_cursor(&mut self) {
+        self.quarantine_cursor_pages.clear();
+        let mut cursor = None;
+        loop {
+            let mut query = QuarantineListQuery::default()
+                .with_status(QuarantineStatus::Quarantined)
+                .with_limit(2);
+            if let Some(c) = cursor.take() {
+                query = query.with_cursor(c);
+            }
+            let page = self
+                .protocol
+                .list_quarantines(query)
+                .await
+                .expect("list_quarantines page");
+            cursor.clone_from(&page.next_cursor);
+            self.quarantine_cursor_pages.push(page);
+            if cursor.is_none() {
+                break;
+            }
+        }
+        let zero_page = self
+            .protocol
+            .list_quarantines(QuarantineListQuery::default().with_limit(0))
+            .await
+            .expect("zero limit page");
+        assert_eq!(zero_page.records.len(), 0);
+        assert!(zero_page.next_cursor.is_none());
+
+        self.quarantine_invalid_cursor_err = self
+            .protocol
+            .list_quarantines(
+                QuarantineListQuery::default()
+                    .with_limit(0)
+                    .with_cursor("malformed-cursor"),
+            )
+            .await
+            .err();
+    }
+
+    fn then_quarantines_paginated_deterministically_and_invalid_cursor_rejected(&self) {
+        assert_eq!(self.quarantine_cursor_pages.len(), 3);
+        assert_eq!(self.quarantine_cursor_pages[0].records.len(), 2);
+        assert!(self.quarantine_cursor_pages[0].next_cursor.is_some());
+        assert_eq!(self.quarantine_cursor_pages[1].records.len(), 2);
+        assert!(self.quarantine_cursor_pages[1].next_cursor.is_some());
+        assert_eq!(self.quarantine_cursor_pages[2].records.len(), 1);
+        assert!(self.quarantine_cursor_pages[2].next_cursor.is_none());
+
+        let keys: Vec<(String, String, String)> = self
+            .quarantine_cursor_pages
+            .iter()
+            .flat_map(|p| p.records.iter())
+            .map(|r| {
+                (
+                    r.action_name.clone(),
+                    r.version.clone(),
+                    r.scope_key.clone(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            keys,
+            vec![
+                (
+                    String::from("alpha_act"),
+                    String::from("1.0.0"),
+                    String::from("q_scope_1")
+                ),
+                (
+                    String::from("alpha_act"),
+                    String::from("1.0.0"),
+                    String::from("q_scope_2")
+                ),
+                (
+                    String::from("alpha_act"),
+                    String::from("2.0.0"),
+                    String::from("q_scope_1")
+                ),
+                (
+                    String::from("beta_act"),
+                    String::from("1.0.0"),
+                    String::from("q_scope_1")
+                ),
+                (
+                    String::from("gamma_act"),
+                    String::from("1.0.0"),
+                    String::from("q_scope_1")
+                ),
+            ]
+        );
+        assert!(matches!(
+            self.quarantine_invalid_cursor_err,
+            Some(PromiseStoreError::InvalidQuery { .. })
+        ));
+    }
 }
 
 /// Async fixture wrapping a [`RetriesAndQuarantineProtocol`] driver for `ewe_specs`.
@@ -2098,6 +2277,18 @@ where
         )
         .await;
         self.then_macro_retry_and_quarantine_policies_wired_automatically();
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn quarantine_list_paginates_deterministically_with_keyset_cursor(&mut self) {
+        self.given_store_with_config_and_seed(
+            PromiseConfig::default().with_max_quarantine_page_size(2),
+            7,
+        );
+        self.given_multiple_quarantined_actions_and_versions().await;
+        self.when_paginating_quarantines_with_cursor().await;
+        self.then_quarantines_paginated_deterministically_and_invalid_cursor_rejected();
     }
 }
 

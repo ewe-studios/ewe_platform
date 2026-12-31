@@ -64,7 +64,7 @@ exclude = [
   "backends/foundation_platform/examples/platform_android/src-tauri",
   "backends/foundation_platform/examples/platform_ios",
   "backends/foundation_platform/examples/platform_ios/src-tauri",
-  "backends/foundation_promise/examples/cf-promise",
+  "backends/foundation_durables/examples/cf-promise",
   "backends/foundation_sandbox/examples/cf-sandbox-demo",
   "backends/foundation_testbed/examples/testbed/tauri-app",
   "backends/foundation_toolings/examples/devbinary",
@@ -144,6 +144,8 @@ tokio = { version = "1.54.1", default-features = false }
 idna = "1.1"
 foundation_ai = { path = "backends/foundation_ai", version = "0.0.11", default-features = false }
 foundation_core = { path = "backends/foundation_core", version = "0.0.28" }
+foundation_auth = { path = "backends/foundation_auth", version = "0.0.20", default-features = false }
+foundation_cedar = { path = "backends/foundation_cedar", version = "0.0.8", default-features = false }
 foundation_compact = { path = "backends/foundation_compact", version = "0.2.7", default-features = false }
 foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.0.20", default-features = false }
 foundation_connectrpc_auth = { path = "backends/foundation_connectrpc_auth", version = "0.0.3", default-features = false }
@@ -260,6 +262,7 @@ derive_more = { version = ">=2.0", features = ["full"] }
 
 # Async stream combinators (bounded concurrency in the migration fleet runner).
 futures-channel = "0.3"
+futures-core = { version = "0.3", default-features = false }
 futures-util = "0.3"
 
 # Classless Inter-Domain Routing (CIDR) networks and address membership. The
@@ -282,6 +285,7 @@ time = "0.3"
 # delta stores that depend on `foundation_db`.
 foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.3" }
 foundation_storage = { path = "backends/foundation_storage", version = "0.0.1" }
+foundation_storage_cas = { path = "backends/foundation_storage_cas", version = "0.0.1" }
 foundation_resources = { path = "backends/foundation_resources", version = "0.2.1", default-features = false }
 # Publish the Apple observer source package before foundation_ui.
 ewe_mobile_ios = { path = "mobile/ios", version = "0.1.0" }

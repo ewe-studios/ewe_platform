@@ -8,7 +8,7 @@
 //! The owner chose this metadata file on 2026-11-27 in place of a Lightweight
 //! Memory-Mapped Database (LMDB): the workspace has no LMDB dependency.
 
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     ContentType, Expiry, ForkInfo, Notifier, NotifierRef, ProducerEpochState, ProducerId,
     StreamName, StreamSeq, VfsEntry, VfsError, VfsFuture, VfsMeta, VfsOffset, WriterState,
 };
@@ -476,7 +476,7 @@ impl StoredMeta {
     }
 }
 
-impl foundation_core::durable::DurableStreamVfs for FileVfs {
+impl foundation_core::durable::streams::DurableStreamVfs for FileVfs {
     fn create<'a>(&'a self, name: &StreamName, meta: VfsMeta) -> VfsFuture<'a, bool> {
         let span = tracing::info_span!(
             "create",

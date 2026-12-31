@@ -80,7 +80,10 @@ pub(crate) fn configured_rustls_provider() -> ::rustls::crypto::CryptoProvider {
     #[cfg(not(feature = "ssl-provider-awsrc"))]
     {
         // Keep the supported ring-only profile until its provider changes.
-        #[allow(deprecated, reason = "the ring backend remains selectable across supported Rustls versions")]
+        #[allow(
+            deprecated,
+            reason = "the ring backend remains selectable across supported Rustls versions"
+        )]
         let provider = ::rustls::crypto::ring::default_provider();
         provider
     }

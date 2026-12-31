@@ -2,7 +2,7 @@
 
 use std::future::Future;
 
-use foundation_core::durable::sql::{SqlExecutor, SqlRow, SqlStatement, SqlValue};
+use foundation_core::durable::streams::sql::{SqlExecutor, SqlRow, SqlStatement, SqlValue};
 use foundation_errstacks::ErrorTrace;
 
 use crate::error::{AgentRpcError, AgentRpcResult};

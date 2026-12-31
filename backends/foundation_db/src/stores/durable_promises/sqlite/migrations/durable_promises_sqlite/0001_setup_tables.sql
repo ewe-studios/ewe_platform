@@ -23,11 +23,19 @@ CREATE TABLE IF NOT EXISTS durable_promises (
     document_blob      BLOB,
     document_metadata  TEXT,
     document_version   BIGINT NOT NULL DEFAULT 0,
-    quarantine_policy  TEXT,
-    ancestry_group_id  TEXT,
+    quarantine_policy    TEXT,
+    ancestry_group_id    TEXT,
+    awaiting_trigger     INTEGER NOT NULL DEFAULT 0,
+    trigger_payload      TEXT,
+    trigger_payload_blob BLOB,
+    triggered_at         BIGINT,
     CHECK (result_blob IS NULL OR result IS NOT NULL),
-    CHECK (document_blob IS NULL OR document_metadata IS NOT NULL)
+    CHECK (document_blob IS NULL OR document_metadata IS NOT NULL),
+    CHECK (trigger_payload_blob IS NULL OR trigger_payload IS NOT NULL)
 );
+
+CREATE INDEX IF NOT EXISTS idx_durable_promises_created_id
+    ON durable_promises(created_at, id);
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_parent_id
     ON durable_promises(parent_id);
@@ -37,6 +45,13 @@ CREATE INDEX IF NOT EXISTS idx_durable_promises_root_id
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_start_at
     ON durable_promises(status, start_at);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promises_claim_gate
+    ON durable_promises(status, awaiting_trigger, start_at);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promises_dead_letters
+    ON durable_promises(status, settled_at DESC, id DESC)
+    WHERE status IN ('rejected_failed', 'rejected_timeout', 'rejected_cancelled');
 
 CREATE INDEX IF NOT EXISTS idx_durable_promises_ancestry_latest
     ON durable_promises(ancestry_group_id, created_at DESC, id DESC)
@@ -69,7 +84,9 @@ CREATE TABLE IF NOT EXISTS durable_schedules (
     updated_at         BIGINT NOT NULL,
     retry_policy       TEXT,
     quarantine_policy  TEXT,
-    ancestry_group_id  TEXT
+    ancestry_group_id  TEXT,
+    calendar_json      TEXT,
+    holiday_policy     TEXT NOT NULL DEFAULT 'skip'
 );
 
 CREATE INDEX IF NOT EXISTS idx_durable_schedules_due
@@ -112,11 +129,24 @@ CREATE TABLE IF NOT EXISTS durable_promise_audit_events (
     details        TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS durable_promise_audit_seq (
+    id       INTEGER PRIMARY KEY CHECK (id = 1),
+    next_seq BIGINT NOT NULL
+);
+
+INSERT OR IGNORE INTO durable_promise_audit_seq (id, next_seq) VALUES (1, 1);
+
 CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_promise_seq
     ON durable_promise_audit_events(promise_id, seq);
 
 CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_root_scope_seq
     ON durable_promise_audit_events(root_scope, seq);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_occurred_seq
+    ON durable_promise_audit_events(occurred_at, seq);
+
+CREATE INDEX IF NOT EXISTS idx_durable_promise_audit_event_type_seq
+    ON durable_promise_audit_events(event_type, seq);
 
 CREATE TABLE IF NOT EXISTS durable_quarantines (
     action_name          TEXT NOT NULL,

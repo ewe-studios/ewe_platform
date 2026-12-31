@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use base64::Engine as _;
-use foundation_core::durable::{DurableStream, MemoryVfs};
+use foundation_core::durable::streams::{DurableStream, MemoryVfs};
 use foundation_core::valtron::initialize_pool;
 use foundation_http::native::durable_ws::{
     DurableWsConfig, DurableWsHandler, WsOp, WsReply, WsRequest,

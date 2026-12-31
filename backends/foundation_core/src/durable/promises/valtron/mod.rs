@@ -5,10 +5,12 @@
 
 use crate::durable::promises::shared::{
     AncestrySnapshot, CancelPromiseRequest, CreateOutcome, CreatePromiseRequest, CreateTaskRequest,
-    DurableWorker, DurableWorkerBuilder, LockTaskRequest, NameLimits, Promise, PromiseFuture,
-    PromiseHandle, PromiseId, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
+    DeadLetterPage, DeadLetterQuery, DurableWorker, DurableWorkerBuilder, LockTaskRequest,
+    NameLimits, OperationalMetrics, OperationalMetricsQuery, Promise, PromiseFuture, PromiseHandle,
+    PromiseId, PromiseStatus, PromiseStore, PromiseStoreError, ReleaseLockRequest,
     RenewLeaseRequest, RunningWorker, SettlePromiseRequest, SettleTaskRequest, SignedRequest, Task,
-    TaskExecutor, TaskId, UpdateDocumentRequest, WorkerError, WorkerFuture, WorkerResult,
+    TaskExecutor, TaskId, TriggerOutcome, TriggerPromiseRequest, UpdateDocumentRequest,
+    WorkerError, WorkerFuture, WorkerResult,
 };
 use crate::valtron::{Ctx, FutureTask, TaskIterator, TaskStatus};
 use core::future::Future;
@@ -334,6 +336,42 @@ impl<S: PromiseStore> DurablePromises<S> {
         self.store
             .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
             .await
+    }
+
+    /// Unblocks a promise awaiting an external trigger and stores its optional trigger payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError`] when verification, lookup, or state transition fails.
+    pub async fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> Result<TriggerOutcome, PromiseStoreError> {
+        self.store.trigger_promise(req).await
+    }
+
+    /// Aggregates operational promise counts and per-action terminal failures matching `query`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError`] when query validation or storage fails.
+    pub async fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> Result<OperationalMetrics, PromiseStoreError> {
+        self.store.get_operational_metrics(query).await
+    }
+
+    /// Lists dead-letter promises matching `query` in deterministic `(settled_at DESC, id DESC)` order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError`] when query validation or storage fails.
+    pub async fn list_dead_letters(
+        &self,
+        query: DeadLetterQuery,
+    ) -> Result<DeadLetterPage, PromiseStoreError> {
+        self.store.list_dead_letters(query).await
     }
 }
 

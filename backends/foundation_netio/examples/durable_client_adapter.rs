@@ -26,7 +26,7 @@ fn main() {
     let stdin = std::io::stdin();
     let sink = std::sync::Arc::new(Sink::new());
     let mut sequence = 0_u64;
-    let mut client: Option<foundation_core::durable::client::DurableClient> = None;
+    let mut client: Option<foundation_core::durable::streams::client::DurableClient> = None;
     let mut state = State::default();
 
     for line in stdin.lock().lines() {
@@ -77,10 +77,10 @@ fn main() {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-type Client = foundation_core::durable::client::DurableClient;
+type Client = foundation_core::durable::streams::client::DurableClient;
 
 #[cfg(not(target_arch = "wasm32"))]
-use foundation_core::durable::client::{ReadChunk, ReadMode, ReadResult};
+use foundation_core::durable::streams::client::{ReadChunk, ReadMode, ReadResult};
 
 /// Writes one result line per command, in command order.
 #[cfg(not(target_arch = "wasm32"))]
@@ -142,7 +142,7 @@ struct State {
 struct TrackedProducer {
     requested_epoch: u64,
     auto_claim: bool,
-    producer: foundation_core::durable::client::Producer,
+    producer: foundation_core::durable::streams::client::Producer,
 }
 
 /// The dynamic header and query values, evaluated once per request.
@@ -209,7 +209,7 @@ impl DynamicProvider {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl foundation_core::durable::client::DynamicHeaders for DynamicProvider {
+impl foundation_core::durable::streams::client::DynamicHeaders for DynamicProvider {
     fn headers(&self) -> Vec<(String, String)> {
         let mut state = self
             .state
@@ -271,9 +271,9 @@ fn failure_result(command_type: &str, code: &str, message: &str) -> serde_json::
 #[cfg(not(target_arch = "wasm32"))]
 fn client_error(
     command_type: &str,
-    error: &foundation_core::durable::client::ClientError,
+    error: &foundation_core::durable::streams::client::ClientError,
 ) -> serde_json::Value {
-    use foundation_core::durable::client::ClientError;
+    use foundation_core::durable::streams::client::ClientError;
     let (code, status) = match error {
         ClientError::Transport(_) => ("NETWORK_ERROR", None),
         ClientError::NotFound { .. } => ("NOT_FOUND", Some(404)),
@@ -340,7 +340,7 @@ async fn handle(
     state: &mut State,
     ctx: &foundation_core::valtron::Ctx,
 ) -> (serde_json::Value, bool) {
-    use foundation_core::durable::client::{ClientConfig, DurableClient, ReadMode};
+    use foundation_core::durable::streams::client::{ClientConfig, DurableClient, ReadMode};
     use foundation_netio::native::durable::NetioTransport;
     use std::sync::Arc;
 
@@ -529,7 +529,7 @@ async fn handle(
                         false,
                     )
                 }
-                Err(foundation_core::durable::client::ClientError::Conflict(message))
+                Err(foundation_core::durable::streams::client::ClientError::Conflict(message))
                     if stream_seq.is_some() =>
                 {
                     (failure_result(kind, "SEQUENCE_CONFLICT", &message), false)
@@ -999,7 +999,7 @@ async fn handle_read(
     binary: bool,
     ctx: &foundation_core::valtron::Ctx,
 ) -> serde_json::Value {
-    use foundation_core::durable::client::ReadMode;
+    use foundation_core::durable::streams::client::ReadMode;
     use std::sync::Arc;
 
     let mode = match command["live"].as_str() {
@@ -1177,14 +1177,14 @@ fn read_result_json(
 /// `204` with `upToDate: true`, like the reference client.
 #[cfg(not(target_arch = "wasm32"))]
 async fn sse_read(
-    builder: foundation_core::durable::client::ReadBuilder,
+    builder: foundation_core::durable::streams::client::ReadBuilder,
     ctx: &foundation_core::valtron::Ctx,
     timeout_ms: u64,
     max_chunks: usize,
     wait_for_up_to_date: bool,
-) -> Result<ReadResult, foundation_core::durable::client::ClientError> {
+) -> Result<ReadResult, foundation_core::durable::streams::client::ClientError> {
     enum Step {
-        Item(Result<Option<ReadChunk>, foundation_core::durable::client::ClientError>),
+        Item(Result<Option<ReadChunk>, foundation_core::durable::streams::client::ClientError>),
         Timeout,
     }
     let mut read = builder.mode(ReadMode::Sse).open_sse().await?;
@@ -1193,7 +1193,7 @@ async fn sse_read(
         ..ReadResult::default()
     };
     let timer = ctx.try_timer().map_err(|error| {
-        foundation_core::durable::client::ClientError::MissingClock(error.to_string())
+        foundation_core::durable::streams::client::ClientError::MissingClock(error.to_string())
     })?;
     let deadline = ctx.clock().now() + std::time::Duration::from_millis(timeout_ms);
     while result.chunks.len() < max_chunks {

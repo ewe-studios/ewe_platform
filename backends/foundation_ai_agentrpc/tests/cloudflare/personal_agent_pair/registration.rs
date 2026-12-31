@@ -18,7 +18,7 @@ use foundation_sandbox::shared::{
     worker_workload::WorkerPublicationDestination,
 };
 
-use super::{Owner, ProofResult, http, require, value};
+use super::{http, require, value, Owner, ProofResult};
 
 struct Registration {
     root: PathBuf,

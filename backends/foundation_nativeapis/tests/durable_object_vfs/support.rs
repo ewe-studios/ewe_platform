@@ -1,7 +1,7 @@
 //! Shared test support for the object-store VFS suites.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{DurableStream, StreamName};
+use foundation_core::durable::streams::{DurableStream, StreamName};
 use foundation_core::valtron::SimulatedClock;
 use foundation_nativeapis::native::vfs::r2::{R2Settings, R2Vfs};
 use foundation_nativeapis::native::vfs::s3::{S3Settings, S3Vfs};

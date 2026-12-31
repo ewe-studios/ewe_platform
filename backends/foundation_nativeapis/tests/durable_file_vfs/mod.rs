@@ -9,7 +9,7 @@ mod coverage;
 mod oracle;
 mod soft_delete_read;
 
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     ContentType, DurableStreamVfs, ForkInfo, StreamName, VfsError, VfsFuture, VfsMeta, VfsOffset,
     WriterState,
 };

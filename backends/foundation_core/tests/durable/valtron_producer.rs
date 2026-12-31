@@ -1,8 +1,8 @@
 //! Tests for the valtron producer task.
 
 use foundation_context::Ctx;
-use foundation_core::durable::valtron::{producer_task, DurableStreamWriter};
-use foundation_core::durable::{
+use foundation_core::durable::streams::valtron::{producer_task, DurableStreamWriter};
+use foundation_core::durable::streams::{
     Chunk, CreateSpec, DurableStream, DurableStreams, MemoryVfs, ProducerId, ReadFrom, ReadLimit,
     ReadRequest, StreamName,
 };

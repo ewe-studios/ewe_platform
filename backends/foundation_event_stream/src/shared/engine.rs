@@ -2,7 +2,7 @@
 //!
 //! The engine owns the subscription records, the generation fence, the lease, the wake snapshot,
 //! the webhook delivery and the pull-wake flow. It reads the clock and the entropy source from
-//! [`foundation_context::Ctx`], stores state in a [`foundation_core::durable::DurableStreamVfs`],
+//! [`foundation_context::Ctx`], stores state in a [`foundation_core::durable::streams::DurableStreamVfs`],
 //! and calls the webhook transport that the host supplies.
 
 use crate::shared::config::{normalize_relative_path, SubscriptionConfig};
@@ -23,7 +23,7 @@ use crate::shared::webhook::{WebhookRequest, WebhookResponse, WebhookSender};
 use foundation_compact::rng::Rng;
 use foundation_compact::time::unix_millis;
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     wire, AppendRequest, Chunk, DurableStreamStore, DurableStreamVfs, StoreError, StreamName,
     VfsFuture,
 };

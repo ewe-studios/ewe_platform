@@ -48,7 +48,7 @@ use std::sync::{Arc, Mutex};
 use std::task::Waker;
 
 use foundation_connectrpc::{Code, ConnectError, ConnectResult, Request, Response, Router, RpcCtx};
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     wire, AppendKind, AppendRequest, BadRequestKind, Chunk, CloseRequest, ContentType, CreateSpec,
     DurableService, DurableStream, Expiry, ForkSpec, Producer, ProducerId, ReadFrom, ReadLimit,
     ReadPage, ReadRequest, ResumeCursor, StoreError, StreamHead, StreamName, StreamSeq,
@@ -356,7 +356,9 @@ impl DurableStreamService for ConnectRpcAdapter {
 }
 
 /// The response of an append or a close.
-fn append_response(outcome: &foundation_core::durable::AppendOutcome) -> pb::AppendResponse {
+fn append_response(
+    outcome: &foundation_core::durable::streams::AppendOutcome,
+) -> pb::AppendResponse {
     pb::AppendResponse {
         cursor: Some(cursor_message(&outcome.cursor)).into(),
         duplicate: matches!(outcome.kind, AppendKind::Duplicate),
@@ -470,7 +472,7 @@ fn parse_read_from(raw: Option<&str>) -> Result<ReadFrom, ErrorTrace<ConnectErro
 /// Parse one offset in wire text.
 fn parse_offset(
     value: &str,
-) -> Result<foundation_core::durable::StreamOffset, ErrorTrace<ConnectError>> {
+) -> Result<foundation_core::durable::streams::StreamOffset, ErrorTrace<ConnectError>> {
     wire::parse_offset(value)
         .ok_or_else(|| status_error(StoreError::BadRequest(BadRequestKind::Offset)))
 }

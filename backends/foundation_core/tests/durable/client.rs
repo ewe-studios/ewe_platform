@@ -5,12 +5,12 @@ use std::sync::{Arc, Mutex};
 
 use proptest::prelude::*;
 
-use foundation_core::durable::client::{
+use foundation_core::durable::streams::client::{
     ClientConfig, ClientError, ClientFuture, ClientRequest, ClientResponse, ClientSseStream,
     ClientTransport, DurableClient, DynamicHeaders, ReadMode, ReadResult, RetryPolicy, SseEvent,
     SseOpen, SseRead, TransportError,
 };
-use foundation_core::durable::StreamName;
+use foundation_core::durable::streams::StreamName;
 
 #[derive(Clone, Default)]
 struct SseHeadSpec {
@@ -145,7 +145,9 @@ fn client(transport: Arc<MockTransport>) -> DurableClient {
     )
 }
 
-fn handle(transport: Arc<MockTransport>) -> foundation_core::durable::client::StreamHandle {
+fn handle(
+    transport: Arc<MockTransport>,
+) -> foundation_core::durable::streams::client::StreamHandle {
     client(transport).stream(&StreamName::parse("v1/stream/orders").expect("name"))
 }
 
@@ -280,7 +282,7 @@ fn given_a_long_poll_timeout_when_the_server_answers_204_then_the_client_is_up_t
         assert_eq!(result.status, 204);
         assert_eq!(
             result.chunks,
-            [] as [foundation_core::durable::client::ReadChunk; 0]
+            [] as [foundation_core::durable::streams::client::ReadChunk; 0]
         );
         assert!(result.up_to_date);
         assert_eq!(
@@ -494,7 +496,7 @@ fn given_a_control_event_with_no_type_when_a_read_runs_then_it_still_ends_the_re
 
         assert_eq!(
             result.chunks,
-            [] as [foundation_core::durable::client::ReadChunk; 0]
+            [] as [foundation_core::durable::streams::client::ReadChunk; 0]
         );
         assert_eq!(result.next_offset.as_deref(), Some("00aa"));
     });
@@ -518,7 +520,7 @@ fn given_an_empty_data_event_when_a_read_runs_then_it_adds_no_chunk() {
 
         assert_eq!(
             result.chunks,
-            [] as [foundation_core::durable::client::ReadChunk; 0]
+            [] as [foundation_core::durable::streams::client::ReadChunk; 0]
         );
     });
 }
@@ -716,7 +718,7 @@ fn given_a_matching_etag_when_a_read_runs_then_it_reports_not_modified() {
         assert_eq!(result.status, 304);
         assert_eq!(
             result.chunks,
-            [] as [foundation_core::durable::client::ReadChunk; 0]
+            [] as [foundation_core::durable::streams::client::ReadChunk; 0]
         );
         assert!(result.up_to_date);
         assert!(transport
@@ -747,7 +749,7 @@ fn given_a_closed_stream_at_the_tail_when_a_read_runs_then_it_reports_the_end() 
 
         assert_eq!(
             result.chunks,
-            [] as [foundation_core::durable::client::ReadChunk; 0]
+            [] as [foundation_core::durable::streams::client::ReadChunk; 0]
         );
         assert!(result.closed);
         assert!(result.up_to_date);
@@ -779,7 +781,7 @@ fn given_an_absolute_deadline_when_create_runs_then_the_header_is_sent() {
 
 #[foundation_core::valtron::valtron_test(timeout = 5000)]
 fn given_a_client_reader_when_pages_arrive_then_it_yields_them_in_order() {
-    use foundation_core::durable::valtron::ClientReader;
+    use foundation_core::durable::streams::valtron::ClientReader;
     use foundation_core::valtron::{Stream, StreamSpread};
 
     let transport = MockTransport::with(vec![

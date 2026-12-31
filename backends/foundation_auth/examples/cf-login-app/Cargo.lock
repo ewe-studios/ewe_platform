@@ -826,6 +826,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_email",
  "foundation_infracore",
  "foundation_netio",
  "futures-core",
@@ -912,6 +913,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "futures-core",
  "futures-lite",
  "js-sys",
@@ -941,6 +943,7 @@ dependencies = [
  "foundation_core",
  "foundation_macros",
  "foundation_netio",
+ "foundation_storage",
  "foundation_vfs",
  "futures-core",
  "futures-lite",
@@ -956,6 +959,23 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "worker",
+ "zeroize",
+]
+
+[[package]]
+name = "foundation_email"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_netio",
+ "serde",
+ "serde_json",
+ "tracing",
  "zeroize",
 ]
 
@@ -977,6 +997,7 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "hmac",
+ "serde",
  "sha2 0.11.1",
 ]
 
@@ -1059,6 +1080,15 @@ dependencies = [
  "libc",
  "tracing",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_vfs",
+ "futures-core",
+ "serde",
 ]
 
 [[package]]

@@ -2,16 +2,22 @@
 
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::store::PromiseStore;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
 use core::fmt;
 use core::future::Future;
 use core::pin::Pin;
 use core::time::Duration;
+use foundation_compact::cron::{
+    CalendarDate, HolidayCalendar, HolidayPolicy, HolidayRule, ObservedRule, Weekday,
+};
 use foundation_compact::crypto::{
     ActorPublicKey, ActorSigner, Blake3Hasher, RequestSignature, SignatureVerifier, SigningError,
 };
 use foundation_compact::rng::Rng;
 use foundation_compact::uuid::UuidV8;
 use foundation_errstacks::ErrorTrace;
+use foundation_storage::cas::{CasDigest, CasDocumentRef};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as JsonValue};
 use std::collections::BTreeMap;
@@ -609,6 +615,9 @@ pub struct QuarantineListQuery {
     pub scope_key: Option<String>,
     /// Maximum number of records to return, clamped by `PromiseConfig::max_quarantine_page_size`.
     pub limit: Option<usize>,
+    /// Opaque keyset cursor from a previous [`QuarantinePage`].
+    #[serde(default)]
+    pub cursor: Option<String>,
 }
 
 impl QuarantineListQuery {
@@ -639,13 +648,101 @@ impl QuarantineListQuery {
         self.limit = Some(limit);
         self
     }
+
+    /// Sets the opaque keyset cursor for the next page.
+    #[must_use]
+    pub fn with_cursor(mut self, cursor: impl Into<String>) -> Self {
+        self.cursor = Some(cursor.into());
+        self
+    }
 }
 
 /// Page of [`QuarantineRecord`] values returned by `list_quarantines`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuarantinePage {
-    /// Matching quarantine records.
+    /// Matching quarantine records in ascending `(action_name, version, scope_key)` order.
     pub records: Vec<QuarantineRecord>,
+    /// Opaque keyset cursor for the next page, or `None` when no more matching records exist.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+}
+
+const QUARANTINE_CURSOR_MAGIC: &[u8; 3] = b"q1\0";
+
+/// Encodes a deterministic, URL-safe keyset cursor for [`QuarantineListQuery`].
+///
+/// The cursor stores `(action_name, version, scope_key)` as length-prefixed UTF-8 segments
+/// encoded with unpadded URL-safe Base64.
+#[must_use]
+pub fn encode_quarantine_cursor(action_name: &str, version: &str, scope_key: &str) -> String {
+    let mut raw = Vec::with_capacity(
+        QUARANTINE_CURSOR_MAGIC.len() + 12 + action_name.len() + version.len() + scope_key.len(),
+    );
+    raw.extend_from_slice(QUARANTINE_CURSOR_MAGIC);
+    for part in [action_name, version, scope_key] {
+        let len = u32::try_from(part.len()).unwrap_or(u32::MAX);
+        raw.extend_from_slice(&len.to_be_bytes());
+        raw.extend_from_slice(part.as_bytes());
+    }
+    URL_SAFE_NO_PAD.encode(raw)
+}
+
+/// Decodes a quarantine pagination cursor produced by [`encode_quarantine_cursor`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] when the cursor encoding, header, lengths,
+/// or UTF-8 segments are invalid.
+pub fn decode_quarantine_cursor(raw: &str) -> Result<(String, String, String), PromiseStoreError> {
+    let bytes = URL_SAFE_NO_PAD
+        .decode(raw)
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("quarantine cursor is not valid URL-safe base64"),
+        })?;
+    let Some(mut rest) = bytes.strip_prefix(QUARANTINE_CURSOR_MAGIC) else {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("quarantine cursor has an invalid header"),
+        });
+    };
+    let mut parts = Vec::with_capacity(3);
+    for _ in 0..3 {
+        if rest.len() < 4 {
+            return Err(PromiseStoreError::InvalidQuery {
+                reason: String::from("quarantine cursor is truncated"),
+            });
+        }
+        let (len_bytes, tail) = rest.split_at(4);
+        let len = usize::try_from(u32::from_be_bytes([
+            len_bytes[0],
+            len_bytes[1],
+            len_bytes[2],
+            len_bytes[3],
+        ]))
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("quarantine cursor segment length is out of range"),
+        })?;
+        if tail.len() < len {
+            return Err(PromiseStoreError::InvalidQuery {
+                reason: String::from("quarantine cursor segment exceeds payload length"),
+            });
+        }
+        let (seg_bytes, next_rest) = tail.split_at(len);
+        let segment =
+            String::from_utf8(seg_bytes.to_vec()).map_err(|_| PromiseStoreError::InvalidQuery {
+                reason: String::from("quarantine cursor segment is not valid UTF-8"),
+            })?;
+        parts.push(segment);
+        rest = next_rest;
+    }
+    if !rest.is_empty() {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("quarantine cursor contains trailing bytes"),
+        });
+    }
+    let scope_key = parts.pop().unwrap_or_default();
+    let version = parts.pop().unwrap_or_default();
+    let action_name = parts.pop().unwrap_or_default();
+    Ok((action_name, version, scope_key))
 }
 
 /// Signed request payload for `clear_quarantine`.
@@ -689,6 +786,8 @@ pub enum PromiseDocument {
         /// Metadata describing `blob`.
         metadata: DocumentMetadata,
     },
+    /// Content-Addressable Storage (CAS) document reference without inline bytes.
+    Cas(CasDocumentRef),
 }
 
 #[derive(Serialize, Deserialize)]
@@ -697,6 +796,19 @@ struct CanonicalDocumentMetadata {
     byte_length: u64,
     content_hash: Option<String>,
     storage_uri: Option<String>,
+    attributes: BTreeMap<String, String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct CanonicalCasDocumentMetadata {
+    kind: String,
+    manifest_digest: CasDigest,
+    content_digest: CasDigest,
+    total_bytes: u64,
+    chunk_count: u32,
+    content_type: String,
+    namespace: Option<String>,
+    #[serde(default)]
     attributes: BTreeMap<String, String>,
 }
 
@@ -767,8 +879,54 @@ fn serialize_canonical_metadata(meta: &DocumentMetadata) -> Result<String, Promi
     })
 }
 
+fn serialize_canonical_cas_metadata(cas_ref: &CasDocumentRef) -> Result<String, PromiseStoreError> {
+    let canonical = CanonicalCasDocumentMetadata {
+        kind: String::from("cas"),
+        manifest_digest: cas_ref.manifest_digest,
+        content_digest: cas_ref.content_digest,
+        total_bytes: cas_ref.total_bytes,
+        chunk_count: cas_ref.chunk_count,
+        content_type: cas_ref.content_type.clone(),
+        namespace: cas_ref.namespace.clone(),
+        attributes: cas_ref.attributes.clone(),
+    };
+    serde_json::to_string(&canonical).map_err(|err| {
+        PromiseStoreError::Storage(format!("cas document metadata serialization failed: {err}"))
+    })
+}
+
 /// Normalized document tuple: `(document, optional inline blob, optional canonical JSON metadata)`.
 pub type NormalizedDocument = (PromiseDocument, Option<Vec<u8>>, Option<String>);
+
+fn validate_cas_document(
+    cas_ref: CasDocumentRef,
+    config: &PromiseConfig,
+) -> Result<NormalizedDocument, PromiseStoreError> {
+    validate_nonempty_no_control(&cas_ref.content_type, "content_type")?;
+    if let Some(namespace) = cas_ref.namespace.as_deref() {
+        validate_nonempty_no_control(namespace, "namespace")?;
+    }
+    if cas_ref.total_bytes > 0 && cas_ref.chunk_count == 0 {
+        return Err(PromiseStoreError::InvalidDocument {
+            reason: String::from("cas document with total_bytes > 0 requires chunk_count > 0"),
+        });
+    }
+    if cas_ref.total_bytes == 0 && cas_ref.chunk_count > 0 {
+        return Err(PromiseStoreError::InvalidDocument {
+            reason: String::from("cas document with total_bytes == 0 requires chunk_count == 0"),
+        });
+    }
+    let json = serialize_canonical_cas_metadata(&cas_ref)?;
+    if json.len() > config.max_document_metadata_bytes {
+        return Err(PromiseStoreError::InvalidDocument {
+            reason: format!(
+                "document metadata exceeds maximum of {} bytes",
+                config.max_document_metadata_bytes
+            ),
+        });
+    }
+    Ok((PromiseDocument::Cas(cas_ref), None, Some(json)))
+}
 
 /// Validates and normalizes a [`PromiseDocument`] against [`PromiseConfig`] limits.
 ///
@@ -862,6 +1020,7 @@ pub fn validate_and_normalize_document(
                 Some(json),
             ))
         }
+        PromiseDocument::Cas(cas_ref) => validate_cas_document(cas_ref, config),
     }
 }
 
@@ -882,28 +1041,61 @@ pub fn decode_stored_document(
             "document_blob present without document_metadata",
         ))),
         (blob_opt, Some(json)) => {
-            let canonical: CanonicalDocumentMetadata =
-                serde_json::from_str(&json).map_err(|err| {
-                    PromiseStoreError::Storage(format!("invalid document_metadata JSON: {err}"))
-                })?;
-            let content_hash = canonical
-                .content_hash
-                .as_deref()
-                .map(decode_hex32)
-                .transpose()?;
-            let metadata = DocumentMetadata {
-                content_type: canonical.content_type,
-                byte_length: canonical.byte_length,
-                content_hash,
-                storage_uri: canonical.storage_uri,
-                attributes: canonical.attributes,
-            };
-            match blob_opt {
-                Some(bytes) => Ok(PromiseDocument::Inline {
-                    blob: bytes,
-                    metadata,
-                }),
-                None => Ok(PromiseDocument::External(metadata)),
+            let value: JsonValue = serde_json::from_str(&json).map_err(|err| {
+                PromiseStoreError::Storage(format!("invalid document_metadata JSON: {err}"))
+            })?;
+            if let Some(kind_val) = value.get("kind") {
+                match kind_val.as_str() {
+                    Some("cas") => {
+                        if blob_opt.is_some() {
+                            return Err(PromiseStoreError::Storage(String::from(
+                                "cas document must not carry document_blob",
+                            )));
+                        }
+                        let canonical: CanonicalCasDocumentMetadata = serde_json::from_value(value)
+                            .map_err(|err| {
+                                PromiseStoreError::Storage(format!(
+                                    "invalid cas document_metadata JSON: {err}"
+                                ))
+                            })?;
+                        Ok(PromiseDocument::Cas(CasDocumentRef {
+                            manifest_digest: canonical.manifest_digest,
+                            content_digest: canonical.content_digest,
+                            total_bytes: canonical.total_bytes,
+                            chunk_count: canonical.chunk_count,
+                            content_type: canonical.content_type,
+                            namespace: canonical.namespace,
+                            attributes: canonical.attributes,
+                        }))
+                    }
+                    other => Err(PromiseStoreError::Storage(format!(
+                        "unknown document_metadata kind: {other:?}"
+                    ))),
+                }
+            } else {
+                let canonical: CanonicalDocumentMetadata =
+                    serde_json::from_value(value).map_err(|err| {
+                        PromiseStoreError::Storage(format!("invalid document_metadata JSON: {err}"))
+                    })?;
+                let content_hash = canonical
+                    .content_hash
+                    .as_deref()
+                    .map(decode_hex32)
+                    .transpose()?;
+                let metadata = DocumentMetadata {
+                    content_type: canonical.content_type,
+                    byte_length: canonical.byte_length,
+                    content_hash,
+                    storage_uri: canonical.storage_uri,
+                    attributes: canonical.attributes,
+                };
+                match blob_opt {
+                    Some(bytes) => Ok(PromiseDocument::Inline {
+                        blob: bytes,
+                        metadata,
+                    }),
+                    None => Ok(PromiseDocument::External(metadata)),
+                }
             }
         }
     }
@@ -1423,6 +1615,18 @@ pub struct Promise {
     pub quarantine_policy: Option<QuarantinePolicy>,
     /// Optional normalized flat ancestry group identifier.
     pub ancestry_group_id: Option<String>,
+    /// When `true`, the promise stays parked until an external trigger arrives or `start_at` elapses.
+    #[serde(default)]
+    pub awaiting_trigger: bool,
+    /// Optional typed payload delivered by `trigger_promise`.
+    #[serde(default)]
+    pub trigger_payload: Option<PromisePayload>,
+    /// Coordinated Universal Time (UTC) unix millisecond timestamp when `trigger_promise` ran.
+    #[serde(default)]
+    pub triggered_at: Option<u64>,
+    /// Optional validated dot-delimited action scope (`None` by default).
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 /// Snapshot of the latest promises in one flat `ancestry_group_id`.
@@ -1534,6 +1738,12 @@ pub struct PromiseHandle {
     pub task_status: Option<TaskStatus>,
     /// Optional normalized flat ancestry group identifier.
     pub ancestry_group_id: Option<String>,
+    /// When `true`, the promise is awaiting an external trigger.
+    #[serde(default)]
+    pub awaiting_trigger: bool,
+    /// Optional validated dot-delimited action scope (`None` by default).
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 impl PromiseHandle {
@@ -1555,6 +1765,8 @@ impl PromiseHandle {
             task_id: promise.task.as_ref().map(|task| task.id),
             task_status: promise.task.as_ref().map(|task| task.status),
             ancestry_group_id: promise.ancestry_group_id.clone(),
+            awaiting_trigger: promise.awaiting_trigger,
+            scope: promise.scope.clone(),
         }
     }
 }
@@ -1764,6 +1976,34 @@ pub struct PromiseConfig {
     ///
     /// Defaults to `256` bytes, matching standard bounded database identifier columns.
     pub max_ancestry_group_id_bytes: usize,
+    /// Maximum number of calendar days to scan when evaluating a holiday calendar.
+    ///
+    /// Defaults to `366` days (one full leap year).
+    pub max_calendar_search_days: u32,
+    /// Maximum number of [`HolidayRule`] entries allowed in one [`HolidayCalendar`].
+    ///
+    /// Defaults to `512` rules.
+    pub max_calendar_rules: usize,
+    /// Maximum number of active [`DateRange`](foundation_compact::cron::DateRange) windows in one [`HolidayCalendar`].
+    ///
+    /// Defaults to `64` windows.
+    pub max_calendar_active_windows: usize,
+    /// Maximum size in bytes of a compact JSON-serialized [`HolidayCalendar`].
+    ///
+    /// Defaults to `65_536` bytes (64 KiB), matching `max_metadata_bytes`.
+    pub max_calendar_json_bytes: usize,
+    /// Maximum number of records returned per `list_dead_letters` page.
+    ///
+    /// Defaults to `100`, matching `max_audit_page_size` and `max_schedule_page_size`.
+    pub max_list_limit: usize,
+    /// Maximum number of audit identifiers deleted per Structured Query Language (SQL) statement in `AuditDeleteFilter::ByIds`.
+    ///
+    /// Defaults to `500`, staying well below SQLite bind parameter limits.
+    pub audit_delete_batch_size: usize,
+    /// Maximum UTF-8 byte length of an optional action, worker, or approval scope.
+    ///
+    /// Defaults to `256` bytes.
+    pub max_scope_bytes: usize,
 }
 
 impl Default for PromiseConfig {
@@ -1787,11 +2027,25 @@ impl Default for PromiseConfig {
             default_quarantine_policy: None,
             max_quarantine_page_size: 100,
             max_ancestry_group_id_bytes: 256,
+            max_calendar_search_days: 366,
+            max_calendar_rules: 512,
+            max_calendar_active_windows: 64,
+            max_calendar_json_bytes: 65_536,
+            max_list_limit: 100,
+            audit_delete_batch_size: 500,
+            max_scope_bytes: 256,
         }
     }
 }
 
 impl PromiseConfig {
+    /// Sets the maximum UTF-8 byte length for action, worker, and approval scopes.
+    #[must_use]
+    pub const fn with_max_scope_bytes(mut self, bytes: usize) -> Self {
+        self.max_scope_bytes = bytes;
+        self
+    }
+
     /// Sets the default deadline duration.
     #[must_use]
     pub const fn with_default_deadline(mut self, duration: Duration) -> Self {
@@ -1917,6 +2171,50 @@ impl PromiseConfig {
         self.max_ancestry_group_id_bytes = bytes;
         self
     }
+
+    /// Sets the maximum number of calendar days scanned during holiday calendar evaluation.
+    #[must_use]
+    pub const fn with_max_calendar_search_days(mut self, days: u32) -> Self {
+        self.max_calendar_search_days = days;
+        self
+    }
+
+    /// Sets the maximum number of rules allowed in one [`HolidayCalendar`].
+    #[must_use]
+    pub const fn with_max_calendar_rules(mut self, limit: usize) -> Self {
+        self.max_calendar_rules = limit;
+        self
+    }
+
+    /// Sets the maximum number of active windows allowed in one [`HolidayCalendar`].
+    #[must_use]
+    pub const fn with_max_calendar_active_windows(mut self, limit: usize) -> Self {
+        self.max_calendar_active_windows = limit;
+        self
+    }
+
+    /// Sets the maximum compact JSON byte length for a [`HolidayCalendar`].
+    #[must_use]
+    pub const fn with_max_calendar_json_bytes(mut self, bytes: usize) -> Self {
+        self.max_calendar_json_bytes = bytes;
+        self
+    }
+
+    /// Sets the maximum number of items returned per `list_dead_letters` page.
+    #[must_use]
+    pub const fn with_max_list_limit(mut self, limit: usize) -> Self {
+        self.max_list_limit = limit;
+        self
+    }
+
+    /// Sets the maximum number of audit identifiers deleted per batch in `AuditDeleteFilter::ByIds`.
+    ///
+    /// Values less than `1` clamp to `1`.
+    #[must_use]
+    pub const fn with_audit_delete_batch_size(mut self, batch_size: usize) -> Self {
+        self.audit_delete_batch_size = if batch_size == 0 { 1 } else { batch_size };
+        self
+    }
 }
 
 /// Kind of real state transition recorded in the append-only promise audit log.
@@ -1951,6 +2249,16 @@ pub enum AuditEventType {
     QuarantineRelapsed,
     /// A quarantined key recovered to `Active` status.
     QuarantineCleared,
+    /// An external trigger unblocked a promise awaiting a trigger.
+    PromiseTriggered,
+    /// A guarded mutation triggered a pending human approval request.
+    ApprovalRequested,
+    /// A human principal approved a pending approval request.
+    ApprovalGranted,
+    /// A human principal denied a pending approval request.
+    ApprovalDenied,
+    /// The authorization boundary denied a request before target existence checks.
+    AuthorizationDenied,
 }
 
 impl AuditEventType {
@@ -1972,6 +2280,11 @@ impl AuditEventType {
             Self::QuarantineEntered => "quarantine_entered",
             Self::QuarantineRelapsed => "quarantine_relapsed",
             Self::QuarantineCleared => "quarantine_cleared",
+            Self::PromiseTriggered => "promise_triggered",
+            Self::ApprovalRequested => "approval_requested",
+            Self::ApprovalGranted => "approval_granted",
+            Self::ApprovalDenied => "approval_denied",
+            Self::AuthorizationDenied => "authorization_denied",
         }
     }
 
@@ -1996,6 +2309,11 @@ impl AuditEventType {
             "quarantine_entered" => Ok(Self::QuarantineEntered),
             "quarantine_relapsed" => Ok(Self::QuarantineRelapsed),
             "quarantine_cleared" => Ok(Self::QuarantineCleared),
+            "promise_triggered" => Ok(Self::PromiseTriggered),
+            "approval_requested" => Ok(Self::ApprovalRequested),
+            "approval_granted" => Ok(Self::ApprovalGranted),
+            "approval_denied" => Ok(Self::ApprovalDenied),
+            "authorization_denied" => Ok(Self::AuthorizationDenied),
             other => Err(PromiseStoreError::Storage(format!(
                 "unknown audit event type: {other}"
             ))),
@@ -2178,6 +2496,12 @@ pub struct CreatePromiseRequest {
     pub quarantine_policy: Option<QuarantinePolicy>,
     /// Optional flat ancestry group identifier.
     pub ancestry_group_id: Option<String>,
+    /// When `true`, the promise awaits an external trigger before becoming claimable.
+    #[serde(default)]
+    pub awaiting_trigger: bool,
+    /// Optional validated dot-delimited action scope (`None` by default).
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 /// Request payload for `create_task`.
@@ -2213,6 +2537,12 @@ pub struct CreateTaskRequest {
     pub quarantine_policy: Option<QuarantinePolicy>,
     /// Optional flat ancestry group identifier.
     pub ancestry_group_id: Option<String>,
+    /// When `true`, the task awaits an external trigger before becoming claimable.
+    #[serde(default)]
+    pub awaiting_trigger: bool,
+    /// Optional validated dot-delimited action scope (`None` by default).
+    #[serde(default)]
+    pub scope: Option<String>,
 }
 
 /// Request payload for `update_document`.
@@ -2392,6 +2722,16 @@ fn push_promise_document(out: &mut Vec<u8>, doc: &PromiseDocument) {
             push_bytes(out, blob);
             push_document_metadata(out, metadata);
         }
+        PromiseDocument::Cas(cas_ref) => {
+            out.push(3);
+            out.extend_from_slice(cas_ref.manifest_digest.as_bytes());
+            out.extend_from_slice(cas_ref.content_digest.as_bytes());
+            out.extend_from_slice(&cas_ref.total_bytes.to_be_bytes());
+            out.extend_from_slice(&cas_ref.chunk_count.to_be_bytes());
+            push_str(out, &cas_ref.content_type);
+            push_opt_str(out, cas_ref.namespace.as_deref());
+            push_metadata(out, &cas_ref.attributes);
+        }
     }
 }
 
@@ -2453,6 +2793,8 @@ impl CanonicalSigningPayload for CreatePromiseRequest {
         push_promise_document(&mut out, &self.document);
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
         push_opt_str(&mut out, self.ancestry_group_id.as_deref());
+        out.push(u8::from(self.awaiting_trigger));
+        push_opt_str(&mut out, self.scope.as_deref());
         out
     }
 }
@@ -2476,6 +2818,8 @@ impl CanonicalSigningPayload for CreateTaskRequest {
         push_opt_retry_policy(&mut out, self.retry_policy);
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
         push_opt_str(&mut out, self.ancestry_group_id.as_deref());
+        out.push(u8::from(self.awaiting_trigger));
+        push_opt_str(&mut out, self.scope.as_deref());
         out
     }
 }
@@ -2760,6 +3104,12 @@ pub struct Schedule {
     pub quarantine_policy: Option<QuarantinePolicy>,
     /// Optional normalized flat ancestry group identifier copied onto spawned tasks.
     pub ancestry_group_id: Option<String>,
+    /// Optional holiday calendar controlling non-working days and active date windows.
+    #[serde(default)]
+    pub calendar: Option<HolidayCalendar>,
+    /// Policy controlling how cron matches on non-working days are handled.
+    #[serde(default)]
+    pub holiday_policy: HolidayPolicy,
 }
 
 /// Result of `create_schedule` distinguishing new creation from idempotent replay.
@@ -2830,6 +3180,12 @@ pub struct CreateScheduleRequest {
     pub quarantine_policy: Option<QuarantinePolicy>,
     /// Optional flat ancestry group identifier copied onto spawned tasks.
     pub ancestry_group_id: Option<String>,
+    /// Optional holiday calendar controlling non-working days and active date windows.
+    #[serde(default)]
+    pub calendar: Option<HolidayCalendar>,
+    /// Policy controlling how cron matches on non-working days are handled.
+    #[serde(default)]
+    pub holiday_policy: HolidayPolicy,
 }
 
 /// Request payload for `pause_schedule`.
@@ -2911,6 +3267,92 @@ pub struct TickSchedulesReport {
     pub next_wake_at: Option<u64>,
 }
 
+const fn weekday_tag_byte(weekday: Weekday) -> u8 {
+    match weekday {
+        Weekday::Monday => 1,
+        Weekday::Tuesday => 2,
+        Weekday::Wednesday => 3,
+        Weekday::Thursday => 4,
+        Weekday::Friday => 5,
+        Weekday::Saturday => 6,
+        Weekday::Sunday => 7,
+    }
+}
+
+const fn observed_rule_tag_byte(rule: ObservedRule) -> u8 {
+    match rule {
+        ObservedRule::None => 0,
+        ObservedRule::NearestWeekday => 1,
+        ObservedRule::FollowingMonday => 2,
+    }
+}
+
+const fn holiday_policy_tag_byte(policy: HolidayPolicy) -> u8 {
+    match policy {
+        HolidayPolicy::Skip => 0,
+        HolidayPolicy::ShiftNextBusinessDay => 1,
+        HolidayPolicy::ShiftPreviousBusinessDay => 2,
+    }
+}
+
+fn push_calendar_date(out: &mut Vec<u8>, date: CalendarDate) {
+    out.extend_from_slice(&date.year.to_be_bytes());
+    out.push(date.month.to_ne_bytes()[0]);
+    out.push(date.day.to_ne_bytes()[0]);
+}
+
+fn push_opt_holiday_calendar(out: &mut Vec<u8>, calendar: Option<&HolidayCalendar>) {
+    match calendar {
+        None => out.push(0),
+        Some(cal) => {
+            out.push(1);
+            push_str(out, &cal.name);
+            let rules_len = u64::try_from(cal.rules.len()).unwrap_or(u64::MAX);
+            out.extend_from_slice(&rules_len.to_be_bytes());
+            for rule in &cal.rules {
+                match *rule {
+                    HolidayRule::FixedDate {
+                        month,
+                        day,
+                        observed,
+                    } => {
+                        out.push(0);
+                        out.push(month.to_ne_bytes()[0]);
+                        out.push(day.to_ne_bytes()[0]);
+                        out.push(observed_rule_tag_byte(observed));
+                    }
+                    HolidayRule::NthWeekdayOfMonth {
+                        month,
+                        weekday,
+                        nth,
+                    } => {
+                        out.push(1);
+                        out.push(month.to_ne_bytes()[0]);
+                        out.push(weekday_tag_byte(weekday));
+                        out.push(nth.to_ne_bytes()[0]);
+                    }
+                    HolidayRule::ExactDate(date) => {
+                        out.push(2);
+                        push_calendar_date(out, date);
+                    }
+                    HolidayRule::DateRange(range) => {
+                        out.push(3);
+                        push_calendar_date(out, range.start);
+                        push_calendar_date(out, range.end);
+                    }
+                }
+            }
+            let windows_len = u64::try_from(cal.active_windows.len()).unwrap_or(u64::MAX);
+            out.extend_from_slice(&windows_len.to_be_bytes());
+            for window in &cal.active_windows {
+                push_calendar_date(out, window.start);
+                push_calendar_date(out, window.end);
+            }
+            out.push(u8::from(cal.exclude_weekends));
+        }
+    }
+}
+
 impl CanonicalSigningPayload for CreateScheduleRequest {
     fn signing_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
@@ -2928,6 +3370,8 @@ impl CanonicalSigningPayload for CreateScheduleRequest {
         push_opt_retry_policy(&mut out, self.retry_policy);
         push_opt_quarantine_policy(&mut out, self.quarantine_policy);
         push_opt_str(&mut out, self.ancestry_group_id.as_deref());
+        push_opt_holiday_calendar(&mut out, self.calendar.as_ref());
+        out.push(holiday_policy_tag_byte(self.holiday_policy));
         out
     }
 }
@@ -2968,4 +3412,605 @@ impl CanonicalSigningPayload for DeleteScheduleRequest {
         out.extend_from_slice(self.schedule_id.as_uuid().as_uuid().as_bytes());
         out
     }
+}
+
+/// Target selector for `trigger_promise`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum TriggerTarget {
+    /// Identifies the target promise by deterministic [`PromiseId`].
+    ById(PromiseId),
+    /// Identifies the target promise by `unique_name` (matched case-insensitively).
+    ByName(String),
+}
+
+/// Signed request payload for `trigger_promise`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TriggerPromiseRequest {
+    /// Target promise identifier or unique name.
+    pub target: TriggerTarget,
+    /// Optional typed payload delivered by the external trigger.
+    #[serde(default)]
+    pub trigger_payload: Option<PromisePayload>,
+    /// Optional caller-supplied idempotency key recorded in audit details.
+    #[serde(default)]
+    pub idempotency_key: Option<String>,
+}
+
+impl CanonicalSigningPayload for TriggerPromiseRequest {
+    fn signing_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        push_str(&mut out, "trigger_promise:v1");
+        match &self.target {
+            TriggerTarget::ById(id) => {
+                out.push(0);
+                out.extend_from_slice(id.as_uuid().as_uuid().as_bytes());
+            }
+            TriggerTarget::ByName(name) => {
+                out.push(1);
+                push_str(&mut out, name);
+            }
+        }
+        push_opt_payload(&mut out, self.trigger_payload.as_ref());
+        push_opt_str(&mut out, self.idempotency_key.as_deref());
+        out
+    }
+}
+
+/// Result of `trigger_promise` distinguishing a fresh trigger from an idempotent replay.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TriggerOutcome {
+    /// Trigger flipped `awaiting_trigger` from `true` to `false`.
+    Triggered(Promise),
+    /// Promise was already triggered earlier with an identical `trigger_payload`.
+    AlreadyTriggered(Promise),
+}
+
+impl TriggerOutcome {
+    /// Returns `true` when this call newly triggered the promise.
+    #[must_use]
+    pub const fn is_triggered(&self) -> bool {
+        matches!(self, Self::Triggered(_))
+    }
+
+    /// Returns `true` when this call matched an earlier identical trigger.
+    #[must_use]
+    pub const fn is_already_triggered(&self) -> bool {
+        matches!(self, Self::AlreadyTriggered(_))
+    }
+
+    /// Borrows the resulting [`Promise`].
+    #[must_use]
+    pub const fn promise(&self) -> &Promise {
+        match self {
+            Self::Triggered(promise) | Self::AlreadyTriggered(promise) => promise,
+        }
+    }
+
+    /// Consumes this outcome and returns the resulting [`Promise`].
+    #[must_use]
+    pub fn into_promise(self) -> Promise {
+        match self {
+            Self::Triggered(promise) | Self::AlreadyTriggered(promise) => promise,
+        }
+    }
+}
+
+/// Time window filter for operational metrics and dead-letter queries.
+///
+/// All ranges use half-open `[start_ms, end_ms)` UTC unix millisecond bounds.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum MetricsTimeFilter {
+    /// No time restriction.
+    #[default]
+    All,
+    /// Single UTC calendar date (`YYYY-MM-DD`), covering `[00:00:00.000Z, next day 00:00:00.000Z)`.
+    Date(CalendarDate),
+    /// Explicit half-open UTC unix millisecond range `[start_ms, end_ms)` where `start_ms < end_ms`.
+    DateRange {
+        /// Inclusive start timestamp in UTC unix milliseconds.
+        start_ms: u64,
+        /// Exclusive end timestamp in UTC unix milliseconds.
+        end_ms: u64,
+    },
+}
+
+impl MetricsTimeFilter {
+    /// Resolves this filter into optional half-open UTC unix millisecond bounds `[start_ms, end_ms)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::InvalidQuery`] when a calendar date is invalid or `start_ms >= end_ms`.
+    pub fn resolve_bounds(&self) -> Result<Option<(u64, u64)>, PromiseStoreError> {
+        match *self {
+            Self::All => Ok(None),
+            Self::Date(date) => {
+                date.utc_day_bounds_ms()
+                    .map(Some)
+                    .map_err(|err| PromiseStoreError::InvalidQuery {
+                        reason: err.to_string(),
+                    })
+            }
+            Self::DateRange { start_ms, end_ms } => {
+                if start_ms >= end_ms {
+                    return Err(PromiseStoreError::InvalidQuery {
+                        reason: format!(
+                            "date range start_ms ({start_ms}) must be less than end_ms ({end_ms})"
+                        ),
+                    });
+                }
+                Ok(Some((start_ms, end_ms)))
+            }
+        }
+    }
+}
+
+/// Filter parameters for `get_operational_metrics`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OperationalMetricsQuery {
+    /// Time window filter.
+    #[serde(default)]
+    pub time_filter: MetricsTimeFilter,
+    /// Optional exact action name filter.
+    #[serde(default)]
+    pub action_name: Option<String>,
+    /// Optional root workflow scope filter (matched case-insensitively).
+    #[serde(default)]
+    pub root_scope: Option<String>,
+    /// Optional flat ancestry group identifier filter (normalized to lowercase).
+    #[serde(default)]
+    pub ancestry_group_id: Option<String>,
+}
+
+/// Per-action terminal failure breakdown inside [`OperationalMetrics`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActionFailureCount {
+    /// Action name.
+    pub action_name: String,
+    /// Count of `RejectedFailed` promises.
+    pub failed: u64,
+    /// Count of `RejectedTimeout` promises.
+    pub timeout: u64,
+    /// Count of `RejectedCancelled` promises.
+    pub cancelled: u64,
+}
+
+/// Operational health and failure counts returned by `get_operational_metrics`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OperationalMetrics {
+    /// Count of `Pending` promises (includes `awaiting_trigger` and `locked`).
+    pub pending: u64,
+    /// Count of `Pending` promises with `awaiting_trigger == true`.
+    pub awaiting_trigger: u64,
+    /// Count of `Pending` promises whose linked task is `Locked` or `Blocked`.
+    pub locked: u64,
+    /// Count of `Resolved` promises.
+    pub resolved: u64,
+    /// Count of `RejectedFailed` promises.
+    pub rejected_failed: u64,
+    /// Count of `RejectedTimeout` promises.
+    pub rejected_timeout: u64,
+    /// Count of `RejectedCancelled` promises.
+    pub rejected_cancelled: u64,
+    /// Live count of `QuarantineStatus::Quarantined` records matching `action_name` and `root_scope`.
+    pub active_quarantines: u64,
+    /// Sum of `rejected_failed + rejected_timeout`.
+    pub total_dead_letters: u64,
+    /// Per-action failure breakdown sorted by `action_name ASC` (only actions with non-zero failures).
+    pub by_action: Vec<ActionFailureCount>,
+}
+
+const fn default_true() -> bool {
+    true
+}
+
+/// Filter and pagination parameters for `list_dead_letters`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeadLetterQuery {
+    /// Time window filter applied to `settled_at`.
+    #[serde(default)]
+    pub time_filter: MetricsTimeFilter,
+    /// Optional exact action name filter.
+    #[serde(default)]
+    pub action_name: Option<String>,
+    /// Optional root workflow scope filter (matched case-insensitively).
+    #[serde(default)]
+    pub root_scope: Option<String>,
+    /// Optional flat ancestry group identifier filter (normalized to lowercase).
+    #[serde(default)]
+    pub ancestry_group_id: Option<String>,
+    /// Include `RejectedFailed` promises (defaults to `true`).
+    #[serde(default = "default_true")]
+    pub include_failed: bool,
+    /// Include `RejectedTimeout` promises (defaults to `true`).
+    #[serde(default = "default_true")]
+    pub include_timeout: bool,
+    /// Include `RejectedCancelled` promises (defaults to `false`).
+    #[serde(default)]
+    pub include_cancelled: bool,
+    /// Maximum items requested; clamped by `PromiseConfig::max_list_limit`.
+    pub limit: usize,
+    /// Opaque keyset cursor (`"{settled_at}_{promise_id}"`) from a previous [`DeadLetterPage`].
+    #[serde(default)]
+    pub cursor: Option<String>,
+}
+
+impl Default for DeadLetterQuery {
+    fn default() -> Self {
+        Self {
+            time_filter: MetricsTimeFilter::All,
+            action_name: None,
+            root_scope: None,
+            ancestry_group_id: None,
+            include_failed: true,
+            include_timeout: true,
+            include_cancelled: false,
+            limit: 100,
+            cursor: None,
+        }
+    }
+}
+
+/// Paginated list of dead-letter promises ordered by `(settled_at DESC, id DESC)`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeadLetterPage {
+    /// Matching dead-letter promises in deterministic `(settled_at DESC, id DESC)` order.
+    pub items: Vec<Promise>,
+    /// Opaque cursor for the next page, or `None` when no further items exist.
+    pub next_cursor: Option<String>,
+}
+
+/// Unique deterministic identifier of one [`PromiseAuditEvent`].
+pub type AuditEntryId = UuidV8;
+
+/// Alias for [`AuditEventPage`] returned by `list_audit_page`.
+pub type AuditPage = AuditEventPage;
+
+/// Filter and page-size parameters for paginated promise streaming (`list_promises_page`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PromiseStreamFilter {
+    /// Coordinated Universal Time (UTC) time window applied to `created_at`.
+    #[serde(default)]
+    pub time_filter: MetricsTimeFilter,
+    /// Optional exact promise status filter.
+    #[serde(default)]
+    pub status: Option<PromiseStatus>,
+    /// Optional exact action name filter.
+    #[serde(default)]
+    pub action_name: Option<String>,
+    /// Optional root workflow scope filter (matched case-insensitively).
+    #[serde(default)]
+    pub root_scope: Option<String>,
+    /// Optional flat ancestry group identifier filter (normalized to lowercase).
+    #[serde(default)]
+    pub ancestry_group_id: Option<String>,
+    /// Requested page size, clamped to `1..=PromiseConfig::max_list_limit`.
+    #[serde(default)]
+    pub page_size: Option<usize>,
+}
+
+impl PromiseStreamFilter {
+    /// Sets the UTC time window applied to `created_at`.
+    #[must_use]
+    pub const fn with_time_filter(mut self, time_filter: MetricsTimeFilter) -> Self {
+        self.time_filter = time_filter;
+        self
+    }
+
+    /// Filters promises by exact [`PromiseStatus`].
+    #[must_use]
+    pub const fn with_status(mut self, status: PromiseStatus) -> Self {
+        self.status = Some(status);
+        self
+    }
+
+    /// Filters promises by exact `action_name`.
+    #[must_use]
+    pub fn with_action_name(mut self, action_name: impl Into<String>) -> Self {
+        self.action_name = Some(action_name.into());
+        self
+    }
+
+    /// Filters promises by root workflow scope (matched case-insensitively).
+    #[must_use]
+    pub fn with_root_scope(mut self, root_scope: impl Into<String>) -> Self {
+        self.root_scope = Some(root_scope.into());
+        self
+    }
+
+    /// Filters promises by flat `ancestry_group_id` (normalized to lowercase).
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, ancestry_group_id: impl Into<String>) -> Self {
+        self.ancestry_group_id = Some(ancestry_group_id.into());
+        self
+    }
+
+    /// Sets the requested maximum number of promises per page.
+    #[must_use]
+    pub const fn with_page_size(mut self, page_size: usize) -> Self {
+        self.page_size = Some(page_size);
+        self
+    }
+}
+
+/// Paginated list of promises ordered by `(created_at ASC, id ASC)`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PromisePage {
+    /// Matching promises in deterministic `(created_at ASC, id ASC)` order.
+    pub items: Vec<Promise>,
+    /// Opaque keyset cursor `"{created_at}_{promise_id}"` for the next page, or `None` when done.
+    pub next_cursor: Option<String>,
+}
+
+/// Filter and page-size parameters for paginated audit streaming (`list_audit_page`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuditStreamFilter {
+    /// Restricts results to events for one promise.
+    #[serde(default)]
+    pub promise_id: Option<PromiseId>,
+    /// Restricts results to events matching this root scope (matched case-insensitively).
+    #[serde(default)]
+    pub root_scope: Option<String>,
+    /// Restricts results to events whose promise belongs to this ancestry group (normalized to lowercase).
+    #[serde(default)]
+    pub ancestry_group_id: Option<String>,
+    /// Restricts results to one [`AuditEventType`].
+    #[serde(default)]
+    pub event_type: Option<AuditEventType>,
+    /// UTC time window applied to `occurred_at`.
+    #[serde(default)]
+    pub time_filter: MetricsTimeFilter,
+    /// Requested page size, clamped to `1..=PromiseConfig::max_audit_page_size`.
+    #[serde(default)]
+    pub page_size: Option<usize>,
+}
+
+impl AuditStreamFilter {
+    /// Restricts results to events for one [`PromiseId`].
+    #[must_use]
+    pub const fn with_promise_id(mut self, promise_id: PromiseId) -> Self {
+        self.promise_id = Some(promise_id);
+        self
+    }
+
+    /// Restricts results to events matching `root_scope` (matched case-insensitively).
+    #[must_use]
+    pub fn with_root_scope(mut self, root_scope: impl Into<String>) -> Self {
+        self.root_scope = Some(root_scope.into());
+        self
+    }
+
+    /// Restricts results to events whose promise belongs to `ancestry_group_id`.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, ancestry_group_id: impl Into<String>) -> Self {
+        self.ancestry_group_id = Some(ancestry_group_id.into());
+        self
+    }
+
+    /// Restricts results to one [`AuditEventType`].
+    #[must_use]
+    pub const fn with_event_type(mut self, event_type: AuditEventType) -> Self {
+        self.event_type = Some(event_type);
+        self
+    }
+
+    /// Sets the UTC time window applied to `occurred_at`.
+    #[must_use]
+    pub const fn with_time_filter(mut self, time_filter: MetricsTimeFilter) -> Self {
+        self.time_filter = time_filter;
+        self
+    }
+
+    /// Sets the requested maximum number of audit events per page.
+    #[must_use]
+    pub const fn with_page_size(mut self, page_size: usize) -> Self {
+        self.page_size = Some(page_size);
+        self
+    }
+}
+
+/// Target selector for pruning audit log entries via `delete_audit_logs`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum AuditDeleteFilter {
+    /// Deletes every audit log entry in the store.
+    All,
+    /// Deletes audit log entries whose `event_id` is in the provided list.
+    ByIds(Vec<AuditEntryId>),
+    /// Deletes audit log entries matching all predicates in the filter (`page_size` is ignored).
+    Matching(AuditStreamFilter),
+}
+
+/// Lifecycle state of a human approval request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalStatus {
+    /// Awaiting a human decision.
+    Pending,
+    /// Approved by a human principal and ready for single-use consumption.
+    Approved,
+    /// Denied by a human principal.
+    Denied,
+    /// Consumed once by the original requester before executing the guarded action.
+    Consumed,
+    /// Expired before decision or before consumption.
+    Expired,
+}
+
+impl ApprovalStatus {
+    /// Returns the lowercase wire name for this approval status.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Approved => "approved",
+            Self::Denied => "denied",
+            Self::Consumed => "consumed",
+            Self::Expired => "expired",
+        }
+    }
+
+    /// Parses a lowercase approval status name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::Storage`] when `name` is not recognized.
+    pub fn from_str_name(name: &str) -> Result<Self, PromiseStoreError> {
+        match name {
+            "pending" => Ok(Self::Pending),
+            "approved" => Ok(Self::Approved),
+            "denied" => Ok(Self::Denied),
+            "consumed" => Ok(Self::Consumed),
+            "expired" => Ok(Self::Expired),
+            other => Err(PromiseStoreError::Storage(format!(
+                "unknown approval status: {other}"
+            ))),
+        }
+    }
+}
+
+/// Persisted approval request created when an authorizer returns `RequireApproval`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApprovalRequest {
+    /// Unique approval identifier.
+    pub approval_id: String,
+    /// Principal kind of the original requester (`"human"`, `"agent"`, or `"worker"`).
+    pub requester_kind: String,
+    /// Subject identity of the original requester.
+    pub requester_subject: String,
+    /// Guarded action name requiring approval.
+    pub action_name: String,
+    /// Validated dot-delimited target scope requested for approval.
+    pub target_scope: String,
+    /// Non-empty policy reason explaining why approval is required.
+    pub reason: String,
+    /// Requested expiry timestamp in Coordinated Universal Time (UTC) unix milliseconds.
+    pub expires_at_ms: u64,
+    /// Current lifecycle state.
+    pub status: ApprovalStatus,
+    /// Scope granted by the human approver (`Some` when `Approved` or `Consumed`).
+    pub granted_scope: Option<String>,
+    /// Expiry granted by the human approver in UTC unix milliseconds.
+    pub granted_expires_at_ms: Option<u64>,
+    /// Subject identity of the human approver who decided this request.
+    pub decided_by_subject: Option<String>,
+    /// Reason supplied with the decision (required on `Denied`, optional on `Approved`).
+    pub decision_reason: Option<String>,
+    /// Creation timestamp in UTC unix milliseconds.
+    pub created_at_ms: u64,
+    /// Last update timestamp in UTC unix milliseconds.
+    pub updated_at_ms: u64,
+}
+
+/// Human-only decision applied to a `Pending` [`ApprovalRequest`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "decision", rename_all = "snake_case")]
+pub enum ApprovalDecision {
+    /// Approve with a scope equal to or narrower than requested and expiry not later than requested.
+    Approved {
+        /// Granted dot-delimited scope.
+        granted_scope: String,
+        /// Granted expiry timestamp in UTC unix milliseconds.
+        granted_expires_at_ms: u64,
+        /// Optional human rationale.
+        reason: Option<String>,
+    },
+    /// Deny with a mandatory non-empty reason.
+    Denied {
+        /// Non-empty denial reason.
+        reason: String,
+    },
+}
+
+/// Parameters for atomically consuming an `Approved` [`ApprovalRequest`] once.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConsumeApprovalRequest {
+    /// Identifier of the approval request to consume.
+    pub approval_id: String,
+    /// Principal kind of the resubmitting caller.
+    pub requester_kind: String,
+    /// Subject identity of the resubmitting caller.
+    pub requester_subject: String,
+    /// Guarded action name being executed.
+    pub action_name: String,
+    /// Requested dot-delimited scope for this execution.
+    pub requested_scope: String,
+    /// Current wall-clock timestamp in UTC unix milliseconds.
+    pub now_ms: u64,
+}
+
+/// Lifecycle state of a server-boundary [`GuardAuditEntry`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GuardAuditStatus {
+    /// Recorded before executing an authorized `Write` or `Destructive` mutation.
+    Pending,
+    /// Mutation completed successfully.
+    Succeeded,
+    /// Mutation failed during execution.
+    Failed,
+    /// Point-in-time event (`AuthorizationDenied`, `ApprovalRequested`, `ApprovalGranted`, `ApprovalDenied`).
+    Recorded,
+}
+
+impl GuardAuditStatus {
+    /// Returns the lowercase wire name for this audit status.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+            Self::Recorded => "recorded",
+        }
+    }
+
+    /// Parses a lowercase guard audit status name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PromiseStoreError::Storage`] when `name` is not recognized.
+    pub fn from_str_name(name: &str) -> Result<Self, PromiseStoreError> {
+        match name {
+            "pending" => Ok(Self::Pending),
+            "succeeded" => Ok(Self::Succeeded),
+            "failed" => Ok(Self::Failed),
+            "recorded" => Ok(Self::Recorded),
+            other => Err(PromiseStoreError::Storage(format!(
+                "unknown guard audit status: {other}"
+            ))),
+        }
+    }
+}
+
+/// Durable server-boundary audit record for authorization denials, mutations, and approvals.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuardAuditEntry {
+    /// Unique audit record identifier.
+    pub audit_id: String,
+    /// Audit event type (for example `authorization_denied`, `mutation_audit`, `approval_requested`).
+    pub event_type: String,
+    /// Lifecycle state of this audit entry.
+    pub status: GuardAuditStatus,
+    /// Caller principal kind (`"human"`, `"agent"`, `"worker"`, or `"anonymous"`).
+    pub principal_kind: String,
+    /// Caller subject identity (empty only when unauthenticated caller fails closed).
+    pub principal_subject: String,
+    /// Requested action name.
+    pub action_name: String,
+    /// Guarded action kind (`"read"`, `"write"`, or `"destructive"`).
+    pub action_kind: String,
+    /// Optional validated resource scope (never reveals target existence on `Deny`).
+    pub resource_scope: Option<String>,
+    /// Optional related approval identifier.
+    pub approval_id: Option<String>,
+    /// Optional denial or approval reason.
+    pub reason: Option<String>,
+    /// Event timestamp in UTC unix milliseconds.
+    pub occurred_at_ms: u64,
+    /// Last update timestamp in UTC unix milliseconds.
+    pub updated_at_ms: u64,
+    /// Structured JSON metadata (zero target existence details on `AuthorizationDenied`).
+    pub details: JsonValue,
 }

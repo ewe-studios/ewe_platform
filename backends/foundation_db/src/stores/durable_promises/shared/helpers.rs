@@ -6,7 +6,7 @@ use core::future::Future;
 use core::pin::Pin;
 use core::sync::atomic::{AtomicU64, Ordering};
 use core::task::{Context, Poll, Waker};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
 use foundation_compact::cron::CronSchedule;
@@ -15,13 +15,17 @@ use foundation_compact::time::unix_millis;
 use foundation_compact::uuid::UuidV8;
 use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    decode_stored_document, normalize_ancestry_group_id, AuditEventType, CreateScheduleRequest,
-    MisfirePolicy, NameLimits, NameSegment, OverlapPolicy, Promise, PromiseAuditEvent,
-    PromiseConfig, PromiseDocument, PromiseId, PromisePayload, PromiseStatus, PromiseStoreError,
-    QuarantineAlert, QuarantineAlertKind, QuarantinePolicy, QuarantineRecord, QuarantineStatus,
-    RetryPolicy, Schedule, ScheduleId, ScheduleStatus, Task, TaskId, TaskStatus,
+    decode_quarantine_cursor, decode_stored_document, encode_quarantine_cursor,
+    is_scope_equal_or_narrower, normalize_ancestry_group_id, normalize_and_validate_action_scope,
+    ApprovalDecision, ApprovalRequest, ApprovalStatus, AuditEntryId, AuditEventType,
+    AuditStreamFilter, ConsumeApprovalRequest, CreateScheduleRequest, DeadLetterQuery,
+    GuardAuditEntry, GuardAuditStatus, HolidayCalendar, HolidayPolicy, MisfirePolicy, NameLimits,
+    NameSegment, OverlapPolicy, Promise, PromiseAuditEvent, PromiseConfig, PromiseDocument,
+    PromiseId, PromisePayload, PromiseStatus, PromiseStoreError, PromiseStreamFilter,
+    QuarantineAlert, QuarantineAlertKind, QuarantineListQuery, QuarantinePolicy, QuarantineRecord,
+    QuarantineStatus, RetryPolicy, Schedule, ScheduleId, ScheduleStatus, Task, TaskId, TaskStatus,
 };
-use serde_json::json;
+use serde_json::{json, Value as JsonValue};
 use tracing::warn;
 
 use crate::core::errors::StorageError;
@@ -68,7 +72,37 @@ pub struct CreateSpec {
     pub retry_policy: Option<RetryPolicy>,
     pub quarantine_policy: Option<QuarantinePolicy>,
     pub ancestry_group_id: Option<String>,
+    pub awaiting_trigger: bool,
+    pub scope: Option<String>,
     pub is_task: bool,
+}
+
+/// Optional worker scope enforcement mode for task locking.
+#[derive(Clone, Copy)]
+pub enum ScopeFilter<'a> {
+    /// Legacy unfiltered lock path with no scope check.
+    Unfiltered,
+    /// Enforces worker scope isolation (`None` = unscoped worker, `Some(ws)` = scoped worker).
+    Enforce(Option<&'a str>),
+}
+
+/// Outcome of validating an [`ApprovalDecision`] against a loaded [`ApprovalRequest`].
+pub enum ApprovalDecisionCheck {
+    /// The request passed its expiry timestamp and must be marked `Expired`.
+    MarkExpired,
+    /// The decision is valid and produces this updated [`ApprovalRequest`].
+    Apply(Box<ApprovalRequest>),
+}
+
+/// Outcome of validating a [`ConsumeApprovalRequest`] against a loaded [`ApprovalRequest`].
+pub enum ApprovalConsumeCheck {
+    /// The approved request passed its granted expiry and must be marked `Expired`.
+    MarkExpired,
+    /// The consumption is valid and produces this updated [`ApprovalRequest`].
+    Consume {
+        updated: Box<ApprovalRequest>,
+        normalized_scope: String,
+    },
 }
 
 /// In-process waiter registry that wakes futures parked on [`PromiseId`] settlement.
@@ -335,6 +369,260 @@ pub fn matches_idempotent_spec(
         && existing.task.as_ref().and_then(|t| t.retry_policy) == spec.retry_policy
         && existing.quarantine_policy == effective_quarantine_policy
         && existing.ancestry_group_id == spec.ancestry_group_id
+        && existing.awaiting_trigger == spec.awaiting_trigger
+        && existing.scope == spec.scope
+}
+
+/// Encodes a dead-letter pagination cursor in URL-safe `"{settled_at}_{promise_id}"` format.
+#[must_use]
+pub fn encode_dead_letter_cursor(settled_at: u64, id: PromiseId) -> String {
+    format!("{settled_at}_{id}")
+}
+
+/// Parses a dead-letter pagination cursor from `"{settled_at}_{promise_id}"` format.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] when the cursor format, timestamp, or UUID is invalid.
+pub fn decode_dead_letter_cursor(raw: &str) -> Result<(u64, String), PromiseStoreError> {
+    let Some((ts_str, id_str)) = raw.split_once('_') else {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("dead-letter cursor must use '{settled_at}_{promise_id}' format"),
+        });
+    };
+    let settled_at = ts_str
+        .parse::<u64>()
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("dead-letter cursor timestamp is not a valid u64"),
+        })?;
+    let parsed_id = id_str
+        .parse::<UuidV8>()
+        .map(PromiseId::from_uuid)
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("dead-letter cursor promise_id is not a valid UUID v8"),
+        })?;
+    Ok((settled_at, parsed_id.to_string()))
+}
+
+/// Encodes a promise stream pagination cursor in URL-safe `"{created_at}_{promise_id}"` format.
+#[must_use]
+pub fn encode_promise_stream_cursor(created_at: u64, id: PromiseId) -> String {
+    format!("{created_at}_{id}")
+}
+
+/// Parses a promise stream pagination cursor from `"{created_at}_{promise_id}"` format.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] when the cursor format, timestamp, or UUID is invalid.
+pub fn decode_promise_stream_cursor(raw: &str) -> Result<(u64, String), PromiseStoreError> {
+    let Some((ts_str, id_str)) = raw.split_once('_') else {
+        return Err(PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor must use '{created_at}_{promise_id}' format"),
+        });
+    };
+    let created_at = ts_str
+        .parse::<u64>()
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor timestamp is not a valid u64"),
+        })?;
+    let parsed_id = id_str
+        .parse::<UuidV8>()
+        .map(PromiseId::from_uuid)
+        .map_err(|_| PromiseStoreError::InvalidQuery {
+            reason: String::from("promise cursor promise_id is not a valid UUID v8"),
+        })?;
+    Ok((created_at, parsed_id.to_string()))
+}
+
+/// Validated, normalized parameters for paginated promise streaming.
+pub struct ValidatedPromiseStreamFilter {
+    /// Optional inclusive-start, exclusive-end UTC timestamp bounds on `created_at`.
+    pub bounds: Option<(u64, u64)>,
+    /// Optional exact promise status filter.
+    pub status: Option<&'static str>,
+    /// Optional exact action name filter.
+    pub action_name: Option<String>,
+    /// Optional lowercase root scope filter.
+    pub root_scope: Option<String>,
+    /// Optional normalized ancestry group identifier filter.
+    pub ancestry_group_id: Option<String>,
+    /// Optional parsed `(created_at, promise_id)` keyset cursor.
+    pub cursor: Option<(u64, String)>,
+    /// Clamped page size (`0` only when `config.max_list_limit == 0`).
+    pub effective_limit: usize,
+}
+
+/// Validates and normalizes a [`PromiseStreamFilter`] and optional keyset cursor.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] or [`PromiseStoreError::InvalidAncestryGroupId`]
+/// when any filter field or cursor fails validation.
+pub fn validate_promise_stream_filter(
+    config: &PromiseConfig,
+    filter: &PromiseStreamFilter,
+    cursor: Option<&str>,
+) -> Result<ValidatedPromiseStreamFilter, PromiseStoreError> {
+    let bounds = filter.time_filter.resolve_bounds()?;
+    let ancestry_group_id = filter
+        .ancestry_group_id
+        .as_deref()
+        .map(|raw| normalize_ancestry_group_id(raw, config.max_ancestry_group_id_bytes))
+        .transpose()?;
+    let root_scope = filter.root_scope.as_deref().map(str::to_lowercase);
+    let parsed_cursor = cursor.map(decode_promise_stream_cursor).transpose()?;
+    let effective_limit = if config.max_list_limit == 0 {
+        0
+    } else {
+        filter
+            .page_size
+            .unwrap_or(config.max_list_limit)
+            .clamp(1, config.max_list_limit)
+    };
+    Ok(ValidatedPromiseStreamFilter {
+        bounds,
+        status: filter.status.map(promise_status_to_str),
+        action_name: filter.action_name.clone(),
+        root_scope,
+        ancestry_group_id,
+        cursor: parsed_cursor,
+        effective_limit,
+    })
+}
+
+/// Encodes a deterministic, URL-safe keyset cursor for [`QuarantineListQuery`].
+#[must_use]
+pub fn encode_quarantine_page_cursor(action_name: &str, version: &str, scope_key: &str) -> String {
+    encode_quarantine_cursor(action_name, version, scope_key)
+}
+
+/// Validated, normalized parameters for paginated `list_quarantines` queries.
+pub struct ValidatedQuarantineListQuery {
+    /// Optional status filter string.
+    pub status: Option<&'static str>,
+    /// Optional exact action name filter.
+    pub action_name: Option<String>,
+    /// Optional lowercase root scope key filter.
+    pub scope_key: Option<String>,
+    /// Optional parsed `(action_name, version, scope_key)` keyset cursor.
+    pub cursor: Option<(String, String, String)>,
+    /// Clamped page size (`0` only when `query.limit == Some(0)` or `config.max_quarantine_page_size == 0`).
+    pub effective_limit: usize,
+}
+
+/// Validates and normalizes a [`QuarantineListQuery`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] when `query.cursor` is malformed.
+pub fn validate_quarantine_list_query(
+    config: &PromiseConfig,
+    query: &QuarantineListQuery,
+) -> Result<ValidatedQuarantineListQuery, PromiseStoreError> {
+    let cursor = query
+        .cursor
+        .as_deref()
+        .map(decode_quarantine_cursor)
+        .transpose()?;
+    let effective_limit = query
+        .limit
+        .unwrap_or(config.max_quarantine_page_size)
+        .min(config.max_quarantine_page_size);
+    Ok(ValidatedQuarantineListQuery {
+        status: query.status.as_ref().map(QuarantineStatus::as_str),
+        action_name: query.action_name.clone(),
+        scope_key: query.scope_key.as_deref().map(str::to_lowercase),
+        cursor,
+        effective_limit,
+    })
+}
+
+/// Validated, normalized parameters for filtered audit streaming and pruning.
+pub struct ValidatedAuditStreamFilter {
+    /// Optional promise identifier filter.
+    pub promise_id: Option<PromiseId>,
+    /// Optional lowercase root scope filter.
+    pub root_scope: Option<String>,
+    /// Optional normalized ancestry group identifier filter.
+    pub ancestry_group_id: Option<String>,
+    /// Optional exact audit event type filter.
+    pub event_type: Option<&'static str>,
+    /// Optional inclusive-start, exclusive-end UTC timestamp bounds on `occurred_at`.
+    pub bounds: Option<(u64, u64)>,
+    /// Clamped page size (`0` only when `config.max_audit_page_size == 0`).
+    pub effective_limit: usize,
+}
+
+/// Validates and normalizes an [`AuditStreamFilter`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidQuery`] or [`PromiseStoreError::InvalidAncestryGroupId`]
+/// when any filter field fails validation.
+pub fn validate_audit_stream_filter(
+    config: &PromiseConfig,
+    filter: &AuditStreamFilter,
+) -> Result<ValidatedAuditStreamFilter, PromiseStoreError> {
+    let bounds = filter.time_filter.resolve_bounds()?;
+    let ancestry_group_id = filter
+        .ancestry_group_id
+        .as_deref()
+        .map(|raw| normalize_ancestry_group_id(raw, config.max_ancestry_group_id_bytes))
+        .transpose()?;
+    let root_scope = filter.root_scope.as_deref().map(str::to_lowercase);
+    let effective_limit = if config.max_audit_page_size == 0 {
+        0
+    } else {
+        filter
+            .page_size
+            .unwrap_or(config.max_audit_page_size)
+            .clamp(1, config.max_audit_page_size)
+    };
+    Ok(ValidatedAuditStreamFilter {
+        promise_id: filter.promise_id,
+        root_scope,
+        ancestry_group_id,
+        event_type: filter.event_type.as_ref().map(AuditEventType::as_str),
+        bounds,
+        effective_limit,
+    })
+}
+
+/// Deduplicates `ids` in deterministic order and splits them into batches of at most `batch_size`.
+#[must_use]
+pub fn chunk_audit_delete_ids(ids: &[AuditEntryId], batch_size: usize) -> Vec<Vec<AuditEntryId>> {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    let chunk_len = batch_size.max(1);
+    let mut seen = BTreeSet::new();
+    let mut unique = Vec::with_capacity(ids.len());
+    for &id in ids {
+        if seen.insert(id) {
+            unique.push(id);
+        }
+    }
+    unique
+        .chunks(chunk_len)
+        .map(<[AuditEntryId]>::to_vec)
+        .collect()
+}
+
+/// Returns the list of stored promise status strings enabled by a [`DeadLetterQuery`].
+#[must_use]
+pub fn dead_letter_statuses(query: &DeadLetterQuery) -> Vec<&'static str> {
+    let mut statuses = Vec::with_capacity(3);
+    if query.include_failed {
+        statuses.push(promise_status_to_str(PromiseStatus::RejectedFailed));
+    }
+    if query.include_timeout {
+        statuses.push(promise_status_to_str(PromiseStatus::RejectedTimeout));
+    }
+    if query.include_cancelled {
+        statuses.push(promise_status_to_str(PromiseStatus::RejectedCancelled));
+    }
+    statuses
 }
 
 /// Validates a [`CreateScheduleRequest`] and returns the normalized name, parsed
@@ -403,6 +691,24 @@ pub fn validate_schedule_request(
         .as_deref()
         .map(|raw| normalize_ancestry_group_id(raw, config.max_ancestry_group_id_bytes))
         .transpose()?;
+    if let Some(ref cal) = req.calendar {
+        cal.validate()
+            .map_err(|err| PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            })?;
+        if cal.rules.len() > config.max_calendar_rules {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+        if cal.active_windows.len() > config.max_calendar_active_windows {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+        let json = serde_json::to_string(cal).map_err(|err| {
+            PromiseStoreError::Storage(format!("calendar serialization failed: {err}"))
+        })?;
+        if json.len() > config.max_calendar_json_bytes {
+            return Err(PromiseStoreError::LimitExceeded);
+        }
+    }
     let cron = CronSchedule::parse(&req.cron, &req.timezone).map_err(|err| {
         PromiseStoreError::InvalidSchedule {
             reason: err.to_string(),
@@ -433,33 +739,69 @@ pub fn matches_idempotent_schedule(
         && existing.retry_policy == req.retry_policy
         && existing.quarantine_policy == req.quarantine_policy
         && existing.ancestry_group_id.as_deref() == normalized_ancestry_group_id
+        && existing.calendar == req.calendar
+        && existing.holiday_policy == req.holiday_policy
+}
+
+/// Computes the next schedule fire time after `after_ms`, honoring an optional [`HolidayCalendar`].
+///
+/// Returns `Ok(None)` when a holiday calendar has no valid working-day fire time within
+/// `max_search_days`.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidSchedule`] if cron or calendar evaluation fails.
+pub fn next_schedule_fire_time(
+    cron: &CronSchedule,
+    after_ms: u64,
+    calendar: Option<&HolidayCalendar>,
+    holiday_policy: HolidayPolicy,
+    max_search_days: u32,
+) -> Result<Option<u64>, PromiseStoreError> {
+    match calendar {
+        Some(cal) => cron
+            .next_after_ms_with_calendar(after_ms, cal, holiday_policy, max_search_days)
+            .map_err(|err| PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }),
+        None => cron.next_after_ms(after_ms).map(Some).map_err(|err| {
+            PromiseStoreError::InvalidSchedule {
+                reason: err.to_string(),
+            }
+        }),
+    }
 }
 
 /// Computes the due fire timestamps to execute for a schedule according to its [`MisfirePolicy`].
 ///
 /// # Errors
 ///
-/// Returns [`PromiseStoreError::InvalidSchedule`] if cron evaluation fails.
+/// Returns [`PromiseStoreError::InvalidSchedule`] if cron or calendar evaluation fails.
+#[allow(clippy::too_many_arguments)]
 pub fn select_misfire_slots(
     cron: &CronSchedule,
     first_due: u64,
     now: u64,
     policy: MisfirePolicy,
     max_catch_up_runs: u32,
+    calendar: Option<&HolidayCalendar>,
+    holiday_policy: HolidayPolicy,
+    max_calendar_search_days: u32,
 ) -> Result<Vec<u64>, PromiseStoreError> {
     match policy {
         MisfirePolicy::SkipMissed => Ok(Vec::new()),
         MisfirePolicy::FireOnce => {
             let mut latest = first_due;
             while latest < now {
-                match cron.next_after_ms(latest) {
-                    Ok(next) if next <= now => latest = next,
-                    Ok(_) => break,
-                    Err(err) => {
-                        return Err(PromiseStoreError::InvalidSchedule {
-                            reason: err.to_string(),
-                        });
-                    }
+                match next_schedule_fire_time(
+                    cron,
+                    latest,
+                    calendar,
+                    holiday_policy,
+                    max_calendar_search_days,
+                )? {
+                    Some(next) if next <= now => latest = next,
+                    Some(_) | None => break,
                 }
             }
             Ok(vec![latest])
@@ -472,16 +814,73 @@ pub fn select_misfire_slots(
             let mut slots = Vec::with_capacity(cap);
             slots.push(first_due);
             if cap > 1 && first_due < now {
-                let extra = cron
-                    .fire_times_between(first_due, now, cap - 1)
-                    .map_err(|err| PromiseStoreError::InvalidSchedule {
-                        reason: err.to_string(),
-                    })?;
+                let extra = match calendar {
+                    Some(cal) => cron
+                        .fire_times_between_with_calendar(
+                            first_due,
+                            now,
+                            cal,
+                            holiday_policy,
+                            max_calendar_search_days,
+                            cap - 1,
+                        )
+                        .map_err(|err| PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        })?,
+                    None => cron
+                        .fire_times_between(first_due, now, cap - 1)
+                        .map_err(|err| PromiseStoreError::InvalidSchedule {
+                            reason: err.to_string(),
+                        })?,
+                };
                 slots.extend(extra);
             }
             Ok(slots)
         }
     }
+}
+
+/// Serializes an optional [`HolidayCalendar`] into a JSON text or null [`DataValue`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when JSON serialization fails.
+pub fn opt_calendar_param(
+    calendar: Option<&HolidayCalendar>,
+) -> Result<DataValue, PromiseStoreError> {
+    match calendar {
+        Some(cal) => serde_json::to_string(cal)
+            .map(DataValue::Text)
+            .map_err(|err| {
+                PromiseStoreError::Storage(format!("calendar serialization failed: {err}"))
+            }),
+        None => Ok(DataValue::Null),
+    }
+}
+
+/// Decodes an optional [`HolidayCalendar`] from a JSON text column.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when JSON parsing fails.
+pub fn decode_opt_calendar(
+    raw: Option<&str>,
+) -> Result<Option<HolidayCalendar>, PromiseStoreError> {
+    raw.map(|text| {
+        serde_json::from_str(text)
+            .map_err(|err| PromiseStoreError::Storage(format!("invalid calendar_json: {err}")))
+    })
+    .transpose()
+}
+
+/// Decodes a [`HolidayPolicy`] from its canonical text column value.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when `raw` is not a recognized policy string.
+pub fn decode_holiday_policy(raw: &str) -> Result<HolidayPolicy, PromiseStoreError> {
+    HolidayPolicy::from_str_name(raw)
+        .map_err(|err| PromiseStoreError::Storage(format!("invalid holiday_policy: {err}")))
 }
 
 /// Serializes a [`MisfirePolicy`] into canonical JSON text.
@@ -963,13 +1362,13 @@ pub fn opt_task_id_param(id: Option<TaskId>) -> DataValue {
 /// Returns the lowercase hexadecimal content hash of an attached document, if present.
 #[must_use]
 pub fn document_content_hash_hex(doc: &PromiseDocument) -> Option<String> {
-    let hash = match doc {
+    match doc {
         PromiseDocument::None => None,
         PromiseDocument::External(meta) | PromiseDocument::Inline { metadata: meta, .. } => {
-            meta.content_hash.as_ref()
+            meta.content_hash.as_ref().map(hex::encode)
         }
-    }?;
-    Some(hex::encode(hash))
+        PromiseDocument::Cas(cas_ref) => Some(cas_ref.content_digest.to_hex()),
+    }
 }
 
 /// Encodes an [`ActorPublicKey`] as lowercase hexadecimal text.
@@ -1234,11 +1633,12 @@ pub fn decode_optional_task(row: &SqlRow) -> Result<Option<Task>, PromiseStoreEr
     }))
 }
 
-/// Decodes a full [`Promise`] (and optional joined [`Task`]) from a 36-column query row.
+/// Decodes a full [`Promise`] (and optional joined [`Task`]) from a 40-column query row.
 ///
 /// # Errors
 ///
 /// Returns [`PromiseStoreError`] when any column fails type conversion or validation.
+#[allow(clippy::too_many_lines)]
 pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
     let id = decode_promise_id(&row.get::<String>(0).map_err(map_storage_err)?)?;
     let unique_name = row.get::<String>(1).map_err(map_storage_err)?;
@@ -1300,6 +1700,23 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
             .as_deref(),
     )?;
     let ancestry_group_id = row.get::<Option<String>>(35).map_err(map_storage_err)?;
+    let awaiting_trigger = row.get::<i64>(36).map_err(map_storage_err)? != 0;
+    let trigger_payload_text = row.get::<Option<String>>(37).map_err(map_storage_err)?;
+    let trigger_payload_blob = row.get::<Option<Vec<u8>>>(38).map_err(map_storage_err)?;
+    let trigger_payload = match (trigger_payload_text, trigger_payload_blob) {
+        (None, None) => None,
+        (Some(text), blob) => Some(PromisePayload::decode_from_storage(&text, blob)?),
+        (None, Some(_)) => {
+            return Err(PromiseStoreError::InvalidPayload(String::from(
+                "trigger_payload_blob is present without trigger_payload descriptor",
+            )));
+        }
+    };
+    let triggered_at = row
+        .get::<Option<i64>>(39)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
+    let scope = row.get::<Option<String>>(40).map_err(map_storage_err)?;
 
     Ok(Promise {
         id,
@@ -1324,6 +1741,10 @@ pub fn decode_promise_row(row: &SqlRow) -> Result<Promise, PromiseStoreError> {
         document_version,
         quarantine_policy,
         ancestry_group_id,
+        awaiting_trigger,
+        trigger_payload,
+        triggered_at,
+        scope,
     })
 }
 
@@ -1373,7 +1794,7 @@ pub fn decode_ancestor_deadline_row(
     })
 }
 
-/// Decodes a 23-column [`Schedule`] row from `durable_schedules`.
+/// Decodes a 25-column [`Schedule`] row from `durable_schedules`.
 ///
 /// # Errors
 ///
@@ -1427,6 +1848,12 @@ pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> 
             .as_deref(),
     )?;
     let ancestry_group_id = row.get::<Option<String>>(22).map_err(map_storage_err)?;
+    let calendar = decode_opt_calendar(
+        row.get::<Option<String>>(23)
+            .map_err(map_storage_err)?
+            .as_deref(),
+    )?;
+    let holiday_policy = decode_holiday_policy(&row.get::<String>(24).map_err(map_storage_err)?)?;
 
     Ok(Schedule {
         id,
@@ -1451,6 +1878,8 @@ pub fn decode_schedule_row(row: &SqlRow) -> Result<Schedule, PromiseStoreError> 
         retry_policy,
         quarantine_policy,
         ancestry_group_id,
+        calendar,
+        holiday_policy,
     })
 }
 
@@ -1551,6 +1980,370 @@ pub fn decode_audit_event_row(row: &SqlRow) -> Result<PromiseAuditEvent, Promise
         from_status,
         to_status,
         occurred_at,
+        details,
+    })
+}
+
+/// Validates and normalizes a new `Pending` [`ApprovalRequest`] before persistence.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidScope`] or [`PromiseStoreError::ApprovalInvalid`]
+/// when any field fails validation.
+pub fn validate_new_approval_request(
+    mut req: ApprovalRequest,
+    max_scope_bytes: usize,
+) -> Result<ApprovalRequest, PromiseStoreError> {
+    if req.approval_id.trim().is_empty() {
+        return Err(PromiseStoreError::ApprovalInvalid {
+            reason: String::from("approval_id must not be empty"),
+        });
+    }
+    if !matches!(req.requester_kind.as_str(), "human" | "agent" | "worker") {
+        return Err(PromiseStoreError::ApprovalInvalid {
+            reason: format!("invalid requester_kind: {}", req.requester_kind),
+        });
+    }
+    if req.requester_subject.trim().is_empty() {
+        return Err(PromiseStoreError::ApprovalInvalid {
+            reason: String::from("requester_subject must not be empty"),
+        });
+    }
+    if req.action_name.trim().is_empty() {
+        return Err(PromiseStoreError::ApprovalInvalid {
+            reason: String::from("action_name must not be empty"),
+        });
+    }
+    req.target_scope = normalize_and_validate_action_scope(&req.target_scope, max_scope_bytes)?;
+    if req.reason.trim().is_empty() {
+        return Err(PromiseStoreError::ApprovalInvalid {
+            reason: String::from("reason must not be empty"),
+        });
+    }
+    if req.expires_at_ms <= req.created_at_ms {
+        return Err(PromiseStoreError::ApprovalInvalid {
+            reason: String::from("expires_at_ms must be greater than created_at_ms"),
+        });
+    }
+    if req.status != ApprovalStatus::Pending {
+        return Err(PromiseStoreError::ApprovalInvalid {
+            reason: String::from("new approval request must start in pending status"),
+        });
+    }
+    Ok(req)
+}
+
+/// Validates a human [`ApprovalDecision`] against a loaded [`ApprovalRequest`].
+///
+/// # Errors
+///
+/// Returns typed [`PromiseStoreError`] variants for expired, already-decided,
+/// self-approved, or invalid decision inputs.
+pub fn prepare_approval_decision(
+    record: &ApprovalRequest,
+    decider_subject: &str,
+    decision: ApprovalDecision,
+    now_ms: u64,
+    max_scope_bytes: usize,
+) -> Result<ApprovalDecisionCheck, PromiseStoreError> {
+    match record.status {
+        ApprovalStatus::Expired => {
+            return Err(PromiseStoreError::ApprovalExpired(
+                record.approval_id.clone(),
+            ));
+        }
+        ApprovalStatus::Approved | ApprovalStatus::Denied | ApprovalStatus::Consumed => {
+            return Err(PromiseStoreError::ApprovalAlreadyDecided(
+                record.approval_id.clone(),
+            ));
+        }
+        ApprovalStatus::Pending => {}
+    }
+
+    if now_ms >= record.expires_at_ms {
+        return Ok(ApprovalDecisionCheck::MarkExpired);
+    }
+
+    if decider_subject == record.requester_subject {
+        return Err(PromiseStoreError::SelfApprovalForbidden);
+    }
+
+    let mut updated = record.clone();
+    match decision {
+        ApprovalDecision::Approved {
+            granted_scope,
+            granted_expires_at_ms,
+            reason,
+        } => {
+            let normalized_scope =
+                normalize_and_validate_action_scope(&granted_scope, max_scope_bytes)?;
+            if !is_scope_equal_or_narrower(&normalized_scope, &record.target_scope) {
+                return Err(PromiseStoreError::ApprovalInvalid {
+                    reason: String::from(
+                        "granted_scope must be equal to or narrower than target_scope",
+                    ),
+                });
+            }
+            if granted_expires_at_ms > record.expires_at_ms {
+                return Err(PromiseStoreError::ApprovalInvalid {
+                    reason: String::from(
+                        "granted_expires_at_ms must not exceed requested expires_at_ms",
+                    ),
+                });
+            }
+            if granted_expires_at_ms <= now_ms {
+                return Err(PromiseStoreError::ApprovalInvalid {
+                    reason: String::from("granted_expires_at_ms must be greater than current time"),
+                });
+            }
+            updated.status = ApprovalStatus::Approved;
+            updated.granted_scope = Some(normalized_scope);
+            updated.granted_expires_at_ms = Some(granted_expires_at_ms);
+            updated.decided_by_subject = Some(decider_subject.to_owned());
+            updated.decision_reason = reason;
+            updated.updated_at_ms = now_ms;
+        }
+        ApprovalDecision::Denied { reason } => {
+            if reason.trim().is_empty() {
+                return Err(PromiseStoreError::ApprovalInvalid {
+                    reason: String::from("denial reason must not be empty"),
+                });
+            }
+            updated.status = ApprovalStatus::Denied;
+            updated.decided_by_subject = Some(decider_subject.to_owned());
+            updated.decision_reason = Some(reason);
+            updated.updated_at_ms = now_ms;
+        }
+    }
+
+    Ok(ApprovalDecisionCheck::Apply(Box::new(updated)))
+}
+
+/// Validates a [`ConsumeApprovalRequest`] against a loaded [`ApprovalRequest`].
+///
+/// # Errors
+///
+/// Returns typed [`PromiseStoreError`] variants when the approval is consumed,
+/// expired, not approved, or does not match requester, action, or scope.
+pub fn prepare_approval_consumption(
+    record: &ApprovalRequest,
+    req: &ConsumeApprovalRequest,
+    normalized_scope: &str,
+) -> Result<ApprovalConsumeCheck, PromiseStoreError> {
+    match record.status {
+        ApprovalStatus::Consumed => {
+            return Err(PromiseStoreError::ApprovalConsumed(
+                record.approval_id.clone(),
+            ));
+        }
+        ApprovalStatus::Expired => {
+            return Err(PromiseStoreError::ApprovalExpired(
+                record.approval_id.clone(),
+            ));
+        }
+        ApprovalStatus::Pending | ApprovalStatus::Denied => {
+            return Err(PromiseStoreError::ApprovalInvalid {
+                reason: format!(
+                    "approval {} is in status {} and cannot be consumed",
+                    record.approval_id,
+                    record.status.as_str()
+                ),
+            });
+        }
+        ApprovalStatus::Approved => {}
+    }
+
+    let granted_expires_at_ms = record.granted_expires_at_ms.ok_or_else(|| {
+        PromiseStoreError::Storage(String::from(
+            "approved request missing granted_expires_at_ms",
+        ))
+    })?;
+    if req.now_ms >= granted_expires_at_ms {
+        return Ok(ApprovalConsumeCheck::MarkExpired);
+    }
+
+    if record.requester_kind != req.requester_kind
+        || record.requester_subject != req.requester_subject
+    {
+        return Err(PromiseStoreError::ApprovalInvalid {
+            reason: String::from("approval requester does not match caller"),
+        });
+    }
+
+    if record.action_name != req.action_name {
+        return Err(PromiseStoreError::ApprovalInvalid {
+            reason: String::from("approval action_name does not match request"),
+        });
+    }
+
+    let granted_scope = record.granted_scope.as_deref().ok_or_else(|| {
+        PromiseStoreError::Storage(String::from("approved request missing granted_scope"))
+    })?;
+    if !is_scope_equal_or_narrower(normalized_scope, granted_scope) {
+        return Err(PromiseStoreError::ApprovalInvalid {
+            reason: String::from("requested_scope must be equal to or narrower than granted_scope"),
+        });
+    }
+
+    let mut updated = record.clone();
+    updated.status = ApprovalStatus::Consumed;
+    updated.updated_at_ms = req.now_ms;
+    Ok(ApprovalConsumeCheck::Consume {
+        updated: Box::new(updated),
+        normalized_scope: normalized_scope.to_owned(),
+    })
+}
+
+/// Decodes a 14-column `durable_approvals` row into an [`ApprovalRequest`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when any column fails decoding.
+pub fn decode_approval_row(row: &SqlRow) -> Result<ApprovalRequest, PromiseStoreError> {
+    let approval_id = row.get::<String>(0).map_err(map_storage_err)?;
+    let requester_kind = row.get::<String>(1).map_err(map_storage_err)?;
+    let requester_subject = row.get::<String>(2).map_err(map_storage_err)?;
+    let action_name = row.get::<String>(3).map_err(map_storage_err)?;
+    let target_scope = row.get::<String>(4).map_err(map_storage_err)?;
+    let reason = row.get::<String>(5).map_err(map_storage_err)?;
+    let expires_at_ms = i64_to_u64(row.get::<i64>(6).map_err(map_storage_err)?);
+    let status = ApprovalStatus::from_str_name(&row.get::<String>(7).map_err(map_storage_err)?)?;
+    let granted_scope = row.get::<Option<String>>(8).map_err(map_storage_err)?;
+    let granted_expires_at_ms = row
+        .get::<Option<i64>>(9)
+        .map_err(map_storage_err)?
+        .map(i64_to_u64);
+    let decided_by_subject = row.get::<Option<String>>(10).map_err(map_storage_err)?;
+    let decision_reason = row.get::<Option<String>>(11).map_err(map_storage_err)?;
+    let created_at_ms = i64_to_u64(row.get::<i64>(12).map_err(map_storage_err)?);
+    let updated_at_ms = i64_to_u64(row.get::<i64>(13).map_err(map_storage_err)?);
+
+    Ok(ApprovalRequest {
+        approval_id,
+        requester_kind,
+        requester_subject,
+        action_name,
+        target_scope,
+        reason,
+        expires_at_ms,
+        status,
+        granted_scope,
+        granted_expires_at_ms,
+        decided_by_subject,
+        decision_reason,
+        created_at_ms,
+        updated_at_ms,
+    })
+}
+
+/// Validates and normalizes a new [`GuardAuditEntry`] before persistence.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::InvalidScope`] or [`PromiseStoreError::AuditFailure`]
+/// when any field fails validation.
+pub fn validate_new_guard_audit(
+    mut entry: GuardAuditEntry,
+    max_scope_bytes: usize,
+) -> Result<GuardAuditEntry, PromiseStoreError> {
+    if entry.audit_id.trim().is_empty() {
+        return Err(PromiseStoreError::AuditFailure(String::from(
+            "audit_id must not be empty",
+        )));
+    }
+    if entry.event_type.trim().is_empty() {
+        return Err(PromiseStoreError::AuditFailure(String::from(
+            "event_type must not be empty",
+        )));
+    }
+    if !matches!(
+        entry.principal_kind.as_str(),
+        "human" | "agent" | "worker" | "anonymous"
+    ) {
+        return Err(PromiseStoreError::AuditFailure(format!(
+            "invalid principal_kind: {}",
+            entry.principal_kind
+        )));
+    }
+    if !matches!(entry.action_kind.as_str(), "read" | "write" | "destructive") {
+        return Err(PromiseStoreError::AuditFailure(format!(
+            "invalid action_kind: {}",
+            entry.action_kind
+        )));
+    }
+    entry.resource_scope = entry
+        .resource_scope
+        .as_deref()
+        .map(|raw| normalize_and_validate_action_scope(raw, max_scope_bytes))
+        .transpose()?;
+    Ok(entry)
+}
+
+/// Validates that a guard audit outcome status is terminal (`Succeeded` or `Failed`).
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::AuditFailure`] for non-terminal statuses.
+pub fn validate_guard_audit_outcome_status(
+    status: GuardAuditStatus,
+) -> Result<(), PromiseStoreError> {
+    if !matches!(
+        status,
+        GuardAuditStatus::Succeeded | GuardAuditStatus::Failed
+    ) {
+        return Err(PromiseStoreError::AuditFailure(String::from(
+            "guard audit outcome status must be succeeded or failed",
+        )));
+    }
+    Ok(())
+}
+
+/// Serializes guard audit `details` JSON to a UTF-8 string.
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::AuditFailure`] when serialization fails.
+pub fn serialize_guard_audit_details(details: &JsonValue) -> Result<String, PromiseStoreError> {
+    serde_json::to_string(details)
+        .map_err(|err| PromiseStoreError::AuditFailure(format!("failed to encode details: {err}")))
+}
+
+/// Decodes a 13-column `durable_guard_audit_entries` row into a [`GuardAuditEntry`].
+///
+/// # Errors
+///
+/// Returns [`PromiseStoreError::Storage`] when any column fails decoding.
+pub fn decode_guard_audit_row(row: &SqlRow) -> Result<GuardAuditEntry, PromiseStoreError> {
+    let audit_id = row.get::<String>(0).map_err(map_storage_err)?;
+    let event_type = row.get::<String>(1).map_err(map_storage_err)?;
+    let status = GuardAuditStatus::from_str_name(&row.get::<String>(2).map_err(map_storage_err)?)?;
+    let principal_kind = row.get::<String>(3).map_err(map_storage_err)?;
+    let principal_subject = row.get::<String>(4).map_err(map_storage_err)?;
+    let action_name = row.get::<String>(5).map_err(map_storage_err)?;
+    let action_kind = row.get::<String>(6).map_err(map_storage_err)?;
+    let resource_scope = row.get::<Option<String>>(7).map_err(map_storage_err)?;
+    let approval_id = row.get::<Option<String>>(8).map_err(map_storage_err)?;
+    let reason = row.get::<Option<String>>(9).map_err(map_storage_err)?;
+    let occurred_at_ms = i64_to_u64(row.get::<i64>(10).map_err(map_storage_err)?);
+    let updated_at_ms = i64_to_u64(row.get::<i64>(11).map_err(map_storage_err)?);
+    let details_json = row.get::<String>(12).map_err(map_storage_err)?;
+    let details = serde_json::from_str(&details_json).map_err(|err| {
+        PromiseStoreError::Storage(format!("invalid guard audit details JSON: {err}"))
+    })?;
+
+    Ok(GuardAuditEntry {
+        audit_id,
+        event_type,
+        status,
+        principal_kind,
+        principal_subject,
+        action_name,
+        action_kind,
+        resource_scope,
+        approval_id,
+        reason,
+        occurred_at_ms,
+        updated_at_ms,
         details,
     })
 }
