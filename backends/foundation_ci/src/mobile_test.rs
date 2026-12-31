@@ -1499,6 +1499,7 @@ pub(crate) fn register(set: &mut TaskSet) -> TaskResult {
     set.expose("mobile-test", &["mobile-test"])
 }
 
+#[allow(clippy::too_many_lines)]
 async fn run_task(ctx: TaskContext, args: MobileTestArgs) -> TaskResult {
     let host = ctx.require::<CiEnvironment>()?;
     let config_path = resolve_config_path(&host.root, &args.config);

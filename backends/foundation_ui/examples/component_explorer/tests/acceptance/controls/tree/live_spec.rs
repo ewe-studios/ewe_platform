@@ -16,6 +16,7 @@ pub(super) enum Scenario {
 }
 
 /// Execute one shared `Tree` scenario against any live host driver.
+#[allow(clippy::too_many_lines)]
 pub(super) async fn run_scenario<D: LiveTreePanel>(driver: &mut D, scenario: Scenario) {
     let mut spec = LiveTreeSpec::new(driver);
     match scenario {

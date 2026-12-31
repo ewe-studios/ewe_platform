@@ -8,6 +8,7 @@ use crate::support::android::AndroidExplorerDriver;
 const ANDROID_SCROLL_STEPS: usize = 6;
 
 #[derive(Clone, Copy)]
+#[allow(clippy::enum_variant_names)]
 enum AndroidScenario {
     HorizontalSwipe,
     VerticalSwipe,
@@ -63,7 +64,7 @@ impl AndroidCarousel {
 
     fn swipe_horizontal(&self, bounds: AndroidBounds, left_to_next: bool) {
         let (_, y) = bounds.center();
-        let inset = ((bounds.width() as f32) * 0.15).round() as i32;
+        let inset = bounds.width() * 15 / 100;
         let left_x = bounds.left + inset.max(16);
         let right_x = bounds.right - inset.max(16);
         let (x1, x2) = if left_to_next {
@@ -80,7 +81,7 @@ impl AndroidCarousel {
 
     fn swipe_vertical(&self, bounds: AndroidBounds, up_to_next: bool) {
         let (x, _) = bounds.center();
-        let inset = ((bounds.height() as f32) * 0.15).round() as i32;
+        let inset = bounds.height() * 15 / 100;
         let top_y = bounds.top + inset.max(16);
         let bottom_y = bounds.bottom - inset.max(16);
         let (y1, y2) = if up_to_next {

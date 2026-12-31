@@ -148,6 +148,7 @@ impl LiveInputPanel for AndroidInput {
         ready(())
     }
 
+    #[allow(clippy::too_many_lines)]
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::Title(expected) => {
@@ -166,7 +167,7 @@ impl LiveInputPanel for AndroidInput {
                         panic!("Verify Android input-story-size == {expected:?}: {error}")
                     });
             }
-            Check::ElementVisible(id) => {
+            Check::ElementVisible(id) | Check::FieldMasked(id, _) | Check::FieldReadOnly(id, _) => {
                 self.ensure_visible(id);
                 assert!(
                     self.driver.is_visible(id).unwrap_or(false),
@@ -240,13 +241,6 @@ impl LiveInputPanel for AndroidInput {
                     .unwrap_or_else(|error| {
                         panic!("Verify Android {id} enabled={expected}: {error}")
                     });
-            }
-            Check::FieldMasked(id, _) | Check::FieldReadOnly(id, _) => {
-                self.ensure_visible(id);
-                assert!(
-                    self.driver.is_visible(id).unwrap_or(false),
-                    "Expected Android element {id} to be visible"
-                );
             }
             Check::FieldPlaceholder(id, expected) => {
                 self.ensure_visible(id);

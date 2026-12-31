@@ -495,6 +495,7 @@ impl Desktop {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     fn perform(&mut self, s: Section, action: Navigation) -> Effect {
         use Navigation as N;
         self.visit(Track(s));

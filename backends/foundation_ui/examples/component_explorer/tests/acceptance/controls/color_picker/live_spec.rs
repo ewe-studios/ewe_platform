@@ -15,6 +15,7 @@ pub(super) enum Scenario {
 }
 
 /// Execute one shared `ColorPicker` scenario against any live host driver.
+#[allow(clippy::too_many_lines)]
 pub(super) async fn run_scenario<D: LiveColorPickerPanel>(driver: &mut D, scenario: Scenario) {
     let mut spec = LiveColorPickerSpec::new(driver);
     match scenario {

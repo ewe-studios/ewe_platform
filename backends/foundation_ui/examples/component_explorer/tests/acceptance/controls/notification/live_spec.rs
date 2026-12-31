@@ -119,6 +119,7 @@ pub(super) async fn run_all_cards_and_variants<D: LiveNotificationPanel>(driver:
     }
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) async fn run_default_and_semantic_types<D: LiveNotificationPanel>(driver: &mut D) {
     let mut spec = LiveNotificationSpec::new(driver);
     spec.run_steps(&[
@@ -243,6 +244,7 @@ pub(super) async fn run_default_and_semantic_types<D: LiveNotificationPanel>(dri
     }
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) async fn run_unique_keyed_and_limits<D: LiveNotificationPanel>(driver: &mut D) {
     LiveNotificationSpec::new(driver)
         .run_steps(&[
@@ -357,6 +359,7 @@ pub(super) async fn run_unique_keyed_and_limits<D: LiveNotificationPanel>(driver
         .await;
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) async fn run_action_lifecycle_placement_custom_and_manual<D: LiveNotificationPanel>(
     driver: &mut D,
 ) {

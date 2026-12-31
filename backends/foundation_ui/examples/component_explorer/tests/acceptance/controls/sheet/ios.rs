@@ -26,6 +26,7 @@ impl IosSheet<'_> {
 }
 
 impl SheetPanel for IosSheet<'_> {
+    #[allow(clippy::too_many_lines)]
     async fn act(&mut self, input: Input) -> bool {
         match input {
             Input::OpenSheetPanel => self.driver.open_panel("Sheet").await.is_ok(),

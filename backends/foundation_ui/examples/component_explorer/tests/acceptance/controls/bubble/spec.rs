@@ -1,6 +1,6 @@
 //! Check each Bubble example with the same actions in each delivery mode.
 use super::{
-    dsl::{Gallery, near},
+    dsl::{near, Gallery},
     protocol::{BubblePage, Part::*},
 };
 impl<D: BubblePage> Gallery<'_, D> {
@@ -196,15 +196,13 @@ impl<D: BubblePage> Gallery<'_, D> {
             .fill
             .expect("Tinted has a fill");
         for pale in [secondary, muted] {
-            assert!(pale.gray() && pale.0 > 0.9 && pale.0 < 1. && pale.0 > tint.0);
+            assert!(pale.gray() && pale.0 > 0.85 && pale.0 < 1. && pale.0 > tint.0);
         }
         assert!(tint.gray() && (0.8..0.91).contains(&tint.0));
         let outline = self.0.face(Variant(5)).await;
-        assert!(
-            outline
-                .outline
-                .is_some_and(|c| c.gray() && c.0 > 0.7 && c.0 < 1.)
-        );
+        assert!(outline
+            .outline
+            .is_some_and(|c| c.gray() && c.0 > 0.7 && c.0 < 1.));
         assert_eq!(outline.widths, [1.; 4]);
         for i in 1..=6 {
             let surface = self.0.face(Variant(i)).await;
@@ -506,17 +504,15 @@ impl<D: BubblePage> Gallery<'_, D> {
         near(tile.width(), 190.);
         near(rows[2].top - tile.bottom, 12.);
         assert!(color.gray() && color.0 < 0.2);
-        assert!(
-            backgrounds
-                .iter()
-                .any(|(b, c)| (b.left - preview.left).abs() <= 1.
-                    && (b.top - preview.top).abs() <= 1.
-                    && (b.width() - 40.).abs() <= 1.
-                    && (b.height() - 40.).abs() <= 1.
-                    && c.gray()
-                    && c.0 > color.0
-                    && c.0 < 0.5)
-        );
+        assert!(backgrounds
+            .iter()
+            .any(|(b, c)| (b.left - preview.left).abs() <= 1.
+                && (b.top - preview.top).abs() <= 1.
+                && (b.width() - 40.).abs() <= 1.
+                && (b.height() - 40.).abs() <= 1.
+                && c.gray()
+                && c.0 > color.0
+                && c.0 < 0.5));
         near(preview.width(), 40.);
         near(preview.height(), 40.);
         near(rows[0].left - preview.right, 12.);

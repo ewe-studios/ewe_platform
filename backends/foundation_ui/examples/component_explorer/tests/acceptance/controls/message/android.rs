@@ -38,27 +38,7 @@ impl MessagePanel for AndroidMessage {
     fn act(&mut self, input: Input) -> impl Future<Output = bool> {
         let ok = match input {
             Input::OpenMessage => self.driver.open_component("Message").is_ok(),
-            Input::Click(name) => {
-                if !self.ensure_visible(name) {
-                    false
-                } else if self.driver.tap(name).is_ok() {
-                    let _ = self.driver.wait_for_settled();
-                    true
-                } else {
-                    false
-                }
-            }
-            Input::Focus(name) => {
-                if !self.ensure_visible(name) {
-                    false
-                } else if self.driver.tap(name).is_ok() {
-                    let _ = self.driver.wait_for_settled();
-                    true
-                } else {
-                    false
-                }
-            }
-            Input::Hover(name) => {
+            Input::Click(name) | Input::Focus(name) | Input::Hover(name) => {
                 if !self.ensure_visible(name) {
                     false
                 } else if self.driver.tap(name).is_ok() {
