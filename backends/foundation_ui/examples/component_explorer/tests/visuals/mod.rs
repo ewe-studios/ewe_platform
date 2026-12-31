@@ -27,6 +27,7 @@ mod empty;
 mod form;
 mod harness;
 mod input;
+mod kbd;
 mod menu;
 mod message;
 mod notification;

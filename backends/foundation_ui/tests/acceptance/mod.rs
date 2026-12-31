@@ -23,6 +23,7 @@ mod empty;
 mod explorer_stories;
 mod form;
 mod input;
+mod kbd;
 mod menu;
 mod message;
 mod notification;

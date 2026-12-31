@@ -83,6 +83,9 @@ mod form;
 #[path = "controls/input/live.rs"]
 mod input;
 #[cfg(feature = "server")]
+#[path = "controls/kbd/live.rs"]
+mod kbd;
+#[cfg(feature = "server")]
 #[path = "controls/menu/live.rs"]
 mod menu;
 #[cfg(feature = "server")]
