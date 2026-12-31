@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 128,
+  "revision": 133,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -864,6 +864,64 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "lockfile-sync-fixer": {
+      "name": "lockfile-sync-fixer",
+      "record": "workers/lockfile-sync-fixer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Regenerate stale standalone Cargo.lock files affected by adding foundation_jsonrpc and verify foundation-ci check-lockfiles exits 0.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "b7e727bf-0a8f-4102-af72-8380bff680ef",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "crate-readme-writer": {
+      "name": "crate-readme-writer",
+      "record": "workers/crate-readme-writer.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write comprehensive ASD-STE100 README.md files for backends/foundation_ai_js_providers and backends/foundation_jsonrpc covering providers, helpers, architecture, and foundation_ai integration.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "72528ccc-3ce3-4c45-9509-4b269b23130a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -878,11 +936,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 66,
-    "last_event": 34,
+    "sequence": 69,
+    "last_event": 35,
     "reviewed_through": 34,
-    "remaining_work": "none",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 35,
+        "name": "crate-readme-writer",
+        "status": "completed",
+        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/crate-readme-writer.md",
+        "outcome": "git diff --check exit 0; all exported types, feature flags, presets, limits, and CLI flags verified against source files.",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",
