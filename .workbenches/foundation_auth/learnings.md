@@ -12,6 +12,7 @@
 | L7 | Portable `foundation_auth` server core on Wasm via `default-features = false` on `foundation_http` and pure-Rust `shared::webauthn` | wave-2 | 2026-12-30 |
 | L8 | Turso lock re-entry on open `AsyncQueryStream` and Cedar `policy_text` vs `entities_json` storage | wave-3 | 2026-12-30 |
 | L9 | Full `foundation_auth` + `foundation_cedar` + `foundation_email` + `foundation_db` stack runs natively on Cloudflare Workers D1 in 4 ms | wave-4 | 2026-12-30 |
+| L10 | `foundation_secrets` per-environment vaults, `foundation_secrets::worker` DO isolation, Cloudflare Access via `ewe_sandbox`, and non-destructive `import-env` | wave-5 | 2026-12-31 |
 
 See the [imported research findings](#research-findings) section below for prior decisions from `98-foundation-auth-platform`.
 Add new non-obvious findings as `## L1`, `## L2`, and so on using `cause -> effect` format.
@@ -138,3 +139,7 @@ Holding an open `AsyncQueryStream` across a nested `foundation_cedar::load_from_
 ## L9
 
 `IdpHandlerCore`, `foundation_cedar`, `foundation_email`, and all 31 `foundation_db` `DB_CORE` migrations compile into one standalone Cloudflare Workers WebAssembly (Wasm) bundle (`cf-multitenant-auth-app`) and start in 4 ms on live Cloudflare D1 -> use `D1KvStore` with atomic `DELETE ... RETURNING` and `D1CapturedEmailSender` for demo inbox inspection, and always add `[hidden] { display: none !important; }` whenever badge classes set explicit `display: inline-flex`.
+
+## L10
+
+Shared vault tables, account-wide Durable Object (DO) vaults, multi-vault pulls, and `.env` writes weaken isolation -> isolate each environment in one named vault. Give each vault its own Structured Query Language (SQL) table, Key Encryption Key (KEK), and `environment` lock. Embed `VaultRegistryDo`, `SecretsVaultDo`, and `SecretsEdgeRouter` from `foundation_secrets::worker` (`features = ["worker"]`, matching `foundation_promise::worker`) inside each project crate so projects share zero `DO` namespaces. Restrict runtime callers to single-vault pulls and use `foundation-secrets vault copy` for explicit template promotion. Deploy behind Cloudflare Access via `ewe_sandbox` (`workers_dev = false`), connect `foundation-secrets --url` using bearer tokens plus Cloudflare Access flags, and run `import-env` read-only.

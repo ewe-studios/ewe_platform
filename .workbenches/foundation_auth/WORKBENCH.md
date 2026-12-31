@@ -17,11 +17,11 @@ It guides external authentication and secrets research for `foundation_auth` and
 
 | Step | Unit | Kind | Depends on | Checks |
 | --- | --- | --- | --- | --- |
-| 01 | [External authentication and secrets research](tasks/02-external-auth-and-secrets-research/task.md) | task | None | `research-approval` (active now; pauses story work) |
-| 02 | [Map the feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | `01-feature-map` |
-| 03 | [Become the sole platform owner](stories/00-platform-ownership/STORY.md) | story | 01, 02 | `10-stack-rust`, `02-docs`, `03-scenario-parity` (paused) |
-| 04 | [Give people access to their tenant](stories/02-company-access/STORY.md) | story | 03 | `10-stack-rust`, `02-docs`, `03-scenario-parity` (paused) |
-| 05 | [Sign in to a tenant app](stories/03-company-application-sign-in/STORY.md) | story | 04 | `10-stack-rust`, `02-docs`, `03-scenario-parity` (paused) |
+| 01 | [External authentication and secrets research](tasks/02-external-auth-and-secrets-research/task.md) | task | None | `research-approval` (completed) |
+| 02 | [Map the feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | `01-feature-map` (completed) |
+| 03 | [Become the sole platform owner](stories/00-platform-ownership/STORY.md) | story | 01, 02 | `10-stack-rust`, `02-docs`, `03-scenario-parity` |
+| 04 | [Give people access to their tenant](stories/02-company-access/STORY.md) | story | 03 | `10-stack-rust`, `02-docs`, `03-scenario-parity` |
+| 05 | [Sign in to a tenant app](stories/03-company-application-sign-in/STORY.md) | story | 04 | `10-stack-rust`, `02-docs`, `03-scenario-parity` |
 
 Update this table when the order changes. The coordinator runs the first unit whose prerequisites are complete.
 
@@ -56,7 +56,7 @@ Resolve paths from the `.agents/ewe-skills/skills/` directory.
 
 ## Rust runtime
 
-`Unconfirmed` (recommend Valtron during technical discussion).
+`Valtron` (confirmed by project rules and verified across all 61 asynchronous `#[scenario]` tests in `multitenancy_specs` using `#[valtron::test]`).
 
 ## Gates
 
@@ -72,8 +72,8 @@ Resolve paths from the `.agents/ewe-skills/skills/` directory.
 
 ## Current focus
 
-Story work (`00-platform-ownership`, `02-company-access`, `03-company-application-sign-in`) pauses after Gherkin features and service trait skeletons.
-Active task: `02-external-auth-and-secrets-research`.
+Story `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in` implementation and technical plans are linked to `multitenancy_specs`.
+Tasks `01-map-the-feature-matrix` and `02-external-auth-and-secrets-research` are complete.
 
 ## Notes
 

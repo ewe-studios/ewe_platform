@@ -1,20 +1,8 @@
-//! The Worker key encryption key (KEK): WebCrypto and the Worker secret
-//! bindings.
+//! Worker key encryption key (KEK) backed by non-extractable WebCrypto.
 //!
-//! WHY: a Worker gets the raw KEK bytes from a Secrets Store secret or a Worker
-//! secret. Cloudflare has no key management service that keeps the key in a
-//! hardware module. The Worker therefore imports the bytes one time into a
-//! non-extractable WebCrypto `CryptoKey` and drops the bytes, so a bug that
-//! logs memory cannot log the key.
-//!
-//! WHAT: [`WebCryptoSealer`], [`SecretsStoreKek`], [`WorkerSecretKek`] and the
-//! [`WorkerKekReader`] seam that the Worker host fills.
-//!
-//! HOW: `crypto.subtle.encrypt` and `decrypt` with AES-256-GCM. The code does
-//! not use `wrapKey`: the Workers documentation lists that only for AES-CTR,
-//! AES-CBC and RSA-OAEP.
-//!
-//! This module builds only for wasm with the `wasm-kek` feature.
+//! A WebAssembly Worker imports 32 raw KEK bytes once into a non-extractable
+//! `CryptoKey` and drops the Rust buffer immediately. This module compiles only
+//! on WebAssembly targets with the `wasm-kek` feature enabled.
 
 #![cfg(all(target_family = "wasm", feature = "wasm-kek"))]
 
@@ -28,13 +16,13 @@ use wasm_bindgen::JsCast as _;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{CryptoKey, SubtleCrypto};
 
-use super::kek::{KekSource, KekSourceInfo};
-use super::sealing::{SealFuture, SealedBlob};
-use super::{KeySealer, KeyStoreError};
+use crate::kek::{KekSource, KekSourceInfo};
+use crate::keystore::KeyStoreError;
+use crate::sealing::{KeySealer, SealFuture, SealedBlob};
 
 const B64: base64::engine::GeneralPurpose = base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
-/// A sealer whose key lives inside a non-extractable WebCrypto `CryptoKey`.
+/// Sealer whose AES-256-GCM key resides in a non-extractable WebCrypto `CryptoKey`.
 pub struct WebCryptoSealer {
     kek_id: String,
     key: CryptoKey,
@@ -50,10 +38,11 @@ impl std::fmt::Debug for WebCryptoSealer {
 }
 
 impl WebCryptoSealer {
-    /// Import 32 raw bytes one time. The bytes are zeroed after the import.
+    /// Import 32 raw KEK bytes into a non-extractable `CryptoKey` and zero the buffer.
     ///
     /// # Errors
-    /// [`KeyStoreError::Seal`] when the import fails.
+    /// Returns [`KeyStoreError::Seal`] when the input length is wrong or
+    /// WebCrypto rejects the import.
     pub async fn import(kek_id: String, raw: SecureBytes, env: Env) -> Result<Self, KeyStoreError> {
         if raw.len() != 32 {
             return Err(KeyStoreError::Seal(
@@ -82,23 +71,17 @@ impl WebCryptoSealer {
             .map_err(|_| {
                 KeyStoreError::Seal("the imported value is not a CryptoKey".to_string())
             })?;
-        // The JavaScript array holds a copy; dropping the Rust buffer zeroes
-        // it.
         drop(raw);
         Ok(Self { kek_id, key, env })
     }
 
-    /// The non-extractable `CryptoKey` that holds the key encryption key (KEK).
-    ///
-    /// A caller can pass it to another `crypto.subtle` operation. The browser
-    /// refuses `exportKey` on this key, because the import marked it
-    /// non-extractable.
+    /// Borrow the underlying non-extractable WebCrypto `CryptoKey`.
     #[must_use]
     pub fn crypto_key(&self) -> &CryptoKey {
         &self.key
     }
 
-    /// A 12-byte nonce from the injected entropy source.
+    /// Draw a 12-byte nonce from the injected entropy source.
     fn nonce(&self) -> Result<[u8; 12], KeyStoreError> {
         let mut nonce = [0u8; 12];
         self.env
@@ -177,8 +160,6 @@ impl KeySealer for WebCryptoSealer {
     }
 }
 
-/// The AES-256-GCM parameters, with the nonce as the initialization vector and
-/// the record bytes as the additional authenticated data.
 fn aes_gcm_algorithm(nonce: Option<&[u8]>, aad: &[u8]) -> Result<js_sys::Object, KeyStoreError> {
     let algorithm = js_sys::Object::new();
     js_sys::Reflect::set(
@@ -204,7 +185,6 @@ fn aes_gcm_algorithm(nonce: Option<&[u8]>, aad: &[u8]) -> Result<js_sys::Object,
     Ok(algorithm)
 }
 
-/// The `crypto.subtle` handle of the current Worker or page.
 fn subtle() -> Result<SubtleCrypto, KeyStoreError> {
     let global = js_sys::global();
     if let Ok(worker) = global.clone().dyn_into::<web_sys::WorkerGlobalScope>() {
@@ -222,23 +202,19 @@ fn js_error(error: wasm_bindgen::JsValue) -> KeyStoreError {
     KeyStoreError::Seal(format!("WebCrypto: {error:?}"))
 }
 
-/// The Worker host's read of a Secrets Store secret or a Worker secret.
-///
-/// The Worker build fills it with `await env.<binding>.get()` or with the value
-/// of a Worker secret. This crate does not depend on the Worker runtime, so the
-/// host passes the seam in.
+/// Host seam that reads a Worker secret or Secrets Store binding.
 pub trait WorkerKekReader: Send + Sync + 'static {
-    /// The secret value, or `None` when the binding is absent or empty.
+    /// Fetch the raw secret bytes for `name`, or `None` when absent.
     fn get<'a>(&'a self, name: &'a str) -> SealFuture<'a, Option<SecureBytes>>;
 }
 
-/// A KEK in a Cloudflare Secrets Store secret.
+/// Key encryption key (KEK) backed by a Cloudflare Secrets Store binding.
 pub struct SecretsStoreKek<R: WorkerKekReader> {
-    /// The binding name, for example `AGENT_RPC_KEK`.
+    /// Worker binding name.
     pub binding: String,
-    /// The secret name inside the store.
+    /// Secret name inside the store.
     pub secret_name: String,
-    /// The KEK ID.
+    /// Stable KEK identifier.
     pub kek_id: String,
     reader: Arc<R>,
 }
@@ -252,7 +228,7 @@ impl<R: WorkerKekReader> std::fmt::Debug for SecretsStoreKek<R> {
 }
 
 impl<R: WorkerKekReader> SecretsStoreKek<R> {
-    /// A Secrets Store secret `secret_name` behind `binding`.
+    /// Create a Secrets Store KEK source for `binding` and `secret_name`.
     #[must_use]
     pub fn new(binding: impl Into<String>, secret_name: impl Into<String>, reader: Arc<R>) -> Self {
         Self {
@@ -275,8 +251,6 @@ impl<R: WorkerKekReader> KekSource for SecretsStoreKek<R> {
     }
 
     fn load<'a>(&'a self, env: &'a Env) -> SealFuture<'a, Arc<dyn KeySealer>> {
-        // `WebCryptoSealer::import` waits on a JavaScript promise, which is not
-        // `Send`. The wrapper asserts `Send` on single-threaded wasm.
         Box::pin(SendWrapper::new(async move {
             let value = self.reader.get(&self.secret_name).await?.ok_or_else(|| {
                 KeyStoreError::KekUnavailable(format!(
@@ -291,11 +265,11 @@ impl<R: WorkerKekReader> KekSource for SecretsStoreKek<R> {
     }
 }
 
-/// A KEK in a Worker secret (`wrangler secret put <name>`).
+/// Key encryption key (KEK) backed by a Cloudflare Worker secret binding.
 pub struct WorkerSecretKek<R: WorkerKekReader> {
-    /// The secret name.
+    /// Worker secret binding name.
     pub name: String,
-    /// The KEK ID.
+    /// Stable KEK identifier.
     pub kek_id: String,
     reader: Arc<R>,
 }
@@ -309,7 +283,7 @@ impl<R: WorkerKekReader> std::fmt::Debug for WorkerSecretKek<R> {
 }
 
 impl<R: WorkerKekReader> WorkerSecretKek<R> {
-    /// A Worker secret `name`.
+    /// Create a Worker secret KEK source for `name`.
     #[must_use]
     pub fn new(name: impl Into<String>, reader: Arc<R>) -> Self {
         Self {
@@ -342,7 +316,6 @@ impl<R: WorkerKekReader> KekSource for WorkerSecretKek<R> {
     }
 }
 
-/// The 32 bytes of a base64url secret.
 fn decode_kek(value: &[u8]) -> Result<SecureBytes, KeyStoreError> {
     let text = core::str::from_utf8(value)
         .map_err(|_| KeyStoreError::KekUnavailable("the secret is not UTF-8".to_string()))?;

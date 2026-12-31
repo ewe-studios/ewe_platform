@@ -1,14 +1,10 @@
-//! A read-only key store over values from configuration.
-//!
-//! A verify-only host such as a Worker reads its public keys from an
-//! environment variable, a Worker variable or a Worker secret. It holds no
-//! private key, so every write fails with [`KeyStoreError::ReadOnly`].
+//! Read-only [`KeyStore`] over a fixed configuration list of key records.
 
 use super::{
     CreateOutcome, KeyFuture, KeyId, KeyKind, KeyRecord, KeyStore, KeyStoreError, KeyStoreInfo,
 };
 
-/// A key store over a fixed list of records. It is read-only.
+/// Read-only key store backed by an immutable in-memory list of records.
 pub struct EnvKeyStore {
     records: Vec<KeyRecord>,
 }
@@ -22,7 +18,7 @@ impl std::fmt::Debug for EnvKeyStore {
 }
 
 impl EnvKeyStore {
-    /// A store over `records`.
+    /// Create a read-only store containing `records`.
     #[must_use]
     pub fn new(records: Vec<KeyRecord>) -> Self {
         Self { records }

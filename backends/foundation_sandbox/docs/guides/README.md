@@ -95,5 +95,7 @@ Hosted named publication still needs its acceptance checks.
 
 [Deploy durable promise workers on Cloudflare](how-to-deploy-promise-workers-cloudflare.md). The [cf-promise example](../../../foundation_promise/examples/cf-promise/README.md) builds for `wasm32-unknown-unknown`, and [workload build tests](../../tests/deploy/workload_build.rs) verify Durable Object bindings and `new_sqlite_classes` migration forwarding. Hosted Cloudflare deployment remains pending.
 
+[Deploy a secrets vault Worker on Cloudflare](how-to-deploy-secrets-vault-cloudflare.md). Local Miniflare tests verify Durable Object and Service-Binding isolation in [test_service_binding.mjs](../../../foundation_secrets/examples/cf-private-secrets-worker/test_service_binding.mjs). Live `ewe_sandbox` Cloudflare Edge deployment runs in Wave 7 and operator verification.
+
 [Provision and verify two personal agent Workers](how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers).
 This check uses two approved identities and verifies cross-owner denial before the model call.

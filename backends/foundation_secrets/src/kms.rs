@@ -1,17 +1,8 @@
 //! Envelope encryption with a remote key management service (KMS).
 //!
-//! WHY: on a cloud host the master key must never sit on the machine. A new
-//! data encryption key (DEK) encrypts each private key, and the KMS encrypts
-//! the DEK with its master key. The KMS sees only the DEK.
-//!
-//! WHAT: [`KmsBackend`], [`KmsConfig`], [`EnvelopeSealer`], [`RemoteKmsKek`],
-//! [`FakeKms`], and the `HashiCorp` Vault Transit, Amazon Web Services (AWS) KMS
-//! and Google Cloud Platform (GCP) Cloud KMS backends.
-//!
-//! HOW: the sealer uses ChaCha20-Poly1305 with a fresh DEK. The KMS call binds
-//! the DEK to the record with the associated data as its context. Credentials
-//! come from the platform workload identity, so no long-lived KMS secret sits
-//! on the machine.
+//! Each record uses a fresh data encryption key (DEK) sealed locally with
+//! ChaCha20-Poly1305. The remote KMS wraps and unwraps the DEK while binding
+//! the call to the record associated data so the master key never leaves KMS.
 
 use std::sync::Arc;
 
@@ -24,24 +15,24 @@ use foundation_context::env::{EntropySourceExt as _, Env};
 use zeroize::Zeroizing;
 
 #[cfg(not(target_family = "wasm"))]
-use super::kek::{KekSource, KekSourceInfo};
-use super::sealing::{SealFuture, SealedBlob};
-use super::{KeySealer, KeyStoreError};
+use crate::kek::{KekSource, KekSourceInfo};
+use crate::keystore::KeyStoreError;
+use crate::sealing::{KeySealer, SealFuture, SealedBlob};
 
 const B64: base64::engine::GeneralPurpose = base64::engine::general_purpose::URL_SAFE_NO_PAD;
 #[cfg(not(target_family = "wasm"))]
 const B64_STD: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
 
-/// One remote KMS.
+/// Remote key management service (KMS) that wraps data encryption keys (DEKs).
 pub trait KmsBackend: Send + Sync + 'static {
-    /// The name of the KMS key.
+    /// Return the remote KMS key identifier.
     fn key_id(&self) -> &str;
 
-    /// Encrypt `plaintext_dek`. `context` binds the call to one record.
+    /// Encrypt `plaintext_dek` and bind the wrap operation to `context`.
     fn encrypt<'a>(&'a self, plaintext_dek: &'a [u8], context: &'a [u8])
         -> SealFuture<'a, Vec<u8>>;
 
-    /// Decrypt `wrapped_dek` with the same `context`.
+    /// Decrypt `wrapped_dek` with the matching `context`.
     fn decrypt<'a>(
         &'a self,
         wrapped_dek: &'a [u8],
@@ -49,14 +40,14 @@ pub trait KmsBackend: Send + Sync + 'static {
     ) -> SealFuture<'a, SecureBytes>;
 }
 
-/// How to find a KMS token or secret.
+/// Source reference for a KMS token or credential value.
 #[derive(Clone)]
 pub enum SecretRef {
-    /// A file, for example a Docker secret.
+    /// Secret stored in a local file such as a container secret mount.
     File(std::path::PathBuf),
-    /// An environment variable.
+    /// Secret stored in a process environment variable.
     Environment(String),
-    /// A value that the host already read.
+    /// Secret bytes already resolved by the host.
     Inline(SecureBytes),
 }
 
@@ -71,11 +62,11 @@ impl std::fmt::Debug for SecretRef {
 }
 
 impl SecretRef {
-    /// Read the secret.
+    /// Resolve the secret bytes from the configured reference.
     ///
     /// # Errors
-    /// [`KeyStoreError::KekUnavailable`] when the file or the variable is
-    /// absent.
+    /// Returns [`KeyStoreError::KekUnavailable`] when the file or environment
+    /// variable is missing or unavailable on the target platform.
     pub fn resolve(&self) -> Result<SecureBytes, KeyStoreError> {
         match self {
             #[cfg(not(target_family = "wasm"))]
@@ -101,71 +92,68 @@ impl SecretRef {
     }
 }
 
-/// Select the credentials for an AWS key service.
+/// Credential selection for an Amazon Web Services (AWS) KMS backend.
 #[derive(Debug, Clone)]
 pub enum AwsKmsCredentialSource {
-    /// Read the standard AWS credential variables at native host setup.
+    /// Read standard AWS credential variables at native host setup.
     Environment,
-    /// Use a key pair and optional session token selected by the host.
+    /// Use an explicit key pair and optional session token.
     Supplied {
-        /// The access key identifier.
+        /// AWS access key identifier.
         access_key: SecretRef,
-        /// The secret access key.
+        /// AWS secret access key.
         secret_key: SecretRef,
-        /// A session token for temporary credentials.
+        /// Optional temporary session token.
         session_token: Option<SecretRef>,
     },
-    /// Request the configured instance role through `IMDSv2`.
+    /// Request instance role credentials through Instance Metadata Service v2 (`IMDSv2`).
     InstanceMetadata,
 }
 
-/// Select the credentials for a Google Cloud key service.
+/// Credential selection for a Google Cloud Platform (GCP) Cloud KMS backend.
 #[derive(Debug, Clone)]
 pub enum GcpKmsCredentialSource {
-    /// Read the standard Google Cloud access token at native host setup.
+    /// Read standard Google Cloud access token variables at native host setup.
     Environment,
-    /// Use an access token selected by the host.
+    /// Use an access token resolved by the host.
     AccessToken(SecretRef),
-    /// Request a workload identity token through the metadata service.
+    /// Request a workload identity token from the Google Cloud metadata service.
     WorkloadIdentity,
 }
 
-/// One remote KMS, as the host configuration names it.
+/// Host configuration selecting a remote key management service (KMS).
 #[derive(Debug, Clone)]
 pub enum KmsConfig {
-    /// `HashiCorp` Vault Transit engine: `POST /v1/transit/encrypt/<key>`. The
-    /// key must be derived, because the design binds each call to its record
-    /// with the context.
+    /// `HashiCorp` Vault Transit engine (`POST /v1/transit/encrypt/<key>`).
     VaultTransit {
-        /// The Vault address, for example `https://vault.example:8200`.
+        /// Base address of the Vault server.
         address: String,
-        /// The Transit key name.
+        /// Derived Transit key name.
         key_name: String,
-        /// The Vault token.
+        /// Vault authentication token reference.
         token_source: SecretRef,
     },
-    /// AWS KMS Encrypt and Decrypt with a selected credential source.
+    /// Amazon Web Services (AWS) KMS Encrypt and Decrypt.
     AwsKms {
-        /// The AWS region.
+        /// AWS region identifier.
         region: String,
-        /// The KMS key ID or alias.
+        /// KMS key identifier or alias.
         key_id: String,
-        /// The credentials selected by the host.
+        /// Credential source selected by the host.
         credentials: AwsKmsCredentialSource,
-        /// An optional regional endpoint override.
+        /// Optional regional endpoint override, such as a local emulator.
         endpoint: Option<String>,
     },
-    /// Google Cloud KMS encrypt and decrypt with a selected credential source.
+    /// Google Cloud Platform (GCP) Cloud KMS Encrypt and Decrypt.
     GcpKms {
-        /// The full key resource name.
+        /// Full Cloud KMS key resource name.
         key_name: String,
-        /// The credentials selected by the host.
+        /// Credential source selected by the host.
         credentials: GcpKmsCredentialSource,
     },
 }
 
-/// A sealer that encrypts each blob with a fresh data encryption key (DEK),
-/// and asks the KMS to wrap the DEK.
+/// Sealer that encrypts each blob with a fresh DEK wrapped by a [`KmsBackend`].
 pub struct EnvelopeSealer {
     kek_id: String,
     backend: Arc<dyn KmsBackend>,
@@ -181,7 +169,7 @@ impl std::fmt::Debug for EnvelopeSealer {
 }
 
 impl EnvelopeSealer {
-    /// A sealer over `backend`.
+    /// Build an envelope sealer over `backend` and `env`.
     #[must_use]
     pub fn new(kek_id: impl Into<String>, backend: Arc<dyn KmsBackend>, env: Env) -> Self {
         Self {
@@ -257,17 +245,17 @@ impl KeySealer for EnvelopeSealer {
     }
 }
 
-/// A remote KMS as a [`KekSource`].
+/// Remote KMS adapter implementing [`KekSource`].
 #[cfg(not(target_family = "wasm"))]
 pub struct RemoteKmsKek {
-    /// The KMS configuration.
+    /// KMS configuration.
     pub config: KmsConfig,
-    /// The HTTP client.
+    /// Injected Hypertext Transfer Protocol (HTTP) client.
     pub http: foundation_netio::DynNetClient,
-    /// The KEK ID.
+    /// KEK identifier stored on sealed blobs.
     pub kek_id: String,
-    /// The clock for the AWS signature timestamp.
-    pub clock: std::sync::Arc<dyn foundation_context::Clock>,
+    /// Injected clock for AWS Signature Version 4 (`SigV4`) timestamps.
+    pub clock: Arc<dyn foundation_context::Clock>,
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -281,14 +269,14 @@ impl std::fmt::Debug for RemoteKmsKek {
 
 #[cfg(not(target_family = "wasm"))]
 impl RemoteKmsKek {
-    /// A remote KMS source with the default HTTP client.
+    /// Create a remote KMS source using the default HTTP client.
     ///
     /// # Errors
-    /// [`KeyStoreError::KekUnavailable`] when the backend cannot be built.
+    /// Returns [`KeyStoreError::KekUnavailable`] if setup fails.
     pub fn new(
         config: KmsConfig,
         kek_id: impl Into<String>,
-        clock: std::sync::Arc<dyn foundation_context::Clock>,
+        clock: Arc<dyn foundation_context::Clock>,
     ) -> Result<Self, KeyStoreError> {
         Ok(Self {
             config,
@@ -307,14 +295,11 @@ impl KekSource for RemoteKmsKek {
             location: match &self.config {
                 KmsConfig::VaultTransit {
                     address, key_name, ..
-                } => {
-                    format!("{address} transit/{key_name}")
-                }
+                } => format!("{address} transit/{key_name}"),
                 KmsConfig::AwsKms { region, key_id, .. } => format!("aws-kms {region} {key_id}"),
                 KmsConfig::GcpKms { key_name, .. } => format!("gcp-kms {key_name}"),
             },
             kek_id: self.kek_id.clone(),
-            // The master key stays in the KMS.
             key_leaves_process: true,
         }
     }
@@ -331,15 +316,16 @@ impl KekSource for RemoteKmsKek {
     }
 }
 
-/// Build the backend that `config` names.
+/// Construct the [`KmsBackend`] described by `config`.
 ///
 /// # Errors
-/// [`KeyStoreError::KekUnavailable`] when a token or a credential is missing.
+/// Returns [`KeyStoreError::KekUnavailable`] or [`KeyStoreError::Config`] when
+/// credentials are unresolved, empty, or invalid.
 #[cfg(not(target_family = "wasm"))]
 pub fn build_backend(
     config: &KmsConfig,
     http: foundation_netio::DynNetClient,
-    clock: std::sync::Arc<dyn foundation_context::Clock>,
+    clock: Arc<dyn foundation_context::Clock>,
 ) -> Result<Arc<dyn KmsBackend>, KeyStoreError> {
     match config {
         KmsConfig::VaultTransit {
@@ -435,7 +421,7 @@ fn require_credential(value: &str, label: &str) -> Result<(), KeyStoreError> {
     Ok(())
 }
 
-/// A fake KMS for a test or a deterministic simulation run.
+/// In-memory fake KMS backend for tests and deterministic simulation runs.
 #[cfg(feature = "testing")]
 pub struct FakeKms {
     key_id: String,
@@ -445,7 +431,7 @@ pub struct FakeKms {
 
 #[cfg(feature = "testing")]
 impl FakeKms {
-    /// A fake KMS with a fixed master key and an entropy source for nonces.
+    /// Create a fake KMS backend using a fixed master key and entropy source.
     #[must_use]
     pub fn new(
         key_id: impl Into<String>,
@@ -502,9 +488,11 @@ impl KmsBackend for FakeKms {
 // ===========================================================================
 
 #[cfg(not(target_family = "wasm"))]
+use foundation_netio::shared::client::body_reader::collect_bytes_async;
+#[cfg(not(target_family = "wasm"))]
 use foundation_netio::DynNetClient;
 
-/// The HTTP verb of a KMS or metadata request.
+/// HTTP method for KMS and metadata service calls.
 #[cfg(not(target_family = "wasm"))]
 #[derive(Clone, Copy)]
 enum HttpVerb {
@@ -513,10 +501,7 @@ enum HttpVerb {
     Put,
 }
 
-/// Send a JSON request and return the response body of a 2xx answer.
-///
-/// The response of a KMS is small JSON that the caller parses and acts on, so
-/// it is read whole. An error answer keeps at most the documented bound.
+/// Send an HTTP request and read a small JSON success body.
 #[cfg(not(target_family = "wasm"))]
 async fn request_json(
     verb: HttpVerb,
@@ -532,10 +517,6 @@ async fn request_json(
     }
     .map_err(|_| KeyStoreError::Storage("the KMS request URL is invalid".to_string()))?;
     let mut builder = builder;
-    // AWS KMS signs the exact `Content-Type` value and needs
-    // `application/x-amz-json-1.1`. Adding the default a second time sends two
-    // values, and KMS then answers `UnknownOperationException`. Use the
-    // caller's value when it gives one.
     let has_content_type = headers
         .iter()
         .any(|(name, _)| name.eq_ignore_ascii_case("content-type"));
@@ -561,12 +542,13 @@ async fn request_json(
             "the KMS answered HTTP {status}"
         )));
     }
-    crate::shared::body::read_body_text(response.take_async_body())
+    let bytes = collect_bytes_async(response.take_async_body())
         .await
-        .map_err(|_| KeyStoreError::Storage("cannot read the KMS response".to_string()))
+        .map_err(|_| KeyStoreError::Storage("cannot read the KMS response".to_string()))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// `HashiCorp` Vault Transit.
+/// `HashiCorp` Vault Transit KMS backend.
 #[cfg(not(target_family = "wasm"))]
 pub struct VaultTransitBackend {
     address: String,
@@ -587,7 +569,7 @@ impl std::fmt::Debug for VaultTransitBackend {
 
 #[cfg(not(target_family = "wasm"))]
 impl VaultTransitBackend {
-    /// A Vault Transit backend. The key must be derived.
+    /// Create a Vault Transit backend over an injected HTTP client.
     #[must_use]
     pub fn new(address: String, key_name: String, token: SecureBytes, http: DynNetClient) -> Self {
         Self {
@@ -684,14 +666,14 @@ impl KmsBackend for VaultTransitBackend {
     }
 }
 
-/// AWS KMS, signed with `SigV4`.
+/// Amazon Web Services (AWS) KMS backend signed with Signature Version 4 (`SigV4`).
 #[cfg(not(target_family = "wasm"))]
 pub struct AwsKmsBackend {
     region: String,
     key_id: String,
     http: DynNetClient,
     credentials: Option<AwsBackendCredentials>,
-    clock: std::sync::Arc<dyn foundation_context::Clock>,
+    clock: Arc<dyn foundation_context::Clock>,
     endpoint: Option<String>,
 }
 
@@ -728,7 +710,7 @@ impl AwsKmsBackend {
         region: String,
         key_id: String,
         http: DynNetClient,
-        clock: std::sync::Arc<dyn foundation_context::Clock>,
+        clock: Arc<dyn foundation_context::Clock>,
     ) -> Self {
         Self {
             region,
@@ -740,20 +722,14 @@ impl AwsKmsBackend {
         }
     }
 
-    /// Set the KMS endpoint, for a local emulator.
-    ///
-    /// The default is the regional endpoint, `https://kms.<region>.amazonaws.com`.
-    /// The Signature Version 4 (`SigV4`) canonical host and the Host header use
-    /// the endpoint host and port.
-    ///
-    /// The endpoint must be an origin, for example `http://localhost:5000`.
+    /// Override the KMS endpoint, for example to target a local emulator.
     #[must_use]
     pub fn with_endpoint(mut self, endpoint: impl Into<String>) -> Self {
         self.endpoint = Some(endpoint.into());
         self
     }
 
-    /// Use `access_key`, `secret_key` and an optional session token.
+    /// Configure explicit AWS access credentials.
     #[must_use]
     pub fn with_credentials(
         mut self,
@@ -769,7 +745,7 @@ impl AwsKmsBackend {
         self
     }
 
-    /// Use the AWS instance role through `IMDSv2`.
+    /// Configure AWS instance role credentials via `IMDSv2`.
     #[must_use]
     pub fn with_instance_metadata(mut self) -> Self {
         self.credentials = Some(AwsBackendCredentials::InstanceMetadata);
@@ -783,10 +759,6 @@ impl AwsKmsBackend {
         }
     }
 
-    /// Split the endpoint into its request URL and `SigV4` canonical host.
-    ///
-    /// The canonical host carries the port when the endpoint names one, because
-    /// the HTTP client writes the same text into the `Host` header.
     fn endpoint_parts(&self) -> Result<(String, String), KeyStoreError> {
         let endpoint = self.endpoint_text();
         let uri = foundation_core::url::Uri::parse(&endpoint).map_err(|e| {
@@ -866,7 +838,6 @@ impl AwsKmsBackend {
     }
 
     async fn imds_token(&self) -> Result<String, KeyStoreError> {
-        // The metadata service needs a PUT with a token time-to-live.
         request_json(
             HttpVerb::Put,
             &self.http,
@@ -957,10 +928,6 @@ impl KmsBackend for AwsKmsBackend {
         context: &'a [u8],
     ) -> SealFuture<'a, SecureBytes> {
         Box::pin(async move {
-            // `KeyId` binds the call to this backend's key. Without it, AWS
-            // KMS decrypts with the key named inside the ciphertext blob, so a
-            // blob sealed under another key would open. With it, a blob from
-            // another key fails with `IncorrectKeyException`.
             let body = serde_json::json!({
                 "KeyId": self.key_id,
                 "CiphertextBlob": B64_STD.encode(wrapped_dek),
@@ -984,7 +951,7 @@ impl KmsBackend for AwsKmsBackend {
     }
 }
 
-/// GCP Cloud KMS.
+/// Google Cloud Platform (GCP) Cloud KMS backend.
 #[cfg(not(target_family = "wasm"))]
 pub struct GcpKmsBackend {
     key_name: String,
@@ -1013,14 +980,14 @@ impl GcpKmsBackend {
         }
     }
 
-    /// Use an access token that the host has resolved.
+    /// Configure a resolved access token.
     #[must_use]
     pub fn with_token(mut self, token: SecretRef) -> Self {
         self.credentials = Some(GcpKmsCredentialSource::AccessToken(token));
         self
     }
 
-    /// Request a workload identity token through the Google Cloud metadata service.
+    /// Configure workload identity credentials from the Google Cloud metadata service.
     #[must_use]
     pub fn with_workload_identity(mut self) -> Self {
         self.credentials = Some(GcpKmsCredentialSource::WorkloadIdentity);

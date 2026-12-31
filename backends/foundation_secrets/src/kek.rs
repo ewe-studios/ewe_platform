@@ -1,17 +1,9 @@
-//! Where a key encryption key (KEK) comes from.
+//! Sources that load a key encryption key (KEK) at host startup.
 //!
-//! WHY: a private key is encrypted at rest, so the KEK must not sit next to it.
-//! Each platform has a safer place: systemd encrypted credentials, a Docker or
-//! Kubernetes secret file, a passphrase, or (last choice) an environment
-//! variable. A Worker uses a Secrets Store secret or a Worker secret.
-//!
-//! WHAT: [`KekSource`], [`KekSourceInfo`] and the sources. The native sources
-//! read their value at a host start, which is the one boundary where real file
-//! and environment input is correct.
-//!
-//! HOW: a source reports where it reads from and never the value. `load` makes
-//! a [`KeySealer`]. There is no hidden fallback to a weaker source: the
-//! configuration names one source, or the host applies the documented order.
+//! Each platform supplies a safer custody path for the KEK: systemd encrypted
+//! credentials, a Docker or Kubernetes secret file, a terminal passphrase, or
+//! an explicit environment variable. WebAssembly Workers use
+//! [`crate::webcrypto`] sources instead.
 
 #[cfg(not(target_family = "wasm"))]
 use std::path::PathBuf;
@@ -23,49 +15,47 @@ use foundation_context::env::Env;
 #[cfg(not(target_family = "wasm"))]
 use zeroize::Zeroizing;
 
-use super::sealing::SealFuture;
 #[cfg(not(target_family = "wasm"))]
-use super::sealing::{Argon2Params, PassphraseSealer};
+use crate::keystore::KeyStoreError;
 #[cfg(any(feature = "testing", not(target_family = "wasm")))]
-use super::KekSealer;
-use super::KeySealer;
+use crate::sealing::KekSealer;
 #[cfg(not(target_family = "wasm"))]
-use super::KeyStoreError;
+use crate::sealing::{Argon2Params, PassphraseSealer};
+use crate::sealing::{KeySealer, SealFuture};
 
-/// What kind of source a [`KekSource`] is, for a log line or `keys info`.
-/// It never contains the key.
+/// Public metadata that describes a [`KekSource`] without exposing key bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KekSourceInfo {
-    /// For example "systemd-credential", "secret-file" or "secrets-store".
+    /// Source category, such as `systemd-credential`, `secret-file`, or
+    /// `secrets-store`.
     pub kind: &'static str,
-    /// The credential name, file path or binding name. Never the value.
+    /// Credential name, file path, or binding name. Never holds key material.
     pub location: String,
-    /// The KEK ID that this source gives.
+    /// Key encryption key (KEK) identifier assigned by this source.
     pub kek_id: String,
-    /// True for a source that keeps the key out of this process (a remote
-    /// key management service).
+    /// True when the master key stays outside this process, such as in a remote
+    /// key management service (KMS).
     pub key_leaves_process: bool,
 }
 
-/// Where a KEK comes from. The host calls [`KekSource::load`] one time at
-/// start.
+/// Loads a key encryption key (KEK) and constructs a [`KeySealer`].
 pub trait KekSource: Send + Sync + 'static {
-    /// What kind of source this is. It never contains the key.
+    /// Return metadata describing where the KEK lives without exposing it.
     fn describe(&self) -> KekSourceInfo;
 
-    /// Read the KEK and make a sealer from it.
+    /// Read the KEK and construct a [`KeySealer`].
     ///
     /// # Errors
-    /// [`KeyStoreError::KekUnavailable`] names the source and says what is
-    /// missing (a file, a credential, a binding), never the value.
+    /// Returns [`KeyStoreError::KekUnavailable`] when the backing file,
+    /// credential, or binding is missing or malformed.
     fn load<'a>(&'a self, env: &'a Env) -> SealFuture<'a, Arc<dyn KeySealer>>;
 }
 
-/// A fixed 32-byte KEK for a test or a deterministic simulation run.
+/// Fixed 32-byte key encryption key (KEK) for tests and deterministic runs.
 #[cfg(feature = "testing")]
 #[derive(Clone)]
 pub struct FixedKek {
-    /// The KEK ID.
+    /// Identifier of this KEK.
     pub kek_id: String,
     key: [u8; 32],
 }
@@ -82,7 +72,7 @@ impl std::fmt::Debug for FixedKek {
 
 #[cfg(feature = "testing")]
 impl FixedKek {
-    /// A fixed KEK.
+    /// Create a fixed in-memory KEK source for testing.
     #[must_use]
     pub fn new(kek_id: impl Into<String>, key: [u8; 32]) -> Self {
         Self {
@@ -113,11 +103,7 @@ impl KekSource for FixedKek {
     }
 }
 
-/// The 32 raw bytes or the base64url form of a KEK.
-///
-/// # Errors
-/// [`KeyStoreError::KekUnavailable`] when the value is neither 32 raw bytes
-/// nor base64url for 32 bytes.
+/// Parse 32 raw key bytes or a base64url-encoded 32-byte key.
 #[cfg(not(target_family = "wasm"))]
 fn fixed_key(value: &[u8], source: &str) -> Result<[u8; 32], KeyStoreError> {
     if value.len() == 32 {
@@ -146,36 +132,36 @@ fn fixed_key(value: &[u8], source: &str) -> Result<[u8; 32], KeyStoreError> {
     )))
 }
 
-/// Read and remove a KEK environment variable.
+/// Read and remove a KEK environment variable at process start.
 ///
-/// Call this in `main` before the valtron pool or any other thread starts:
-/// changing the environment is not safe while other threads run.
+/// Call this function in `main` before spawning background threads because
+/// modifying process environment variables is unsafe while other threads run.
 ///
 /// # Errors
-/// [`KeyStoreError::KekUnavailable`] when the variable is not set.
+/// Returns [`KeyStoreError::KekUnavailable`] when `name` is not set.
 #[cfg(not(target_family = "wasm"))]
 pub fn take_kek_variable(name: &str) -> Result<Zeroizing<String>, KeyStoreError> {
     let value = std::env::var(name).map_err(|_| {
         KeyStoreError::KekUnavailable(format!("environment variable {name} is not set"))
     })?;
-    // SAFETY: the host calls this before any other thread starts.
+    // SAFETY: the host invokes this function before spawning worker threads.
     unsafe { std::env::remove_var(name) };
     Ok(Zeroizing::new(value))
 }
 
-/// A KEK in a systemd encrypted credential.
+/// Key encryption key (KEK) loaded from a systemd encrypted credential.
 #[cfg(not(target_family = "wasm"))]
 #[derive(Debug, Clone)]
 pub struct SystemdCredentialKek {
-    /// The credential name, for example `agent-rpc-kek`.
+    /// Credential name inside `CREDENTIALS_DIRECTORY`.
     pub name: String,
-    /// The KEK ID. Default `systemd-credential`.
+    /// Stable KEK identifier.
     pub kek_id: String,
 }
 
 #[cfg(not(target_family = "wasm"))]
 impl SystemdCredentialKek {
-    /// A credential named `name`.
+    /// Build a source for the systemd credential `name`.
     #[must_use]
     pub fn new(name: impl Into<String>) -> Self {
         let name = name.into();
@@ -218,25 +204,23 @@ impl KekSource for SystemdCredentialKek {
     }
 }
 
-/// A KEK in a secret file, for Docker, Kubernetes or a bare-metal host.
+/// Key encryption key (KEK) loaded from a mounted secret file.
 #[cfg(not(target_family = "wasm"))]
 #[derive(Debug, Clone)]
 pub struct SecretFileKek {
-    /// The file path, for example `/run/secrets/agent-rpc-kek`.
+    /// Path to the secret file, such as `/run/secrets/agent-rpc-kek`.
     pub path: PathBuf,
-    /// The KEK ID. Default `secret-file`.
+    /// Stable KEK identifier derived from the path.
     pub kek_id: String,
 }
 
 #[cfg(not(target_family = "wasm"))]
 impl SecretFileKek {
-    /// A secret file at `path`.
+    /// Build a source for the secret file at `path`.
     #[must_use]
     pub fn new(path: impl Into<PathBuf>) -> Self {
         let path = path.into();
         Self {
-            // The KEK ID must be stable across restarts and different for two
-            // paths, so that rotation can tell the old KEK from the new one.
             kek_id: format!("secret-file:{}", path.display()),
             path,
         }
@@ -249,9 +233,11 @@ impl SecretFileKek {
         fixed_key(&value, &format!("secret file {}", self.path.display()))
     }
 
-    /// Load the selected file and allow old relative identifiers for existing records.
+    /// Load the secret file and accept legacy relative `secret-file:` KEK IDs.
+    ///
     /// # Errors
-    /// Returns an error if the file is absent or its contents do not form a key.
+    /// Returns [`KeyStoreError::KekUnavailable`] when the file is missing or
+    /// does not contain a valid 32-byte key.
     pub fn load_with_relative_ids<'a>(
         &'a self,
         env: &'a Env,
@@ -287,11 +273,11 @@ impl KekSource for SecretFileKek {
     }
 }
 
-/// A KEK from a passphrase typed at start, with no echo.
+/// Key encryption key (KEK) read from an interactive terminal passphrase prompt.
 #[cfg(not(target_family = "wasm"))]
 #[derive(Debug, Clone)]
 pub struct PassphrasePromptKek {
-    /// The KEK ID. Default `passphrase-prompt`.
+    /// Stable KEK identifier.
     pub kek_id: String,
 }
 
@@ -338,23 +324,21 @@ impl KekSource for PassphrasePromptKek {
     }
 }
 
-/// A KEK in an environment variable. It is the last choice: other processes of
-/// the same user, root, `docker inspect` and crash dumps can read it.
+/// Key encryption key (KEK) loaded from an explicitly allowed environment variable.
 #[cfg(not(target_family = "wasm"))]
 #[derive(Debug, Clone)]
 pub struct EnvironmentVariableKek {
-    /// The variable name.
+    /// Environment variable name.
     pub name: String,
-    /// The operator allows an environment variable, in the configuration.
+    /// Operator confirmation that reading the KEK from the environment is allowed.
     pub allow_environment_variable: bool,
-    /// The KEK ID. Default `environment-variable`.
+    /// Stable KEK identifier.
     pub kek_id: String,
 }
 
 #[cfg(not(target_family = "wasm"))]
 impl EnvironmentVariableKek {
-    /// An environment variable `name`, allowed only when
-    /// `allow_environment_variable` is true.
+    /// Build a source for environment variable `name`.
     #[must_use]
     pub fn new(name: impl Into<String>, allow_environment_variable: bool) -> Self {
         let name = name.into();
@@ -386,8 +370,6 @@ impl KekSource for EnvironmentVariableKek {
                 )));
             }
             let value = take_kek_variable(&self.name)?;
-            // A base64url value of 32 bytes is a raw KEK; any other value is a
-            // passphrase.
             match fixed_key(
                 value.as_bytes(),
                 &format!("environment variable {}", self.name),
@@ -403,46 +385,6 @@ impl KekSource for EnvironmentVariableKek {
                     env.clone(),
                 )) as Arc<dyn KeySealer>),
             }
-        })
-    }
-}
-
-/// The prompt source also gives the passphrase of an encrypted key file.
-#[cfg(not(target_family = "wasm"))]
-impl crate::keys::PassphraseSource for PassphrasePromptKek {
-    fn passphrase(&self) -> Result<Zeroizing<String>, crate::keys::KeyLoadError> {
-        use crate::keys::KeyLoadError;
-        use std::io::IsTerminal as _;
-        if !std::io::stdin().is_terminal() {
-            return Err(KeyLoadError::PassphraseUnavailable(
-                "standard input is not a terminal".to_string(),
-            ));
-        }
-        rpassword::prompt_password("agent-rpc key passphrase: ")
-            .map(Zeroizing::new)
-            .map_err(|e| {
-                KeyLoadError::PassphraseUnavailable(format!("reading the passphrase: {e}"))
-            })
-    }
-}
-
-/// The environment variable source also gives the passphrase of an encrypted
-/// key file. It does not remove the variable: the host reads it one time.
-#[cfg(not(target_family = "wasm"))]
-impl crate::keys::PassphraseSource for EnvironmentVariableKek {
-    fn passphrase(&self) -> Result<Zeroizing<String>, crate::keys::KeyLoadError> {
-        use crate::keys::KeyLoadError;
-        if !self.allow_environment_variable {
-            return Err(KeyLoadError::PassphraseUnavailable(format!(
-                "environment variable {} needs allow_environment_variable = true",
-                self.name
-            )));
-        }
-        std::env::var(&self.name).map(Zeroizing::new).map_err(|_| {
-            KeyLoadError::PassphraseUnavailable(format!(
-                "environment variable {} is not set",
-                self.name
-            ))
         })
     }
 }

@@ -1,17 +1,9 @@
-//! Sealing: encrypt and decrypt a private key with a key encryption key (KEK).
+//! Sealing: encrypt and decrypt secret material with a key encryption key (KEK).
 //!
-//! WHY: a private key must never sit in a store in clear text (owner decision
-//! 3). Sealing is authenticated encryption (AEAD) with a KEK. The associated
-//! data signs the record name, its kind and its revision, so a sealed key
+//! Secret material must never sit in a store in clear text. Sealing applies
+//! authenticated encryption with associated data (AEAD) under a KEK. The
+//! associated data binds each ciphertext to its record identity so a blob
 //! cannot move to another record.
-//!
-//! WHAT: [`KeySealer`] (async), [`SealedBlob`], [`KekSealer`],
-//! [`PassphraseSealer`], [`Argon2Params`] and [`record_aad`].
-//!
-//! HOW: the AEAD is ChaCha20-Poly1305 through `foundation_compact`. A nonce
-//! comes from the injected entropy source, so a deterministic simulation run
-//! with the same seed seals the same bytes. A passphrase first becomes a key
-//! with Argon2id.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -24,61 +16,62 @@ use serde::{Deserialize, Serialize};
 #[cfg(not(target_family = "wasm"))]
 use zeroize::Zeroizing;
 
-use super::{KeyId, KeyKind, KeyStoreError};
+use crate::keystore::{KeyId, KeyKind, KeyStoreError};
 
-/// A boxed future that every [`KeySealer`] call returns.
+/// Boxed future that every [`KeySealer`] call returns.
 pub type SealFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, KeyStoreError>> + Send + 'a>>;
 
 const B64: base64::engine::GeneralPurpose = base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
-/// Encrypts and decrypts private keys with one KEK.
+/// Encrypt and decrypt secret payloads with one key encryption key (KEK).
 pub trait KeySealer: Send + Sync + 'static {
-    /// The name of the KEK. It is stored with each blob, so a blob names the
-    /// KEK that can open it (needed for rotation).
+    /// Return the identifier of this KEK.
+    ///
+    /// Each sealed blob stores this identifier so rotation can pick the right
+    /// sealer when opening older records.
     fn kek_id(&self) -> &str;
 
-    /// Check whether this sealer can open blobs with this identifier.
+    /// Check whether this sealer can open blobs tagged with `kek_id`.
     fn accepts_kek_id(&self, kek_id: &str) -> bool {
         self.kek_id() == kek_id
     }
 
-    /// Encrypt `plaintext`. `aad` is the associated data: the AEAD signs it
-    /// but does not store it, so a blob opens only with the same `aad`.
+    /// Encrypt `plaintext` and authenticate `aad`.
+    ///
+    /// The AEAD algorithm authenticates `aad` without storing it, so opening
+    /// requires the exact same `aad`.
     fn seal<'a>(&'a self, aad: &'a [u8], plaintext: &'a [u8]) -> SealFuture<'a, SealedBlob>;
 
-    /// Decrypt a blob. An error if the KEK, the `aad` or the blob is wrong.
+    /// Decrypt `sealed` and verify `aad`.
+    ///
+    /// Returns an error if the KEK, the `aad`, or the ciphertext is wrong.
     fn open<'a>(&'a self, aad: &'a [u8], sealed: &'a SealedBlob) -> SealFuture<'a, SecureBytes>;
 }
 
-/// The stored form of a sealed key.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Stored representation of an encrypted secret payload.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SealedBlob {
-    /// Format version: 1.
+    /// Format version (currently 1).
     pub v: u32,
-    /// "chacha20poly1305", "argon2id+chacha20poly1305", "aes256gcm", or
-    /// "kms-envelope+chacha20poly1305".
+    /// Cipher suite name (`chacha20poly1305`, `argon2id+chacha20poly1305`,
+    /// `aes256gcm`, or `kms-envelope+chacha20poly1305`).
     pub alg: String,
-    /// The KEK that can open this blob.
+    /// Identifier of the KEK that opens this blob.
     pub kek_id: String,
-    /// The 12-byte nonce in base64url without padding.
+    /// Twelve-byte nonce encoded as unpadded base64url.
     pub nonce_b64url: String,
-    /// The ciphertext and its tag in base64url without padding.
+    /// Ciphertext and authentication tag encoded as unpadded base64url.
     pub ciphertext_b64url: String,
-    /// `argon2id+…` only: the 16-byte salt in base64url without padding.
+    /// Sixteen-byte Argon2id salt encoded as unpadded base64url when used.
     pub salt_b64url: Option<String>,
-    /// `argon2id+…` only: the derivation cost.
+    /// Argon2id derivation parameters when used.
     pub argon2: Option<Argon2Params>,
-    /// `kms-envelope+…` only: the data encryption key (DEK), encrypted by the
-    /// key management service (KMS).
+    /// Wrapped data encryption key (DEK) from a key management service (KMS).
     pub wrapped_dek_b64url: Option<String>,
 }
 
 impl SealedBlob {
-    /// The nonce bytes.
-    ///
-    /// # Errors
-    /// [`KeyStoreError::Seal`] when the stored nonce is not 12 bytes of
-    /// base64url.
+    /// Decode the 12-byte nonce from base64url.
     fn nonce(&self) -> Result<[u8; 12], KeyStoreError> {
         let bytes = B64
             .decode(self.nonce_b64url.trim())
@@ -88,10 +81,7 @@ impl SealedBlob {
             .map_err(|_| KeyStoreError::Seal("the stored nonce is not 12 bytes".to_string()))
     }
 
-    /// The ciphertext bytes.
-    ///
-    /// # Errors
-    /// [`KeyStoreError::Seal`] when the ciphertext is not base64url.
+    /// Decode the ciphertext bytes from base64url.
     fn ciphertext(&self) -> Result<Vec<u8>, KeyStoreError> {
         B64.decode(self.ciphertext_b64url.trim()).map_err(|e| {
             KeyStoreError::Seal(format!("the stored ciphertext is not base64url: {e}"))
@@ -99,7 +89,7 @@ impl SealedBlob {
     }
 }
 
-/// A 32-byte KEK from a file, an environment variable or a Worker secret.
+/// Sealer backed by a 32-byte key encryption key (KEK) in memory.
 pub struct KekSealer {
     kek_id: String,
     key: ChaChaKey,
@@ -116,7 +106,7 @@ impl std::fmt::Debug for KekSealer {
 }
 
 impl KekSealer {
-    /// A sealer over a 32-byte key.
+    /// Build a sealer over a 32-byte key and injected effect environment.
     #[must_use]
     pub fn new(kek_id: impl Into<String>, key: [u8; 32], env: Env) -> Self {
         Self {
@@ -128,12 +118,12 @@ impl KekSealer {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    pub(super) fn with_relative_file_ids(mut self) -> Self {
+    pub(crate) fn with_relative_file_ids(mut self) -> Self {
         self.accept_relative_file_ids = true;
         self
     }
 
-    /// A random nonce from the injected entropy source.
+    /// Draw a 12-byte random nonce from the injected entropy source.
     fn nonce(&self) -> Result<[u8; 12], KeyStoreError> {
         self.env
             .entropy()
@@ -189,15 +179,17 @@ impl KeySealer for KekSealer {
     }
 }
 
-/// The Argon2id cost. Default: 19 MiB of memory, 2 passes and 1 lane, the
-/// minimum of the OWASP Password Storage Cheat Sheet for Argon2id.
+/// Argon2id key-derivation cost parameters.
+///
+/// The default matches the Open Worldwide Application Security Project (OWASP)
+/// Password Storage Cheat Sheet minimum: 19 MiB memory, 2 passes, and 1 lane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Argon2Params {
     /// Memory cost in kibibytes.
     pub memory_kib: u32,
-    /// Pass count.
+    /// Number of iterations.
     pub iterations: u32,
-    /// Parallelism, in lanes.
+    /// Parallelism count in lanes.
     pub lanes: u32,
 }
 
@@ -211,7 +203,7 @@ impl Default for Argon2Params {
     }
 }
 
-/// A KEK derived from a passphrase with Argon2id, one salt per blob.
+/// Sealer that derives a key encryption key (KEK) from a passphrase via Argon2id.
 #[cfg(not(target_family = "wasm"))]
 pub struct PassphraseSealer {
     kek_id: String,
@@ -231,7 +223,7 @@ impl std::fmt::Debug for PassphraseSealer {
 
 #[cfg(not(target_family = "wasm"))]
 impl PassphraseSealer {
-    /// A sealer over a passphrase.
+    /// Build a passphrase sealer with explicit Argon2id parameters and entropy.
     #[must_use]
     pub fn new(
         kek_id: impl Into<String>,
@@ -247,7 +239,7 @@ impl PassphraseSealer {
         }
     }
 
-    /// A random salt of 16 bytes.
+    /// Draw a random 16-byte salt.
     fn salt(&self) -> Result<[u8; 16], KeyStoreError> {
         self.env
             .entropy()
@@ -255,6 +247,7 @@ impl PassphraseSealer {
             .map_err(|e| KeyStoreError::Seal(format!("entropy source: {e}")))
     }
 
+    /// Draw a random 12-byte nonce.
     fn nonce(&self) -> Result<[u8; 12], KeyStoreError> {
         self.env
             .entropy()
@@ -317,10 +310,10 @@ impl KeySealer for PassphraseSealer {
     }
 }
 
-/// Derive a 32-byte key from a passphrase with Argon2id.
+/// Derive a 32-byte key from `passphrase` and `salt` with Argon2id.
 ///
-/// The call is central processing unit (CPU) and memory heavy, so it runs only
-/// at a host start or an operator command, never on a request path.
+/// This function is central processing unit (CPU) and memory heavy, so callers
+/// run it only at host startup or during operator commands.
 #[cfg(not(target_family = "wasm"))]
 fn derive_key(
     passphrase: &str,
@@ -339,7 +332,7 @@ fn derive_key(
     Ok(ChaChaKey::from_bytes(*key))
 }
 
-/// Check that a blob names `alg`.
+/// Verify that `sealed` uses format version 1 and the expected algorithm.
 fn require_alg(sealed: &SealedBlob, alg: &str) -> Result<(), KeyStoreError> {
     if sealed.alg != alg {
         return Err(KeyStoreError::Seal(format!(
@@ -356,8 +349,10 @@ fn require_alg(sealed: &SealedBlob, alg: &str) -> Result<(), KeyStoreError> {
     Ok(())
 }
 
-/// The associated data for one record. It binds the blob to the record ID,
-/// kind and revision.
+/// Build the associated data for one key store record.
+///
+/// The associated data binds a sealed blob to its record ID, kind, and
+/// revision.
 #[must_use]
 pub fn record_aad(id: &KeyId, kind: KeyKind, revision: u64) -> Vec<u8> {
     let mut aad = b"ewe.keystore.v1\0".to_vec();

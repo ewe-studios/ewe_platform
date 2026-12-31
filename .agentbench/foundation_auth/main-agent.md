@@ -131,3 +131,55 @@ Reviewed fix-cf-multitenant-ui. Re-verifying live header and network panel in br
 ## 31 · active
 
 All 4 waves verified end-to-end including live browser check on Version 6eeb6078-7fb9-479d-af5c-5dfdf2631e40 (zero console errors, zero 4xx/5xx load errors, SuperAdmin pill hidden while signed out). Committing Wave 4 now.
+
+## 32 · active
+
+Reviewed wave5-secrets-planner. Launching impl-foundation-secrets-crate (Wave 5A).
+
+## 33 · active
+
+Reviewed impl-foundation-secrets-crate (10/10 checks pass). Launching Wave 5B (TOML manifest support, Wrangler/FoundationDeployer helpers, and private Cloudflare Service-Binding Worker example).
+
+## 34 · active
+
+Reviewed impl-task01-and-story-plans (task-01 PASS, 61 scenarios mapped). Waiting for impl-secrets-toml-and-cf-worker (Wave 5B) to finish.
+
+## 35 · active
+
+Reviewed impl-secrets-toml-and-cf-worker (9/9 multi-Worker Miniflare pass, 19/19 crate pass). Waiting for docs-production-user and owner confirmation on vault-per-environment design.
+
+## 36 · active
+
+Reviewed docs-production-user (59/59 links, 0 STE issues). Owner confirmed vault-per-environment security design. Launching Wave 5C (impl-named-vaults-per-env).
+
+## 37 · active
+
+Reviewed impl-named-vaults-per-env (20/20 crate, 10/10 Miniflare Service Binding). Launching fresh verify-waves5-6 before committing Waves 5 and 6.
+
+## 38 · active
+
+Reviewed verify-waves5-6 (171/171 pass). Launching impl-secrets-clap-cli to add real clap 4.6 foundation-secrets CLI binary while docs-secrets-thinking-guide writes production thinking guide.
+
+## 39 · active
+
+Reviewed docs-secrets-thinking-guide (0 broken links, 0 STE issues). Waiting for impl-secrets-clap-cli to finish.
+
+## 40 · active
+
+Reviewed impl-secrets-clap-cli (25/25 pass, wasm clean). Launching Worker+DO Sandboxfile + import-env/remote CLI worker and per-project docs + sandbox guide worker in parallel.
+
+## 41 · active
+
+Reviewed docs-per-project-and-sandbox-guide. Updated active impl-secrets-do-sandbox-and-import worker with owner rules: reusable DOs in foundation_secrets::worker (matching foundation_promise), Cloudflare Access headers on CLI HTTP client, and vault get/copy/bulk-put.
+
+## 42 · active
+
+Reviewed impl-secrets-do-sandbox-and-import (29/29 CLI+secrets tests, 9/9 DO Miniflare tests, wasm worker clippy clean). Launched docs-final-sync and verify-waves5-6-final.
+
+## 43 · active
+
+Reviewed docs-final-sync. Waiting for verify-waves5-6-final before committing and pushing Waves 5 and 6.
+
+## 44 · active
+
+Reviewed verify-waves5-6-final. Ready to commit and push Waves 5 and 6, then run Wave 7 live verification.

@@ -15,6 +15,7 @@ foundation_core = { path = "../foundation_core", version = "0.0.28" }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # The shared Signature Version 4 (SigV4) signer of the AWS KMS backend.
 foundation_infracore = { workspace = true }
+foundation_secrets = { workspace = true, optional = true }
 foundation_netio = { path = "../foundation_netio", version = "0.0.22", default-features = false }
 foundation_db = { workspace = true }
 foundation_http = { path = "../foundation_http", version = "0.0.20", default-features = false, optional = true }
@@ -42,7 +43,7 @@ derive_more = { version = "2.0", features = ["from", "error", "display"] }
 
 # Cryptography
 zeroize = { workspace = true }
-chacha20poly1305 = "0.10" # Encrypted session data
+chacha20poly1305 = { workspace = true, features = ["getrandom", "rand_core"] } # Encrypted session data
 sha1 = { workspace = true }             # SHA-1 for TOTP (RFC 6238 default)
 sha2 = { workspace = true }             # SHA256 for PKCE, PBKDF2 HMAC
 hmac = { workspace = true }             # TOTP, HMAC, PBKDF2
@@ -79,7 +80,7 @@ futures-util = { workspace = true }
 futures-lite = { version = "2", optional = true }
 
 # Password hashing (pure Rust; compiles on native and Wasm).
-argon2 = "0.5"
+argon2 = { workspace = true }
 url = { workspace = true, optional = true }
 
 # Wasm-bindgen OAuth support (gated behind wasm-bindgen-oauth feature)
@@ -115,7 +116,7 @@ rsa = { version = "0.10", optional = true }
 rand_chacha = { workspace = true, optional = true }
 pbkdf2 = { workspace = true }
 # The passphrase prompt of the key encryption key (KEK) source, with no echo.
-rpassword = "7"
+rpassword = { workspace = true }
 # Certificate authority, trust verifier and TLS configuration (spec 87). The
 # `mtls` feature enables native cryptography, including C code. Consumers
 # that cannot link a C TLS library, such as the static musl slave, leave it off.
@@ -168,7 +169,7 @@ default = ["turso", "secret", "jwt", "mtls", "netio-ssl"]
 turso = ["foundation_db/turso"]
 # Signed secrets (spec 81) and the operator key module. Ed25519, OpenSSH key
 # parsing and P-256 key parsing are pure Rust, so this builds for wasm.
-secret = ["dep:foundation_nativeapis", "dep:ed25519-compact", "dep:ssh-key", "dep:p256", "dep:pkcs8"]
+secret = ["dep:foundation_secrets", "dep:foundation_nativeapis", "dep:ed25519-compact", "dep:ssh-key", "dep:p256", "dep:pkcs8"]
 # Mutual TLS (spec 87): the certificate authority, the trust verifier and the
 # TLS providers. They link `ring`, which has C code; a consumer that must stay
 # free of C code, such as the static musl slave, leaves this off.
@@ -190,7 +191,7 @@ server-test = ["server", "foundation_core/multi", "foundation_netio/multi", "fou
 # F011). The tests live in the `server-test` target and need no Docker.
 social-integration-tests = ["server-test"]
 # Use the host's time APIs for WebAssembly.
-wasm = ["chrono/wasmbind", "foundation_email?/wasm", "uuid?/js"]
+wasm = ["chrono/wasmbind", "foundation_email?/wasm", "foundation_secrets?/wasm", "uuid?/js"]
 # Wasm-bindgen OAuth client using browser fetch API
 wasm-bindgen-oauth = [
   "wasm",
@@ -222,7 +223,7 @@ server-native = ["server", "foundation_http/netio-defaults", "foundation_http/mu
 
 # Test-only key-store helpers: the fixed KEK source and the fake KMS backend.
 # Off by default; the key-store tests turn it on.
-testing = []
+testing = ["foundation_secrets?/testing"]
 
 # The live KMS tests of spec 92 feature 13. Off by default; the live workflow
 # sets them and injects the AWS and Google Cloud credentials.
@@ -233,6 +234,7 @@ kms-gcp = []
 # the Secrets Store and Worker secret sources (wasm only).
 wasm-kek = [
   "wasm",
+  "foundation_secrets?/wasm-kek",
   "dep:wasm-bindgen",
   "dep:wasm-bindgen-futures",
   "dep:js-sys",

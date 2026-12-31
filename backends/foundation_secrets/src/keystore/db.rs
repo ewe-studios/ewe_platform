@@ -1,9 +1,4 @@
-//! A key store over any `foundation_db` key-value backend.
-//!
-//! Each record is one JSON value under `ewe/keystore/v1/<id>`. `create` uses
-//! [`KeyValueStore::insert_if_absent_async`], so two processes cannot both
-//! write the same key. A backend without that operation (Workers KV) refuses
-//! to create, and the store is then read-only in practice.
+//! [`KeyStore`] backed by any `foundation_db` [`KeyValueStore`].
 
 use std::sync::Arc;
 
@@ -14,10 +9,10 @@ use super::{
     KeyStoreInfo,
 };
 
-/// The default prefix of a record key.
+/// Default key prefix for stored key records.
 pub const DEFAULT_PREFIX: &str = "ewe/keystore/v1/";
 
-/// A key store over a `foundation_db` key-value store.
+/// Key store backed by a `foundation_db` key-value store.
 pub struct DbKeyStore<K: KeyValueStore> {
     store: Arc<K>,
     prefix: String,
@@ -32,7 +27,7 @@ impl<K: KeyValueStore> std::fmt::Debug for DbKeyStore<K> {
 }
 
 impl<K: KeyValueStore> DbKeyStore<K> {
-    /// A store over `store` with the default prefix.
+    /// Create a key store using [`DEFAULT_PREFIX`].
     #[must_use]
     pub fn new(store: Arc<K>) -> Self {
         Self {
@@ -41,7 +36,7 @@ impl<K: KeyValueStore> DbKeyStore<K> {
         }
     }
 
-    /// A store over `store` with `prefix` in place of the default.
+    /// Create a key store using a custom key prefix.
     #[must_use]
     pub fn with_prefix(store: Arc<K>, prefix: impl Into<String>) -> Self {
         Self {
@@ -50,12 +45,10 @@ impl<K: KeyValueStore> DbKeyStore<K> {
         }
     }
 
-    /// The storage key of a record.
     fn storage_key(&self, id: &KeyId) -> String {
         format!("{}{}", self.prefix, id.as_str())
     }
 
-    /// The storage key of the record in `key`.
     fn record_id(&self, key: &str) -> Result<KeyId, KeyStoreError> {
         let id = key
             .strip_prefix(&self.prefix)
@@ -95,8 +88,6 @@ impl<K: KeyValueStore + 'static> KeyStore for DbKeyStore<K> {
                     .map_err(|e| storage_error(&e))?
                 {
                     Some(existing) => Ok(CreateOutcome::AlreadyExists(existing)),
-                    // The key exists but the record does not parse: a corrupt
-                    // record. The store must not overwrite it.
                     None => Err(KeyStoreError::Corrupt(record.id.to_string())),
                 },
                 Err(StorageError::Unsupported(_)) => Err(KeyStoreError::NotAtomic),

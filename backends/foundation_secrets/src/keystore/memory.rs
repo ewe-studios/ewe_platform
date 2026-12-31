@@ -1,4 +1,4 @@
-//! An in-memory key store for tests and deterministic simulation.
+//! In-memory [`KeyStore`] for tests and deterministic simulation runs.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -8,10 +8,7 @@ use super::{
     KeyStoreInfo,
 };
 
-/// A key store in memory. `create` is atomic; the store is not shared.
-///
-/// It is the store of a deterministic simulation test. A real host uses
-/// [`FsKeyStore`](super::FsKeyStore) or [`DbKeyStore`](super::DbKeyStore).
+/// In-memory key store with atomic `create` semantics.
 #[derive(Default)]
 pub struct MemoryKeyStore {
     records: Mutex<HashMap<KeyId, KeyRecord>>,
@@ -24,7 +21,7 @@ impl std::fmt::Debug for MemoryKeyStore {
 }
 
 impl MemoryKeyStore {
-    /// An empty store.
+    /// Create an empty in-memory key store.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -46,7 +43,6 @@ impl KeyStore for MemoryKeyStore {
         Box::pin(async move {
             ensure_sealed(record, "memory")?;
             let mut records = self.lock()?;
-            // One lock covers the lookup and the insert.
             if let Some(existing) = records.get(&record.id) {
                 Ok(CreateOutcome::AlreadyExists(existing.clone()))
             } else {
