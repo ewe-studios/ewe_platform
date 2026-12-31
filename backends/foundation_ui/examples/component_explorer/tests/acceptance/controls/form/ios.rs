@@ -68,10 +68,7 @@ impl IosForm<'_> {
                 }
             }
         }
-        self.driver
-            .read_element(id)
-            .await
-            .is_ok_and(|state| state.exists)
+        false
     }
 
     async fn tap_id(&mut self, id: &str) -> bool {
@@ -118,7 +115,16 @@ impl FormPanel for IosForm<'_> {
                 if !self.scroll_to_element(id).await {
                     return false;
                 }
-                let ok = self.driver.type_text(id, suffix).await.is_ok();
+                let existing = self
+                    .driver
+                    .read_element(id)
+                    .await
+                    .ok()
+                    .and_then(|state| state.value)
+                    .unwrap_or_default();
+                let combined = format!("{existing}{suffix}");
+                let _ = self.driver.clear_text(id).await;
+                let ok = self.driver.type_text(id, &combined).await.is_ok();
                 let _ = self.driver.wait_settled().await;
                 ok
             }
@@ -135,10 +141,13 @@ impl FormPanel for IosForm<'_> {
     }
 
     async fn text(&mut self, name: &str) -> Option<String> {
-        let _ = self.scroll_to_element(name).await;
-        let state = self.driver.read_element(name).await.ok()?;
+        let mut state = self.driver.read_element(name).await.ok()?;
         if !state.exists {
-            return None;
+            let _ = self.scroll_to_element(name).await;
+            state = self.driver.read_element(name).await.ok()?;
+            if !state.exists {
+                return None;
+            }
         }
         let text = if state.label.trim().is_empty() {
             state.value.unwrap_or_default()
@@ -149,29 +158,49 @@ impl FormPanel for IosForm<'_> {
     }
 
     async fn draft(&mut self, name: &str) -> Option<String> {
-        let _ = self.scroll_to_element(name).await;
-        let state = self.driver.read_element(name).await.ok()?;
+        let mut state = self.driver.read_element(name).await.ok()?;
         if !state.exists {
-            return None;
+            let _ = self.scroll_to_element(name).await;
+            state = self.driver.read_element(name).await.ok()?;
+            if !state.exists {
+                return None;
+            }
         }
         state.value.or(Some(state.label))
     }
 
     async fn placeholder(&mut self, name: &str) -> Option<String> {
-        let _ = self.scroll_to_element(name).await;
-        let state = self.driver.read_element(name).await.ok()?;
+        let mut state = self.driver.read_element(name).await.ok()?;
         if !state.exists {
-            return None;
+            let _ = self.scroll_to_element(name).await;
+            state = self.driver.read_element(name).await.ok()?;
+            if !state.exists {
+                return None;
+            }
         }
         state.value.or(Some(state.label))
     }
 
     async fn bounds(&mut self, name: &str) -> Option<Rect> {
-        let _ = self.scroll_to_element(name).await;
-        let state = self.driver.read_element(name).await.ok()?;
-        if !state.exists {
-            return None;
-        }
+        let description = format!("iOS element #{name} bounds");
+        let state = match self
+            .driver
+            .wait_for_element(name, &description, |state| {
+                state.exists && state.frame.is_some()
+            })
+            .await
+        {
+            Ok(state) => state,
+            Err(_) => {
+                let _ = self.scroll_to_element(name).await;
+                self.driver
+                    .wait_for_element(name, &description, |state| {
+                        state.exists && state.frame.is_some()
+                    })
+                    .await
+                    .ok()?
+            }
+        };
         let frame = state.frame?;
         #[allow(
             clippy::cast_possible_truncation,
@@ -193,10 +222,13 @@ impl FormPanel for IosForm<'_> {
     }
 
     async fn is_checked(&mut self, name: &str) -> Option<bool> {
-        let _ = self.scroll_to_element(name).await;
-        let state = self.driver.read_element(name).await.ok()?;
+        let mut state = self.driver.read_element(name).await.ok()?;
         if !state.exists {
-            return None;
+            let _ = self.scroll_to_element(name).await;
+            state = self.driver.read_element(name).await.ok()?;
+            if !state.exists {
+                return None;
+            }
         }
         if state.selected {
             return Some(true);

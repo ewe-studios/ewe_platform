@@ -8,6 +8,11 @@ import SwiftUI
 struct LocalLanguageApp: App {
   private let hold = ProcessInfo.processInfo.environment["EWE_EXPLORER_HOLD_LANGUAGE"] == "YES"
   @State private var gate = LanguageGate()
+  @State private var preferredScheme: ColorScheme?
+  @State private var designStyle: EweDesignStyle = {
+    let raw = ProcessInfo.processInfo.environment["EWE_DESIGN_STYLE"]?.lowercased()
+    return raw == "gpuikit" ? .gpuiKit : .appleIOS
+  }()
 
   var body: some Scene {
     WindowGroup {
@@ -18,6 +23,14 @@ struct LocalLanguageApp: App {
         let native = NativeActionCore(core, store: store)
         if !hold { return (native, first) }
         return (DelayedLanguageAction(native: native, gate: gate), first)
+      }
+      .preferredColorScheme(preferredScheme)
+      .environment(\.eweDesignStyle, designStyle)
+      .environment(\.eweToggleAppearance) { current in
+        preferredScheme = current == .dark ? .light : .dark
+      }
+      .environment(\.eweToggleDesignStyle) { current in
+        designStyle = current == .appleIOS ? .gpuiKit : .appleIOS
       }
       #if DEBUG
         .modifier(VoiceOverObservation())

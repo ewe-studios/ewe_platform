@@ -998,6 +998,8 @@ struct EweWrapLayout: Layout {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         child(panel).layoutPriority(1)
+      } else if nodes.count == 1 {
+        child(nodes[0])
       } else {
         ForEach(nodes, id: \.renderIdentity, content: child)
       }
@@ -1132,7 +1134,11 @@ extension View {
             .padding(.vertical, 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if os(iOS)
+          .background(EweEscapeKeyBridge(onEscape: dismiss))
+        #endif
       }
+      .ignoresSafeArea(.keyboard)
       .accessibilityAction(.escape, dismiss)
     }
   }
@@ -1455,6 +1461,9 @@ extension View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    #if os(iOS)
+      .background(EweEscapeKeyBridge(onEscape: escapeDismiss))
+    #endif
     .accessibilityAction(.escape, escapeDismiss)
   }
 
@@ -1468,6 +1477,139 @@ extension View {
     }
   }
 }
+
+#if os(iOS)
+  /// Captures hardware Escape key presses on iOS for active overlays (popovers and modals).
+  private struct EweEscapeKeyBridge: UIViewControllerRepresentable {
+    let onEscape: () -> Void
+
+    func makeUIViewController(context: Context) -> EscapeKeyViewController {
+      let controller = EscapeKeyViewController()
+      controller.onEscape = onEscape
+      return controller
+    }
+
+    func updateUIViewController(_ uiViewController: EscapeKeyViewController, context: Context) {
+      uiViewController.onEscape = onEscape
+    }
+
+    final class EscapeKeyViewController: UIViewController {
+      private static let darwinEscapeName = CFNotificationName("io.ewe.ui.escape" as CFString)
+      var onEscape: (() -> Void)?
+      private var registeredDarwin = false
+
+      override var canBecomeFirstResponder: Bool { true }
+
+      override var keyCommands: [UIKeyCommand]? {
+        let command = UIKeyCommand(
+          input: UIKeyCommand.inputEscape,
+          modifierFlags: [],
+          action: #selector(handleEscape)
+        )
+        command.wantsPriorityOverSystemBehavior = true
+        return [command]
+      }
+
+      override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        registerDarwinObserver()
+        claimFirstResponderIfIdle()
+      }
+
+      override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        unregisterDarwinObserver()
+      }
+
+      deinit {
+        if registeredDarwin {
+          let observer = Unmanaged.passUnretained(self).toOpaque()
+          CFNotificationCenterRemoveObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            observer,
+            Self.darwinEscapeName,
+            nil
+          )
+        }
+      }
+
+      override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+        if parent != nil {
+          registerDarwinObserver()
+          claimFirstResponderIfIdle()
+        } else {
+          unregisterDarwinObserver()
+        }
+      }
+
+      private func registerDarwinObserver() {
+        guard !registeredDarwin else { return }
+        registeredDarwin = true
+        let observer = Unmanaged.passUnretained(self).toOpaque()
+        CFNotificationCenterAddObserver(
+          CFNotificationCenterGetDarwinNotifyCenter(),
+          observer,
+          { _, observer, _, _, _ in
+            guard let observer else { return }
+            let controller = Unmanaged<EscapeKeyViewController>.fromOpaque(observer)
+              .takeUnretainedValue()
+            Task { @MainActor in
+              controller.onEscape?()
+            }
+          },
+          Self.darwinEscapeName.rawValue,
+          nil,
+          .deliverImmediately
+        )
+      }
+
+      private func unregisterDarwinObserver() {
+        guard registeredDarwin else { return }
+        registeredDarwin = false
+        let observer = Unmanaged.passUnretained(self).toOpaque()
+        CFNotificationCenterRemoveObserver(
+          CFNotificationCenterGetDarwinNotifyCenter(),
+          observer,
+          Self.darwinEscapeName,
+          nil
+        )
+      }
+
+      private func claimFirstResponderIfIdle() {
+        DispatchQueue.main.async { [weak self] in
+          guard let self, self.view.window != nil, !self.hasActiveTextResponder() else { return }
+          self.becomeFirstResponder()
+        }
+      }
+
+      override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.contains(where: { $0.key?.keyCode == .keyboardEscape }) {
+          onEscape?()
+          return
+        }
+        super.pressesBegan(presses, with: event)
+      }
+
+      @objc private func handleEscape() {
+        onEscape?()
+      }
+
+      private func hasActiveTextResponder() -> Bool {
+        guard let window = view.window else { return false }
+        func findFirstResponder(in current: UIView) -> UIResponder? {
+          if current.isFirstResponder { return current }
+          for subview in current.subviews {
+            if let found = findFirstResponder(in: subview) { return found }
+          }
+          return nil
+        }
+        guard let responder = findFirstResponder(in: window) else { return false }
+        return responder is UITextInput
+      }
+    }
+  }
+#endif
 
 @Observable @MainActor final class SheetDraft {
   private enum Key: Hashable {
