@@ -852,6 +852,7 @@ fn apply(
                 }
                 (
                     NodeKind::STACK
+                    | NodeKind::DRAWING_SURFACE
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SEARCH_INPUT
                     | NodeKind::TOGGLE

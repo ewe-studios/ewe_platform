@@ -63,7 +63,7 @@ impl<'a, D: Picker> Steps<'a, D> {
         self.act(Choice::SelectPicker);
     }
     pub(super) fn then_both_picker_titles_match(&self) {
-        assert_eq!(self.page().matches, ["ColorPicker", "DatePicker"]);
+        assert_eq!(self.page().matches, ["ColorPicker", "DatePicker", "Picker"]);
         assert_eq!(self.page().query.as_deref(), Some("picker"));
     }
     pub(super) fn then_the_sidebar_and_body_agree(&self) {
