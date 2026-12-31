@@ -339,7 +339,7 @@ final class ExplorerUITests: XCTestCase {
       else {
         return .failure("Invalid Base64 JSON ids in read command")
       }
-      let states = ids.map { readElement(id: $0, in: app) }
+      let states = readElements(ids: ids, in: app)
       return .success(elements: states)
     }
 
@@ -591,18 +591,36 @@ final class ExplorerUITests: XCTestCase {
     }
   }
 
-  /// Perform a press-drag-hold swipe to move scroll views without unintended fling momentum.
+  /// Perform a press-drag-hold swipe to move scroll views without unintended fling momentum,
+  /// or a fast swipe (`up-fast` / `down-fast`) to cover long scrollable galleries quickly.
   @discardableResult
   private func antiFlingSwipe(on target: XCUIElement, direction: String) -> Bool {
     let start: CGVector
     let end: CGVector
+    var velocity: XCUIGestureVelocity = .default
+    var holdDuration: TimeInterval = 0.15
     switch direction {
     case "up":
-      start = CGVector(dx: 0.5, dy: 0.72)
-      end = CGVector(dx: 0.5, dy: 0.28)
+      // Swipe along the right gutter margin so interactive canvases (for example charts
+      // with DragGesture(minimumDistance: 0)) do not intercept vertical ScrollView drags,
+      // while avoiding the left-edge interactive pop back-swipe gesture.
+      // Keep the swipe travel (44% of height) smaller than the safe viewport window so tall
+      // cards cannot jump over the hittable region between navigation bar and bottom edge.
+      start = CGVector(dx: 0.97, dy: 0.72)
+      end = CGVector(dx: 0.97, dy: 0.28)
     case "down":
-      start = CGVector(dx: 0.5, dy: 0.28)
-      end = CGVector(dx: 0.5, dy: 0.72)
+      start = CGVector(dx: 0.97, dy: 0.28)
+      end = CGVector(dx: 0.97, dy: 0.72)
+    case "up-fast":
+      start = CGVector(dx: 0.97, dy: 0.82)
+      end = CGVector(dx: 0.97, dy: 0.18)
+      velocity = .fast
+      holdDuration = 0.0
+    case "down-fast":
+      start = CGVector(dx: 0.97, dy: 0.18)
+      end = CGVector(dx: 0.97, dy: 0.82)
+      velocity = .fast
+      holdDuration = 0.0
     case "left":
       start = CGVector(dx: 0.75, dy: 0.5)
       end = CGVector(dx: 0.25, dy: 0.5)
@@ -615,34 +633,16 @@ final class ExplorerUITests: XCTestCase {
     let fromCoord = target.coordinate(withNormalizedOffset: start)
     let toCoord = target.coordinate(withNormalizedOffset: end)
     fromCoord.press(
-      forDuration: 0.05,
+      forDuration: holdDuration > 0 ? 0.05 : 0.02,
       thenDragTo: toCoord,
-      withVelocity: .default,
-      thenHoldForDuration: 0.15
+      withVelocity: velocity,
+      thenHoldForDuration: holdDuration
     )
     return true
   }
 
   private func findElement(id: String, in app: XCUIApplication) -> XCUIElement? {
-    // Check modal presentation layers first (aboveModal rescue) before general descendants.
-    for container in [app.alerts.firstMatch, app.sheets.firstMatch, app.popovers.firstMatch] {
-      if container.exists {
-        let modalMatch = container.descendants(matching: .any).matching(identifier: id).firstMatch
-        if modalMatch.exists {
-          return modalMatch
-        }
-      }
-    }
-    // Check top-most window when multiple windows (for example sheets or overlays) exist.
-    let windowCount = app.windows.count
-    if windowCount > 1 {
-      let topWindow = app.windows.element(boundBy: windowCount - 1)
-      let topMatch = topWindow.descendants(matching: .any).matching(identifier: id).firstMatch
-      if topMatch.exists {
-        return topMatch
-      }
-    }
-    // Query once across all element types instead of seven sequential XCUITest IPC snapshots.
+    // Query once across all windows and presentation layers instead of multiple sequential IPC snapshots.
     let direct = app.descendants(matching: .any).matching(identifier: id).firstMatch
     if direct.exists {
       return direct
@@ -701,6 +701,124 @@ final class ExplorerUITests: XCTestCase {
     return nil
   }
 
+  private func collectStaticTextLabels(in snapshot: any XCUIElementSnapshot) -> String {
+    var parts: [String] = []
+    func visit(_ node: any XCUIElementSnapshot) {
+      if node.elementType == .staticText {
+        if !node.label.isEmpty {
+          parts.append(node.label)
+        }
+      } else {
+        for child in node.children {
+          visit(child)
+        }
+      }
+    }
+    for child in snapshot.children {
+      visit(child)
+    }
+    return parts.joined()
+  }
+
+  private func indexSnapshots(
+    in root: any XCUIElementSnapshot,
+    wanted: Set<String>
+  ) -> [String: any XCUIElementSnapshot] {
+    var found: [String: any XCUIElementSnapshot] = [:]
+    func visit(_ node: any XCUIElementSnapshot) {
+      let identifier = node.identifier
+      if !identifier.isEmpty && wanted.contains(identifier) && found[identifier] == nil {
+        found[identifier] = node
+        if found.count == wanted.count {
+          return
+        }
+      }
+      for child in node.children {
+        visit(child)
+        if found.count == wanted.count {
+          return
+        }
+      }
+    }
+    // Prefer top-most windows first so modal sheets/alerts take precedence over background nodes.
+    let topChildren = root.children
+    if topChildren.count > 1 {
+      for child in topChildren.reversed() {
+        visit(child)
+        if found.count == wanted.count {
+          return found
+        }
+      }
+    } else {
+      visit(root)
+    }
+    return found
+  }
+
+  private func readElements(ids: [String], in app: XCUIApplication) -> [ElementState] {
+    if ids.isEmpty {
+      return []
+    }
+    if let root = try? app.snapshot() {
+      let viewport = root.frame
+      let matched = indexSnapshots(in: root, wanted: Set(ids))
+      return ids.map { id in
+        guard let snap = matched[id] else {
+          return ElementState(
+            id: id,
+            exists: false,
+            label: "",
+            value: nil,
+            selected: false,
+            enabled: false,
+            hittable: false,
+            frame: nil
+          )
+        }
+        let rawValue: String?
+        if let stringValue = snap.value as? String {
+          rawValue = stringValue
+        } else if let numberValue = snap.value as? NSNumber {
+          rawValue = numberValue.stringValue
+        } else {
+          rawValue = nil
+        }
+        var resolvedLabel = snap.label
+        if resolvedLabel.isEmpty && snap.elementType == .other {
+          let combined = collectStaticTextLabels(in: snap)
+          if !combined.isEmpty {
+            resolvedLabel = combined
+          }
+        }
+        let rect = snap.frame
+        let onScreen = !rect.isEmpty && viewport.intersects(rect)
+        let hittable: Bool
+        if onScreen {
+          let elem = app.descendants(matching: .any).matching(identifier: id).firstMatch
+          hittable = elem.isHittable
+        } else {
+          hittable = false
+        }
+        return ElementState(
+          id: id,
+          exists: true,
+          label: resolvedLabel,
+          value: rawValue,
+          selected: snap.isSelected,
+          enabled: snap.isEnabled,
+          hittable: hittable,
+          frame: ElementFrame(
+            x: Double(rect.origin.x),
+            y: Double(rect.origin.y),
+            width: Double(rect.size.width),
+            height: Double(rect.size.height)
+          )
+        )
+      }
+    }
+    return ids.map { readElement(id: $0, in: app) }
+  }
+
   private func readElement(id: String, in app: XCUIApplication) -> ElementState {
     guard let element = findElement(id: id, in: app) else {
       return ElementState(
@@ -724,11 +842,19 @@ final class ExplorerUITests: XCTestCase {
       rawValue = nil
     }
 
+    var resolvedLabel = element.label
+    if resolvedLabel.isEmpty && element.elementType == .other {
+      let combined = element.staticTexts.allElementsBoundByIndex.map(\.label).joined()
+      if !combined.isEmpty {
+        resolvedLabel = combined
+      }
+    }
+
     let rect = element.frame
     return ElementState(
       id: id,
       exists: true,
-      label: element.label,
+      label: resolvedLabel,
       value: rawValue,
       selected: element.isSelected,
       enabled: element.isEnabled,

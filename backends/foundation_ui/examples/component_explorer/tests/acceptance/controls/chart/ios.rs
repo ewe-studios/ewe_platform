@@ -7,44 +7,83 @@ use foundation_ui_native::{
 
 use crate::support::ios::IosExplorerDriver;
 
-const MAX_CHART_SCROLL_STEPS: usize = 48;
+const MAX_CHART_SCROLL_STEPS: usize = 32;
+const NAV_BAR_CLEARANCE_Y_PT: f64 = 120.0;
+const VIEWPORT_BOTTOM_Y_PT: f64 = 860.0;
+const FAST_SCROLL_BELOW_Y_PT: f64 = 1200.0;
+const FAST_SCROLL_ABOVE_Y_PT: f64 = -800.0;
 
 fn is_on_screen(state: &IosElementState) -> bool {
     state.exists
         && state.hittable
-        && state
-            .frame
-            .is_some_and(|frame| frame.y >= 0.0 && frame.width > 0.0 && frame.height > 0.0)
+        && state.frame.is_some_and(|frame| {
+            frame.y >= NAV_BAR_CLEARANCE_Y_PT
+                && frame.y < VIEWPORT_BOTTOM_Y_PT
+                && frame.width > 0.0
+                && frame.height > 0.0
+        })
 }
 
 async fn scroll_to_element(driver: &mut IosExplorerDriver, element_id: &str) -> bool {
-    if let Ok(state) = driver.read_element(element_id).await {
+    let Ok(mut state) = driver.read_element(element_id).await else {
+        return false;
+    };
+    if is_on_screen(&state) {
+        return true;
+    }
+
+    let mut prev_frame = state.frame;
+    let mut unchanged = 0usize;
+    for _ in 0..MAX_CHART_SCROLL_STEPS {
+        let direction = match state.frame {
+            Some(frame) if state.exists && frame.y < FAST_SCROLL_ABOVE_Y_PT => "down-fast",
+            Some(frame) if state.exists && frame.y < NAV_BAR_CLEARANCE_Y_PT => "down",
+            Some(frame) if state.exists && frame.y > FAST_SCROLL_BELOW_Y_PT => "up-fast",
+            _ => "up",
+        };
+        if driver.scroll(direction, None).await.is_err() {
+            return false;
+        }
+        state = match driver.read_element(element_id).await {
+            Ok(next) => next,
+            Err(_) => return false,
+        };
         if is_on_screen(&state) {
             return true;
         }
+        if state.exists && prev_frame.is_some() && state.frame == prev_frame {
+            unchanged += 1;
+            if unchanged >= 2 {
+                break;
+            }
+        } else {
+            unchanged = 0;
+        }
+        prev_frame = state.frame;
     }
+
+    prev_frame = state.frame;
+    unchanged = 0;
     for _ in 0..MAX_CHART_SCROLL_STEPS {
-        let direction = match driver.read_element(element_id).await {
-            Ok(state) if is_on_screen(&state) => return true,
-            Ok(state) if state.exists && state.frame.is_some_and(|frame| frame.y < 0.0) => "down",
-            _ => "up",
+        if driver.scroll("down", None).await.is_err() {
+            break;
+        }
+        state = match driver.read_element(element_id).await {
+            Ok(next) => next,
+            Err(_) => return false,
         };
-        let _ = driver.scroll(direction, None).await;
-        let _ = driver.wait_settled().await;
-        if let Ok(state) = driver.read_element(element_id).await {
-            if is_on_screen(&state) {
-                return true;
-            }
+        if is_on_screen(&state) {
+            return true;
         }
-    }
-    for _ in 0..MAX_CHART_SCROLL_STEPS {
-        let _ = driver.scroll("down", None).await;
-        let _ = driver.wait_settled().await;
-        if let Ok(state) = driver.read_element(element_id).await {
-            if is_on_screen(&state) {
-                return true;
+        if state.exists && prev_frame.is_some() && state.frame == prev_frame {
+            unchanged += 1;
+            if unchanged >= 2 {
+                break;
             }
+        } else {
+            unchanged = 0;
         }
+        prev_frame = state.frame;
     }
     false
 }
