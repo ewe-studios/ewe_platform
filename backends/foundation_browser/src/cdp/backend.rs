@@ -15,7 +15,9 @@ use foundation_context::Ctx;
 use serde_json::{json, Value};
 
 use crate::accessibility::{
-    extract_dom_metadata, parse_cdp_ax_tree, AccessibilityLimits, AccessibilityTree,
+    extract_dom_metadata, parse_cdp_ax_tree, parse_partial_ax_node,
+    verify_dom_node_identity_stable, AccessibilityLimits, AccessibilityTree, AxStabilityConfig,
+    PartialAxNode,
 };
 use crate::backend::Backend;
 use crate::browser::{
@@ -26,7 +28,7 @@ use crate::cdp::fetch::{FetchConfig, NetworkInterceptor};
 use crate::cdp::{attach_page, attach_page_in_context};
 use crate::error::{BrowserError, Result};
 use crate::geometry::Rect;
-use crate::jsonrpc::{RpcEngine, WireProtocol};
+use crate::jsonrpc::{classify_timeout_or_hung_renderer, RpcEngine, WireProtocol};
 use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState, OVERLAY_JS};
 use crate::pause::{pause, WaitConfig};
 use crate::screenshots::{
@@ -313,10 +315,28 @@ impl<'e> CdpBackend<'e> {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .extend(incoming_dialogs);
         }
-        let res = self.call(
+        let res = match self.call(
             "Runtime.evaluate",
             json!({ "expression": expression, "returnByValue": true, "awaitPromise": true }),
-        )?;
+        ) {
+            Ok(value) => value,
+            Err(BrowserError::Timeout { after_ms, .. }) => {
+                let silent_after = self.engine.page_silent_after();
+                let probe = self.engine.call_with_timeout(
+                    "Runtime.evaluate",
+                    &json!({ "expression": "1", "returnByValue": true }),
+                    Some(&self.session),
+                    silent_after,
+                );
+                return Err(classify_timeout_or_hung_renderer(
+                    "Runtime.evaluate",
+                    &probe,
+                    silent_after,
+                    Duration::from_millis(after_ms),
+                ));
+            }
+            Err(err) => return Err(err),
+        };
         if let Some(details) = res.get("exceptionDetails") {
             return Err(BrowserError::Protocol {
                 code: 0,
@@ -424,6 +444,39 @@ impl<'e> CdpBackend<'e> {
             width,
             height,
         })
+    }
+
+    fn resolve_backend_node_id(&self, selector: &str) -> Result<Option<i64>> {
+        if selector.trim().is_empty() {
+            return Ok(None);
+        }
+        let doc = self.call("DOM.getDocument", json!({ "depth": 1, "pierce": true }))?;
+        let Some(root_id) = doc
+            .get("root")
+            .and_then(|r| r.get("nodeId"))
+            .and_then(Value::as_i64)
+        else {
+            return Ok(None);
+        };
+        let query = self.call(
+            "DOM.querySelector",
+            json!({ "nodeId": root_id, "selector": selector }),
+        )?;
+        let Some(node_id) = query
+            .get("nodeId")
+            .and_then(Value::as_i64)
+            .filter(|id| *id > 0)
+        else {
+            return Ok(None);
+        };
+        let described = self.call(
+            "DOM.describeNode",
+            json!({ "nodeId": node_id, "depth": 0, "pierce": false }),
+        )?;
+        Ok(described
+            .get("node")
+            .and_then(|n| n.get("backendNodeId"))
+            .and_then(Value::as_i64))
     }
 
     fn resolve_element_clip(&self, selector: &str) -> Result<Rect> {
@@ -648,6 +701,58 @@ impl Backend for CdpBackend<'_> {
             }
         }
         Ok(tree)
+    }
+
+    fn observe_partial_ax_node(
+        &self,
+        selector: &str,
+        config: AxStabilityConfig,
+    ) -> Result<PartialAxNode> {
+        self.call("Accessibility.enable", json!({}))?;
+        let max_attempts = config.max_stability_retries.saturating_add(1);
+        let mut last_err: Option<BrowserError> = None;
+
+        for _ in 0..max_attempts {
+            let before_id = self
+                .resolve_backend_node_id(selector)?
+                .ok_or_else(|| BrowserError::SelectorNotFound(selector.to_owned()))?;
+            let response = self.call(
+                "Accessibility.getPartialAXTree",
+                json!({ "backendNodeId": before_id, "fetchRelatives": false }),
+            )?;
+            let is_connected = self
+                .evaluate(&format!(
+                    "(() => {{ const el = document.querySelector({sel}); return Boolean(el && el.isConnected); }})()",
+                    sel = json!(selector)
+                ))?
+                .as_bool()
+                .unwrap_or(false);
+            let after_id = self.resolve_backend_node_id(selector)?;
+            match verify_dom_node_identity_stable(before_id, after_id, is_connected) {
+                Ok(()) => return parse_partial_ax_node(&response, before_id),
+                Err(err) => last_err = Some(err),
+            }
+        }
+
+        Err(last_err.unwrap_or_else(|| BrowserError::SelectorNotFound(selector.to_owned())))
+    }
+
+    fn check_renderer_alive(&self, op: &str) -> Result<()> {
+        let silent_after = self.engine.page_silent_after();
+        let probe = self.engine.call_with_timeout(
+            "Runtime.evaluate",
+            &json!({ "expression": "1", "returnByValue": true }),
+            Some(&self.session),
+            silent_after,
+        );
+        match probe {
+            Ok(_) => Ok(()),
+            Err(BrowserError::Timeout { .. }) => Err(BrowserError::HungRenderer {
+                op: op.to_owned(),
+                silent_for_ms: u64::try_from(silent_after.as_millis()).unwrap_or(u64::MAX),
+            }),
+            Err(err) => Err(err),
+        }
     }
 
     fn capture_snapshot_dom(&self, limits: &SnapshotDomLimits) -> Result<SnapshotDom> {

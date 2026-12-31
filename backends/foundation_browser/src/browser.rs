@@ -840,6 +840,28 @@ impl Page<'_> {
         self.backend.grant_permissions(origin, permissions)
     }
 
+    /// Probe whether the page renderer responds within `page_silent_after`.
+    ///
+    /// # Errors
+    /// Returns [`BrowserError::HungRenderer`] when the page stays silent past the threshold.
+    pub fn check_renderer_alive(&self, op: &str) -> Result<()> {
+        self.backend.check_renderer_alive(op)
+    }
+
+    /// Query `Accessibility.getPartialAXTree` for `selector` after verifying that
+    /// the matched DOM node stayed mounted with the same identity across the call.
+    ///
+    /// # Errors
+    /// Returns [`BrowserError::SelectorNotFound`], [`BrowserError::Protocol`], or
+    /// [`BrowserError::Unsupported`].
+    pub fn observe_partial_ax_node(
+        &self,
+        selector: &str,
+        config: crate::accessibility::AxStabilityConfig,
+    ) -> Result<crate::accessibility::PartialAxNode> {
+        self.backend.observe_partial_ax_node(selector, config)
+    }
+
     /// Read the bounding boxes of many selectors in ONE layout pass. Returns a
     /// JSON object `{ selector: {x,y,width,height} | null }`.
     ///

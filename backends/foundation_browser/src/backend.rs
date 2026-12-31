@@ -19,7 +19,9 @@ use std::{path::PathBuf, time::Duration};
 
 use serde_json::Value;
 
-use crate::accessibility::{AccessibilityLimits, AccessibilityTree};
+use crate::accessibility::{
+    AccessibilityLimits, AccessibilityTree, AxStabilityConfig, PartialAxNode,
+};
 use crate::browser::{
     BrowserConsoleError, BrowserDialogEvent, BrowserScriptError, RequestRecording,
 };
@@ -109,6 +111,23 @@ pub(crate) trait Backend {
             browser: "Firefox",
             operation: "observe accessibility tree",
         })
+    }
+
+    /// Query `Accessibility.getPartialAXTree` for one selector and verify DOM node identity stability.
+    fn observe_partial_ax_node(
+        &self,
+        _selector: &str,
+        _config: AxStabilityConfig,
+    ) -> Result<PartialAxNode> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "observe partial accessibility node",
+        })
+    }
+
+    /// Probe renderer liveness using the configured `page_silent_after` threshold.
+    fn check_renderer_alive(&self, _op: &str) -> Result<()> {
+        Ok(())
     }
 
     /// Capture a CSP-safe serialized DOM snapshot from the live page.

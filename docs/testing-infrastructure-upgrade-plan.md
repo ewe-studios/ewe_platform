@@ -1,6 +1,6 @@
 # Testing Infrastructure Upgrade Plan
 
-This document defines the four-phase plan to upgrade the Ewe User Interface (UI) testing stack.
+This document defines the eight-phase plan to upgrade the Ewe User Interface (UI) testing stack.
 The plan adapts proven reliability, isolation, and speed patterns from `maestro-runner`, `exact`, and our internal browser isolation audit.
 
 ## Glossary
@@ -11,13 +11,16 @@ The plan adapts proven reliability, isolation, and speed patterns from `maestro-
 | ANR | Application Not Responding | An Android runtime freeze where the main thread stops handling input. |
 | APNG | Animated Portable Network Graphics | An animated image format built from PNG frames. |
 | APK | Android Package | An installable Android application archive. |
+| AX | Accessibility | The semantic tree of roles, names, and states exposed to assistive tools. |
 | BiDi | Bidirectional WebDriver | The standard WebSocket protocol that drives Firefox. |
 | CDP | Chrome DevTools Protocol | The JSON-RPC WebSocket protocol that drives Chromium. |
 | CI | Continuous Integration | Automated build and test execution on code changes. |
 | CPU | Central Processing Unit | The main processor of a host machine. |
 | CSS | Cascading Style Sheets | The layout and styling language of web documents. |
 | DEX | Dalvik Executable | The compiled bytecode archive loaded by the Android runtime. |
+| DFS | Depth-First Search | A tree traversal order that visits each parent before its children. |
 | DOM | Document Object Model | The live tree of elements inside a web page. |
+| FNV-1a | Fowler-Noll-Vo 1a | A fast non-cryptographic 64-bit hash function for tree snapshots. |
 | GPUI | Graphical Processing Unit Interface | The native desktop rendering surface for Ewe UI. |
 | HTML | Hypertext Markup Language | The markup format for web pages and test reports. |
 | HTTP | Hypertext Transfer Protocol | The request and response protocol for web services. |
@@ -36,6 +39,7 @@ The plan adapts proven reliability, isolation, and speed patterns from `maestro-
 | RAM | Random Access Memory | The main volatile memory of a host machine. |
 | RPC | Remote Procedure Call | A structured command sent across a process or network boundary. |
 | SHA-256 | Secure Hash Algorithm 256 | A cryptographic hash function used to verify file bytes. |
+| SSIM | Structural Similarity Index Measure | A perceptual image similarity score between two frames. |
 | UI | User Interface | The visual controls and views that a user interacts with. |
 | URL | Uniform Resource Locator | A web address that identifies a network resource. |
 | XML | Extensible Markup Language | The structured markup format used for JUnit test reports. |
@@ -256,7 +260,7 @@ Status: **COMPLETE (merged in PR `#3062`)**.
 
 ## Phase 5: High-Impact Reliability Guards, Dialogs, and Speedgate
 
-Status: Immediate implementation.
+Status: **COMPLETE (pushed on PR `#3072`)**.
 
 ### Deliverables
 
@@ -277,21 +281,25 @@ Status: Immediate implementation.
 
 ---
 
-## Phase 6: Browser Advanced Capabilities
+## Phase 6: Shared Inspection Index, Scroll Early-Exit, and Browser Wait Hardening
 
-Status: Planned.
+Status: Immediate implementation.
 
 ### Deliverables
 
-1. **Cross-Root Inline Frame (iframe) Coordinate Translation**:
-   - Walk same-origin iframes and shadow roots, translate local points to top-frame coordinates, and report skipped cross-origin iframes in error messages.
-2. **In-Page Actionability Gate and Request Animation Frame (RAF) Waiters**:
-   - Poll element connectedness, disabled state, `aria-disabled`, and `pointer-events` inside the page via `requestAnimationFrame` to eliminate host-to-browser polling round trips.
-3. **Network Idle Tracker and Auth State Persistence**:
-   - Track in-flight CDP `Network` requests (ignoring WebSocket, `EventSource`, and `data:` URLs) for a configurable quiet window.
-   - Add `save_auth_state` and `load_auth_state` helpers for cookies, `localStorage`, and `sessionStorage`, plus Chrome `Default/Preferences` popup suppression.
-4. **Animated Portable Network Graphics (APNG) Contact Sheets and Multi-Engine Preflight**:
-   - Add pure-Rust APNG and contact-sheet helpers for motion inspection and a one-time Firefox/BiDi preflight probe.
+1. **One-Pass `O(n log n)` DFS `OcclusionIndex` (`foundation_ui_native`)**:
+   - Record Depth-First Search (DFS) `(start, end)` intervals and opaque bounding rectangles in one pass per snapshot.
+   - Answer point-occlusion queries in `O(log n)` pruned time by checking only later-painted non-descendant nodes (`start > target.end`).
+2. **`ScrollProgress` 4-Frame FNV-1a Detector (`foundation_ui_native`)**:
+   - Track consecutive 64-bit Fowler-Noll-Vo 1a (FNV-1a) tree hashes with configurable window, repeat, and bounce limits.
+   - Stop scrolling early on 3 matching captures (end-of-list) or 4 alternating captures `A, B, A, B` (edge bounce).
+3. **Exact Differing-Pixel `ImageMatchStats` (`foundation_ui_native`)**:
+   - Report `differing_pixels`, `total_pixels`, and `match_ratio` alongside Structural Similarity Index Measure (SSIM) and Delta-E metrics so single-pixel regressions never hide behind rounded `100.00%`.
+4. **Browser Hung-Renderer Detection, RAF Waiters, Accessibility (AX) Stability, and Lazy-Row `reach()` (`foundation_browser`)**:
+   - Add configurable `page_silent_after` on `RpcEngineConfig` to distinguish a hung renderer from a missing element.
+   - Add in-page `requestAnimationFrame` visibility waiters (`wait_for_visible_raf` and `wait_for_visible_count_raf`) to eliminate repeated host-to-browser CDP round trips.
+   - Add `Accessibility.getPartialAXTree` node-identity stability verification that confirms the DOM node stayed mounted before accepting its accessible name.
+   - Add lazy-row `Locator::reach` with configurable scroll retries and an `overflow: hidden` clipping ancestor guard.
 
 ---
 
