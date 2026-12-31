@@ -426,11 +426,14 @@ impl Gallery {
                     Separator::new("select-region-separator", SeparatorAxis::Vertical, false)
                         .with_utility_classes("select-region-separator")
                         .render(None);
-                let phone = TextInput::new("select-phone", "Your phone number")
+                let mut phone = TextInput::new("select-phone", "Your phone number")
                     .with_placeholder("Your phone number")
                     .with_change(change_action::<SERVER>())
-                    .with_utility_classes("input-gallery-phone select-phone-grow")
-                    .render(self.phone.clone());
+                    .with_utility_classes("input-gallery-phone select-phone-grow");
+                if SERVER {
+                    phone = phone.with_action_state();
+                }
+                let phone = phone.render(self.phone.clone());
                 let send = command::<SERVER>("select-send", "Send", true);
                 let receipt = self.sent.clone().map(
                     |text| foundation_ui_runtime::html! {<Text id="select-sent">{text}</Text>},
@@ -609,7 +612,7 @@ pub(super) fn change<const SERVER: bool, T>(
     let site = Site::for_panel(document, "Select")?;
     let owns = |id: &str| site.owns(document, id, event);
     let input = event.input_value.as_str();
-    if event.event_name == "change" && owns("select-phone") {
+    if matches!(event.event_name.as_str(), "change" | "input") && owns("select-phone") {
         input.clone_into(&mut document.panel_state.settings_samples.select.phone);
         return Ok(());
     }
@@ -631,7 +634,8 @@ pub(super) fn change<const SERVER: bool, T>(
         if !open {
             continue;
         }
-        if event.event_name == "change" && owns(&format!("{name}-query")) {
+        if matches!(event.event_name.as_str(), "change" | "input") && owns(&format!("{name}-query"))
+        {
             document.panel_state.settings_samples.select.states[index].set_query(input);
             return replace_sample_target::<SERVER>(
                 ctx,

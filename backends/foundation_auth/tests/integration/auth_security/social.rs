@@ -17,6 +17,7 @@ fn register_client(env: &crate::integration::tos_login_gate::Env) -> String {
         redirect_uris: vec![REGISTERED.into()],
         grant_types: vec!["authorization_code".into()],
         scopes: vec!["openid".into()],
+        allowed_audiences: Vec::new(),
         is_public: true,
         created_at: 1,
     };

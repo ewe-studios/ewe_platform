@@ -698,7 +698,10 @@ impl Backend for CdpBackend<'_> {
         let base = json!({ "key": key, "code": code, "windowsVirtualKeyCode": vk });
         let mut down = base.clone();
         down["type"] = json!("keyDown");
-        if key.chars().count() == 1 {
+        if key == "Enter" {
+            down["text"] = json!("\r");
+            down["unmodifiedText"] = json!("\r");
+        } else if key.chars().count() == 1 {
             down["text"] = json!(key);
         }
         self.call("Input.dispatchKeyEvent", down)?;
@@ -767,6 +770,15 @@ impl Backend for CdpBackend<'_> {
             json!({ "enabled": false }),
         );
         selected.and(reset.map(|_| ()))
+    }
+
+    fn grant_permissions(&self, origin: Option<&str>, permissions: &[&str]) -> Result<()> {
+        let mut params = json!({ "permissions": permissions });
+        if let Some(origin) = origin {
+            params["origin"] = json!(origin);
+        }
+        self.engine.call("Browser.grantPermissions", params, None)?;
+        Ok(())
     }
 }
 

@@ -5,6 +5,7 @@ mod development;
 mod dispatch;
 mod entropy_sources;
 mod images;
+mod mobile_test;
 mod planner;
 mod release_tools;
 mod runtime_guards;

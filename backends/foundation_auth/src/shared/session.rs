@@ -334,6 +334,51 @@ impl<S: CredentialStore> SessionManager<S> {
         Ok(())
     }
 
+    /// List active (non-revoked, non-expired) sessions for a user.
+    ///
+    /// # Errors
+    ///
+    /// Returns `SessionError::Storage` if the store fails.
+    pub async fn list_sessions(&self, user_id: &str) -> Result<Vec<Session>, SessionError> {
+        let mut ids = Vec::new();
+        for index_key in self
+            .store
+            .list_keys(Some(&format!("user_session:{user_id}:")))
+            .await
+            .map_err(SessionError::Storage)?
+        {
+            if let Some(id) = self
+                .store
+                .get::<String>(&index_key)
+                .await
+                .map_err(SessionError::Storage)?
+            {
+                ids.push(id);
+            }
+        }
+        ids.extend(
+            self.store
+                .list_keys(Some(&format!("session:{user_id}:")))
+                .await
+                .map_err(SessionError::Storage)?,
+        );
+
+        let mut sessions = Vec::new();
+        for key in &ids {
+            if let Some(session) = self
+                .store
+                .get::<Session>(key)
+                .await
+                .map_err(SessionError::Storage)?
+            {
+                if session.user_id == user_id && session.is_valid(&self.ctx) {
+                    sessions.push(session);
+                }
+            }
+        }
+        Ok(sessions)
+    }
+
     /// Revoke all sessions for a user (async).
     ///
     /// # Errors

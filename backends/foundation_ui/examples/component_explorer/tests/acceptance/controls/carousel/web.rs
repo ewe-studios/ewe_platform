@@ -118,6 +118,24 @@ impl WebCarousel<'_> {
             .unwrap_or(true)
     }
 
+    fn dispatch_wheel(&self, section: Section, dx: i32, dy: i32) -> bool {
+        let id = section.id();
+        let script = format!(
+            r"(() => {{
+                const el = document.getElementById('{id}');
+                if (!el) return false;
+                const ev = new WheelEvent('wheel', {{ deltaX: {dx}, deltaY: {dy}, bubbles: true, cancelable: true }});
+                el.dispatchEvent(ev);
+                return ev.defaultPrevented;
+            }})()"
+        );
+        self.page
+            .eval(&script)
+            .ok()
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+    }
+
     fn read_example(&self, section: Section) -> Example {
         let data = self.query_example_dom(section);
         parse_example(section, &data)
@@ -497,6 +515,97 @@ impl Gallery for WebCarousel<'_> {
                 click(self.page, "controlled-last");
                 self.wait_for_position(section, max_pos);
             }
+            Navigation::WheelNext => {
+                let (dx, dy) = if section == Section::Vertical {
+                    (0, 120)
+                } else {
+                    (120, 0)
+                };
+                let prevented = self.dispatch_wheel(section, dx, dy);
+                if prevented {
+                    let expected = if section == Section::Looping && current == max_pos {
+                        0
+                    } else {
+                        (current + 1).min(max_pos)
+                    };
+                    self.wait_for_position(section, expected);
+                } else {
+                    std::thread::sleep(std::time::Duration::from_millis(60));
+                }
+                return Visit {
+                    example: self.read_example(section),
+                    effect: Effect::Wheel {
+                        default_prevented: prevented,
+                    },
+                };
+            }
+            Navigation::WheelPrevious => {
+                let (dx, dy) = if section == Section::Vertical {
+                    (0, -120)
+                } else {
+                    (-120, 0)
+                };
+                let prevented = self.dispatch_wheel(section, dx, dy);
+                if prevented {
+                    let expected = if section == Section::Looping && current == 0 {
+                        max_pos
+                    } else {
+                        current.saturating_sub(1)
+                    };
+                    self.wait_for_position(section, expected);
+                } else {
+                    std::thread::sleep(std::time::Duration::from_millis(60));
+                }
+                return Visit {
+                    example: self.read_example(section),
+                    effect: Effect::Wheel {
+                        default_prevented: prevented,
+                    },
+                };
+            }
+            Navigation::WheelCrossAxis => {
+                let (dx, dy) = if section == Section::Vertical {
+                    (120, 0)
+                } else {
+                    (0, 120)
+                };
+                let prevented = self.dispatch_wheel(section, dx, dy);
+                std::thread::sleep(std::time::Duration::from_millis(60));
+                return Visit {
+                    example: self.read_example(section),
+                    effect: Effect::Wheel {
+                        default_prevented: prevented,
+                    },
+                };
+            }
+            Navigation::WheelDiagonalCrossAxis => {
+                let (dx, dy) = if section == Section::Vertical {
+                    (120, 20)
+                } else {
+                    (20, 120)
+                };
+                let prevented = self.dispatch_wheel(section, dx, dy);
+                std::thread::sleep(std::time::Duration::from_millis(60));
+                return Visit {
+                    example: self.read_example(section),
+                    effect: Effect::Wheel {
+                        default_prevented: prevented,
+                    },
+                };
+            }
+            Navigation::WheelPair => {
+                let (dx, dy) = if section == Section::Vertical {
+                    (0, 120)
+                } else {
+                    (120, 0)
+                };
+                let _ = self.dispatch_wheel(section, dx, dy);
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                let _ = self.dispatch_wheel(section, dx, dy);
+                let expected = (current + 1).min(max_pos);
+                self.wait_for_position(section, expected);
+                std::thread::sleep(std::time::Duration::from_millis(80));
+            }
             _ => panic!("Unsupported Web Carousel navigation action"),
         }
         Visit {
@@ -557,4 +666,13 @@ web_cases!(
     last,
     first,
     controlled_previous,
+    wheel_pair,
+    vertical_wheel_next,
+    vertical_wheel_previous,
+    horizontal_wheel_next,
+    horizontal_wheel_previous,
+    horizontal_wheel_cross_axis_ignored,
+    horizontal_wheel_diagonal_cross_axis_ignored,
+    vertical_wheel_cross_axis_ignored,
+    vertical_wheel_boundary_passes_scroll,
 );

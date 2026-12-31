@@ -12,6 +12,9 @@ pub struct OAuthClient {
     pub redirect_uris: Vec<String>,
     pub grant_types: Vec<String>,
     pub scopes: Vec<String>,
+    /// Allowed token audiences (`aud`). When empty, only `self.id` is allowed.
+    #[serde(default)]
+    pub allowed_audiences: Vec<String>,
     pub is_public: bool,
     pub created_at: i64,
 }
@@ -38,6 +41,18 @@ impl OAuthClient {
         scope
             .split_whitespace()
             .all(|s| self.scopes.iter().any(|cs| cs == s))
+    }
+
+    /// Return `true` when this client may mint tokens for `aud`.
+    ///
+    /// When `allowed_audiences` is empty, only `self.id` is permitted.
+    #[must_use]
+    pub fn allows_audience(&self, aud: &str) -> bool {
+        if self.allowed_audiences.is_empty() {
+            aud == self.id
+        } else {
+            self.allowed_audiences.iter().any(|allowed| allowed == aud)
+        }
     }
 }
 

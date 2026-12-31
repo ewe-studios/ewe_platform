@@ -36,6 +36,30 @@ pub mod native;
 #[cfg(feature = "server")]
 pub mod server;
 
+/// Platform ownership first-time setup (Story 00).
+#[cfg(feature = "server")]
+pub mod ownership;
+
+/// Tenant role and ownership management (Story 02, Feature 00).
+#[cfg(feature = "server")]
+pub mod company_access;
+
+/// Tenant member invitation and linked method inspection (Story 02, Feature 01).
+#[cfg(feature = "server")]
+pub mod manage_company_members;
+
+/// Tenant invitation acceptance, setup, and suspension checks (Story 02, Feature 02).
+#[cfg(feature = "server")]
+pub mod accept_company_invitation;
+
+/// Tenant application sign-in and report authorization (Story 03, Feature 00).
+#[cfg(feature = "server")]
+pub mod application_sign_in;
+
+/// Tenant and central administration account boundaries (Story 03, Feature 01).
+#[cfg(feature = "server")]
+pub mod company_account_boundaries;
+
 #[cfg(all(
     target_family = "wasm",
     any(feature = "wasm-bindgen-oauth", feature = "wasm-bindgen-session")
@@ -62,6 +86,11 @@ pub use shared::types::{
 pub use shared::jwt::{
     JwtAlgorithm, JwtError, JwtManager, JwtSigningKey, JwtToken, JwtVerifier, JwtVerifierConfig,
     PublicKeySource, VerifiedClaims,
+};
+pub use shared::secevent::{
+    SecurityEventKind, SecurityEventSubject, SecurityEventToken, EVENT_ACCOUNT_DISABLED,
+    EVENT_ACCOUNT_ENABLED, EVENT_ACCOUNT_PURGED, EVENT_IDENTIFIER_CHANGED, EVENT_IDENTITY_MERGED,
+    SECEVENT_TYP, SUBJECT_FORMAT_ISS_SUB,
 };
 
 // Feature 02: JWKS Manager
@@ -92,7 +121,8 @@ pub use shared::auth_session::{
 };
 pub use shared::middleware::{
     extract_bearer_token, extract_session_token, has_scope, optional_auth, require_auth,
-    AuthContext, GuardResult,
+    require_auth_async, require_auth_with_revocation, AsyncRevocationChecker, AuthContext,
+    GuardResult, InMemoryRevocationList, RevocationChecker,
 };
 
 pub use shared::oauth::TokenResponse;
@@ -102,6 +132,8 @@ pub use shared::session::{Session, SessionConfig, SessionError, SessionManager};
 pub use shared::two_factor::{
     BackupCodeSet, TOTPSecret, TotpAlgorithm, TwoFactorChallenge, TwoFactorError,
 };
+#[cfg(feature = "webauthn")]
+pub use shared::webauthn;
 
 // Auth primitives shared by every server (spec 86).
 pub use server_credential::{

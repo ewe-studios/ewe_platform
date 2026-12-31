@@ -110,6 +110,7 @@ manifests = [
   "backends/foundation_ai_agentrpc/examples/cf-agent-rpc/Cargo.toml",
   "backends/foundation_ai/examples/cf-cloud-provider/Cargo.toml",
   "backends/foundation_auth/examples/cf-login-app/Cargo.toml",
+  "backends/foundation_auth/examples/cf-multitenant-auth-app/Cargo.toml",
   "backends/foundation_sandbox/examples/cf-sandbox-demo/Cargo.toml",
   "backends/foundation_core/examples/cf-valtron-counter/Cargo.toml",
   "backends/foundation_promise/examples/cf-promise/Cargo.toml",
@@ -249,6 +250,8 @@ timeout-minutes = 20
 
 [packages.foundation_cedar]
 fmt = "enforce"
+wasm = "enforce"
+wasm-runs = ["", "db"]
 
 [packages.foundation_conditional]
 fmt = "enforce"
@@ -581,7 +584,13 @@ wasm-runs = [
   # The async session manager (D1 path). `turso` stays on to keep the
   # native-only Turso gates excluded on wasm32 (issue #2071).
   "--no-default-features --features wasm-bindgen-session,turso",
+  # The portable identity provider server core and pure-Rust WebAuthn verifier.
+  "--no-default-features --features server,wasm,webauthn",
 ]
+
+[packages.foundation_email]
+wasm = "enforce"
+wasm-runs = ["wasm,wasm-cf-binding,aws-ses"]
 
 [packages.foundation_http]
 # Run the portable HTTP client fixtures on Windows. Server fixtures require Unix.

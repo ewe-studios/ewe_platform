@@ -69,17 +69,23 @@ public struct EventInput: Sendable {
     store.error(code, message)
   }
 
-  public func send(_ event: EventId, node: UInt32, value: String = "", checked: Bool = false) {
-    submit(event, node: node, value: value, checked: checked, json: nil)
+  public func send(
+    _ event: EventId, node: UInt32, value: String = "", checked: Bool = false,
+    onAccepted: (@MainActor () -> Void)? = nil
+  ) {
+    submit(event, node: node, value: value, checked: checked, json: nil, onAccepted: onAccepted)
   }
 
   /// Submit a value defined by the form author with the state of the triggering control.
   public func sendStructured<E: Encodable>(_ event: EventId, node: UInt32, value: E) throws {
     let data = try JSONEncoder().encode(value)
-    submit(event, node: node, value: "", checked: false, json: data)
+    submit(event, node: node, value: "", checked: false, json: data, onAccepted: nil)
   }
 
-  private func submit(_ event: EventId, node: UInt32, value: String, checked: Bool, json: Data?) {
+  private func submit(
+    _ event: EventId, node: UInt32, value: String, checked: Bool, json: Data?,
+    onAccepted: (@MainActor () -> Void)?
+  ) {
     guard let n = store.record(node), let reference = n.actions[event] else { return }
     let isSearch = n.kind == .searchInput && event == .change && json == nil
     if isSearch && !activeSearches.insert(node).inserted {
@@ -115,7 +121,13 @@ public struct EventInput: Sendable {
       }
       do {
         if let reply = try await core.trigger(reference: reference, event: input) {
-          store.receive(reply)
+          let errorsBefore = store.errorLog.count
+          let applied = store.receive(reply)
+          if applied && store.errorLog.count == errorsBefore {
+            onAccepted?()
+          }
+        } else {
+          onAccepted?()
         }
       } catch { store.error("ActionFailed", String(describing: error)) }
     }

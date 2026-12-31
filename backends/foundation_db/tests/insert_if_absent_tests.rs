@@ -10,7 +10,10 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 
 use foundation_core::valtron::{valtron_test, BlockingFutureExt};
-use foundation_db::{JsonFileStorage, KeyValueStore, MemoryJsonStore, MemoryStorage, TursoStorage};
+use foundation_db::{
+    DoSqlStore, JsonFileStorage, KeyValueStore, MemoryJsonStore, MemoryStorage, SqliteDoSql,
+    TursoStorage,
+};
 use tempfile::TempDir;
 
 const THREADS: usize = 16;
@@ -86,6 +89,20 @@ fn turso_insert_if_absent_is_atomic() {
     let store = TursoStorage::in_memory(foundation_context::Ctx::host())
         .block()
         .expect("in-memory Turso store");
+    check_insert_if_absent(store);
+}
+
+#[valtron_test(threads = 8, timeout = 60000)]
+fn do_sql_insert_if_absent_is_atomic() {
+    let store = async move {
+        let engine = SqliteDoSql::in_memory(foundation_context::Ctx::host())
+            .await
+            .expect("in-memory DO SQL engine");
+        let s = DoSqlStore::new(Arc::new(engine), "insert_test");
+        s.init_schema().await.expect("DO SQL schema");
+        s
+    }
+    .block();
     check_insert_if_absent(store);
 }
 

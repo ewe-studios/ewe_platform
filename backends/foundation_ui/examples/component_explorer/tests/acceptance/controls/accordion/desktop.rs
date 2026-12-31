@@ -11,7 +11,7 @@ macro_rules! route {
                 #[valtron_test]
                 fn $case(){
                     block_on_future_scoped(async {
-                        Steps(Accordion::open($server).await).$case();
+                        Steps(Accordion::open($server).await).$case().await;
                     });
                 }
             )+

@@ -178,6 +178,17 @@ This file contains project rules. The shared agent configuration is in `.agents/
     Inspect 100% of updated Portable Network Graphics (PNG) files against the true golden reference before committing.
     Never inspect only a two-image sample when multiple baseline images change.
 
+22. **Never mark compiled-only (`--no-run`) tests as `PASS`.**
+    Compiling a test binary proves syntax only, not runtime behavior or visual correctness.
+    For `ewe-ui`, visual testing, and general testing, a task or component passes only when tests execute live.
+    An `ewe-ui` component passes only when Desktop, Web, Android, and iOS behavior and visual tests run live on each host.
+    Run mobile suites with `foundation-ci mobile-test` using per-device locking on Android emulators and iOS simulators.
+    Per-device locking runs mobile suites sequentially so concurrent runs never clobber shared devices.
+    Compare every visual test live against its true golden reference, never against a self-captured screenshot of its previous self:
+    - Android `Material`: audited Material Design 3 Figma references.
+    - iOS: audited Apple HIG Figma references.
+    - `GPUIKit` and Web: audited Desktop GPUI references.
+
 ---
 
 ## Migration Notice

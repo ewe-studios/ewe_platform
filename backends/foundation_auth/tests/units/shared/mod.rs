@@ -6,6 +6,7 @@ pub mod introspection;
 pub mod jwks;
 mod jwt_release_compatibility;
 pub mod middleware;
+pub mod secevent;
 pub mod session;
 pub mod two_factor;
 pub mod upstream_client;

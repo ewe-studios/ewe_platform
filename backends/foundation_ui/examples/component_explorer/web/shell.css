@@ -544,6 +544,10 @@ body:has(.gallery-shell) {
   --ewe-cal-range-hover-bg: #e5e5e5;
   --ewe-cal-selected-bg: #171717;
   --ewe-cal-selected-fg: #fafafa;
+  --ewe-checkbox-disabled-fill: #808080;
+  --ewe-checkbox-disabled-border: #6B6E78;
+  --ewe-checkbox-disabled-label: #71717A;
+  --ewe-checkbox-disabled-check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.25 6.25L4.75 8.75L9.75 3.25' stroke='%23FFFFFF' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   display: flex;
   flex-direction: column;
   inline-size: 100%;
@@ -575,6 +579,10 @@ body:has(.gallery-shell) {
     --ewe-cal-range-hover-bg: #2a2a2a;
     --ewe-cal-selected-bg: #fafafa;
     --ewe-cal-selected-fg: #171717;
+    --ewe-checkbox-disabled-fill: #71717A;
+    --ewe-checkbox-disabled-border: #52525B;
+    --ewe-checkbox-disabled-label: #A1A1AA;
+    --ewe-checkbox-disabled-check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.25 6.25L4.75 8.75L9.75 3.25' stroke='%2318181B' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
 
@@ -601,6 +609,10 @@ body:has(.gallery-shell) {
     --ewe-cal-range-hover-bg: #2a2a2a;
     --ewe-cal-selected-bg: #fafafa;
     --ewe-cal-selected-fg: #171717;
+    --ewe-checkbox-disabled-fill: #71717A;
+    --ewe-checkbox-disabled-border: #52525B;
+    --ewe-checkbox-disabled-label: #A1A1AA;
+    --ewe-checkbox-disabled-check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.25 6.25L4.75 8.75L9.75 3.25' stroke='%2318181B' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
 
@@ -627,6 +639,10 @@ body:has(.gallery-shell) {
   --ewe-cal-range-hover-bg: #2a2a2a;
   --ewe-cal-selected-bg: #fafafa;
   --ewe-cal-selected-fg: #171717;
+  --ewe-checkbox-disabled-fill: #71717A;
+  --ewe-checkbox-disabled-border: #52525B;
+  --ewe-checkbox-disabled-label: #A1A1AA;
+  --ewe-checkbox-disabled-check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.25 6.25L4.75 8.75L9.75 3.25' stroke='%2318181B' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* Match GPUI/Taffy positioning context on stacks without overriding explicit position rules */
@@ -1392,11 +1408,51 @@ body:has(.gallery-shell) {
   white-space: nowrap;
 }
 
-.gallery-shell .ewe-checkbox-label:has(> input:disabled),
+.gallery-shell .ewe-checkbox-label {
+  white-space: normal;
+  align-items: flex-start;
+  max-width: 100%;
+}
+
+.gallery-shell .ewe-checkbox-label > input.ewe-checkbox {
+  margin-block-start: 1px;
+}
+
 .gallery-shell .ewe-radio-label:has(> input:disabled),
 .gallery-shell .ewe-toggle-label:has(> input:disabled) {
   opacity: 0.5;
   cursor: default;
+}
+
+.gallery-shell .ewe-checkbox-label:has(> input:disabled) {
+  cursor: default;
+}
+
+.gallery-shell .ewe-checkbox-label:has(> input:disabled) > span {
+  opacity: 1;
+  color: var(--ewe-checkbox-disabled-label);
+}
+
+.gallery-shell input.ewe-checkbox:disabled,
+.gallery-shell input.ewe-checkbox.kit-checkbox-disabled {
+  appearance: none;
+  -webkit-appearance: none;
+  opacity: 1;
+  box-sizing: border-box;
+  border-radius: 3px;
+  border: 1.5px solid var(--ewe-checkbox-disabled-border);
+  background: transparent;
+  cursor: default;
+}
+
+.gallery-shell input.ewe-checkbox:disabled:checked,
+.gallery-shell input.ewe-checkbox.kit-checkbox-disabled:checked {
+  border-color: var(--ewe-checkbox-disabled-fill);
+  background-color: var(--ewe-checkbox-disabled-fill);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 75% 75%;
+  background-image: var(--ewe-checkbox-disabled-check-icon);
 }
 
 .gallery-shell input.ewe-checkbox,
@@ -2531,6 +2587,10 @@ dialog.ewe-modal.sheet .sheet-body {
 .gallery-shell .att-toast,
 .gallery-shell .kit-confirm-toast {
   pointer-events: auto;
+}
+
+.gallery-shell .toast-expire {
+  display: none;
 }
 
 .gallery-shell :is(.toast-top-left, .notification-top-left) {

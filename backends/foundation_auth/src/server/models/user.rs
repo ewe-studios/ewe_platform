@@ -1,5 +1,6 @@
 //! User entity for the `IdP` server.
 
+use crate::server::config::IdpConfig;
 use crate::shared::clock::now_millis;
 use foundation_context::Ctx;
 use serde::{Deserialize, Serialize};
@@ -51,6 +52,42 @@ impl User {
     #[must_use]
     pub fn is_deleted(&self) -> bool {
         self.deleted_at.is_some()
+    }
+
+    /// Return the role string stored in `metadata["role"]`, if present.
+    #[must_use]
+    pub fn role(&self) -> Option<&str> {
+        self.metadata
+            .as_ref()
+            .and_then(|m| m.get("role"))
+            .and_then(serde_json::Value::as_str)
+    }
+
+    /// Return `true` when the user has the `admin` role or matches a bootstrap admin email.
+    #[must_use]
+    pub fn is_admin(&self, config: &IdpConfig) -> bool {
+        self.role() == Some("admin") || config.is_bootstrap_admin(&self.email)
+    }
+
+    /// Return the disablement timestamp stored in `metadata["disabled_at"]`, if present.
+    #[must_use]
+    pub fn disabled_at(&self) -> Option<i64> {
+        self.metadata
+            .as_ref()
+            .and_then(|m| m.get("disabled_at"))
+            .and_then(serde_json::Value::as_i64)
+    }
+
+    /// Return `true` when the account is disabled via `metadata["disabled_at"]`.
+    #[must_use]
+    pub fn is_disabled(&self) -> bool {
+        self.disabled_at().is_some()
+    }
+
+    /// Return `true` when the account is not deleted, not disabled, and not locked.
+    #[must_use]
+    pub fn is_active(&self, ctx: &Ctx) -> bool {
+        !self.is_deleted() && !self.is_disabled() && !self.is_locked(ctx)
     }
 
     #[must_use]

@@ -720,49 +720,58 @@ impl ColorSelect {
         self.preview = self.saved;
         self.channels = ColorChannels::from_rgb(self.saved.unwrap_or(RgbColor::new(0)));
         self.channels.alpha = self.alpha;
-        self.draft = self
-            .saved
-            .map_or_else(String::new, RgbColor::to_uppercase_hex);
+        self.draft = self.saved.map_or_else(String::new, |color| {
+            color.to_uppercase_hex_with_alpha(self.alpha)
+        });
     }
 
     /// Show a swatch until a click or another preview.
     pub fn preview(&mut self, value: RgbColor) {
         self.preview = Some(value);
         self.channels = ColorChannels::from_rgb(value);
-        self.draft = value.to_uppercase_hex();
+        self.draft = value.to_uppercase_hex_with_alpha(self.channels.alpha);
     }
 
     /// Retain incomplete drafts without discarding the last valid preview.
     pub fn edit(&mut self, text: &str) {
         alloc::borrow::ToOwned::clone_into(text, &mut self.draft);
-        if let Some(value) = RgbColor::parse(text) {
+        if let Some((value, alpha)) = RgbColor::parse_with_alpha(text) {
             self.preview = Some(value);
             self.channels = ColorChannels::from_rgb(value);
+            self.channels.alpha = alpha;
         }
     }
 
     /// Commit a valid draft. Return whether the saved value changed.
     pub fn confirm(&mut self) -> bool {
-        let Some(color) = RgbColor::parse(&self.draft) else {
+        let Some((color, alpha)) = RgbColor::parse_with_alpha(&self.draft) else {
             return false;
         };
-        let changed = self.saved != Some(color) || self.alpha != self.channels.alpha;
+        let changed = self.saved != Some(color) || self.alpha != alpha;
         self.saved = Some(color);
-        self.alpha = self.channels.alpha;
+        self.alpha = alpha;
         self.dismiss();
         changed
     }
 
     /// Apply the sliders immediately. Reject invalid ranges without changing the field.
     pub fn adjust(&mut self, channels: ColorChannels) -> bool {
-        let Some(color) = channels.rgb() else {
+        let Some(computed) = channels.rgb() else {
             return false;
+        };
+        let same_hsl = channels.hue == self.channels.hue
+            && channels.saturation == self.channels.saturation
+            && channels.lightness == self.channels.lightness;
+        let color = if same_hsl {
+            self.preview.or(self.saved).unwrap_or(computed)
+        } else {
+            computed
         };
         self.saved = Some(color);
         self.preview = Some(color);
         self.channels = channels;
         self.alpha = channels.alpha;
-        self.draft = color.to_uppercase_hex();
+        self.draft = color.to_uppercase_hex_with_alpha(channels.alpha);
         true
     }
 
@@ -778,7 +787,7 @@ impl ColorSelect {
         let committed = self.committed();
         let label: HtmlText = committed.map_or_else(
             || options.placeholder.clone(),
-            |color| color.to_uppercase_hex().into(),
+            |color| color.to_uppercase_hex_with_alpha(self.opacity()).into(),
         );
         let value_class = if committed.is_some() {
             "kit-combo-label picker-value"
@@ -1053,7 +1062,7 @@ pub(super) fn render_color_card(
     );
     let hex_text: HtmlText = committed.map_or_else(
         || labels.placeholder.clone(),
-        |color| color.to_uppercase_hex().into(),
+        |color| color.to_uppercase_hex_with_alpha(alpha).into(),
     );
 
     let title = labeled_text(

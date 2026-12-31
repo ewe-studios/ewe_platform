@@ -42,6 +42,7 @@ fn test_client() -> OAuthClient {
         redirect_uris: vec!["https://app.example.com/cb".into()],
         grant_types: vec!["authorization_code".into()],
         scopes: vec!["openid".into(), "profile".into()],
+        allowed_audiences: Vec::new(),
         is_public: false,
         created_at: 0,
     }

@@ -762,12 +762,11 @@ function computeFlowLayout(ctx, guides, bounds, style) {
   ctx.font = "10px system-ui, -apple-system, sans-serif";
   const width = Math.max(1, bounds.w);
   const cap = width * 0.22;
-  const edgePad = 4;
   let left = 0, right = 0;
   for (const item of items) {
     if (item.node.side === "above") continue;
     for (const line of item.lines) {
-      const m = ctx.measureText(line.text).width + 6 + edgePad;
+      const m = ctx.measureText(line.text).width + 6;
       if (item.node.side === "left") left = Math.min(cap, Math.max(left, m));
       else right = Math.min(cap, Math.max(right, m));
     }
@@ -797,10 +796,11 @@ function mapFlowX(layout, x) {
 
 function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
   if (!flowLayout || opacity <= 0) return;
-  const edgePad = 4;
   ctx.save();
   ctx.textBaseline = "top";
   ctx.font = "10px system-ui, -apple-system, sans-serif";
+
+  const intersects = (a, b) => a && b && a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 
   // Arrange caption blocks first so middle labels tighten cleanly beside nearby figures.
   const blocks = [];
@@ -814,19 +814,19 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
     if (item.node.side === "left") {
       anchor = rect.x - 6;
       top = sideTop;
-      available = Math.max(12, rect.x - (bounds.x + edgePad) - 6);
+      available = Math.max(12, rect.x - bounds.x - 6);
       align = "right";
     } else if (item.node.side === "right") {
       anchor = rect.x + rect.w + 6;
       top = sideTop;
-      available = Math.max(12, (bounds.x + bounds.w - edgePad) - (rect.x + rect.w) - 6);
+      available = Math.max(12, (bounds.x + bounds.w) - (rect.x + rect.w) - 6);
       align = "left";
     } else {
       anchor = rect.x + rect.w / 2;
       top = Math.max(bounds.y, rect.y - height - 2);
       available = Math.max(
         24,
-        Math.min(anchor - (bounds.x + edgePad), (bounds.x + bounds.w - edgePad) - anchor) * 2,
+        Math.min(anchor - bounds.x, (bounds.x + bounds.w) - anchor) * 2,
       );
       align = "center";
     }
@@ -841,10 +841,32 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
       else figures.push(box);
       y += 12;
     }
-    blocks.push({ item, anchor, top, available, nameWidth: available, align, figures, nameBox });
+    const blk = { item, anchor, top, available, nameWidth: available, align, figures, nameBox };
+    if (item.node.side === "above" && blk.nameBox) {
+      while (true) {
+        let minTop = Infinity;
+        for (const placed of blocks) {
+          for (const rectBox of placed.figures) {
+            if (blk.figures.some(fig => intersects(fig, rectBox))) {
+              minTop = Math.min(minTop, rectBox.t);
+            }
+          }
+        }
+        if (!Number.isFinite(minTop)) break;
+        const shift = blk.nameBox.b + 2 - minTop;
+        if (shift <= 0 || blk.top - shift < bounds.y) break;
+        blk.top -= shift;
+        blk.nameBox.t -= shift;
+        blk.nameBox.b -= shift;
+        for (const fig of blk.figures) {
+          fig.t -= shift;
+          fig.b -= shift;
+        }
+      }
+    }
+    blocks.push(blk);
   }
 
-  const overlaps = (a, b) => a && b && a.l < b.r + 4 && a.r + 4 > b.l && a.t < b.b && a.b > b.t;
   for (let i = 0; i < blocks.length; i++) {
     const blk = blocks[i];
     if (blk.item.node.side !== "above" || !blk.nameBox) continue;
@@ -853,15 +875,15 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
       if (i === j) continue;
       const other = blocks[j];
       for (const fig of other.figures) {
-        if (overlaps(blk.nameBox, fig)) {
+        if (intersects(blk.nameBox, fig)) {
           const half = Math.max(blk.anchor - fig.r, fig.l - blk.anchor);
-          limit = Math.min(limit, Math.max(20, half * 2 - 8));
+          limit = Math.min(limit, Math.max(20, half * 2 - 1));
         }
       }
-      if (other.nameBox && overlaps(blk.nameBox, other.nameBox)) {
+      if (other.nameBox && intersects(blk.nameBox, other.nameBox)) {
         const dist = Math.abs(blk.anchor - (other.nameBox.l + other.nameBox.r) / 2);
         const reserved = Math.min(other.nameBox.w, dist);
-        limit = Math.min(limit, Math.max(20, dist * 2 - reserved - 6));
+        limit = Math.min(limit, Math.max(20, dist * 2 - reserved - 1));
       }
     }
     blk.nameWidth = limit;
@@ -877,14 +899,18 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
       ctx.font = `${fontSize}px system-ui, -apple-system, sans-serif`;
       if (line.kind === "name") {
         if (ctx.measureText(text).width > maxWidth) {
-          while (text.length > 1 && ctx.measureText(text + "…").width > maxWidth) {
+          while (text.length > 0 && ctx.measureText(text + "…").width > maxWidth) {
             text = text.slice(0, -1);
+          }
+          if (!text.length) {
+            y += 12;
+            continue;
           }
           text = text + "…";
         }
       } else {
         while (fontSize > 8 && ctx.measureText(text).width > maxWidth) {
-          fontSize -= 0.5;
+          fontSize = Math.max(8, fontSize - 0.25);
           ctx.font = `${fontSize}px system-ui, -apple-system, sans-serif`;
         }
       }

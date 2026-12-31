@@ -18,6 +18,35 @@ fn server_spec(name: &str) -> StillVisualSpec {
         .with_render_mode(VisualRenderMode::ServerRendered)
 }
 
+fn click_and_wait_mutation(page: &WebVisualPage<'_>, id: &str) {
+    page.eval(
+        "(() => { \
+            window.__eweAccordionVisualMutated = false; \
+            if (window.__eweAccordionVisualObserver) { \
+                window.__eweAccordionVisualObserver.disconnect(); \
+            } \
+            const root = document.getElementById('application') || document.body; \
+            const obs = new MutationObserver(() => { window.__eweAccordionVisualMutated = true; }); \
+            obs.observe(root, { childList: true, subtree: true, attributes: true, characterData: true }); \
+            window.__eweAccordionVisualObserver = obs; \
+        })()",
+    );
+    page.click_id(id);
+    page.wait_for_condition(
+        &format!("DOM mutation after clicking #{id}"),
+        "window.__eweAccordionVisualMutated === true",
+    );
+    page.eval(
+        "(() => { \
+            if (window.__eweAccordionVisualObserver) { \
+                window.__eweAccordionVisualObserver.disconnect(); \
+                window.__eweAccordionVisualObserver = null; \
+            } \
+        })()",
+    );
+    page.settle_reactive();
+}
+
 fn assert_section_light_and_dark(
     page: &WebVisualPage<'_>,
     config: VisualCaptureConfig,
@@ -107,9 +136,17 @@ fn accordion_web_expand_content_and_controls() {
         );
 
         page.set_theme("light");
-        page.click_id("accordion-switch");
-        page.click_id("accordion-checkbox");
-        page.settle_reactive();
+        click_and_wait_mutation(page, "accordion-switch");
+        page.wait_for_condition(
+            "accordion switch checked",
+            "Boolean(document.getElementById('accordion-switch')?.checked)",
+        );
+        click_and_wait_mutation(page, "accordion-checkbox");
+        page.wait_for_condition(
+            "accordion checkbox checked",
+            "Boolean(document.getElementById('accordion-checkbox')?.checked)",
+        );
+        std::thread::sleep(std::time::Duration::from_millis(250));
         page.assert_no_errors("accordion-web-content-controls-active");
 
         let active_controls = page
@@ -140,6 +177,7 @@ fn accordion_web_size_and_options_menus() {
             "Boolean(document.getElementById('accordion-size-choices'))",
         );
         page.settle_reactive();
+        std::thread::sleep(std::time::Duration::from_millis(250));
         page.assert_no_errors("accordion-web-size-menu-light");
 
         let size_menu_light = page
@@ -148,6 +186,7 @@ fn accordion_web_size_and_options_menus() {
         assert_still_matches(&server_spec("size-menu-light"), &size_menu_light);
 
         page.set_theme("dark");
+        std::thread::sleep(std::time::Duration::from_millis(250));
         page.assert_no_errors("accordion-web-size-menu-dark");
         let size_menu_dark = page
             .capture_element("#accordion-size-choices")
@@ -161,6 +200,10 @@ fn accordion_web_size_and_options_menus() {
         page.set_theme("light");
         page.click_id("accordion-size-xsmall");
         page.wait_for_text("accordion-size", "Size: XSmall");
+        page.wait_for_condition(
+            "accordion size menu closed after XSmall",
+            "!document.getElementById('accordion-size-choices')",
+        );
         page.settle_reactive();
         let xsmall_png = page
             .capture_element("#accordion-default-section")
@@ -174,6 +217,10 @@ fn accordion_web_size_and_options_menus() {
         );
         page.click_id("accordion-size-large");
         page.wait_for_text("accordion-size", "Size: Large");
+        page.wait_for_condition(
+            "accordion size menu closed after Large",
+            "!document.getElementById('accordion-size-choices')",
+        );
         page.settle_reactive();
         let large_png = page
             .capture_element("#accordion-default-section")
@@ -190,6 +237,7 @@ fn accordion_web_size_and_options_menus() {
             "Boolean(document.getElementById('accordion-options-choices'))",
         );
         page.settle_reactive();
+        std::thread::sleep(std::time::Duration::from_millis(250));
         page.assert_no_errors("accordion-web-options-menu-light");
 
         let options_menu = page
@@ -198,6 +246,10 @@ fn accordion_web_size_and_options_menus() {
         assert_still_matches(&server_spec("options-menu-light"), &options_menu);
 
         page.click_id("accordion-option-icons");
+        page.wait_for_condition(
+            "accordion options menu closed after Icons",
+            "!document.getElementById('accordion-options-choices') && Boolean(document.getElementById('accordion-accessible-icon'))",
+        );
         page.settle_reactive();
         page.click_id("accordion-options");
         page.wait_for_condition(
@@ -205,6 +257,10 @@ fn accordion_web_size_and_options_menus() {
             "Boolean(document.getElementById('accordion-options-choices'))",
         );
         page.click_id("accordion-option-bordered");
+        page.wait_for_condition(
+            "accordion options menu closed after Bordered",
+            "!document.getElementById('accordion-options-choices')",
+        );
         page.settle_reactive();
         page.assert_no_errors("accordion-web-icons-bordered-light");
 
