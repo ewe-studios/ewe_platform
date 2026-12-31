@@ -105,6 +105,8 @@ foundation_deployment_platform = { path = "../foundation_deployment_platform", v
 foundation_deployment_docker = { path = "../foundation_deployment_docker", version = "0.2.0", default-features = false, features = ["docker"], optional = true }
 foundation_diskimage = { path = "../foundation_diskimage", version = "0.0.1", optional = true }
 ext4-view = { workspace = true, optional = true }
+# Secret-free manifest parsing (`secrets.toml` and `secrets.yaml`) for Worker deploys.
+foundation_secrets = { workspace = true, optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 foundation_nativeapis = { workspace = true, optional = true }
@@ -192,7 +194,7 @@ artifacts-remote = [
 # feature pulls the signal handle of `agent_sandbox run` and the HTTP server of
 # `serve`; it pulls no C TLS library, so the guest stays a static musl
 # program (decision D11).
-deploy-cloudflare-cli = ["cli", "deployment-project-task", "workload-client"]
+deploy-cloudflare-cli = ["cli", "deployment-project-task", "workload-client", "dep:foundation_secrets"]
 workload-client = ["control", "artifacts", "deployment-registry-files"]
 cli = [
     "dep:clap",

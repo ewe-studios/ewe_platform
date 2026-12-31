@@ -97,6 +97,24 @@ pub struct SendEmailBind {
     pub allowed_destination_addresses: Vec<String>,
 }
 
+/// One Cloudflare D1 database binding declared in a `Sandboxfile`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct D1Bind {
+    /// The binding name exposed to the Worker.
+    pub name: String,
+    /// The Cloudflare D1 database identifier.
+    pub database_id: String,
+}
+
+/// One Cloudflare Worker service binding declared in a `Sandboxfile`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServiceBind {
+    /// The binding name exposed to the Worker.
+    pub name: String,
+    /// The target Cloudflare Worker service name.
+    pub service: String,
+}
+
 /// One Durable Object migration declared in a `Sandboxfile`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DurableObjectMigrate {
@@ -126,6 +144,10 @@ pub struct EweCloudflareInlineConfig {
     pub main: Option<PathBuf>,
     /// All `BIND DO` directives in file order.
     pub bindings: Vec<DurableObjectBind>,
+    /// All `BIND D1` directives in file order.
+    pub d1_bindings: Vec<D1Bind>,
+    /// All `BIND SERVICE` directives in file order.
+    pub service_bindings: Vec<ServiceBind>,
     /// All `BIND SEND_EMAIL` directives in file order.
     pub send_email_bindings: Vec<SendEmailBind>,
     /// All `MIGRATE` directives in file order.
@@ -188,6 +210,10 @@ pub enum StepKind {
     Main(String),
     /// One Durable Object binding for an `ewe/Cloudflare` Worker.
     BindDo(DurableObjectBind),
+    /// One Cloudflare D1 database binding for an `ewe/Cloudflare` Worker.
+    BindD1(D1Bind),
+    /// One Cloudflare Worker service binding for an `ewe/Cloudflare` Worker.
+    BindService(ServiceBind),
     /// One Cloudflare Email Sending binding for an `ewe/Cloudflare` Worker.
     BindSendEmail(SendEmailBind),
     /// One Durable Object migration for an `ewe/Cloudflare` Worker.
@@ -322,6 +348,14 @@ impl Sandboxfile {
                     inline.bindings.push(bind.clone());
                     has_inline = true;
                 }
+                StepKind::BindD1(bind) => {
+                    inline.d1_bindings.push(bind.clone());
+                    has_inline = true;
+                }
+                StepKind::BindService(bind) => {
+                    inline.service_bindings.push(bind.clone());
+                    has_inline = true;
+                }
                 StepKind::BindSendEmail(bind) => {
                     inline.send_email_bindings.push(bind.clone());
                     has_inline = true;
@@ -410,6 +444,16 @@ fn print_step(step: &Step) -> String {
                 quote_token(&bind.class_name)
             ),
         },
+        StepKind::BindD1(bind) => format!(
+            "BIND D1 {} {}\n",
+            quote_token(&bind.name),
+            quote_token(&bind.database_id)
+        ),
+        StepKind::BindService(bind) => format!(
+            "BIND SERVICE {} {}\n",
+            quote_token(&bind.name),
+            quote_token(&bind.service)
+        ),
         StepKind::BindSendEmail(bind) => {
             let mut line = format!("BIND SEND_EMAIL {}", quote_token(&bind.name));
             if let Some(address) = &bind.destination_address {
@@ -983,85 +1027,149 @@ fn parse_config(rest: &str, line: u32) -> SandboxResult<StepKind> {
     Ok(StepKind::Config(path))
 }
 
-/// Parses a `BIND DO` or `BIND SEND_EMAIL` instruction.
+/// Parses a `BIND DO`, `BIND D1`, `BIND SERVICE`, or `BIND SEND_EMAIL` instruction.
 fn parse_bind(rest: &str, line: u32) -> SandboxResult<StepKind> {
     let mut words = Words::new(rest);
     let Some(kind) = words.next() else {
         return Err(invalid(
             line,
-            "BIND needs DO <binding_name> <class_name> [script_name] or SEND_EMAIL <binding_name> [destination_address ...]",
+            "BIND needs DO <binding_name> <class_name> [script_name], D1 <binding_name> <database_id>, SERVICE <binding_name> <service>, or SEND_EMAIL <binding_name> [destination_address ...]",
         ));
     };
     if kind.eq_ignore_ascii_case("DO") {
-        let Some(name) = words.next() else {
-            return Err(invalid(
-                line,
-                "BIND DO needs <binding_name> <class_name> [script_name]",
-            ));
-        };
-        let Some(class_name) = words.next() else {
-            return Err(invalid(
-                line,
-                "BIND DO needs <binding_name> <class_name> [script_name]",
-            ));
-        };
-        let script_name = words.next();
-        if words.next().is_some() {
-            return Err(invalid(
-                line,
-                "BIND DO takes <binding_name> <class_name> [script_name]",
-            ));
-        }
-        if name.is_empty() || class_name.is_empty() {
-            return Err(invalid(
-                line,
-                "BIND DO requires non-empty binding and class names",
-            ));
-        }
-        if script_name.as_deref().is_some_and(str::is_empty) {
-            return Err(invalid(line, "the BIND DO script name is empty"));
-        }
-        return Ok(StepKind::BindDo(DurableObjectBind {
-            name,
-            class_name,
-            script_name,
-        }));
+        return parse_bind_do(&mut words, line);
+    }
+    if kind.eq_ignore_ascii_case("D1") {
+        return parse_bind_d1(&mut words, line);
+    }
+    if kind.eq_ignore_ascii_case("SERVICE") {
+        return parse_bind_service(&mut words, line);
     }
     if kind.eq_ignore_ascii_case("SEND_EMAIL") {
-        let Some(name) = words.next() else {
-            return Err(invalid(
-                line,
-                "BIND SEND_EMAIL needs <binding_name> [destination_address ...]",
-            ));
-        };
-        if name.trim().is_empty() {
-            return Err(invalid(
-                line,
-                "BIND SEND_EMAIL requires a non-empty binding name",
-            ));
-        }
-        let mut addresses = Vec::new();
-        while let Some(address) = words.next() {
-            if address.trim().is_empty() {
-                return Err(invalid(
-                    line,
-                    "the BIND SEND_EMAIL destination address is empty",
-                ));
-            }
-            addresses.push(address);
-        }
-        let (destination_address, allowed_destination_addresses) = match addresses.len() {
-            0 => (None, Vec::new()),
-            1 => (addresses.into_iter().next(), Vec::new()),
-            _ => (None, addresses),
-        };
-        return Ok(StepKind::BindSendEmail(SendEmailBind {
-            name,
-            destination_address,
-            allowed_destination_addresses,
-        }));
+        return parse_bind_send_email(&mut words, line);
     }
-    Err(invalid(line, "BIND only supports DO or SEND_EMAIL"))
+    Err(invalid(
+        line,
+        "BIND only supports DO, D1, SERVICE, or SEND_EMAIL",
+    ))
+}
+
+fn parse_bind_do(words: &mut Words<'_>, line: u32) -> SandboxResult<StepKind> {
+    let Some(name) = words.next() else {
+        return Err(invalid(
+            line,
+            "BIND DO needs <binding_name> <class_name> [script_name]",
+        ));
+    };
+    let Some(class_name) = words.next() else {
+        return Err(invalid(
+            line,
+            "BIND DO needs <binding_name> <class_name> [script_name]",
+        ));
+    };
+    let script_name = words.next();
+    if words.next().is_some() {
+        return Err(invalid(
+            line,
+            "BIND DO takes <binding_name> <class_name> [script_name]",
+        ));
+    }
+    if name.is_empty() || class_name.is_empty() {
+        return Err(invalid(
+            line,
+            "BIND DO requires non-empty binding and class names",
+        ));
+    }
+    if script_name.as_deref().is_some_and(str::is_empty) {
+        return Err(invalid(line, "the BIND DO script name is empty"));
+    }
+    Ok(StepKind::BindDo(DurableObjectBind {
+        name,
+        class_name,
+        script_name,
+    }))
+}
+
+fn parse_bind_d1(words: &mut Words<'_>, line: u32) -> SandboxResult<StepKind> {
+    let Some(name) = words.next() else {
+        return Err(invalid(line, "BIND D1 needs <binding_name> <database_id>"));
+    };
+    let Some(database_id) = words.next() else {
+        return Err(invalid(line, "BIND D1 needs <binding_name> <database_id>"));
+    };
+    if words.next().is_some() {
+        return Err(invalid(line, "BIND D1 takes <binding_name> <database_id>"));
+    }
+    if name.trim().is_empty() || database_id.trim().is_empty() {
+        return Err(invalid(
+            line,
+            "BIND D1 requires non-empty binding and database identifier values",
+        ));
+    }
+    Ok(StepKind::BindD1(D1Bind { name, database_id }))
+}
+
+fn parse_bind_service(words: &mut Words<'_>, line: u32) -> SandboxResult<StepKind> {
+    let Some(name) = words.next() else {
+        return Err(invalid(
+            line,
+            "BIND SERVICE needs <binding_name> <service>",
+        ));
+    };
+    let Some(service) = words.next() else {
+        return Err(invalid(
+            line,
+            "BIND SERVICE needs <binding_name> <service>",
+        ));
+    };
+    if words.next().is_some() {
+        return Err(invalid(
+            line,
+            "BIND SERVICE takes <binding_name> <service>",
+        ));
+    }
+    if name.trim().is_empty() || service.trim().is_empty() {
+        return Err(invalid(
+            line,
+            "BIND SERVICE requires non-empty binding and service names",
+        ));
+    }
+    Ok(StepKind::BindService(ServiceBind { name, service }))
+}
+
+fn parse_bind_send_email(words: &mut Words<'_>, line: u32) -> SandboxResult<StepKind> {
+    let Some(name) = words.next() else {
+        return Err(invalid(
+            line,
+            "BIND SEND_EMAIL needs <binding_name> [destination_address ...]",
+        ));
+    };
+    if name.trim().is_empty() {
+        return Err(invalid(
+            line,
+            "BIND SEND_EMAIL requires a non-empty binding name",
+        ));
+    }
+    let mut addresses = Vec::new();
+    while let Some(address) = words.next() {
+        if address.trim().is_empty() {
+            return Err(invalid(
+                line,
+                "the BIND SEND_EMAIL destination address is empty",
+            ));
+        }
+        addresses.push(address);
+    }
+    let (destination_address, allowed_destination_addresses) = match addresses.len() {
+        0 => (None, Vec::new()),
+        1 => (addresses.into_iter().next(), Vec::new()),
+        _ => (None, addresses),
+    };
+    Ok(StepKind::BindSendEmail(SendEmailBind {
+        name,
+        destination_address,
+        allowed_destination_addresses,
+    }))
 }
 
 /// Parses a `MIGRATE <tag> <sqlite|class> <class_name> [class_name ...]` instruction.

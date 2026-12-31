@@ -1194,3 +1194,250 @@ SHARED = "clash"
         }
     });
 }
+
+#[test]
+#[cfg(feature = "workload-client")]
+fn project_snapshot_forwards_d1_and_service_bindings_from_wrangler_toml() {
+    use foundation_deployment_cloudflare::deploy::{validate, Binding};
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::sync::Arc;
+
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let version = FoundationCloudflareDeployer::VERSION;
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        let staging = root.path().join("staging");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(
+            project.join("Sandboxfile"),
+            format!("FROM ewe/Cloudflare:{version}\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            project.join("wrangler.toml"),
+            r#"name = "auth-web-ui"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+
+[[d1_databases]]
+binding = "AUTH_DB"
+database_name = "auth-core-prod"
+database_id = "11111111-2222-3333-4444-555555555555"
+
+[[services]]
+binding = "AUTH_CORE"
+service = "foundation-auth-core"
+environment = "production"
+
+[[services]]
+binding = "SECRETS_VAULT"
+service = "foundation-secrets-worker"
+"#,
+        )
+        .unwrap();
+
+        let ctx = Ctx::host();
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+        let target = WorkerPublicationTarget {
+            project: "a".repeat(64).parse().unwrap(),
+            name: "auth-web-ui".parse().unwrap(),
+            tool: WorkerBase::Ewe(version.into()),
+        };
+        let prepared = build_project_worker(
+            &ctx,
+            Arc::new(FakeWorkerBuild),
+            &project,
+            &staging,
+            target,
+            SandboxLimits::default(),
+        )
+        .await
+        .expect("wrangler.toml D1 and service bindings build succeeds");
+        assert_eq!(
+            prepared.modules.bindings(),
+            &[
+                Binding::D1 {
+                    name: "AUTH_DB".into(),
+                    database_id: "11111111-2222-3333-4444-555555555555".into(),
+                },
+                Binding::Service {
+                    name: "AUTH_CORE".into(),
+                    service: "foundation-auth-core".into(),
+                },
+                Binding::Service {
+                    name: "SECRETS_VAULT".into(),
+                    service: "foundation-secrets-worker".into(),
+                },
+            ]
+        );
+        let plan = DeploymentPlan {
+            worker: WorkerDeployment {
+                name: "auth-web-ui".into(),
+                main: prepared.manifest.main_module.clone().into(),
+                compatibility_date: "2026-05-12".into(),
+                cpu_ms: None,
+            },
+            bindings: prepared.modules.bindings().to_vec(),
+            migrations: prepared.modules.migrations().to_vec(),
+            containers: Vec::new(),
+            routes: Vec::new(),
+            secrets: Vec::new(),
+        };
+        validate(&plan).expect("plan with D1 and service bindings passes validation");
+    });
+}
+
+#[test]
+#[cfg(feature = "workload-client")]
+fn project_snapshot_forwards_d1_and_service_bindings_from_inline_sandboxfile() {
+    use foundation_deployment_cloudflare::deploy::{validate, Binding};
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use foundation_sandbox::shared::sandboxfile::Sandboxfile;
+    use std::sync::Arc;
+
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let version = FoundationCloudflareDeployer::VERSION;
+        let source = format!(
+            "FROM ewe/Cloudflare:{version}\n\
+COMPATIBILITY_DATE 2026-05-12\n\
+MAIN build/worker/shim.mjs\n\
+BIND D1 AUTH_DB 11111111-2222-3333-4444-555555555555\n\
+BIND SERVICE AUTH_CORE foundation-auth-core\n"
+        );
+        let parsed = Sandboxfile::parse(&source).expect("inline BIND D1 and BIND SERVICE parse");
+        assert_eq!(parsed.print(), source);
+
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        let staging = root.path().join("staging");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(project.join("Sandboxfile"), &source).unwrap();
+
+        let ctx = Ctx::host();
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+        let target = WorkerPublicationTarget {
+            project: "a".repeat(64).parse().unwrap(),
+            name: "auth-inline".parse().unwrap(),
+            tool: WorkerBase::Ewe(version.into()),
+        };
+        let prepared = build_project_worker(
+            &ctx,
+            Arc::new(FakeWorkerBuild),
+            &project,
+            &staging,
+            target,
+            SandboxLimits::default(),
+        )
+        .await
+        .expect("inline BIND D1 and BIND SERVICE build succeeds");
+        assert_eq!(
+            prepared.modules.bindings(),
+            &[
+                Binding::D1 {
+                    name: "AUTH_DB".into(),
+                    database_id: "11111111-2222-3333-4444-555555555555".into(),
+                },
+                Binding::Service {
+                    name: "AUTH_CORE".into(),
+                    service: "foundation-auth-core".into(),
+                },
+            ]
+        );
+        let plan = DeploymentPlan {
+            worker: WorkerDeployment {
+                name: "auth-inline".into(),
+                main: prepared.manifest.main_module.clone().into(),
+                compatibility_date: "2026-05-12".into(),
+                cpu_ms: None,
+            },
+            bindings: prepared.modules.bindings().to_vec(),
+            migrations: prepared.modules.migrations().to_vec(),
+            containers: Vec::new(),
+            routes: Vec::new(),
+            secrets: Vec::new(),
+        };
+        validate(&plan).expect("inline D1 and service DeploymentPlan passes validation");
+    });
+}
+
+#[test]
+#[cfg(feature = "workload-client")]
+fn project_snapshot_rejects_invalid_d1_and_service_bindings() {
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::sync::Arc;
+
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let version = FoundationCloudflareDeployer::VERSION;
+        for (case_name, wrangler_toml) in [
+            (
+                "empty d1 database_id",
+                r#"main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+[[d1_databases]]
+binding = "AUTH_DB"
+database_id = "  "
+"#,
+            ),
+            (
+                "empty service target",
+                r#"main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+[[services]]
+binding = "AUTH_CORE"
+service = ""
+"#,
+            ),
+            (
+                "empty service environment",
+                r#"main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+[[services]]
+binding = "AUTH_CORE"
+service = "foundation-auth-core"
+environment = "   "
+"#,
+            ),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let project = root.path().join("project");
+            let staging = root.path().join("staging");
+            std::fs::create_dir_all(&project).unwrap();
+            std::fs::create_dir_all(&staging).unwrap();
+            std::fs::write(
+                project.join("Sandboxfile"),
+                format!("FROM ewe/Cloudflare:{version}\n"),
+            )
+            .unwrap();
+            std::fs::write(project.join("wrangler.toml"), wrangler_toml).unwrap();
+
+            let ctx = Ctx::host();
+            ctx.store(NativeFs::for_host(root.path()).unwrap());
+            let target = WorkerPublicationTarget {
+                project: "a".repeat(64).parse().unwrap(),
+                name: "bad-bindings".parse().unwrap(),
+                tool: WorkerBase::Ewe(version.into()),
+            };
+            let result = build_project_worker(
+                &ctx,
+                Arc::new(FakeWorkerBuild),
+                &project,
+                &staging,
+                target,
+                SandboxLimits::default(),
+            )
+            .await;
+            assert!(
+                matches!(result, Err(DeployError::InvalidPlan { .. })),
+                "case `{case_name}` should fail with InvalidPlan"
+            );
+        }
+    });
+}

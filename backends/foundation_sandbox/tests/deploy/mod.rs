@@ -115,6 +115,9 @@ fn cloudflare_create_keeps_the_transport_open_for_the_boot_deadline() {
     assert!(cloudflare.rpc_timeout > local.rpc_timeout);
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+mod secrets_manifest;
+
 #[cfg(feature = "worker-publication-service")]
 mod workload_authority;
 

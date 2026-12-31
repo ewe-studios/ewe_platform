@@ -8,12 +8,15 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem as _, VfsFileType};
+use foundation_nativeapis::shared::vfs::{
+    AsyncVfsFile as _, AsyncVfsFileSystem as _, OpenMode, VfsFileType,
+};
 
 use clap::{Args, Subcommand};
 use foundation_deployment_cloudflare::deploy::{
     ContainerImage, DeployError, DeployFuture, SecretSource, SecretStore,
 };
+use foundation_secrets::manifest::{ResolvedManifestPlan, SecretManifest};
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskError, TaskResult, TaskSet};
 use futures::StreamExt as _;
 
@@ -65,6 +68,13 @@ pub struct DeployArgs {
         conflicts_with_all = ["rootfs", "preset"]
     )]
     secrets: Vec<String>,
+    /// Select the secrets manifest environment for Worker secret discovery.
+    #[arg(
+        long = "env",
+        value_name = "ENV",
+        conflicts_with_all = ["rootfs", "preset"]
+    )]
+    env: Option<String>,
     /// Protect a published Cloudflare Worker workload with Cloudflare Access.
     #[arg(long, conflicts_with_all = ["rootfs", "preset"])]
     with_cf_access: bool,
@@ -474,10 +484,148 @@ pub async fn workload_storage(
         .map(WorkloadStorage)
 }
 
-fn prepare_worker_options(
+/// Discover a secret-free `secrets.toml` or `secrets.yaml` manifest in the
+/// project directory and return its resolved secret variable names.
+///
+/// Fails closed when both `secrets.toml` and `secrets.yaml` exist, when the
+/// manifest exceeds `max_bytes`, when parsing fails, or when the selected
+/// environment is missing or ambiguous. Never logs secret values.
+///
+/// # Errors
+/// Returns a [`TaskError`] when manifest discovery, parsing, or environment
+/// resolution fails.
+#[tracing::instrument(skip(files), fields(project = %files.root().display(), env = env.unwrap_or("<default>")))]
+pub async fn discover_manifest_secret_names(
+    files: &NativeFs,
+    env: Option<&str>,
+    max_bytes: usize,
+) -> Result<Vec<String>, TaskError> {
+    let toml_vpath = "/secrets.toml";
+    let yaml_vpath = "/secrets.yaml";
+    let has_toml = files
+        .exists_async(toml_vpath.to_owned())
+        .await
+        .is_ok_and(|exists| exists)
+        && files
+            .stat_async(toml_vpath.to_owned())
+            .await
+            .is_ok_and(|meta| meta.file_type == VfsFileType::Regular);
+    let has_yaml = files
+        .exists_async(yaml_vpath.to_owned())
+        .await
+        .is_ok_and(|exists| exists)
+        && files
+            .stat_async(yaml_vpath.to_owned())
+            .await
+            .is_ok_and(|meta| meta.file_type == VfsFileType::Regular);
+    if has_toml && has_yaml {
+        tracing::warn!("both secrets.toml and secrets.yaml exist in the project directory");
+        return Err(input(
+            "ambiguous secrets manifest: both secrets.toml and secrets.yaml exist in the project directory",
+        ));
+    }
+    let (filename, vpath, is_toml) = if has_toml {
+        ("secrets.toml", toml_vpath, true)
+    } else if has_yaml {
+        ("secrets.yaml", yaml_vpath, false)
+    } else {
+        tracing::debug!("no secrets.toml or secrets.yaml manifest found in the project directory");
+        return Ok(Vec::new());
+    };
+    let file = files
+        .open_async(vpath.to_owned(), OpenMode::Read)
+        .await
+        .map_err(|_| input(format!("cannot read {filename}")))?;
+    let bytes = file
+        .read_at_async(max_bytes.saturating_add(1), 0)
+        .await
+        .map_err(|_| input(format!("cannot read {filename}")))?;
+    if bytes.len() > max_bytes {
+        return Err(input(format!(
+            "{filename} exceeds the maximum manifest size limit"
+        )));
+    }
+    let text = std::str::from_utf8(&bytes)
+        .map_err(|_| input(format!("{filename} is not valid UTF-8")))?;
+    let manifest = if is_toml {
+        SecretManifest::parse_toml(text)
+    } else {
+        SecretManifest::parse_yaml(text)
+    }
+    .map_err(|error| input(format!("invalid {filename}: {error}")))?;
+    let plan = resolve_manifest_plan(&manifest, env, filename)?;
+    let names: Vec<String> = plan.mappings.keys().cloned().collect();
+    tracing::info!(
+        manifest = filename,
+        env = %plan.env_name,
+        vault = %plan.vault,
+        secret_count = names.len(),
+        "discovered secrets manifest"
+    );
+    Ok(names)
+}
+
+fn resolve_manifest_plan(
+    manifest: &SecretManifest,
+    env: Option<&str>,
+    filename: &str,
+) -> Result<ResolvedManifestPlan, TaskError> {
+    if let Some(selected) = env {
+        return manifest
+            .resolve_for_env(selected)
+            .map_err(|error| input(format!("{filename}: {error}")));
+    }
+    if manifest.environments.is_empty() && manifest.default_vault.is_some() {
+        return manifest
+            .resolve_for_env("")
+            .map_err(|error| input(format!("{filename}: {error}")));
+    }
+    if manifest.environments.contains_key("production") {
+        return manifest
+            .resolve_for_env("production")
+            .map_err(|error| input(format!("{filename}: {error}")));
+    }
+    if manifest.environments.contains_key("prod") {
+        return manifest
+            .resolve_for_env("prod")
+            .map_err(|error| input(format!("{filename}: {error}")));
+    }
+    if manifest.environments.len() == 1 {
+        let only = manifest
+            .environments
+            .keys()
+            .next()
+            .map_or_default(String::as_str);
+        return manifest
+            .resolve_for_env(only)
+            .map_err(|error| input(format!("{filename}: {error}")));
+    }
+    if manifest.default_vault.is_some() && !manifest.shared.is_empty() {
+        return manifest
+            .resolve_for_env("")
+            .map_err(|error| input(format!("{filename}: {error}")));
+    }
+    let available: Vec<&str> = manifest.environments.keys().map(String::as_str).collect();
+    Err(input(format!(
+        "{filename} requires --env <ENV> to select an environment (available: {})",
+        available.join(", ")
+    )))
+}
+
+/// Normalize declared Worker deployment options and resolve required secret
+/// values with `lookup`.
+///
+/// Fails closed when any declared secret is missing or empty, naming all
+/// missing keys. Never logs secret values.
+///
+/// # Errors
+/// Returns a [`TaskError`] when any option is invalid or any secret is absent.
+#[tracing::instrument(skip(secrets, allow_emails, lookup), fields(secret_count = secrets.len(), with_cf_access))]
+pub fn prepare_worker_options_with_lookup(
     secrets: Vec<String>,
     with_cf_access: bool,
     allow_emails: Vec<String>,
+    lookup: impl Fn(&str) -> Option<String>,
 ) -> Result<(WorkerDeployOptions, Option<Arc<dyn SecretStore>>), TaskError> {
     let options = WorkerDeployOptions {
         secrets,
@@ -489,34 +637,69 @@ fn prepare_worker_options(
     let store: Option<Arc<dyn SecretStore>> = if options.secrets.is_empty() {
         None
     } else {
-        Some(Arc::new(WorkloadEnvSecrets::from_env(&options.secrets)?))
+        Some(Arc::new(WorkloadEnvSecrets::from_lookup(
+            &options.secrets,
+            lookup,
+        )?))
     };
     Ok((options, store))
 }
 
-async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
-    let workload = match (args.input, args.rootfs, args.kernel, args.preset) {
-        (project, None, None, Some(selector)) => DeployInput::Preset {
+fn prepare_worker_options(
+    secrets: Vec<String>,
+    with_cf_access: bool,
+    allow_emails: Vec<String>,
+) -> Result<(WorkerDeployOptions, Option<Arc<dyn SecretStore>>), TaskError> {
+    prepare_worker_options_with_lookup(secrets, with_cf_access, allow_emails, |name| {
+        std::env::var(name).ok()
+    })
+}
+
+fn select_deploy_input(args: &mut DeployArgs) -> Result<DeployInput, TaskError> {
+    match (
+        args.input.take(),
+        args.rootfs.take(),
+        args.kernel.take(),
+        args.preset.take(),
+    ) {
+        (project, None, None, Some(selector)) => Ok(DeployInput::Preset {
             project: project.unwrap_or_else(|| PathBuf::from(".")),
             selector,
-        },
-        (Some(path), None, None, None) => DeployInput::ProjectOrArchive(path),
-        (None, Some(disk), Some(kernel), None) => DeployInput::Guest {
+        }),
+        (Some(path), None, None, None) => Ok(DeployInput::ProjectOrArchive(path)),
+        (None, Some(disk), Some(kernel), None) => Ok(DeployInput::Guest {
             disk,
             kernel,
-            recipe: args.file,
-        },
-        _ => {
-            return Err(input(
-                "supply a directory, compressed program, or disk and kernel",
-            ));
-        }
-    };
-    let (worker_options, secret_store) =
-        prepare_worker_options(args.secrets, args.with_cf_access, args.allow_emails)?;
-    let redacted_env = worker_options.secrets.clone();
+            recipe: args.file.take(),
+        }),
+        _ => Err(input(
+            "supply a directory, compressed program, or disk and kernel",
+        )),
+    }
+}
+
+async fn deploy_workload(task: TaskContext, mut args: DeployArgs) -> TaskResult {
+    let workload = select_deploy_input(&mut args)?;
+    let limits = crate::shared::limits::SandboxLimits::default().with_create_timeout_seconds(
+        None,
+        None,
+        args.timeout,
+    );
     let files = task.require::<NativeFs>()?;
     let (workload, source) = client_source(&files, workload).await?;
+    let mut declared_secrets = args.secrets;
+    if matches!(&workload, DeployInput::ProjectOrArchive(path) if path.as_os_str().is_empty()) {
+        let discovered = discover_manifest_secret_names(
+            &source,
+            args.env.as_deref(),
+            limits.max_message_bytes,
+        )
+        .await?;
+        declared_secrets.extend(discovered);
+    }
+    let (worker_options, secret_store) =
+        prepare_worker_options(declared_secrets, args.with_cf_access, args.allow_emails)?;
+    let redacted_env = worker_options.secrets.clone();
     let request = DeployRequest {
         host: args.host,
         name: args.name.ok_or_else(|| input("supply a sandbox name"))?,
@@ -528,11 +711,6 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         },
         worker_options,
     };
-    let limits = crate::shared::limits::SandboxLimits::default().with_create_timeout_seconds(
-        None,
-        None,
-        args.timeout,
-    );
     let context = super::task_history::start(
         task.context(),
         &limits,
@@ -628,23 +806,38 @@ fn install_worker_deployer_with_secrets(
 struct WorkloadEnvSecrets(BTreeMap<String, Secret>);
 
 impl WorkloadEnvSecrets {
-    fn from_env(names: &[String]) -> Result<Self, TaskError> {
+    fn from_lookup(
+        names: &[String],
+        lookup: impl Fn(&str) -> Option<String>,
+    ) -> Result<Self, TaskError> {
         let mut values = BTreeMap::new();
+        let mut missing = Vec::new();
         for name in names {
             if name.eq_ignore_ascii_case("CLOUDFLARE_API_TOKEN") {
                 return Err(input(
                     "the account management token cannot be a Worker secret",
                 ));
             }
-            let value = std::env::var(name)
-                .ok()
-                .filter(|value| !value.is_empty())
-                .ok_or_else(|| {
-                    input(format!(
-                        "Worker secret {name} is missing or empty in the local environment"
-                    ))
-                })?;
-            values.insert(name.clone(), Secret::new(value));
+            match lookup(name).filter(|value| !value.is_empty()) {
+                Some(value) => {
+                    values.insert(name.clone(), Secret::new(value));
+                }
+                None => {
+                    missing.push(name.as_str());
+                }
+            }
+        }
+        if missing.len() == 1 {
+            return Err(input(format!(
+                "Worker secret {} is missing or empty in the local environment",
+                missing[0]
+            )));
+        }
+        if !missing.is_empty() {
+            return Err(input(format!(
+                "Worker secrets missing or empty in the local environment: {}",
+                missing.join(", ")
+            )));
         }
         Ok(Self(values))
     }

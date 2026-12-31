@@ -8126,6 +8126,7 @@ dependencies = [
  "foundation_netio",
  "foundation_reactor",
  "foundation_sandbox_release",
+ "foundation_secrets",
  "foundation_storage",
  "foundation_tasks",
  "foundation_wireguard",
