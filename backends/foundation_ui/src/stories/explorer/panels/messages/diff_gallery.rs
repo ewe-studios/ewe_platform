@@ -253,7 +253,7 @@ pub(super) fn field<const SERVER: bool, T>(
     event: &Interaction<T>,
 ) -> ActionResult {
     let site = Site::for_panel(document, "Diff")?;
-    if matches!(event.event_name.as_str(), "change" | "submit")
+    if matches!(event.event_name.as_str(), "input" | "change" | "submit")
         && site.owns(document, SEARCH_ID, event)
     {
         document
