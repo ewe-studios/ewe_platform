@@ -31,13 +31,13 @@ Single-tenant reporting sign-in and report permissions stay in `application_sign
 | Production module | `backends/foundation_auth/src/company_account_boundaries.rs` | `App`, `BoundarySignInMethod`, `BoundaryOutcome`, `BoundaryError`, `AppAccessService`, `SqlAppAccessService` |
 | Protocol driver | `backends/foundation_auth/tests/multitenancy/protocol_drivers.rs` | `SqlAppSignInProtocolDriver` |
 | Test stubs | `backends/foundation_auth/tests/multitenancy/stubs.rs` | `IdentityProviderStub` |
-| Executable spec | `backends/foundation_auth/tests/multitenancy/story_03_app_signin.rs` | `SqlAppSignInFixture`, `AccountBoundariesSpec` |
+| Executable spec | `backends/foundation_auth/tests/multitenancy/story_03_account_boundaries.rs` | `SqlAccountBoundariesFixture`, `AccountBoundariesSpec` |
 | Test binary entry | `backends/foundation_auth/tests/multitenancy_specs.rs` | Cargo target `multitenancy_specs` (`required-features = ["server-test"]`) |
 
 ## Executable specification
 
 ```text
-acceptance-source: backends/foundation_auth/tests/multitenancy/story_03_app_signin.rs
+acceptance-source: backends/foundation_auth/tests/multitenancy/story_03_account_boundaries.rs
 acceptance-package: foundation_auth
 acceptance-target: multitenancy_specs
 ```

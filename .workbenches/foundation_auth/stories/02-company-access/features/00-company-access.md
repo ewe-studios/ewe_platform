@@ -13,9 +13,6 @@ A transfer replaces all of the former owner's tenant policies. The former owner 
 ```gherkin
 Feature: Manage tenant roles and ownership
 
-  Background:
-    Given a ready sign-in instance with Acme and Beta tenants
-
   Rule: Only the SuperAdmin appoints or transfers the sole TenantOwner
 
     Scenario: The SuperAdmin appoints Sam as the Acme TenantOwner
@@ -183,84 +180,9 @@ Run the scenarios against the real system.
 
 ## Implementation
 
-The implementation must meet these expectations:
+See the [technical plan](../plans/technicals/00-company-access/core.md) for the production module map, executable specification table, and verification commands.
+The implementation meets three expectations:
 
-1. Every scenario is in this feature's specification. Confirm it.
-2. Every scenario passes.
-3. Every scenario tests the verbs.
-
-The executable specification is not written yet.
-It will use protocol drivers that call the system under test.
-
-### `src/company_access.rs`
-
-```rust
-use derive_more::{Display, Error};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
-    TenantOwner,
-    Administrator,
-    OrdinaryMember,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TenantPolicy {
-    Owner,
-    Administration,
-    Membership,
-}
-
-#[derive(Debug, Display, Error, PartialEq, Eq)]
-pub enum RoleError {
-    #[display("not authorized")]
-    NotAuthorized,
-    #[display("the tenant already has an owner")]
-    OwnerAlreadyExists,
-    #[display("the transfer failed")]
-    TransferFailed,
-}
-
-pub trait TenantRoleService {
-    fn appoint_tenant_owner(
-        &mut self,
-        actor: AccountId,
-        tenant: TenantId,
-        account: AccountId,
-    ) -> Result<(), RoleError>;
-
-    fn transfer_tenant_owner(
-        &mut self,
-        actor: AccountId,
-        tenant: TenantId,
-        from: AccountId,
-        to: AccountId,
-    ) -> Result<(), RoleError>;
-
-    fn grant_role(
-        &mut self,
-        actor: AccountId,
-        tenant: TenantId,
-        account: AccountId,
-        role: Role,
-    ) -> Result<(), RoleError>;
-
-    fn remove_role(
-        &mut self,
-        actor: AccountId,
-        tenant: TenantId,
-        account: AccountId,
-        role: Role,
-    ) -> Result<(), RoleError>;
-
-    fn tenant_owner(&self, tenant: TenantId) -> Option<AccountId>;
-
-    fn has_role(&self, tenant: TenantId, account: AccountId, role: Role) -> bool;
-
-    fn policies_of(&self, tenant: TenantId, account: AccountId) -> Vec<TenantPolicy>;
-
-}
-```
-
-
-Each driver translates a step and observes the result. It does not implement the service.
+1. Map every Gherkin scenario to an executable test.
+2. Pass every scenario against the real production service.
+3. Verify every verb and authorization boundary.

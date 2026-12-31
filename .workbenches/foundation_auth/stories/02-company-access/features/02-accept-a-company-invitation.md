@@ -15,9 +15,6 @@ OpenID Connect lets the service verify sign-in through an external account, such
 ```gherkin
 Feature: Accept a tenant invitation
 
-  Background:
-    Given a ready sign-in instance with Acme and Beta tenants
-
   Rule: Mailbox proof is required before invitation acceptance and choice of sign-in method
 
     Scenario: Alex accepts the invitation by proving mailbox control
@@ -188,153 +185,9 @@ Run the scenarios against the real system. Stub only those systems outside its b
 
 ## Implementation
 
-The implementation must meet these expectations:
+See the [technical plan](../plans/technicals/02-accept-a-company-invitation/core.md) for the production module map, executable specification table, and verification commands.
+The implementation meets three expectations:
 
-1. Every scenario is in this feature's specification. Confirm it.
-2. Every scenario passes.
-3. Every scenario tests the verbs.
-
-The executable specification is not written yet.
-It will use protocol drivers that call the system under test.
-
-`MailboxProof` is the value from the setup message. It proves that the recipient controls the invited mailbox.
-
-### `src/accept_company_invitation.rs`
-
-```rust
-use derive_more::{Display, Error};
-
-/// Proof that the recipient controls the invited mailbox.
-/// The setup message carries this value.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MailboxProof(String);
-
-impl MailboxProof {
-    pub fn new(code: &str) -> Self {
-        Self(code.to_owned())
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Password(String);
-
-impl Password {
-    pub fn new(secret: &str) -> Self {
-        Self(secret.to_owned())
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
-    TenantOwner,
-    Administrator,
-    OrdinaryMember,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum InvitationState {
-    Pending,
-    Accepted,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AccountState {
-    Inactive,
-    Active,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SignInMethod {
-    Password(Password),
-    Google,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LinkedMethod {
-    UsernamePassword,
-    Google,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AccessDecision {
-    Allowed,
-    Denied,
-}
-
-#[derive(Debug, Display, Error, PartialEq, Eq)]
-pub enum InvitationError {
-    #[display("mailbox proof is required")]
-    MailboxProofRequired,
-    #[display("not authorized")]
-    NotAuthorized,
-}
-
-pub trait InvitationService {
-    fn accept_invitation(
-        &mut self,
-        invitation: InvitationId,
-        proof: MailboxProof,
-    ) -> Result<(), InvitationError>;
-
-    /// The request boundary. A request without proof is rejected here.
-    fn request_acceptance(
-        &mut self,
-        invitation: InvitationId,
-        proof: Option<MailboxProof>,
-    ) -> Result<(), InvitationError>;
-
-    fn invitation_state(&self, invitation: InvitationId) -> InvitationState;
-
-    fn invitation_role(&self, invitation: InvitationId) -> Role;
-
-    fn account_state(&self, account: AccountId) -> AccountState;
-
-    fn has_membership(&self, tenant: TenantId, account: AccountId, role: Role) -> bool;
-
-    fn complete_sign_in_setup(
-        &mut self,
-        account: AccountId,
-        method: SignInMethod,
-    ) -> Result<(), InvitationError>;
-
-    fn view_linked_methods(
-        &self,
-        tenant: TenantId,
-        actor: AccountId,
-        member: AccountId,
-    ) -> Result<Vec<LinkedMethod>, InvitationError>;
-
-    fn request_access(
-        &self,
-        tenant: TenantId,
-        account: AccountId,
-        service: ServiceId,
-    ) -> AccessDecision;
-
-    fn suspend_tenant(&mut self, tenant: TenantId);
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct InvitationMail {
-    pub recipient: EmailAddress,
-    pub invitation: InvitationId,
-}
-
-/// The port for the email system, which is outside the system under test.
-pub trait MailSender {
-    fn send(&mut self, mail: InvitationMail);
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GoogleIdentity {
-    pub email: String,
-}
-
-/// The port for the external identity provider.
-pub trait IdentityProvider {
-    fn verify(&self, code: &str) -> Option<GoogleIdentity>;
-}
-```
-
-
-Each driver translates a step and observes the result. It does not implement the service.
+1. Map every Gherkin scenario to an executable test.
+2. Pass every scenario against the real production service.
+3. Verify every verb and authorization boundary.

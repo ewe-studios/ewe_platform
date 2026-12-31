@@ -12,10 +12,6 @@ Acme grants report permission to an account for a specific report.
 ```gherkin
 Feature: Sign in to a tenant app
 
-  Background:
-    Given Acme's reporting app is ready for use
-    And Alex has an Acme account
-
   Rule: The app signs Alex in only when it confirms the Acme account
 
     Scenario: Alex signs in to the Acme reporting app
@@ -179,79 +175,9 @@ Run the scenarios against the real system. Stub only the identity provider outsi
 
 ## Implementation
 
-The implementation must meet these expectations:
+See the [technical plan](../plans/technicals/00-application-sign-in/core.md) for the production module map, executable specification table, and verification commands.
+The implementation meets three expectations:
 
-1. Every scenario is in this feature's specification. Confirm it.
-2. Every scenario passes.
-3. Every scenario tests the verbs.
-
-The executable specification is not written yet.
-It will use protocol drivers that call the system under test.
-
-### `src/application_sign_in.rs`
-
-```rust
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UserId(String);
-
-impl UserId {
-    pub fn new(id: &str) -> Self {
-        Self(id.to_owned())
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SignInMethod {
-    Linked,
-    Google,
-    Unconfirmed,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Report {
-    Sales,
-    Payroll,
-}
-
-/// One account in one tenant. The account identifier is unique within the tenant.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Account {
-    pub tenant: TenantId,
-    pub id: AccountId,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SignInOutcome {
-    SignedIn {
-        account: Account,
-        requested_report: Option<Report>,
-    },
-    Refused,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ReportOutcome {
-    Report(Report),
-    SignInRequired,
-    Denied,
-}
-
-pub trait AppSignInService {
-    fn sign_in(&mut self, user: UserId, method: SignInMethod) -> SignInOutcome;
-    fn read_report(&mut self, user: UserId, report: Report) -> ReportOutcome;
-    fn can_read_report(&self, account: Account, report: Report) -> bool;
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GoogleIdentity {
-    pub email: String,
-}
-
-/// The port for the external identity provider.
-pub trait IdentityProvider {
-    fn verify(&self, code: &str) -> Option<GoogleIdentity>;
-}
-```
-
-
-Each driver translates a step and observes the result. It does not implement the service.
+1. Map every Gherkin scenario to an executable test.
+2. Pass every scenario against the real production service.
+3. Verify every verb and authorization boundary.

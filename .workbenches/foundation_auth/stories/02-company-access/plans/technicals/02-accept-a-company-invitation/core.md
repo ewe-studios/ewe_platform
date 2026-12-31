@@ -31,13 +31,13 @@ Invitation creation and role changes stay in `manage_company_members` and `compa
 | Production module | `backends/foundation_auth/src/accept_company_invitation.rs` | `InvitationId`, `ServiceId`, `MailboxProof`, `Password`, `InvitationState`, `AccountState`, `SignInMethod`, `AccessDecision`, `GoogleIdentity`, `IdentityProvider`, `InvitationError`, `InvitationService`, `SqlInvitationService` |
 | Protocol driver | `backends/foundation_auth/tests/multitenancy/protocol_drivers.rs` | `SqlCompanyAccessProtocolDriver` |
 | Test stubs | `backends/foundation_auth/tests/multitenancy/stubs.rs` | `EmailStub`, `IdentityProviderStub` |
-| Executable spec | `backends/foundation_auth/tests/multitenancy/story_02_company_access.rs` | `SqlCompanyAccessFixture`, `InvitationAcceptanceSpec` |
+| Executable spec | `backends/foundation_auth/tests/multitenancy/story_02_accept_invitation.rs` | `SqlInvitationAcceptanceFixture`, `InvitationAcceptanceSpec` |
 | Test binary entry | `backends/foundation_auth/tests/multitenancy_specs.rs` | Cargo target `multitenancy_specs` (`required-features = ["server-test"]`) |
 
 ## Executable specification
 
 ```text
-acceptance-source: backends/foundation_auth/tests/multitenancy/story_02_company_access.rs
+acceptance-source: backends/foundation_auth/tests/multitenancy/story_02_accept_invitation.rs
 acceptance-package: foundation_auth
 acceptance-target: multitenancy_specs
 ```
@@ -50,7 +50,7 @@ acceptance-target: multitenancy_specs
 | Alex accepts an Admin invitation | `sql_invitation_acceptance::alex_accepts_admin_invitation` |
 | Acceptance alone leaves Alex's account inactive | `sql_invitation_acceptance::acceptance_alone_leaves_alex_account_inactive` |
 | Alex activates the account by setting a password | `sql_invitation_acceptance::alex_activates_account_by_setting_password` |
-| Alex activates the account through OpenID Connect | `sql_invitation_acceptance::alex_activates_account_through_oidc` |
+| Alex activates the account through OpenID Connect | `sql_invitation_acceptance::alex_activates_account_through_open_id_connect` |
 | Sam sees Alex's linked username and password method | `sql_invitation_acceptance::sam_sees_alex_linked_username_and_password_method` |
 | Sam sees Alex's linked Google method | `sql_invitation_acceptance::sam_sees_alex_linked_google_method` |
 | Acme membership gives Alex no access to Beta | `sql_invitation_acceptance::acme_membership_gives_alex_no_access_to_beta` |

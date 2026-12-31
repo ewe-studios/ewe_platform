@@ -4,20 +4,22 @@ Updated: 2026-12-31
 
 ## Active unit
 
-This workbench jointly owns `foundation_auth` and `foundation_secrets` for a seamless handover to a new conversation.
+This workbench jointly owns `foundation_auth` and `foundation_secrets`.
 Waves 1 through 4 are merged into `master` via Pull Request (PR) `#3064`.
-Waves 5 through 9 are verified, pushed to `origin/foundation_auth`, and open in PR `#3090`.
+Waves 5 through 9 are merged into `origin/foundation_auth` and open in PR `#3090`.
+Wave 10 local implementation, issue `#3080`, and Wave 11 scenario parity and documentation checks are complete on `origin/foundation_auth`.
 
 ## Current step
 
-Branch `foundation_auth` merges cleanly with `origin/master` (`7ca01a34a0`) and Pull Request (PR) `#3090` is conflict-free and ready for merge.
-A new conversation owns Waves 10 and 11 across both `foundation_auth` and `foundation_secrets`.
+Local implementation and verification for Wave 10 and Wave 11 checks are complete.
+The workbench waits on owner decisions for Gap C and Gap D and live Cloudflare deployment inputs.
 
 ## What we were working on
 
-- Merging `foundation_secrets` and `foundation_auth` Waves 5 through 9 cleanly into `master` via PR `#3090`.
-- Closing the remaining `GOAL.md` and `RELEASE.md` Release 01 gaps across `foundation_auth`, `foundation_secrets`, `foundation_email`, and `ewe_sandbox`.
-- Designing the runtime secret boundary (`SecretBag` and automatic `ewe_sandbox` manifest discovery) so every service uses its local co-deployed `foundation_secrets` vault.
+- Closing `ai-sdk-and-protocol-providers` and carrying over its remaining items into `foundation_auth`.
+- Fixing issue `#3080` and logging follow-up issue `#3093`.
+- Implementing Wave 10 locally: `foundation_secrets::SecretBag`, `foundation_sandbox` manifest auto-discovery, three-Worker hybrid stack, and the `ewe_sandbox` binary.
+- Closing all `checks/02-docs` and `checks/03-scenario-parity` gaps across Stories `00`, `02`, and `03`.
 
 ## Locked decisions (ready for implementation)
 
@@ -89,40 +91,43 @@ A new conversation owns Waves 10 and 11 across both `foundation_auth` and `found
   - Added `backends/foundation_secrets/docs/deploy-personal-vault-cloudflare.md` with exact `ewe_sandbox` commands and non-destructive `import-env` steps.
   - Verified fresh across `foundation_auth`, `cf-multitenant-auth-app`, WebAssembly (Wasm) builds, and `foundation-ci plan` (`verify-wave9`, 9 of 9 checks pass).
 
+- Closed `ai-sdk-and-protocol-providers` (`edc41a2502`) and moved its remaining items into `foundation_auth`.
+- Fixed issue `#3080` (`b723c48f20`, `file_tools_tests.rs` Clippy `Instant::now()`) and logged follow-up issue `#3093` (`severity: low`).
+- Wave 10 local implementation and verification:
+  - Implemented `foundation_secrets::SecretBag` (`c144a11dea`): `27/27` tests pass, WebAssembly (Wasm) check passes, and Clippy reports zero warnings.
+  - Added `foundation_sandbox` `secrets.toml` and `secrets.yaml` auto-discovery plus D1 and Service Binding support (`45de693e18`): `71/71` deploy tests pass and Clippy reports zero warnings.
+  - Built the three-Worker hybrid stack (`auth-core`, `web-ui`, `acme-app`) with SQLite-backed `AuthStateDo` (`9825c3097f`): `7/7` live multi-Worker Miniflare tests pass.
+  - Built the `ewe_sandbox` binary (`target/debug/ewe_sandbox`).
+- Wave 11 documentation and scenario parity checks:
+  - Fixed all broken links in `checks/03-scenario-parity/check.md` and `research/01-external-auth-and-secrets-research.md`: `checks/02-docs/check.py` passes (`55` files, `0` problems).
+  - Removed `Background:` blocks and inline `rust` code fences from Stories `02` and `03` feature files, removed `Deref` usage from multitenancy specs, split Stories `02` and `03` into per-feature acceptance sources, and added all 9 missing Story `00` `#[scenario]` methods: `checks/03-scenario-parity/check.py` passes (`6` feature files, `0` problems).
+  - Verified live `multitenancy_specs` (`72/72` passing) and `cargo clippy -p foundation_auth --features server-test --all-targets -- -D warnings` (zero warnings).
+
 ## What is left to do and what we will do
 
-### Wave 10 — Three-Worker hybrid, `SecretBag`, and `ewe_sandbox` deployment
-1. Implement `foundation_secrets::SecretBag` (`ZeroizeOnDrop` map, redacted `Debug`, live refresh, fail closed) using Service Binding first on Cloudflare and scoped vault token as fallback.
-2. Add automatic `secrets.toml` and `secrets.yaml` discovery beside `Sandboxfile` inside `ewe_sandbox deploy` (no manual `include_str!`).
-3. Build the approved three-Worker hybrid (`Auth Core API + AuthStateDo + SecretsVaultDo`, `Zero-DB Web UI Worker`, and `Independent Tenant Product App Worker`).
-4. Verify all `RELEASE.md` gates: cross-origin OIDC Authorization Code with PKCE, JWKS verification, auth-code replay rejection, `AuthStateDo` restart persistence, and cross-tenant isolation.
-5. Build `ewe_sandbox` from `backends/foundation_sandbox` (with native `Binding::SendEmail`) and deploy the personal `foundation_secrets` Worker plus the three-Worker auth stack via `ewe_sandbox deploy`.
+### Owner decisions
+1. Confirm Gap C (delegated multi-tenant administrator scope) with the owner and update affected stories and plans if included in Release 01.
+2. Confirm Gap D (release placement for phone sign-in and enterprise compliance) with the owner.
 
-### Wave 11 — Gap C, scenario parity, live social credentials, and story closure
-1. Confirm Gap C and Gap D with the owner, update affected stories and plans, and implement delegated multi-tenant administrator support if included in Release 01.
-2. Fix `checks/03-scenario-parity` gaps:
-   - Add `#[scenario]` methods in `backends/foundation_auth/tests/multitenancy/story_00_ownership.rs` for the nine new Story 00 scenarios and declare step methods directly instead of `Deref`.
-   - Remove `Background:` blocks and inline `rust` code fences from Stories 02 and 03 feature files so `03-scenario-parity/check.py` passes.
-   - Repair pre-existing broken links in `checks/03-scenario-parity/check.md` and `research/01-external-auth-and-secrets-research.md`.
-3. Store real Google, Facebook, and X provider credentials inside the project `foundation_secrets` vault and verify live Cloudflare Edge social sign-in end to end.
-4. Run live desktop (`1440x900`) and mobile (`390x844`) browser verification plus live `auth@ewetumo.com` email delivery across the deployed three-Worker stack.
-5. Run `letsagent story verify` and `letsagent story close --verified` for Stories `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in`.
-
-### Carried over from closed workbench `ai-sdk-and-protocol-providers`
-1. Fix and close GitHub issue `#3080` for the pre-existing Clippy warning in [file_tools_tests.rs](../../backends/foundation_ai/tests/tools/file_tools_tests.rs#L548).
-2. Run live Cloudflare Access validation for `backends/foundation_ai_js_providers/examples/cloudflare_worker` with `ewe_sandbox` after Wave 10 updates. Update [how-to-deploy-ai-js-providers-cloudflare.md](../../backends/foundation_sandbox/docs/guides/how-to-deploy-ai-js-providers-cloudflare.md).
+### Live Cloudflare deployment and verification
+1. Deploy the three-Worker hybrid stack via `ewe_sandbox deploy` once live deployment inputs are supplied: `PLATFORM_SETUP_SECRET`, `PLATFORM_OWNER_EMAIL`, `SESSION_SIGNING_SECRET`, `TOTP_ENCRYPTION_KEY`, real D1 `database_id`, deployed `auth-core` script and URL wiring, and social OAuth credentials for Google, Facebook, and X.
+2. Run live Cloudflare Access validation for `backends/foundation_ai_js_providers/examples/cloudflare_worker` once `OPENAI_API_KEY`, `GEMINI_API_KEY`, and `--host ai-providers` registration or target host choice are supplied. Update [how-to-deploy-ai-js-providers-cloudflare.md](../../backends/foundation_sandbox/docs/guides/how-to-deploy-ai-js-providers-cloudflare.md).
+3. Run live desktop (`1440x900`) and mobile (`390x844`) browser verification and live `auth@ewetumo.com` email delivery across the deployed three-Worker stack.
+4. Run `letsagent story verify` and `letsagent story close --verified` for Stories `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in`.
 
 ## Blockers
 
-- None.
+- Owner confirmation on Gap C (delegated multi-tenant administrator scope) and Gap D (release placement for phone sign-in and enterprise compliance).
+- Live Cloudflare deployment inputs for `ewe_sandbox deploy`: `PLATFORM_SETUP_SECRET`, `PLATFORM_OWNER_EMAIL`, `SESSION_SIGNING_SECRET`, `TOTP_ENCRYPTION_KEY`, real D1 `database_id`, deployed `auth-core` script and URL wiring, and social OAuth credentials for Google, Facebook, and X.
+- Live Cloudflare Access inputs for `backends/foundation_ai_js_providers/examples/cloudflare_worker`: `OPENAI_API_KEY`, `GEMINI_API_KEY`, and `--host ai-providers` registration or target host choice.
+- Live desktop and mobile browser checks, live `auth@ewetumo.com` email check, and `letsagent story verify` and `story close --verified` for Stories `00`, `02`, and `03` (blocked until live deployment completes).
 
 ## Last check report
 
-- Check: Post-merge verification against `origin/master` (`7ca01a34a0`) for PR `#3090`
+- Check: Wave 11 documentation, scenario parity, Clippy, and live `multitenancy_specs` verification
 - Result: pass
 - Evidence:
-  - `cargo test -p foundation_secrets --all-features` passes (`30/30`), and Clippy (`-D warnings`) exits 0.
-  - `cargo test -p foundation_email` passes (`16/16`).
-  - `foundation_auth` tests pass (`multitenancy_specs` `63/63`, `social_providers_e2e` `6/6`, `auth_primitives_tests` `15/15`, `authorization_tests` `6/6`).
-  - `foundation_deployment_cloudflare` passes (`104/104`) and `foundation_sandbox` deploy, sandboxfile, workload build, and authority tests pass (`65/65`).
-  - `foundation_ci` passes (`107/107` tests and `plan`), and WebAssembly (Wasm) checks for `foundation_auth` and `foundation_secrets` exit 0.
+  - `python3 -B .workbenches/foundation_auth/checks/02-docs/check.py .workbenches/foundation_auth` exits `0` (`checked 55 files; 0 problems`).
+  - `checks/03-scenario-parity/check.py .workbenches/foundation_auth` exits `0` (`checked 6 feature files; 0 problems`).
+  - `cargo clippy -p foundation_auth --features server-test --all-targets -- -D warnings` exits `0` with zero warnings.
+  - `cargo test -p foundation_auth --test multitenancy_specs --features server-test` exits `0` (`72 passed; 0 failed; 0 ignored`).

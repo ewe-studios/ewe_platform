@@ -263,3 +263,7 @@ Reviewed sync-master-and-open-pr (13/13 PASS against origin/master 7ca01a34a0). 
 ## 64 · active
 
 Resume in antigravity. Check previous assignments before replacing workers.
+
+## 65 · active
+
+Completed #3080, Wave 10 local stack, and checks/02-docs + checks/03-scenario-parity; awaiting owner decisions on Gaps C/D and live Cloudflare deploy inputs.

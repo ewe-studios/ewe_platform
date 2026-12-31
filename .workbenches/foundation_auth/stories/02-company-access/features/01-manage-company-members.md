@@ -12,9 +12,6 @@ A linked sign-in method is a method associated with a tenant account. A member l
 ```gherkin
 Feature: Manage members within one tenant
 
-  Background:
-    Given a ready sign-in instance with Acme and Beta tenants
-
   Rule: Member management requires tenant authority in the selected tenant
 
     Scenario: An Acme Admin invites Alex as a Member
@@ -192,79 +189,9 @@ Run the scenarios against the real system. Stub only the email system outside it
 
 ## Implementation
 
-The implementation must meet these expectations:
+See the [technical plan](../plans/technicals/01-manage-company-members/core.md) for the production module map, executable specification table, and verification commands.
+The implementation meets three expectations:
 
-1. Every scenario is in this feature's specification. Confirm it.
-2. Every scenario passes.
-3. Every scenario tests the verbs.
-
-The executable specification is not written yet.
-It will use protocol drivers that call the system under test.
-
-### `src/manage_company_members.rs`
-
-```rust
-use derive_more::{Display, Error};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Role {
-    TenantOwner,
-    Administrator,
-    OrdinaryMember,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LinkedMethod {
-    UsernamePassword,
-    Google,
-}
-
-#[derive(Debug, Display, Error, PartialEq, Eq)]
-pub enum MemberError {
-    #[display("not authorized")]
-    NotAuthorized,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Invitation {
-    pub tenant: TenantId,
-    pub recipient: EmailAddress,
-    pub role: Role,
-}
-
-pub trait MemberManagementService {
-    /// `None` selects the default role, Member.
-    fn invite_member(
-        &mut self,
-        tenant: TenantId,
-        actor: AccountId,
-        recipient: EmailAddress,
-        role: Option<Role>,
-    ) -> Result<Invitation, MemberError>;
-
-    fn view_linked_methods(
-        &self,
-        tenant: TenantId,
-        actor: AccountId,
-        member: AccountId,
-    ) -> Result<Vec<LinkedMethod>, MemberError>;
-
-    fn invitations(&self, tenant: TenantId) -> Vec<Invitation>;
-
-    fn has_membership(&self, tenant: TenantId, account: AccountId, role: Role) -> bool;
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct InvitationMail {
-    pub recipient: EmailAddress,
-    pub role: Role,
-}
-
-/// The port for the email system, which is outside the system under test.
-pub trait MailSender {
-    fn send(&mut self, mail: InvitationMail);
-}
-```
-
-
-Each driver translates a step and observes the result. It does not implement the service.
+1. Map every Gherkin scenario to an executable test.
+2. Pass every scenario against the real production service.
+3. Verify every verb and authorization boundary.

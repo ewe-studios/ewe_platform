@@ -87,10 +87,10 @@ The team moves generic sealing and key custody primitives from `foundation_auth`
 `foundation_auth` depends on `foundation_secrets`.
 The moved primitives come from [keystore](../../../backends/foundation_auth/src/keystore/mod.rs) and include:
 
-- Generic sealing helpers ([sealing module](../../../backends/foundation_auth/src/keystore/sealing.rs)).
-- Key Encryption Key (KEK) and Data Encryption Key (DEK) envelopes ([KEK module](../../../backends/foundation_auth/src/keystore/kek.rs)).
-- Key Management Service (KMS) backends ([KMS module](../../../backends/foundation_auth/src/keystore/kms.rs)).
-- `WebCryptoSealer` ([WebCrypto module](../../../backends/foundation_auth/src/keystore/webcrypto.rs)).
+- Generic sealing helpers ([sealing module](../../../backends/foundation_secrets/src/sealing.rs)).
+- Key Encryption Key (KEK) and Data Encryption Key (DEK) envelopes ([KEK module](../../../backends/foundation_secrets/src/kek.rs)).
+- Key Management Service (KMS) backends ([KMS module](../../../backends/foundation_secrets/src/kms.rs)).
+- `WebCryptoSealer` ([WebCrypto module](../../../backends/foundation_secrets/src/webcrypto.rs)).
 - Memory zeroization primitives.
 
 **Reason:** Separating generic secret storage from OIDC and session logic lets other platform crates seal secrets without identity handlers.
