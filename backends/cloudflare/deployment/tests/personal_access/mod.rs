@@ -793,3 +793,188 @@ fn recovery_requires_matching_active_deployment_and_application_absence() {
             .all(|request| request.starts_with("GET ")));
     }
 }
+
+#[test]
+fn ensure_worker_access_creates_reconciles_and_rejects_invalid_inputs() {
+    let _pool = initialize_pool(4, None);
+    let app_json = |id: &str, target: &str| {
+        json!({
+            "id": id,
+            "aud": "workload-aud",
+            "type": "self_hosted",
+            "destinations": [{ "type": "worker", "worker_id": target }],
+            "oauth_configuration": { "enabled": true },
+            "policies": []
+        })
+    };
+    let created = envelope(&app_json("wl-app-1", "wl-tag-1").to_string());
+    let listed_existing = envelope(&json!([app_json("wl-app-1", "wl-tag-1")]).to_string());
+    let listed_foreign = envelope(&json!([app_json("wl-app-2", "other-tag")]).to_string());
+    let (address, server) = mock_server(vec![
+        // Create path: list empty -> POST create -> GET verify
+        (200, envelope("[]")),
+        (200, created.clone()),
+        (200, created.clone()),
+        // Reconcile path: list existing -> PUT update -> GET verify
+        (200, listed_existing),
+        (200, created.clone()),
+        (200, created),
+        // Foreign worker rejection: list foreign -> error before any PUT
+        (200, listed_foreign),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "fixture-account",
+        "ewe-wl-fixture",
+        format!("http://{address}"),
+        Secret::new("fixture-provider-secret"),
+    );
+    block_on_future(async move {
+        // Invalid inputs fail before any network request.
+        assert!(api
+            .ensure_worker_access("ewe-wl-fixture", "wl-tag-1", &[])
+            .await
+            .is_err());
+        assert!(api
+            .ensure_worker_access("ewe-wl-fixture", "wl-tag-1", &["bad-email".into()])
+            .await
+            .is_err());
+        assert!(api
+            .ensure_worker_access("ewe-wl-fixture", "wl-tag-1", &["*@example.com".into()])
+            .await
+            .is_err());
+
+        let first = api
+            .ensure_worker_access(
+                "ewe-wl-fixture",
+                "wl-tag-1",
+                &[
+                    "  Bob@Example.COM ".into(),
+                    "alice@example.com".into(),
+                    "bob@example.com".into(),
+                ],
+            )
+            .await
+            .expect("create multi-email workload Access application");
+        assert_eq!(first.app_id, "wl-app-1");
+        assert_eq!(first.worker_tag, "wl-tag-1");
+
+        let updated = api
+            .ensure_worker_access("ewe-wl-fixture", "wl-tag-1", &["owner@example.com".into()])
+            .await
+            .expect("reconcile existing workload Access application");
+        assert_eq!(updated.app_id, "wl-app-1");
+
+        let foreign = api
+            .ensure_worker_access("ewe-wl-fixture", "wl-tag-1", &["owner@example.com".into()])
+            .await
+            .expect_err("reject existing app targeting a different Worker");
+        assert!(foreign.to_string().contains("Access"));
+    });
+
+    let requests = server.join().expect("mock API completed");
+    assert_eq!(requests.len(), 7);
+    assert!(requests[0].starts_with("GET /accounts/fixture-account/access/apps?"));
+    assert!(requests[1].starts_with("POST /accounts/fixture-account/access/apps "));
+    let create_body: Value =
+        serde_json::from_str(requests[1].split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(
+        create_body["policies"][0]["include"],
+        json!([
+            { "email": { "email": "alice@example.com" } },
+            { "email": { "email": "bob@example.com" } },
+        ])
+    );
+    assert_eq!(
+        create_body["destinations"],
+        json!([{ "type": "worker", "worker_id": "wl-tag-1" }])
+    );
+    assert!(requests[2].starts_with("GET /accounts/fixture-account/access/apps/wl-app-1 "));
+    assert!(requests[3].starts_with("GET /accounts/fixture-account/access/apps?"));
+    assert!(requests[4].starts_with("PUT /accounts/fixture-account/access/apps/wl-app-1 "));
+    let update_body: Value =
+        serde_json::from_str(requests[4].split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(
+        update_body["policies"][0]["include"],
+        json!([{ "email": { "email": "owner@example.com" } }])
+    );
+    assert!(requests[5].starts_with("GET /accounts/fixture-account/access/apps/wl-app-1 "));
+    assert!(requests[6].starts_with("GET /accounts/fixture-account/access/apps?"));
+}
+
+#[test]
+fn delete_worker_access_applications_removes_matching_and_rejects_foreign() {
+    let _pool = initialize_pool(4, None);
+    let app_json = |id: &str, target: &str| {
+        json!({
+            "id": id,
+            "aud": "workload-aud",
+            "type": "self_hosted",
+            "destinations": [{ "type": "worker", "worker_id": target }],
+            "oauth_configuration": { "enabled": true }
+        })
+    };
+    let scripts = envelope(&json!([{ "id": "ewe-wl-fixture", "tag": "wl-tag-1" }]).to_string());
+    let (address, server) = mock_server(vec![
+        // Empty list: zero deletes.
+        (200, envelope("[]")),
+        // Matching script + app: list -> list scripts -> DELETE (200)
+        (
+            200,
+            envelope(&json!([app_json("wl-app-1", "wl-tag-1")]).to_string()),
+        ),
+        (200, scripts.clone()),
+        (200, envelope(r#"{"id":"wl-app-1"}"#)),
+        // Orphan app when script is already gone: list -> list scripts (empty) -> DELETE (404 idempotent)
+        (
+            200,
+            envelope(&json!([app_json("wl-app-1", "wl-tag-1")]).to_string()),
+        ),
+        (200, envelope("[]")),
+        (
+            404,
+            r#"{"success":false,"errors":[{"code":11021,"message":"not found"}]}"#.into(),
+        ),
+        // Foreign Worker tag: list -> list scripts -> conflict before DELETE
+        (
+            200,
+            envelope(&json!([app_json("wl-app-2", "other-tag")]).to_string()),
+        ),
+        (200, scripts),
+    ]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "fixture-account",
+        "ewe-wl-fixture",
+        format!("http://{address}"),
+        Secret::new("fixture-provider-secret"),
+    );
+    block_on_future(async move {
+        api.delete_worker_access_applications("ewe-wl-fixture")
+            .await
+            .expect("empty Access list succeeds");
+        api.delete_worker_access_applications("ewe-wl-fixture")
+            .await
+            .expect("matching Access application is deleted");
+        api.delete_worker_access_applications("ewe-wl-fixture")
+            .await
+            .expect("404 delete is idempotent");
+        let foreign = api
+            .delete_worker_access_applications("ewe-wl-fixture")
+            .await
+            .expect_err("refuse to delete an Access application for a different Worker");
+        assert!(foreign.to_string().contains("different Worker"));
+    });
+
+    let requests = server.join().expect("mock API completed");
+    assert_eq!(requests.len(), 9);
+    assert!(requests[3].starts_with("DELETE /accounts/fixture-account/access/apps/wl-app-1 "));
+    assert!(requests[6].starts_with("DELETE /accounts/fixture-account/access/apps/wl-app-1 "));
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|request| request.starts_with("DELETE "))
+            .count(),
+        2
+    );
+}
