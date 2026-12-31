@@ -1,8 +1,9 @@
 //! Plan and run serialized mobile acceptance and visual tests per device.
 
 pub use crate::mobile_report::{
-    render_html_report, render_junit_xml, write_failure_bundle, write_html_report,
-    write_junit_report, FailureArtifacts, FailureBundle,
+    compute_step_latency, evaluate_speedgate, render_html_report, render_junit_xml,
+    summarize_report_latencies, write_failure_bundle, write_html_report, write_junit_report,
+    FailureArtifacts, FailureBundle, SpeedgateConfig, SpeedgateRegression, StepLatency,
 };
 use crate::CiEnvironment;
 use clap::Args;
@@ -1336,6 +1337,78 @@ pub fn order_steps_longest_first(
     });
 }
 
+/// Load non-passed `(platform, suite, component)` step keys from a prior `--report-json` file
+/// within `max_bytes` for `--retry-failed`.
+///
+/// # Errors
+/// Returns an error when the file cannot be opened, exceeds `max_bytes`, or cannot be parsed.
+pub fn load_failed_steps(
+    path: &Path,
+    max_bytes: usize,
+) -> Result<BTreeSet<(String, String, String)>, TaskError> {
+    if max_bytes == 0 {
+        return Err(TaskError::operation(
+            "timing_history_max_bytes must be greater than zero",
+        ));
+    }
+    let file = File::open(path).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot open retry-failed report {}: {error}",
+            path.display()
+        ))
+    })?;
+    let limit = u64::try_from(max_bytes)
+        .unwrap_or(u64::MAX)
+        .saturating_add(1);
+    let mut raw = Vec::new();
+    file.take(limit).read_to_end(&mut raw).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot read retry-failed report {}: {error}",
+            path.display()
+        ))
+    })?;
+    if raw.len() > max_bytes {
+        return Err(TaskError::operation(format!(
+            "Retry-failed report {} exceeds maximum size of {max_bytes} bytes",
+            path.display()
+        )));
+    }
+    let report: MobileRunReport = serde_json::from_slice(&raw).map_err(|error| {
+        TaskError::operation(format!(
+            "Cannot parse retry-failed report {}: {error}",
+            path.display()
+        ))
+    })?;
+    let mut failed = BTreeSet::new();
+    for platform in &report.platforms {
+        for step in &platform.steps {
+            if !step.passed {
+                failed.insert((
+                    platform.platform.clone(),
+                    step.suite.clone(),
+                    step.component.clone(),
+                ));
+            }
+        }
+    }
+    Ok(failed)
+}
+
+/// Narrow `plan.steps` strictly to steps present in `failed`.
+pub fn filter_plan_to_failed_steps(
+    plan: &mut PlatformPlan,
+    failed: &BTreeSet<(String, String, String)>,
+) {
+    let platform_key = plan.platform.as_str();
+    plan.steps.retain(|step| {
+        failed.contains(&(
+            platform_key.to_owned(),
+            step.suite.as_str().to_owned(),
+            step.component.clone(),
+        ))
+    });
+}
+
 /// Structured execution result for one component test step.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct StepReport {
@@ -1463,6 +1536,9 @@ struct MobileTestArgs {
     /// Optional prior `--report-json` file used to schedule steps longest-first.
     #[arg(long)]
     timing_history: Option<PathBuf>,
+    /// Optional prior `--report-json` file to rerun strictly failed and timed-out steps.
+    #[arg(long)]
+    retry_failed: Option<PathBuf>,
     /// Override the maximum number of parallel Android devices claimed by the runner.
     #[arg(long)]
     max_parallel_android: Option<usize>,
@@ -1517,6 +1593,16 @@ async fn run_task(ctx: TaskContext, args: MobileTestArgs) -> TaskResult {
         }
         None => BTreeMap::new(),
     };
+    let retry_failed = match &args.retry_failed {
+        Some(path) => {
+            let resolved = resolve_config_path(&host.root, path);
+            Some(load_failed_steps(
+                &resolved,
+                config.runner.timing_history_max_bytes,
+            )?)
+        }
+        None => None,
+    };
     let artifacts_dir = args
         .artifacts_dir
         .as_ref()
@@ -1534,6 +1620,9 @@ async fn run_task(ctx: TaskContext, args: MobileTestArgs) -> TaskResult {
     };
     let mut plans = config.build_plan(&request)?;
     for plan in &mut plans {
+        if let Some(failed) = &retry_failed {
+            filter_plan_to_failed_steps(plan, failed);
+        }
         order_steps_longest_first(&mut plan.steps, plan.platform, &timing_history);
     }
     let cargo_bin = resolve_cargo_binary(&host);

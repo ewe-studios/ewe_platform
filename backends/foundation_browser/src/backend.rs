@@ -20,7 +20,9 @@ use std::{path::PathBuf, time::Duration};
 use serde_json::Value;
 
 use crate::accessibility::{AccessibilityLimits, AccessibilityTree};
-use crate::browser::{BrowserScriptError, RequestRecording};
+use crate::browser::{
+    BrowserConsoleError, BrowserDialogEvent, BrowserScriptError, RequestRecording,
+};
 use crate::cdp::fetch::{FetchConfig, NetworkInterceptor};
 use crate::error::{BrowserError, Result};
 use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState};
@@ -52,6 +54,38 @@ pub(crate) trait Backend {
         Err(BrowserError::Unsupported {
             browser: "Firefox",
             operation: "collect page script errors",
+        })
+    }
+
+    /// Return buffered JavaScript console errors (`console.error` and uncaught exceptions).
+    fn console_errors(&self) -> Result<Vec<BrowserConsoleError>> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "collect page console errors",
+        })
+    }
+
+    /// Clear buffered JavaScript console errors for this page.
+    fn clear_console_errors(&self) -> Result<()> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "clear page console errors",
+        })
+    }
+
+    /// Return auto-dismissed JavaScript dialogs (`alert`, `confirm`, `prompt`) observed on this page.
+    fn dialogs(&self) -> Result<Vec<BrowserDialogEvent>> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "collect page dialogs",
+        })
+    }
+
+    /// Clear buffered JavaScript dialog events for this page.
+    fn clear_dialogs(&self) -> Result<()> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "clear page dialogs",
         })
     }
 

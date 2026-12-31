@@ -9,25 +9,33 @@ The plan adapts proven reliability, isolation, and speed patterns from `maestro-
 | :--- | :--- | :--- |
 | ADB | Android Debug Bridge | The host command tool that controls Android devices and emulators. |
 | ANR | Application Not Responding | An Android runtime freeze where the main thread stops handling input. |
+| APNG | Animated Portable Network Graphics | An animated image format built from PNG frames. |
 | APK | Android Package | An installable Android application archive. |
 | BiDi | Bidirectional WebDriver | The standard WebSocket protocol that drives Firefox. |
 | CDP | Chrome DevTools Protocol | The JSON-RPC WebSocket protocol that drives Chromium. |
 | CI | Continuous Integration | Automated build and test execution on code changes. |
 | CPU | Central Processing Unit | The main processor of a host machine. |
 | CSS | Cascading Style Sheets | The layout and styling language of web documents. |
+| DEX | Dalvik Executable | The compiled bytecode archive loaded by the Android runtime. |
 | DOM | Document Object Model | The live tree of elements inside a web page. |
+| GPUI | Graphical Processing Unit Interface | The native desktop rendering surface for Ewe UI. |
 | HTML | Hypertext Markup Language | The markup format for web pages and test reports. |
 | HTTP | Hypertext Transfer Protocol | The request and response protocol for web services. |
 | iOS | iPhone Operating System | The Apple mobile operating system and its simulator runtime. |
+| JS | JavaScript | The scripting language executed inside web browsers. |
 | JSON | JavaScript Object Notation | The structured text format for protocol messages and reports. |
+| LMKD | Low Memory Killer Daemon | The Android system daemon that terminates processes under memory pressure. |
 | MB | Megabytes | A unit of disk or memory size equal to one million bytes. |
+| NDJSON | Newline-Delimited JavaScript Object Notation | A stream format with one JSON object per line. |
 | OS | Operating System | The host or device system software. |
 | PGID | Process Group Identifier | The Unix identifier that groups a process with its children. |
 | PID | Process Identifier | The numeric identifier of one running OS process. |
 | PNG | Portable Network Graphics | The lossless image format for screenshots and visual checks. |
+| RAF | Request Animation Frame | The browser callback that runs before the next paint frame. |
 | RAII | Resource Acquisition Is Initialization | The Rust pattern that releases resources in `Drop`. |
 | RAM | Random Access Memory | The main volatile memory of a host machine. |
 | RPC | Remote Procedure Call | A structured command sent across a process or network boundary. |
+| SHA-256 | Secure Hash Algorithm 256 | A cryptographic hash function used to verify file bytes. |
 | UI | User Interface | The visual controls and views that a user interacts with. |
 | URL | Uniform Resource Locator | A web address that identifies a network resource. |
 | XML | Extensible Markup Language | The structured markup format used for JUnit test reports. |
@@ -66,7 +74,7 @@ Every phase follows five mandatory engineering rules:
 
 ## Phase 1: Runner Leases, Pre-Build, and Persistent Mobile Drivers
 
-Status: In progress through parallel workers (`ebe41482` for Phase 1A, `12778ca4` for Phase 1B).
+Status: **COMPLETE (merged in PR `#3062`)**.
 
 ### File Ownership
 
@@ -90,7 +98,7 @@ Status: In progress through parallel workers (`ebe41482` for Phase 1A, `12778ca4
 
 ## Phase 2: `foundation_browser` Hardening and Determinism
 
-Status: Immediate implementation by the Testing Infrastructure Owner.
+Status: **COMPLETE (merged in PR `#3062`)**.
 
 ### File Ownership
 
@@ -174,7 +182,7 @@ Status: Immediate implementation by the Testing Infrastructure Owner.
 
 ## Phase 3: iOS and Android Driver Hardening and On-Demand Diagnostics
 
-Status: Starts after Phase 1B (`12778ca4`) completes.
+Status: **COMPLETE (merged in PR `#3062`)**.
 
 ### File Ownership
 
@@ -221,7 +229,7 @@ Status: Starts after Phase 1B (`12778ca4`) completes.
 
 ## Phase 4: Configurable Multi-Device Pool, Reporting, and Quality Gates
 
-Status: Starts after Phase 1A (`ebe41482`) and Phase 3 complete.
+Status: **COMPLETE (merged in PR `#3062`)**.
 
 ### File Ownership
 
@@ -243,3 +251,75 @@ Status: Starts after Phase 1A (`ebe41482`) and Phase 3 complete.
 3. **Seeded Failure Mutants and Occlusion Audits**:
    - Add test-only seeded failure mutants to verify that acceptance tests fail when layout, visibility, or interaction invariants break.
    - Run 5-point interior occlusion audits (center plus four inset corners) across interactive controls in component explorer suites.
+
+---
+
+## Phase 5: High-Impact Reliability Guards, Dialogs, and Speedgate
+
+Status: Immediate implementation.
+
+### Deliverables
+
+1. **Android Conflict Prevention, APK Hash Skip, and Unrooted Crash Parsers (`foundation_ui_native`)**:
+   - Add `check_ui_automation_conflict` to parse `cmd activity get-current-instrumentation` and force-stop conflicting `UiAutomation` holders before launching tests.
+   - Add `installed_apk_matches_sha256` comparing `pm path` and Secure Hash Algorithm 256 (SHA-256) checksums so matching Android Packages (APKs) skip reinstalls.
+   - Add bounded unrooted `parse_android_dropbox` (`dumpsys dropbox`) and `parse_android_exit_info` (`dumpsys activity exit-info`) parsers for Low Memory Killer Daemon (LMKD) kills, ANRs, and native tombstones.
+2. **iOS Dropped-Tap Detection and Stall Diagnostics (`foundation_ui_native`)**:
+   - Add `BackboarddTouchWatch` parser detecting `unknown senderID` and `digitizer did disappear ... [pathIndex` lines so silent simulator dropped taps trigger automatic retry.
+   - Add `capture_stall_diagnostics` running bounded `sample <pid> 2` stack capture and process lists under configurable timeout and byte caps before restarting a stalled runner.
+3. **Browser Dialog Auto-Dismiss, Console Capture, and Password Redaction (`foundation_browser`)**:
+   - Subscribe to `Page.javascriptDialogOpening`, buffer dialog events for assertions, and auto-dismiss dialogs so JavaScript (JS) alerts never deadlock CDP calls.
+   - Capture `Runtime.consoleAPICalled` error entries alongside `Runtime.exceptionThrown` with `console_errors()` and `clear_console_errors()`.
+   - Add opt-in `check_passwords` screenshot guard on `ScreenshotLimits` that detects visible `<input type="password">` overlap before returning a capture.
+4. **CI Retry-Failed and Latency Speedgate (`foundation_ci`)**:
+   - Add `--retry-failed <report.json>` to read a prior `MobileRunReport` within `timing_history_max_bytes` and run only failed or timed-out steps.
+   - Add `StepLatency` statistics (`count`, `mean_ms`, `p50_ms`, `p95_ms`, `max_ms`) and `evaluate_speedgate` comparing against a committed JSON baseline with configurable percentage and absolute millisecond thresholds.
+
+---
+
+## Phase 6: Browser Advanced Capabilities
+
+Status: Planned.
+
+### Deliverables
+
+1. **Cross-Root Inline Frame (iframe) Coordinate Translation**:
+   - Walk same-origin iframes and shadow roots, translate local points to top-frame coordinates, and report skipped cross-origin iframes in error messages.
+2. **In-Page Actionability Gate and Request Animation Frame (RAF) Waiters**:
+   - Poll element connectedness, disabled state, `aria-disabled`, and `pointer-events` inside the page via `requestAnimationFrame` to eliminate host-to-browser polling round trips.
+3. **Network Idle Tracker and Auth State Persistence**:
+   - Track in-flight CDP `Network` requests (ignoring WebSocket, `EventSource`, and `data:` URLs) for a configurable quiet window.
+   - Add `save_auth_state` and `load_auth_state` helpers for cookies, `localStorage`, and `sessionStorage`, plus Chrome `Default/Preferences` popup suppression.
+4. **Animated Portable Network Graphics (APNG) Contact Sheets and Multi-Engine Preflight**:
+   - Add pure-Rust APNG and contact-sheet helpers for motion inspection and a one-time Firefox/BiDi preflight probe.
+
+---
+
+## Phase 7: Desktop Graphical Processing Unit Interface (GPUI) Control Server and Telemetry
+
+Status: Planned.
+
+### Deliverables
+
+1. **In-Process Unix Socket Control Server**:
+   - Serve Newline-Delimited JavaScript Object Notation (NDJSON) control commands (`open`, `press`, `type`, `scroll`, `resize`, `layout`, `snapshot`, `trace`, `close`) over a Unix domain socket in the macOS desktop host.
+2. **Attached Inspection Mode and Password Masking**:
+   - Separate read-only inspection from exercise mode, mask secure fields as `"•••"`, and return `{ applied, presented }` frame revisions.
+3. **Frame-Stable Window Snapshots and Luma Traces**:
+   - Verify window identity and frame bounds before and after capture, and record bounded grayscale luma traces for scroll and animation regressions.
+
+---
+
+## Phase 8: Mobile Hot Reload, Direct Accessibility Press, and Verification Audits
+
+Status: Planned.
+
+### Deliverables
+
+1. **Incremental Dalvik Executable (DEX) and Native `.so` Hot Reload**:
+   - Stream updated `.dex` and `.so` artifacts over `adb shell run-as` into `code_cache/`, verify byte counts, and atomically swap without full APK reinstalls.
+2. **Direct Accessibility Press and `dumpsys activity` Diagnostics**:
+   - Expose scroll-wake counts and frame revisions in `Activity.dump` and support direct accessibility press dispatch without `uiautomator`.
+3. **Deterministic State Walk and Counterexample Shrinking**:
+   - Add breadth-first scene walk verification and single-command deletion shrinking to reduce failing event schedules to 1-minimal counterexamples.
+

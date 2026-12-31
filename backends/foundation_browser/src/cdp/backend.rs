@@ -18,7 +18,9 @@ use crate::accessibility::{
     extract_dom_metadata, parse_cdp_ax_tree, AccessibilityLimits, AccessibilityTree,
 };
 use crate::backend::Backend;
-use crate::browser::{BrowserRequest, BrowserScriptError, RequestRecording};
+use crate::browser::{
+    BrowserConsoleError, BrowserDialogEvent, BrowserRequest, BrowserScriptError, RequestRecording,
+};
 use crate::cdp::context::{grant_permissions_in_context, BrowserContextId};
 use crate::cdp::fetch::{FetchConfig, NetworkInterceptor};
 use crate::cdp::{attach_page, attach_page_in_context};
@@ -28,8 +30,8 @@ use crate::jsonrpc::{RpcEngine, WireProtocol};
 use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState, OVERLAY_JS};
 use crate::pause::{pause, WaitConfig};
 use crate::screenshots::{
-    capture_with_stability_bracket, decode_png_dimensions, normalize_clip, LayoutSnapshot,
-    ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
+    capture_with_stability_bracket, check_password_overlap, decode_png_dimensions, normalize_clip,
+    LayoutSnapshot, PasswordFieldOverlap, ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
 };
 use crate::snapshot_dom::{
     parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
@@ -116,6 +118,10 @@ pub(crate) struct CdpBackend<'e> {
     eval_retry: EvalRetryConfig,
     drain_script_errors: Box<dyn Fn() -> Vec<BrowserScriptError> + 'e>,
     script_errors: Mutex<Vec<BrowserScriptError>>,
+    drain_console_errors: Box<dyn Fn() -> Vec<BrowserConsoleError> + 'e>,
+    console_errors: Mutex<Vec<BrowserConsoleError>>,
+    drain_dialogs: Box<dyn Fn() -> Vec<BrowserDialogEvent> + 'e>,
+    dialogs: Mutex<Vec<BrowserDialogEvent>>,
 }
 
 impl Drop for CdpBackend<'_> {
@@ -190,9 +196,12 @@ impl<'e> CdpBackend<'e> {
             json!({ "source": NATIVES_STASH_JS }),
             Some(&session),
         )?;
-        // Subscribe to runtime exceptions and JavaScript log errors before navigation.
+        // Subscribe to runtime exceptions, console errors, and JS dialogs before navigation.
         let exception_sub = engine.subscribe_session("Runtime.exceptionThrown", &session);
         let log_sub = engine.subscribe_session("Log.entryAdded", &session);
+        let console_sub = engine.subscribe_session("Runtime.consoleAPICalled", &session);
+        let console_exc_sub = engine.subscribe_session("Runtime.exceptionThrown", &session);
+        let dialog_sub = engine.subscribe_session("Page.javascriptDialogOpening", &session);
         let _ = engine.call("Log.enable", json!({}), Some(&session));
         let drain_script_errors: Box<dyn Fn() -> Vec<BrowserScriptError> + 'e> =
             Box::new(move || {
@@ -209,6 +218,38 @@ impl<'e> CdpBackend<'e> {
                 }
                 collected
             });
+        let drain_console_errors: Box<dyn Fn() -> Vec<BrowserConsoleError> + 'e> =
+            Box::new(move || {
+                let mut collected = Vec::new();
+                for event in console_sub.receiver.try_iter() {
+                    if let Some(error) = parse_console_api_error(&event) {
+                        collected.push(error);
+                    }
+                }
+                for event in console_exc_sub.receiver.try_iter() {
+                    if let Some(exc) = parse_runtime_exception(&event) {
+                        collected.push(BrowserConsoleError {
+                            level: "exception".to_owned(),
+                            text: exc.message,
+                            source_url: exc.source_url,
+                            line: exc.line,
+                        });
+                    }
+                }
+                collected
+            });
+        let dialog_session = session.clone();
+        let drain_dialogs: Box<dyn Fn() -> Vec<BrowserDialogEvent> + 'e> = Box::new(move || {
+            let mut collected = Vec::new();
+            for event in dialog_sub.receiver.try_iter() {
+                if let Ok(dialog) =
+                    handle_javascript_dialog_opening(engine, Some(&dialog_session), &event, true)
+                {
+                    collected.push(dialog);
+                }
+            }
+            collected
+        });
         Ok(Self {
             engine,
             target_id,
@@ -219,6 +260,10 @@ impl<'e> CdpBackend<'e> {
             eval_retry: EvalRetryConfig::default(),
             drain_script_errors,
             script_errors: Mutex::new(Vec::new()),
+            drain_console_errors,
+            console_errors: Mutex::new(Vec::new()),
+            drain_dialogs,
+            dialogs: Mutex::new(Vec::new()),
         })
     }
 
@@ -241,7 +286,33 @@ impl<'e> CdpBackend<'e> {
         Ok(serde_json::from_value(value)?)
     }
 
+    fn query_visible_password_fields(&self) -> Result<Vec<PasswordFieldOverlap>> {
+        let val = self.evaluate(
+            r"(() => {
+                const out = [];
+                for (const el of document.querySelectorAll('input[type=password]')) {
+                    const r = el.getBoundingClientRect();
+                    const s = getComputedStyle(el);
+                    if (r.width <= 0 || r.height <= 0 || s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') continue;
+                    let sel = 'input[type=password]';
+                    if (el.id) sel = 'input#' + el.id;
+                    else if (el.name) sel = 'input[name=' + el.name + ']';
+                    out.push({ selector: sel, bounds: { x: r.x, y: r.y, width: r.width, height: r.height } });
+                }
+                return out;
+            })()",
+        )?;
+        Ok(serde_json::from_value(val)?)
+    }
+
     fn evaluate_once(&self, expression: &str) -> Result<Value> {
+        let incoming_dialogs = (self.drain_dialogs)();
+        if !incoming_dialogs.is_empty() {
+            self.dialogs
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .extend(incoming_dialogs);
+        }
         let res = self.call(
             "Runtime.evaluate",
             json!({ "expression": expression, "returnByValue": true, "awaitPromise": true }),
@@ -683,6 +754,45 @@ impl Backend for CdpBackend<'_> {
         Ok(stored.clone())
     }
 
+    fn console_errors(&self) -> Result<Vec<BrowserConsoleError>> {
+        let _ = self.evaluate("void 0");
+        let incoming = (self.drain_console_errors)();
+        let mut stored = self
+            .console_errors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        stored.extend(incoming);
+        Ok(stored.clone())
+    }
+
+    fn clear_console_errors(&self) -> Result<()> {
+        let _ = (self.drain_console_errors)();
+        self.console_errors
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        Ok(())
+    }
+
+    fn dialogs(&self) -> Result<Vec<BrowserDialogEvent>> {
+        let incoming = (self.drain_dialogs)();
+        let mut stored = self
+            .dialogs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        stored.extend(incoming);
+        Ok(stored.clone())
+    }
+
+    fn clear_dialogs(&self) -> Result<()> {
+        let _ = (self.drain_dialogs)();
+        self.dialogs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clear();
+        Ok(())
+    }
+
     fn navigate(&self, url: &str) -> Result<()> {
         // Clear errors from the previous document before starting the new navigation.
         let _ = (self.drain_script_errors)();
@@ -787,6 +897,17 @@ impl Backend for CdpBackend<'_> {
         limits: &ScreenshotLimits,
     ) -> Result<ScreenshotCapture> {
         limits.validate()?;
+        if limits.check_passwords {
+            let fields = self.query_visible_password_fields()?;
+            let clip_hint = match mode {
+                ScreenshotMode::Clip(rect) => Some(normalize_clip(*rect)?),
+                ScreenshotMode::Element { selector } => Some(self.resolve_element_clip(selector)?),
+                ScreenshotMode::Viewport | ScreenshotMode::FullPage | ScreenshotMode::Stitched => {
+                    None
+                }
+            };
+            check_password_overlap(clip_hint, &fields)?;
+        }
         let device_scale_factor = self.device_scale_factor()?;
         let wait_cfg = WaitConfig::default();
 
@@ -947,6 +1068,109 @@ impl Backend for CdpBackend<'_> {
     fn intercept_network(&self, config: &FetchConfig) -> Result<NetworkInterceptor<'_>> {
         NetworkInterceptor::enable_session(self.engine, &self.session, config)
     }
+}
+
+/// Parse one CDP `Runtime.consoleAPICalled` event when its type is `"error"`.
+#[must_use]
+pub fn parse_console_api_error(event: &Value) -> Option<BrowserConsoleError> {
+    let level = event.get("type").and_then(Value::as_str)?;
+    if !level.eq_ignore_ascii_case("error") {
+        return None;
+    }
+    let parts: Vec<String> = event
+        .get("args")
+        .and_then(Value::as_array)
+        .map_or_default(|args| {
+            args.iter()
+                .filter_map(|arg| {
+                    arg.get("value")
+                        .and_then(|v| {
+                            v.as_str()
+                                .map(ToOwned::to_owned)
+                                .or_else(|| Some(v.to_string()))
+                        })
+                        .or_else(|| {
+                            arg.get("description")
+                                .and_then(Value::as_str)
+                                .map(ToOwned::to_owned)
+                        })
+                })
+                .collect()
+        });
+    let text = parts.join(" ").trim().to_owned();
+    if text.is_empty() {
+        return None;
+    }
+    let top_frame = event
+        .get("stackTrace")
+        .and_then(|trace| trace.get("callFrames"))
+        .and_then(Value::as_array)
+        .and_then(|frames| frames.first());
+    let source_url = top_frame
+        .and_then(|frame| frame.get("url"))
+        .and_then(Value::as_str)
+        .filter(|url| !url.trim().is_empty())
+        .map(ToOwned::to_owned);
+    let line = top_frame
+        .and_then(|frame| frame.get("lineNumber"))
+        .and_then(Value::as_u64)
+        .and_then(|num| u32::try_from(num).ok())
+        .map(|num| num.saturating_add(1));
+    Some(BrowserConsoleError {
+        level: "error".to_owned(),
+        text,
+        source_url,
+        line,
+    })
+}
+
+/// Parse one CDP `Page.javascriptDialogOpening` event payload.
+#[must_use]
+pub fn parse_javascript_dialog_event(event: &Value) -> Option<BrowserDialogEvent> {
+    let dialog_type = event.get("type").and_then(Value::as_str)?.to_owned();
+    let message = event
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let url = event
+        .get("url")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let default_prompt = event
+        .get("defaultPrompt")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    Some(BrowserDialogEvent {
+        dialog_type,
+        message,
+        url,
+        default_prompt,
+    })
+}
+
+/// Parse a `Page.javascriptDialogOpening` event and auto-dismiss it via `Page.handleJavaScriptDialog`.
+///
+/// # Errors
+/// Returns a protocol error if the event is malformed or CDP rejects dismissal.
+pub fn handle_javascript_dialog_opening<P: WireProtocol>(
+    proto: &P,
+    session: Option<&str>,
+    event: &Value,
+    accept: bool,
+) -> Result<BrowserDialogEvent> {
+    let parsed = parse_javascript_dialog_event(event).ok_or_else(|| BrowserError::Protocol {
+        code: 0,
+        message: "Page.javascriptDialogOpening missing dialog type".into(),
+    })?;
+    proto.call(
+        "Page.handleJavaScriptDialog",
+        json!({ "accept": accept }),
+        session,
+    )?;
+    Ok(parsed)
 }
 
 /// Parse one Chrome `DevTools` Protocol (CDP) `Runtime.exceptionThrown` event payload.

@@ -5,6 +5,7 @@ use crate::mobile_test::{MobileRunReport, StepReport};
 use foundation_tasks::TaskError;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::BTreeMap,
     fmt::Write as _,
     fs,
     path::{Path, PathBuf},
@@ -357,4 +358,154 @@ fn write_text_file(path: &Path, content: &str, label: &str) -> Result<(), TaskEr
     fs::write(path, content).map_err(|error| {
         TaskError::operation(format!("Cannot write {label} {}: {error}", path.display()))
     })
+}
+
+/// Summary latency statistics for a group of mobile test steps.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub struct StepLatency {
+    /// Number of step observations included.
+    pub count: usize,
+    /// Arithmetic mean duration in milliseconds.
+    pub mean_ms: u64,
+    /// Median (50th percentile) duration in milliseconds.
+    pub p50_ms: u64,
+    /// 95th percentile duration in milliseconds.
+    pub p95_ms: u64,
+    /// Maximum observed duration in milliseconds.
+    pub max_ms: u64,
+}
+
+/// Compute `count`, `mean_ms`, `p50_ms`, `p95_ms`, and `max_ms` from step durations.
+#[must_use]
+pub fn compute_step_latency(durations_ms: &[u64]) -> StepLatency {
+    if durations_ms.is_empty() {
+        return StepLatency {
+            count: 0,
+            mean_ms: 0,
+            p50_ms: 0,
+            p95_ms: 0,
+            max_ms: 0,
+        };
+    }
+    let mut sorted = durations_ms.to_vec();
+    sorted.sort_unstable();
+    let count = sorted.len();
+    let sum: u128 = sorted.iter().map(|&v| u128::from(v)).sum();
+    let mean_ms = u64::try_from(sum / (count as u128)).unwrap_or(u64::MAX);
+    let p50_idx = (count - 1) / 2;
+    let p95_idx = ((count - 1) * 95) / 100;
+    let max_ms = sorted[count - 1];
+    StepLatency {
+        count,
+        mean_ms,
+        p50_ms: sorted[p50_idx],
+        p95_ms: sorted[p95_idx],
+        max_ms,
+    }
+}
+
+/// Summarize step latencies per `"{platform}.{suite}"` key from a [`MobileRunReport`].
+#[must_use]
+pub fn summarize_report_latencies(report: &MobileRunReport) -> BTreeMap<String, StepLatency> {
+    let mut grouped: BTreeMap<String, Vec<u64>> = BTreeMap::new();
+    for platform in &report.platforms {
+        for step in &platform.steps {
+            let key = format!("{}.{}", platform.platform, step.suite);
+            grouped.entry(key).or_default().push(step.duration_ms);
+        }
+    }
+    grouped
+        .into_iter()
+        .map(|(key, values)| (key, compute_step_latency(&values)))
+        .collect()
+}
+
+/// Dual-threshold configuration for [`evaluate_speedgate`].
+///
+/// A suite fails the speedgate only when BOTH the percentage regression AND
+/// the absolute millisecond regression exceed their configured thresholds.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct SpeedgateConfig {
+    /// Maximum allowed percentage increase over baseline `p50_ms` (default: `20.0`).
+    pub max_regression_percent: f64,
+    /// Maximum allowed absolute increase in milliseconds over baseline `p50_ms` (default: `500`).
+    pub max_regression_ms: u64,
+}
+
+impl Default for SpeedgateConfig {
+    fn default() -> Self {
+        Self {
+            max_regression_percent: 20.0,
+            max_regression_ms: 500,
+        }
+    }
+}
+
+impl SpeedgateConfig {
+    /// Override the maximum allowed percentage regression.
+    #[must_use]
+    pub const fn with_max_regression_percent(mut self, percent: f64) -> Self {
+        self.max_regression_percent = percent;
+        self
+    }
+
+    /// Override the maximum allowed absolute millisecond regression.
+    #[must_use]
+    pub const fn with_max_regression_ms(mut self, ms: u64) -> Self {
+        self.max_regression_ms = ms;
+        self
+    }
+}
+
+/// One latency regression flagged by [`evaluate_speedgate`].
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SpeedgateRegression {
+    /// Suite latency key (for example `"android.acceptance"`).
+    pub key: String,
+    /// Baseline median latency in milliseconds.
+    pub baseline_p50_ms: u64,
+    /// Current median latency in milliseconds.
+    pub current_p50_ms: u64,
+    /// Absolute increase in milliseconds.
+    pub delta_ms: u64,
+    /// Percentage increase relative to `baseline_p50_ms`.
+    pub delta_percent: f64,
+}
+
+/// Compare current suite latencies against a committed JSON baseline.
+///
+/// Returns regressions where BOTH `delta_ms > config.max_regression_ms` and
+/// `delta_percent > config.max_regression_percent`.
+#[must_use]
+#[allow(clippy::cast_precision_loss)]
+pub fn evaluate_speedgate(
+    baseline: &BTreeMap<String, StepLatency>,
+    current: &BTreeMap<String, StepLatency>,
+    config: &SpeedgateConfig,
+) -> Vec<SpeedgateRegression> {
+    let mut regressions = Vec::new();
+    for (key, cur) in current {
+        let Some(base) = baseline.get(key) else {
+            continue;
+        };
+        if cur.p50_ms <= base.p50_ms {
+            continue;
+        }
+        let delta_ms = cur.p50_ms.saturating_sub(base.p50_ms);
+        if delta_ms <= config.max_regression_ms {
+            continue;
+        }
+        let denom = base.p50_ms.max(1) as f64;
+        let delta_percent = (delta_ms as f64) * 100.0 / denom;
+        if delta_percent > config.max_regression_percent {
+            regressions.push(SpeedgateRegression {
+                key: key.clone(),
+                baseline_p50_ms: base.p50_ms,
+                current_p50_ms: cur.p50_ms,
+                delta_ms,
+                delta_percent,
+            });
+        }
+    }
+    regressions
 }

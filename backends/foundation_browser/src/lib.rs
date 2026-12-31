@@ -47,10 +47,14 @@ pub use accessibility::{
     AccessibilityState, AccessibilityTree, DomNodeMetadata,
 };
 pub use browser::{
-    BrowserDriver, BrowserRequest, BrowserScriptError, CollectionElement, CollectionObservation,
-    DocumentObservation, ElementObservation, ImageObservation, Page, RequestRecording,
+    BrowserConsoleError, BrowserDialogEvent, BrowserDriver, BrowserRequest, BrowserScriptError,
+    CollectionElement, CollectionObservation, DocumentObservation, ElementObservation,
+    ImageObservation, Page, RequestRecording,
 };
-pub use cdp::backend::EvalRetryConfig;
+pub use cdp::backend::{
+    handle_javascript_dialog_opening, parse_console_api_error, parse_javascript_dialog_event,
+    EvalRetryConfig,
+};
 pub use cdp::context::{BrowserContext, BrowserContextId, TargetGuard};
 pub use cdp::fetch::{
     DeferredTicket, FetchConfig, FetchErrorReason, FetchResponse, FetchStage, NetworkInterceptor,
@@ -71,7 +75,8 @@ pub use overlay_scan::{
 };
 pub use pause::WaitConfig;
 pub use screenshots::{
-    decode_png_dimensions, normalize_clip, ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
+    check_password_overlap, decode_png_dimensions, normalize_clip, PasswordFieldOverlap,
+    ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
 };
 pub use snapshot_dom::{
     parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
