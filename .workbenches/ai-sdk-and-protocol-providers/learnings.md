@@ -18,6 +18,11 @@
 | L12 | `@google/genai` `3.12.0` exposes Antigravity via `ai.interactions.create` and needs `noAmbientEnvPlugin` | post-story-05 | 2026-12-31 |
 | L13 | `#[valtron]` skips pool re-initialization when a Valtron pool already runs | post-story-05 | 2026-12-31 |
 | L14 | Shared JSON-RPC 2.0 codec and framing live in `foundation_jsonrpc` and re-export via `foundation_connectrpc::jsonrpc` | post-story-05 | 2026-12-31 |
+| L15 | New workspace crates invalidate standalone lockfiles checked by `foundation-ci check-lockfiles` | post-story-05 | 2026-12-31 |
+| L16 | `WranglerMetadata::validate` rejects non-empty `compatibility_flags` and `prepare_wrangler_project` requires exact Wrangler match | post-story-05 | 2026-12-31 |
+| L17 | `WorkerWorkloadDeployer::publish_with_options` reads `--secret` values only from the native client environment | post-story-05 | 2026-12-31 |
+| L18 | Worker-only personal Cloudflare control planes require `plan.containers = []` and `Option<DockerClient>` | post-story-05 | 2026-12-31 |
+| L19 | macOS Rust nightly `rust-lld` needs Homebrew `ld.lld` and `wasm-ld` for `musl` and `wasm32` | post-story-05 | 2026-12-31 |
 
 An agent reads the index first. It reads only the rows that the current unit needs.
 
@@ -113,3 +118,40 @@ Extracting these types into `backends/foundation_jsonrpc` keeps both native and 
 `foundation_ai` adapts ACP errors and dialects to `foundation_jsonrpc`, and `foundation_connectrpc` re-exports the crate as `foundation_connectrpc::jsonrpc`.
 
 Source: `backends/foundation_jsonrpc/`, `backends/foundation_ai/src/backends/acp/jsonrpc.rs`, `backends/foundation_ai/src/backends/a2a/types.rs`, and `backends/foundation_connectrpc/src/lib.rs`.
+
+## L15
+
+Adding a new workspace crate (`foundation_jsonrpc`) to `foundation_ai` or `foundation_connectrpc` invalidates standalone example and infrastructure `Cargo.lock` files.
+The `foundation-ci check-lockfiles` gate checks those lockfiles.
+Run `cargo run -p foundation_ci -- check-lockfiles` before you open a PR.
+
+Source: `60b244152e` and `foundation-ci check-lockfiles`.
+
+## L16
+
+`WranglerMetadata::validate` in `backends/cloudflare/deployment/src/deploy/wrangler_output.rs` rejects non-empty `compatibility_flags` arrays.
+`prepare_wrangler_project` requires exact equality between `wrangler --version` and `Sandboxfile`.
+Omit `compatibility_flags` when `compatibility_date` (such as `2026-05-12`) covers them, and align local Wrangler with `Sandboxfile`.
+
+Source: `backends/cloudflare/deployment/src/deploy/wrangler_output.rs`, `e3903e09e9`, and `examples/cloudflare_worker/Sandboxfile`.
+
+## L17
+
+`WorkerWorkloadDeployer::publish_with_options` (`#3084`) reads declared `--secret` values only from the native client environment.
+It rejects `CLOUDFLARE_API_TOKEN` so secret values never enter the control plane or build subprocesses.
+
+Source: `1b2c774a4a` and `backends/foundation_sandbox/`.
+
+## L18
+
+Worker-only personal Cloudflare control planes (`#3088`) require `plan.containers = []` and an optional `DockerClient` (`Option<DockerClient>`).
+This design lets users publish Workers without running Kiri or building Linux guest images.
+
+Source: `36693c0727` and `backends/foundation_sandbox/`.
+
+## L19
+
+On macOS, Rust nightly `rust-lld` fails to load `libLLVM.dylib` for `x86_64-unknown-linux-musl` or `wasm32` sandbox artifacts.
+Point the linker to Homebrew `ld.lld` and `wasm-ld` to build those artifacts cleanly.
+
+Source: macOS local sandbox build verification.

@@ -191,3 +191,7 @@ Reviewed #3088 commit 36693c0727 pushed and verified. Waiting for cf-access-plan
 ## 46 · active
 
 Commit e0aa99fc7c pushed; waiting for owner interactive Cloudflare Access OAuth registration for ai-providers.
+
+## 47 · active
+
+Handover ready for new combined conversation owning ai-sdk-and-protocol-providers and foundation_auth. PRs #3063, #3076, #3081 merged; PR #3089 open and MERGEABLE; Stories 01-05 closed; WORKBENCH.md, progress.md, and learnings.md updated with full handover checklist.

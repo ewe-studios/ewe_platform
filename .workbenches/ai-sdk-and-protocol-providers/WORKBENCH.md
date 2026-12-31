@@ -57,4 +57,10 @@ Use **Valtron** (`#[valtron::test]` or `#[valtron_test]`) for asynchronous execu
 
 ## Current focus
 
-All five stories (`01` through `05`) passed fresh independent verification (`workbench-final-verifier-2`: PASS across all 21 gates) and are published on Pull Request (PR) #3063. See [progress](progress.md).
+Fresh verification passes for all five stories (`01` through `05`).
+Each `STORY.md` file has `status: completed`.
+The `master` branch already includes Pull Requests (PRs) `#3063`, `#3076`, and `#3081`.
+PR `#3089` stays open and mergeable into `master` at commit `1556c725e1`.
+A new combined conversation takes ownership of both this workbench and `foundation_auth` (`backends/foundation_secrets`).
+It completes live Cloudflare Access deployment validation and `foundation_auth` coordination.
+See [progress](progress.md).

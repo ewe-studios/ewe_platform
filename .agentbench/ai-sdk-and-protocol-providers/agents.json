@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 158,
+  "revision": 163,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -993,9 +993,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Update examples/cloudflare_worker for Wrangler 4.177.0, build personal control-plane artifacts in Kiri, launch ewe_sandbox create cloudflare --with-cf-access --email trinoxf@gmail.com for owner browser sign-in, and deploy examples/cloudflare_worker live with secrets and Cloudflare Access.",
-      "status": "waiting",
-      "revision": 1,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -1044,6 +1044,35 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "handover-docs-updater": {
+      "name": "handover-docs-updater",
+      "record": "workers/handover-docs-updater.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update WORKBENCH.md, progress.md, and learnings.md with full handover state (where we are, what we were doing, what comes next for the combined ai-sdk-and-protocol-providers + foundation_auth session).",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "04179e5b-40f0-4669-bdc8-7d69b3451747",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -1058,9 +1087,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 79,
-    "last_event": 40,
-    "reviewed_through": 40,
+    "sequence": 82,
+    "last_event": 42,
+    "reviewed_through": 42,
     "remaining_work": "none",
     "events": []
   },
@@ -1071,7 +1100,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 46,
+    "revision": 47,
     "resume_required": true,
     "pending": false,
     "history": [],
