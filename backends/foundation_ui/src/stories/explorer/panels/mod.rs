@@ -8,7 +8,7 @@ use foundation_ui_runtime::{
     view::template_types::{Html, Part},
 };
 
-use foundation_ui_wire::{MountSurface, NodeKind};
+use foundation_ui_wire::{MountSurface, NodeKind, Platform};
 
 use crate::stories::explorer::{
     catalog::{Section, refresh_panel, refresh_preview, replace_sample},
@@ -263,6 +263,7 @@ pub(super) fn render<const SERVER: bool>(
     document: &Document,
     render: &Ctx,
     surface: MountSurface,
+    platform: Platform,
 ) -> Html {
     let state = &document.panel_state;
     match panel.sample {
@@ -272,6 +273,13 @@ pub(super) fn render<const SERVER: bool>(
         Sample::Input => input::render::<SERVER>(&state.input, render, Site::Detail, surface),
         Sample::Tabs => tabs::render::<SERVER>(&state.tabs, render),
         Sample::Dialog => dialog::render::<SERVER>(&state.dialog, render),
+        Sample::Family { .. } if panel.key == "Sidebar" => {
+            let mut view = navigation_samples::render_sidebar::<SERVER>(document, render, platform);
+            if SERVER {
+                bind_signed_state(&mut view);
+            }
+            view
+        }
         Sample::Family { renders, .. } => {
             family_view::<SERVER>(renders, panel.key, document, render, surface, Site::Detail)
         }

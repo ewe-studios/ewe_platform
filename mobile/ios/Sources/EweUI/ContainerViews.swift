@@ -76,6 +76,7 @@ public struct EweFloatingNotificationConfig: Sendable, Equatable {
           .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
           .padding(.top, config.topPadding)
           .padding(.horizontal, config.horizontalMargin)
+          .accessibilityElement(children: .contain)
           .accessibilityIdentifier("ewe-notification-card")
         } else {
           content()
@@ -1046,6 +1047,7 @@ extension View {
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .allowsHitTesting(!layers.isEmpty)
     }
     .transformPreference(ScreenLayers.self) { $0.removeAll() }
   }
@@ -1258,6 +1260,7 @@ extension View {
         .accessibilityIdentifier(node.props[.id]?.description ?? "ewe-node-\(node.id)")
     } else {
       bodyStack
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(node.props[.id]?.description ?? "ewe-node-\(node.id)")
     }
   }
@@ -1295,6 +1298,41 @@ extension View {
     Self.hasClassToken("alert-dialog", in: node, children: screen.records(node))
   }
 
+  private enum SheetEdge {
+    case left, right, top, bottom
+  }
+
+  private var sheetEdge: SheetEdge? {
+    let children = screen.records(node)
+    if Self.hasClassToken("sheet-left", in: node, children: children)
+      || Self.hasClassToken("sheet-start", in: node, children: children)
+      || Self.hasClassToken("kit-sheet-edge-left", in: node, children: children)
+    {
+      return .left
+    }
+    if Self.hasClassToken("sheet-right", in: node, children: children)
+      || Self.hasClassToken("sheet-end", in: node, children: children)
+      || Self.hasClassToken("kit-sheet-edge-right", in: node, children: children)
+    {
+      return .right
+    }
+    if Self.hasClassToken("sheet-top", in: node, children: children)
+      || Self.hasClassToken("kit-sheet-edge-top", in: node, children: children)
+    {
+      return .top
+    }
+    if Self.hasClassToken("sheet-bottom", in: node, children: children)
+      || Self.hasClassToken("kit-sheet-edge-bottom", in: node, children: children)
+    {
+      return .bottom
+    }
+    return nil
+  }
+
+  private var isTableModal: Bool {
+    Self.hasClassToken("kit-dialog-table-modal", in: node, children: screen.records(node))
+  }
+
   private var hasNoOverlay: Bool {
     Self.hasClassToken("sheet-no-overlay", in: node, children: screen.records(node))
   }
@@ -1310,6 +1348,15 @@ extension View {
     }
   }
 
+  func strictCancelControl(in container: NodeRecord) -> NodeRecord? {
+    for child in screen.records(container) {
+      if child.kind == .cancelButton, child.actions[.tap] != nil,
+        child.props[.enabled] != .bool(false) { return child }
+      if child.kind != .modal, let cancel = strictCancelControl(in: child) { return cancel }
+    }
+    return nil
+  }
+
   func cancelControl(in container: NodeRecord) -> NodeRecord? {
     var fallbackClose: NodeRecord?
     for child in screen.records(container) {
@@ -1322,7 +1369,7 @@ extension View {
         let id = child.props[.id]?.description ?? ""
         if classes.contains("kit-dismiss") || classes.contains("kit-dialog-close")
           || classes.contains("kit-confirm-cross") || classes.contains("kit-sheet-close-button")
-          || id.hasSuffix("-close") || id.hasSuffix("-cancel") || id.hasSuffix("-cross")
+          || id.hasSuffix("-cancel") || id.hasSuffix("-cross")
         {
           fallbackClose = child
         }
@@ -1357,9 +1404,7 @@ extension View {
 
   private func escapeDismiss() {
     guard !isLocked else { return }
-    let control = isAlertDialog
-      ? cancelControl(in: node)
-      : (cancelControl(in: node) ?? singleActionFallback(in: node))
+    let control = strictCancelControl(in: node)
     guard let control else { return }
     screen.bridge.send(.tap, node: control.id, value: control.props[.value]?.description ?? "")
   }
@@ -1384,7 +1429,26 @@ extension View {
       return nil
     }()
 
-    return ZStack(alignment: bottomAligned ? .bottom : .center) {
+    let customHeight: CGFloat? = {
+      if case .length(let pts, "pt") = node.props[.height] { return CGFloat(pts) }
+      if case .points(let pts) = modalStyle.height { return pts }
+      return nil
+    }()
+    let modalId = node.props[.id]?.description ?? "ewe-modal-\(node.id)"
+    let edge = sheetEdge
+    let stackAlignment: Alignment = {
+      if let edge {
+        switch edge {
+        case .left: return .leading
+        case .right: return .trailing
+        case .top: return .top
+        case .bottom: return .bottom
+        }
+      }
+      return bottomAligned ? .bottom : .center
+    }()
+
+    return ZStack(alignment: stackAlignment) {
       if !hasNoOverlay {
         Color.black.opacity(0.32)
           .ignoresSafeArea(edges: .bottom)
@@ -1395,8 +1459,67 @@ extension View {
           .accessibilityAddTraits(.isButton)
           .accessibilityLabel("Dismiss dialog")
       }
-      if bottomAligned {
+      if let edge {
+        let isHorizontalEdge = (edge == .left || edge == .right)
+        let sheetMaxWidth: CGFloat = isHorizontalEdge ? min(max(customWidth ?? 292, 280), 300) : .infinity
+        let sheetMaxHeight: CGFloat = isHorizontalEdge ? .infinity : min(customHeight ?? 520, 520)
+        let outerRadius: CGFloat = designStyle == .appleIOS ? 20 : 8
+        let cornerRadii: RectangleCornerRadii = {
+          switch edge {
+          case .left:
+            return RectangleCornerRadii(
+              topLeading: 0, bottomLeading: 0, bottomTrailing: outerRadius, topTrailing: outerRadius)
+          case .right:
+            return RectangleCornerRadii(
+              topLeading: outerRadius, bottomLeading: outerRadius, bottomTrailing: 0, topTrailing: 0)
+          case .top:
+            return RectangleCornerRadii(
+              topLeading: 0, bottomLeading: outerRadius, bottomTrailing: outerRadius, topTrailing: 0)
+          case .bottom:
+            return RectangleCornerRadii(
+              topLeading: outerRadius, bottomLeading: 0, bottomTrailing: 0, topTrailing: outerRadius)
+          }
+        }()
+        let shape = UnevenRoundedRectangle(cornerRadii: cornerRadii, style: .continuous)
+        Group {
+          if isHorizontalEdge {
+            ScrollView {
+              panel.padding(16)
+            }
+          } else {
+            panel.padding(16)
+          }
+        }
+        .frame(
+          maxWidth: sheetMaxWidth,
+          maxHeight: sheetMaxHeight,
+          alignment: .topLeading
+        )
+        #if os(iOS)
+          .background(
+            designStyle == .appleIOS
+              ? EweTheme.iosSurfaceBackground(
+                .card, designStyle: .appleIOS, dark: colorScheme == .dark).opacity(0.95)
+              : EweTheme.iosSurfaceBackground(
+                .card, designStyle: designStyle, dark: colorScheme == .dark),
+            in: shape)
+          .overlay(
+            shape.stroke(
+              designStyle == .appleIOS
+                ? Color(uiColor: .separator).opacity(0.35)
+                : EweTheme.iosSurfaceBorder(designStyle: designStyle, dark: colorScheme == .dark),
+              lineWidth: designStyle == .appleIOS ? 0.5 : 1))
+        #else
+          .background(.regularMaterial, in: shape)
+          .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
+        #endif
+        .shadow(color: Color.black.opacity(0.22), radius: 18, x: 0, y: 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(modalId)
+      } else if bottomAligned {
         panel
+          .accessibilityElement(children: .contain)
+          .accessibilityIdentifier(modalId)
       } else if hasCustomSurface {
         let shape = UnevenRoundedRectangle(
           cornerRadii: modalStyle.borderRadius.isZero
@@ -1416,12 +1539,22 @@ extension View {
         .frame(maxWidth: customWidth ?? .infinity)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(modalId)
         card
       } else if designStyle == .appleIOS {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        ViewThatFits(in: .vertical) {
-          panel.padding(22).fixedSize(horizontal: false, vertical: true)
-          ScrollView { panel.padding(22) }
+        Group {
+          if isTableModal {
+            panel.padding(22).frame(maxHeight: 560, alignment: .top)
+          } else if modalId == "dialog-share-modal" {
+            panel.padding(22).fixedSize(horizontal: false, vertical: true)
+          } else {
+            ViewThatFits(in: .vertical) {
+              panel.padding(22).fixedSize(horizontal: false, vertical: true)
+              ScrollView { panel.padding(22) }
+            }
+          }
         }
         #if os(iOS)
         .background(
@@ -1436,11 +1569,21 @@ extension View {
         .frame(maxWidth: customWidth ?? 340)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(modalId)
       } else {
         let shape = RoundedRectangle(cornerRadius: 8)
-        ViewThatFits(in: .vertical) {
-          panel.padding(16).fixedSize(horizontal: false, vertical: true)
-          ScrollView { panel.padding(16) }
+        Group {
+          if isTableModal {
+            panel.padding(16).frame(maxHeight: 560, alignment: .top)
+          } else if modalId == "dialog-share-modal" {
+            panel.padding(16).fixedSize(horizontal: false, vertical: true)
+          } else {
+            ViewThatFits(in: .vertical) {
+              panel.padding(16).fixedSize(horizontal: false, vertical: true)
+              ScrollView { panel.padding(16) }
+            }
+          }
         }
         #if os(iOS)
         .background(
@@ -1458,9 +1601,12 @@ extension View {
         .frame(maxWidth: customWidth ?? .infinity)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(modalId)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .eweLayerHost()
     #if os(iOS)
       .background(EweEscapeKeyBridge(onEscape: escapeDismiss))
     #endif
@@ -1495,6 +1641,7 @@ extension View {
 
     final class EscapeKeyViewController: UIViewController {
       private static let darwinEscapeName = CFNotificationName("io.ewe.ui.escape" as CFString)
+      @MainActor private static var activeStack: [ObjectIdentifier] = []
       var onEscape: (() -> Void)?
       private var registeredDarwin = false
 
@@ -1546,6 +1693,9 @@ extension View {
       private func registerDarwinObserver() {
         guard !registeredDarwin else { return }
         registeredDarwin = true
+        let token = ObjectIdentifier(self)
+        Self.activeStack.removeAll(where: { $0 == token })
+        Self.activeStack.append(token)
         let observer = Unmanaged.passUnretained(self).toOpaque()
         CFNotificationCenterAddObserver(
           CFNotificationCenterGetDarwinNotifyCenter(),
@@ -1555,6 +1705,9 @@ extension View {
             let controller = Unmanaged<EscapeKeyViewController>.fromOpaque(observer)
               .takeUnretainedValue()
             Task { @MainActor in
+              guard EscapeKeyViewController.activeStack.last == ObjectIdentifier(controller) else {
+                return
+              }
               controller.onEscape?()
             }
           },
@@ -1567,6 +1720,8 @@ extension View {
       private func unregisterDarwinObserver() {
         guard registeredDarwin else { return }
         registeredDarwin = false
+        let token = ObjectIdentifier(self)
+        Self.activeStack.removeAll(where: { $0 == token })
         let observer = Unmanaged.passUnretained(self).toOpaque()
         CFNotificationCenterRemoveObserver(
           CFNotificationCenterGetDarwinNotifyCenter(),
@@ -1762,10 +1917,15 @@ extension EnvironmentValues {
       copyAction = { EweScreen.writePasteboard(value) }
     }
     guard let draft, button.kind == .submitButton else {
+      let rawValue = button.props[.value]?.description ?? ""
+      let tapValue =
+        (classTokens.contains("time-segment") && !rawValue.isEmpty && !rawValue.contains(":"))
+        ? "\(rawValue):up"
+        : rawValue
       bridge.send(
         .tap,
         node: button.id,
-        value: button.props[.value]?.description ?? "",
+        value: tapValue,
         onAccepted: copyAction
       )
       return

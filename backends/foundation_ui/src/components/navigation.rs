@@ -33,7 +33,7 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
     Button, Slider, Tab,
-    overlays::{Popover, Tooltip, TooltipPlacement},
+    overlays::{Popover, Sheet, SheetEdge, Tooltip, TooltipPlacement},
     visuals::Icon,
 };
 use crate::shared::{
@@ -3338,6 +3338,9 @@ pub struct Sidebar {
     compact_footer: Option<Html>,
     body_classes: Option<Cow<'static, str>>,
     compact_tooltips: bool,
+    drawer_close: Option<Button>,
+    drawer_classes: Option<Cow<'static, str>>,
+    drawer_label: Option<HtmlText>,
 }
 
 impl Sidebar {
@@ -3354,6 +3357,9 @@ impl Sidebar {
             compact_footer: None,
             body_classes: None,
             compact_tooltips: false,
+            drawer_close: None,
+            drawer_classes: None,
+            drawer_label: None,
         }
     }
 
@@ -3397,6 +3403,143 @@ impl Sidebar {
     pub const fn with_compact_tooltips(mut self) -> Self {
         self.compact_tooltips = true;
         self
+    }
+
+    /// Set the close button rendered inside the mobile floating drawer header.
+    ///
+    /// Native Android and iPhone Operating System (iOS) hosts also invoke this
+    /// cancel control when the user taps the scrim backdrop.
+    #[must_use]
+    pub fn with_drawer_close(mut self, close: Button) -> Self {
+        self.drawer_close = Some(close);
+        self
+    }
+
+    /// Add utility classes to the mobile floating drawer `Sheet`.
+    #[must_use]
+    pub fn with_drawer_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.drawer_classes = Some(classes.into());
+        self
+    }
+
+    /// Set the accessible label of the mobile floating drawer `Sheet`.
+    #[must_use]
+    pub fn with_drawer_label(mut self, label: impl Into<HtmlText>) -> Self {
+        self.drawer_label = Some(label.into());
+        self
+    }
+
+    /// Render the leading hamburger toggle button for a mobile top app bar.
+    #[must_use]
+    pub fn render_mobile_toggle(&self, open: bool) -> Html {
+        self.toggle
+            .clone()
+            .with_selected(open)
+            .render_with_content(sidebar_symbol("☰".into()), true)
+    }
+
+    /// Render a full-width mobile page with a floating edge drawer `Sheet` over a scrim.
+    ///
+    /// The page `content` always stays mounted at full width behind the drawer.
+    /// When `open` is true, the sidebar floats in from `self.side` inside a native
+    /// edge `Sheet` (`SheetEdge::Left` or `SheetEdge::Right`) with a translucent
+    /// scrim backdrop and a cancel control that dismisses the drawer.
+    #[must_use]
+    pub fn render_mobile_drawer(
+        &self,
+        open: bool,
+        selected: &str,
+        entries: &[SidebarEntry],
+        header: Option<Html>,
+        footer: Option<Html>,
+        content: Html,
+    ) -> Html {
+        let workspace_id = Cow::Owned(format!("{}-mobile-workspace", self.name));
+        let mut workspace = node("Stack", workspace_id, "sidebar-mobile-workspace");
+        workspace.attributes.push(("spacing".into(), "0".into()));
+        workspace.children.push(content);
+
+        if open {
+            let edge = match self.side {
+                SidebarSide::Left => SheetEdge::Left,
+                SidebarSide::Right => SheetEdge::Right,
+            };
+            let drawer_id = format!("{}-drawer", self.name);
+            let drawer_label = self
+                .drawer_label
+                .clone()
+                .unwrap_or_else(|| "Navigation".into());
+            let drawer_classes = match self.drawer_classes.as_ref() {
+                Some(extra) if !extra.is_empty() => format!("sidebar-mobile-drawer {extra}"),
+                _ => "sidebar-mobile-drawer".to_string(),
+            };
+            let mut sheet = Sheet::new(drawer_id, drawer_label, edge)
+                .with_overlay(true)
+                .with_overlay_closable(true)
+                .with_utility_classes(drawer_classes);
+            sheet.open();
+
+            let mut drawer_body = node(
+                "Stack",
+                Cow::Owned(format!("{}-drawer-content", self.name)),
+                "sidebar-mobile-drawer-content",
+            );
+            drawer_body.attributes.push(("spacing".into(), "8".into()));
+
+            let close_control = self
+                .drawer_close
+                .clone()
+                .unwrap_or_else(|| {
+                    Button::passive(format!("{}-drawer-close", self.name), "Close sidebar")
+                })
+                .as_cancel()
+                .append_class("kit-sheet-close-button")
+                .render_with_content(sidebar_symbol("×".into()), true);
+
+            let mut top_row = Html::view_element(
+                "Stack",
+                vec![
+                    ("class".into(), "sidebar-drawer-header kit-sidebar-drawer-header".into()),
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("spacing".into(), "8".into()),
+                ],
+                false,
+            );
+            if let Some(header_node) = header {
+                top_row.children.push(header_node);
+            }
+            top_row.children.push(close_control);
+            drawer_body.children.push(top_row);
+
+            let rendered_entries: Vec<Html> = entries
+                .iter()
+                .map(|entry| entry.render(selected, false, None))
+                .collect();
+            if let Some(body_classes) = self.body_classes.as_ref() {
+                let mut body = Html::view_element(
+                    "Stack",
+                    vec![(
+                        "class".into(),
+                        format!("sidebar-body {body_classes}").into(),
+                    )],
+                    false,
+                );
+                body.children = rendered_entries;
+                drawer_body.children.push(body);
+            } else {
+                drawer_body.children.extend(rendered_entries);
+            }
+            if let Some(footer_node) = footer {
+                drawer_body.children.push(footer_node);
+            }
+
+            if let Some(sheet_view) = sheet.render(drawer_body) {
+                workspace.children.push(sheet_view);
+            }
+        }
+
+        workspace
     }
 
     /// Render the routes that remain available in the current mode.

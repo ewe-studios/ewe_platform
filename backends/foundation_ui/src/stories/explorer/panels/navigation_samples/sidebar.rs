@@ -5,11 +5,11 @@ use std::collections::BTreeSet;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{action::ActionError, view::template_types::Html};
+use foundation_ui_wire::Platform;
 
-use super::{Navigation, b, button, gesture_action, sample_actions};
+use super::{b, button, gesture_action, sample_actions, Navigation};
 use crate::{
     components::{
-        Button, Switch, SwitchColor, SwitchSize, Tab, TextInput,
         menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
         navigation::{
             Breadcrumb, BreadcrumbItem, NavigationTab, Separator, SeparatorAxis, Sidebar,
@@ -17,6 +17,7 @@ use crate::{
         },
         overlays::{Tooltip, TooltipPlacement},
         visuals::{Badge, BadgeColor, BadgeContent, DrawingCommand, DrawingMark, Icon},
+        Button, Switch, SwitchColor, SwitchSize, Tab, TextInput,
     },
     shared::ui_base::SwitchState,
     stories::explorer::document::input_error,
@@ -163,6 +164,11 @@ impl SidebarState {
         self.context = None;
         match command {
             "reset" => *self = Self::default(),
+            "close" => {
+                self.options_open = false;
+                self.companies_open = false;
+                self.collapsed = true;
+            }
             "toggle" if self.mode != SidebarMode::Fixed => {
                 self.options_open = false;
                 self.companies_open = false;
@@ -234,32 +240,149 @@ impl SidebarState {
                     .key
                     .into();
             }
-            _ => {
-                if let Some((_, title)) = COMPANIES.iter().find(|(id, _)| *id == command) {
-                    self.company = title;
-                    self.companies_open = false;
-                } else if let Some(key) = command.strip_prefix("expand-") {
-                    let branch =
-                        Self::branch(key).ok_or_else(|| input_error("Choose a sidebar group"))?;
-                    if !self.open.remove(branch.key) {
-                        self.open.insert(branch.key);
-                    }
-                } else if self.title(command).is_some() && !matches!(command, "quantum" | "travel")
-                {
-                    if let Some(branch) = Self::branch(command) {
-                        if self.click_open || command != branch.key {
-                            self.open.insert(branch.key);
-                        }
-                    }
-                    self.options_open = false;
-                    self.companies_open = false;
-                    command.clone_into(&mut self.route);
-                } else {
-                    return Err(input_error("Choose an available sidebar route"));
-                }
-            }
+            _ => self.change_target(command)?,
         }
         Ok(())
+    }
+
+    fn change_target(&mut self, command: &str) -> Result<(), ErrorTrace<ActionError>> {
+        if let Some((_, title)) = COMPANIES.iter().find(|(id, _)| *id == command) {
+            self.company = title;
+            self.companies_open = false;
+        } else if let Some(key) = command.strip_prefix("expand-") {
+            let branch = Self::branch(key).ok_or_else(|| input_error("Choose a sidebar group"))?;
+            if !self.open.remove(branch.key) {
+                self.open.insert(branch.key);
+            }
+        } else if self.title(command).is_some() && !matches!(command, "quantum" | "travel") {
+            if let Some(branch) = Self::branch(command) {
+                if self.click_open || command != branch.key {
+                    self.open.insert(branch.key);
+                }
+            }
+            self.options_open = false;
+            self.companies_open = false;
+            command.clone_into(&mut self.route);
+        } else {
+            return Err(input_error("Choose an available sidebar route"));
+        }
+        Ok(())
+    }
+
+    pub(super) fn change_mobile(&mut self, command: &str) -> Result<(), ErrorTrace<ActionError>> {
+        match command {
+            "close" => {
+                self.context = None;
+                self.options_open = false;
+                self.companies_open = false;
+                self.collapsed = true;
+                Ok(())
+            }
+            "toggle" => {
+                self.context = None;
+                self.options_open = false;
+                self.companies_open = false;
+                self.collapsed = !self.collapsed;
+                Ok(())
+            }
+            "create" => {
+                self.change("create")?;
+                self.collapsed = true;
+                Ok(())
+            }
+            "reset" | "options" | "mode" | "icon" | "fixed" | "right" | "click-open"
+            | "dynamic" | "company" | "new-project" | "cancel" | "dismiss" | "root" | "parent" => {
+                self.change(command)
+            }
+            _ if COMPANIES.iter().any(|(id, _)| *id == command)
+                || command.starts_with("expand-") =>
+            {
+                self.change(command)
+            }
+            _ => {
+                self.change(command)?;
+                self.collapsed = true;
+                Ok(())
+            }
+        }
+    }
+}
+
+pub(super) fn render_for_platform<const SERVER: bool>(
+    state: &SidebarState,
+    ctx: &Ctx,
+    platform: Platform,
+) -> Html {
+    match platform {
+        Platform::Android | Platform::Ios => render_mobile::<SERVER>(state, ctx),
+        _ => render::<SERVER>(state, ctx, true),
+    }
+}
+
+fn render_mobile<const SERVER: bool>(state: &SidebarState, ctx: &Ctx) -> Html {
+    let side = if state.right {
+        SidebarSide::Right
+    } else {
+        SidebarSide::Left
+    };
+    let toggle_btn = button::<SERVER>(
+        "Sidebar",
+        "toggle",
+        foundation_i18n::text!(ctx, "Toggle sidebar"),
+    )
+    .with_utility_classes("kit-sidebar-toggle-btn selected-face");
+    let close_btn = button::<SERVER>(
+        "Sidebar",
+        "close",
+        foundation_i18n::text!(ctx, "Close sidebar"),
+    )
+    .as_cancel()
+    .with_utility_classes("kit-sidebar-drawer-close selected-face");
+
+    let sidebar = Sidebar::new("sidebar-sample", state.mode, toggle_btn)
+        .with_side(side)
+        .with_body_classes("kit-sidebar-body")
+        .with_drawer_close(close_btn)
+        .with_drawer_classes("kit-sidebar-mobile-drawer")
+        .with_drawer_label(foundation_i18n::text!(ctx, "Sidebar navigation"));
+
+    let hamburger = sidebar.render_mobile_toggle(!state.collapsed);
+    let route_title = state.title(&state.route).unwrap_or("Playground").to_owned();
+    let options_menu = render_options_menu::<SERVER>(state);
+    let topbar = foundation_ui_runtime::html! {
+        <Stack class="kit-sidebar-mobile-topbar" axis="horizontal" align="center" spacing="10">
+            {hamburger}
+            <Text id="sidebar-current" class="kit-sidebar-page-title">{route_title}</Text>
+            <Stack class="kit-sidebar-grow"/>
+            {options_menu}
+        </Stack>
+    };
+    let activity = sidebar_activity_for_axis("vertical");
+    let mobile_page = foundation_ui_runtime::html! {
+        <Stack class="kit-sidebar-mobile-main" spacing="14">
+            {topbar}
+            <Text class="kit-sidebar-page-subtitle">A quick view of your workspace activity.</Text>
+            {activity}
+        </Stack>
+    };
+
+    let entries = build_entries::<SERVER>(state, true);
+    let mut workspace = sidebar.render_mobile_drawer(
+        !state.collapsed,
+        &sample_actions::value("Sidebar", &state.route),
+        &entries,
+        Some(sidebar_company::<SERVER>(state)),
+        Some(sidebar_footer::<SERVER>(state)),
+        mobile_page,
+    );
+    style_sidebar_routes(&mut workspace, false);
+
+    let reset = b::<SERVER>("Sidebar", "reset", foundation_i18n::text!(ctx, "Reset"));
+    foundation_ui_runtime::html! {
+        <Stack id="sidebar-demo" class="kit-sidebar-mobile-page" spacing="0">
+            {workspace}
+            <Stack axis="horizontal" hidden="true">{reset}</Stack>
+        </Stack>
     }
 }
 
@@ -557,6 +680,10 @@ fn option_entry<const SERVER: bool>(command: &str, label: &str, checked: bool) -
 }
 
 fn sidebar_activity() -> Html {
+    sidebar_activity_for_axis("horizontal")
+}
+
+fn sidebar_activity_for_axis(cards_axis: &'static str) -> Html {
     let cards: Vec<Html> = [
         ("projects", "Active projects", "12", "+2 this week"),
         ("members", "Team members", "28", "4 online"),
@@ -622,7 +749,7 @@ fn sidebar_activity() -> Html {
 
     foundation_ui_runtime::html! {
         <Stack id="sidebar-content" class="kit-sidebar-content" spacing="16">
-            <Stack class="kit-sidebar-cards" axis="horizontal" spacing="12">{cards}</Stack>
+            <Stack class="kit-sidebar-cards" axis={cards_axis} spacing="12">{cards}</Stack>
             <Stack class="kit-sidebar-activity-card" spacing="0">
                 <Stack class="kit-sidebar-activity-head" axis="horizontal" align="center" spacing="8">
                     <Text class="kit-sidebar-activity-heading">Recent activity</Text>
@@ -1053,7 +1180,11 @@ fn route_tab<const SERVER: bool>(
         label,
         sample_actions::action::<SERVER, Navigation>(),
     );
-    if SERVER { tab.with_action_state() } else { tab }
+    if SERVER {
+        tab.with_action_state()
+    } else {
+        tab
+    }
 }
 
 fn sales_route<const SERVER: bool>(_state: &SidebarState) -> SidebarEntry {
