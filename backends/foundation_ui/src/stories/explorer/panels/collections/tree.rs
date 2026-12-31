@@ -1,15 +1,15 @@
 //! Showcase the `foundation_ui` Tree component with the Kit `gpui-component` sample.
 
-use foundation_context::{
-    env::{EntropySourceExt, Env},
-    Ctx,
-};
-use foundation_errstacks::ErrorTrace;
 use crate::components::collections::{
     Tree, TreeCommandEvent, TreeContextMenuConfig, TreeContextMenuLabels, TreeEntry, TreeIcons,
     TreeInputOutcome, TreeMenuState,
 };
 use crate::components::Button;
+use foundation_context::{
+    env::{EntropySourceExt, Env},
+    Ctx,
+};
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{action::ActionError, view::template_types::Html};
 
 use crate::stories::explorer::document::input_error;
@@ -83,8 +83,7 @@ impl State {
                 foundation_i18n::text!(ctx, "Collapse folder"),
             )
             .with_context_action(action.clone());
-        let mut rows = sample_actions::with_class(tree.render(), "kit-tree-frame");
-        align_tree_row_faces(&mut rows);
+        let rows = sample_actions::with_class(tree.render(), "kit-tree-frame");
 
         let choose = Button::new(
             "tree-select-item",
@@ -173,79 +172,58 @@ pub(super) fn is_folder(key: &str) -> bool {
     sample_tree().is_folder(key)
 }
 
-fn align_tree_row_faces(node: &mut Html) {
-    let is_row = node.attributes.iter().any(|(attr, value)| {
-        attr.name() == Some("class")
-            && value.split_ascii_whitespace().any(|c| c == "tree-file-row")
-    });
-    if is_row {
-        if let Some(face) = node
-            .children
-            .iter_mut()
-            .find(|child| child.tag.as_ref().and_then(|tag| tag.name()) == Some("Stack"))
-        {
-            if !face
-                .attributes
-                .iter()
-                .any(|(attr, _)| attr.name() == Some("align"))
-            {
-                face.attributes.push(("align".into(), "center".into()));
-            }
-        }
-    }
-    for child in &mut node.children {
-        align_tree_row_faces(child);
-    }
-}
-
 fn sample_tree() -> Tree {
-    let entries = [TreeEntry::new("tree-select-gpui-component", "gpui-component")
-        .with_path("gpui-component")
-        .with_expanded(true)
-        .with_child(
-            TreeEntry::new("tree-select-crates", "crates")
-                .with_path("gpui-component/crates")
-                .with_expanded(true)
-                .with_child(
-                    TreeEntry::new("tree-select-ui", "ui")
-                        .with_path("gpui-component/crates/component")
-                        .with_expanded(true)
-                        .with_child(
-                            TreeEntry::new("tree-select-src", "src")
-                                .with_path("gpui-component/crates/component/src")
-                                .with_child(
-                                    TreeEntry::new("tree-select-tree-rs", "tree.rs")
-                                        .with_path("gpui-component/crates/component/src/tree.rs"),
-                                )
-                                .with_child(
-                                    TreeEntry::new("tree-select-mod-rs", "mod.rs").with_path(
-                                        "gpui-component/crates/component/src/list/mod.rs",
+    let entries = [
+        TreeEntry::new("tree-select-gpui-component", "gpui-component")
+            .with_path("gpui-component")
+            .with_expanded(true)
+            .with_child(
+                TreeEntry::new("tree-select-crates", "crates")
+                    .with_path("gpui-component/crates")
+                    .with_expanded(true)
+                    .with_child(
+                        TreeEntry::new("tree-select-ui", "ui")
+                            .with_path("gpui-component/crates/component")
+                            .with_expanded(true)
+                            .with_child(
+                                TreeEntry::new("tree-select-src", "src")
+                                    .with_path("gpui-component/crates/component/src")
+                                    .with_child(
+                                        TreeEntry::new("tree-select-tree-rs", "tree.rs").with_path(
+                                            "gpui-component/crates/component/src/tree.rs",
+                                        ),
+                                    )
+                                    .with_child(
+                                        TreeEntry::new("tree-select-mod-rs", "mod.rs").with_path(
+                                            "gpui-component/crates/component/src/list/mod.rs",
+                                        ),
                                     ),
-                                ),
-                        )
-                        .with_child(
-                            TreeEntry::new("tree-select-cargo-toml", "Cargo.toml")
-                                .with_path("gpui-component/crates/component/Cargo.toml"),
-                        ),
-                )
-                .with_child(
-                    TreeEntry::new("tree-select-story", "story")
-                        .with_path("gpui-component/crates/story")
-                        .with_child(
-                            TreeEntry::new("tree-select-tree_story-rs", "tree_story.rs").with_path(
-                                "gpui-component/crates/story/src/stories/tree_story.rs",
+                            )
+                            .with_child(
+                                TreeEntry::new("tree-select-cargo-toml", "Cargo.toml")
+                                    .with_path("gpui-component/crates/component/Cargo.toml"),
                             ),
-                        )
-                        .with_child(
-                            TreeEntry::new("tree-select-gallery-rs", "gallery.rs")
-                                .with_path("gpui-component/crates/story/src/gallery.rs"),
-                        ),
-                ),
-        )
-        .with_child(
-            TreeEntry::new("tree-select-readme-md", "README.md")
-                .with_path("gpui-component/README.md"),
-        )];
+                    )
+                    .with_child(
+                        TreeEntry::new("tree-select-story", "story")
+                            .with_path("gpui-component/crates/story")
+                            .with_child(
+                                TreeEntry::new("tree-select-tree_story-rs", "tree_story.rs")
+                                    .with_path(
+                                        "gpui-component/crates/story/src/stories/tree_story.rs",
+                                    ),
+                            )
+                            .with_child(
+                                TreeEntry::new("tree-select-gallery-rs", "gallery.rs")
+                                    .with_path("gpui-component/crates/story/src/gallery.rs"),
+                            ),
+                    ),
+            )
+            .with_child(
+                TreeEntry::new("tree-select-readme-md", "README.md")
+                    .with_path("gpui-component/README.md"),
+            ),
+    ];
 
     Tree::new("tree-rows", entries, "")
         .with_file_rows()

@@ -205,6 +205,10 @@ impl Gallery {
         .with_placeholder("Select date")
         .with_today(today)
         .with_size(size.date_picker_size())
+        .with_wrap_class("kit-form-picker-wrap")
+        .with_full_width_trigger(true)
+        .with_direct_day_ids(true)
+        .with_selector_label_ids(true)
         .with_opener_classes(format!("kit-form-picker-trigger {}", size.height_class()));
         if SERVER {
             picker = picker.with_action_state();
@@ -620,13 +624,11 @@ impl Gallery {
     fn render_birthday<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
         let today = resolve_today_or_fallback(ctx);
         let labels = birthday_dropdown_labels(ctx);
-        let mut rendered = match &self.birthday_picker {
+        match &self.birthday_picker {
             Some(picker) => picker.render_dropdown(&labels, today),
             None => Self::build_birthday_picker::<SERVER>(self.size, today)
                 .render_dropdown(&labels, today),
-        };
-        adapt_birthday_dropdown(&mut rendered);
-        rendered
+        }
     }
 
     fn render_color<const SERVER: bool>(&self, action: &str) -> Html {
@@ -736,54 +738,6 @@ fn birthday_dropdown_labels(ctx: &Ctx) -> DatePickerDropdownLabels {
         clear: foundation_i18n::text!(ctx, "Clear").into(),
         year_first,
         rtl,
-    }
-}
-
-/// Adapt the shared `DatePicker` dropdown for full-width Form layout and stable Form test IDs.
-fn adapt_birthday_dropdown(node: &mut Html) {
-    let is_birthday_open = node
-        .attributes
-        .iter()
-        .any(|(key, val)| key.name() == Some("id") && val.as_ref() == "form-birthday-open");
-
-    if let Some((_, class_value)) = node
-        .attributes
-        .iter_mut()
-        .find(|(key, _)| key.name() == Some("class"))
-    {
-        if class_value.as_ref() == "kit-dp-wrap" {
-            *class_value = "kit-form-picker-wrap".into();
-        } else if is_birthday_open && class_value.as_ref().contains("kit-dp-trigger") {
-            let filtered = class_value
-                .as_ref()
-                .split_ascii_whitespace()
-                .filter(|token| *token != "kit-dp-trigger")
-                .collect::<Vec<_>>()
-                .join(" ");
-            *class_value = filtered.into();
-        }
-    }
-
-    if let Some((_, id_value)) = node
-        .attributes
-        .iter_mut()
-        .find(|(key, _)| key.name() == Some("id"))
-    {
-        match id_value.as_ref() {
-            "form-birthday-month" => *id_value = "form-birthday-month-label".into(),
-            "form-birthday-year" => *id_value = "form-birthday-year-label".into(),
-            other => {
-                if let Some(day_suffix) = other.strip_prefix("form-birthday-calendar-") {
-                    if day_suffix.parse::<CalendarDate>().is_ok() {
-                        *id_value = format!("form-birthday-{day_suffix}").into();
-                    }
-                }
-            }
-        }
-    }
-
-    for child in &mut node.children {
-        adapt_birthday_dropdown(child);
     }
 }
 

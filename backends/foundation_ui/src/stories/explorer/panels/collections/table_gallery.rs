@@ -6,12 +6,12 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{action::ActionError, view::template_types::Html};
 
+use crate::components::visuals::TagSize;
 use crate::components::{
     collections::{Table, TableCell, TableHeader, TableRow},
     menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
     visuals::{Tag, TagShape, TagStyle, TagVariant},
 };
-use crate::components::visuals::TagSize;
 use crate::stories::explorer::document::input_error;
 
 use super::{control, sample_actions, Samples, Update};
@@ -230,27 +230,27 @@ impl Gallery {
         } else {
             ""
         };
-        let invoice_style = format!("static-table-cell table-col-invoice-default {pad} kit-carousel-report");
+        let invoice_style =
+            format!("static-table-cell table-col-invoice-default {pad} kit-carousel-report");
         let status_style = format!("static-table-cell table-col-1 {pad}");
-        let method_style = format!("static-table-cell table-col-1 {pad} kit-carousel-report table-cell-text");
-        let amount_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
-        let date_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
+        let method_style =
+            format!("static-table-cell table-col-1 {pad} kit-carousel-report table-cell-text");
+        let amount_style =
+            format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
+        let date_style =
+            format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
 
         let mut rows = Vec::with_capacity(8);
         for (index, invoice) in INVOICES.iter().enumerate() {
             let row_id = format!("table-default-row-{}", index + 1);
-            let tag = Tag::new(
-                format!("{row_id}-tag"),
-                invoice.status,
-                invoice.variant,
-            )
-            .with_appearance(TagStyle::Outline, TagShape::Rounded)
-            .with_size(TagSize::XSmall)
-            .with_utility_classes(format!(
-                "example-tag-small kit-table-status-tag example-soft {}",
-                invoice.outline_class
-            ))
-            .render();
+            let tag = Tag::new(format!("{row_id}-tag"), invoice.status, invoice.variant)
+                .with_appearance(TagStyle::Outline, TagShape::Rounded)
+                .with_size(TagSize::XSmall)
+                .with_utility_classes(format!(
+                    "example-tag-small kit-table-status-tag example-soft {}",
+                    invoice.outline_class
+                ))
+                .render();
 
             rows.push(
                 TableRow::new(
@@ -269,8 +269,10 @@ impl Gallery {
             );
         }
 
-        let total_label_style = format!("static-table-cell table-col-total-label {pad} kit-carousel-report");
-        let total_amount_style = format!("static-table-cell table-col-2 solid-end {pad} kit-carousel-report");
+        let total_label_style =
+            format!("static-table-cell table-col-total-label {pad} kit-carousel-report");
+        let total_amount_style =
+            format!("static-table-cell table-col-2 solid-end {pad} kit-carousel-report");
         rows.push(
             TableRow::new(
                 "table-default-total",
@@ -287,26 +289,34 @@ impl Gallery {
         );
 
         let caption = foundation_i18n::text!(ctx, "A list of your recent invoices.");
+        let header_cell =
+            format!("static-table-header {pad} kit-alert-caption color-fill-fafafaFF-202020FF");
         let table = Table::new(
             "table-sample-grid",
             caption.clone(),
             ["Invoice", "Status", "Method", "Amount", "Date"],
         )
         .with_spanning_headers([
-            TableHeader::new("table-default-header-invoice", "Invoice", span(1)),
-            TableHeader::new("table-header-shared", "Status", span(2)),
-            TableHeader::new("table-default-header-amount", "Amount", span(1)),
-            TableHeader::new("table-default-header-date", "Date", span(1)),
+            TableHeader::new("table-default-header-invoice", "Invoice", span(1)).with_cell_style(
+                format!(
+                    "static-table-header table-col-invoice-default {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
+                ),
+            ),
+            TableHeader::new("table-header-shared", "Status", span(2))
+                .with_cell_style(format!("{header_cell} table-col-2")),
+            TableHeader::new("table-default-header-amount", "Amount", span(1))
+                .with_cell_style(format!("{header_cell} table-col-1 solid-end")),
+            TableHeader::new("table-default-header-date", "Date", span(1))
+                .with_cell_style(format!("{header_cell} table-col-1 solid-end")),
         ])
         .expect("Cover all five columns");
 
-        let header_cell = format!("static-table-header {pad} kit-alert-caption color-fill-fafafaFF-202020FF");
         let header_scale = if self.size == TableSize::Medium {
             " table-header-medium"
         } else {
             ""
         };
-        let mut grid = table
+        let grid = table
             .render_grouped(
                 "table-default-header",
                 &format!("color-fill-fafafaFF-202020FF description-bottom{header_scale}"),
@@ -320,8 +330,6 @@ impl Gallery {
                 rows,
             )
             .expect("Render valid five-column default table");
-
-        apply_default_layout(&mut grid, &header_cell, pad);
 
         let heading = foundation_i18n::text!(ctx, "Default");
         foundation_ui_runtime::html! {
@@ -344,10 +352,14 @@ impl Gallery {
         } else {
             ""
         };
-        let invoice_style = format!("static-table-cell table-col-invoice-bordered {pad} kit-carousel-report");
-        let method_style = format!("static-table-cell table-col-1 {pad} kit-carousel-report table-cell-text");
-        let amount_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
-        let date_style = format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
+        let invoice_style =
+            format!("static-table-cell table-col-invoice-bordered {pad} kit-carousel-report");
+        let method_style =
+            format!("static-table-cell table-col-1 {pad} kit-carousel-report table-cell-text");
+        let amount_style =
+            format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
+        let date_style =
+            format!("static-table-cell table-col-1 solid-end {pad} kit-carousel-report");
 
         let mut rows = Vec::with_capacity(6);
         for (index, invoice) in INVOICES.iter().take(6).enumerate() {
@@ -378,14 +390,28 @@ impl Gallery {
             "",
             ["Invoice", "Method", "Amount", "Date"],
         )
-        .with_borders(true);
+        .with_borders(true)
+        .with_header_styles([
+            format!(
+                "static-table-header table-col-invoice-bordered {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
+            ),
+            format!(
+                "static-table-header table-col-1 {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
+            ),
+            format!(
+                "static-table-header table-col-1 solid-end {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
+            ),
+            format!(
+                "static-table-header table-col-1 solid-end {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
+            ),
+        ]);
 
         let header_scale = if self.size == TableSize::Medium {
             " table-header-medium"
         } else {
             ""
         };
-        let mut grid = table
+        let grid = table
             .render_grouped(
                 "table-bordered-header",
                 &format!("color-fill-fafafaFF-202020FF description-bottom kit-table-bordered-header{header_scale}"),
@@ -393,8 +419,6 @@ impl Gallery {
                 rows,
             )
             .expect("Render valid four-column bordered table");
-
-        apply_bordered_layout(&mut grid, pad);
 
         let heading = foundation_i18n::text!(ctx, "Bordered");
         foundation_ui_runtime::html! {
@@ -439,78 +463,4 @@ impl Gallery {
 
 fn span(value: usize) -> NonZeroUsize {
     NonZeroUsize::new(value).expect("Span must be non-zero")
-}
-
-fn apply_default_layout(grid: &mut Html, header_cell_class: &str, pad: &str) {
-    grid.attributes.push(("width".into(), "100%".into()));
-    if let Some(header_row) = grid.children.first_mut() {
-        header_row.attributes.push(("width".into(), "100%".into()));
-        let classes = [
-            format!(
-                "static-table-header table-col-invoice-default {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
-            ),
-            format!("{header_cell_class} table-col-2"),
-            format!("{header_cell_class} table-col-1 solid-end"),
-            format!("{header_cell_class} table-col-1 solid-end"),
-        ];
-        for (col_index, cell) in header_row.children.iter_mut().enumerate() {
-            replace_class(cell, &classes[col_index]);
-        }
-    }
-    for row in grid.children.iter_mut().skip(1) {
-        row.attributes.push(("width".into(), "100%".into()));
-    }
-}
-
-fn apply_bordered_layout(grid: &mut Html, pad: &str) {
-    grid.attributes.push(("width".into(), "100%".into()));
-    if let Some(header_row) = grid.children.first_mut() {
-        header_row.attributes.push(("width".into(), "100%".into()));
-        let classes = [
-            format!(
-                "static-table-header table-col-invoice-bordered {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
-            ),
-            format!(
-                "static-table-header table-col-1 {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
-            ),
-            format!(
-                "static-table-header table-col-1 solid-end {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
-            ),
-            format!(
-                "static-table-header table-col-1 solid-end {pad} kit-alert-caption color-fill-fafafaFF-202020FF"
-            ),
-        ];
-        for (col_index, cell) in header_row.children.iter_mut().enumerate() {
-            replace_class(cell, &classes[col_index]);
-        }
-    }
-    for row in grid.children.iter_mut().skip(1) {
-        row.attributes.push(("width".into(), "100%".into()));
-    }
-}
-
-fn replace_class(node: &mut Html, class: &str) {
-    let existing = node
-        .attributes
-        .iter()
-        .find(|(name, _)| name.name() == Some("class"))
-        .map_or_default(|(_, value)| value.to_string());
-    let structural = existing
-        .split_ascii_whitespace()
-        .filter(|token| {
-            token.starts_with("grouped-table-")
-                || token.starts_with("table-column-")
-                || token.starts_with("table-span-")
-                || token.starts_with("grouped-span-")
-        })
-        .collect::<Vec<_>>()
-        .join(" ");
-    node.attributes
-        .retain(|(name, _)| name.name() != Some("class"));
-    let combined = if structural.is_empty() {
-        class.to_owned()
-    } else {
-        format!("{structural} {class}")
-    };
-    node.attributes.push(("class".into(), combined.into()));
 }
