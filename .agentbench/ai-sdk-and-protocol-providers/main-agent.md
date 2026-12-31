@@ -187,3 +187,7 @@ Reviewed #3084 commit 1b2c774a4a pushed and verified. Next: update example for W
 ## 45 · active
 
 Reviewed #3088 commit 36693c0727 pushed and verified. Waiting for cf-access-plane-and-deploy to finish browser OAuth sign-in and live cloudflare_worker deploy.
+
+## 46 · active
+
+Commit e0aa99fc7c pushed; waiting for owner interactive Cloudflare Access OAuth registration for ai-providers.

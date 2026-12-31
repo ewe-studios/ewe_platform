@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 157,
+  "revision": 158,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -1061,7 +1061,7 @@
     "sequence": 79,
     "last_event": 40,
     "reviewed_through": 40,
-    "remaining_work": "ready",
+    "remaining_work": "none",
     "events": []
   },
   "main_agent": {
@@ -1071,7 +1071,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 45,
+    "revision": 46,
     "resume_required": true,
     "pending": false,
     "history": [],
