@@ -104,6 +104,8 @@ mod slider;
 #[cfg(feature = "android-acceptance")]
 mod shell_scroll_android;
 #[cfg(feature = "server")]
+mod stories;
+#[cfg(feature = "server")]
 pub(crate) mod support;
 #[cfg(feature = "server")]
 #[path = "controls/switch/live.rs"]
