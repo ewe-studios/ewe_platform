@@ -3,7 +3,7 @@
 use foundation_ui::components::{
     menus::{
         DropdownButton, Menu, MenuCheckSide, MenuCommand, MenuDetailLayout, MenuEntry, MenuIcons,
-        MenuPopupPlacement,
+        MenuPopupPlacement, MenuSurface, MenuTriggerMode, NativeMenu,
     },
     Button,
 };
@@ -24,9 +24,7 @@ fn find_by_id<'a>(node: &'a Html, id: &str) -> Option<&'a Html> {
 }
 
 fn text_content(node: &Html) -> Option<&str> {
-    node.children
-        .iter()
-        .find_map(|child| child.text.as_deref())
+    node.children.iter().find_map(|child| child.text.as_deref())
 }
 
 #[test]
@@ -41,8 +39,14 @@ fn menu_command_rich_renders_left_and_right_checks_icons_details_and_shortcuts()
 
     let left = command.render_rich(MenuCheckSide::Left, &icons);
     let left_face = &left.children[1];
-    assert_eq!(attr(&left_face.children[0], "id"), Some("menu-item-check-check"));
-    assert_eq!(attr(&left_face.children[1], "id"), Some("menu-item-check-icon"));
+    assert_eq!(
+        attr(&left_face.children[0], "id"),
+        Some("menu-item-check-check")
+    );
+    assert_eq!(
+        attr(&left_face.children[1], "id"),
+        Some("menu-item-check-icon")
+    );
     assert_eq!(
         attr(&left_face.children[0], "source"),
         Some("/assets/check.svg")
@@ -52,7 +56,10 @@ fn menu_command_rich_renders_left_and_right_checks_icons_details_and_shortcuts()
 
     let right = command.render_rich(MenuCheckSide::Right, &icons);
     let right_face = &right.children[1];
-    assert_eq!(attr(&right_face.children[0], "id"), Some("menu-item-check-icon"));
+    assert_eq!(
+        attr(&right_face.children[0], "id"),
+        Some("menu-item-check-icon")
+    );
     assert!(find_by_id(&right, "menu-item-check-check").is_some());
 
     let none = command.render_rich(MenuCheckSide::None, &icons);
@@ -174,4 +181,135 @@ fn dropdown_button_renders_joined_split_pair_tooltip_and_popup_menu() {
     assert!(popup_class.contains("popup-anchor-dropdown-save-arrow"));
     assert!(popup_class.contains("popup-dropdown"));
     assert!(find_by_id(popup, "dropdown-save-item-0").is_some());
+}
+
+#[test]
+fn native_menu_popup_emits_checked_submenus_and_native_dropdown_for_desktop_only() {
+    let deep_menu = Menu::new(
+        "nm-menu-more",
+        "More",
+        Button::new("nm-native-more", "More", "host:menu").with_utility_classes("menu-item"),
+        vec![MenuEntry::Command(MenuCommand::new(
+            "nm-native-project-c",
+            "project-c",
+            "host:menu",
+            "nm-native-project-c",
+        ))],
+    );
+    let recent_menu = Menu::new(
+        "nm-menu-open-recent",
+        "Open Recent",
+        Button::new("nm-item-open-recent", "Open Recent", "host:menu")
+            .with_value("nm-item-open-recent"),
+        vec![
+            MenuEntry::Command(MenuCommand::new(
+                "nm-native-project-a",
+                "project-a",
+                "host:menu",
+                "nm-native-project-a",
+            )),
+            MenuEntry::Separator,
+            MenuEntry::Submenu(deep_menu, false),
+        ],
+    );
+    let root = Menu::popup(
+        "nm-popup",
+        vec![
+            MenuEntry::Command(
+                MenuCommand::new("nm-item-word-wrap", "Word Wrap", "host:menu", "word-wrap")
+                    .with_checked(true),
+            ),
+            MenuEntry::Command(MenuCommand::new("nm-item-cut", "Cut", "host:menu", "cut")),
+            MenuEntry::Submenu(recent_menu, false),
+        ],
+    )
+    .with_rich_items(true)
+    .with_check_side(MenuCheckSide::Left)
+    .with_popup_anchor("nm-builder-trigger")
+    .with_popup_placement(MenuSurface::Desktop.context_popup_placement())
+    .with_popup_classes("kit-menu-popup menu-root");
+
+    let desktop_popup =
+        NativeMenu::new(root.clone()).render_popup_for_surface(MenuSurface::Desktop);
+    let desktop_class = attr(&desktop_popup, "class").expect("Desktop popup class exists");
+    assert!(desktop_class.contains("native-dropdown"));
+    assert!(desktop_class.contains("menu-context-popup"));
+
+    let checked_item =
+        find_by_id(&desktop_popup, "nm-item-word-wrap").expect("Checked item exists");
+    assert_eq!(attr(checked_item, "checked"), Some("true"));
+    let unchecked_item = find_by_id(&desktop_popup, "nm-item-cut").expect("Unchecked item exists");
+    assert_eq!(attr(unchecked_item, "checked"), None);
+
+    let submenu_wrap =
+        find_by_id(&desktop_popup, "nm-menu-open-recent").expect("Desktop wraps submenu");
+    assert_eq!(attr(submenu_wrap, "class"), Some("menu"));
+    assert_eq!(attr(submenu_wrap, "a11y_label"), Some("Open Recent"));
+    let submenu_trigger =
+        find_by_id(submenu_wrap, "nm-item-open-recent").expect("Submenu trigger row exists");
+    assert!(attr(submenu_trigger, "class")
+        .expect("Submenu trigger class")
+        .contains("menu-submenu"));
+    assert!(find_by_id(submenu_wrap, "nm-item-open-recent-arrow").is_some());
+    let hidden_entries =
+        find_by_id(submenu_wrap, "nm-menu-open-recent-entries").expect("Hidden entries exist");
+    assert_eq!(attr(hidden_entries, "hidden"), Some("true"));
+    assert!(find_by_id(hidden_entries, "nm-native-project-a").is_some());
+    let deep_wrap = find_by_id(hidden_entries, "nm-menu-more").expect("Deep submenu exists");
+    assert!(find_by_id(deep_wrap, "nm-native-project-c").is_some());
+
+    let web_popup = NativeMenu::new(root).render_popup_for_surface(MenuSurface::Web);
+    let web_class = attr(&web_popup, "class").expect("Web popup class exists");
+    assert!(!web_class.contains("native-dropdown"));
+    let web_checked = find_by_id(&web_popup, "nm-item-word-wrap").expect("Web item exists");
+    assert_eq!(attr(web_checked, "checked"), None);
+    assert!(find_by_id(&web_popup, "nm-item-word-wrap-check").is_some());
+    assert!(find_by_id(&web_popup, "nm-menu-open-recent").is_none());
+    let web_submenu =
+        find_by_id(&web_popup, "nm-item-open-recent").expect("Web renders flat submenu row");
+    assert!(attr(web_submenu, "class")
+        .expect("Web submenu class")
+        .contains("menu-submenu"));
+}
+
+#[test]
+fn native_menu_context_trigger_and_trigger_mode_select_surface_classes() {
+    for (surface, expected_class, expected_prompt) in [
+        (MenuSurface::Desktop, "context-trigger", "Right-click here"),
+        (MenuSurface::Web, "menu-trigger", "Click to open menu"),
+        (MenuSurface::Mobile, "menu-trigger", "Tap to open menu"),
+    ] {
+        let trigger = Button::new("nm-trigger", surface.context_trigger_prompt(), "host:menu")
+            .with_utility_classes("menu-region");
+        let rendered = NativeMenu::render_context_trigger(
+            trigger,
+            "nm-trigger-label",
+            surface,
+            "kit-nm-muted",
+        );
+        let button = find_by_id(&rendered, "nm-trigger").expect("Trigger button exists");
+        let classes = attr(button, "class").expect("Trigger classes exist");
+        assert!(classes.contains(expected_class));
+        assert!(classes.contains("menu-region"));
+        let label = find_by_id(&rendered, "nm-trigger-label").expect("Trigger label exists");
+        assert_eq!(text_content(label), Some(expected_prompt));
+    }
+
+    let context_menu = Menu::new(
+        "ctx-menu",
+        "Context",
+        Button::new("ctx-trigger", "Context", "host:menu"),
+        vec![MenuEntry::Command(MenuCommand::new(
+            "ctx-copy",
+            "Copy",
+            "host:copy",
+            "copy",
+        ))],
+    )
+    .with_trigger_mode(MenuTriggerMode::Context);
+    let rendered = context_menu.render(false);
+    let trigger = find_by_id(&rendered, "ctx-trigger").expect("Context menu trigger exists");
+    let classes = attr(trigger, "class").expect("Context menu trigger class");
+    assert!(classes.contains("context-trigger"));
+    assert!(!classes.contains("menu-trigger"));
 }

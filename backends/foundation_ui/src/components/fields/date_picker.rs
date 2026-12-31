@@ -4,6 +4,7 @@ use alloc::{
     borrow::Cow,
     format,
     string::{String, ToString},
+    vec,
     vec::Vec,
 };
 use core::num::NonZeroUsize;
@@ -196,6 +197,10 @@ pub struct DatePicker {
     number_of_months: usize,
     attach_state: bool,
     focus_trigger: bool,
+    wrap_class: Option<Cow<'static, str>>,
+    full_width_trigger: bool,
+    direct_day_ids: bool,
+    selector_label_ids: bool,
     opener_classes: Option<Cow<'static, str>>,
     modal_classes: Option<Cow<'static, str>>,
     modal_width: Option<Cow<'static, str>>,
@@ -256,6 +261,10 @@ impl DatePicker {
             number_of_months: 1,
             attach_state: false,
             focus_trigger: false,
+            wrap_class: None,
+            full_width_trigger: false,
+            direct_day_ids: false,
+            selector_label_ids: false,
             opener_classes: None,
             modal_classes: None,
             modal_width: None,
@@ -392,6 +401,34 @@ impl DatePicker {
     #[must_use]
     pub const fn with_action_state(mut self) -> Self {
         self.attach_state = true;
+        self
+    }
+
+    /// Override the root wrapper utility class (default: `"kit-dp-wrap"`).
+    #[must_use]
+    pub fn with_wrap_class(mut self, class: impl Into<Cow<'static, str>>) -> Self {
+        self.wrap_class = Some(class.into());
+        self
+    }
+
+    /// Omit the fixed-width `"kit-dp-trigger"` class so caller classes control trigger width.
+    #[must_use]
+    pub const fn with_full_width_trigger(mut self, full_width: bool) -> Self {
+        self.full_width_trigger = full_width;
+        self
+    }
+
+    /// Prefix calendar day button IDs directly with the picker name instead of `"{name}-calendar"`.
+    #[must_use]
+    pub const fn with_direct_day_ids(mut self, direct: bool) -> Self {
+        self.direct_day_ids = direct;
+        self
+    }
+
+    /// Append `"-label"` to the month and year selector button IDs.
+    #[must_use]
+    pub const fn with_selector_label_ids(mut self, enabled: bool) -> Self {
+        self.selector_label_ids = enabled;
         self
     }
 
@@ -872,12 +909,15 @@ impl DatePicker {
     #[must_use]
     pub fn render_dropdown(&self, labels: &DatePickerDropdownLabels, today: CalendarDate) -> Html {
         let mut picker = named("Stack", format!("{}-picker", self.name), None);
-        let wrap_class = if matches!(self.presentation, PickerPresentation::Native) {
-            "kit-dp-wrap native-picker"
+        let base_wrap = self.wrap_class.as_deref().unwrap_or("kit-dp-wrap");
+        let wrap_class: Cow<'_, str> = if matches!(self.presentation, PickerPresentation::Native) {
+            Cow::Owned(format!("{base_wrap} native-picker"))
         } else {
-            "kit-dp-wrap"
+            Cow::Borrowed(base_wrap)
         };
-        picker.attributes.push(("class".into(), wrap_class.into()));
+        picker
+            .attributes
+            .push(("class".into(), wrap_class.into_owned().into()));
 
         let display_value = self.formatted_value();
         let has_value = display_value.is_some();
@@ -935,13 +975,16 @@ impl DatePicker {
         has_value: bool,
         clear_label: &HtmlText,
     ) -> Html {
-        let mut trigger_classes = String::from(if self.appearance {
-            "kit-dp-trigger"
+        let mut trigger_classes = if self.full_width_trigger && self.appearance {
+            String::from(self.size.class())
         } else {
-            "kit-dp-trigger-plain"
-        });
-        trigger_classes.push(' ');
-        trigger_classes.push_str(self.size.class());
+            let base = if self.appearance {
+                "kit-dp-trigger"
+            } else {
+                "kit-dp-trigger-plain"
+            };
+            format!("{base} {}", self.size.class())
+        };
         trigger_classes.push_str(" center-face");
         if self.open && self.appearance {
             trigger_classes.push_str(" kit-dp-trigger-open");
@@ -1289,22 +1332,24 @@ impl DatePicker {
             let first = nav.first();
             let month_label = labels.months[usize::from(first.month() - 1)].clone();
             let year_label: HtmlText = first.year().to_string().into();
-            let mut m_btn = Button::new(
-                format!("{}-month", self.name),
-                month_label,
-                self.action.clone(),
-            )
-            .with_value(Self::MONTH_VIEW)
-            .with_selected(nav.view() == CalendarView::Months)
-            .with_utility_classes("kit-calendar-trigger center-face selected-face");
-            let mut y_btn = Button::new(
-                format!("{}-year", self.name),
-                year_label,
-                self.action.clone(),
-            )
-            .with_value(Self::YEAR_VIEW)
-            .with_selected(nav.view() == CalendarView::Years)
-            .with_utility_classes("kit-calendar-trigger center-face selected-face");
+            let month_id = if self.selector_label_ids {
+                format!("{}-month-label", self.name)
+            } else {
+                format!("{}-month", self.name)
+            };
+            let year_id = if self.selector_label_ids {
+                format!("{}-year-label", self.name)
+            } else {
+                format!("{}-year", self.name)
+            };
+            let mut m_btn = Button::new(month_id, month_label, self.action.clone())
+                .with_value(Self::MONTH_VIEW)
+                .with_selected(nav.view() == CalendarView::Months)
+                .with_utility_classes("kit-calendar-trigger center-face selected-face");
+            let mut y_btn = Button::new(year_id, year_label, self.action.clone())
+                .with_value(Self::YEAR_VIEW)
+                .with_selected(nav.view() == CalendarView::Years)
+                .with_utility_classes("kit-calendar-trigger center-face selected-face");
             if self.attach_state {
                 m_btn = m_btn.with_action_state();
                 y_btn = y_btn.with_action_state();
@@ -1598,8 +1643,13 @@ impl DatePicker {
     }
 
     fn calendar_for_picker(&self) -> Calendar {
+        let name = if self.direct_day_ids {
+            self.name.clone()
+        } else {
+            format!("{}-calendar", self.name).into()
+        };
         Calendar {
-            name: format!("{}-calendar", self.name).into(),
+            name,
             label: self.label.clone(),
             action: self.action.clone(),
             allowed: self.allowed.clone(),

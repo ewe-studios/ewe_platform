@@ -12,12 +12,12 @@ use alloc::{
 use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
-    Button,
     collections::text,
     navigation::{Separator, SeparatorAxis},
     overlays::{Popover, Tooltip},
     pickers::{DropdownMode, PickerPresentation},
     visuals::Icon,
+    Button,
 };
 
 /// Placement of check marks inside rich menu rows.
@@ -98,6 +98,81 @@ pub enum MenuPopupPlacement {
     Context,
     /// Dropdown popup aligned to the trailing edge with a four-pixel gap.
     Dropdown,
+}
+
+/// Trigger interaction mode for a menu opener button or context region.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum MenuTriggerMode {
+    /// Standard button or tap opener using the `menu-trigger` class.
+    #[default]
+    Menu,
+    /// Desktop context region opener using the `context-trigger` class.
+    Context,
+}
+
+impl MenuTriggerMode {
+    /// Return the trigger utility class for this mode.
+    #[must_use]
+    pub const fn trigger_class(self) -> &'static str {
+        match self {
+            Self::Menu => "menu-trigger",
+            Self::Context => "context-trigger",
+        }
+    }
+
+    /// Return the popup placement preset for this mode.
+    #[must_use]
+    pub const fn popup_placement(self) -> MenuPopupPlacement {
+        match self {
+            Self::Menu => MenuPopupPlacement::Default,
+            Self::Context => MenuPopupPlacement::Context,
+        }
+    }
+}
+
+/// Host surface category that selects menu trigger classes and native projection.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum MenuSurface {
+    /// Web browser surface with click triggers and built-in popups.
+    #[default]
+    Web,
+    /// Desktop surface with context triggers and native menu projection.
+    Desktop,
+    /// Mobile surface with tap triggers and built-in popups.
+    Mobile,
+}
+
+impl MenuSurface {
+    /// Return the context trigger mode for this surface.
+    #[must_use]
+    pub const fn context_trigger_mode(self) -> MenuTriggerMode {
+        match self {
+            Self::Desktop => MenuTriggerMode::Context,
+            Self::Web | Self::Mobile => MenuTriggerMode::Menu,
+        }
+    }
+
+    /// Return the default context region prompt text for this surface.
+    #[must_use]
+    pub const fn context_trigger_prompt(self) -> &'static str {
+        match self {
+            Self::Desktop => "Right-click here",
+            Self::Mobile => "Tap to open menu",
+            Self::Web => "Click to open menu",
+        }
+    }
+
+    /// Return the context popup placement preset for this surface.
+    #[must_use]
+    pub const fn context_popup_placement(self) -> MenuPopupPlacement {
+        self.context_trigger_mode().popup_placement()
+    }
+
+    /// Return whether root popups emit native menu projection markup on this surface.
+    #[must_use]
+    pub const fn uses_native_projection(self) -> bool {
+        matches!(self, Self::Desktop)
+    }
 }
 
 impl MenuPopupPlacement {
@@ -365,6 +440,15 @@ impl MenuCommand {
     /// Render a rich menu row with check marks, icons, details, links, arrows, and shortcut hints.
     #[must_use]
     pub fn render_rich(&self, check_side: MenuCheckSide, icons: &MenuIcons) -> Html {
+        self.render_rich_entry(check_side, icons, false)
+    }
+
+    fn render_rich_entry(
+        &self,
+        check_side: MenuCheckSide,
+        icons: &MenuIcons,
+        native_projection: bool,
+    ) -> Html {
         let rich = self.rich.as_deref();
         let ink = self.rich_ink(rich);
         let extra = Self::rich_extra_class(rich);
@@ -386,9 +470,11 @@ impl MenuCommand {
                 classes.push_str(shortcut);
             }
         }
-        self.button(false)
-            .with_utility_classes(classes)
-            .render_with_content(face, self.enabled)
+        let mut button = self.button(false).with_utility_classes(classes);
+        if native_projection && self.checked == Some(true) {
+            button = button.with_selected(true);
+        }
+        button.render_with_content(face, self.enabled)
     }
 
     fn rich_ink(&self, rich: Option<&MenuCommandRich>) -> &'static str {
@@ -596,6 +682,7 @@ impl MenuEntry {
 #[derive(Clone, Debug, Default)]
 struct MenuOptions {
     trigger_selected: Option<bool>,
+    trigger_mode: MenuTriggerMode,
     container_classes: Option<Cow<'static, str>>,
     container_spacing: Option<Cow<'static, str>>,
     popup_id: Option<Cow<'static, str>>,
@@ -608,6 +695,7 @@ struct MenuOptions {
     separator_prefix: Option<Cow<'static, str>>,
     icons: MenuIcons,
     rich_items: bool,
+    native_projection: bool,
 }
 
 /// A menu with a separately named opener and named application commands.
@@ -668,6 +756,20 @@ impl Menu {
     #[must_use]
     pub fn with_trigger_selected(mut self, selected: bool) -> Self {
         self.options_mut().trigger_selected = Some(selected);
+        self
+    }
+
+    /// Select the trigger interaction mode (`menu-trigger` or `context-trigger`).
+    #[must_use]
+    pub fn with_trigger_mode(mut self, mode: MenuTriggerMode) -> Self {
+        self.options_mut().trigger_mode = mode;
+        self
+    }
+
+    /// Emit native operating system menu projection markup on rich popups and submenus.
+    #[must_use]
+    pub fn with_native_projection(mut self, enabled: bool) -> Self {
+        self.options_mut().native_projection = enabled;
         self
     }
 
@@ -814,22 +916,66 @@ impl Menu {
                 || opts.scroll_id.is_some()
                 || opts.separator_prefix.is_some()
                 || opts.rich_items
+                || opts.native_projection
         })
     }
 
-    fn render_popup_entries(&self, opts: Option<&MenuOptions>, retain_commands: bool) -> Vec<Html> {
+    fn render_rich_submenu_trigger(&self, icons: &MenuIcons) -> Html {
+        let name = self.trigger.name();
+        let ink = if self.enabled {
+            "kit-menu-ink"
+        } else {
+            "kit-menu-muted"
+        };
+        let mut face = Html::view_element(
+            "Stack",
+            vec![
+                ("axis".into(), "horizontal".into()),
+                ("spacing".into(), "6".into()),
+                ("align".into(), "center".into()),
+                ("class".into(), "kit-combo-face".into()),
+            ],
+            false,
+        );
+        face.children.extend([
+            menu_text(format!("{name}-label"), self.label.clone(), ink),
+            Html::view_element(
+                "Stack",
+                vec![("class".into(), "kit-combo-fill".into())],
+                false,
+            ),
+            menu_symbol(
+                format!("{name}-arrow"),
+                icons.submenu_arrow.clone(),
+                14,
+                "kit-menu-muted",
+            ),
+        ]);
+        self.trigger
+            .clone()
+            .prepend_class("menu-item center-face kit-menu-row menu-submenu")
+            .render_with_content(face, self.enabled)
+    }
+
+    fn render_popup_entries(
+        &self,
+        opts: Option<&MenuOptions>,
+        retain_commands: bool,
+        native_projection: bool,
+    ) -> Vec<Html> {
         let rich = opts.is_some_and(|o| o.rich_items);
         let check_side = opts.map_or(MenuCheckSide::None, |o| o.check_side);
         let default_icons = MenuIcons::default();
         let icons = opts.map_or(&default_icons, |o| &o.icons);
         let sep_prefix = opts.and_then(|o| o.separator_prefix.as_deref());
+        let retain = retain_commands || native_projection;
         let mut ordinal = 0usize;
         self.entries
             .iter()
             .map(|entry| match entry {
                 MenuEntry::Command(command) => {
                     if rich {
-                        command.render_rich(check_side, icons)
+                        command.render_rich_entry(check_side, icons, native_projection)
                     } else {
                         command.render()
                     }
@@ -870,7 +1016,28 @@ impl Menu {
                     container
                 }
                 MenuEntry::Submenu(menu, sub_open) => {
-                    menu.render_entries(*sub_open, retain_commands)
+                    if rich {
+                        let trigger_row = menu.render_rich_submenu_trigger(icons);
+                        if retain || *sub_open {
+                            let hidden_entries = menu.build_popup(*sub_open, retain, true);
+                            let mut wrapper = Html::view_element(
+                                "Stack",
+                                vec![
+                                    ("id".into(), menu.name.clone().into()),
+                                    ("a11y_label".into(), menu.label.clone()),
+                                    ("class".into(), "menu".into()),
+                                ],
+                                false,
+                            );
+                            wrapper.children.push(trigger_row);
+                            wrapper.children.push(hidden_entries);
+                            wrapper
+                        } else {
+                            trigger_row
+                        }
+                    } else {
+                        menu.render_entries(*sub_open, retain)
+                    }
                 }
             })
             .collect()
@@ -878,13 +1045,17 @@ impl Menu {
 
     fn build_popup(&self, open: bool, retain_commands: bool, include_hidden: bool) -> Html {
         let opts = self.options.as_deref();
-        let rendered_entries = self.render_popup_entries(opts, retain_commands);
+        let native_projection = opts.is_some_and(|o| o.native_projection);
+        let rendered_entries = self.render_popup_entries(opts, retain_commands, native_projection);
         let mut classes = String::from("menu-entries");
         if let Some(extra) = opts.and_then(|o| o.popup_classes.as_deref()) {
             if !extra.is_empty() {
                 classes.push(' ');
                 classes.push_str(extra);
             }
+        }
+        if native_projection && !classes.split_whitespace().any(|c| c == "native-dropdown") {
+            classes.push_str(" native-dropdown");
         }
         let placement = opts.map_or("", |o| o.popup_placement.classes());
         if !placement.is_empty() {
@@ -1131,10 +1302,13 @@ impl Menu {
         }
         let mut view = Html::view_element("Stack", attributes, false);
         let selected = opts.and_then(|o| o.trigger_selected).unwrap_or(expanded);
+        let trigger_class = opts
+            .map_or(MenuTriggerMode::Menu, |o| o.trigger_mode)
+            .trigger_class();
         let trigger = self
             .trigger
             .clone()
-            .append_class("menu-trigger")
+            .append_class(trigger_class)
             .with_selected(selected);
         view.children.push(match &self.trigger_content {
             Some(content) => trigger.render_with_content((**content).clone(), available),
@@ -1186,6 +1360,45 @@ impl NativeMenu {
     #[must_use]
     pub fn render(&self, open: bool) -> Html {
         self.0.render_entries(open, true)
+    }
+
+    /// Render only the popup panel with native operating system projection markup.
+    #[must_use]
+    pub fn render_popup(&self) -> Html {
+        self.0.clone().with_native_projection(true).render_popup()
+    }
+
+    /// Render only the popup panel configured for the given host surface.
+    #[must_use]
+    pub fn render_popup_for_surface(&self, surface: MenuSurface) -> Html {
+        self.0
+            .clone()
+            .with_native_projection(surface.uses_native_projection())
+            .render_popup()
+    }
+
+    /// Render a context trigger region with the surface-appropriate trigger class and prompt.
+    #[must_use]
+    pub fn render_context_trigger(
+        trigger: Button,
+        label_id: impl Into<String>,
+        surface: MenuSurface,
+        label_classes: &'static str,
+    ) -> Html {
+        let prompt = surface.context_trigger_prompt();
+        let label = menu_text(label_id.into(), prompt.into(), label_classes);
+        let mut body = Html::view_element(
+            "Stack",
+            vec![
+                ("align".into(), "center".into()),
+                ("spacing".into(), "0".into()),
+            ],
+            false,
+        );
+        body.children.push(label);
+        trigger
+            .prepend_class(surface.context_trigger_mode().trigger_class())
+            .render_with_content(body, true)
     }
 }
 
