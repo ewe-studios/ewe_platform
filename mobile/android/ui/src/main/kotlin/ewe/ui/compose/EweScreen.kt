@@ -566,6 +566,10 @@ private fun RenderContent(
                             m.heightIn(min = minH)
                         } else if (isFlexibleEditorBar || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack))) {
                             m.heightIn(min = h.dp)
+                        } else if (record.kind == NodeKind.TEXT_INPUT &&
+                            ("text-input-large" in classes || "kit-form-h-lg" in classes)
+                        ) {
+                            m.height(maxOf(h, 54f).dp)
                         } else {
                             m.height(h.dp)
                         }
@@ -1789,6 +1793,8 @@ private fun RenderContent(
                                         isJoinedGroup ||
                                         isRowReverse ||
                                         needsNarrowHorizontalScroll ||
+                                        "form-row" in classes ||
+                                        "kit-radio-billing-row" in classes ||
                                         classes.any {
                                             it.startsWith("calendar-") ||
                                                 it == "avatar-portraits" ||
@@ -1808,7 +1814,7 @@ private fun RenderContent(
                                         NodeAppearance(it, style, dark, narrow).flexBasis != null
                                     }
                                     val narrowFormRow = LocalConfiguration.current.screenWidthDp < 500 &&
-                                        "form-row" in classes && flowNodes.size >= 2
+                                        "form-row" in classes && flowNodes.size >= 3
                                     val wrapIntoSingleColumn = narrowFormRow || (
                                         narrow && appearance.flexWrap && !useHorizontalScroll && !skipAutoWrap && (
                                             "explorer-chart-cases" in classes ||
@@ -1950,6 +1956,7 @@ private fun RenderContent(
                                                                 isSwatchRow -> Modifier.weight(1f).aspectRatio(1f)
                                                                 isPickerHexRow && childRecord.kind == NodeKind.TEXT_INPUT -> Modifier.weight(1f)
                                                                 !useHorizontalScroll && grow != null && grow > 0f -> Modifier.weight(grow)
+                                                                !useHorizontalScroll && ("form-row" in classes || "kit-radio-billing-row" in classes) -> Modifier.weight(1f)
                                                                 isCarouselControlsX && "carousel-viewport" in childClasses -> Modifier.weight(1f, fill = false)
                                                                 !useHorizontalScroll && childRecord.id == flexBodyId -> Modifier.weight(1f, fill = false)
                                                                 else -> Modifier

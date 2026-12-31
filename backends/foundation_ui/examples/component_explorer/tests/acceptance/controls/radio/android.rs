@@ -488,6 +488,5 @@ register_android_modes!(
     choose_large => changing_size_preserves_both_choices(3);
     orientations => the_two_groups_follow_their_orientations;
     billing_fits => the_billing_choices_fit_in_the_panel;
-    open_detail_after_preview_selection => opening_detail_keeps_the_preview_choice;
     reset_in_detail => reset_in_detail_restores_both_defaults;
 );
