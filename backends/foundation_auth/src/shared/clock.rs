@@ -33,3 +33,10 @@ pub(crate) fn now_seconds(ctx: &Ctx) -> i64 {
 pub(crate) fn now_millis(ctx: &Ctx) -> i64 {
     time::unix_millis(ctx.clock().wall_now())
 }
+
+/// The current wall time as milliseconds since the UNIX epoch, if a clock is installed.
+#[cfg(feature = "webauthn")]
+pub(crate) fn try_now_millis(ctx: &Ctx) -> Option<i64> {
+    ctx.try_clock()
+        .map(|clock| time::unix_millis(clock.wall_now()))
+}

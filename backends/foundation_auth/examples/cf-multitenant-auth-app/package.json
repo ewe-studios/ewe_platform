@@ -1,0 +1,16 @@
+{
+  "name": "cf-multitenant-auth-app",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "worker-build --release",
+    "dev": "npx wrangler dev",
+    "test:service": "node test_service.mjs",
+    "test:ui": "node test_ui.mjs",
+    "test": "node test_service.mjs && node test_ui.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "^5.20261123.1-beta",
+    "wrangler": "^4.170.0"
+  }
+}

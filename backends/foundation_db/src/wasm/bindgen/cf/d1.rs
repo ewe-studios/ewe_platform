@@ -21,6 +21,13 @@ extern "C" {
     /// transaction: all statements apply, or none does.
     #[wasm_bindgen(method, js_name = batch)]
     pub fn batch(this: &D1Database, statements: Array) -> Promise;
+
+    /// Start a D1 database session with an optional constraint or bookmark token.
+    #[wasm_bindgen(method, js_name = withSession)]
+    pub fn with_session(
+        this: &D1Database,
+        constraint_or_bookmark: Option<&str>,
+    ) -> D1DatabaseSession;
 }
 
 impl D1Database {
@@ -37,6 +44,30 @@ impl D1Database {
 /// it to be stored in `Ctx` and retrieved by type.
 unsafe impl Send for D1Database {}
 unsafe impl Sync for D1Database {}
+
+#[wasm_bindgen]
+extern "C" {
+    /// A Cloudflare D1 database session for sequential consistency and read-your-writes.
+    #[wasm_bindgen(extends = Object)]
+    #[derive(Clone, Debug)]
+    pub type D1DatabaseSession;
+
+    /// Prepare a SQL statement inside this D1 session.
+    #[wasm_bindgen(method, js_name = prepare)]
+    pub fn prepare(this: &D1DatabaseSession, query: &str) -> D1PreparedStatement;
+
+    /// Run statements as one atomic batch inside this D1 session.
+    #[wasm_bindgen(method, js_name = batch)]
+    pub fn batch(this: &D1DatabaseSession, statements: Array) -> Promise;
+
+    /// Return the latest bookmark token for this session, or `None` when none exists.
+    #[wasm_bindgen(method, js_name = getBookmark)]
+    pub fn get_bookmark(this: &D1DatabaseSession) -> Option<String>;
+}
+
+// Safety: wasm32 has one thread and no shared memory.
+unsafe impl Send for D1DatabaseSession {}
+unsafe impl Sync for D1DatabaseSession {}
 
 #[wasm_bindgen]
 extern "C" {

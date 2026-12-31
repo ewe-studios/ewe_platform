@@ -133,7 +133,6 @@ fn test_config() -> IdpConfig {
     IdpConfig::new("https://auth.example.com".into(), &config_ctx()).expect("env")
 }
 
-#[cfg(feature = "server-native")]
 fn native_passkeys(
     issuer: &str,
 ) -> foundation_auth::server::services::WebAuthnService<HandlerStorage<MemoryStorage>, MemoryStorage>
@@ -148,7 +147,6 @@ fn native_passkeys(
     )
 }
 
-#[cfg(feature = "server-native")]
 #[valtron_test(threads = 2)]
 async fn native_passkeys_use_the_exact_issuer_domain_without_the_port() {
     let service = native_passkeys("https://auth.example.com:8443");
@@ -156,20 +154,15 @@ async fn native_passkeys_use_the_exact_issuer_domain_without_the_port() {
         .register_start("user", "user@example.com")
         .await
         .expect("registration challenge");
-    assert_eq!(
-        challenge.public_key["publicKey"]["rp"]["id"],
-        "auth.example.com"
-    );
+    assert_eq!(challenge.public_key["rp"]["id"], "auth.example.com");
 }
 
-#[cfg(feature = "server-native")]
 #[valtron_test(threads = 2)]
 #[should_panic(expected = "The WebAuthn issuer must have a domain name")]
 fn native_passkeys_reject_an_address_without_a_domain() {
     let _service = native_passkeys("https://127.0.0.1:8443");
 }
 
-#[cfg(feature = "server-native")]
 #[valtron_test(threads = 2)]
 #[should_panic(expected = "Invalid issuer URL for WebAuthn origin")]
 fn native_passkeys_reject_a_malformed_issuer() {

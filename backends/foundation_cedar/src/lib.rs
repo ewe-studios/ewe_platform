@@ -8,7 +8,9 @@ pub use self::core::policy::{
 };
 pub use self::core::request::{CedarRequest, CedarRequestBuilder};
 pub use self::core::response::CedarResponse;
-pub use self::storage::{load_from_store, FilePolicyStore, InMemoryPolicyStore, PolicyStore};
+#[cfg(not(target_family = "wasm"))]
+pub use self::storage::FilePolicyStore;
+pub use self::storage::{load_from_store, InMemoryPolicyStore, PolicyStore};
 
 #[cfg(feature = "db")]
 pub use self::storage::kv_store::KvPolicyStore;

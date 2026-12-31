@@ -75,6 +75,7 @@ fn do_sql_documents_keep_order_count_and_delete() {
 fn do_sql_key_value_store_round_trips() {
     block_on(async {
         let store = store();
+        assert!(store.take_is_atomic(), "DoSqlStore take must be atomic");
         store.set("alpha", Note { text: "a".into() }).await.unwrap();
         store.set("beta", Note { text: "b".into() }).await.unwrap();
 
@@ -85,6 +86,33 @@ fn do_sql_key_value_store_round_trips() {
         let taken: Option<Note> = store.take("alpha").await.unwrap();
         assert_eq!(taken.unwrap().text, "a");
         assert!(!store.exists("alpha").await.unwrap());
+        assert_eq!(store.take::<Note>("alpha").await.unwrap(), None);
+
+        assert!(store
+            .insert_if_absent_async(
+                "gamma",
+                Note {
+                    text: "first".into()
+                }
+            )
+            .await
+            .unwrap());
+        assert!(!store
+            .insert_if_absent_async(
+                "gamma",
+                Note {
+                    text: "second".into()
+                }
+            )
+            .await
+            .unwrap());
+        assert_eq!(
+            store.get::<Note>("gamma").await.unwrap(),
+            Some(Note {
+                text: "first".into()
+            })
+        );
+        store.delete("gamma").await.unwrap();
 
         let keys = store
             .list_keys(None)
@@ -212,5 +240,38 @@ fn do_sql_lists_literal_blob_prefixes_in_key_order() {
             }
             assert_eq!(names, expected);
         }
+    });
+}
+
+#[test]
+fn do_sql_execute_batch_skips_comment_semicolons() {
+    use foundation_db::QueryStore;
+
+    block_on(async {
+        let store = store();
+        store
+            .execute_batch(
+                "-- Leading; comment; with semicolons\n\
+                 CREATE TABLE batch_notes (id TEXT PRIMARY KEY, body TEXT);\n\
+                 -- Middle; comment\n\
+                 INSERT INTO batch_notes (id, body) VALUES ('1', 'hello; -- kept');\n\
+                 -- Trailing; comment",
+            )
+            .await
+            .unwrap();
+
+        let rows = store
+            .query("SELECT id, body FROM batch_notes", &[])
+            .await
+            .unwrap()
+            .collect_all()
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].get_by_name::<String>("id").unwrap(), "1");
+        assert_eq!(
+            rows[0].get_by_name::<String>("body").unwrap(),
+            "hello; -- kept"
+        );
     });
 }

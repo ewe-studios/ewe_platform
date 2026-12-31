@@ -55,6 +55,7 @@ pub fn create_client_record(
         redirect_uris,
         grant_types,
         scopes,
+        allowed_audiences: Vec::new(),
         is_public,
         created_at: now_millis(ctx),
     };
