@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 115,
+  "revision": 128,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -777,6 +777,93 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "antigravity-env-builder": {
+      "name": "antigravity-env-builder",
+      "record": "workers/antigravity-env-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add optional interaction_environment (defaulting to remote for antigravity-* agents) across GeminiJsConfig, WireRequest, gemini.ts, and Cloudflare Worker example, rebuild bundle, and test live against v1beta.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "0369e5f4-0c4d-42e7-aaa8-2de052eff870",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "valtron-guard-builder": {
+      "name": "valtron-guard-builder",
+      "record": "workers/valtron-guard-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add already-initialized no-op guard to #[valtron] macro (preserving #[valtron_test] serialization) and add tests in tests/",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "0caab67b-af11-4268-a463-3450dd19ee5f",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "foundation-jsonrpc-builder": {
+      "name": "foundation-jsonrpc-builder",
+      "record": "workers/foundation-jsonrpc-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Create backends/foundation_jsonrpc crate, wire into foundation_ai (ACP and A2A) and foundation_connectrpc (re-export as jsonrpc), register in workspace Cargo.toml and ci/packages.toml, and verify across native and wasm32.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "28088205-bb76-4c3f-bd5e-d36d81bc6c27",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -791,9 +878,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 60,
-    "last_event": 31,
-    "reviewed_through": 31,
+    "sequence": 66,
+    "last_event": 34,
+    "reviewed_through": 34,
     "remaining_work": "none",
     "events": []
   },
@@ -804,7 +891,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 35,
+    "revision": 38,
     "resume_required": true,
     "pending": false,
     "history": [],

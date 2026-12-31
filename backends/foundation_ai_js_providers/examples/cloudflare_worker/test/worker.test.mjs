@@ -78,6 +78,7 @@ function startUpstreamStub() {
         method: req.method,
         pathname: url.pathname,
         model: body.model ?? body.agent ?? null,
+        environment: body.environment ?? null,
       });
 
       // OpenAI Chat Completions SSE endpoint (gpt-6.3-astra)
@@ -183,6 +184,19 @@ function startUpstreamStub() {
 
       // Google Gemini Interactions API SSE endpoint (antigravity-preview-09-2026)
       if (url.pathname.endsWith("/interactions")) {
+        if (!body.environment) {
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(
+            JSON.stringify({
+              error: {
+                code: 400,
+                message: "Missing required field 'environment'",
+                status: "INVALID_ARGUMENT",
+              },
+            }),
+          );
+          return;
+        }
         res.writeHead(200, {
           "content-type": "text/event-stream",
           "cache-control": "no-cache",
@@ -422,6 +436,25 @@ try {
     assert.equal(frames.find((f) => f.event === "error"), undefined);
   }
 
+  // 6b. POST /v1/stream with provider "antigravity" forwards optional body.environment.
+  {
+    const resp = await mf.dispatchFetch("https://worker.test/v1/stream", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "Cf-Access-Authenticated-User-Email": "trinoxf@gmail.com",
+      },
+      body: JSON.stringify({
+        provider: "antigravity",
+        prompt: "Run agent check with custom environment",
+        environment: { type: "remote", mode: "on_demand" },
+      }),
+    });
+    assert.equal(resp.status, 200);
+    const frames = parseSseFrames(await resp.text());
+    assert.equal(frames.find((f) => f.event === "error"), undefined);
+  }
+
   // 7. POST /v1/stream with provider "both" streams both gpt-6.3-astra and gemini-4-neon.
   {
     const resp = await mf.dispatchFetch("https://worker.test/v1/stream", {
@@ -511,6 +544,15 @@ try {
   assert.ok(
     recordedRequests.some((r) => r.pathname.includes("gemini-4-neon:streamGenerateContent")),
   );
+  const interactionRequests = recordedRequests.filter(
+    (r) => r.method === "POST" && r.pathname === "/v1beta/interactions",
+  );
+  assert.equal(interactionRequests.length, 2);
+  assert.deepEqual(interactionRequests[0].environment, { type: "remote" });
+  assert.deepEqual(interactionRequests[1].environment, {
+    type: "remote",
+    mode: "on_demand",
+  });
 
   console.log(
     "PASS: All 9 Cloudflare Worker workerd tests succeeded (Access guard, /health, OpenAI gpt-6.3-astra, Gemini gemini-4-neon, Antigravity antigravity-preview-09-2026, dual stream, missing secret 503, secret redaction).",

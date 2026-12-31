@@ -292,8 +292,12 @@ fn expand_tracing_init(
 
 /// Shared expansion for both macros — see the module walkthrough.
 ///
-/// `is_test` controls the two differences: emitting `#[test]`, and the
-/// `Some(3)`-minimum thread default.
+/// `is_test` controls three behaviors:
+/// - `#[valtron_test]` emits `#[test]` and enables tracing by default.
+/// - `#[valtron_test]` always initializes a new pool so parallel test threads
+///   serialize through the pool lifecycle gate.
+/// - `#[valtron]` skips pool initialization when a pool already runs, so
+///   nested calls do not deadlock and do not shut down the outer pool.
 #[expect(
     clippy::too_many_lines,
     reason = "one linear expansion that emits the runtime wrapper in order"
@@ -439,21 +443,43 @@ fn expand(attr: TokenStream, item: TokenStream, is_test: bool) -> TokenStream {
             __valtron_ctx.store(__valtron_env);
         }
     };
-    let init_pool_direct = quote! {
-        #fc::valtron::initialize_pool_with_slow_poll_warning(
-            __valtron_seed,
-            #threads,
-            #slow_poll,
-            __valtron_ctx,
-        )
+    let init_pool_direct = if is_test {
+        quote! {
+            #fc::valtron::initialize_pool_with_slow_poll_warning(
+                __valtron_seed,
+                #threads,
+                #slow_poll,
+                __valtron_ctx,
+            )
+        }
+    } else {
+        quote! {
+            #fc::valtron::initialize_pool_if_uninitialized_with_slow_poll_warning(
+                __valtron_seed,
+                #threads,
+                #slow_poll,
+                __valtron_ctx,
+            )
+        }
     };
-    let init_pool_timeout = quote! {
-        #fc::valtron::initialize_pool_with_slow_poll_warning(
-            __valtron_seed,
-            #threads,
-            #slow_poll,
-            __valtron_ctx.clone(),
-        )
+    let init_pool_timeout = if is_test {
+        quote! {
+            #fc::valtron::initialize_pool_with_slow_poll_warning(
+                __valtron_seed,
+                #threads,
+                #slow_poll,
+                __valtron_ctx.clone(),
+            )
+        }
+    } else {
+        quote! {
+            #fc::valtron::initialize_pool_if_uninitialized_with_slow_poll_warning(
+                __valtron_seed,
+                #threads,
+                #slow_poll,
+                __valtron_ctx.clone(),
+            )
+        }
     };
     let init_current_thread_timeout = quote! {
         #fc::valtron::initialize_current_thread_with_slow_poll_warning(
@@ -476,6 +502,15 @@ fn expand(attr: TokenStream, item: TokenStream, is_test: bool) -> TokenStream {
         || quote! { #fc::valtron::DEFAULT_TEST_SHUTDOWN_GRACE },
         |expr| quote! { std::time::Duration::from_millis(#expr) },
     );
+    let shutdown_on_timeout = if is_test {
+        quote! { __valtron_guard.shutdown_within(#shutdown_grace) }
+    } else {
+        quote! {
+            __valtron_guard
+                .as_ref()
+                .is_none_or(|__guard| __guard.shutdown_within(#shutdown_grace))
+        }
+    };
 
     // Timeout: only when explicitly set — spawn the inner fn in a thread and
     // wait with recv_timeout. Without timeout, direct call (no thread overhead).
@@ -519,7 +554,7 @@ fn expand(attr: TokenStream, item: TokenStream, is_test: bool) -> TokenStream {
                         // pool gate shut, hanging every later test too. Tear the pool
                         // down with a deadline instead: stuck workers (and the body
                         // thread) are detached, and the gate is released on drop.
-                        let __stopped = __valtron_guard.shutdown_within(#shutdown_grace);
+                        let __stopped = #shutdown_on_timeout;
                         panic!(
                             "timeout: the test did not finish within {} ms.{}",
                             __timeout_ms,

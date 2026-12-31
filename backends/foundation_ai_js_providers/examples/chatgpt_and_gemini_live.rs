@@ -74,8 +74,8 @@ use foundation_ai::types::{
     UsageReport,
 };
 use foundation_ai_js_providers::{
-    GeminiJsConfig, JsPresets, JsProviderRuntime, MultiLayerRouterBuilder, OpenAiJsConfig,
-    RuntimeConfig,
+    ExecutionLimits, GeminiJsConfig, JsPresets, JsProviderRuntime, MultiLayerRouterBuilder,
+    OpenAiJsConfig, RuntimeConfig,
 };
 use foundation_context::env::{CounterSource, IdSource};
 use foundation_context::Ctx;
@@ -148,6 +148,8 @@ struct CliOptions {
     acp_args: Vec<String>,
     show_thoughts: bool,
     system: String,
+    idle_timeout_ms: u64,
+    total_timeout_ms: u64,
 }
 
 impl Default for CliOptions {
@@ -166,6 +168,8 @@ impl Default for CliOptions {
             acp_args: Vec::new(),
             show_thoughts: false,
             system: DEFAULT_SYSTEM_PROMPT.to_string(),
+            idle_timeout_ms: 120_000,
+            total_timeout_ms: 300_000,
         }
     }
 }
@@ -329,13 +333,39 @@ where
             "--system" => {
                 opts.system = take_flag_value("--system", inline_val, &mut iter)?;
             }
+            "--idle-timeout-ms" => {
+                let raw = take_flag_value("--idle-timeout-ms", inline_val, &mut iter)?;
+                opts.idle_timeout_ms = parse_positive_u64("--idle-timeout-ms", &raw)?;
+            }
+            "--total-timeout-ms" => {
+                let raw = take_flag_value("--total-timeout-ms", inline_val, &mut iter)?;
+                opts.total_timeout_ms = parse_positive_u64("--total-timeout-ms", &raw)?;
+            }
             other => {
                 return Err(format!("unknown option '{other}'"));
             }
         }
     }
 
+    if opts.idle_timeout_ms > opts.total_timeout_ms {
+        return Err(format!(
+            "--idle-timeout-ms ({}) must not exceed --total-timeout-ms ({})",
+            opts.idle_timeout_ms, opts.total_timeout_ms
+        ));
+    }
+
     Ok(ParseOutcome::Options(Box::new(opts)))
+}
+
+fn parse_positive_u64(flag: &str, raw: &str) -> Result<u64, String> {
+    let val = raw
+        .trim()
+        .parse::<u64>()
+        .map_err(|_| format!("option '{flag}' requires a positive integer in milliseconds"))?;
+    if val == 0 {
+        return Err(format!("option '{flag}' must be greater than zero"));
+    }
+    Ok(val)
 }
 
 fn split_flag(arg: &str) -> (&str, Option<&str>) {
@@ -423,6 +453,8 @@ fn write_usage(out: &mut impl Write) -> io::Result<()> {
             "  --acp-arg <arg>               Argument for the ACP binary (repeatable)\n",
             "  --show-thoughts               Print streamed reasoning chunks\n",
             "  --system <text>               System instruction sent with each turn\n",
+            "  --idle-timeout-ms <ms>        Idle stream chunk timeout in ms (default: 120000)\n",
+            "  --total-timeout-ms <ms>       Total execution deadline in ms (default: 300000)\n",
             "\n",
             "Examples:\n",
             "  cargo run -p foundation_ai_js_providers --example chatgpt_and_gemini_live -- \\\n",
@@ -501,9 +533,24 @@ fn collect_live_keys(
     Some((openai_key, gemini_key))
 }
 
+fn build_execution_limits(options: &CliOptions) -> ExecutionLimits {
+    let defaults = ExecutionLimits::default();
+    defaults
+        .clone()
+        .with_max_total_deadline_ms(options.total_timeout_ms.max(defaults.max_total_deadline_ms))
+        .with_max_idle_chunk_timeout_ms(
+            options
+                .idle_timeout_ms
+                .max(defaults.max_idle_chunk_timeout_ms),
+        )
+        .with_total_deadline_ms(options.total_timeout_ms)
+        .with_idle_chunk_timeout_ms(options.idle_timeout_ms)
+}
+
 fn stage_cloud_sdk_providers(
     mut builder: MultiLayerRouterBuilder,
     options: &CliOptions,
+    limits: &ExecutionLimits,
     runtime: &Arc<JsProviderRuntime>,
     ctx: &Ctx,
     openai_key: Option<String>,
@@ -512,7 +559,7 @@ fn stage_cloud_sdk_providers(
     let mut targets = Vec::new();
 
     if let Some(key) = openai_key {
-        let cfg = OpenAiJsConfig::api_key(key);
+        let cfg = OpenAiJsConfig::api_key(key).with_limits(limits.clone());
         builder = builder.with_openai_js_config(Arc::clone(runtime), ctx.clone(), cfg);
         targets.push(TargetModel {
             label: "OpenAI (ChatGPT Astra via openai JS SDK in Deno V8)".to_string(),
@@ -523,7 +570,7 @@ fn stage_cloud_sdk_providers(
     }
 
     if let Some(key) = gemini_key {
-        let cfg = GeminiJsConfig::api_key(key);
+        let cfg = GeminiJsConfig::api_key(key).with_limits(limits.clone());
         builder = builder.with_gemini_js_config(Arc::clone(runtime), ctx.clone(), cfg);
         if options.provider.includes_gemini() {
             targets.push(TargetModel {
@@ -556,15 +603,18 @@ fn build_live_session(
         return Ok(None);
     };
 
+    let limits = build_execution_limits(options);
+    let runtime_cfg = RuntimeConfig::default().with_default_limits(limits.clone());
     let runtime = Arc::new(
-        JsProviderRuntime::native(RuntimeConfig::default(), ctx.clone())
+        JsProviderRuntime::native(runtime_cfg, ctx.clone())
             .map_err(|err| format!("failed to start native V8 runtime: {err}"))?,
     );
 
     let builder =
         MultiLayerRouterBuilder::official_cloud_sdks().with_policy(CompliancePolicy::default());
-    let (builder, targets) =
-        stage_cloud_sdk_providers(builder, options, &runtime, ctx, openai_key, gemini_key);
+    let (builder, targets) = stage_cloud_sdk_providers(
+        builder, options, &limits, &runtime, ctx, openai_key, gemini_key,
+    );
 
     let built = builder
         .build()
@@ -890,15 +940,18 @@ fn build_hybrid_session(
         return Ok(None);
     };
 
+    let limits = build_execution_limits(options);
+    let runtime_cfg = RuntimeConfig::default().with_default_limits(limits.clone());
     let runtime = Arc::new(
-        JsProviderRuntime::native(RuntimeConfig::default(), ctx.clone())
+        JsProviderRuntime::native(runtime_cfg, ctx.clone())
             .map_err(|err| format!("failed to start native V8 runtime: {err}"))?,
     );
 
     let builder = MultiLayerRouterBuilder::hybrid_sdk_and_harnesses()
         .with_policy(CompliancePolicy::default());
-    let (mut builder, mut targets) =
-        stage_cloud_sdk_providers(builder, options, &runtime, ctx, openai_key, gemini_key);
+    let (mut builder, mut targets) = stage_cloud_sdk_providers(
+        builder, options, &limits, &runtime, ctx, openai_key, gemini_key,
+    );
 
     for acp_provider in acp_providers {
         builder = builder.with_acp_provider(acp_provider);

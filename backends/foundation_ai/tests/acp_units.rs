@@ -5,8 +5,9 @@ use std::time::Duration;
 
 use foundation_ai::backends::acp::{
     AcpAuthMode, AcpConfig, AcpError, AcpFramingMode, AcpHarnessKind, AcpProtocolDialect,
-    AcpProvider, AcpRedactor, AcpSessionUpdate, FrameEncoder, IncrementalFrameDecoder, JsonRpcId,
-    JsonRpcMessage, JsonRpcNotification, JsonRpcRequest, JsonRpcResponse,
+    AcpProvider, AcpRedactor, AcpSessionUpdate, FrameEncoder, IncrementalFrameDecoder,
+    JsonRpcCodecError, JsonRpcId, JsonRpcMessage, JsonRpcNotification, JsonRpcRequest,
+    JsonRpcResponse,
 };
 use foundation_ai::types::{ModelId, ModelProvider, ProviderRouter, RoutableProvider};
 use foundation_context::Ctx;
@@ -525,17 +526,17 @@ fn codex_app_server_dialect_accepts_omitted_jsonrpc_and_rejects_invalid_version(
     // Strict ACP dialect rejects messages that omit "jsonrpc".
     assert!(matches!(
         JsonRpcMessage::from_json_slice(raw_response),
-        Err(AcpError::ProtocolViolation { .. })
+        Err(JsonRpcCodecError::ProtocolViolation { .. })
     ));
     assert!(matches!(
         JsonRpcMessage::from_json_slice(raw_delta),
-        Err(AcpError::ProtocolViolation { .. })
+        Err(JsonRpcCodecError::ProtocolViolation { .. })
     ));
 
     // CodexAppServer dialect accepts omitted "jsonrpc" and normalizes it to "2.0".
     let decoded_resp = JsonRpcMessage::from_json_slice_with_dialect(
         raw_response,
-        AcpProtocolDialect::CodexAppServer,
+        AcpProtocolDialect::CodexAppServer.into(),
     )
     .expect("codex app-server response without jsonrpc");
     assert_eq!(
@@ -548,9 +549,11 @@ fn codex_app_server_dialect_accepts_omitted_jsonrpc_and_rejects_invalid_version(
         })
     );
 
-    let decoded_note =
-        JsonRpcMessage::from_json_slice_with_dialect(raw_delta, AcpProtocolDialect::CodexAppServer)
-            .expect("codex app-server notification without jsonrpc");
+    let decoded_note = JsonRpcMessage::from_json_slice_with_dialect(
+        raw_delta,
+        AcpProtocolDialect::CodexAppServer.into(),
+    )
+    .expect("codex app-server notification without jsonrpc");
     assert_eq!(
         decoded_note,
         JsonRpcMessage::Notification(JsonRpcNotification::new(
@@ -563,16 +566,16 @@ fn codex_app_server_dialect_accepts_omitted_jsonrpc_and_rejects_invalid_version(
     assert!(matches!(
         JsonRpcMessage::from_json_slice_with_dialect(
             br#"{"jsonrpc":"1.0","id":1,"result":{}}"#,
-            AcpProtocolDialect::CodexAppServer,
+            AcpProtocolDialect::CodexAppServer.into(),
         ),
-        Err(AcpError::ProtocolViolation { .. })
+        Err(JsonRpcCodecError::ProtocolViolation { .. })
     ));
     assert!(matches!(
         JsonRpcMessage::from_json_slice_with_dialect(
             br#"{"jsonrpc":2,"method":"turn/completed"}"#,
-            AcpProtocolDialect::CodexAppServer,
+            AcpProtocolDialect::CodexAppServer.into(),
         ),
-        Err(AcpError::ProtocolViolation { .. })
+        Err(JsonRpcCodecError::ProtocolViolation { .. })
     ));
 
     // IncrementalFrameDecoder respects the configured dialect across chunked NDJSON streams.

@@ -5776,6 +5776,7 @@ dependencies = [
  "foundation_db",
  "foundation_deployment_huggingface",
  "foundation_errstacks",
+ "foundation_jsonrpc",
  "foundation_jsonschema",
  "foundation_macros",
  "foundation_nativeapis",
@@ -6837,6 +6838,7 @@ dependencies = [
  "foundation_core",
  "foundation_errstacks",
  "foundation_http",
+ "foundation_jsonrpc",
  "foundation_macros",
  "foundation_netio",
  "foundation_reactor",
@@ -7624,6 +7626,15 @@ dependencies = [
  "serial_test",
  "tracing",
  "tracing-test",
+]
+
+[[package]]
+name = "foundation_jsonrpc"
+version = "0.0.1"
+dependencies = [
+ "derive_more",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

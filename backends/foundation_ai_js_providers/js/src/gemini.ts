@@ -274,6 +274,20 @@ async function emitInteractionUsage(
   });
 }
 
+function resolveInteractionEnvironment(
+  raw: WireRequest["interactionEnvironment"],
+): Interactions.Environment | string {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (trimmed.length > 0) {
+      return trimmed;
+    }
+  } else if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    return raw as Interactions.Environment;
+  }
+  return { type: "remote" };
+}
+
 async function runAntigravityInteraction(
   ai: GoogleGenAI,
   host: ProviderHost,
@@ -289,12 +303,14 @@ async function runAntigravityInteraction(
 
   const tools = mapInteractionTools(request.tools);
   const input = mapInteractionInput(request.messages);
+  const environment = resolveInteractionEnvironment(request.interactionEnvironment);
 
   const responseStream = await ai.interactions.create(
     {
       api_version: "v1beta",
       agent: request.model,
       agent_config: agentConfig,
+      environment,
       input,
       stream: true,
       ...(allSystem.length > 0 ? { system_instruction: allSystem } : {}),
