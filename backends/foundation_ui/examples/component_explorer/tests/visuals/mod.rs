@@ -35,6 +35,7 @@ mod message;
 mod notification;
 mod picker;
 mod popover;
+mod progress;
 mod radio;
 mod select;
 mod sheet;

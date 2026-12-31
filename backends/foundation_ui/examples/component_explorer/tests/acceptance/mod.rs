@@ -106,6 +106,9 @@ mod picker;
 #[path = "controls/popover/live.rs"]
 mod popover;
 #[cfg(feature = "server")]
+#[path = "controls/progress/live.rs"]
+mod progress;
+#[cfg(feature = "server")]
 #[path = "controls/radio/live.rs"]
 mod radio;
 #[cfg(feature = "server")]

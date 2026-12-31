@@ -1233,7 +1233,12 @@ fn progress_gallery<const SERVER: bool>(state: &State) -> Html {
     let bar = if upload.loading {
         let mut sweep = Shimmer::new("progress-sweep", "");
         sweep.replay();
-        sweep.render()
+        let mut node = sweep.render();
+        node.attributes.extend([
+            ("width".into(), "100%".into()),
+            ("height".into(), "8".into()),
+        ]);
+        node
     } else {
         sample_actions::with_class(
             upload
