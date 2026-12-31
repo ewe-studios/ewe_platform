@@ -14,6 +14,9 @@ mod android;
 #[cfg(feature = "server")]
 mod browser;
 #[cfg(feature = "server")]
+#[path = "controls/badge/live.rs"]
+mod badge;
+#[cfg(feature = "server")]
 #[path = "controls/button/live.rs"]
 mod button;
 #[cfg(feature = "server")]

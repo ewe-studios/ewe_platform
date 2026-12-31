@@ -7,6 +7,7 @@
 mod accordion;
 mod alert;
 mod alert_dialog;
+mod badge;
 mod button;
 mod calendar;
 mod carousel;
