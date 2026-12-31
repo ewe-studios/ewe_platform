@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 133,
+  "revision": 135,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -871,9 +871,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Regenerate stale standalone Cargo.lock files affected by adding foundation_jsonrpc and verify foundation-ci check-lockfiles exits 0.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -936,17 +936,17 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 69,
-    "last_event": 35,
-    "reviewed_through": 34,
+    "sequence": 70,
+    "last_event": 36,
+    "reviewed_through": 35,
     "remaining_work": "unknown",
     "events": [
       {
-        "number": 35,
-        "name": "crate-readme-writer",
+        "number": 36,
+        "name": "lockfile-sync-fixer",
         "status": "completed",
-        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/crate-readme-writer.md",
-        "outcome": "git diff --check exit 0; all exported types, feature flags, presets, limits, and CLI flags verified against source files.",
+        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/lockfile-sync-fixer.md",
+        "outcome": "foundation-ci check-lockfiles exit 0; foundation-ci plan --base origin/master --head HEAD exit 0; git diff --check exit 0.",
         "revision": 1
       }
     ]
@@ -958,7 +958,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 38,
+    "revision": 39,
     "resume_required": true,
     "pending": false,
     "history": [],
