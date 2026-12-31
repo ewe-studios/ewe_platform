@@ -113,6 +113,14 @@ testing = [
     "foundation_connectrpc/testing",
 ]
 
+[[example]]
+name = "promise_server_hooks_and_auth"
+required-features = ["multi", "testing"]
+
+[[example]]
+name = "stream_server_native"
+required-features = ["multi"]
+
 [[test]]
 name = "promise_server"
 path = "tests/promise_server/main.rs"

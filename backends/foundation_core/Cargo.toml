@@ -155,6 +155,14 @@ required-features = ["valtron"]
 name = "durable_promises_workflow"
 required-features = ["valtron"]
 
+[[example]]
+name = "durable_promises_full"
+required-features = ["valtron", "test-clock"]
+
+[[example]]
+name = "durable_streams_basic"
+required-features = ["valtron"]
+
 [[test]]
 name = "promises"
 path = "tests/promises/main.rs"
