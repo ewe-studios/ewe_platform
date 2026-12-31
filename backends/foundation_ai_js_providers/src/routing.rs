@@ -748,6 +748,52 @@ impl JsPresets {
             .build()
     }
 
+    /// Builds a pure-Rust `OpenAI` Codex App-Server ACP router using harness-managed subscription mode.
+    ///
+    /// Sets `acp:codex-app-server/gpt-6.3-astra` as the primary model.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when preflight validation or ACP provider setup fails.
+    pub fn codex_acp(ctx: Ctx) -> Result<BuiltProtocolRouter, ComplianceError> {
+        let acp_provider = AcpProvider::new(
+            AcpConfig::new(AcpHarnessKind::CodexAppServer)
+                .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+            ctx,
+        );
+        ProtocolRouterBuilder::acp_only()
+            .with_acp_provider(acp_provider)
+            .with_primary_model("acp:codex-app-server/gpt-6.3-astra")
+            .build()
+    }
+
+    /// Builds a dual-subscription pure-Rust ACP router combining Google Antigravity and `OpenAI` Codex App-Server.
+    ///
+    /// Registers both `AcpHarnessKind::Antigravity` and `AcpHarnessKind::CodexAppServer` in one router.
+    /// Sets `acp:antigravity/gemini-4-neon-high` as primary and `acp:codex-app-server/gpt-6.3-astra` as fallback.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when preflight validation or ACP provider setup fails.
+    pub fn antigravity_and_codex_acp(ctx: Ctx) -> Result<BuiltProtocolRouter, ComplianceError> {
+        let antigravity_provider = AcpProvider::new(
+            AcpConfig::new(AcpHarnessKind::Antigravity)
+                .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+            ctx.clone(),
+        );
+        let codex_provider = AcpProvider::new(
+            AcpConfig::new(AcpHarnessKind::CodexAppServer)
+                .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+            ctx,
+        );
+        ProtocolRouterBuilder::acp_only()
+            .with_acp_provider(antigravity_provider)
+            .with_acp_provider(codex_provider)
+            .with_primary_model("acp:antigravity/gemini-4-neon-high")
+            .with_fallback_model("acp:codex-app-server/gpt-6.3-astra")
+            .build()
+    }
+
     /// Builds a native Anthropic JS SDK router with a default embedded runtime.
     ///
     /// # Errors

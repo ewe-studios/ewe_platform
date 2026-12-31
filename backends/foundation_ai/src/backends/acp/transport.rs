@@ -87,6 +87,8 @@ use crate::types::base_types::{
 };
 
 use super::config::AcpConfig;
+#[cfg(not(target_family = "wasm"))]
+use super::config::AcpProtocolDialect;
 use super::error::AcpError;
 use super::jsonrpc::AcpSessionUpdate;
 
@@ -307,6 +309,403 @@ fn extract_sub_model_id(harness_name: &str, model_name: &str) -> Option<String> 
     None
 }
 
+/// Flattens a [`ModelInteraction`] into a single prompt string for `turn/start`.
+#[cfg(not(target_family = "wasm"))]
+fn flatten_interaction_prompt(interaction: &ModelInteraction) -> String {
+    if interaction.messages.len() == 1 {
+        if let Messages::User {
+            content: UserModelContent::Text(t),
+            ..
+        } = &interaction.messages[0]
+        {
+            return t.content.clone();
+        }
+    }
+    interaction
+        .messages
+        .iter()
+        .map(|msg| match msg {
+            Messages::User { role, content, .. } => {
+                let text = match content {
+                    UserModelContent::Text(t) => t.content.clone(),
+                    UserModelContent::Image(img) => {
+                        format!("[image:{:?}:{} bytes]", img.mime_type, img.b64.len())
+                    }
+                };
+                format!("{}: {text}", role.as_wire())
+            }
+            Messages::Assistant { content, .. } => {
+                let text = match content {
+                    crate::types::base_types::ModelOutput::Text(t) => t.content.clone(),
+                    other => format!("{other:?}"),
+                };
+                format!("assistant: {text}")
+            }
+            Messages::ToolResult { name, content, .. } => {
+                let text = match content {
+                    UserModelContent::Text(t) => t.content.clone(),
+                    UserModelContent::Image(_) => String::from("[image]"),
+                };
+                format!("tool({name}): {text}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+/// Extracts a human-readable error message from a Codex App-Server error value.
+#[cfg(not(target_family = "wasm"))]
+fn extract_codex_error_message(error_val: Option<&Value>, fallback: &str) -> String {
+    let Some(val) = error_val else {
+        return String::from(fallback);
+    };
+    if let Some(msg) = val.get("message").and_then(Value::as_str) {
+        if !msg.trim().is_empty() {
+            return msg.to_string();
+        }
+    }
+    if let Some(s) = val.as_str() {
+        if !s.trim().is_empty() {
+            return s.to_string();
+        }
+    }
+    if val.is_null() {
+        return String::from(fallback);
+    }
+    val.to_string()
+}
+
+/// Extracts token usage counters from a Codex App-Server `thread/tokenUsage/updated` payload.
+#[cfg(not(target_family = "wasm"))]
+fn extract_codex_usage(params: &Value) -> Option<(u64, u64, u64)> {
+    let token_usage = params
+        .get("tokenUsage")
+        .or_else(|| params.get("token_usage"))
+        .and_then(Value::as_object)?;
+    let usage_obj = token_usage
+        .get("last")
+        .and_then(Value::as_object)
+        .or_else(|| token_usage.get("total").and_then(Value::as_object))?;
+    let input = usage_obj
+        .get("inputTokens")
+        .or_else(|| usage_obj.get("input_tokens"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let output = usage_obj
+        .get("outputTokens")
+        .or_else(|| usage_obj.get("output_tokens"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let total = usage_obj
+        .get("totalTokens")
+        .or_else(|| usage_obj.get("total_tokens"))
+        .and_then(Value::as_u64)
+        .unwrap_or_else(|| input.saturating_add(output));
+    Some((input, output, total))
+}
+
+/// Drives the native `OpenAI` Codex App-Server JSON-RPC session over `stdio`.
+#[cfg(not(target_family = "wasm"))]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+fn run_codex_app_server_protocol<W, R, P>(
+    worker_config: &AcpConfig,
+    worker_model_id: &ModelId,
+    worker_interaction: &ModelInteraction,
+    worker_session_id: &Arc<Mutex<String>>,
+    worker_codex_turn: &Arc<Mutex<(Option<String>, Option<String>)>>,
+    redactor: &super::error::AcpRedactor,
+    write_msg: &W,
+    read_next_message: &mut R,
+    push_item: &P,
+) -> Result<String, AcpError>
+where
+    W: Fn(&super::jsonrpc::JsonRpcMessage) -> Result<(), AcpError>,
+    R: FnMut() -> Result<Option<super::jsonrpc::JsonRpcMessage>, AcpError>,
+    P: Fn(AcpStreamItem) -> bool,
+{
+    use std::collections::VecDeque;
+
+    use super::jsonrpc::{JsonRpcId, JsonRpcMessage, JsonRpcNotification, JsonRpcRequest};
+
+    // Step 1: initialize
+    let init_id = JsonRpcId::Number(1);
+    let init_req = JsonRpcMessage::Request(JsonRpcRequest::new(
+        init_id.clone(),
+        "initialize",
+        Some(json!({
+            "clientInfo": {
+                "name": "foundation_ai",
+                "version": env!("CARGO_PKG_VERSION"),
+            }
+        })),
+    ));
+    write_msg(&init_req)?;
+
+    loop {
+        let Some(msg) = read_next_message()? else {
+            return Err(AcpError::ProtocolViolation {
+                message: String::from("codex app-server closed stdout before initialize response"),
+            });
+        };
+        if let JsonRpcMessage::Response(resp) = msg {
+            if resp.id == init_id {
+                if let Some(err) = resp.error {
+                    return Err(redactor.redact_error(AcpError::JsonRpc {
+                        code: err.code,
+                        message: err.message,
+                    }));
+                }
+                break;
+            }
+        }
+    }
+
+    // Step 2: initialized notification
+    let initialized_note =
+        JsonRpcMessage::Notification(JsonRpcNotification::new("initialized", None));
+    write_msg(&initialized_note)?;
+
+    // Step 3: thread/start
+    let thread_req_id = JsonRpcId::Number(2);
+    let cwd = worker_config
+        .working_dir
+        .clone()
+        .or_else(|| std::env::current_dir().ok())
+        .map(|p| p.display().to_string());
+    let sub_model = extract_sub_model_id(worker_config.harness.name(), worker_model_id.name());
+    let mut thread_params = json!({
+        "approvalPolicy": "never",
+        "sandbox": "read-only",
+        "ephemeral": true,
+    });
+    if let Some(dir) = cwd {
+        thread_params["cwd"] = Value::String(dir);
+    }
+    if let Some(ref model_name) = sub_model {
+        thread_params["model"] = Value::String(model_name.clone());
+    }
+    if let Some(ref system_prompt) = worker_interaction.system_prompt {
+        if !system_prompt.trim().is_empty() {
+            thread_params["baseInstructions"] = Value::String(system_prompt.clone());
+        }
+    }
+    let thread_req = JsonRpcMessage::Request(JsonRpcRequest::new(
+        thread_req_id.clone(),
+        "thread/start",
+        Some(thread_params),
+    ));
+    write_msg(&thread_req)?;
+
+    let thread_id = loop {
+        let Some(msg) = read_next_message()? else {
+            return Err(AcpError::ProtocolViolation {
+                message: String::from(
+                    "codex app-server closed stdout before thread/start response",
+                ),
+            });
+        };
+        if let JsonRpcMessage::Response(resp) = msg {
+            if resp.id == thread_req_id {
+                if let Some(err) = resp.error {
+                    return Err(redactor.redact_error(AcpError::JsonRpc {
+                        code: err.code,
+                        message: err.message,
+                    }));
+                }
+                let tid = resp
+                    .result
+                    .as_ref()
+                    .and_then(|v| v.get("thread"))
+                    .and_then(|t| t.get("id"))
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| AcpError::ProtocolViolation {
+                        message: String::from("thread/start response missing result.thread.id"),
+                    })?
+                    .to_string();
+                break tid;
+            }
+        }
+    };
+
+    if let Ok(mut guard) = worker_session_id.lock() {
+        (*guard).clone_from(&thread_id);
+    }
+    if let Ok(mut guard) = worker_codex_turn.lock() {
+        guard.0 = Some(thread_id.clone());
+    }
+
+    // Step 4: turn/start (buffer interleaved notifications until response arrives)
+    let turn_req_id = JsonRpcId::Number(3);
+    let prompt_text = flatten_interaction_prompt(worker_interaction);
+    let mut turn_params = json!({
+        "threadId": thread_id,
+        "input": [{ "type": "text", "text": prompt_text }],
+    });
+    if let Some(ref model_name) = sub_model {
+        turn_params["model"] = Value::String(model_name.clone());
+    }
+    let turn_req = JsonRpcMessage::Request(JsonRpcRequest::new(
+        turn_req_id.clone(),
+        "turn/start",
+        Some(turn_params),
+    ));
+    write_msg(&turn_req)?;
+
+    let mut buffered_notifications = VecDeque::<JsonRpcNotification>::new();
+    let turn_id = loop {
+        let Some(msg) = read_next_message()? else {
+            return Err(AcpError::ProtocolViolation {
+                message: String::from("codex app-server closed stdout before turn/start response"),
+            });
+        };
+        match msg {
+            JsonRpcMessage::Response(resp) if resp.id == turn_req_id => {
+                if let Some(err) = resp.error {
+                    return Err(redactor.redact_error(AcpError::JsonRpc {
+                        code: err.code,
+                        message: err.message,
+                    }));
+                }
+                let tid = resp
+                    .result
+                    .as_ref()
+                    .and_then(|v| v.get("turn"))
+                    .and_then(|t| t.get("id"))
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| AcpError::ProtocolViolation {
+                        message: String::from("turn/start response missing result.turn.id"),
+                    })?
+                    .to_string();
+                break tid;
+            }
+            JsonRpcMessage::Notification(note) => {
+                buffered_notifications.push_back(note);
+            }
+            _ => {}
+        }
+    };
+
+    if let Ok(mut guard) = worker_codex_turn.lock() {
+        guard.1 = Some(turn_id);
+    }
+
+    // Step 6: stream notifications until turn/completed or terminal error
+    loop {
+        let note = if let Some(buffered) = buffered_notifications.pop_front() {
+            buffered
+        } else {
+            let Some(msg) = read_next_message()? else {
+                return Err(AcpError::ProtocolViolation {
+                    message: String::from(
+                        "codex app-server closed stdout before turn/completed notification",
+                    ),
+                });
+            };
+            match msg {
+                JsonRpcMessage::Notification(n) => n,
+                JsonRpcMessage::Request(_) | JsonRpcMessage::Response(_) => continue,
+            }
+        };
+
+        let params = note.params.as_ref();
+        match note.method.as_str() {
+            "item/agentMessage/delta" => {
+                if let Some(delta) = params
+                    .and_then(|p| p.get("delta"))
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                {
+                    if !push_item(AcpStreamItem::Update(AcpSessionUpdate::TextDelta {
+                        session_id: thread_id.clone(),
+                        text: delta.to_string(),
+                    })) {
+                        return Err(AcpError::Cancelled {
+                            message: String::from("stream consumer closed"),
+                        });
+                    }
+                }
+            }
+            "item/reasoning/textDelta" | "item/reasoning/summaryTextDelta" => {
+                if let Some(delta) = params
+                    .and_then(|p| p.get("delta"))
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                {
+                    if !push_item(AcpStreamItem::Update(AcpSessionUpdate::ThoughtDelta {
+                        session_id: thread_id.clone(),
+                        text: delta.to_string(),
+                    })) {
+                        return Err(AcpError::Cancelled {
+                            message: String::from("stream consumer closed"),
+                        });
+                    }
+                }
+            }
+            "thread/tokenUsage/updated" => {
+                if let Some((input_tokens, output_tokens, total_tokens)) =
+                    params.and_then(extract_codex_usage)
+                {
+                    if !push_item(AcpStreamItem::Update(AcpSessionUpdate::Usage {
+                        session_id: thread_id.clone(),
+                        input_tokens,
+                        output_tokens,
+                        total_tokens,
+                    })) {
+                        return Err(AcpError::Cancelled {
+                            message: String::from("stream consumer closed"),
+                        });
+                    }
+                }
+            }
+            "turn/completed" => {
+                let turn_obj = params.and_then(|p| p.get("turn"));
+                let status = turn_obj
+                    .and_then(|t| t.get("status"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("completed");
+                match status {
+                    "completed" => return Ok(String::from("end_turn")),
+                    "interrupted" => {
+                        return Err(AcpError::Cancelled {
+                            message: String::from("codex turn interrupted"),
+                        });
+                    }
+                    "failed" => {
+                        let err_val = turn_obj.and_then(|t| t.get("error"));
+                        let message = extract_codex_error_message(err_val, "codex turn failed");
+                        return Err(redactor.redact_error(AcpError::JsonRpc {
+                            code: -32000,
+                            message,
+                        }));
+                    }
+                    other => return Ok(other.to_string()),
+                }
+            }
+            "error" => {
+                let will_retry = params
+                    .and_then(|p| p.get("willRetry"))
+                    .and_then(Value::as_bool);
+                if will_retry == Some(true) {
+                    tracing::debug!("skipping retryable codex app-server error notification");
+                } else {
+                    let err_val = params.and_then(|p| p.get("error")).or(params);
+                    let message = extract_codex_error_message(err_val, "codex app-server error");
+                    return Err(redactor.redact_error(AcpError::JsonRpc {
+                        code: -32000,
+                        message,
+                    }));
+                }
+            }
+            other => {
+                tracing::debug!(
+                    method = %other,
+                    "skipping informational codex app-server notification"
+                );
+            }
+        }
+    }
+}
+
 /// Native `stdio` child-process transport speaking JSON-RPC 2.0 to an external ACP harness.
 #[cfg(not(target_family = "wasm"))]
 #[derive(Debug, Default)]
@@ -407,6 +806,8 @@ impl AcpTransport for StdioProcessTransport {
         let timed_out = Arc::new(AtomicBool::new(false));
         let terminal_emitted = Arc::new(AtomicBool::new(false));
         let session_id_shared = Arc::new(Mutex::new(String::from("pending")));
+        let codex_turn_state: Arc<Mutex<(Option<String>, Option<String>)>> =
+            Arc::new(Mutex::new((None, None)));
 
         let child_slot: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(Some(child)));
         let stdin_slot: Arc<Mutex<Option<ChildStdin>>> = Arc::new(Mutex::new(Some(stdin)));
@@ -438,21 +839,50 @@ impl AcpTransport for StdioProcessTransport {
         let send_cancel_notification = {
             let stdin_slot = Arc::clone(&stdin_slot);
             let session_id_shared = Arc::clone(&session_id_shared);
+            let codex_turn_state = Arc::clone(&codex_turn_state);
+            let protocol_dialect = config.protocol_dialect;
             let framing = config.framing;
             let max_frame_bytes = config.max_frame_bytes;
-            Arc::new(move || {
-                let sid = session_id_shared
-                    .lock()
-                    .map_or_else(|_| String::from("pending"), |g| g.clone());
-                let note = JsonRpcMessage::Notification(JsonRpcNotification::new(
-                    "session/cancel",
-                    Some(json!({ "sessionId": sid })),
-                ));
-                if let Ok(bytes) = FrameEncoder::encode(framing, &note, max_frame_bytes) {
-                    if let Ok(mut guard) = stdin_slot.lock() {
-                        if let Some(ref mut writer) = *guard {
-                            let _ = writer.write_all(&bytes);
-                            let _ = writer.flush();
+            Arc::new(move || match protocol_dialect {
+                AcpProtocolDialect::CodexAppServer => {
+                    let ids = codex_turn_state
+                        .lock()
+                        .map_or((None, None), |guard| guard.clone());
+                    if let (Some(thread_id), Some(turn_id)) = ids {
+                        let req = JsonRpcMessage::Request(JsonRpcRequest::new(
+                            JsonRpcId::Number(999),
+                            "turn/interrupt",
+                            Some(json!({
+                                "threadId": thread_id,
+                                "turnId": turn_id,
+                            })),
+                        ));
+                        if let Ok(bytes) = FrameEncoder::encode(framing, &req, max_frame_bytes) {
+                            if let Ok(mut guard) = stdin_slot.lock() {
+                                if let Some(ref mut writer) = *guard {
+                                    let _ = writer.write_all(&bytes);
+                                    let _ = writer.flush();
+                                }
+                            }
+                        }
+                    } else if let Ok(mut guard) = stdin_slot.lock() {
+                        let _ = guard.take();
+                    }
+                }
+                AcpProtocolDialect::Acp => {
+                    let sid = session_id_shared
+                        .lock()
+                        .map_or_else(|_| String::from("pending"), |g| g.clone());
+                    let note = JsonRpcMessage::Notification(JsonRpcNotification::new(
+                        "session/cancel",
+                        Some(json!({ "sessionId": sid })),
+                    ));
+                    if let Ok(bytes) = FrameEncoder::encode(framing, &note, max_frame_bytes) {
+                        if let Ok(mut guard) = stdin_slot.lock() {
+                            if let Some(ref mut writer) = *guard {
+                                let _ = writer.write_all(&bytes);
+                                let _ = writer.flush();
+                            }
                         }
                     }
                 }
@@ -583,6 +1013,7 @@ impl AcpTransport for StdioProcessTransport {
         let worker_timed_out = Arc::clone(&timed_out);
         let worker_terminal = Arc::clone(&terminal_emitted);
         let worker_session_id = Arc::clone(&session_id_shared);
+        let worker_codex_turn = Arc::clone(&codex_turn_state);
         let worker_stdin = Arc::clone(&stdin_slot);
         let worker_stderr = Arc::clone(&stderr_buffer);
         let worker_kill = Arc::clone(&kill_and_reap);
@@ -639,8 +1070,11 @@ impl AcpTransport for StdioProcessTransport {
                     })
             };
 
-            let mut decoder =
-                IncrementalFrameDecoder::new(worker_config.framing, worker_config.max_frame_bytes);
+            let mut decoder = IncrementalFrameDecoder::new_with_dialect(
+                worker_config.framing,
+                worker_config.max_frame_bytes,
+                worker_config.protocol_dialect,
+            );
             let mut stdout_reader = stdout;
             let mut read_buf = [0u8; 4096];
             let mut pending_msgs = std::collections::VecDeque::<JsonRpcMessage>::new();
@@ -916,7 +1350,20 @@ impl AcpTransport for StdioProcessTransport {
                 }
             };
 
-            let outcome = run_protocol();
+            let outcome = match worker_config.protocol_dialect {
+                AcpProtocolDialect::Acp => run_protocol(),
+                AcpProtocolDialect::CodexAppServer => run_codex_app_server_protocol(
+                    &worker_config,
+                    &worker_model_id,
+                    &worker_interaction,
+                    &worker_session_id,
+                    &worker_codex_turn,
+                    &redactor,
+                    &write_msg,
+                    &mut read_next_message,
+                    &push_item,
+                ),
+            };
             let exit_code = worker_kill();
 
             if let Ok(mut done) = worker_done.0.lock() {

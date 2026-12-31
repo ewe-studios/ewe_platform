@@ -74,7 +74,8 @@ use foundation_ai::types::{
     UsageReport,
 };
 use foundation_ai_js_providers::{
-    GeminiJsConfig, JsProviderRuntime, MultiLayerRouterBuilder, OpenAiJsConfig, RuntimeConfig,
+    GeminiJsConfig, JsPresets, JsProviderRuntime, MultiLayerRouterBuilder, OpenAiJsConfig,
+    RuntimeConfig,
 };
 use foundation_context::env::{CounterSource, IdSource};
 use foundation_context::Ctx;
@@ -84,6 +85,7 @@ const DEFAULT_OPENAI_MODEL: &str = "gpt-6.3-astra";
 const DEFAULT_GEMINI_MODEL: &str = "gemini-4-neon";
 const DEFAULT_ANTIGRAVITY_SDK_MODEL: &str = "antigravity-preview-09-2026";
 const DEFAULT_ACP_MODEL: &str = "gemini-4-neon-high";
+const DEFAULT_CODEX_MODEL: &str = "gpt-6.3-astra";
 const DEFAULT_SYSTEM_PROMPT: &str = "You are a helpful, concise assistant.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,6 +98,8 @@ enum RunMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum AcpHarnessSelection {
     Antigravity,
+    CodexAppServer,
+    Both,
     Gemini,
     Claude,
     Codex,
@@ -137,6 +141,7 @@ struct CliOptions {
     openai_model: String,
     gemini_model: String,
     antigravity_sdk_model: String,
+    codex_model: String,
     acp_harness: Option<AcpHarnessSelection>,
     acp_model: Option<String>,
     acp_cmd: Option<String>,
@@ -154,6 +159,7 @@ impl Default for CliOptions {
             openai_model: DEFAULT_OPENAI_MODEL.to_string(),
             gemini_model: DEFAULT_GEMINI_MODEL.to_string(),
             antigravity_sdk_model: DEFAULT_ANTIGRAVITY_SDK_MODEL.to_string(),
+            codex_model: DEFAULT_CODEX_MODEL.to_string(),
             acp_harness: None,
             acp_model: None,
             acp_cmd: None,
@@ -166,7 +172,7 @@ impl Default for CliOptions {
 
 enum ParseOutcome {
     Help,
-    Options(CliOptions),
+    Options(Box<CliOptions>),
 }
 
 struct TargetModel {
@@ -199,7 +205,7 @@ async fn main() -> ExitCode {
             let _ = write_usage(&mut stdout);
             return ExitCode::SUCCESS;
         }
-        Ok(ParseOutcome::Options(opts)) => opts,
+        Ok(ParseOutcome::Options(opts)) => *opts,
         Err(err) => {
             tracing::error!(error = %err, "invalid command line arguments");
             let _ = writeln!(stderr, "Error: {err}");
@@ -233,6 +239,7 @@ async fn main() -> ExitCode {
             options.show_thoughts,
             &ctx,
             &mut stdout,
+            &mut stderr,
         )
         .await
     } else {
@@ -243,6 +250,7 @@ async fn main() -> ExitCode {
             options.show_thoughts,
             &ctx,
             &mut stdout,
+            &mut stderr,
         )
         .await
     };
@@ -290,6 +298,9 @@ where
                 opts.antigravity_sdk_model =
                     take_flag_value("--antigravity-sdk-model", inline_val, &mut iter)?;
             }
+            "--codex-model" => {
+                opts.codex_model = take_flag_value("--codex-model", inline_val, &mut iter)?;
+            }
             "--acp-harness" => {
                 let value = take_flag_value("--acp-harness", inline_val, &mut iter)?;
                 opts.acp_harness = Some(parse_acp_harness(&value)?);
@@ -324,7 +335,7 @@ where
         }
     }
 
-    Ok(ParseOutcome::Options(opts))
+    Ok(ParseOutcome::Options(Box::new(opts)))
 }
 
 fn split_flag(arg: &str) -> (&str, Option<&str>) {
@@ -359,12 +370,14 @@ fn parse_mode(value: &str) -> Result<RunMode, String> {
 fn parse_acp_harness(value: &str) -> Result<AcpHarnessSelection, String> {
     match value {
         "antigravity" => Ok(AcpHarnessSelection::Antigravity),
+        "codex-app-server" => Ok(AcpHarnessSelection::CodexAppServer),
+        "both" => Ok(AcpHarnessSelection::Both),
         "gemini" => Ok(AcpHarnessSelection::Gemini),
         "claude" => Ok(AcpHarnessSelection::Claude),
         "codex" => Ok(AcpHarnessSelection::Codex),
         "custom" => Ok(AcpHarnessSelection::Custom),
         other => Err(format!(
-            "unsupported --acp-harness '{other}' (expected antigravity, gemini, claude, codex, or custom)"
+            "unsupported --acp-harness '{other}' (expected antigravity, codex-app-server, both, gemini, claude, codex, or custom)"
         )),
     }
 }
@@ -401,7 +414,8 @@ fn write_usage(out: &mut impl Write) -> io::Result<()> {
             "  --openai-model <id>           OpenAI JS SDK model identifier (default: {})\n",
             "  --gemini-model <id>           Gemini JS SDK model identifier (default: {})\n",
             "  --antigravity-sdk-model <id>  Antigravity Interactions agent identifier (default: {})\n",
-            "  --acp-harness <antigravity|gemini|claude|codex|custom>\n",
+            "  --codex-model <id>            Codex App-Server sub-model identifier (default: {})\n",
+            "  --acp-harness <antigravity|codex-app-server|both|gemini|claude|codex|custom>\n",
             "                                Select ACP CLI harness (default: antigravity)\n",
             "  --acp-model <id>              Sub-model sent via session/set_model\n",
             "                                (default for antigravity: {})\n",
@@ -412,7 +426,7 @@ fn write_usage(out: &mut impl Write) -> io::Result<()> {
             "\n",
             "Examples:\n",
             "  cargo run -p foundation_ai_js_providers --example chatgpt_and_gemini_live -- \\\n",
-            "    --mode acp --prompt \"Reply in one short sentence confirming Antigravity ACP.\"\n",
+            "    --mode acp --acp-harness both --prompt \"Say hello in one short sentence.\"\n",
             "\n",
             "  OPENAI_API_KEY=... GEMINI_API_KEY=... cargo run -p foundation_ai_js_providers \\\n",
             "    --example chatgpt_and_gemini_live -- --mode live --prompt \"Explain Valtron.\"\n",
@@ -427,6 +441,7 @@ fn write_usage(out: &mut impl Write) -> io::Result<()> {
         DEFAULT_OPENAI_MODEL,
         DEFAULT_GEMINI_MODEL,
         DEFAULT_ANTIGRAVITY_SDK_MODEL,
+        DEFAULT_CODEX_MODEL,
         DEFAULT_ACP_MODEL
     )
 }
@@ -630,18 +645,76 @@ fn write_custom_acp_guidance(out: &mut impl Write) -> io::Result<()> {
     )
 }
 
-fn build_acp_provider_and_target(
-    options: &CliOptions,
-    ctx: &Ctx,
-    stderr: &mut impl Write,
-) -> Option<(AcpProvider, TargetModel)> {
-    let harness_sel = options.acp_harness.unwrap_or_else(|| {
+fn resolve_acp_harness_selection(options: &CliOptions) -> AcpHarnessSelection {
+    options.acp_harness.unwrap_or_else(|| {
         if options.acp_cmd.is_some() {
             AcpHarnessSelection::Custom
         } else {
             AcpHarnessSelection::Antigravity
         }
-    });
+    })
+}
+
+fn build_dual_acp_providers_and_targets(
+    options: &CliOptions,
+    ctx: &Ctx,
+) -> (Vec<AcpProvider>, Vec<TargetModel>) {
+    let ag_model = options
+        .acp_model
+        .as_deref()
+        .map(str::trim)
+        .filter(|val| !val.is_empty())
+        .unwrap_or(DEFAULT_ACP_MODEL);
+    let codex_model = options.codex_model.trim();
+    let codex_sub_model = if codex_model.is_empty() {
+        DEFAULT_CODEX_MODEL
+    } else {
+        codex_model
+    };
+    let ag_provider = AcpProvider::new(
+        AcpConfig::new(AcpHarnessKind::Antigravity)
+            .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+        ctx.clone(),
+    );
+    let codex_provider = AcpProvider::new(
+        AcpConfig::new(AcpHarnessKind::CodexAppServer)
+            .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+        ctx.clone(),
+    );
+    let ag_target = TargetModel {
+        label: "Google Antigravity (agy acp via pure-Rust ACP stdio)".to_string(),
+        model_id: ModelId::from(format!("acp:antigravity/{ag_model}")),
+        provider: ModelProviders::ACP,
+        history: Vec::new(),
+    };
+    let codex_target = TargetModel {
+        label: "OpenAI Codex App-Server (codex app-server via pure-Rust ACP stdio)".to_string(),
+        model_id: ModelId::from(format!("acp:codex-app-server/{codex_sub_model}")),
+        provider: ModelProviders::ACP,
+        history: Vec::new(),
+    };
+    (
+        vec![ag_provider, codex_provider],
+        vec![ag_target, codex_target],
+    )
+}
+
+fn build_standard_acp_config(kind: AcpHarnessKind, options: &CliOptions) -> AcpConfig {
+    apply_acp_overrides(
+        AcpConfig::new(kind).with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+        options,
+    )
+}
+
+fn build_acp_providers_and_targets(
+    options: &CliOptions,
+    ctx: &Ctx,
+    stderr: &mut impl Write,
+) -> Option<(Vec<AcpProvider>, Vec<TargetModel>)> {
+    let harness_sel = resolve_acp_harness_selection(options);
+    if harness_sel == AcpHarnessSelection::Both {
+        return Some(build_dual_acp_providers_and_targets(options, ctx));
+    }
 
     let explicit_model = options
         .acp_model
@@ -649,41 +722,39 @@ fn build_acp_provider_and_target(
         .map(str::trim)
         .filter(|val| !val.is_empty())
         .map(str::to_string);
+    let codex_sub_model = {
+        let trimmed = options.codex_model.trim();
+        if trimmed.is_empty() {
+            DEFAULT_CODEX_MODEL.to_string()
+        } else {
+            trimmed.to_string()
+        }
+    };
 
     let (acp_config, label, sub_model) = match harness_sel {
         AcpHarnessSelection::Antigravity => (
-            apply_acp_overrides(
-                AcpConfig::new(AcpHarnessKind::Antigravity)
-                    .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
-                options,
-            ),
+            build_standard_acp_config(AcpHarnessKind::Antigravity, options),
             "Google Antigravity (agy acp via pure-Rust ACP stdio)".to_string(),
             explicit_model.or_else(|| Some(DEFAULT_ACP_MODEL.to_string())),
         ),
+        AcpHarnessSelection::CodexAppServer => (
+            build_standard_acp_config(AcpHarnessKind::CodexAppServer, options),
+            "OpenAI Codex App-Server (codex app-server via pure-Rust ACP stdio)".to_string(),
+            explicit_model.or(Some(codex_sub_model)),
+        ),
+        AcpHarnessSelection::Both => unreachable!(),
         AcpHarnessSelection::Gemini => (
-            apply_acp_overrides(
-                AcpConfig::new(AcpHarnessKind::GeminiCli)
-                    .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
-                options,
-            ),
+            build_standard_acp_config(AcpHarnessKind::GeminiCli, options),
             "Google Gemini CLI (via pure-Rust ACP stdio)".to_string(),
             explicit_model,
         ),
         AcpHarnessSelection::Claude => (
-            apply_acp_overrides(
-                AcpConfig::new(AcpHarnessKind::ClaudeCode)
-                    .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
-                options,
-            ),
+            build_standard_acp_config(AcpHarnessKind::ClaudeCode, options),
             "Anthropic Claude Code (via pure-Rust ACP stdio)".to_string(),
             explicit_model,
         ),
         AcpHarnessSelection::Codex => (
-            apply_acp_overrides(
-                AcpConfig::new(AcpHarnessKind::Codex)
-                    .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
-                options,
-            ),
+            build_standard_acp_config(AcpHarnessKind::Codex, options),
             "OpenAI Codex (via pure-Rust ACP stdio)".to_string(),
             explicit_model,
         ),
@@ -725,13 +796,13 @@ fn build_acp_provider_and_target(
     );
 
     Some((
-        acp_provider,
-        TargetModel {
+        vec![acp_provider],
+        vec![TargetModel {
             label,
             model_id,
             provider: ModelProviders::ACP,
             history: Vec::new(),
-        },
+        }],
     ))
 }
 
@@ -740,14 +811,56 @@ fn build_acp_session(
     ctx: &Ctx,
     stderr: &mut impl Write,
 ) -> Result<Option<ActiveSession>, String> {
-    let Some((acp_provider, acp_target)) = build_acp_provider_and_target(options, ctx, stderr)
+    if resolve_acp_harness_selection(options) == AcpHarnessSelection::Both {
+        let built = JsPresets::antigravity_and_codex_acp(ctx.clone())
+            .map_err(|err| format!("dual ACP compliance preflight failed: {err}"))?;
+        let ag_model = options
+            .acp_model
+            .as_deref()
+            .map(str::trim)
+            .filter(|val| !val.is_empty())
+            .unwrap_or(DEFAULT_ACP_MODEL);
+        let codex_model = options.codex_model.trim();
+        let codex_sub = if codex_model.is_empty() {
+            DEFAULT_CODEX_MODEL
+        } else {
+            codex_model
+        };
+        tracing::info!(
+            providers = built.audit.provider_count(),
+            "dual ACP harness router passed compliance preflight"
+        );
+        return Ok(Some(ActiveSession {
+            router: built.router,
+            audit: built.audit,
+            targets: vec![
+                TargetModel {
+                    label: "Google Antigravity (agy acp via pure-Rust ACP stdio)".to_string(),
+                    model_id: ModelId::from(format!("acp:antigravity/{ag_model}")),
+                    provider: ModelProviders::ACP,
+                    history: Vec::new(),
+                },
+                TargetModel {
+                    label: "OpenAI Codex App-Server (codex app-server via pure-Rust ACP stdio)"
+                        .to_string(),
+                    model_id: ModelId::from(format!("acp:codex-app-server/{codex_sub}")),
+                    provider: ModelProviders::ACP,
+                    history: Vec::new(),
+                },
+            ],
+        }));
+    }
+
+    let Some((acp_providers, acp_targets)) = build_acp_providers_and_targets(options, ctx, stderr)
     else {
         return Ok(None);
     };
 
-    let built = ProtocolRouterBuilder::acp_only()
-        .with_policy(CompliancePolicy::default())
-        .with_acp_provider(acp_provider)
+    let mut builder = ProtocolRouterBuilder::acp_only().with_policy(CompliancePolicy::default());
+    for acp_provider in acp_providers {
+        builder = builder.with_acp_provider(acp_provider);
+    }
+    let built = builder
         .build()
         .map_err(|err| format!("ACP compliance preflight failed: {err}"))?;
 
@@ -759,7 +872,7 @@ fn build_acp_session(
     Ok(Some(ActiveSession {
         router: built.router,
         audit: built.audit,
-        targets: vec![acp_target],
+        targets: acp_targets,
     }))
 }
 
@@ -772,7 +885,7 @@ fn build_hybrid_session(
         return Ok(None);
     };
 
-    let Some((acp_provider, acp_target)) = build_acp_provider_and_target(options, ctx, stderr)
+    let Some((acp_providers, acp_targets)) = build_acp_providers_and_targets(options, ctx, stderr)
     else {
         return Ok(None);
     };
@@ -787,8 +900,10 @@ fn build_hybrid_session(
     let (mut builder, mut targets) =
         stage_cloud_sdk_providers(builder, options, &runtime, ctx, openai_key, gemini_key);
 
-    builder = builder.with_acp_provider(acp_provider);
-    targets.push(acp_target);
+    for acp_provider in acp_providers {
+        builder = builder.with_acp_provider(acp_provider);
+    }
+    targets.extend(acp_targets);
 
     let built = builder
         .build()
@@ -850,6 +965,7 @@ fn print_compliance_report(out: &mut impl Write, audit: &ComplianceAuditReport) 
     out.flush()
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_single_turn(
     router: &ProviderRouter,
     targets: &mut [TargetModel],
@@ -858,11 +974,15 @@ async fn run_single_turn(
     show_thoughts: bool,
     ctx: &Ctx,
     out: &mut impl Write,
+    stderr: &mut impl Write,
 ) -> Result<(), String> {
+    let mut failed_targets = 0usize;
+    let total_targets = targets.len();
+
     for target in targets.iter_mut() {
         target.history.push(Messages::user(prompt));
         let interaction = build_interaction(system_prompt, &target.history);
-        let summary = stream_target_turn(
+        let summary = match stream_target_turn(
             router,
             &target.model_id,
             &target.label,
@@ -871,7 +991,24 @@ async fn run_single_turn(
             ctx,
             out,
         )
-        .await?;
+        .await
+        {
+            Ok(summary) => summary,
+            Err(err) => {
+                let _ = target.history.pop();
+                failed_targets = failed_targets.saturating_add(1);
+                let _ = writeln!(out, "\n[error: {err}]");
+                let _ = out.flush();
+                let _ = writeln!(
+                    stderr,
+                    "Target '{}' [{}] failed: {err}",
+                    target.label,
+                    target.model_id.name()
+                );
+                let _ = stderr.flush();
+                continue;
+            }
+        };
         if !summary.reply_text.is_empty() {
             let ids: Arc<dyn IdSource> = ctx.env().map_or_else(
                 || Arc::new(CounterSource::new(0)) as Arc<dyn IdSource>,
@@ -903,6 +1040,12 @@ async fn run_single_turn(
         }
         write_turn_summary(out, &summary).map_err(|err| err.to_string())?;
     }
+
+    if failed_targets > 0 {
+        return Err(format!(
+            "{failed_targets} of {total_targets} target(s) failed"
+        ));
+    }
     Ok(())
 }
 
@@ -913,6 +1056,7 @@ async fn run_interactive_loop(
     show_thoughts: bool,
     ctx: &Ctx,
     out: &mut impl Write,
+    stderr: &mut impl Write,
 ) -> Result<(), String> {
     writeln!(
         out,
@@ -945,7 +1089,7 @@ async fn run_interactive_loop(
             break;
         }
 
-        run_single_turn(
+        if let Err(err) = run_single_turn(
             router,
             targets,
             system_prompt,
@@ -953,8 +1097,12 @@ async fn run_interactive_loop(
             show_thoughts,
             ctx,
             out,
+            stderr,
         )
-        .await?;
+        .await
+        {
+            let _ = writeln!(stderr, "Turn completed with errors: {err}");
+        }
     }
 
     Ok(())

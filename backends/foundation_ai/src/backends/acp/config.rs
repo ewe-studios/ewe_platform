@@ -9,6 +9,16 @@ use crate::types::base_types::AuthProvider;
 
 use super::error::{AcpError, AcpRedactor};
 
+/// Wire protocol dialect spoken by an Agent Client Protocol (ACP) subprocess.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AcpProtocolDialect {
+    /// Standard ACP JavaScript Object Notation Remote Procedure Call (JSON-RPC) 2.0 protocol.
+    #[default]
+    Acp,
+    /// `OpenAI` Codex App-Server JSON-RPC dialect over `stdio`.
+    CodexAppServer,
+}
+
 /// Supported Command Line Interface (CLI) coding harness targets for the Agent Client Protocol (ACP).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AcpHarnessKind {
@@ -20,6 +30,8 @@ pub enum AcpHarnessKind {
     ClaudeCode,
     /// `OpenAI` Codex harness running in ACP mode.
     Codex,
+    /// `OpenAI` Codex harness running in native app-server mode over `stdio`.
+    CodexAppServer,
     /// Caller-defined custom ACP harness executable.
     Custom {
         /// Stable display name for routing and diagnostics.
@@ -40,6 +52,7 @@ impl AcpHarnessKind {
             Self::GeminiCli => "gemini-cli",
             Self::ClaudeCode => "claude-code",
             Self::Codex => "codex",
+            Self::CodexAppServer => "codex-app-server",
             Self::Custom { name, .. } => name.as_str(),
         }
     }
@@ -51,7 +64,7 @@ impl AcpHarnessKind {
             Self::Antigravity => "agy",
             Self::GeminiCli => "gemini",
             Self::ClaudeCode => "claude",
-            Self::Codex => "codex",
+            Self::Codex | Self::CodexAppServer => "codex",
             Self::Custom { command, .. } => command.as_str(),
         }
     }
@@ -63,7 +76,27 @@ impl AcpHarnessKind {
             Self::Antigravity => vec![String::from("acp")],
             Self::GeminiCli => vec![String::from("--experimental-acp")],
             Self::ClaudeCode | Self::Codex => vec![String::from("--acp")],
+            Self::CodexAppServer => vec![
+                String::from("app-server"),
+                String::from("--listen"),
+                String::from("stdio://"),
+                String::from("--forced-login-method"),
+                String::from("chatgpt"),
+            ],
             Self::Custom { default_args, .. } => default_args.clone(),
+        }
+    }
+
+    /// Returns the default wire protocol dialect for this harness.
+    #[must_use]
+    pub const fn default_dialect(&self) -> AcpProtocolDialect {
+        match self {
+            Self::CodexAppServer => AcpProtocolDialect::CodexAppServer,
+            Self::Antigravity
+            | Self::GeminiCli
+            | Self::ClaudeCode
+            | Self::Codex
+            | Self::Custom { .. } => AcpProtocolDialect::Acp,
         }
     }
 }
@@ -196,6 +229,8 @@ pub struct AcpConfig {
     pub auth_credential: Option<AuthCredential>,
     /// JSON-RPC 2.0 wire framing mode over `stdio`.
     pub framing: AcpFramingMode,
+    /// Wire protocol dialect spoken over `stdio`.
+    pub protocol_dialect: AcpProtocolDialect,
     /// Timeout for the `initialize` and `session/new` handshake in milliseconds.
     ///
     /// Default: `15_000` ms (15 seconds, matching standard RPC startup budgets).
@@ -241,6 +276,7 @@ impl std::fmt::Debug for AcpConfig {
             .field("inherit_host_runtime_env", &self.inherit_host_runtime_env)
             .field("auth_mode", &self.auth_mode)
             .field("framing", &self.framing)
+            .field("protocol_dialect", &self.protocol_dialect)
             .field("initialize_timeout_ms", &self.initialize_timeout_ms)
             .field("prompt_timeout_ms", &self.prompt_timeout_ms)
             .field("cancel_grace_ms", &self.cancel_grace_ms)
@@ -271,6 +307,7 @@ impl Clone for AcpConfig {
             auth_mode: self.auth_mode.clone(),
             auth_credential,
             framing: self.framing,
+            protocol_dialect: self.protocol_dialect,
             initialize_timeout_ms: self.initialize_timeout_ms,
             prompt_timeout_ms: self.prompt_timeout_ms,
             cancel_grace_ms: self.cancel_grace_ms,
@@ -292,6 +329,7 @@ impl AcpConfig {
     /// Creates a configuration for `harness` with documented defaults and no auth mode yet set.
     #[must_use]
     pub fn new(harness: AcpHarnessKind) -> Self {
+        let protocol_dialect = harness.default_dialect();
         Self {
             harness,
             command_override: None,
@@ -303,6 +341,7 @@ impl AcpConfig {
             auth_mode: None,
             auth_credential: None,
             framing: AcpFramingMode::Ndjson,
+            protocol_dialect,
             initialize_timeout_ms: 15_000,
             prompt_timeout_ms: 120_000,
             cancel_grace_ms: 2_000,
@@ -369,6 +408,13 @@ impl AcpConfig {
     #[must_use]
     pub fn with_framing(mut self, framing: AcpFramingMode) -> Self {
         self.framing = framing;
+        self
+    }
+
+    /// Sets the wire protocol dialect spoken over `stdio`.
+    #[must_use]
+    pub fn with_protocol_dialect(mut self, dialect: AcpProtocolDialect) -> Self {
+        self.protocol_dialect = dialect;
         self
     }
 

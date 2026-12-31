@@ -636,7 +636,7 @@ fn js_presets_multi_provider_and_acp_constructors_route_and_populate_presets() {
         &["gpt-6.3-astra", "gemini-4-neon"],
     );
 
-    let acp = JsPresets::antigravity_acp(ctx).expect("antigravity acp preset");
+    let acp = JsPresets::antigravity_acp(ctx.clone()).expect("antigravity acp preset");
     assert_eq!(acp.preset, ProtocolRouterPreset::AcpOnly);
     assert_eq!(acp.audit.provider_count(), 1);
     assert!(acp.audit.has_layer(ProviderLayer::AcpHarness));
@@ -649,6 +649,41 @@ fn js_presets_multi_provider_and_acp_constructors_route_and_populate_presets() {
         Some("acp:antigravity/gemini-4-neon-high"),
         None,
         &[],
+    );
+
+    let codex_acp = JsPresets::codex_acp(ctx.clone()).expect("codex acp preset");
+    assert_eq!(codex_acp.preset, ProtocolRouterPreset::AcpOnly);
+    assert_eq!(codex_acp.audit.provider_count(), 1);
+    assert!(codex_acp.audit.has_layer(ProviderLayer::AcpHarness));
+    assert!(codex_acp
+        .router
+        .resolve(&ModelId::from("acp:codex-app-server/gpt-6.3-astra"))
+        .is_ok());
+    assert_preset_models(
+        &codex_acp.into_router_preset(),
+        Some("acp:codex-app-server/gpt-6.3-astra"),
+        None,
+        &[],
+    );
+
+    let dual_acp = JsPresets::antigravity_and_codex_acp(ctx)
+        .expect("dual antigravity and codex app-server acp preset");
+    assert_eq!(dual_acp.preset, ProtocolRouterPreset::AcpOnly);
+    assert_eq!(dual_acp.audit.provider_count(), 2);
+    assert!(dual_acp.audit.has_layer(ProviderLayer::AcpHarness));
+    assert!(dual_acp
+        .router
+        .resolve(&ModelId::from("acp:antigravity/gemini-4-neon-high"))
+        .is_ok());
+    assert!(dual_acp
+        .router
+        .resolve(&ModelId::from("acp:codex-app-server/gpt-6.3-astra"))
+        .is_ok());
+    assert_preset_models(
+        &dual_acp.into_router_preset(),
+        Some("acp:antigravity/gemini-4-neon-high"),
+        None,
+        &["acp:codex-app-server/gpt-6.3-astra"],
     );
 }
 

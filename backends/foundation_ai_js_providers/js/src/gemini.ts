@@ -292,6 +292,7 @@ async function runAntigravityInteraction(
 
   const responseStream = await ai.interactions.create(
     {
+      api_version: "v1beta",
       agent: request.model,
       agent_config: agentConfig,
       input,

@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::config::AcpFramingMode;
+use super::config::{AcpFramingMode, AcpProtocolDialect};
 use super::error::AcpError;
 
 /// JSON-RPC 2.0 protocol version token.
@@ -127,26 +127,57 @@ impl JsonRpcMessage {
         })
     }
 
-    /// Parses one JSON-RPC 2.0 message from UTF-8 JSON bytes.
+    /// Parses one JSON-RPC 2.0 message from UTF-8 JSON bytes using strict ACP dialect rules.
     ///
     /// # Errors
     ///
     /// Returns [`AcpError::FramingError`] or [`AcpError::ProtocolViolation`] when invalid.
     pub fn from_json_slice(bytes: &[u8]) -> Result<Self, AcpError> {
-        let value: Value =
+        Self::from_json_slice_with_dialect(bytes, AcpProtocolDialect::Acp)
+    }
+
+    /// Parses one JSON-RPC message from UTF-8 JSON bytes using the selected [`AcpProtocolDialect`].
+    ///
+    /// Under [`AcpProtocolDialect::CodexAppServer`], incoming JSON objects that omit `"jsonrpc"`
+    /// default to `"2.0"`, while any explicit non-`"2.0"` version is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AcpError::FramingError`] or [`AcpError::ProtocolViolation`] when invalid.
+    pub fn from_json_slice_with_dialect(
+        bytes: &[u8],
+        dialect: AcpProtocolDialect,
+    ) -> Result<Self, AcpError> {
+        let mut value: Value =
             serde_json::from_slice(bytes).map_err(|error| AcpError::FramingError {
                 message: format!("invalid JSON-RPC payload: {error}"),
             })?;
-        let Some(obj) = value.as_object() else {
+        let Some(obj) = value.as_object_mut() else {
             return Err(AcpError::ProtocolViolation {
                 message: String::from("JSON-RPC payload must be a JSON object"),
             });
         };
-        let version = obj.get("jsonrpc").and_then(Value::as_str);
-        if version != Some(JSONRPC_VERSION) {
-            return Err(AcpError::ProtocolViolation {
-                message: format!("unsupported jsonrpc version: {version:?}"),
-            });
+        if obj.contains_key("jsonrpc") {
+            let version = obj.get("jsonrpc").and_then(Value::as_str);
+            if version != Some(JSONRPC_VERSION) {
+                return Err(AcpError::ProtocolViolation {
+                    message: format!("unsupported jsonrpc version: {version:?}"),
+                });
+            }
+        } else {
+            match dialect {
+                AcpProtocolDialect::CodexAppServer => {
+                    obj.insert(
+                        String::from("jsonrpc"),
+                        Value::String(String::from(JSONRPC_VERSION)),
+                    );
+                }
+                AcpProtocolDialect::Acp => {
+                    return Err(AcpError::ProtocolViolation {
+                        message: String::from("unsupported jsonrpc version: None"),
+                    });
+                }
+            }
         }
         let has_id = obj.contains_key("id");
         let has_method = obj.contains_key("method");
@@ -494,17 +525,29 @@ impl FrameEncoder {
 pub struct IncrementalFrameDecoder {
     framing: AcpFramingMode,
     max_frame_bytes: usize,
+    dialect: AcpProtocolDialect,
     buffer: Vec<u8>,
     expected_content_length: Option<usize>,
 }
 
 impl IncrementalFrameDecoder {
-    /// Creates a new decoder bounded by `max_frame_bytes`.
+    /// Creates a new decoder bounded by `max_frame_bytes` using the strict ACP dialect.
     #[must_use]
     pub fn new(framing: AcpFramingMode, max_frame_bytes: usize) -> Self {
+        Self::new_with_dialect(framing, max_frame_bytes, AcpProtocolDialect::Acp)
+    }
+
+    /// Creates a new decoder bounded by `max_frame_bytes` using the selected [`AcpProtocolDialect`].
+    #[must_use]
+    pub fn new_with_dialect(
+        framing: AcpFramingMode,
+        max_frame_bytes: usize,
+        dialect: AcpProtocolDialect,
+    ) -> Self {
         Self {
             framing,
             max_frame_bytes,
+            dialect,
             buffer: Vec::new(),
             expected_content_length: None,
         }
@@ -554,7 +597,10 @@ impl IncrementalFrameDecoder {
                 if trimmed.is_empty() {
                     continue;
                 }
-                messages.push(JsonRpcMessage::from_json_slice(trimmed)?);
+                messages.push(JsonRpcMessage::from_json_slice_with_dialect(
+                    trimmed,
+                    self.dialect,
+                )?);
             } else {
                 if self.buffer.len() > self.max_frame_bytes {
                     let actual = self.buffer.len();
@@ -580,7 +626,10 @@ impl IncrementalFrameDecoder {
                 let body = self.buffer[..body_len].to_vec();
                 self.buffer.drain(..body_len);
                 self.expected_content_length = None;
-                messages.push(JsonRpcMessage::from_json_slice(&body)?);
+                messages.push(JsonRpcMessage::from_json_slice_with_dialect(
+                    &body,
+                    self.dialect,
+                )?);
                 continue;
             }
 

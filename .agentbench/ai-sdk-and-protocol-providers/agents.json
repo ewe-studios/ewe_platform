@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 101,
+  "revision": 113,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -690,6 +690,93 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "live-api-e2e-runner": {
+      "name": "live-api-e2e-runner",
+      "record": "workers/live-api-e2e-runner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Source ~/.userenv silently (never print secrets) and run live --mode live and --mode hybrid streaming tests across gpt-6.3-astra, gemini-4-neon, antigravity-preview-09-2026, and agy acp.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "a6f315f2-75a9-41af-9d2a-c3df4c037a79",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "codex-appserver-prober": {
+      "name": "codex-appserver-prober",
+      "record": "workers/codex-appserver-prober.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Probe live codex app-server --listen stdio:// JSON-RPC 2.0 handshake, thread/turn methods, model IDs, and streaming notifications.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "1f8a3aae-6141-4a46-a4c2-47db6454bc85",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "codex-appserver-and-v1beta-builder": {
+      "name": "codex-appserver-and-v1beta-builder",
+      "record": "workers/codex-appserver-and-v1beta-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add AcpHarnessKind::CodexAppServer (codex app-server --stdio) in foundation_ai, fix v1beta for antigravity Interactions API in gemini.ts, add JsPresets::codex_acp/antigravity_and_codex_acp, and prove live dual-harness streaming.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "0f07c736-acd0-440f-82fa-4b09ed6ba378",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -704,9 +791,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 53,
-    "last_event": 27,
-    "reviewed_through": 27,
+    "sequence": 59,
+    "last_event": 30,
+    "reviewed_through": 30,
     "remaining_work": "ready",
     "events": []
   },
@@ -717,7 +804,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 31,
+    "revision": 34,
     "resume_required": true,
     "pending": false,
     "history": [],
