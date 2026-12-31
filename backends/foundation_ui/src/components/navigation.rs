@@ -609,6 +609,56 @@ enum AccordionIconDisplay {
     Tiled,
 }
 
+/// How accordion icon keys resolve into rendered asset sources.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub enum AccordionIconAssets {
+    /// Pass bare icon keys directly to the host icon registry.
+    #[default]
+    BareKeys,
+    /// Wrap each icon key with a prefix and suffix such as `"/explorer-media/"` and `".svg"`.
+    Affixed {
+        /// Prefix prepended before the icon key.
+        prefix: Cow<'static, str>,
+        /// Suffix appended after the icon key.
+        suffix: Cow<'static, str>,
+    },
+}
+
+impl AccordionIconAssets {
+    /// Build an affixed asset resolver with the given prefix and suffix.
+    #[must_use]
+    pub fn affixed(
+        prefix: impl Into<Cow<'static, str>>,
+        suffix: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self::Affixed {
+            prefix: prefix.into(),
+            suffix: suffix.into(),
+        }
+    }
+
+    /// Choose affixed asset paths for web surfaces and bare keys for native surfaces.
+    #[must_use]
+    pub fn for_web_assets(
+        use_web_assets: bool,
+        prefix: impl Into<Cow<'static, str>>,
+        suffix: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        if use_web_assets {
+            Self::affixed(prefix, suffix)
+        } else {
+            Self::BareKeys
+        }
+    }
+
+    fn resolve(&self, key: &str) -> String {
+        match self {
+            Self::BareKeys => key.to_string(),
+            Self::Affixed { prefix, suffix } => alloc::format!("{prefix}{key}{suffix}"),
+        }
+    }
+}
+
 /// An accordion with either single or multiple expansion.
 #[derive(Clone, Debug)]
 pub struct Accordion {
@@ -620,8 +670,7 @@ pub struct Accordion {
     style: AccordionStyle,
     icon_display: AccordionIconDisplay,
     tone: AccordionTone,
-    icon_prefix: Cow<'static, str>,
-    icon_suffix: Cow<'static, str>,
+    icon_assets: AccordionIconAssets,
 }
 
 impl Accordion {
@@ -637,8 +686,7 @@ impl Accordion {
             style: AccordionStyle::Plain,
             icon_display: AccordionIconDisplay::Hidden,
             tone: AccordionTone::default(),
-            icon_prefix: Cow::Borrowed(""),
-            icon_suffix: Cow::Borrowed(""),
+            icon_assets: AccordionIconAssets::BareKeys,
         }
     }
 
@@ -731,16 +779,21 @@ impl Accordion {
         self
     }
 
+    /// Configure how icon keys resolve into rendered asset sources.
+    #[must_use]
+    pub fn with_icon_asset_mode(mut self, mode: AccordionIconAssets) -> Self {
+        self.icon_assets = mode;
+        self
+    }
+
     /// Set a prefix and suffix applied to icon asset keys, such as `"/explorer-media/"` and `".svg"`.
     #[must_use]
     pub fn with_icon_assets(
-        mut self,
+        self,
         prefix: impl Into<Cow<'static, str>>,
         suffix: impl Into<Cow<'static, str>>,
     ) -> Self {
-        self.icon_prefix = prefix.into();
-        self.icon_suffix = suffix.into();
-        self
+        self.with_icon_asset_mode(AccordionIconAssets::affixed(prefix, suffix))
     }
 
     /// Toggle an available row and report whether its expansion changed.
@@ -870,16 +923,14 @@ impl Accordion {
             (AccordionIconDisplay::Plain, Some(asset)) => Some(accordion_glyph(
                 alloc::format!("{id}-icon"),
                 asset,
-                &self.icon_prefix,
-                &self.icon_suffix,
+                &self.icon_assets,
                 false,
             )),
             (AccordionIconDisplay::Tiled, Some(asset)) => {
                 let glyph = accordion_glyph(
                     alloc::format!("{id}-icon"),
                     asset,
-                    &self.icon_prefix,
-                    &self.icon_suffix,
+                    &self.icon_assets,
                     false,
                 );
                 let mut icon_tile = node(
@@ -896,8 +947,7 @@ impl Accordion {
             accordion_glyph(
                 alloc::format!("{id}-chevron"),
                 if open { "chevron-up" } else { "chevron-down" },
-                &self.icon_prefix,
-                &self.icon_suffix,
+                &self.icon_assets,
                 true,
             )
         });
@@ -1035,8 +1085,8 @@ impl Accordion {
     }
 }
 
-fn accordion_glyph(id: String, key: &str, prefix: &str, suffix: &str, chevron: bool) -> Html {
-    let path = alloc::format!("{prefix}{key}{suffix}");
+fn accordion_glyph(id: String, key: &str, assets: &AccordionIconAssets, chevron: bool) -> Html {
+    let path = assets.resolve(key);
     let class = if chevron {
         "icon-tint accordion-glyph accordion-muted accordion-chevron"
     } else {

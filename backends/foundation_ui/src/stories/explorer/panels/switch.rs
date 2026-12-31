@@ -7,7 +7,7 @@ use crate::{
     components::{
         menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
         navigation::{Separator, SeparatorAxis},
-        Button, Switch, SwitchColor, SwitchSize,
+        Button, Switch, SwitchColor, SwitchLabelPlacement, SwitchSize,
     },
     shared::ui_base::SwitchState,
 };
@@ -88,31 +88,24 @@ fn control<const SERVER: bool>(
     if SERVER {
         control = control.with_action_state();
     }
-    let control = control.render(SwitchState {
-        checked: state.checked.contains(id),
-        enabled: EDITABLE.contains(&id),
-    });
-    if matches!(id, ENABLED | SECURITY | LOCKED) {
-        control
-    } else if surface == MountSurface::Web {
-        foundation_ui_runtime::html! {
-            <Stack axis="horizontal" align="center" spacing="10"><Text>{label}</Text>{control}</Stack>
-        }
-    } else {
-        let label_class = if matches!(id, TRANSCRIBE | DOWNLOAD) {
-            "kit-switch-long-label"
-        } else if matches!(id, AIRPLANE | DISABLED) {
-            "kit-switch-disabled-label"
-        } else {
-            "kit-switch-inline-label"
-        };
-        foundation_ui_runtime::html! {
-            <Stack axis="horizontal" align="center" spacing="8">
-                {control}
-                <Text class={label_class}>{label}</Text>
-            </Stack>
+    if !matches!(id, ENABLED | SECURITY | LOCKED) {
+        let placement = SwitchLabelPlacement::for_web(surface == MountSurface::Web);
+        control = control.with_label_placement(placement);
+        if placement == SwitchLabelPlacement::Trailing {
+            let label_class = if matches!(id, TRANSCRIBE | DOWNLOAD) {
+                "kit-switch-long-label"
+            } else if matches!(id, AIRPLANE | DISABLED) {
+                "kit-switch-disabled-label"
+            } else {
+                "kit-switch-inline-label"
+            };
+            control = control.with_label_classes(label_class);
         }
     }
+    control.render(SwitchState {
+        checked: state.checked.contains(id),
+        enabled: EDITABLE.contains(&id),
+    })
 }
 
 pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx, surface: MountSurface) -> Html {

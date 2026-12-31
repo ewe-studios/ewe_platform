@@ -25,6 +25,30 @@ pub enum SwitchColor {
     Neutral,
 }
 
+/// Placement of an external visible label beside the switch track.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SwitchLabelPlacement {
+    /// Render only the switch control with no external label wrapper.
+    #[default]
+    None,
+    /// Render a horizontal row with the text label before the switch.
+    Leading,
+    /// Render a horizontal row with the switch before the text label.
+    Trailing,
+}
+
+impl SwitchLabelPlacement {
+    /// Choose leading label order on web surfaces and trailing order on native surfaces.
+    #[must_use]
+    pub const fn for_web(web: bool) -> Self {
+        if web {
+            Self::Leading
+        } else {
+            Self::Trailing
+        }
+    }
+}
+
 /// A named on or off control for a Foundation application view.
 /// The application owns its settings. The host reports the requested value.
 ///
@@ -48,6 +72,9 @@ pub struct Switch {
     size: Option<SwitchSize>,
     color: SwitchColor,
     hide_label: bool,
+    label_placement: SwitchLabelPlacement,
+    label_classes: Option<Cow<'static, str>>,
+    label_spacing: Option<Cow<'static, str>>,
 }
 
 impl Switch {
@@ -68,6 +95,9 @@ impl Switch {
             size: None,
             color: SwitchColor::Primary,
             hide_label: false,
+            label_placement: SwitchLabelPlacement::None,
+            label_classes: None,
+            label_spacing: None,
         }
     }
 
@@ -89,6 +119,27 @@ impl Switch {
     #[must_use]
     pub fn without_label(mut self) -> Self {
         self.hide_label = true;
+        self
+    }
+
+    /// Place a visible text label before or after the switch control.
+    #[must_use]
+    pub const fn with_label_placement(mut self, placement: SwitchLabelPlacement) -> Self {
+        self.label_placement = placement;
+        self
+    }
+
+    /// Apply utility classes to the external label when label placement is active.
+    #[must_use]
+    pub fn with_label_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.label_classes = Some(classes.into());
+        self
+    }
+
+    /// Override the spacing between the switch control and its external label.
+    #[must_use]
+    pub fn with_label_spacing(mut self, spacing: impl Into<Cow<'static, str>>) -> Self {
+        self.label_spacing = Some(spacing.into());
         self
     }
 
@@ -134,7 +185,49 @@ impl Switch {
         if state.enabled {
             attributes.push(("ewe:on:change".into(), self.action.clone().into()));
         }
-        Html::view_element("Toggle", attributes, self.attach_state && state.enabled)
+        let toggle = Html::view_element("Toggle", attributes, self.attach_state && state.enabled);
+        match self.label_placement {
+            SwitchLabelPlacement::None => toggle,
+            SwitchLabelPlacement::Leading | SwitchLabelPlacement::Trailing => {
+                let default_spacing = if self.label_placement == SwitchLabelPlacement::Leading {
+                    "10"
+                } else {
+                    "8"
+                };
+                let spacing = self
+                    .label_spacing
+                    .clone()
+                    .unwrap_or(Cow::Borrowed(default_spacing));
+                let mut text_attrs = alloc::vec::Vec::new();
+                if let Some(classes) = self
+                    .label_classes
+                    .as_ref()
+                    .filter(|classes| !classes.is_empty())
+                {
+                    text_attrs.push(("class".into(), classes.clone().into()));
+                }
+                let mut text = Html::view_element("Text", text_attrs, false);
+                text.children.push(Html {
+                    text: Some(self.accessibility_label.clone()),
+                    ..Html::new()
+                });
+                let mut row = Html::view_element(
+                    "Stack",
+                    vec![
+                        ("axis".into(), "horizontal".into()),
+                        ("align".into(), "center".into()),
+                        ("spacing".into(), spacing.into()),
+                    ],
+                    false,
+                );
+                if self.label_placement == SwitchLabelPlacement::Leading {
+                    row.children.extend([text, toggle]);
+                } else {
+                    row.children.extend([toggle, text]);
+                }
+                row
+            }
+        }
     }
 }
 

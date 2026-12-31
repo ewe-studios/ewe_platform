@@ -30,6 +30,7 @@ mod menu;
 mod message;
 mod notification;
 mod picker;
+mod platform_extractions;
 mod popover;
 mod progress;
 mod radio;

@@ -2,10 +2,10 @@
 
 mod switch;
 
-pub use switch::{Switch, SwitchColor, SwitchSize};
+pub use switch::{Switch, SwitchColor, SwitchLabelPlacement, SwitchSize};
 
 mod checkbox;
-pub use checkbox::{Checkbox, CheckboxSize};
+pub use checkbox::{Checkbox, CheckboxLabelPlacement, CheckboxSize};
 
 mod button;
 pub use button::{Button, CancelButton, SubmitButton};

@@ -284,7 +284,9 @@ pub(super) fn preview<const SERVER: bool>(
     surface: MountSurface,
 ) -> Html {
     let mut view = match panel.sample {
-        Sample::Checkbox => checkbox::preview::<SERVER>(&document.panel_state.checkbox, ctx),
+        Sample::Checkbox => {
+            checkbox::preview::<SERVER>(&document.panel_state.checkbox, ctx, surface)
+        }
         Sample::Button => button::preview::<SERVER>(&document.panel_state.button, ctx),
         Sample::Input => {
             input::render::<SERVER>(&document.panel_state.input, ctx, Site::Preview, surface)
@@ -297,23 +299,18 @@ pub(super) fn preview<const SERVER: bool>(
         Sample::Switch => switch::preview::<SERVER>(&document.panel_state.switch, ctx, surface),
     };
     match panel.sample {
-        Sample::Checkbox => {
-            if surface == MountSurface::Native {
-                for row in view.children.iter_mut().take(3) {
-                    row.children.reverse();
-                    row.attributes
-                        .push(("class".into(), "explorer-preview-checkbox-row".into()));
-                }
-            }
-        }
-
         Sample::Switch => {
             view.children.truncate(1);
             view.children[0]
                 .attributes
                 .push(("class".into(), "explorer-preview-switch-container".into()));
         }
-        Sample::Input | Sample::Button | Sample::Dialog | Sample::Tabs | Sample::Family { .. } => {}
+        Sample::Checkbox
+        | Sample::Input
+        | Sample::Button
+        | Sample::Dialog
+        | Sample::Tabs
+        | Sample::Family { .. } => {}
     }
     namespace_preview(&mut view);
     view

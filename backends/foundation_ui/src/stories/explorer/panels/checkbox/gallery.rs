@@ -1,8 +1,8 @@
 //! Desktop examples share the application selection and the public Checkbox control.
 use super::{
     control, terms_help, typed_action_reference, Button, CheckboxSize, Cow, Ctx, Html, LocalChange,
-    MountSurface, Selection, ServerChange, ALL, AUTOMATIC, BARE, CARGO, DISABLED_OFF, DISABLED_ON,
-    MAIN, NOTIFY, PROJECT, README, REMEMBER, SIZES, TERMS, UPDATES,
+    Selection, ServerChange, ALL, AUTOMATIC, BARE, CARGO, DISABLED_OFF, DISABLED_ON, MAIN, NOTIFY,
+    PROJECT, README, REMEMBER, SIZES, TERMS, UPDATES,
 };
 use crate::stories::explorer::catalog::sample_class;
 use crate::components::menus::{Menu, MenuCommand, MenuEntry};
@@ -168,7 +168,7 @@ fn labels<const SERVER: bool>(s: &Selection, c: &Ctx) -> Html {
         foundation_i18n::text!(c, "Notify me when a new device signs in to my account"),
     );
     let terms = item::<SERVER>(s, TERMS, foundation_i18n::text!(c, "Accept the terms"));
-    let mut explanation = terms_help::<SERVER>(c, MountSurface::Native, action::<SERVER>());
+    let mut explanation = terms_help::<SERVER>(c, action::<SERVER>());
     for child in &mut explanation.children {
         sample_class(child, "kit-checkbox-help");
     }

@@ -5,7 +5,9 @@ use super::{
 };
 use crate::{
     components::{
-        navigation::{Accordion, AccordionItem, AccordionSize, AccordionStyle},
+        navigation::{
+            Accordion, AccordionIconAssets, AccordionItem, AccordionSize, AccordionStyle,
+        },
         Checkbox,
     },
     shared::ui_base::CheckState,
@@ -238,9 +240,13 @@ impl Gallery {
 
     pub(super) fn render<const SERVER: bool>(&self, detail: bool, surface: MountSurface) -> Html {
         let disabled = self.options.contains("Disabled");
-        let default_items =
-            build_items::<SERVER>(QUESTIONS, self.switch_on, self.checkbox_checked);
-        let mut default_group = self
+        let icon_assets = AccordionIconAssets::for_web_assets(
+            surface != MountSurface::Native,
+            "/explorer-media/",
+            ".svg",
+        );
+        let default_items = build_items::<SERVER>(QUESTIONS, self.switch_on, self.checkbox_checked);
+        let group = self
             .questions
             .clone()
             .with_size(self.size)
@@ -250,17 +256,15 @@ impl Gallery {
                 AccordionStyle::Plain
             })
             .with_disabled(disabled)
-            .with_icons(self.options.contains("Icons"));
-        if surface != MountSurface::Native {
-            default_group = default_group.with_icon_assets("/explorer-media/", ".svg");
-        }
-        let group = default_group.render(&default_items);
+            .with_icons(self.options.contains("Icons"))
+            .with_icon_asset_mode(icon_assets.clone())
+            .render(&default_items);
         if !detail {
             return group;
         }
         let toolbar = self.toolbar::<SERVER>();
         let custom_items = build_items::<SERVER>(SETTINGS, self.switch_on, self.checkbox_checked);
-        let mut custom_group = self
+        let custom = self
             .settings
             .clone()
             .with_size(AccordionSize::Custom)
@@ -269,11 +273,9 @@ impl Gallery {
             .with_icons(true)
             .with_icon_tiles(true)
             .with_bold_titles(true)
-            .with_muted_answers(true);
-        if surface != MountSurface::Native {
-            custom_group = custom_group.with_icon_assets("/explorer-media/", ".svg");
-        }
-        let custom = custom_group.render(&custom_items);
+            .with_muted_answers(true)
+            .with_icon_asset_mode(icon_assets)
+            .render(&custom_items);
         foundation_ui_runtime::html! {
             <Stack id="accordion-demo" class="accordion-wide" spacing="23">
                 {toolbar}

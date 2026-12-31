@@ -1742,26 +1742,6 @@ fn refresh_theme_and_settings<const SERVER: bool>(
     document: &mut Document,
     site: Site,
 ) -> ActionResult {
-    let is_desktop = ctx
-        .get::<foundation_ui_wire::Platform>()
-        .is_some_and(|p| *p == foundation_ui_wire::Platform::Desktop);
-    if is_desktop && document.mount.is_some() {
-        let class = if matches!(document.appearance, Appearance::Inverted) {
-            "gallery-shell gallery-opposite"
-        } else {
-            "gallery-shell"
-        };
-        let locale = document.locale();
-        let shell = foundation_ui_runtime::html! {
-            <Stack id="component-catalog" class={class} lang={locale.tag()} dir={locale.direction()}/>
-        };
-        let render = crate::stories::explorer::document::render_context(ctx, document);
-        document.mounted_view()?.refresh(
-            &render,
-            ctx.receiver(),
-            &shell,
-            &["component-catalog"],
-        )?;
-    }
+    crate::stories::explorer::document::refresh_catalog_shell(ctx, document, None)?;
     site.replace::<SERVER>(ctx, document, "Settings")
 }

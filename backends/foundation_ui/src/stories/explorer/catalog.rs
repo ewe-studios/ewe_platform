@@ -813,6 +813,25 @@ pub(super) fn replace_sample_target<const SERVER: bool>(
         .replace_named(&render, ctx.receiver(), &target, content, token.as_ref())
 }
 
+pub(super) fn replace_sample_target_and_focus<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+    key: &str,
+    site: panels::Site,
+    name: &str,
+    focus_target: Option<&str>,
+) -> ActionResult {
+    replace_sample_target::<SERVER>(ctx, state, key, site, name)?;
+    if ctx.surface() == MountSurface::Web {
+        if let Some(focus) = focus_target {
+            state
+                .mounted_view()?
+                .focus_web_named(ctx, ctx.receiver(), &site.name(focus))?;
+        }
+    }
+    Ok(())
+}
+
 fn panel_region<const SERVER: bool>(state: &Document, render: &Context) -> Html {
     let panel = state.panel_open.then(|| active_panel(state)).flatten();
     let desktop = native_desktop(render);
