@@ -147,9 +147,19 @@ internal fun SegmentedControl(
     SingleChoiceSegmentedButtonRow(m.fillMaxWidth()) {
         nodes.forEachIndexed { index, child ->
             key(child.id) {
+                val childSelected = child.flag(PropId.CHECKED)
+                val childTagMod = child.props[PropId.ID]?.label?.let { tag ->
+                    Modifier
+                        .testTag(tag)
+                        .semantics {
+                            testTagsAsResourceId = true
+                            selected = childSelected
+                        }
+                } ?: Modifier
                 SegmentedButton(
-                    selected = child.flag(PropId.CHECKED),
+                    selected = childSelected,
                     onClick = { bridge.send(EventId.TAP, child.id, child.props[PropId.VALUE]?.label.orEmpty()) },
+                    modifier = childTagMod,
                     enabled = child.flag(PropId.ENABLED, true),
                     shape = SegmentedButtonDefaults.itemShape(index, nodes.size),
                 ) { StyledLabel(child, NodeAppearance(child, style, dark), child.flag(PropId.ENABLED, true), singleLine = true) }
@@ -211,7 +221,15 @@ private fun ScrollableTabsBar(
                         selected -> activeTextColor
                         else -> inactiveTextColor
                     }
-                    var tabMod: Modifier = Modifier
+                    val childTagMod = child.props[PropId.ID]?.label?.let { tag ->
+                        Modifier
+                            .testTag(tag)
+                            .semantics {
+                                testTagsAsResourceId = true
+                                this.selected = selected
+                            }
+                    } ?: Modifier
+                    var tabMod: Modifier = childTagMod
                         .width(IntrinsicSize.Max)
                         .clip(tabShape)
                         .background(tabBg, tabShape)

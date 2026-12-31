@@ -655,7 +655,10 @@ impl AndroidExplorerDriver {
                 .is_some_and(|node| node.effective_text() == name);
             let content_ready = hierarchy.by_id("panel-content").is_some()
                 || hierarchy.by_id("component-panel").is_some();
-            (title_matches || content_ready).then_some(())
+            let modal_overlay_ready = (name == "Popover"
+                && hierarchy.by_id("ewe-popover-backdrop").is_some())
+                || (name == "Sidebar" && hierarchy.by_id("sidebar-sample-drawer").is_some());
+            (title_matches || content_ready || modal_overlay_ready).then_some(())
         })?;
         Ok(())
     }

@@ -3,12 +3,19 @@
 use std::thread;
 use std::time::Duration;
 
+use foundation_core::valtron::{block_on_future_scoped, valtron_test};
 use foundation_ui_native::inspect::visual::VisualRenderMode;
 
 use crate::support::android::AndroidExplorerDriver;
 
-#[test]
+#[valtron_test]
 fn catalog_scroll_starting_on_item_and_header_scrolls_without_opening_detail() {
+    block_on_future_scoped(async move {
+        run_catalog_scroll_check();
+    });
+}
+
+fn run_catalog_scroll_check() {
     let driver = AndroidExplorerDriver::launch(VisualRenderMode::ServerRendered)
         .expect("Launch Component Explorer on Android emulator");
 
@@ -42,8 +49,16 @@ fn catalog_scroll_starting_on_item_and_header_scrolls_without_opening_detail() {
         after_item_drag.by_id("mobile-item-AlertDialog").map(|n| n.bounds)
     );
 
-    // Drag vertically starting on a header category chip and verify the catalog scrolls cleanly.
-    let anchor_before = after_item_drag
+    // Scroll back to the top so header category chips are visible, then drag vertically
+    // starting on a header category chip and verify the catalog scrolls cleanly.
+    driver
+        .scroll_up()
+        .expect("Scroll back up to reveal catalog header category chips");
+    thread::sleep(Duration::from_millis(500));
+    let header_ready = driver
+        .dump_hierarchy()
+        .expect("Dump Android hierarchy after scrolling back to header");
+    let anchor_before = header_ready
         .nodes
         .iter()
         .find(|node| {
@@ -54,10 +69,10 @@ fn catalog_scroll_starting_on_item_and_header_scrolls_without_opening_detail() {
         })
         .cloned()
         .expect("Find visible catalog item before header drag");
-    let chip = after_item_drag
+    let chip = header_ready
         .by_text("Settings")
-        .or_else(|| after_item_drag.by_text("Actions"))
-        .or_else(|| after_item_drag.by_text("Forms"))
+        .or_else(|| header_ready.by_text("Actions"))
+        .or_else(|| header_ready.by_text("Forms"))
         .expect("Locate visible category chip");
     let (cx, cy) = chip.bounds.center();
     driver

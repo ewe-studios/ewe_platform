@@ -35,10 +35,12 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -1026,9 +1028,14 @@ private fun RenderContent(
                                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                             ) {
+                                                val notificationIdMod = name?.let {
+                                                    Modifier
+                                                        .testTag(it)
+                                                        .semantics { testTagsAsResourceId = true }
+                                                } ?: Modifier
                                                 if (hasCardChildren) {
                                                     Column(
-                                                        modifier = Modifier
+                                                        modifier = notificationIdMod
                                                             .padding(horizontal = config.horizontalMarginDp.dp)
                                                             .widthIn(max = config.maxWidthDp.dp),
                                                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1037,50 +1044,52 @@ private fun RenderContent(
                                                         NamedForm(record) { children() }
                                                     }
                                                 } else {
-                                                    Surface(
-                                                        modifier = Modifier
-                                                            .padding(horizontal = config.horizontalMarginDp.dp)
-                                                            .widthIn(max = config.maxWidthDp.dp)
-                                                            .testTag("ewe-notification-card")
-                                                            .semantics { testTagsAsResourceId = true },
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                                        tonalElevation = 6.dp,
-                                                        shadowElevation = 6.dp,
-                                                        border = BorderStroke(
-                                                            1.dp,
-                                                            MaterialTheme.colorScheme.outlineVariant,
-                                                        ),
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(
-                                                                start = 16.dp,
-                                                                top = 12.dp,
-                                                                bottom = 12.dp,
-                                                                end = 8.dp,
+                                                    Box(modifier = notificationIdMod) {
+                                                        Surface(
+                                                            modifier = Modifier
+                                                                .padding(horizontal = config.horizontalMarginDp.dp)
+                                                                .widthIn(max = config.maxWidthDp.dp)
+                                                                .testTag("ewe-notification-card")
+                                                                .semantics { testTagsAsResourceId = true },
+                                                            shape = RoundedCornerShape(12.dp),
+                                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                                            tonalElevation = 6.dp,
+                                                            shadowElevation = 6.dp,
+                                                            border = BorderStroke(
+                                                                1.dp,
+                                                                MaterialTheme.colorScheme.outlineVariant,
                                                             ),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                         ) {
-                                                            Box(modifier = Modifier.weight(1f, fill = false)) {
-                                                                NamedForm(record) { children() }
-                                                            }
-                                                            IconButton(
-                                                                onClick = { dismissed = true },
-                                                                modifier = Modifier
-                                                                    .size(32.dp)
-                                                                    .testTag("ewe-notification-dismiss")
-                                                                    .semantics {
-                                                                        testTagsAsResourceId = true
-                                                                        contentDescription = "Dismiss notification"
-                                                                    },
+                                                            Row(
+                                                                modifier = Modifier.padding(
+                                                                    start = 16.dp,
+                                                                    top = 12.dp,
+                                                                    bottom = 12.dp,
+                                                                    end = 8.dp,
+                                                                ),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                             ) {
-                                                                Text(
-                                                                    text = "×",
-                                                                    style = MaterialTheme.typography.titleMedium,
-                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                )
+                                                                Box(modifier = Modifier.weight(1f, fill = false)) {
+                                                                    NamedForm(record) { children() }
+                                                                }
+                                                                IconButton(
+                                                                    onClick = { dismissed = true },
+                                                                    modifier = Modifier
+                                                                        .size(32.dp)
+                                                                        .testTag("ewe-notification-dismiss")
+                                                                        .semantics {
+                                                                            testTagsAsResourceId = true
+                                                                            contentDescription = "Dismiss notification"
+                                                                        },
+                                                                ) {
+                                                                    Text(
+                                                                        text = "×",
+                                                                        style = MaterialTheme.typography.titleMedium,
+                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    )
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -1420,6 +1429,29 @@ private fun RenderContent(
                                         dismissTarget.id,
                                         dismissTarget.props[PropId.VALUE]?.label.orEmpty(),
                                     )
+                                }
+                            }
+                            val popupDelayMs = classes
+                                .firstNotNullOfOrNull { it.removePrefix("popup-delay-ms-").takeIf { rest -> rest != it }?.toLongOrNull() }
+                            if (popupDelayMs != null && popupDelayMs > 0L) {
+                                LaunchedEffect(record.id, popupDelayMs) {
+                                    kotlinx.coroutines.delay(popupDelayMs)
+                                    val queue = ArrayDeque<NodeRecord>()
+                                    record.children.mapNotNull(store::record).forEach(queue::addLast)
+                                    var loadTrigger: NodeRecord? = null
+                                    while (queue.isNotEmpty() && loadTrigger == null) {
+                                        val current = queue.removeFirst()
+                                        val currentClasses = current.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+                                        if ("popup-load-trigger" in currentClasses) {
+                                            loadTrigger = current
+                                        } else {
+                                            current.children.mapNotNull(store::record).forEach(queue::addLast)
+                                        }
+                                    }
+                                    loadTrigger?.let { trigger ->
+                                        val raw = trigger.props[PropId.VALUE]?.label.orEmpty()
+                                        bridge.send(EventId.TAP, trigger.id, "loaded:$raw")
+                                    }
                                 }
                             }
                             val centerContent = "picker-popover" in classes || "kit-dp-popup" in classes
@@ -2191,8 +2223,19 @@ private fun RenderContent(
                                     }
                                 }
                             }
+                            val stackTapMod = if (EventId.TAP in record.actions && enabled) {
+                                m.clickable(enabled = enabled) {
+                                    bridge.send(
+                                        EventId.TAP,
+                                        record.id,
+                                        record.props[PropId.VALUE]?.label.orEmpty(),
+                                    )
+                                }
+                            } else {
+                                m
+                            }
                             if (overlayNodes.isNotEmpty()) {
-                                Box(m) {
+                                Box(stackTapMod) {
                                     val innerFlowMod = if (appearance.paddingInsets.isNonZero) {
                                         Modifier.padding(appearance.paddingInsets.toPaddingValues())
                                     } else {
@@ -2210,7 +2253,7 @@ private fun RenderContent(
                                     }
                                 }
                             } else {
-                                flowContainer(m)
+                                flowContainer(stackTapMod)
                             }
                         }
                     }
@@ -2403,12 +2446,30 @@ private fun RenderContent(
                         } else {
                             Alignment.Center
                         }
-                        Box(
+                        val clickableBoxMod = if ("context-trigger" in classes) {
+                            @OptIn(ExperimentalFoundationApi::class)
+                            buttonModifier
+                                .defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
+                                .clip(buttonClipShape)
+                                .combinedClickable(
+                                    enabled = enabled,
+                                    role = buttonRole,
+                                    onClick = onTap,
+                                    onLongClick = {
+                                        val rawValue = record.props[PropId.VALUE]?.label.orEmpty()
+                                        bridge.send(EventId.TAP, id, "context:$rawValue")
+                                    },
+                                )
+                                .padding(effectivePadding)
+                        } else {
                             buttonModifier
                                 .defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
                                 .clip(buttonClipShape)
                                 .clickable(enabled = enabled, role = buttonRole, onClick = onTap)
-                                .padding(effectivePadding),
+                                .padding(effectivePadding)
+                        }
+                        Box(
+                            clickableBoxMod,
                             contentAlignment = buttonAlign,
                         ) {
                             Row(
