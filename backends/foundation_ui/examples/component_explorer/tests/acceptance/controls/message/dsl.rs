@@ -60,4 +60,12 @@ impl<'a, D: MessagePanel> Message<'a, D> {
     pub(super) async fn action_count(&mut self) -> usize {
         self.0.action_count().await
     }
+
+    pub(super) fn supports_hover(&self) -> bool {
+        self.0.supports_hover()
+    }
+
+    pub(super) fn supports_keyboard_tab_focus(&self) -> bool {
+        self.0.supports_keyboard_tab_focus()
+    }
 }

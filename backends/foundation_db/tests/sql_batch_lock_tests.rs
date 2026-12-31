@@ -95,7 +95,7 @@ macro_rules! lock_tests {
             #[valtron_test(threads = 3, timeout = 60_000)]
             async fn batch_rollback_does_not_erase_other_writes() {
                 let store = memory_store().await;
-                let started = Arc::new(AtomicBool::new(false));
+                let ready = Arc::new(std::sync::Barrier::new(2));
                 let done = Arc::new(AtomicBool::new(false));
 
                 // The batch inserts many rows, then fails on a missing table.
@@ -105,9 +105,9 @@ macro_rules! lock_tests {
                     vec![],
                 ));
                 let batch_store = store.clone();
-                let (started_t, done_t) = (Arc::clone(&started), Arc::clone(&done));
+                let (ready_t, done_t) = (Arc::clone(&ready), Arc::clone(&done));
                 let batch = thread::spawn(move || {
-                    started_t.store(true, Ordering::SeqCst);
+                    ready_t.wait();
                     let result = futures_lite::future::block_on(
                         batch_store.execute_batch_statements(&stmts),
                     );
@@ -116,15 +116,14 @@ macro_rules! lock_tests {
                 });
 
                 let deadline = Instant::now() + Duration::from_secs(30);
-                while !started.load(Ordering::SeqCst) {
-                    assert!(Instant::now() < deadline, "batch thread did not start");
-                    thread::yield_now();
-                }
+                // Release the batch and writer together so a fast in-memory
+                // batch does not finish before the writer enters its loop.
+                ready.wait();
                 // Write single rows while the batch runs. A write that waits
                 // for the batch, or runs before it, is fine; it must succeed
                 // and it must stay.
                 let mut written = 0_i64;
-                while !done.load(Ordering::SeqCst) {
+                loop {
                     assert!(Instant::now() < deadline, "batch did not finish");
                     store
                         .execute(
@@ -137,6 +136,9 @@ macro_rules! lock_tests {
                         .await
                         .unwrap();
                     written += 1;
+                    if done.load(Ordering::SeqCst) {
+                        break;
+                    }
                 }
 
                 assert!(batch.join().unwrap().is_err(), "the batch must fail");

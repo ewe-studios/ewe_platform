@@ -7,6 +7,7 @@ class ClassList {
   remove(c) { this._set.delete(c); }
   contains(c) { return this._set.has(c); }
   get length() { return this._set.size; }
+  [Symbol.iterator]() { return this._set[Symbol.iterator](); }
 }
 
 export class MockNode {
@@ -77,6 +78,13 @@ export class MockNode {
   /** DOM-alias so code written against `parentNode` works on mocks too. */
   get parentNode() {
     return this.parent;
+  }
+
+  get isConnected() {
+    for (let cur = this; cur; cur = cur.parent) {
+      if (cur.tag === "#document") return true;
+    }
+    return false;
   }
 
   /** Sibling/child traversal aliases for the morph engine. */

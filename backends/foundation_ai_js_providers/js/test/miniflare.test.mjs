@@ -32,6 +32,8 @@ function readBody(req) {
 }
 
 function startMockVendorServer() {
+  const recordedInteractionBodies = [];
+
   return new Promise((resolveServer) => {
     const server = http.createServer(async (req, res) => {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -328,6 +330,20 @@ function startMockVendorServer() {
           );
           return;
         }
+        if (!body.environment) {
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(
+            JSON.stringify({
+              error: {
+                code: 400,
+                message: "Missing required field 'environment'",
+                status: "INVALID_ARGUMENT",
+              },
+            }),
+          );
+          return;
+        }
+        recordedInteractionBodies.push({ pathname: url.pathname, body });
         res.writeHead(200, {
           "content-type": "text/event-stream",
           "cache-control": "no-cache",
@@ -408,7 +424,7 @@ function startMockVendorServer() {
 
     server.listen(0, "127.0.0.1", () => {
       const addr = server.address();
-      resolveServer({ server, port: addr.port });
+      resolveServer({ server, port: addr.port, recordedInteractionBodies });
     });
   });
 }
@@ -459,7 +475,7 @@ export default {
 };
 `;
 
-const { server, port } = await startMockVendorServer();
+const { server, port, recordedInteractionBodies } = await startMockVendorServer();
 const baseUrl = `http://127.0.0.1:${port}`;
 
 const mf = new Miniflare(
@@ -720,6 +736,31 @@ try {
       { type: "usage_update", input_tokens: 20, output_tokens: 13, total_tokens: 33 },
     );
     assert.deepEqual(payloads.at(-1), { type: "completion", stop_reason: "tool_use" });
+    assert.equal(recordedInteractionBodies.length, 1);
+    assert.equal(recordedInteractionBodies[0].pathname, "/v1beta/interactions");
+    assert.deepEqual(recordedInteractionBodies[0].body.environment, { type: "remote" });
+  }
+
+  // 10b. Antigravity agent forwards explicit interactionEnvironment override
+  {
+    const out = await invokeWorker({
+      allowedOrigin: baseUrl,
+      auth: { mode: "api_key", key: "gem-valid-secret-key" },
+      request: {
+        provider: "gemini",
+        model: "antigravity-preview-09-2026",
+        baseUrl,
+        interactionEnvironment: { type: "remote", mode: "on_demand" },
+        messages: [{ role: "user", content: "Check custom environment" }],
+      },
+    });
+    assert.equal(out.failure, null, `unexpected antigravity override failure: ${JSON.stringify(out.failure)}`);
+    assert.equal(recordedInteractionBodies.length, 2);
+    assert.equal(recordedInteractionBodies[1].pathname, "/v1beta/interactions");
+    assert.deepEqual(recordedInteractionBodies[1].body.environment, {
+      type: "remote",
+      mode: "on_demand",
+    });
   }
 
   // 11. Per-provider host isolation inside workerd

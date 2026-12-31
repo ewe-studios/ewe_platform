@@ -463,6 +463,7 @@ fn capture_alert_dialog_sync_toasts(
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn alert_dialog_android_capture_sections() {
     let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(

@@ -305,7 +305,6 @@ const CONTEXT_STYLE_BOUNDARY_AND_ASYNC_FLOW: &[Step] = &[
         ],
     },
 ];
-
 pub(super) async fn run_context_style_boundary_and_async<D: LivePopoverPanel>(driver: &mut D) {
     LivePopoverSpec::new(driver)
         .run_steps(CONTEXT_STYLE_BOUNDARY_AND_ASYNC_FLOW)

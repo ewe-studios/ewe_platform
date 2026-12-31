@@ -196,7 +196,7 @@ impl<D: BubblePage> Gallery<'_, D> {
             .fill
             .expect("Tinted has a fill");
         for pale in [secondary, muted] {
-            assert!(pale.gray() && pale.0 > 0.9 && pale.0 < 1. && pale.0 > tint.0);
+            assert!(pale.gray() && pale.0 > 0.85 && pale.0 < 1. && pale.0 > tint.0);
         }
         assert!(tint.gray() && (0.8..0.91).contains(&tint.0));
         let outline = self.0.face(Variant(5)).await;

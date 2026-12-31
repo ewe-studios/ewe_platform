@@ -88,6 +88,7 @@ public struct EventInput: Sendable {
   ) {
     guard let n = store.record(node), let reference = n.actions[event] else { return }
     let isSearch = n.kind == .searchInput && event == .change && json == nil
+    let searchElementName = isSearch ? n.props[.id]?.description : nil
     if isSearch && !activeSearches.insert(node).inserted {
       queuedSearches[node] = value
       return
@@ -113,9 +114,17 @@ public struct EventInput: Sendable {
         if checkedChange { pendingChanges.remove(node) }
         if isSearch {
           activeSearches.remove(node)
-          // Read fresh action state after the previous search reply.
-          if let query = queuedSearches.removeValue(forKey: node), store.record(node) === n {
-            send(.change, node: node, value: query)
+          // Read fresh action state after the previous search reply, including after Replace frames.
+          if let query = queuedSearches.removeValue(forKey: node) {
+            if store.record(node) === n {
+              send(.change, node: node, value: query)
+            } else if let name = searchElementName,
+              let freshId = store.records.values.first(where: {
+                $0.kind == .searchInput && $0.props[.id]?.description == name
+              })?.id
+            {
+              send(.change, node: freshId, value: query)
+            }
           }
         }
       }

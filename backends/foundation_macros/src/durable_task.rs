@@ -205,8 +205,8 @@ fn build_quarantine_policy_expr(args: &DurableTaskArgs, fc: &TokenStream) -> Tok
     }
 }
 
-/// Validates the annotated function and emits the braced `DurableTask` struct.
-fn expand(args: &DurableTaskArgs, func: &syn::ItemFn) -> syn::Result<TokenStream> {
+/// Validates that the annotated item is a non-generic two-argument `async fn` with a return type.
+fn validate_fn_sig(func: &syn::ItemFn) -> syn::Result<()> {
     if func.sig.asyncness.is_none() {
         return Err(syn::Error::new_spanned(
             &func.sig,
@@ -239,6 +239,12 @@ fn expand(args: &DurableTaskArgs, func: &syn::ItemFn) -> syn::Result<TokenStream
             "#[durable_task] must return `Result<PromisePayload, PromisePayload>`",
         ));
     }
+    Ok(())
+}
+
+/// Validates the annotated function and emits the braced `DurableTask` struct.
+fn expand(args: &DurableTaskArgs, func: &syn::ItemFn) -> syn::Result<TokenStream> {
+    validate_fn_sig(func)?;
 
     let fn_ident = &func.sig.ident;
     let vis = &func.vis;
@@ -277,6 +283,16 @@ fn expand(args: &DurableTaskArgs, func: &syn::ItemFn) -> syn::Result<TokenStream
             #[must_use]
             pub const fn new() -> Self {
                 Self {}
+            }
+        }
+
+        impl #fc::durable::promises::ActionDescriptor for #fn_ident {
+            fn action_name(&self) -> &str {
+                Self::ACTION_NAME
+            }
+
+            fn version(&self) -> &str {
+                Self::VERSION
             }
         }
 

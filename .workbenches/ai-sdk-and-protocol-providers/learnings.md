@@ -16,6 +16,8 @@
 | L10 | Escape trailing whitespace in minified `esbuild` template literals so `git diff --check` passes | story-02 | 2026-12-30 |
 | L11 | Real `agy acp` wire protocol requires `session/set_model`, operating system locators, and non-fatal metadata updates | post-story-05 | 2026-12-31 |
 | L12 | `@google/genai` `3.12.0` exposes Antigravity via `ai.interactions.create` and needs `noAmbientEnvPlugin` | post-story-05 | 2026-12-31 |
+| L13 | `#[valtron]` skips pool re-initialization when a Valtron pool already runs | post-story-05 | 2026-12-31 |
+| L14 | Shared JSON-RPC 2.0 codec and framing live in `foundation_jsonrpc` and re-export via `foundation_connectrpc::jsonrpc` | post-story-05 | 2026-12-31 |
 
 An agent reads the index first. It reads only the rows that the current unit needs.
 
@@ -93,5 +95,21 @@ Source: `backends/foundation_ai/src/backends/acp/` and live `agy acp` verificati
 Google `@google/genai` `3.12.0` exposes Antigravity agents natively through the Interactions Application Programming Interface (API) call `ai.interactions.create({ agent: "antigravity-preview-09-2026", stream: true })`.
 Its internal `env()` helper reads ambient environment variables.
 `noAmbientEnvPlugin` in `js/scripts/build.mjs` neutralizes `env()` so embedded V8 never invokes `Deno.env.toObject()`.
+Live checks confirm `antigravity-preview-09-2026` streams over the configured Interactions environment with explicit remote-sandbox timeout limits.
 
 Source: `backends/foundation_ai_js_providers/js/scripts/build.mjs` and `GeminiJsProvider`.
+
+## L13
+
+Nested or repeated `#[valtron]` entry points fail if they re-initialize an active Valtron pool.
+`backends/foundation_macros/src/valtron_entry.rs` now checks pool state before initialization and skips setup when a pool already runs.
+
+Source: `backends/foundation_macros/src/valtron_entry.rs` and `backends/foundation_core/tests/valtron_entry_standalone.rs`.
+
+## L14
+
+Agent Client Protocol (ACP) and Agent2Agent (A2A) both need pure-Rust JavaScript Object Notation Remote Procedure Call (JSON-RPC) 2.0 protocol types and framing.
+Extracting these types into `backends/foundation_jsonrpc` keeps both native and WebAssembly (`wasm32-unknown-unknown`) builds lean.
+`foundation_ai` adapts ACP errors and dialects to `foundation_jsonrpc`, and `foundation_connectrpc` re-exports the crate as `foundation_connectrpc::jsonrpc`.
+
+Source: `backends/foundation_jsonrpc/`, `backends/foundation_ai/src/backends/acp/jsonrpc.rs`, `backends/foundation_ai/src/backends/a2a/types.rs`, and `backends/foundation_connectrpc/src/lib.rs`.

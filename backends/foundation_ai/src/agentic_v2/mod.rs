@@ -18,8 +18,8 @@ pub use actions::{
     VfsReadAction, VfsWriteAction,
 };
 pub use context::{
-    AgenticContext, AgenticIoFuture, AgenticKvStore, AgenticStreamStore, ScopedVfs,
-    ScopedVfsFactory, StreamStoreFuture,
+    AgenticContext, AgenticContextBuilder, AgenticIoFuture, AgenticKvStore, AgenticStreamStore,
+    ScopedVfs, ScopedVfsFactory, StreamStoreFuture,
 };
 pub use conversation::{
     decide_bound_approval, AgenticSession, ConversationFactory, ConversationHandle, TurnStream,
@@ -33,7 +33,8 @@ pub use handle::{
 };
 pub use state::{
     AgenticSessionRecord, ApprovalBinding, BoundApprovalRequest, ConversationKind,
-    ConversationSpec, ConversationState, MemoryCompactionConfig, SessionVisibility,
-    SubAgentSpawnSpec, ToolInvocationSpec, ToolStage, TurnAncestryView, TurnCheckpoint,
-    TurnDeadlinesConfig, TurnEventKind, TurnSettlement, TurnStreamEvent,
+    ConversationSpec, ConversationSpecBuilder, ConversationState, MemoryCompactionConfig,
+    SessionVisibility, SubAgentSpawnSpec, SubAgentSpawnSpecBuilder, ToolInvocationSpec, ToolStage,
+    TurnAncestryView, TurnCheckpoint, TurnDeadlinesConfig, TurnEventKind, TurnSettlement,
+    TurnStreamEvent,
 };

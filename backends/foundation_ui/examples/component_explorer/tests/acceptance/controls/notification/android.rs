@@ -104,10 +104,9 @@ impl AndroidNotification {
                 |hierarchy| {
                     for (id, (label, checked)) in item_ids.iter().zip(expected.iter()) {
                         let node = hierarchy.by_id(id)?;
-                        let label_text = hierarchy.by_id(&format!("{id}-label")).map_or_else(
-                            || node.effective_text(),
-                            foundation_ui_native::inspect::AndroidUiNode::effective_text,
-                        );
+                        let label_text = hierarchy
+                            .by_id(&format!("{id}-label"))
+                            .map_or_else(|| node.effective_text(), AndroidUiNode::effective_text);
                         let text = label_text.replace('✓', "");
                         if text.trim() != *label {
                             return None;

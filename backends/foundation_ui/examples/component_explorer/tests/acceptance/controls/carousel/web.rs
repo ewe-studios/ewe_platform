@@ -455,6 +455,7 @@ impl Gallery for WebCarousel<'_> {
         self.read_example(section)
     }
 
+    #[allow(clippy::too_many_lines)]
     fn navigate(&mut self, section: Section, action: Navigation) -> Visit {
         let id = section.id();
         let max_pos = section.count() - section.visible();

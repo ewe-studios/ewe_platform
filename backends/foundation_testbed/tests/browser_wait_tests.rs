@@ -22,7 +22,10 @@ use foundation_testbed::wasm::browser::run;
 use foundation_testbed::wasm::cli::Browser;
 
 /// Serve a page with no `#output` element until `stop` is set.
-fn serve_blank_page(stop: Arc<AtomicBool>) -> u16 {
+///
+/// Sets `served` once the browser fetches the page so the clock stepper can
+/// accelerate the simulated clock after Chrome finishes launching.
+fn serve_blank_page(stop: Arc<AtomicBool>, served: Arc<AtomicBool>) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     listener.set_nonblocking(true).expect("non-blocking accept");
     let port = listener.local_addr().expect("addr").port();
@@ -41,6 +44,7 @@ fn serve_blank_page(stop: Arc<AtomicBool>) -> u16 {
                 body.len()
             );
             let _ = stream.write_all(reply.as_bytes());
+            served.store(true, Ordering::Release);
         }
     });
     port
@@ -51,16 +55,23 @@ fn the_runner_ends_when_the_simulated_clock_passes_the_deadline() {
     let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
     let ctx = Ctx::fixed(clock.clone());
     let stop = Arc::new(AtomicBool::new(false));
-    let port = serve_blank_page(stop.clone());
+    let served = Arc::new(AtomicBool::new(false));
+    let port = serve_blank_page(stop.clone(), served.clone());
 
-    // Step the clock one second every 100 ms of real time. The launch waits
-    // on the clock too, so a browser that cannot start still ends the launch
-    // on its 20 s clock deadline instead of a stuck run.
+    // Advance the clock at real-time speed while the browser starts so cold
+    // runners keep their full 20 s launch budget. Once the browser fetches the
+    // page, step the clock one second every 100 ms of real time.
     let stepper_stop = stop.clone();
+    let stepper_served = served.clone();
     let stepper_clock = clock.clone();
     let stepper = std::thread::spawn(move || {
         while !stepper_stop.load(Ordering::Relaxed) {
-            stepper_clock.advance(Duration::from_secs(1));
+            let increment = if stepper_served.load(Ordering::Acquire) {
+                Duration::from_secs(1)
+            } else {
+                Duration::from_millis(100)
+            };
+            stepper_clock.advance(increment);
             std::thread::sleep(Duration::from_millis(100));
         }
     });

@@ -85,6 +85,7 @@ impl ComboboxPanel for AndroidCombobox {
             }
             Input::SelectRow(picker, index) => {
                 let row_id = format!("{}-row-{index}", picker.prefix());
+                let _ = self.driver.scroll_to(&row_id);
                 self.driver
                     .tap(&row_id)
                     .unwrap_or_else(|error| panic!("Tap {row_id}: {error}"));
@@ -106,6 +107,7 @@ impl ComboboxPanel for AndroidCombobox {
         std::future::ready(())
     }
 
+    #[allow(clippy::too_many_lines)]
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::PopupOpen(picker) => {
@@ -164,10 +166,14 @@ impl ComboboxPanel for AndroidCombobox {
             Check::RowDisabled(picker, index) => self.verify_row_disabled(picker, index, true),
             Check::RowEnabled(picker, index) => self.verify_row_disabled(picker, index, false),
             Check::RowChecked(picker, index, expected) => {
+                let row_id = format!("{}-row-{index}", picker.prefix());
+                let _ = self.driver.scroll_to(&row_id);
                 let mark_id = format!("{}-row-{index}-mark", picker.prefix());
                 self.verify_id_presence(&mark_id, expected);
             }
             Check::RowBadge(picker, index, expected) => {
+                let row_id = format!("{}-row-{index}", picker.prefix());
+                let _ = self.driver.scroll_to(&row_id);
                 let badge_id = format!("{}-row-{index}-badge", picker.prefix());
                 match expected {
                     Some(text) => {
@@ -210,6 +216,7 @@ impl AndroidCombobox {
 
     fn verify_row_disabled(&self, picker: Picker, index: usize, disabled: bool) {
         let row_id = format!("{}-row-{index}", picker.prefix());
+        let _ = self.driver.scroll_to(&row_id);
         let label = if disabled { "disabled" } else { "enabled" };
         self.driver
             .wait_for(&format!("{row_id} {label}"), |hierarchy| {

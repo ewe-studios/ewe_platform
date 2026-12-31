@@ -1,12 +1,14 @@
 //! Integration tests for serialized mobile test planning and device locking.
 
 use foundation_ci::mobile_test::{
-    check_lock_owner_liveness, device_lock_path, inspect_lock_file, load_timing_history,
+    check_lock_owner_liveness, compute_step_latency, device_lock_path, evaluate_speedgate,
+    filter_plan_to_failed_steps, inspect_lock_file, load_failed_steps, load_timing_history,
     order_steps_longest_first, parse_adb_devices_output, parse_booted_simctl_devices_json,
-    parse_test_executable_from_cargo_json, validate_adb_state_output, validate_simctl_devices_json,
-    DeviceLockRecord, FailureBundle, LockLiveness, MobilePlatform, MobileRunReport, MobileSuite,
-    MobileTestConfig, MobileTestsConfig, PlanRequest, PlatformRunReport, StepReport,
-    SuiteSelection, DEFAULT_TIMING_HISTORY_MAX_BYTES,
+    parse_test_executable_from_cargo_json, summarize_report_latencies, validate_adb_state_output,
+    validate_simctl_devices_json, DeviceLockRecord, FailureBundle, LockLiveness, MobilePlatform,
+    MobileRunReport, MobileSuite, MobileTestConfig, MobileTestsConfig, PlanRequest,
+    PlatformRunReport, SpeedgateConfig, StepLatency, StepReport, SuiteSelection,
+    DEFAULT_TIMING_HISTORY_MAX_BYTES,
 };
 use std::{
     fs,
@@ -1415,4 +1417,206 @@ echo "ok"
         .diagnostic_tail
         .iter()
         .any(|line| line.contains("failure detail")));
+}
+
+#[test]
+fn phase5_retry_failed_filters_to_only_non_passed_steps() {
+    let cfg = MobileTestsConfig::from_path(&workspace_mobile_config_path())
+        .expect("load workspace config");
+    let temp = tempfile::tempdir().expect("temp dir");
+    let prior_path = temp.path().join("prior.json");
+    let prior = MobileRunReport {
+        platforms: vec![PlatformRunReport {
+            platform: "android".into(),
+            device: "emulator-5554".into(),
+            profile: "uat".into(),
+            prebuild_duration_ms: 0,
+            total_duration_ms: 3000,
+            passed: 1,
+            failed: 2,
+            flaky_passed: 0,
+            steps: vec![
+                StepReport {
+                    component: "alert_dialog".into(),
+                    suite: "acceptance".into(),
+                    device: Some("emulator-5554".into()),
+                    filter: "alert_dialog_live::android::".into(),
+                    passed: true,
+                    attempts: 1,
+                    exit_code: Some(0),
+                    timed_out: false,
+                    duration_ms: 500,
+                    error: None,
+                    diagnostic_tail: Vec::new(),
+                },
+                StepReport {
+                    component: "diff".into(),
+                    suite: "acceptance".into(),
+                    device: Some("emulator-5554".into()),
+                    filter: "diff::android::".into(),
+                    passed: false,
+                    attempts: 1,
+                    exit_code: Some(1),
+                    timed_out: false,
+                    duration_ms: 1000,
+                    error: Some("failed".into()),
+                    diagnostic_tail: Vec::new(),
+                },
+                StepReport {
+                    component: "sheet".into(),
+                    suite: "acceptance".into(),
+                    device: Some("emulator-5554".into()),
+                    filter: "sheet::android::".into(),
+                    passed: false,
+                    attempts: 1,
+                    exit_code: None,
+                    timed_out: true,
+                    duration_ms: 1500,
+                    error: Some("timed out".into()),
+                    diagnostic_tail: Vec::new(),
+                },
+            ],
+        }],
+        total_passed: 1,
+        total_failed: 2,
+        total_flaky_passed: 0,
+    };
+    fs::write(
+        &prior_path,
+        serde_json::to_string_pretty(&prior).expect("serialize prior"),
+    )
+    .expect("write prior");
+
+    let failed =
+        load_failed_steps(&prior_path, DEFAULT_TIMING_HISTORY_MAX_BYTES).expect("load failed");
+    assert_eq!(failed.len(), 2);
+
+    let mut plans = cfg
+        .build_plan(&PlanRequest {
+            platforms: vec![MobilePlatform::Android],
+            group: None,
+            components: vec!["alert_dialog".into(), "diff".into(), "sheet".into()],
+            suite: SuiteSelection::Acceptance,
+            device: None,
+            profile: None,
+            filter: None,
+            lock_dir: temp.path().to_path_buf(),
+        })
+        .expect("build plan");
+    filter_plan_to_failed_steps(&mut plans[0], &failed);
+    let kept: Vec<&str> = plans[0]
+        .steps
+        .iter()
+        .map(|s| s.component.as_str())
+        .collect();
+    assert_eq!(kept, vec!["diff", "sheet"]);
+
+    // Oversized retry-failed report must fail bounded read.
+    assert!(load_failed_steps(&prior_path, 32).is_err());
+}
+
+#[test]
+fn phase5_step_latency_and_speedgate_dual_threshold() {
+    let latency = compute_step_latency(&[100, 200, 300, 400, 1000]);
+    assert_eq!(latency.count, 5);
+    assert_eq!(latency.mean_ms, 400);
+    assert_eq!(latency.p50_ms, 300);
+    assert_eq!(latency.max_ms, 1000);
+
+    let mut baseline = std::collections::BTreeMap::new();
+    baseline.insert(
+        "android.acceptance".to_owned(),
+        StepLatency {
+            count: 5,
+            mean_ms: 1000,
+            p50_ms: 1000,
+            p95_ms: 1200,
+            max_ms: 1400,
+        },
+    );
+
+    // 1. Small absolute delta (+150ms, even if > 20% on smaller baseline) does NOT trigger.
+    let mut current_ok = std::collections::BTreeMap::new();
+    current_ok.insert(
+        "android.acceptance".to_owned(),
+        StepLatency {
+            count: 5,
+            mean_ms: 1250,
+            p50_ms: 1250, // +25%, but only +250ms <= 500ms threshold
+            p95_ms: 1400,
+            max_ms: 1500,
+        },
+    );
+    let cfg = SpeedgateConfig::default()
+        .with_max_regression_percent(20.0)
+        .with_max_regression_ms(500);
+    assert!(
+        evaluate_speedgate(&baseline, &current_ok, &cfg).is_empty(),
+        "regression must exceed BOTH percent and absolute ms thresholds"
+    );
+
+    // 2. Exceeds BOTH +20% AND +500ms -> flagged.
+    let mut current_slow = std::collections::BTreeMap::new();
+    current_slow.insert(
+        "android.acceptance".to_owned(),
+        StepLatency {
+            count: 5,
+            mean_ms: 1800,
+            p50_ms: 1800, // +80% and +800ms
+            p95_ms: 2000,
+            max_ms: 2200,
+        },
+    );
+    let regressions = evaluate_speedgate(&baseline, &current_slow, &cfg);
+    assert_eq!(regressions.len(), 1);
+    assert_eq!(regressions[0].key, "android.acceptance");
+    assert_eq!(regressions[0].delta_ms, 800);
+
+    // Verify summarize_report_latencies groups by platform.suite.
+    let report = MobileRunReport {
+        platforms: vec![PlatformRunReport {
+            platform: "android".into(),
+            device: "emulator-5554".into(),
+            profile: "uat".into(),
+            prebuild_duration_ms: 0,
+            total_duration_ms: 700,
+            passed: 2,
+            failed: 0,
+            flaky_passed: 0,
+            steps: vec![
+                StepReport {
+                    component: "a".into(),
+                    suite: "acceptance".into(),
+                    device: None,
+                    filter: "a".into(),
+                    passed: true,
+                    attempts: 1,
+                    exit_code: Some(0),
+                    timed_out: false,
+                    duration_ms: 300,
+                    error: None,
+                    diagnostic_tail: Vec::new(),
+                },
+                StepReport {
+                    component: "b".into(),
+                    suite: "acceptance".into(),
+                    device: None,
+                    filter: "b".into(),
+                    passed: true,
+                    attempts: 1,
+                    exit_code: Some(0),
+                    timed_out: false,
+                    duration_ms: 400,
+                    error: None,
+                    diagnostic_tail: Vec::new(),
+                },
+            ],
+        }],
+        total_passed: 2,
+        total_failed: 0,
+        total_flaky_passed: 0,
+    };
+    let summarized = summarize_report_latencies(&report);
+    assert_eq!(summarized["android.acceptance"].count, 2);
+    assert_eq!(summarized["android.acceptance"].mean_ms, 350);
 }

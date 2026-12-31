@@ -66,6 +66,7 @@ export interface WireRequest {
   model: string;
   baseUrl?: string;
   apiVersion?: string;
+  interactionEnvironment?: string | Record<string, unknown>;
   systemPrompt?: string;
   messages: WireMessage[];
   tools?: WireTool[];

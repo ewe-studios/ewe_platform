@@ -533,7 +533,6 @@ impl Desktop {
             default_prevented: self.wheel_lines(s, dx, dy),
         }
     }
-
     fn perform(&mut self, s: Section, action: Navigation) -> Effect {
         use Navigation as N;
         self.visit(Track(s));

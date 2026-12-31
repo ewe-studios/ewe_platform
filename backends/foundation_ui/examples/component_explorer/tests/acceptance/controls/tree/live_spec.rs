@@ -144,6 +144,7 @@ const SELECT_ROOT_AND_THEME_TOGGLE_STEPS: &[Step] = &[
 ];
 
 /// Execute one shared `Tree` scenario against any live host driver.
+#[allow(clippy::too_many_lines)]
 pub(super) async fn run_scenario<D: LiveTreePanel>(driver: &mut D, scenario: Scenario) {
     let mut spec = LiveTreeSpec::new(driver);
     match scenario {

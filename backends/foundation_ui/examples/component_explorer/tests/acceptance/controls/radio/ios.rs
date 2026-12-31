@@ -202,6 +202,7 @@ impl IosRadio<'_> {
 }
 
 impl RadioPanel for IosRadio<'_> {
+    #[allow(clippy::too_many_lines)]
     async fn activate(&mut self, control: Control) -> bool {
         match control {
             Control::Components => {

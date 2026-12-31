@@ -226,6 +226,37 @@ pub fn initialize_pool_with_slow_poll_warning(
     single::PoolGuard
 }
 
+/// Return `true` when this thread runs a single-threaded engine.
+#[must_use]
+pub fn is_pool_initialized() -> bool {
+    single::is_initialized()
+}
+
+/// Start this thread's engine with a slow-poll watchdog threshold only when
+/// no engine runs on this thread.
+///
+/// Returns `None` when an engine already runs on this thread. Returns
+/// `Some(PoolGuard)` when this call starts a new engine.
+#[must_use]
+pub fn initialize_pool_if_uninitialized_with_slow_poll_warning(
+    seed_for_rng: u64,
+    user_thread_num: Option<usize>,
+    slow_poll_warning: Option<std::time::Duration>,
+    root: Ctx,
+) -> Option<super::single::PoolGuard> {
+    root.assert_minimum();
+    if single::is_initialized() {
+        tracing::debug!("Valtron single-threaded engine already active; skip initialization");
+        return None;
+    }
+    Some(initialize_pool_with_slow_poll_warning(
+        seed_for_rng,
+        user_thread_num,
+        slow_poll_warning,
+        root,
+    ))
+}
+
 /// Make the calling thread able to drive valtron work set up by
 /// [`initialize_pool`] on another thread.
 ///
@@ -1281,7 +1312,10 @@ where
         // bridge then returns `Poll::Pending`) instead of re-polling a task that
         // may wait forever. On JS the executor's own `Wait` arm yields to the
         // event loop on a short timer and returns, so this is native-only.
-        #[cfg(not(any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")))]
+        #[cfg(not(all(
+            target_family = "wasm",
+            any(feature = "js-wasmbindgen", feature = "js-foundation-wasm")
+        )))]
         if matches!(indicator, ProgressIndicator::Wait) {
             return true;
         }

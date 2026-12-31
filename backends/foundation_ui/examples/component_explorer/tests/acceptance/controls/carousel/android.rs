@@ -8,6 +8,7 @@ use crate::support::android::AndroidExplorerDriver;
 const ANDROID_SCROLL_STEPS: usize = 6;
 
 #[derive(Clone, Copy)]
+#[allow(clippy::enum_variant_names)]
 enum AndroidScenario {
     Horizontal,
     Vertical,

@@ -691,6 +691,7 @@ const CHART_CANVAS_AND_OVERLAP_AUDIT_JS: &str = r#"(() => {
 })()"#;
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn all_chart_cards_render_non_blank_canvases_without_garbled_text_overlap() {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();

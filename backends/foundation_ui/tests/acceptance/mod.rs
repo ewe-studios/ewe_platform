@@ -15,6 +15,8 @@ mod dialog;
 mod diff;
 mod dropdown_button;
 mod editor;
+#[cfg(feature = "stories")]
+mod explorer_stories;
 mod form;
 mod input;
 mod menu;

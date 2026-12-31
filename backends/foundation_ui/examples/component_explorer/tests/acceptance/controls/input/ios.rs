@@ -182,6 +182,7 @@ impl LiveInputPanel for IosInput<'_> {
         let _ = self.driver.wait_settled().await;
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn verify(&mut self, check: Check) {
         match check {
             Check::Title(expected) => self.wait_for_text("panel-title", expected).await,

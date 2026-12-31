@@ -210,6 +210,38 @@ pub fn initialize_pool_with_slow_poll_warning(
     )
 }
 
+/// Return `true` when the multi-threaded pool runs in this process.
+#[must_use]
+pub fn is_pool_initialized() -> bool {
+    multi::is_pool_initialized()
+}
+
+/// Start the pool with a slow-poll watchdog threshold only when no pool runs.
+///
+/// Returns `None` when a pool already runs in this process. The caller holds
+/// no guard, so exiting the caller keeps the outer pool active and does not
+/// block on the pool lifecycle gate. Returns `Some(PoolGuard)` when this call
+/// starts a new pool.
+#[must_use]
+pub fn initialize_pool_if_uninitialized_with_slow_poll_warning(
+    seed_for_rng: u64,
+    user_thread_num: Option<usize>,
+    slow_poll_warning: Option<std::time::Duration>,
+    root: Ctx,
+) -> Option<crate::valtron::multi::PoolGuard> {
+    root.assert_minimum();
+    if multi::is_pool_initialized() {
+        tracing::debug!("Valtron pool already active; skip pool initialization");
+        return None;
+    }
+    Some(initialize_pool_with_slow_poll_warning(
+        seed_for_rng,
+        user_thread_num,
+        slow_poll_warning,
+        root,
+    ))
+}
+
 /// Make the calling thread able to drive valtron work set up by
 /// [`initialize_pool`] on another thread.
 ///

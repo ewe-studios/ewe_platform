@@ -480,6 +480,7 @@ mod macos_live {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn radio_ios_capture_sections() {
         let visual_driver = IosVisualDriver::default();
         assert!(

@@ -472,7 +472,6 @@ const ACTION_LIFECYCLE_PLACEMENT_FLOW: &[Step] = &[
         checks: &[Check::ElementPresent("notif-lifecycle-card", false)],
     },
 ];
-
 pub(super) async fn run_default_and_semantic_types<D: LiveNotificationPanel>(driver: &mut D) {
     let mut spec = LiveNotificationSpec::new(driver);
     spec.run_steps(&[
@@ -519,12 +518,14 @@ pub(super) async fn run_default_and_semantic_types<D: LiveNotificationPanel>(dri
     }
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) async fn run_unique_keyed_and_limits<D: LiveNotificationPanel>(driver: &mut D) {
     LiveNotificationSpec::new(driver)
         .run_steps(UNIQUE_KEYED_AND_LIMITS_FLOW)
         .await;
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) async fn run_action_lifecycle_placement_custom_and_manual<D: LiveNotificationPanel>(
     driver: &mut D,
 ) {

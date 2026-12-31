@@ -67,6 +67,7 @@ pub struct RpcEngineConfig {
     call_timeout: Duration,
     read_timeout: Duration,
     idle_sleep: Duration,
+    page_silent_after: Duration,
 }
 
 impl Default for RpcEngineConfig {
@@ -88,6 +89,10 @@ impl Default for RpcEngineConfig {
             // Back-off after the transport reports no message. The same 1 ms
             // the engine used before the value became configuration.
             idle_sleep: Duration::from_millis(1),
+            // Hung-renderer silence threshold: a responsive page answers a
+            // minimal liveness probe in a few milliseconds; 3 s separates a
+            // hung renderer from a missing element cleanly.
+            page_silent_after: Duration::from_secs(3),
         }
     }
 }
@@ -116,6 +121,14 @@ impl RpcEngineConfig {
         self
     }
 
+    /// Set how long the page may remain silent on a liveness probe before
+    /// reporting [`BrowserError::HungRenderer`].
+    #[must_use]
+    pub fn with_page_silent_after(mut self, threshold: Duration) -> Self {
+        self.page_silent_after = threshold;
+        self
+    }
+
     /// The budget of one command.
     #[must_use]
     pub fn call_timeout(&self) -> Duration {
@@ -133,6 +146,39 @@ impl RpcEngineConfig {
     pub fn idle_sleep(&self) -> Duration {
         self.idle_sleep
     }
+
+    /// How long the page may remain silent before being classified as hung.
+    #[must_use]
+    pub fn page_silent_after(&self) -> Duration {
+        self.page_silent_after
+    }
+}
+
+/// Classify a timed-out operation using the result of a bounded renderer liveness probe.
+///
+/// Returns [`BrowserError::HungRenderer`] when the probe itself timed out,
+/// [`BrowserError::ConnectionLost`] when the transport closed, or
+/// [`BrowserError::Timeout`] when the renderer is alive and only the waited condition expired.
+#[must_use]
+pub fn classify_timeout_or_hung_renderer(
+    op: &str,
+    liveness_result: &Result<Value>,
+    silent_after: Duration,
+    original_timeout: Duration,
+) -> BrowserError {
+    match liveness_result {
+        Err(BrowserError::Timeout { .. }) => BrowserError::HungRenderer {
+            op: op.to_owned(),
+            silent_for_ms: u64::try_from(silent_after.as_millis()).unwrap_or(u64::MAX),
+        },
+        Err(BrowserError::ConnectionLost { reason }) => BrowserError::ConnectionLost {
+            reason: reason.clone(),
+        },
+        _ => BrowserError::Timeout {
+            op: op.to_owned(),
+            after_ms: u64::try_from(original_timeout.as_millis()).unwrap_or(u64::MAX),
+        },
+    }
 }
 
 /// JSON-RPC engine: one WebSocket connection, one reader thread, `id`→pending
@@ -147,6 +193,7 @@ pub struct RpcEngine {
     last_reader_error: Arc<Mutex<Option<String>>>,
     reader: Option<JoinHandle<()>>,
     call_timeout: Duration,
+    page_silent_after: Duration,
 }
 
 impl RpcEngine {
@@ -242,7 +289,14 @@ impl RpcEngine {
             last_reader_error,
             reader: Some(reader),
             call_timeout: config.call_timeout,
+            page_silent_after: config.page_silent_after,
         })
+    }
+
+    /// Return the configured hung-renderer silence threshold.
+    #[must_use]
+    pub fn page_silent_after(&self) -> Duration {
+        self.page_silent_after
     }
 
     /// The reason this connection is closed, or `None` while it is alive.

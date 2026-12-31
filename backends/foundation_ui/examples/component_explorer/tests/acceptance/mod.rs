@@ -104,6 +104,8 @@ mod shell_scroll_android;
 #[path = "controls/slider/live.rs"]
 mod slider;
 #[cfg(feature = "server")]
+mod stories;
+#[cfg(feature = "server")]
 pub(crate) mod support;
 #[cfg(feature = "server")]
 #[path = "controls/switch/live.rs"]

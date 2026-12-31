@@ -300,6 +300,7 @@ fn capture_switch_theme_sections(
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn switch_android_capture_sections() {
     let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(

@@ -560,6 +560,7 @@ mod macos_live {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn alert_dialog_ios_capture_sections() {
         let visual_driver = IosVisualDriver::default();
         assert!(

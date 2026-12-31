@@ -547,6 +547,7 @@ function syncCodeEditorSurface(doc, ta) {
 }
 
 function syncCodeEditorsAndDiffs(doc) {
+  if (!doc?.querySelectorAll) return;
   for (const ta of doc.querySelectorAll("textarea.editor-code-surface")) {
     syncCodeEditorSurface(doc, ta);
   }
@@ -892,6 +893,7 @@ function installAnchoredPopoverWiring(doc) {
 }
 
 function syncRadioGroups(doc) {
+  if (!doc?.querySelectorAll) return;
   for (const group of doc.querySelectorAll(".ewe-radio-group")) {
     if (!group.getAttribute("role")) group.setAttribute("role", "radiogroup");
     const inputs = Array.from(group.querySelectorAll('input[type="radio"]'));
@@ -927,6 +929,7 @@ function syncRadioGroups(doc) {
 }
 
 function syncTimeFields(doc) {
+  if (!doc?.querySelectorAll) return;
   for (const group of doc.querySelectorAll(".time-segments")) {
     if (wiredTimeFields.has(group)) continue;
     wiredTimeFields.add(group);
@@ -1003,6 +1006,7 @@ function isTabButtonSelected(button) {
 }
 
 function syncTabStrips(doc) {
+  if (!doc?.querySelectorAll) return;
   for (const strip of doc.querySelectorAll(".tabs-strip")) {
     const buttons = tabStripButtons(strip);
     if (buttons.length === 0) continue;
@@ -1066,6 +1070,7 @@ function isCarouselControlEnabled(button) {
 }
 
 function syncCarouselViewports(doc) {
+  if (!doc?.querySelectorAll) return;
   for (const viewport of doc.querySelectorAll(".carousel-viewport")) {
     if (wiredCarouselViewports.has(viewport)) continue;
     wiredCarouselViewports.add(viewport);
@@ -1743,7 +1748,7 @@ function installTreeWiring(doc) {
   doc.__eweTreeWiring = true;
 
   const resolveTreeRow = target => {
-    if (!(target instanceof Element)) return null;
+    if (!target || typeof target.closest !== "function") return null;
     const direct = target.closest?.(".tree-file-row, .tree-item");
     if (direct) return direct;
     const holder = target.closest?.(".button-with-content");

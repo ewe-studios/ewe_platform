@@ -307,6 +307,7 @@ fn capture_slider_theme_sections(
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn slider_android_capture_sections() {
     let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(

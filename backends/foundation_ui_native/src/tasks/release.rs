@@ -361,6 +361,9 @@ pub(super) async fn publish(ctx: TaskContext, args: Publish) -> TaskResult {
         args.public_key.as_deref(),
     )
     .await;
+    // Release the flock explicitly before closing so an in-flight fork/exec in
+    // another thread cannot keep the open file description locked.
+    let _ = lock.unlock();
     drop(lock);
     result
 }

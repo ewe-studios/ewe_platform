@@ -235,9 +235,9 @@ impl<D: ChartPanel> GallerySteps<D> {
         assert_ne!(palettes[0].dark, palettes[1].dark);
         for palette in palettes {
             let ink = if palette.dark {
-                0x2626_2699
+                0xF4F4_F75C
             } else {
-                0xE5E5_E599
+                0x4755_695C
             };
             assert_eq!(palette.charts.len(), 4);
             for card in &palette.charts {

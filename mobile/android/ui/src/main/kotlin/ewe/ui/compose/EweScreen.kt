@@ -566,6 +566,10 @@ private fun RenderContent(
                             m.heightIn(min = minH)
                         } else if (isFlexibleEditorBar || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack))) {
                             m.heightIn(min = h.dp)
+                        } else if (record.kind == NodeKind.TEXT_INPUT &&
+                            ("text-input-large" in classes || "kit-form-h-lg" in classes)
+                        ) {
+                            m.height(maxOf(h, 54f).dp)
                         } else {
                             m.height(h.dp)
                         }
@@ -919,6 +923,7 @@ private fun RenderContent(
                             appearance = appearance,
                             classes = classes.toSet(),
                             readings = readings,
+                            dark = dark,
                         )
                     } else {
                         EweDrawingSurface(
@@ -1281,11 +1286,19 @@ private fun RenderContent(
                             resolvedTriggerBorder?.let { spec ->
                                 boxModifier = boxModifier.eweBorder(spec, triggerShape)
                             }
+                            fun hasDescendantId(node: NodeRecord, targetId: String): Boolean {
+                                if (node.props[PropId.ID]?.label == targetId) return true
+                                return node.children.any { cid ->
+                                    store.record(cid)?.let { hasDescendantId(it, targetId) } == true
+                                }
+                            }
+                            val hasRichCheckChild = triggerName != null && hasDescendantId(record, "$triggerName-check")
                             val isMenuCheckbox = "menu-checkbox" in combinedTriggerClasses ||
                                 "kit-menu-checkable" in combinedTriggerClasses ||
-                                triggerAppearance.menuCheckedSymbol != null
-                            val isCheckedFlag = buttonTrigger.flag(PropId.CHECKED)
-                            val hasCheckedProp = buttonTrigger.props.containsKey(PropId.CHECKED)
+                                triggerAppearance.menuCheckedSymbol != null ||
+                                hasRichCheckChild
+                            val isCheckedFlag = buttonTrigger.flag(PropId.CHECKED) || hasRichCheckChild
+                            val hasCheckedProp = buttonTrigger.props.containsKey(PropId.CHECKED) || hasRichCheckChild
                             val triggerRole = if (isMenuCheckbox) Role.Checkbox else Role.Button
                             if (triggerName != null) {
                                 boxModifier = boxModifier.testTag(triggerName).semantics { testTagsAsResourceId = true }
@@ -1301,7 +1314,8 @@ private fun RenderContent(
                                     if (triggerLabel.isNotBlank()) contentDescription = triggerLabel
                                     role = triggerRole
                                     if (!triggerEnabled) disabled()
-                                    if (isMenuCheckbox) {
+                                    if (isMenuCheckbox || (insideMenuPopup && hasCheckedProp)) {
+                                        role = Role.Checkbox
                                         toggleableState = if (isCheckedFlag) ToggleableState.On else ToggleableState.Off
                                     } else if (hasCheckedProp) {
                                         selected = isCheckedFlag
@@ -1563,8 +1577,41 @@ private fun RenderContent(
                                                             color = MaterialTheme.colorScheme.onSurface,
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .padding(bottom = 12.dp),
+                                                                .padding(bottom = if (rawSelected != null) 4.dp else 12.dp),
                                                         )
+                                                        if (rawSelected != null && prefix.isNotEmpty()) {
+                                                            Text(
+                                                                text = rawSelected,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .padding(bottom = 8.dp)
+                                                                    .testTag("$prefix-value")
+                                                                    .semantics { testTagsAsResourceId = true },
+                                                            )
+                                                        }
+                                                        val timeReportText = if (prefix.startsWith("date-picker-")) {
+                                                            store.nodes
+                                                                .firstOrNull { it.props[PropId.ID]?.label == "date-picker-time-value" }
+                                                                ?.text
+                                                                ?.trim()
+                                                                ?.takeIf { it.isNotEmpty() }
+                                                        } else {
+                                                            null
+                                                        }
+                                                        if (timeReportText != null && (prefix.endsWith("-minute") || prefix.endsWith("-seconds") || prefix.endsWith("-twelve"))) {
+                                                            Text(
+                                                                text = timeReportText,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .padding(bottom = 8.dp)
+                                                                    .testTag("date-picker-time-value")
+                                                                    .semantics { testTagsAsResourceId = true },
+                                                            )
+                                                        }
                                                         HorizontalDivider(
                                                             modifier = Modifier.padding(bottom = 12.dp),
                                                             thickness = 1.dp,
@@ -1788,6 +1835,8 @@ private fun RenderContent(
                                         isJoinedGroup ||
                                         isRowReverse ||
                                         needsNarrowHorizontalScroll ||
+                                        "form-row" in classes ||
+                                        "kit-radio-billing-row" in classes ||
                                         classes.any {
                                             it.startsWith("calendar-") ||
                                                 it == "avatar-portraits" ||
@@ -1807,7 +1856,7 @@ private fun RenderContent(
                                         NodeAppearance(it, style, dark, narrow).flexBasis != null
                                     }
                                     val narrowFormRow = LocalConfiguration.current.screenWidthDp < 500 &&
-                                        "form-row" in classes && flowNodes.size >= 2
+                                        "form-row" in classes && flowNodes.size >= 3
                                     val wrapIntoSingleColumn = narrowFormRow || (
                                         narrow && appearance.flexWrap && !useHorizontalScroll && !skipAutoWrap && (
                                             "explorer-chart-cases" in classes ||
@@ -1949,6 +1998,7 @@ private fun RenderContent(
                                                                 isSwatchRow -> Modifier.weight(1f).aspectRatio(1f)
                                                                 isPickerHexRow && childRecord.kind == NodeKind.TEXT_INPUT -> Modifier.weight(1f)
                                                                 !useHorizontalScroll && grow != null && grow > 0f -> Modifier.weight(grow)
+                                                                !useHorizontalScroll && ("form-row" in classes || "kit-radio-billing-row" in classes) -> Modifier.weight(1f)
                                                                 isCarouselControlsX && "carousel-viewport" in childClasses -> Modifier.weight(1f, fill = false)
                                                                 !useHorizontalScroll && childRecord.id == flexBodyId -> Modifier.weight(1f, fill = false)
                                                                 else -> Modifier
@@ -2217,7 +2267,12 @@ private fun RenderContent(
                         if (record.kind == NodeKind.SUBMIT_BUTTON && formInputs != null) {
                             formInputs.submit(record, parent, store::record, bridge)
                         } else {
-                            val value = record.props[PropId.VALUE]?.label.orEmpty()
+                            val rawValue = record.props[PropId.VALUE]?.label.orEmpty()
+                            val value = if ("time-segment" in classes && rawValue.isNotEmpty() && ':' !in rawValue) {
+                                "$rawValue:up"
+                            } else {
+                                rawValue
+                            }
                             val onAccepted: (() -> Unit)? = if ("clipboard-copy-value" in classes) {
                                 { writeAndroidClipboard(androidContext, value) }
                             } else null
@@ -2244,7 +2299,8 @@ private fun RenderContent(
                     val isTextLinkButton = "breadcrumb-route" in classes || "external-link" in classes
                     val isMenuCheckbox = "menu-checkbox" in classes ||
                         "kit-menu-checkable" in classes ||
-                        appearance.menuCheckedSymbol != null
+                        appearance.menuCheckedSymbol != null ||
+                        (insideMenuPopup && record.props.containsKey(PropId.CHECKED))
                     val isCheckedFlag = record.flag(PropId.CHECKED)
                     val hasCheckedProp = record.props.containsKey(PropId.CHECKED)
                     val buttonRole = if (isMenuCheckbox) Role.Checkbox else Role.Button
@@ -3200,6 +3256,30 @@ private fun collectChartReadings(store: NodeStore, canvasNode: NodeRecord): Map<
     return out
 }
 
+/** Keep chart net lines and plot grid rules legible on Light and Dark cards. */
+internal fun ensureGridContrast(color: Color, dark: Boolean, isRadar: Boolean): Color {
+    val bgR = if (dark) 36f else 234f
+    val bgG = if (dark) 36f else 235f
+    val bgB = if (dark) 41f else 240f
+    val r = color.red * 255f
+    val g = color.green * 255f
+    val b = color.blue * 255f
+    val a = color.alpha
+    val compR = r * a + bgR * (1f - a)
+    val compG = g * a + bgG * (1f - a)
+    val compB = b * a + bgB * (1f - a)
+    val bgLuma = 0.2126f * bgR + 0.7152f * bgG + 0.0722f * bgB
+    val blendedLuma = 0.2126f * compR + 0.7152f * compG + 0.0722f * compB
+    val signedDelta = if (dark) blendedLuma - bgLuma else bgLuma - blendedLuma
+    return if (isRadar) {
+        if (signedDelta >= 38f) color
+        else if (dark) Color(244, 244, 247, 92) else Color(71, 85, 105, 92)
+    } else {
+        if (signedDelta >= 22f) color
+        else if (dark) Color(244, 244, 247, 46) else Color(71, 85, 105, 46)
+    }
+}
+
 @Composable
 private fun DrawingCanvas(
     drawing: DrawingSpec,
@@ -3209,6 +3289,7 @@ private fun DrawingCanvas(
     appearance: NodeAppearance? = null,
     classes: Set<String> = emptySet(),
     readings: Map<String, String> = emptyMap(),
+    dark: Boolean = isSystemInDarkTheme(),
 ) {
     val interactive = drawing.marks.size > 1 && "icon" !in classes && "decorative-icon" !in classes
     var selectedMark by remember(drawing) { mutableStateOf<Triple<String, String, Offset>?>(null) }
@@ -3360,7 +3441,7 @@ private fun DrawingCanvas(
 
             // 1. Paint background plot grid when configured in theme.
             val gridIntervals = appearance?.plotGridIntervals ?: 0
-            val gridColor = appearance?.plotGridColor
+            val gridColor = appearance?.plotGridColor?.let { ensureGridContrast(it, dark, isRadar = false) }
             if (gridIntervals > 0 && gridColor != null) {
                 val vertical = appearance.plotGridVertical
                 val extent = if (vertical) scaleX else scaleY
@@ -3368,7 +3449,9 @@ private fun DrawingCanvas(
                 val gBottom = appearance.plotGridBottom * density
                 val spanLen = (extent - gTop - gBottom).coerceAtLeast(0f)
                 val axisIdx = (appearance.plotGridAxis ?: gridIntervals).coerceIn(0, gridIntervals)
-                val axisColor = appearance.plotGridAxisColor ?: gridColor
+                val axisColor = (appearance.plotGridAxisColor ?: gridColor).let {
+                    ensureGridContrast(it, dark, isRadar = false)
+                }
                 val dashEffect = if (appearance.plotGridDashed) {
                     PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 2.dp.toPx()), 0f)
                 } else null
@@ -3416,7 +3499,7 @@ private fun DrawingCanvas(
                 val b = ((mark.colorRgba shr 8) and 0xFFu).toInt()
                 val a = (mark.colorRgba and 0xFFu).toInt()
                 var baseColor = when {
-                    isGrid && drawingGridColor != null -> drawingGridColor
+                    isGrid -> ensureGridContrast(drawingGridColor ?: Color(r, g, b, a), dark, isRadar = true)
                     overrideColor != null -> overrideColor.copy(alpha = (a / 255f) * overrideColor.alpha)
                     else -> Color(r, g, b, a)
                 }

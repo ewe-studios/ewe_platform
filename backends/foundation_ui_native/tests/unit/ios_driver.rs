@@ -9,9 +9,10 @@ use std::{
 
 use foundation_ui_native::{
     infrastructure::testing::ios::{
-        find_recent_ips_crash_summary, parse_ips_crash_report, patch_xctestrun_attachment_policy,
-        prepare_xctestrun_for_session, IosCommand, IosCommandResponse, IosDriverConfig,
-        IosFailureDiagnosticBundle, IosRelaunchConfig, IpsCrashSummary, Mailbox, MailboxConfig,
+        capture_stall_diagnostics, find_recent_ips_crash_summary, parse_ips_crash_report,
+        patch_xctestrun_attachment_policy, prepare_xctestrun_for_session, BackboarddTouchWatch,
+        IosCommand, IosCommandResponse, IosDriverConfig, IosFailureDiagnosticBundle,
+        IosRelaunchConfig, IpsCrashSummary, Mailbox, MailboxConfig,
     },
     inspect::visual::VisualRenderMode,
     tasks::device::ios::Simulator,
@@ -505,4 +506,37 @@ fn phase3_failure_diagnostic_bundle_format_and_write() {
     assert!(tail_path.is_file());
     let tail_text = fs::read_to_string(tail_path).expect("read diagnostic tail");
     assert!(tail_text.contains("sim log line 1"));
+}
+
+#[test]
+fn phase5_ios_backboardd_touch_watch_and_stall_diagnostics() {
+    let sample_log = "2026-12-30 backboardd: normal touch began\n\
+        2026-12-30 backboardd: ignoring event from unknown senderID 0x1234\n\
+        2026-12-30 backboardd: digitizer did disappear unexpectedly [pathIndex=1]\n";
+    let events = BackboarddTouchWatch::scan_log_slice(sample_log);
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[0].pattern, "unknown senderID");
+    assert_eq!(events[1].pattern, "digitizer did disappear [pathIndex]");
+    assert!(BackboarddTouchWatch::has_dropped_touch(sample_log));
+    assert!(!BackboarddTouchWatch::has_dropped_touch(
+        "2026-12-30 backboardd: normal touch ended\n"
+    ));
+
+    // Verify bounded stall diagnostics captures process list under tiny byte cap without hanging.
+    let cfg = IosDriverConfig::default()
+        .with_stall_sample_seconds(1)
+        .with_stall_diagnostics_timeout(Duration::from_secs(2))
+        .with_stall_diagnostics_max_bytes(512);
+    assert_eq!(cfg.stall_sample_seconds, 1);
+    assert_eq!(cfg.stall_diagnostics_max_bytes, 512);
+
+    let diag = capture_stall_diagnostics(
+        u32::MAX, // non-existent PID exits sample immediately
+        cfg.stall_sample_seconds,
+        cfg.stall_diagnostics_timeout,
+        cfg.stall_diagnostics_max_bytes,
+    );
+    assert_eq!(diag.pid, u32::MAX);
+    assert!(diag.process_list.len() <= cfg.stall_diagnostics_max_bytes);
+    assert!(diag.format_summary().contains("iOS stall diagnostics"));
 }

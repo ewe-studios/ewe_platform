@@ -343,6 +343,7 @@ fn capture_radio_size_variants(
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn radio_android_capture_sections() {
     let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(

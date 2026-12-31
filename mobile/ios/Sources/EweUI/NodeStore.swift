@@ -252,7 +252,19 @@ import Observation
       parent.children.append(childID)
     }
     child.parent = parentID
+    if let childKey = child.props[.id]?.description ?? child.inferredIdentity {
+      propagateInferredIdentity(childKey, startingAt: parent)
+    }
+  }
 
+  func propagateInferredIdentity(_ key: String, startingAt start: NodeRecord?) {
+    var current = start
+    while let container = current, container.kind == .stack, container.props[.id] == nil,
+      container.inferredIdentity == nil
+    {
+      container.inferredIdentity = key
+      current = container.parent.flatMap { records[$0] }
+    }
   }
   func remove(_ id: UInt32, _ row: Int) {
     guard let node = get(id, row) else { return }

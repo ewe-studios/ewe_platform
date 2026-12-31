@@ -126,6 +126,7 @@ impl LiveCheckboxPanel for AndroidCheckbox {
         ready(())
     }
 
+    #[allow(clippy::too_many_lines)]
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::Title(expected) => {
