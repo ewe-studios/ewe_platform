@@ -274,5 +274,10 @@ path = "examples/manual_claude_router.rs"
 name = "manual_openrouter"
 path = "examples/manual_openrouter.rs"
 
+[[example]]
+name = "agentic_v2_durable"
+path = "examples/agentic_v2_durable.rs"
+required-features = ["multi", "testing"]
+
 [lints]
 workspace = true

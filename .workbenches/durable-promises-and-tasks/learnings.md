@@ -28,6 +28,7 @@
 | L22 | Story 15 opt-in PromiseDocument::Cas wiring, zero-migration metadata decoding, and lockfile updates | Story 15 | 2026-12-30 |
 | L23 | Story 16 action routing, unscoped worker wire sentinel, approval stream rollback, and Wasm mutex guards | Story 16 | 2026-12-30 |
 | L24 | Story 17 durable agentic_v2 runtime, DurableStream adapter, and sandbox-free agentrpc v2 feature | Story 17 | 2026-12-30 |
+| L25 | Story 18 runnable examples, SimulatedClock wall-time setup, and cf-promise showcase subcommands | Story 18 | 2026-12-31 |
 
 ## L1
 
@@ -266,3 +267,11 @@ Story 17 (`17-durable-agentic-v2`) Step 2 settles and verifies these implementat
 - `ActionRegistry::register_instance` rejects dots in task names, so `register_builtin_agentic_v2_actions` maps canonical dotted tool names (`vfs.read`) to underscored task names (`vfs_read`) via a thin `DurableTask` adapter.
 - Gating `foundation_ai_agentrpc::v2` on an explicit `v2 = ["dep:foundation_ai", "dep:foundation_db"]` feature keeps `AgentRpcV2Service` independent of `foundation_sandbox` and `agent-storage`.
 - Explicit `foundation_compact` features (`crypto-blake3`, `crypto-ed25519`) in `foundation_ai/Cargo.toml` make BLAKE3 approval hashing and deterministic Ed25519 request signing available on both native and WebAssembly (Wasm) targets without adding lockfile dependencies.
+
+## L25
+
+Story 18 (`18-comprehensive-examples`) Steps 1 and 2 settle and verify these example and client lessons:
+
+- `SimulatedClock::new(duration)` initializes monotonic time while wall time starts at zero. Examples that compute absolute Unix millisecond deadlines must call `clock.advance_wall(...)` before creating approval or promise deadlines.
+- `DurableStream::read` returns `ReadPage { chunks, cursor }` and each `Chunk` exposes `.as_bytes()` rather than `AsRef<[u8]>`. Reading `"approval-requests"` directly decodes `BoundApprovalRequest` from `chunks[0].as_bytes()`.
+- Making the `cf-promise` native client subcommands optional (`#[command(subcommand)] command: Option<Command>`) adds showcase commands for holiday schedules, ancestry snapshots, external triggers, operational Dead-Letter Queue (DLQ) metrics, and Content-Addressed Storage (CAS) documents while keeping the default `--order-id` invocation unchanged and avoiding `Cargo.toml` or `Cargo.lock` edits.

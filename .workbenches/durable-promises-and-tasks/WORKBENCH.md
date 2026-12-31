@@ -22,11 +22,18 @@ See the [owner goal](GOAL.md).
 | 05 | Story 4: Task authoring and workers | story | 04 | complete |
 | 06 | Story 5: Child steps and handles | story | 05 | complete |
 | 07 | Story 6: Audit log and history | story | 06 | complete |
-| 08 | Story 7: Authoritative durable promise server | story | 07 | complete (live Cloudflare Edge verified) |
+| 08 | Story 7: Authoritative durable promise server | story | 07 | complete (merged to `master`, live Cloudflare Edge verified) |
 | 09 | Story 8: Delayed promises and schedules | story | 08 | complete (PR #3057) |
 | 10 | Story 9: Retries and quarantine | story | 09 | complete (PR #3057) |
 | 11 | Story 10: Ancestry group identifier | story | 10 | complete (PR #3057) |
-| 12 | Story 11: Module and crate alignment (`foundation_core::durable::streams`, `foundation_durables`) | story | 11 | active |
+| 12 | Story 11: Module alignment and Durable Streams hosts (`foundation_durables`) | story | 11 | complete |
+| 13 | Story 12: Cron holiday calendars and active date windows | story | 12 | complete |
+| 14 | Story 13: External triggers and operational Dead-Letter Queue (DLQ) metrics | story | 13 | complete |
+| 15 | Story 14: Server hooks and durable event streams | story | 14 | complete |
+| 16 | Story 15: Content-Addressed Storage (CAS) document attachments | story | 15 | complete |
+| 17 | Story 16: Action routing, scope isolation, and live authorization | story | 16 | complete |
+| 18 | Story 17: Durable `agentic_v2` runtime and `agentrpc` v2 facade | story | 17 | complete |
+| 19 | Story 18: Comprehensive runnable examples and `cf-promise` showcase | story | 18 | complete |
 
 ## Skills
 
@@ -60,6 +67,7 @@ Resolve paths from the installed ewe-skills package.
 
 ## Current focus
 
-Stories 1 through 10 are complete, with Stories 8 through 10 tracked in Pull Request (PR) #3057.
-Story 11 moves Durable Streams into `foundation_core::durable::streams` and renames `foundation_promise` to `foundation_durables` with `foundation_durables::promises`.
+All 18 stories are complete and verified.
+Stories 1 through 7 are merged to `master`.
+Stories 8 through 18 are complete on their feature branches with runnable examples and full verification.
 See [progress](progress.md).

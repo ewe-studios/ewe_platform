@@ -1,8 +1,10 @@
 # Releases
 
-Stories 1 through 10 are complete. Story 11 aligns module and crate names for durable primitives.
+All 18 stories are complete and verified.
+Stories 1 through 7 are merged to `master`.
+Stories 8 through 18 are complete on their feature branches.
 
-## Completed and active stories
+## Completed stories
 
 1. **Core durable promises and tasks**: Create promises with or without tasks, enforce deadlines, manage worker leases and fences, and settle state.
 2. **Intent-scoped naming and attached documents**: Build `{root_name}.{child}` and `{root_name}.{child}::{sub_child}` names, prefix tasks with `task:`, and store optional inline or external documents.
@@ -14,4 +16,11 @@ Stories 1 through 10 are complete. Story 11 aligns module and crate names for du
 8. **Delayed promises and schedules**: Support delayed `start_at` execution, recurring cron schedules, native Valtron scheduling, and Cloudflare DO alarm wakeups.
 9. **Retries and quarantine**: Classify retryable errors, compute deterministic backoff, and manage per-`(action_name, version, root_scope)` quarantine across stores and transports.
 10. **Ancestry group identifier**: Track flat `ancestry_group_id` snapshots and expose `get_ancestry_latest` across stores, `TaskContext`, ConnectRPC, and HTTP JSON routes.
-11. **Module and crate alignment**: Move Durable Streams to `foundation_core::durable::streams` and rename `foundation_promise` to `foundation_durables` with `foundation_durables::promises`.
+11. **Module alignment and Durable Streams hosts**: Move Durable Streams to `foundation_core::durable::streams`, rename `foundation_promise` to `foundation_durables`, and provide native, Worker, and client Durable Streams hosts.
+12. **Cron holiday calendars and active date windows**: Add `HolidayCalendar`, `HolidayPolicy`, and active date windows across `foundation_compact`, `foundation_core`, `foundation_db`, and `foundation_durables`.
+13. **External triggers and operational metrics**: Add trigger-gated promises, signed `trigger_promise`, operational Dead-Letter Queue (DLQ) metrics, dead-letter queries, and `TriggerStreamReader`.
+14. **Server hooks and durable event streams**: Add paginated promise and audit queries, `QuarantineAlertBridge`, segment-safe `PrefixRouter`, and Valtron `EventQueue`-backed stream event hooks.
+15. **Content-Addressed Storage (CAS) document attachments**: Wire opt-in `PromiseDocument::Cas(CasDocumentRef)` across `foundation_core`, `foundation_db`, and `foundation_durables` with zero schema migration.
+16. **Action routing, scope isolation, and live authorization**: Add `ActionRoutingTable`, worker scope isolation, `ScopeAuthorizer` and `CedarAuthorizer` enforcement, single-use approvals, and fail-closed mutation auditing.
+17. **Durable `agentic_v2` runtime and `agentrpc` v2 facade**: Implement `foundation_ai::agentic_v2` and `foundation_ai_agentrpc::v2` over durable promises, durable streams, bound BLAKE3 approvals, and non-escalating sub-agents.
+18. **Comprehensive runnable examples and `cf-promise` showcase**: Add runnable examples in `foundation_core`, `foundation_durables`, and `foundation_ai`, and extend the `cf-promise` native client and documentation for Stories 8 through 16.

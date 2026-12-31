@@ -116,6 +116,49 @@ cargo run --manifest-path backends/foundation_durables/examples/cf-promise/Cargo
 The first request triggers automatic registration of `worker-1`, `worker-2`, and `worker-3`.
 The client creates `order-100`, waits for settlement across the worker Durable Objects, and prints the SQLite audit trail.
 
+### Showcase Subcommands
+
+The native client exposes five subcommands for durable promise features from Stories 8 through 16:
+
+1. Create a recurring cron schedule that skips United States federal holidays (`HolidayCalendar::us_federal()`):
+
+```sh
+cargo run --manifest-path backends/foundation_durables/examples/cf-promise/Cargo.toml \
+  --bin client -- --url https://<your-worker>.workers.dev schedule \
+  --name daily-order-sync --cron "0 9 * * *" --timezone UTC
+```
+
+2. Create two chained promises in one `ancestry_group_id` and inspect `AncestrySnapshot`:
+
+```sh
+cargo run --manifest-path backends/foundation_durables/examples/cf-promise/Cargo.toml \
+  --bin client -- --url https://<your-worker>.workers.dev ancestry \
+  --group-id order-ancestry-group --prefix ancestry-order
+```
+
+3. Park an `await_external_trigger` task and wake it with `trigger_promise`:
+
+```sh
+cargo run --manifest-path backends/foundation_durables/examples/cf-promise/Cargo.toml \
+  --bin client -- --url https://<your-worker>.workers.dev trigger \
+  --root-id order-trigger-100 --trigger-payload webhook-approved --idempotency-key trigger-key-100
+```
+
+4. Query operational Dead-Letter Queue (DLQ) metrics (`get_operational_metrics`) and dead-letter records (`list_dead_letters`):
+
+```sh
+cargo run --manifest-path backends/foundation_durables/examples/cf-promise/Cargo.toml \
+  --bin client -- --url https://<your-worker>.workers.dev metrics --limit 20
+```
+
+5. Attach a Content-Addressed Storage (CAS) document reference (`PromiseDocument::Cas(CasDocumentRef)`) to a promise:
+
+```sh
+cargo run --manifest-path backends/foundation_durables/examples/cf-promise/Cargo.toml \
+  --bin client -- --url https://<your-worker>.workers.dev cas \
+  --root-id order-cas-100 --content-type application/pdf
+```
+
 ## Live Verification Status
 
 - Verified live on Cloudflare Edge (29 December 2026) from Apple Silicon macOS using `ewe_sandbox deploy --host promise-demo --name cf-promise backends/foundation_durables/examples/cf-promise` (`FROM ewe/Cloudflare:0.5.0`).
