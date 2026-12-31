@@ -25,8 +25,8 @@ use super::{
 };
 use crate::host_client::HOST_IDENTITY_BINDING;
 use crate::native::deploy::{
-    cloudflare_project_host, provisioning_fingerprint, worker_host_identity, CloudflareAccount,
-    CloudflareDeploymentError,
+    cloudflare_project_host, cloudflare_project_host_without_container, provisioning_fingerprint,
+    worker_host_identity, CloudflareAccount, CloudflareDeploymentError,
 };
 use crate::project_deploy::{
     storage::{DeploymentManager, DeploymentStore, DeploymentStoreProvider},
@@ -56,8 +56,8 @@ pub struct PersonalWorkerRequest<'a> {
     pub worker_upload: PathBuf,
     /// Project secret resolver.
     pub secrets: Arc<dyn SecretStore>,
-    /// Docker Engine that holds the prepared guest image.
-    pub engine: DockerClient,
+    /// Docker Engine that holds the prepared guest image when the plan names a container.
+    pub engine: Option<DockerClient>,
     /// Network client used by the provider operations.
     pub http: DynNetClient,
     /// Readiness limits.
@@ -226,25 +226,49 @@ impl FileRegistry<NativeFs> {
         validate_personal_inputs(with_cf_access, owner.owner(), team, &plan)?;
         let digest = owner.digest();
         let worker_name = format!("ewe-ph-{}", &digest[..56]);
+        let has_container = !plan.containers.is_empty();
+        if recovery.is_some() && !has_container {
+            return Err(invalid(
+                "container recovery does not apply to a Worker-only plan with no container",
+            ));
+        }
         if recovery.is_some_and(|name| !with_cf_access || name != worker_name) {
             return Err(invalid(
                 "confirm the exact protected Worker container application",
             ));
         }
         plan.worker.name.clone_from(&worker_name);
-        let [container] = plan.containers.as_mut_slice() else {
-            return Err(invalid(
-                "a personal Worker plan must name one sandbox container",
-            ));
-        };
-        container.name.clone_from(&worker_name);
-        let ContainerImage::LocalImage(image) = &container.image else {
-            return Err(invalid("the personal Worker needs a prepared Docker image"));
+        let container_image = match plan.containers.as_mut_slice() {
+            [] => None,
+            [container] => {
+                container.name.clone_from(&worker_name);
+                let ContainerImage::LocalImage(image) = &container.image else {
+                    return Err(invalid("the personal Worker needs a prepared Docker image"));
+                };
+                Some(image.clone())
+            }
+            _ => {
+                return Err(invalid(
+                    "a personal Worker plan accepts zero or one sandbox container",
+                ));
+            }
         };
         let verify_http = http.clone();
-        let host = cloudflare_project_host(engine, http, account, &worker_name, image)
-            .await
-            .map_err(Box::new)?;
+        let host = match container_image.as_deref() {
+            Some(image) => {
+                let Some(engine) = engine else {
+                    return Err(invalid(
+                        "Docker Engine is required to inspect the local guest image",
+                    ));
+                };
+                cloudflare_project_host(engine, http, account, &worker_name, image)
+                    .await
+                    .map_err(Box::new)?
+            }
+            None => cloudflare_project_host_without_container(http, account, &worker_name)
+                .await
+                .map_err(Box::new)?,
+        };
         if recovery.is_some() && host.image_id.is_none() {
             return Err(invalid(
                 "container recovery needs the original immutable local image",
@@ -325,16 +349,18 @@ impl FileRegistry<NativeFs> {
         } else {
             false
         };
-        if let Some(application) = host.api.application(&worker_name).await? {
-            if recovery.is_some() {
-                return Err(invalid(
-                    "a container application already occupies the recovery name",
-                ));
-            }
-            if journal.known_container(&worker_name).await.as_deref() != Some(&application.id) {
-                return Err(invalid(
-                    "a container already occupies the personal deployment name without a verified receipt; inspect the provider resource before retrying",
-                ));
+        if has_container {
+            if let Some(application) = host.api.application(&worker_name).await? {
+                if recovery.is_some() {
+                    return Err(invalid(
+                        "a container application already occupies the recovery name",
+                    ));
+                }
+                if journal.known_container(&worker_name).await.as_deref() != Some(&application.id) {
+                    return Err(invalid(
+                        "a container already occupies the personal deployment name without a verified receipt; inspect the provider resource before retrying",
+                    ));
+                }
             }
         }
         let existing_access = if with_cf_access {
@@ -527,10 +553,13 @@ impl FileRegistry<NativeFs> {
         let outcome = worker_publisher
             .deploy_prepared(deployment_ctx.clone(), plan, bundle)
             .await?;
-        let outcome = host
-            .wait_for_placement(ctx, &record.worker_name, outcome, limits)
-            .await
-            .map_err(Box::new)?;
+        let outcome = if has_container {
+            host.wait_for_placement(ctx, &record.worker_name, outcome, limits)
+                .await
+                .map_err(Box::new)?
+        } else {
+            outcome
+        };
         if outcome.worker_url != host.worker_url {
             return Err(Box::new(CloudflareDeploymentError::Verify {
                 outcome,
@@ -861,11 +890,17 @@ fn validate_personal_inputs(
             "a personal plan cannot attach pre-existing routes or shared storage",
         ));
     }
-    if !matches!(plan.containers.as_slice(), [container] if matches!(container.image, ContainerImage::LocalImage(_)))
-    {
-        return Err(invalid(
-            "the personal Worker needs one prepared Docker image",
-        ));
+    match plan.containers.as_slice() {
+        [] => {}
+        [container] if matches!(container.image, ContainerImage::LocalImage(_)) => {}
+        [_] => {
+            return Err(invalid("the personal Worker needs a prepared Docker image"));
+        }
+        _ => {
+            return Err(invalid(
+                "a personal Worker plan accepts zero or one sandbox container",
+            ));
+        }
     }
     validate(plan).map_err(Into::into)
 }

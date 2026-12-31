@@ -6,7 +6,7 @@ use std::sync::{Arc, OnceLock};
 
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
-    DeployError, DeployFuture, DeploymentPlan, SecretSource, SecretStore,
+    ContainerImage, DeployError, DeployFuture, DeploymentPlan, SecretSource, SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
@@ -354,6 +354,14 @@ async fn provision(
     let secrets = Arc::new(ProjectSecrets::from_plan(&manifest.plan)?);
     let upload = root.canonicalize_path_async(manifest.worker_upload).await?;
     let registry = FileRegistry::new(ctx, manifest.project, root)?;
+    let engine = if matches!(
+        manifest.plan.containers.as_slice(),
+        [container] if matches!(container.image, ContainerImage::LocalImage(_))
+    ) {
+        Some(DockerClient::connect_with_defaults()?)
+    } else {
+        None
+    };
     let mut candidate = registry
         .provision_personal_worker_candidate(
             ctx,
@@ -370,7 +378,7 @@ async fn provision(
                 plan: manifest.plan,
                 worker_upload: upload,
                 secrets,
-                engine: DockerClient::connect_with_defaults()?,
+                engine,
                 http: crate::native::deploy::deployment_http_client(&limits),
                 limits: &limits,
             },

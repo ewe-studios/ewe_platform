@@ -179,3 +179,7 @@ All active workers idle; waiting for owner choice between Option A (direct wrang
 ## 43 · active
 
 Reviewed wrangler-and-cf-plane-prep; wrangler 4.177.0 ready, Kiri ready, access_team=ewestudios, subdomain=trinoxf. Preparing control-plane artifacts while sandbox-workload-upgrade-builder finishes #3084.
+
+## 44 · active
+
+Reviewed #3084 commit 1b2c774a4a pushed and verified. Next: update example for Wrangler 4.177.0, build personal Cloudflare Access control-plane artifacts, launch interactive browser sign-in for trinoxf@gmail.com, and deploy cloudflare_worker live.
