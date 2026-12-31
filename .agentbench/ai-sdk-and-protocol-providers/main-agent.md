@@ -155,3 +155,7 @@ Reviewed antigravity-env-builder, verified live v1beta Deno/V8 run exit 0, pushe
 ## 37 · active
 
 Reviewed valtron-guard-builder, verified all tests and wasm32/clippy/fmt, pushed commit 9955da5b1c to PR #3076. All active workers completed; awaiting owner confirmation on foundation_jsonrpc wiring (foundation_ai + foundation_connectrpc only vs foundation_ui too).
+
+## 38 · active
+
+Reviewed foundation-jsonrpc-builder, filed #3080 for pre-existing file_tools_tests.rs Clippy warning, committed and pushed 656d814c38 to PR #3076. All requested work is complete.

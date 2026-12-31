@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 127,
+  "revision": 128,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -880,18 +880,9 @@
     },
     "sequence": 66,
     "last_event": 34,
-    "reviewed_through": 33,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 34,
-        "name": "foundation-jsonrpc-builder",
-        "status": "completed",
-        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/foundation-jsonrpc-builder.md",
-        "outcome": "fmt/clippy/wasm32 exit 0 across foundation_jsonrpc, foundation_connectrpc, and foundation_ai ACP/A2A targets; foundation_jsonrpc 5/5; foundation_ai ACP+A2A 25/25; foundation_connectrpc jsonrpc_reexport 2/2; foundation_ai_js_providers 20/20; foundation_ci list and plan exit 0; pre-existing file_tools_tests.rs:548 Clippy warning filed as #3080.",
-        "revision": 1
-      }
-    ]
+    "reviewed_through": 34,
+    "remaining_work": "none",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -900,7 +891,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 37,
+    "revision": 38,
     "resume_required": true,
     "pending": false,
     "history": [],
