@@ -45,6 +45,7 @@ mod select_input_editor;
 mod settings;
 #[cfg(feature = "stories")]
 mod stories;
+mod theme;
 #[cfg(feature = "components")]
 mod tree;
 #[cfg(feature = "components")]

@@ -1,6 +1,9 @@
 //! Browse component demonstrations and workflow cases in one document.
 
-use crate::components::{fields::FOCUS_ON_UPDATE_CLASS, Button, Tab, TextInput};
+use crate::components::{
+    fields::FOCUS_ON_UPDATE_CLASS, Button, CardListPresentation, MasterDetailShell, NativeCardList,
+    NativeDetailStyle, ShellLayoutMode, SplitView, Tab, TextInput,
+};
 use foundation_context::Ctx;
 #[cfg(not(target_family = "wasm"))]
 use foundation_errstacks::ErrorTrace;
@@ -295,42 +298,49 @@ impl<const SERVER: bool> RenderPlatform for SelectSection<SERVER> {
     }
 }
 
+fn explorer_shell(ctx: &Context) -> MasterDetailShell {
+    MasterDetailShell::new(
+        "component-layout",
+        "component-sidebar",
+        "panel-region",
+        ShellLayoutMode::for_surface(native_desktop(ctx), native_ios(ctx)),
+    )
+    .with_layout_class("explorer-panels")
+    .with_master_classes(
+        "gallery-layout remembered-view",
+        "explorer-sidebar remembered-view",
+    )
+    .with_rail_wrapper_class("gallery-controls")
+    .with_main_wrapper_class("gallery-main")
+    .with_results_scroll(
+        "component-results-scroll",
+        "explorer-results preserve-viewport",
+    )
+    .with_mobile_controls("catalog-controls", "explorer-controls", "16")
+    .with_desktop_detail_region_class("explorer-panel-region")
+}
+
 fn components_view<const SERVER: bool>(state: &Document, ctx: &Context, interactive: bool) -> Html {
     let (results, rail, _) = component_results::<SERVER>(state, ctx, interactive);
-    let detail = panel_region::<SERVER>(state, ctx);
-    if let Some(rail) = rail {
-        return foundation_ui_runtime::html! {
-            <Stack id="component-layout" class="explorer-panels">
-                <Stack id="component-sidebar" class="gallery-layout remembered-view" axis="horizontal" hidden={state.panel_open}>
-                    <Stack class="gallery-controls">{rail}</Stack>
-                    <Stack class="gallery-main">
-                        <Scroll id="component-results-scroll" class="explorer-results preserve-viewport">{results}</Scroll>
-                    </Stack>
-                </Stack>
-                {detail}
-            </Stack>
-        };
-    }
-    let search = interactive.then(|| search_field::<SERVER>(Section::Components, state, ctx));
-    let category = category_control::<SERVER>(state, ctx, Section::Components);
-    let results = if native_ios(ctx) {
-        results
+    let detail_region = panel_region::<SERVER>(state, ctx);
+    let shell = explorer_shell(ctx);
+    let mobile_controls = if rail.is_some() {
+        Vec::new()
     } else {
-        foundation_ui_runtime::html! {
-            <Scroll id="component-results-scroll" class="explorer-results preserve-viewport">{results}</Scroll>
+        let mut controls = Vec::new();
+        if interactive {
+            controls.push(search_field::<SERVER>(Section::Components, state, ctx));
         }
+        controls.push(category_control::<SERVER>(state, ctx, Section::Components));
+        controls
     };
-    foundation_ui_runtime::html! {
-        <Stack id="component-layout" class="explorer-panels" align="start">
-            <Stack id="component-sidebar" class="explorer-sidebar remembered-view" hidden={state.panel_open} align="start">
-                <Stack id="catalog-controls" class="explorer-controls" axis="horizontal" spacing="16">
-                    {search}{category}
-                </Stack>
-                {results}
-            </Stack>
-            {detail}
-        </Stack>
-    }
+    shell.render_with_detail_region(
+        state.panel_open,
+        rail,
+        mobile_controls,
+        results,
+        detail_region,
+    )
 }
 
 fn category_control<const SERVER: bool>(state: &Document, ctx: &Context, section: Section) -> Html {
@@ -520,11 +530,16 @@ fn component_results<const SERVER: bool>(
     } else {
         (None, None)
     };
-    let content = if native_ios(ctx) {
-        foundation_ui_runtime::html! { <List id="catalog-content" class="explorer-gallery explorer-results preserve-viewport" align="start" spacing="12">{cards}{no_match}</List> }
-    } else {
-        foundation_ui_runtime::html! { <Stack id="catalog-content" class="explorer-gallery" align="start" spacing="22">{cards}{no_match}</Stack> }
-    };
+    let content = NativeCardList::new(
+        "catalog-content",
+        CardListPresentation::for_native_list(native_ios(ctx)),
+    )
+    .with_list_class("explorer-gallery explorer-results preserve-viewport")
+    .with_stack_class("explorer-gallery")
+    .with_align("start")
+    .with_list_spacing("12")
+    .with_stack_spacing("22")
+    .render(cards, no_match);
     (content, rail, side_list)
 }
 
@@ -682,7 +697,7 @@ fn panel_supported<const SERVER: bool>(
     version.version >= VOCABULARY_VERSION
         || (panel.minimum_node_kind.0 <= version.max_node_kind
             && compatible_tree(
-                &panels::render::<SERVER>(panel, state, ctx.inner(), ctx.surface()),
+                &panels::render::<SERVER>(panel, state, ctx.inner(), ctx.surface(), ctx.platform()),
                 version,
             ))
 }
@@ -813,35 +828,46 @@ pub(super) fn replace_sample_target<const SERVER: bool>(
         .replace_named(&render, ctx.receiver(), &target, content, token.as_ref())
 }
 
+pub(super) fn replace_sample_target_and_focus<const SERVER: bool>(
+    ctx: &Context,
+    state: &mut Document,
+    key: &str,
+    site: panels::Site,
+    name: &str,
+    focus_target: Option<&str>,
+) -> ActionResult {
+    replace_sample_target::<SERVER>(ctx, state, key, site, name)?;
+    if ctx.surface() == MountSurface::Web {
+        if let Some(focus) = focus_target {
+            state
+                .mounted_view()?
+                .focus_web_named(ctx, ctx.receiver(), &site.name(focus))?;
+        }
+    }
+    Ok(())
+}
+
 fn panel_region<const SERVER: bool>(state: &Document, render: &Context) -> Html {
     let panel = state.panel_open.then(|| active_panel(state)).flatten();
-    let desktop = native_desktop(render);
-    let class = if desktop && panel.is_some() {
-        "explorer-panel-region"
-    } else {
-        ""
-    };
+    let shell = explorer_shell(render);
     let detail = panel.map(|panel| {
-        if desktop {
+        if shell.mode().is_split_pane() {
             let main = desktop_panel_detail::<SERVER>(panel, state, render, true);
             let sidebar = desktop::detail_sidebar::<SERVER>(state, render);
             let navigation = foundation_i18n::text!(render.inner(), "Components");
-            foundation_ui_runtime::html! {
-                <Stack id="panel-detail-layout" class="explorer-detail-layout" axis="horizontal">
-                    <Stack id="panel-side" class="explorer-detail-rail" axis="horizontal" spacing="0" a11y_label={navigation}>
-                        <Stack class="explorer-detail-navigation">
-                            {sidebar}
-                        </Stack>
-                        <Stack id="panel-side-divider" class="explorer-detail-divider"/>
-                    </Stack>
-                    {main}
-                </Stack>
-            }
+            SplitView::new("panel-detail-layout", "panel-side")
+                .with_class("explorer-detail-layout")
+                .with_side_class("explorer-detail-rail")
+                .with_side_spacing("0")
+                .with_side_a11y_label(navigation)
+                .with_navigation_class("explorer-detail-navigation")
+                .with_divider("panel-side-divider", "explorer-detail-divider")
+                .render(sidebar, main)
         } else {
             panel_detail::<SERVER>(panel, state, render)
         }
     });
-    foundation_ui_runtime::html! { <Stack id="panel-region" class={class}>{detail}</Stack> }
+    shell.render_detail_region(detail)
 }
 
 fn native_desktop(render: &Context) -> bool {
@@ -1276,15 +1302,7 @@ fn switch_desktop_detail<const SERVER: bool>(
 fn show_panel<const SERVER: bool>(ctx: &Context, state: &mut Document) -> ActionResult {
     live::refresh(ctx, state)?;
     let render = render_context(ctx, state);
-    let sidebar = if native_desktop(&render) {
-        foundation_ui_runtime::html! {
-            <Stack id="component-sidebar" class="gallery-layout remembered-view" axis="horizontal" hidden={state.panel_open}/>
-        }
-    } else {
-        foundation_ui_runtime::html! {
-            <Stack id="component-sidebar" class="explorer-sidebar remembered-view" hidden={state.panel_open} align="start"/>
-        }
-    };
+    let sidebar = explorer_shell(&render).render_master_visibility(state.panel_open);
     let panel = panel_region::<SERVER>(state, &render);
     let ios_view = native_ios(&render).then(|| catalog::<SERVER>(state, &render, true));
     let token = SERVER.then(|| state.action_value(""));
@@ -1398,7 +1416,7 @@ fn panel_detail<const SERVER: bool>(
     render: &Context,
 ) -> Html {
     let title = (panel.title)(render.inner());
-    let description = panel.description(render.inner());
+    let description = desktop_description(panel, render);
     let content = panel_content::<SERVER>(panel, state, render);
     let related = related_story::<SERVER>(state, panel.key, panel.related_story, false);
     if native_ios(render) {
@@ -1539,7 +1557,13 @@ fn detail_sample<const SERVER: bool>(
     state: &Document,
     render: &Context,
 ) -> Html {
-    let mut content = panels::render::<SERVER>(panel, state, render.inner(), render.surface());
+    let mut content = panels::render::<SERVER>(
+        panel,
+        state,
+        render.inner(),
+        render.surface(),
+        render.platform(),
+    );
     if render.surface() == MountSurface::Native
         && !(native_desktop(render)
             && (gallery_controls(panel.key) || matches!(panel.key, "Editor" | "EditorDiff")))
@@ -1548,50 +1572,17 @@ fn detail_sample<const SERVER: bool>(
             panel.category,
             panels::Category::Forms | panels::Category::Settings | panels::Category::Actions
         );
-        native_sample_style(&mut content, form_flow);
+        NativeDetailStyle::new()
+            .with_form_flow(form_flow)
+            .with_compact_field_id("number-input-quantity")
+            .apply(&mut content);
     }
     content
 }
 
 /// Prepend the neutral detail style so that a sample can override it.
 pub(super) fn sample_class(view: &mut Html, class: &str) {
-    if let Some((_, current)) = view
-        .attributes
-        .iter_mut()
-        .find(|(name, _)| name.name() == Some("class"))
-    {
-        *current = format!("{class} {current}").into();
-    } else {
-        view.attributes
-            .push(("class".into(), class.to_owned().into()));
-    }
-}
-
-pub(super) fn native_sample_style(view: &mut Html, form_flow: bool) {
-    let tag = view.tag.as_ref().and_then(|tag| tag.name());
-    let class = match tag {
-        Some("TextInput" | "SearchInput") => {
-            let compact = view.attributes.iter().any(|(name, value)| {
-                name.name() == Some("id") && value.as_ref() == "number-input-quantity"
-            });
-            Some(if compact {
-                "explorer-detail-field-compact"
-            } else {
-                "explorer-detail-field"
-            })
-        }
-        Some("Textarea") => Some("explorer-detail-textarea explorer-detail-field"),
-        Some("SubmitButton") => Some("explorer-detail-primary"),
-        Some("Button" | "CancelButton") => Some("explorer-detail-action"),
-        Some("Stack") if form_flow => Some("explorer-detail-flow"),
-        _ => None,
-    };
-    if let Some(class) = class {
-        sample_class(view, class);
-    }
-    for child in &mut view.children {
-        native_sample_style(child, form_flow);
-    }
+    NativeDetailStyle::prepend_class(view, class);
 }
 
 pub(super) fn refresh_panel<const SERVER: bool>(

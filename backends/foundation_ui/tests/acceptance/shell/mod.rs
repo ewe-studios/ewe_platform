@@ -1,7 +1,10 @@
 //! Verify `Shell` layout primitives, `ShellMarket` state, and Explorer `Shell` flows.
 
 use foundation_ui::components::{
-    navigation::{NavigationTab, Shell, Tabs},
+    navigation::{
+        CardListPresentation, MasterDetailShell, NativeCardList, NativeDetailStyle, NavigationTab,
+        Shell, ShellLayoutMode, SplitView, Tabs,
+    },
     Tab,
 };
 use foundation_ui_traits::{Html, HtmlTag};
@@ -131,6 +134,226 @@ fn shell_layout_primitives_render_containers_rows_sections_panes_and_workspace()
     assert_eq!(attr(&ws_styled, "id"), Some("ws-styled"));
     assert!(has_class(&ws_styled, "shell"));
     assert!(has_class(&ws_styled, "kit-shell-page"));
+}
+
+#[test]
+fn split_view_renders_sidebar_navigation_divider_and_main_pane() {
+    let split = SplitView::new("panel-detail-layout", "panel-side")
+        .with_class("explorer-detail-layout")
+        .with_side_class("explorer-detail-rail")
+        .with_side_spacing("0")
+        .with_side_a11y_label("Components")
+        .with_navigation_class("explorer-detail-navigation")
+        .with_divider("panel-side-divider", "explorer-detail-divider")
+        .render(
+            text_node("sidebar-tree", "Sidebar"),
+            text_node("panel-detail-main", "Main"),
+        );
+
+    assert_eq!(split.tag, Some(HtmlTag::from_name("Stack")));
+    assert_eq!(attr(&split, "id"), Some("panel-detail-layout"));
+    assert_eq!(attr(&split, "axis"), Some("horizontal"));
+    assert!(has_class(&split, "explorer-detail-layout"));
+    assert_eq!(split.children.len(), 2);
+
+    let side = find_by_id(&split, "panel-side").expect("sidebar pane");
+    assert_eq!(attr(side, "axis"), Some("horizontal"));
+    assert_eq!(attr(side, "spacing"), Some("0"));
+    assert_eq!(attr(side, "a11y_label"), Some("Components"));
+    assert!(has_class(side, "explorer-detail-rail"));
+    assert_eq!(side.children.len(), 2);
+    assert!(has_class(&side.children[0], "explorer-detail-navigation"));
+    assert!(find_by_id(&side.children[0], "sidebar-tree").is_some());
+
+    let divider = find_by_id(&split, "panel-side-divider").expect("divider");
+    assert!(has_class(divider, "explorer-detail-divider"));
+    assert!(find_by_id(&split, "panel-detail-main").is_some());
+}
+
+#[test]
+fn native_card_list_adapts_between_ios_list_and_stack_presentations() {
+    assert_eq!(
+        CardListPresentation::for_native_list(true),
+        CardListPresentation::NativeList
+    );
+    assert_eq!(
+        CardListPresentation::for_native_list(false),
+        CardListPresentation::Stack
+    );
+
+    let ios_list = NativeCardList::new("catalog-content", CardListPresentation::NativeList)
+        .with_list_class("explorer-gallery explorer-results preserve-viewport")
+        .with_stack_class("explorer-gallery")
+        .with_align("start")
+        .with_list_spacing("12")
+        .with_stack_spacing("22")
+        .render(vec![text_node("card-1", "Button")], None);
+    assert_eq!(ios_list.tag, Some(HtmlTag::from_name("List")));
+    assert_eq!(attr(&ios_list, "id"), Some("catalog-content"));
+    assert!(has_class(&ios_list, "explorer-results"));
+    assert!(has_class(&ios_list, "preserve-viewport"));
+    assert_eq!(attr(&ios_list, "align"), Some("start"));
+    assert_eq!(attr(&ios_list, "spacing"), Some("12"));
+    assert_eq!(ios_list.children.len(), 1);
+
+    let stack_list = NativeCardList::new("catalog-content", CardListPresentation::Stack)
+        .with_list_class("explorer-gallery explorer-results")
+        .with_stack_class("explorer-gallery")
+        .with_align("start")
+        .with_list_spacing("12")
+        .with_stack_spacing("22")
+        .render(Vec::new(), Some(text_node("empty-msg", "No matches")));
+    assert_eq!(stack_list.tag, Some(HtmlTag::from_name("Stack")));
+    assert_eq!(attr(&stack_list, "class"), Some("explorer-gallery"));
+    assert_eq!(attr(&stack_list, "spacing"), Some("22"));
+    assert!(find_by_id(&stack_list, "empty-msg").is_some());
+}
+
+#[test]
+fn master_detail_shell_adapts_across_desktop_ios_and_android_modes() {
+    assert_eq!(
+        ShellLayoutMode::for_surface(true, false),
+        ShellLayoutMode::SplitPane
+    );
+    assert_eq!(
+        ShellLayoutMode::for_surface(false, true),
+        ShellLayoutMode::MobileList
+    );
+    assert_eq!(
+        ShellLayoutMode::for_surface(false, false),
+        ShellLayoutMode::MobileStack
+    );
+
+    let make_shell = |mode| {
+        MasterDetailShell::new(
+            "component-layout",
+            "component-sidebar",
+            "panel-region",
+            mode,
+        )
+        .with_layout_class("explorer-panels")
+        .with_master_classes(
+            "gallery-layout remembered-view",
+            "explorer-sidebar remembered-view",
+        )
+        .with_rail_wrapper_class("gallery-controls")
+        .with_main_wrapper_class("gallery-main")
+        .with_results_scroll(
+            "component-results-scroll",
+            "explorer-results preserve-viewport",
+        )
+        .with_mobile_controls("catalog-controls", "explorer-controls", "16")
+        .with_desktop_detail_region_class("explorer-panel-region")
+    };
+
+    let desktop_shell = make_shell(ShellLayoutMode::SplitPane);
+    let desktop = desktop_shell.render(
+        true,
+        Some(text_node("desktop-rail", "Rail")),
+        Vec::new(),
+        text_node("catalog-content", "Cards"),
+        Some(text_node("detail-pane", "Detail")),
+    );
+    assert_eq!(attr(&desktop, "id"), Some("component-layout"));
+    assert_eq!(attr(&desktop, "align"), None);
+    let desktop_master = find_by_id(&desktop, "component-sidebar").expect("desktop master");
+    assert_eq!(attr(desktop_master, "axis"), Some("horizontal"));
+    assert_eq!(attr(desktop_master, "hidden"), Some("true"));
+    assert!(has_class(desktop_master, "gallery-layout"));
+    assert!(find_by_id(&desktop, "component-results-scroll").is_some());
+    assert!(find_by_id(&desktop, "desktop-rail").is_some());
+    let desktop_region = find_by_id(&desktop, "panel-region").expect("desktop detail region");
+    assert_eq!(attr(desktop_region, "class"), Some("explorer-panel-region"));
+    assert!(find_by_id(desktop_region, "detail-pane").is_some());
+    let desktop_closed_region = desktop_shell.render_detail_region(None);
+    assert_eq!(attr(&desktop_closed_region, "class"), Some(""));
+
+    let ios_shell = make_shell(ShellLayoutMode::MobileList);
+    let ios = ios_shell.render(
+        false,
+        None,
+        vec![text_node("search-box", "Search")],
+        text_node("catalog-content", "List"),
+        None,
+    );
+    assert_eq!(attr(&ios, "align"), Some("start"));
+    let ios_master = find_by_id(&ios, "component-sidebar").expect("ios master");
+    assert_eq!(attr(ios_master, "hidden"), Some("false"));
+    assert_eq!(attr(ios_master, "align"), Some("start"));
+    assert!(has_class(ios_master, "explorer-sidebar"));
+    assert!(find_by_id(&ios, "catalog-controls").is_some());
+    assert!(find_by_id(&ios, "component-results-scroll").is_none());
+    assert!(find_by_id(&ios, "catalog-content").is_some());
+
+    let android_shell = make_shell(ShellLayoutMode::MobileStack);
+    let android = android_shell.render(
+        false,
+        None,
+        vec![text_node("search-box", "Search")],
+        text_node("catalog-content", "Stack"),
+        Some(text_node("android-detail", "Detail")),
+    );
+    assert!(find_by_id(&android, "component-results-scroll").is_some());
+    let android_region = find_by_id(&android, "panel-region").expect("android detail region");
+    assert_eq!(attr(android_region, "class"), Some(""));
+    assert!(find_by_id(android_region, "android-detail").is_some());
+}
+
+#[test]
+fn native_detail_style_applies_typed_defaults_and_preserves_caller_overrides() {
+    let mut tree = Html::view_element("Stack", vec![("id".into(), "root".into())], false);
+    tree.children = vec![
+        Html::view_element(
+            "TextInput",
+            vec![
+                ("id".into(), "name-input".into()),
+                ("class".into(), "custom-field".into()),
+            ],
+            false,
+        ),
+        Html::view_element("TextInput", vec![("id".into(), "qty-input".into())], false),
+        Html::view_element("Textarea", vec![("id".into(), "notes".into())], false),
+        Html::view_element("SubmitButton", vec![("id".into(), "save".into())], false),
+        Html::view_element("Button", vec![("id".into(), "secondary".into())], false),
+        Html::view_element("CancelButton", vec![("id".into(), "cancel".into())], false),
+    ];
+
+    NativeDetailStyle::new()
+        .with_form_flow(true)
+        .with_compact_field_id("qty-input")
+        .apply(&mut tree);
+
+    assert_eq!(attr(&tree, "class"), Some("explorer-detail-flow"));
+    assert_eq!(
+        attr(find_by_id(&tree, "name-input").expect("name"), "class"),
+        Some("explorer-detail-field custom-field")
+    );
+    assert_eq!(
+        attr(find_by_id(&tree, "qty-input").expect("qty"), "class"),
+        Some("explorer-detail-field-compact")
+    );
+    assert_eq!(
+        attr(find_by_id(&tree, "notes").expect("notes"), "class"),
+        Some("explorer-detail-textarea explorer-detail-field")
+    );
+    assert_eq!(
+        attr(find_by_id(&tree, "save").expect("save"), "class"),
+        Some("explorer-detail-primary")
+    );
+    assert_eq!(
+        attr(find_by_id(&tree, "secondary").expect("secondary"), "class"),
+        Some("explorer-detail-action")
+    );
+    assert_eq!(
+        attr(find_by_id(&tree, "cancel").expect("cancel"), "class"),
+        Some("explorer-detail-action")
+    );
+
+    let mut no_flow = Html::view_element("Stack", vec![("id".into(), "plain".into())], false);
+    NativeDetailStyle::new()
+        .with_form_flow(false)
+        .apply(&mut no_flow);
+    assert_eq!(attr(&no_flow, "class"), None);
 }
 
 #[cfg(feature = "stories")]

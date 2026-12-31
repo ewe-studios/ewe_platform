@@ -8,13 +8,13 @@ use crate::components::{
         BarFill, BarOrigin, Candle, CandlestickChart, CartesianChart, ChartCategory, ChartSeries,
         LineShape, PieChart, PieSlice, RadarStyle, SankeyChart, SankeyLink, SankeyNode,
     },
-    menus::{Menu, MenuCommand, MenuEntry},
+    menus::{MenuCommand, MenuEntry, MenuPopupPlacement, ToolbarMenu},
     overlays::{Shimmer, Spinner},
     visuals::{
-        Avatar, AvatarGroup, AvatarSize, Badge, BadgeColor, BadgeContent, BadgeSize, BarChart,
-        BarValue, DescriptionEntry, DescriptionList, DrawingCommand, DrawingMark, Icon, Marker,
-        MarkerAlignment, MarkerVariant, RadarAxis, RadarChart, RadarSeries, Tag, TagShape,
-        TagStyle, TagVariant,
+        Avatar, AvatarGroup, AvatarGroupOverflowScroll, AvatarSize, Badge, BadgeColor,
+        BadgeContent, BadgeSize, BarChart, BarValue, DescriptionEntry, DescriptionList,
+        DrawingCommand, DrawingMark, Icon, Marker, MarkerAlignment, MarkerVariant, RadarAxis,
+        RadarChart, RadarSeries, Tag, TagShape, TagStyle, TagVariant,
     },
 };
 use crate::shared::carousel::{CarouselDirection, CarouselState};
@@ -330,7 +330,8 @@ fn size_toolbar<const SERVER: bool>(
                 sample_actions::action::<SERVER, Visuals>(),
                 sample_actions::value(key, command),
             )
-            .with_checked(size == option);
+            .with_checked(size == option)
+            .with_utility_classes("accordion-option avatar-choice");
             MenuEntry::Command(if SERVER {
                 item.with_action_state()
             } else {
@@ -340,28 +341,15 @@ fn size_toolbar<const SERVER: bool>(
         .collect();
     let trigger = sample_actions::button::<SERVER, Visuals>(key, "current-size", current)
         .with_utility_classes("kit-alert-trigger avatar-size-trigger");
-    let mut menu = Menu::new(
+    let menu = ToolbarMenu::new(
         sample_actions::name(key, "size-menu"),
         size_label,
         trigger,
         choices,
     )
+    .with_popup_placement(MenuPopupPlacement::TopRight)
+    .with_popup_classes("accordion-menu")
     .render(open);
-    if let Some(entries) = menu.children.get_mut(1) {
-        for choice in &mut entries.children {
-            crate::stories::explorer::catalog::sample_class(
-                choice,
-                "accordion-option avatar-choice",
-            );
-        }
-        crate::stories::explorer::catalog::sample_class(
-            entries,
-            &format!(
-                "accordion-menu popup-anchor-{} popup-top-right",
-                sample_actions::name(key, "current-size")
-            ),
-        );
-    }
     foundation_ui_runtime::html! {
         <Stack axis="horizontal" class="avatar-toolbar">{menu}</Stack>
     }
@@ -447,7 +435,7 @@ fn portrait_group(
     limit: usize,
     ellipsis: bool,
     size: AvatarSize,
-    extra_class: Option<&'static str>,
+    overflow_scroll: Option<AvatarGroupOverflowScroll>,
 ) -> Html {
     let members = PORTRAITS[..total]
         .iter()
@@ -459,10 +447,6 @@ fn portrait_group(
             )
         })
         .collect::<Vec<_>>();
-    let classes = match extra_class {
-        Some(extra) => format!("avatar-portraits {extra}"),
-        None => "avatar-portraits".to_owned(),
-    };
     let mut row = AvatarGroup::new(
         format!("avatar-{group}"),
         NonZeroUsize::new(limit).expect("Show at least one portrait"),
@@ -470,9 +454,12 @@ fn portrait_group(
     .with_size(size)
     .with_overlap()
     .with_reversed()
-    .with_utility_classes(classes);
+    .with_utility_classes("avatar-portraits");
     if ellipsis {
         row = row.with_ellipsis("avatar-ellipsis");
+    }
+    if let Some(scroll) = overflow_scroll {
+        row = row.with_overflow_scroll(scroll);
     }
     row.render(&members)
 }
@@ -540,15 +527,14 @@ fn avatar<const SERVER: bool>(
     let anonymous = picture("avatar-anonymous", 1, size.class());
     let placeholders = avatar_placeholders(size);
     let upper = portrait_group("default", 6, 3, false, size, None);
-    let lower = if surface == MountSurface::Native && size == AvatarSize::Large {
-        // Five overlapping portraits span 304 points. Leave four points before the 80-point overflow indicator.
-        let row = portrait_group("limited", 11, 5, true, size, Some("avatar-large-row"));
-        foundation_ui_runtime::html! {
-            <Scroll id="avatar-limited-scroll" class="avatar-group-scroll">{row}</Scroll>
-        }
-    } else {
-        portrait_group("limited", 11, 5, true, size, None)
-    };
+    // Five overlapping portraits span 304 points. Leave four points before the 80-point overflow indicator.
+    let lower_scroll = (surface == MountSurface::Native).then(|| AvatarGroupOverflowScroll {
+        scroll_id: "avatar-limited-scroll".into(),
+        scroll_classes: "avatar-group-scroll".into(),
+        row_class: Some("avatar-large-row".into()),
+        min_size: AvatarSize::Large,
+    });
+    let lower = portrait_group("limited", 11, 5, true, size, lower_scroll);
     let shape = picture("avatar-shape", 0, "avatar-shape");
     let style = picture("avatar-style", 2, "avatar-style");
     let image_title = foundation_i18n::text!(ctx, "Image");

@@ -4,7 +4,7 @@ use std::{borrow::Cow, collections::BTreeSet};
 
 use foundation_context::Ctx;
 use crate::{
-    components::{Button, Checkbox, CheckboxSize},
+    components::{Button, Checkbox, CheckboxLabelPlacement, CheckboxSize},
     shared::ui_base::CheckState,
 };
 use foundation_ui_runtime::{
@@ -129,33 +129,42 @@ fn control<const SERVER: bool>(
     }
 }
 
-pub(super) fn preview<const SERVER: bool>(selection: &Selection, ctx: &Ctx) -> Html {
-    let all_label = foundation_i18n::text!(ctx, "All files");
-    let notes_label = foundation_i18n::text!(ctx, "Notes");
-    let photos_label = foundation_i18n::text!(ctx, "Photos");
-    let all = control::<SERVER>(ALL, all_label.clone(), selection.size)
-        .render(selection.state(ALL), true);
-    let notes = control::<SERVER>(NOTES, notes_label.clone(), selection.size)
-        .render(selection.state(NOTES), true);
-    let photos = control::<SERVER>(PHOTOS, photos_label.clone(), selection.size)
-        .render(selection.state(PHOTOS), true);
+pub(super) fn preview<const SERVER: bool>(
+    selection: &Selection,
+    ctx: &Ctx,
+    surface: MountSurface,
+) -> Html {
+    let placement = CheckboxLabelPlacement::for_native(surface == MountSurface::Native);
+    let row_classes = (surface == MountSurface::Native).then_some("explorer-preview-checkbox-row");
+    let preview_row = |id: &'static str, label: Cow<'static, str>| {
+        let mut checkbox =
+            control::<SERVER>(id, label, selection.size).with_label_placement(placement);
+        if let Some(classes) = row_classes {
+            checkbox = checkbox.with_row_classes(classes);
+        }
+        checkbox.render(selection.state(id), true)
+    };
+    let all = preview_row(ALL, foundation_i18n::text!(ctx, "All files"));
+    let notes = preview_row(NOTES, foundation_i18n::text!(ctx, "Notes"));
+    let photos = preview_row(PHOTOS, foundation_i18n::text!(ctx, "Photos"));
     let mut body = foundation_ui_runtime::html! {
         <Stack id="checkbox-sample" align="start" spacing="12">
-            <Stack axis="horizontal" align="center" spacing="10"><Text>{all_label}</Text>{all}</Stack>
-            <Stack axis="horizontal" align="center" spacing="10"><Text>{notes_label}</Text>{notes}</Stack>
-            <Stack axis="horizontal" align="center" spacing="10"><Text>{photos_label}</Text>{photos}</Stack>
+            {all}
+            {notes}
+            {photos}
         </Stack>
     };
     if ctx
         .get::<Platform>()
         .is_some_and(|p| *p == Platform::Desktop)
     {
-        let locked = checkbox_row::<SERVER>(
-            selection,
-            MountSurface::Native,
+        let locked = control::<SERVER>(
             LOCKED,
             foundation_i18n::text!(ctx, "Locked file"),
-        );
+            selection.size,
+        )
+        .with_label_placement(CheckboxLabelPlacement::Inline)
+        .render(selection.state(LOCKED), false);
         let reset = gallery::command::<SERVER>(
             RESET,
             foundation_i18n::text!(ctx, "Reset example"),
@@ -327,49 +336,22 @@ pub(super) fn register<const SERVER: bool>(
     }
 }
 
-fn checkbox_row<const SERVER: bool>(
-    selection: &Selection,
-    surface: MountSurface,
-    id: &'static str,
-    label: Cow<'static, str>,
-) -> Html {
-    let mut checkbox = control::<SERVER>(id, label.clone(), selection.size);
-    if surface == MountSurface::Native && id != BARE {
-        checkbox = checkbox.with_visible_label();
-    }
-    let item = checkbox.render(
-        selection.state(id),
-        !matches!(id, LOCKED | DISABLED_ON | DISABLED_OFF),
-    );
-    if id == BARE || surface == MountSurface::Native {
-        item
+fn terms_help<const SERVER: bool>(ctx: &Ctx, action: String) -> Html {
+    let before = foundation_i18n::text!(ctx, "Read the");
+    let after = foundation_i18n::text!(ctx, "before continuing.");
+    let label = foundation_i18n::text!(ctx, "terms of service");
+    let link = Button::new(TERMS_LINK, label, action).as_link("terms");
+    let link = if SERVER {
+        link.with_action_state().render(true)
     } else {
-        foundation_ui_runtime::html! {
-            <Stack axis="horizontal" align="center" spacing="10"><Text>{label}</Text>{item}</Stack>
-        }
-    }
-}
-
-fn terms_help<const SERVER: bool>(ctx: &Ctx, surface: MountSurface, action: String) -> Html {
-    if surface == MountSurface::Native {
-        let before = foundation_i18n::text!(ctx, "Read the");
-        let after = foundation_i18n::text!(ctx, "before continuing.");
-        let label = foundation_i18n::text!(ctx, "terms of service");
-        let link = Button::new(TERMS_LINK, label, action).as_link("terms");
-        let link = if SERVER {
-            link.with_action_state().render(true)
-        } else {
-            link.render(true)
-        };
-        foundation_ui_runtime::html! {
-            <Stack id="checkbox-terms-help" axis="horizontal" align="center" spacing="4">
-                <Text id="checkbox-terms-before">{before}</Text>
-                {link}
-                <Text id="checkbox-terms-after">{after}</Text>
-            </Stack>
-        }
-    } else {
-        let help = foundation_i18n::text!(ctx, "Read the terms of service before continuing.");
-        foundation_ui_runtime::html! { <Text id="checkbox-terms-help">{help}</Text> }
-    }
+        link.render(true)
+    };
+    Checkbox::render_inline_link_help(
+        "checkbox-terms-help",
+        "checkbox-terms-before",
+        before,
+        link,
+        "checkbox-terms-after",
+        after,
+    )
 }

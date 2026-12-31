@@ -1,7 +1,12 @@
-//! Source styling, fold ranges, and completion helpers for a named code editor.
+//! Source styling, fold ranges, decoration tracking, and completion helpers for a named code editor.
 
-use alloc::{format, string::String, vec::Vec};
+use alloc::{borrow::Cow, collections::BTreeSet, format, string::String, vec, vec::Vec};
+use core::fmt::Write as _;
 use core::ops::Range;
+
+use foundation_ui_traits::{Html, HtmlText};
+
+use super::messages::Editor;
 
 /// Render a Rust buffer through the code editor surface.
 pub const CODE_EDITOR_CLASS: &str = "editor-code-view";
@@ -481,4 +486,341 @@ pub fn rust_folds(source: &str) -> Vec<Fold> {
     folds.sort_unstable_by_key(|fold| fold.first_line);
     folds.dedup_by_key(|fold| fold.first_line);
     folds
+}
+
+/// Reusable state for tracking collapsed Rust code fold lines.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct CodeFoldState {
+    folded: BTreeSet<usize>,
+}
+
+impl CodeFoldState {
+    /// Create an empty fold state with all blocks expanded.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            folded: BTreeSet::new(),
+        }
+    }
+
+    /// Return the set of currently folded zero-based starting line indices.
+    #[must_use]
+    pub const fn folded_lines(&self) -> &BTreeSet<usize> {
+        &self.folded
+    }
+
+    /// Return true when `line` is currently collapsed.
+    #[must_use]
+    pub fn is_folded(&self, line: usize) -> bool {
+        self.folded.contains(&line)
+    }
+
+    /// Toggle the fold at `line` when `source` contains a foldable block starting at `line`.
+    pub fn toggle(&mut self, source: &str, line: usize) -> bool {
+        if !rust_folds(source)
+            .iter()
+            .any(|fold| fold.first_line == line)
+        {
+            return false;
+        }
+        if !self.folded.remove(&line) {
+            self.folded.insert(line);
+        }
+        true
+    }
+
+    /// Discard folded lines that no longer start a foldable block in `source`.
+    pub fn sync_with_source(&mut self, source: &str) {
+        let folds = rust_folds(source);
+        self.folded
+            .retain(|line| folds.iter().any(|fold| fold.first_line == *line));
+    }
+
+    /// Return the utility classes for all currently folded lines.
+    #[must_use]
+    pub fn classes(&self) -> Vec<String> {
+        self.folded
+            .iter()
+            .map(|line| folded_line_class(*line))
+            .collect()
+    }
+}
+
+/// One named decoration mark tracked across buffer edits.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TrackedMark {
+    /// Visual role name used in `editor-mark-{role}-{start}-{end}`.
+    pub role: Cow<'static, str>,
+    /// Original baseline text restored if an undo brings the range back.
+    pub original: Cow<'static, str>,
+    /// Current tracked byte range inside the buffer.
+    pub range: Range<usize>,
+}
+
+/// Reusable state for tracking named decoration ranges across buffer edits and undo restoration.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct DecorationTrackState {
+    baseline: Cow<'static, str>,
+    marks: Vec<TrackedMark>,
+}
+
+impl DecorationTrackState {
+    /// Initialize tracked marks by locating each `(role, original)` substring in `baseline`.
+    #[must_use]
+    pub fn from_baseline(
+        baseline: impl Into<Cow<'static, str>>,
+        specs: &[(&'static str, &'static str)],
+    ) -> Self {
+        let baseline = baseline.into();
+        let marks = specs
+            .iter()
+            .filter_map(|&(role, original)| {
+                let start = baseline.find(original)?;
+                Some(TrackedMark {
+                    role: Cow::Borrowed(role),
+                    original: Cow::Borrowed(original),
+                    range: start..start + original.len(),
+                })
+            })
+            .collect();
+        Self { baseline, marks }
+    }
+
+    /// Return the tracked marks in registration order.
+    #[must_use]
+    pub fn marks(&self) -> &[TrackedMark] {
+        &self.marks
+    }
+
+    /// Update all tracked mark ranges after a buffer edit from `before` to `after`.
+    pub fn apply_edit(&mut self, before: &str, after: &str) {
+        for mark in &mut self.marks {
+            let removed = mark.range.start == mark.range.end;
+            mark.range = track_range(before, after, mark.range.clone());
+            if removed {
+                if let Some(start) = self.baseline.find(mark.original.as_ref()) {
+                    let restored = track_range(
+                        self.baseline.as_ref(),
+                        after,
+                        start..start + mark.original.len(),
+                    );
+                    if after.get(restored.clone()) == Some(mark.original.as_ref()) {
+                        mark.range = restored;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Return the utility classes for all non-empty tracked marks.
+    #[must_use]
+    pub fn classes(&self) -> Vec<String> {
+        self.marks
+            .iter()
+            .filter_map(|mark| decoration_mark_class(mark.role.as_ref(), &mark.range))
+            .collect()
+    }
+}
+
+/// Composite builder for rendering a code editor surface with folding, decorations, and completions.
+#[derive(Clone, Debug)]
+pub struct CodeEditorSurface {
+    name: Cow<'static, str>,
+    label: HtmlText,
+    content: Cow<'static, str>,
+    action: Cow<'static, str>,
+    read_only: bool,
+    base_classes: Cow<'static, str>,
+    code_highlighting: bool,
+    fold_classes: Vec<String>,
+    decorated: bool,
+    decoration_classes: Vec<String>,
+    completion_bindings: Option<String>,
+    extra_classes: Vec<Cow<'static, str>>,
+}
+
+impl CodeEditorSurface {
+    /// Create a code editor surface with its field identifier, label, buffer text, and action.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        content: impl Into<Cow<'static, str>>,
+        action: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            label: label.into(),
+            content: content.into(),
+            action: action.into(),
+            read_only: false,
+            base_classes: Cow::Borrowed("editor-code-surface"),
+            code_highlighting: false,
+            fold_classes: Vec::new(),
+            decorated: false,
+            decoration_classes: Vec::new(),
+            completion_bindings: None,
+            extra_classes: Vec::new(),
+        }
+    }
+
+    /// Set whether edits to the buffer are blocked.
+    #[must_use]
+    pub const fn with_read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
+    }
+
+    /// Replace the base surface classes.
+    #[must_use]
+    pub fn with_base_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.base_classes = classes.into();
+        self
+    }
+
+    /// Enable Rust syntax highlighting and attach active fold line classes.
+    #[must_use]
+    pub fn with_code_folds(mut self, folds: &CodeFoldState) -> Self {
+        self.code_highlighting = true;
+        self.fold_classes = folds.classes();
+        self
+    }
+
+    /// Enable decoration rendering and attach active tracked mark classes.
+    #[must_use]
+    pub fn with_decorations(mut self, decorations: &DecorationTrackState) -> Self {
+        self.decorated = true;
+        self.decoration_classes = decorations.classes();
+        self
+    }
+
+    /// Attach keyboard navigation, accept, and dismiss action bindings for completions.
+    #[must_use]
+    pub fn with_completion_bindings(
+        mut self,
+        up_action: &str,
+        down_action: &str,
+        accept_action: &str,
+        dismiss_action: &str,
+    ) -> Self {
+        self.completion_bindings = Some(completion_binding_classes(
+            up_action,
+            down_action,
+            accept_action,
+            dismiss_action,
+        ));
+        self
+    }
+
+    /// Append an extra utility class to the editor surface.
+    #[must_use]
+    pub fn with_extra_class(mut self, class: impl Into<Cow<'static, str>>) -> Self {
+        let class = class.into();
+        if !class.is_empty() {
+            self.extra_classes.push(class);
+        }
+        self
+    }
+
+    /// Compose the full space-separated utility class string for this editor surface.
+    #[must_use]
+    pub fn surface_classes(&self) -> String {
+        let mut classes = String::from(self.base_classes.as_ref());
+        for extra in &self.extra_classes {
+            let _ = write!(classes, " {extra}");
+        }
+        if self.code_highlighting {
+            classes.push(' ');
+            classes.push_str(CODE_EDITOR_CLASS);
+            for fold in &self.fold_classes {
+                let _ = write!(classes, " {fold}");
+            }
+        }
+        if let Some(bindings) = &self.completion_bindings {
+            let _ = write!(classes, " {bindings}");
+        }
+        if self.decorated {
+            classes.push(' ');
+            classes.push_str(DECORATED_EDITOR_CLASS);
+            for mark in &self.decoration_classes {
+                let _ = write!(classes, " {mark}");
+            }
+        }
+        classes
+    }
+
+    /// Render the underlying [`Editor`] with live updates and composed surface classes.
+    #[must_use]
+    pub fn render_live(&self, live_action: impl Into<Cow<'static, str>>) -> Html {
+        let mut editor = Editor::new(
+            self.name.clone(),
+            self.label.clone(),
+            self.content.clone(),
+            self.action.clone(),
+        );
+        editor.set_read_only(self.read_only);
+        editor.render_live(live_action, &self.surface_classes())
+    }
+}
+
+/// Reusable completion popup container combining gutter commands, optional hint, and suggestions.
+#[derive(Clone, Debug)]
+pub struct CompletionPopup {
+    id: Cow<'static, str>,
+    spacing: Cow<'static, str>,
+    hint: Option<HtmlText>,
+    hint_class: Cow<'static, str>,
+}
+
+impl CompletionPopup {
+    /// Create a completion popup container with the given identifier.
+    #[must_use]
+    pub fn new(id: impl Into<Cow<'static, str>>) -> Self {
+        Self {
+            id: id.into(),
+            spacing: Cow::Borrowed("4"),
+            hint: None,
+            hint_class: Cow::Borrowed("kit-menu-muted"),
+        }
+    }
+
+    /// Attach a muted hint caption above the suggestion rows.
+    #[must_use]
+    pub fn with_hint(mut self, hint: impl Into<HtmlText>) -> Self {
+        self.hint = Some(hint.into());
+        self
+    }
+
+    /// Render the completion popup with gutter command buttons and suggestion items.
+    #[must_use]
+    pub fn render(&self, commands: Vec<Html>, suggestions: Vec<Html>) -> Html {
+        let mut root = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), self.id.clone().into()),
+                ("spacing".into(), self.spacing.clone().into()),
+            ],
+            false,
+        );
+        let mut gutter = Html::view_element(
+            "Stack",
+            vec![("class".into(), "editor-gutter-actions".into())],
+            false,
+        );
+        gutter.children = commands;
+        root.children.push(gutter);
+        if let Some(hint) = &self.hint {
+            let mut hint_node = Html::view_element(
+                "Text",
+                vec![("class".into(), self.hint_class.clone().into())],
+                false,
+            );
+            let mut text = Html::new();
+            text.text = Some(hint.clone());
+            hint_node.children.push(text);
+            root.children.push(hint_node);
+        }
+        root.children.extend(suggestions);
+        root
+    }
 }

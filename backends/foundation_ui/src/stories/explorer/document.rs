@@ -267,6 +267,39 @@ pub(super) fn uses_mounted_updates<const SERVER: bool>(ctx: &Context) -> bool {
     !SERVER || ctx.surface() == MountSurface::Native
 }
 
+/// Refresh the desktop `#component-catalog` shell appearance, language, and optional direction.
+pub(super) fn refresh_catalog_shell(
+    ctx: &Context,
+    document: &Document,
+    direction: Option<crate::components::language::LayoutDirection>,
+) -> ActionResult {
+    let is_desktop = ctx.platform() == foundation_ui_wire::Platform::Desktop;
+    if !is_desktop || document.mount.is_none() {
+        return Ok(());
+    }
+    let class = if matches!(document.appearance, Appearance::Inverted) {
+        "gallery-shell gallery-opposite"
+    } else {
+        "gallery-shell"
+    };
+    let locale = document.locale();
+    let shell = match direction {
+        Some(dir) => dir.apply(
+            foundation_ui_runtime::html! {
+                <Stack id="component-catalog" class={class}/>
+            },
+            locale.tag(),
+        ),
+        None => foundation_ui_runtime::html! {
+            <Stack id="component-catalog" class={class} lang={locale.tag()} dir={locale.direction()}/>
+        },
+    };
+    let render = render_context(ctx, document);
+    document
+        .mounted_view()?
+        .refresh(&render, ctx.receiver(), &shell, &["component-catalog"])
+}
+
 pub(super) fn open_view<const SERVER: bool>(
     ctx: &Context,
     render: &Context,

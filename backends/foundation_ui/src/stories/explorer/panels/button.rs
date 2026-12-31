@@ -15,7 +15,10 @@ use foundation_ui_wire::{vocab::vocab_version, writer::ClientCaps, MountSurface,
 mod gallery;
 mod icons;
 
-use crate::stories::explorer::document::{input_error, render_context, with_state};
+use crate::stories::explorer::{
+    catalog::replace_sample_target_and_focus,
+    document::{input_error, render_context, with_state},
+};
 
 const SAVE: &str = "button-save";
 const CANCEL: &str = "button-cancel";
@@ -185,43 +188,15 @@ fn activate<const SERVER: bool, T>(
             return Err(input_error("Activate an enabled Button"));
         }
         if owns_save || owns_finish {
-            let render_ctx = render_context(ctx, document);
-            let mut sample = match site {
-                Site::Detail => {
-                    let mut save =
-                        render::<SERVER>(&document.panel_state.button, render_ctx.inner());
-                    if ctx.surface() == MountSurface::Native {
-                        crate::stories::explorer::catalog::native_sample_style(&mut save, true);
-                    }
-                    save
-                }
-                Site::Preview => {
-                    preview::<SERVER>(&document.panel_state.button, render_ctx.inner())
-                }
-            };
-            if matches!(site, Site::Preview) {
-                super::namespace_preview(&mut sample);
-            }
-            let signed = SERVER.then(|| document.action_value(""));
-            let mount = document
-                .mount
-                .as_mut()
-                .ok_or_else(|| input_error("The button view is no longer active"))?;
-            mount.replace_named(
-                &render_ctx,
-                ctx.receiver(),
-                &site.name("button-sample"),
-                &sample,
-                signed.as_ref(),
-            )?;
-            if ctx.surface() == foundation_ui_wire::MountSurface::Web {
-                mount.focus_web_named(
-                    ctx,
-                    ctx.receiver(),
-                    &site.name(if owns_save { FINISH } else { SAVE }),
-                )?;
-            }
-            return Ok(());
+            let focus = if owns_save { FINISH } else { SAVE };
+            return replace_sample_target_and_focus::<SERVER>(
+                ctx,
+                document,
+                "Button",
+                site,
+                "button-sample",
+                Some(focus),
+            );
         }
         site.refresh::<SERVER>(
             ctx,

@@ -511,13 +511,16 @@ export class WebActionManager {
       const transport = choice.route === "host" ? this.deps.local : this.deps.server;
       let replies;
       if (choice.route === "host") replies = await transport.send(bytes, callAction);
-      else if (parent && transport.sendChild) replies = await transport.sendChild(bytes);
+      else if ((parent || continuous) && transport.sendChild) replies = await transport.sendChild(bytes);
       else replies = await transport.send(bytes);
       let hasError = false;
       for (const reply of replies) {
         if (findReplyError(reply)) hasError = true;
         await this.receive(reply, viewMount);
         if (parent) checkChildReply(reply);
+      }
+      if (continuous && replies.length) {
+        this.deps.frames?.flush?.();
       }
       if (clipboardAction && !hasError) {
         this.deps.frames?.flush?.();

@@ -986,6 +986,18 @@ pub enum ChartCardHeaderLayout {
     Stacked,
 }
 
+/// Entrance animation policy for chart drawing surfaces.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ChartEntrance {
+    /// Keep resting charts populated at generation zero and animate only after replay.
+    #[default]
+    OnReplay,
+    /// Animate on initial render (generation zero) as well as subsequent replays.
+    Always,
+    /// Disable entrance animation classes while preserving guide and grid classes.
+    Disabled,
+}
+
 /// Card container that arranges a rendered chart, summary captions, and accessible readings.
 #[derive(Clone, Debug)]
 pub struct ChartCard {
@@ -1015,6 +1027,10 @@ pub struct ChartCard {
     before_finding: Option<Html>,
     before_note: Option<Html>,
     edge_spacer_class: Option<Cow<'static, str>>,
+    plot_height: Option<Cow<'static, str>>,
+    plot_classes: Option<Cow<'static, str>>,
+    entrance: Option<ChartEntrance>,
+    replay_generation: Option<u64>,
 }
 
 impl ChartCard {
@@ -1062,6 +1078,10 @@ impl ChartCard {
             before_finding: None,
             before_note: None,
             edge_spacer_class: None,
+            plot_height: None,
+            plot_classes: None,
+            entrance: None,
+            replay_generation: None,
         }
     }
 
@@ -1242,6 +1262,63 @@ impl ChartCard {
         self
     }
 
+    /// Set the height attribute applied when extracting the chart drawing surface.
+    #[must_use]
+    pub fn with_plot_height(mut self, height_pixels: impl Into<Cow<'static, str>>) -> Self {
+        self.plot_height = Some(height_pixels.into());
+        self
+    }
+
+    /// Append utility classes to the extracted chart drawing surface.
+    #[must_use]
+    pub fn with_plot_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.plot_classes = Some(classes.into());
+        self
+    }
+
+    /// Set the entrance animation policy applied when rendering the card.
+    #[must_use]
+    pub const fn with_entrance(mut self, entrance: ChartEntrance) -> Self {
+        self.entrance = Some(entrance);
+        self
+    }
+
+    /// Set the replay generation applied when rendering the card with entrance animation.
+    #[must_use]
+    pub const fn with_replay_generation(mut self, generation: u64) -> Self {
+        self.replay_generation = Some(generation);
+        self
+    }
+
+    /// Extract the `DrawingSurface` from `sample`, apply plot height/classes, and render the card.
+    #[must_use]
+    pub fn render_chart(self, sample: Html) -> Option<Html> {
+        self.render_chart_with_plot(sample, |plot| plot)
+    }
+
+    /// Extract the `DrawingSurface` from `sample`, pass it through `wrap_plot`, and render the card.
+    #[must_use]
+    pub fn render_chart_with_plot(
+        mut self,
+        mut sample: Html,
+        wrap_plot: impl FnOnce(Html) -> Html,
+    ) -> Option<Html> {
+        let height = self.plot_height.take().unwrap_or(Cow::Borrowed("240"));
+        let mut plot = Self::extract_plot(&mut sample, &height)?;
+        if let Some(classes) = self.plot_classes.take() {
+            Self::append_classes(&mut plot, &classes);
+        }
+        let entrance = self.entrance.take();
+        let generation = self.replay_generation.take();
+        let mut card = self.render(sample, wrap_plot(plot));
+        if entrance.is_some() || generation.is_some() {
+            ChartReplayState::with_generation(generation.unwrap_or(0))
+                .with_entrance(entrance.unwrap_or_default())
+                .animate(&mut card);
+        }
+        Some(card)
+    }
+
     /// Wrap the chart body, captions, and readings inside a card container.
     #[must_use]
     pub fn render(mut self, mut sample: Html, plot: Html) -> Html {
@@ -1413,19 +1490,49 @@ fn render_finding(
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ChartReplayState {
     generation: u64,
+    entrance: ChartEntrance,
 }
 
 impl ChartReplayState {
-    /// Start at replay generation zero.
+    /// Start at replay generation zero with on-replay entrance animation.
     #[must_use]
     pub const fn new() -> Self {
-        Self { generation: 0 }
+        Self {
+            generation: 0,
+            entrance: ChartEntrance::OnReplay,
+        }
     }
 
-    /// Construct replay state at a specific generation.
+    /// Construct replay state at a specific generation with on-replay entrance animation.
     #[must_use]
     pub const fn with_generation(generation: u64) -> Self {
-        Self { generation }
+        Self {
+            generation,
+            entrance: ChartEntrance::OnReplay,
+        }
+    }
+
+    /// Select the entrance animation policy for this replay state.
+    #[must_use]
+    pub const fn with_entrance(mut self, entrance: ChartEntrance) -> Self {
+        self.entrance = entrance;
+        self
+    }
+
+    /// Return the configured entrance animation policy.
+    #[must_use]
+    pub const fn entrance(self) -> ChartEntrance {
+        self.entrance
+    }
+
+    /// Return true when entrance animation classes should be emitted for this generation.
+    #[must_use]
+    pub const fn should_animate_entrance(self) -> bool {
+        match self.entrance {
+            ChartEntrance::OnReplay => self.generation > 0,
+            ChartEntrance::Always => true,
+            ChartEntrance::Disabled => false,
+        }
     }
 
     /// Return the current replay generation.
@@ -1497,9 +1604,10 @@ impl ChartReplayState {
         toolbar
     }
 
-    /// Apply replay animation classes and cycle markers recursively across `tree`.
+    /// Apply replay animation, guide, and grid classes recursively across `tree`.
     pub fn animate(&self, tree: &mut Html) {
         let generation = self.generation;
+        let animate_entrance = self.should_animate_entrance();
         if tree
             .attributes
             .iter()
@@ -1511,23 +1619,25 @@ impl ChartReplayState {
                 .find(|(k, _)| k.name() == Some("id"))
                 .map_or("", |(_, v)| v.as_ref());
             let stacked = id == "chart-stacked-plot";
-            let classes = replay_drawing_classes(id, generation);
+            let classes = replay_drawing_classes(id, generation, animate_entrance);
             ChartCard::append_classes(tree, &classes);
             if stacked {
                 return;
             }
         }
-        if let Some((_, classes)) = tree
-            .attributes
-            .iter_mut()
-            .find(|(key, _)| key.name() == Some("class"))
-        {
-            if classes
-                .as_ref()
-                .split_ascii_whitespace()
-                .any(|class| class.starts_with("draw-with-"))
+        if animate_entrance {
+            if let Some((_, classes)) = tree
+                .attributes
+                .iter_mut()
+                .find(|(key, _)| key.name() == Some("class"))
             {
-                *classes = format!("{} draw-cycle-{generation}", classes.as_ref()).into();
+                if classes
+                    .as_ref()
+                    .split_ascii_whitespace()
+                    .any(|class| class.starts_with("draw-with-"))
+                {
+                    *classes = format!("{} draw-cycle-{generation}", classes.as_ref()).into();
+                }
             }
         }
         for child in &mut tree.children {
@@ -1536,7 +1646,7 @@ impl ChartReplayState {
     }
 }
 
-fn replay_drawing_classes(id: &str, generation: u64) -> String {
+fn replay_drawing_classes(id: &str, generation: u64, animate_entrance: bool) -> String {
     let kind = match id.trim_start_matches("chart-").trim_end_matches("-plot") {
         "stacked" => return String::from("session-grid"),
         id if id.starts_with("pie") => "sweep",
@@ -1605,5 +1715,9 @@ fn replay_drawing_classes(id: &str, generation: u64) -> String {
         name if name.starts_with("chart-candles") => " session-grid",
         _ => "",
     };
-    format!("draw-{kind} draw-cycle-{generation}{guide}{grid}")
+    if animate_entrance {
+        format!("draw-{kind} draw-cycle-{generation}{guide}{grid}")
+    } else {
+        format!("{guide}{grid}").trim_start().to_owned()
+    }
 }

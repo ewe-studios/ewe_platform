@@ -40,6 +40,7 @@ mod radio;
 mod select;
 mod sheet;
 mod shell;
+mod sidebar;
 mod skeleton;
 mod slider;
 mod spinner;
