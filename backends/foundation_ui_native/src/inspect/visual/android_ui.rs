@@ -99,6 +99,10 @@ pub struct AndroidUiConfig {
     pub logcat_crash_max_bytes: usize,
     /// Maximum summary lines extracted from `adb logcat -b crash -d` on timeout (default: 8).
     pub logcat_crash_max_lines: usize,
+    /// Maximum bytes captured from `adb shell dumpsys dropbox` (default: 64 KiB).
+    pub dropbox_max_bytes: usize,
+    /// Maximum bytes captured from `adb shell dumpsys activity exit-info` (default: 64 KiB).
+    pub exit_info_max_bytes: usize,
 }
 
 impl Default for AndroidUiConfig {
@@ -132,6 +136,8 @@ impl Default for AndroidUiConfig {
             disable_animations: true,
             logcat_crash_max_bytes: 64 * 1024,
             logcat_crash_max_lines: 8,
+            dropbox_max_bytes: 64 * 1024,
+            exit_info_max_bytes: 64 * 1024,
         }
     }
 }
@@ -345,6 +351,20 @@ impl AndroidUiConfig {
     #[must_use]
     pub const fn with_logcat_crash_max_lines(mut self, max_lines: usize) -> Self {
         self.logcat_crash_max_lines = max_lines;
+        self
+    }
+
+    /// Override the maximum bytes captured from `dumpsys dropbox`.
+    #[must_use]
+    pub const fn with_dropbox_max_bytes(mut self, max_bytes: usize) -> Self {
+        self.dropbox_max_bytes = max_bytes;
+        self
+    }
+
+    /// Override the maximum bytes captured from `dumpsys activity exit-info`.
+    #[must_use]
+    pub const fn with_exit_info_max_bytes(mut self, max_bytes: usize) -> Self {
+        self.exit_info_max_bytes = max_bytes;
         self
     }
 }
@@ -1412,6 +1432,208 @@ pub fn parse_android_crash_summary(logcat: &str, max_lines: usize) -> Option<And
     })
 }
 
+/// One unrooted `dumpsys dropbox` crash, ANR, or tombstone entry.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AndroidDropboxEntry {
+    /// Dropbox category tag (for example `data_app_crash` or `SYSTEM_TOMBSTONE`).
+    pub tag: String,
+    /// Timestamp prefix reported by `dumpsys dropbox`.
+    pub timestamp: String,
+    /// Concise line summary for diagnostics.
+    pub summary: String,
+}
+
+/// One unrooted `dumpsys activity exit-info` process termination record.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AndroidExitInfo {
+    /// Process identifier when reported.
+    pub pid: Option<u32>,
+    /// Process or package name.
+    pub process: String,
+    /// Exit reason token (for example `LOW_MEMORY`, `CRASH`, or `ANR`).
+    pub reason: String,
+    /// Optional subreason token.
+    pub subreason: Option<String>,
+    /// True when terminated by Android Low Memory Killer Daemon (LMKD).
+    pub is_lmk: bool,
+}
+
+/// Extract conflicting `UiAutomation` instrumentation holder packages from
+/// `cmd activity get-current-instrumentation` output.
+#[must_use]
+pub fn parse_ui_automation_conflict_packages(output: &str) -> Vec<String> {
+    let mut packages = Vec::new();
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("none") {
+            continue;
+        }
+        if let Some((_, rest)) = trimmed.split_once("ComponentInfo{") {
+            if let Some((pkg, _)) = rest.split_once('/') {
+                let pkg = pkg.trim();
+                if !pkg.is_empty() && !packages.iter().any(|existing| existing == pkg) {
+                    packages.push(pkg.to_owned());
+                }
+            }
+            continue;
+        }
+        for token in trimmed.split_whitespace() {
+            if let Some(rest) = token
+                .strip_prefix("target=")
+                .or_else(|| token.strip_prefix("package="))
+                .or_else(|| token.strip_prefix("package:"))
+            {
+                let pkg = rest.trim_matches(|ch: char| matches!(ch, ',' | ';' | ')' | '}'));
+                if !pkg.is_empty() && !packages.iter().any(|existing| existing == pkg) {
+                    packages.push(pkg.to_owned());
+                }
+            } else if let Some((pkg, _)) = token.split_once('/') {
+                if pkg.contains('.') && !pkg.contains(':') {
+                    let pkg = pkg.trim_matches(|ch: char| matches!(ch, '{' | '(' | '[' | ','));
+                    if !pkg.is_empty() && !packages.iter().any(|existing| existing == pkg) {
+                        packages.push(pkg.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    packages
+}
+
+/// Extract the installed base APK path from `pm path <package>` output.
+#[must_use]
+pub fn parse_pm_path_output(output: &str) -> Option<String> {
+    for line in output.lines() {
+        if let Some(path) = line.trim().strip_prefix("package:") {
+            let trimmed = path.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_owned());
+            }
+        }
+    }
+    None
+}
+
+/// Extract the lowercase hexadecimal SHA-256 digest from `sha256sum <path>` output.
+#[must_use]
+pub fn parse_sha256sum_output(output: &str) -> Option<String> {
+    let token = output.split_whitespace().next()?.trim();
+    if token.len() == 64 && token.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Some(token.to_ascii_lowercase())
+    } else {
+        None
+    }
+}
+
+/// Parse unrooted `dumpsys dropbox` output for crash, ANR, tombstone, and LMKD entries.
+#[must_use]
+pub fn parse_android_dropbox(output: &str, max_entries: usize) -> Vec<AndroidDropboxEntry> {
+    const TAGS: &[&str] = &[
+        "data_app_crash",
+        "data_app_anr",
+        "data_app_native_crash",
+        "system_app_crash",
+        "system_app_anr",
+        "SYSTEM_TOMBSTONE",
+        "lowmemorykiller",
+    ];
+    if max_entries == 0 {
+        return Vec::new();
+    }
+    let mut entries = Vec::new();
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some(&tag) = TAGS.iter().find(|tag| trimmed.contains(**tag)) else {
+            continue;
+        };
+        let timestamp = trimmed
+            .split_whitespace()
+            .take(2)
+            .collect::<Vec<_>>()
+            .join(" ");
+        entries.push(AndroidDropboxEntry {
+            tag: tag.to_owned(),
+            timestamp,
+            summary: trimmed.to_owned(),
+        });
+        if entries.len() >= max_entries {
+            break;
+        }
+    }
+    entries
+}
+
+/// Parse unrooted `dumpsys activity exit-info` output for process termination records.
+#[must_use]
+pub fn parse_android_exit_info(output: &str, max_entries: usize) -> Vec<AndroidExitInfo> {
+    if max_entries == 0 {
+        return Vec::new();
+    }
+    let mut entries = Vec::new();
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if !trimmed.contains("process=") || !trimmed.contains("reason=") {
+            continue;
+        }
+        let mut pid = None;
+        let mut process = None;
+        let mut reason = None;
+        let mut subreason = None;
+        let tokens: Vec<&str> = trimmed.split_whitespace().collect();
+        let mut idx = 0usize;
+        while idx < tokens.len() {
+            let clean = tokens[idx].trim_matches(|ch: char| matches!(ch, ',' | ';' | ')' | ']'));
+            if let Some(val) = clean.strip_prefix("pid=") {
+                pid = val.parse::<u32>().ok();
+            } else if let Some(val) = clean.strip_prefix("process=") {
+                process = Some(val.to_owned());
+            } else if let Some(val) = clean.strip_prefix("reason=") {
+                let mut full = val.to_owned();
+                if let Some(next) = tokens.get(idx + 1) {
+                    if next.starts_with('(') {
+                        full.push(' ');
+                        full.push_str(next.trim_end_matches([',', ';']));
+                        idx += 1;
+                    }
+                }
+                reason = Some(full);
+            } else if let Some(val) = clean.strip_prefix("subreason=") {
+                let mut full = val.to_owned();
+                if let Some(next) = tokens.get(idx + 1) {
+                    if next.starts_with('(') {
+                        full.push(' ');
+                        full.push_str(next.trim_end_matches([',', ';']));
+                        idx += 1;
+                    }
+                }
+                subreason = Some(full);
+            }
+            idx += 1;
+        }
+        if let (Some(process), Some(reason)) = (process, reason) {
+            let is_lmk = reason.contains("LOW_MEMORY")
+                || reason.contains("LMK")
+                || subreason
+                    .as_deref()
+                    .is_some_and(|s| s.contains("LMK") || s.contains("LOW_MEMORY"));
+            entries.push(AndroidExitInfo {
+                pid,
+                process,
+                reason,
+                subreason,
+                is_lmk,
+            });
+            if entries.len() >= max_entries {
+                break;
+            }
+        }
+    }
+    entries
+}
+
 impl Drop for AndroidUiDriver {
     fn drop(&mut self) {
         // Restore animation scales only when the last handle to this session drops.
@@ -1541,6 +1763,96 @@ impl AndroidUiDriver {
             self.config.command_timeout,
         )?;
         Ok(true)
+    }
+
+    /// Detect active `UiAutomation` instrumentation holders and force-stop conflicting packages.
+    ///
+    /// Prevents `java.lang.IllegalStateException: UiAutomationService already registered!`.
+    ///
+    /// # Errors
+    /// Returns an error when querying instrumentation or force-stopping a package fails.
+    pub fn check_ui_automation_conflict(
+        &self,
+        expected_package: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        let output = self.transport.shell_exec(
+            "cmd activity get-current-instrumentation",
+            self.config.health_check_timeout,
+        )?;
+        let conflicts = parse_ui_automation_conflict_packages(&output);
+        let mut stopped = Vec::new();
+        for pkg in conflicts {
+            if expected_package.is_some_and(|expected| expected == pkg) {
+                continue;
+            }
+            self.transport.shell_exec(
+                &format!("am force-stop {pkg}"),
+                self.config.health_check_timeout,
+            )?;
+            stopped.push(pkg);
+        }
+        Ok(stopped)
+    }
+
+    /// Return `true` when `package` is already installed on the device and its base APK
+    /// matches `expected_sha256` (case-insensitive 64-character hex digest).
+    ///
+    /// # Errors
+    /// Returns an error when `pm path` or `sha256sum` fails unexpectedly.
+    pub fn installed_apk_matches_sha256(
+        &self,
+        package: &str,
+        expected_sha256: &str,
+    ) -> Result<bool, String> {
+        let path_out = self.transport.shell_exec(
+            &format!("pm path {package}"),
+            self.config.health_check_timeout,
+        )?;
+        let Some(apk_path) = parse_pm_path_output(&path_out) else {
+            return Ok(false);
+        };
+        let hash_out = self.transport.shell_exec(
+            &format!("sha256sum {apk_path}"),
+            self.config.command_timeout,
+        )?;
+        let Some(actual) = parse_sha256sum_output(&hash_out) else {
+            return Ok(false);
+        };
+        Ok(actual.eq_ignore_ascii_case(expected_sha256.trim()))
+    }
+
+    /// Collect bounded unrooted `dumpsys dropbox` crash, ANR, and tombstone entries.
+    #[must_use]
+    pub fn collect_dropbox_entries(&self, max_entries: usize) -> Vec<AndroidDropboxEntry> {
+        if self.config.dropbox_max_bytes == 0 || max_entries == 0 {
+            return Vec::new();
+        }
+        let Ok(raw) = self
+            .transport
+            .shell_exec("dumpsys dropbox", self.config.health_check_timeout)
+        else {
+            return Vec::new();
+        };
+        let limit = raw.len().min(self.config.dropbox_max_bytes);
+        let bounded = &raw[..raw.floor_char_boundary(limit)];
+        parse_android_dropbox(bounded, max_entries)
+    }
+
+    /// Collect bounded unrooted `dumpsys activity exit-info` termination records.
+    #[must_use]
+    pub fn collect_exit_info(&self, max_entries: usize) -> Vec<AndroidExitInfo> {
+        if self.config.exit_info_max_bytes == 0 || max_entries == 0 {
+            return Vec::new();
+        }
+        let Ok(raw) = self.transport.shell_exec(
+            "dumpsys activity exit-info",
+            self.config.health_check_timeout,
+        ) else {
+            return Vec::new();
+        };
+        let limit = raw.len().min(self.config.exit_info_max_bytes);
+        let bounded = &raw[..raw.floor_char_boundary(limit)];
+        parse_android_exit_info(bounded, max_entries)
     }
 
     /// Attach a `foundation_mobile::capture::InProcessCaptureBridge` (such as

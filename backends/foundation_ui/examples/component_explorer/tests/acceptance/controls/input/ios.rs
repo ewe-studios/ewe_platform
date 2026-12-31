@@ -182,11 +182,12 @@ impl LiveInputPanel for IosInput<'_> {
         let _ = self.driver.wait_settled().await;
     }
 
+    #[allow(clippy::too_many_lines)]
     async fn verify(&mut self, check: Check) {
         match check {
             Check::Title(expected) => self.wait_for_text("panel-title", expected).await,
             Check::SizeLabel(expected) => self.wait_for_text("input-story-size", expected).await,
-            Check::ElementVisible(id) => {
+            Check::ElementVisible(id) | Check::FieldMasked(id, _) | Check::FieldReadOnly(id, _) => {
                 let visible = self.scroll_to_element(id).await;
                 assert!(visible, "Expected iOS element {id} to be visible");
             }
@@ -254,10 +255,6 @@ impl LiveInputPanel for IosInput<'_> {
                     })
                     .await
                     .unwrap_or_else(|error| panic!("Expected {description}: {error}"));
-            }
-            Check::FieldMasked(id, _) | Check::FieldReadOnly(id, _) => {
-                let visible = self.scroll_to_element(id).await;
-                assert!(visible, "Expected iOS element {id} to be visible");
             }
             Check::FieldPlaceholder(id, expected) => {
                 let _ = self.scroll_to_element(id).await;

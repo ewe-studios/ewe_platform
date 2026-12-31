@@ -20,9 +20,11 @@ use foundation_ui_native::inspect::visual::{
 
 use crate::browser::{serve_loopback, Loopback};
 
+type VerifiedPackageSet = HashSet<(Option<String>, String)>;
+
 static ANDROID_DEVICE_LOCK: Mutex<()> = Mutex::new(());
 static LAUNCHER_ACTIVITY_CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
-static VERIFIED_PACKAGES: OnceLock<Mutex<HashSet<(Option<String>, String)>>> = OnceLock::new();
+static VERIFIED_PACKAGES: OnceLock<Mutex<VerifiedPackageSet>> = OnceLock::new();
 static ANDROID_SESSION_POOL: OnceLock<Mutex<Option<PooledAndroidSession>>> = OnceLock::new();
 
 struct PooledAndroidSession {
@@ -193,8 +195,7 @@ fn force_stop_and_wait(ui: &AndroidUiDriver, package: &str) -> Result<(), String
     while Instant::now() < stop_deadline {
         let still_running = ui
             .shell(&["pidof", package])
-            .map(|output| !output.trim().is_empty())
-            .unwrap_or(false);
+            .is_ok_and(|output| !output.trim().is_empty());
         if !still_running {
             break;
         }
@@ -328,6 +329,7 @@ impl AndroidExplorerDriver {
     ///
     /// # Errors
     /// Returns an error when the device is unavailable, the package is missing, or launch fails.
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn launch_with_config(
         mode: VisualRenderMode,
         config: AndroidExplorerConfig,
@@ -511,6 +513,7 @@ impl AndroidExplorerDriver {
     ///
     /// # Errors
     /// Returns an error when the search field, component card, or panel title does not appear.
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn open_component(&mut self, name: &str) -> Result<(), String> {
         let initial = self.current_hierarchy()?;
         if let Some(back_node) = initial

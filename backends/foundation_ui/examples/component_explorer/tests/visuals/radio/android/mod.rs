@@ -219,6 +219,7 @@ fn tap_and_wait_absent(driver: &AndroidUiDriver, package: &str, trigger_id: &str
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn radio_android_capture_sections() {
     let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(

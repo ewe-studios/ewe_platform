@@ -111,6 +111,7 @@ fn dropdown_button_web_inherited_styling_section() {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn dropdown_button_web_toolbar_size_and_options_menus() {
     let config = VisualCaptureConfig::default();
     with_web_session(config, |page| {

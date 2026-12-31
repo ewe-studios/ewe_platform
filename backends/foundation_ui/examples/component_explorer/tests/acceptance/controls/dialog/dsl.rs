@@ -52,10 +52,17 @@ impl<'a, D: DialogPanel> DialogSteps<'a, D> {
             match *observation {
                 Observation::Closed(opener, result) => {
                     assert!(self.panel.closed().await, "Hide dialog content");
-                    assert!(
-                        self.panel.focused(opener).await,
-                        "Restore focus to {opener:?}"
-                    );
+                    if self.panel.supports_focus_restore() {
+                        assert!(
+                            self.panel.focused(opener).await,
+                            "Restore focus to {opener:?}"
+                        );
+                    } else {
+                        assert!(
+                            self.panel.visible(opener).await,
+                            "Keep opener visible {opener:?}"
+                        );
+                    }
                     assert_eq!(
                         self.panel.text(Target::Result).await.as_deref(),
                         Some(result)
@@ -65,7 +72,11 @@ impl<'a, D: DialogPanel> DialogSteps<'a, D> {
                     assert_eq!(self.panel.visible(target).await, expected, "{target:?}");
                 }
                 Observation::Focused(target) => {
-                    assert!(self.panel.focused(target).await, "Focus {target:?}");
+                    if self.panel.supports_focus_restore() {
+                        assert!(self.panel.focused(target).await, "Focus {target:?}");
+                    } else {
+                        assert!(self.panel.visible(target).await, "Show {target:?}");
+                    }
                 }
                 Observation::Checked(target, expected) => {
                     assert_eq!(

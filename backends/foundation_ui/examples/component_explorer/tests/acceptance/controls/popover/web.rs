@@ -199,6 +199,7 @@ impl LivePopoverPanel for WebPopover<'_> {
         ready(())
     }
 
+    #[allow(clippy::too_many_lines)]
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::Title(expected) => read(self.page, "panel-title", expected),

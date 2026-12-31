@@ -38,6 +38,44 @@ impl Brush {
     }
 }
 
+/// Keep chart net lines and plot grid rules legible on Light and Dark cards.
+pub(super) fn ensure_grid_contrast(color: u32, dark: bool, is_radar: bool) -> u32 {
+    let (bg_r, bg_g, bg_b) = if dark {
+        (36.0_f32, 36.0_f32, 41.0_f32)
+    } else {
+        (234.0_f32, 235.0_f32, 240.0_f32)
+    };
+    let r = ((color >> 24) & 0xFF) as f32;
+    let g = ((color >> 16) & 0xFF) as f32;
+    let b = ((color >> 8) & 0xFF) as f32;
+    let a = (color & 0xFF) as f32 / 255.0;
+    let comp_r = r * a + bg_r * (1.0 - a);
+    let comp_g = g * a + bg_g * (1.0 - a);
+    let comp_b = b * a + bg_b * (1.0 - a);
+    let bg_luma = 0.2126 * bg_r + 0.7152 * bg_g + 0.0722 * bg_b;
+    let blended_luma = 0.2126 * comp_r + 0.7152 * comp_g + 0.0722 * comp_b;
+    let signed_delta = if dark {
+        blended_luma - bg_luma
+    } else {
+        bg_luma - blended_luma
+    };
+    if is_radar {
+        if signed_delta >= 38.0 {
+            color
+        } else if dark {
+            0xF4F4_F75C
+        } else {
+            0x4755_695C
+        }
+    } else if signed_delta >= 22.0 {
+        color
+    } else if dark {
+        0xF4F4_F72E
+    } else {
+        0x4755_692E
+    }
+}
+
 pub(super) struct Grid {
     intervals: u16,
     top: Pixels,
@@ -62,7 +100,16 @@ impl Grid {
             super::super::style::int(node, &surface.utilities, KnownProp::PlotGridIntervals, dark)
                 .and_then(|n| u16::try_from(n).ok())
                 .filter(|n| *n > 0)?;
-        let color = super::drawing_tint(node, surface, dark, KnownProp::PlotGridColor)?;
+        let color = ensure_grid_contrast(
+            super::drawing_tint(node, surface, dark, KnownProp::PlotGridColor)?,
+            dark,
+            false,
+        );
+        let axis_color = ensure_grid_contrast(
+            super::drawing_tint(node, surface, dark, KnownProp::PlotGridAxisColor).unwrap_or(color),
+            dark,
+            false,
+        );
         Some(Self {
             intervals,
             top: padding(KnownProp::PlotGridTop),
@@ -78,8 +125,7 @@ impl Grid {
                 .and_then(|n| u16::try_from(n).ok())
                 .unwrap_or(intervals)
                 .min(intervals),
-            axis_color: super::drawing_tint(node, surface, dark, KnownProp::PlotGridAxisColor)
-                .unwrap_or(color),
+            axis_color,
             dashed: super::super::style::flag(
                 node,
                 &surface.utilities,

@@ -536,8 +536,7 @@ import SwiftUI
         }
         let forceVertical =
           compact
-          && (resolved.layoutNarrow == .vertical || resolved.layoutBelowWide == .vertical
-            || (classTokens.contains("form-row") && flowChildren.count >= 2))
+          && (resolved.layoutNarrow == .vertical || resolved.layoutBelowWide == .vertical)
         let isHorizontal =
           !forceVertical
           && (n.props[.axis] == .axis("Horizontal")
@@ -589,6 +588,11 @@ import SwiftUI
               || $0.hasPrefix("kit-tabs-")
               || $0 == "avatar-portraits"
               || $0 == "button-demo-joined"
+              || $0 == "form-row"
+              || $0 == "form-field"
+              || $0 == "kit-form-field"
+              || $0 == "kit-combo-search-bar"
+              || $0 == "select-search-bar"
               || $0.hasPrefix("carousel-controls-")
           })
         var stack: AnyView
@@ -1177,9 +1181,13 @@ import SwiftUI
         let isEmbeddedSearch =
           inputTokens.contains("kit-combo-search") || inputTokens.contains("select-search-input")
         #if os(iOS)
-          if n.kind == .searchInput && !isEmbeddedSearch {
-            content = AnyView(EweSearchField(node: n, bridge: screen.bridge)
-              .padding(.horizontal, -8))
+          if n.kind == .searchInput {
+            if isEmbeddedSearch {
+              content = AnyView(EweEmbeddedTextField(node: n, bridge: screen.bridge))
+            } else {
+              content = AnyView(EweSearchField(node: n, bridge: screen.bridge)
+                .padding(.horizontal, -8))
+            }
             break
           }
         #endif
@@ -1203,6 +1211,7 @@ import SwiftUI
             TextField(placeholderText, text: text)
               .onSubmit { screen.bridge.send(.submit, node: n.id, value: text.wrappedValue) })
         let field = rawField
+          .contentShape(Rectangle())
           .disabled(isReadOnly)
           .onAppear { input = n.props[.value]?.description ?? "" }
           .onChange(of: n.props[.value]) { _, updated in
@@ -1343,16 +1352,29 @@ import SwiftUI
           theme: screen.theme, node: n, sizeNode: !isGrowSpacer && !isCarouselViewport,
           applyPadding: n.kind != .button))
         .disabled(n.props[.enabled] == .bool(false))
-      let identified: AnyView
-      switch n.kind {
-      case .list, .stack, .overlay, .scroll, .bottomSheet, .toolbar, .select, .combobox, .command,
-        .rangeSlider:
-        identified = AnyView(styledBase.accessibilityElement(children: .contain))
-      default:
-        identified = AnyView(styledBase)
+      let isFormFullRow =
+        n.kind == .stack
+        && classes.split(whereSeparator: { $0.isWhitespace }).contains("form-row-full")
+      let isAnonymousStack =
+        isFormFullRow
+        || (n.kind == .stack && n.props[.id] == nil && n.props[.a11yLabel] == nil
+          && n.actions[.tap] == nil)
+      let styled: AnyView
+      if isAnonymousStack {
+        styled = AnyView(styledBase)
+      } else {
+        let identified: AnyView
+        switch n.kind {
+        case .list, .stack, .overlay, .scroll, .bottomSheet, .toolbar, .select, .combobox, .command,
+          .rangeSlider:
+          identified = AnyView(styledBase.accessibilityElement(children: .contain))
+        default:
+          identified = AnyView(styledBase)
+        }
+        styled = AnyView(
+          identified
+            .accessibilityIdentifier(n.props[.id]?.description ?? "ewe-node-\(n.id)"))
       }
-      let styled = identified
-        .accessibilityIdentifier(n.props[.id]?.description ?? "ewe-node-\(n.id)")
       let accessible: AnyView
       if case .text(let label) = n.props[.a11yLabel] {
         let preservesVisibleText: String? = {
@@ -1948,6 +1970,9 @@ extension NodeRecord {
     ].contains(kind),
       case .text(let name) = props[.id] {
       return .namedControl(kind, name)
+    }
+    if kind == .stack, let inferred = inferredIdentity {
+      return .namedControl(.stack, "wrap:\(inferred)")
     }
     return .instance(identity)
   }

@@ -231,6 +231,7 @@ impl LiveTablePanel for IosTable<'_> {
         }
     }
 
+    #[allow(clippy::cast_possible_truncation)]
     async fn bounds(&mut self, id: &str) -> Option<Rect> {
         let _ = self.scroll_to_element(id, false).await;
         let state = self.driver.read_element(id).await.ok()?;

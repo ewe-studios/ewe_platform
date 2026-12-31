@@ -209,6 +209,7 @@ impl LiveTablePanel for AndroidTable {
         ready(())
     }
 
+    #[allow(clippy::cast_precision_loss)]
     fn bounds(&mut self, id: &str) -> impl Future<Output = Option<Rect>> {
         let node = self.ensure_visible(id);
         let b = node.bounds;

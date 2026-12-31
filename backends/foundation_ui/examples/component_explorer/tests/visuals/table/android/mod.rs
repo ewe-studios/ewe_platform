@@ -255,6 +255,7 @@ fn table_android_audited_golden_exists_and_decodes() {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn table_android_capture_sections() {
     let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(

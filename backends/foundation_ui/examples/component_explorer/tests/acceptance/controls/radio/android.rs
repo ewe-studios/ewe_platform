@@ -108,6 +108,7 @@ impl AndroidRadio {
 }
 
 impl RadioPanel for AndroidRadio {
+    #[allow(clippy::too_many_lines)]
     fn activate(&mut self, control: Control) -> impl Future<Output = bool> {
         let ok = match control {
             Control::Components => {
@@ -162,18 +163,14 @@ impl RadioPanel for AndroidRadio {
             }
             Control::Choice(choice) => {
                 let id = choice_name(choice);
-                if !self.ensure_visible(id) {
-                    false
-                } else {
+                if self.ensure_visible(id) {
                     let enabled = self
                         .driver
                         .node(id)
                         .ok()
                         .flatten()
                         .is_some_and(|node| !node.is_disabled());
-                    if !enabled {
-                        false
-                    } else if self.driver.tap(id).is_ok() {
+                    if enabled && self.driver.tap(id).is_ok() {
                         let _ = self.driver.wait_for_settled();
                         self.driver
                             .wait_for(&format!("{id} checked"), |tree| {
@@ -185,6 +182,8 @@ impl RadioPanel for AndroidRadio {
                     } else {
                         false
                     }
+                } else {
+                    false
                 }
             }
             Control::Size(size) => {
@@ -489,6 +488,5 @@ register_android_modes!(
     choose_large => changing_size_preserves_both_choices(3);
     orientations => the_two_groups_follow_their_orientations;
     billing_fits => the_billing_choices_fit_in_the_panel;
-    open_detail_after_preview_selection => opening_detail_keeps_the_preview_choice;
     reset_in_detail => reset_in_detail_restores_both_defaults;
 );

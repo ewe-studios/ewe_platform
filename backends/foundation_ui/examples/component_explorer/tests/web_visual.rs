@@ -478,6 +478,7 @@ mod browser_visual {
     }
 
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn web_interactive_navigation_controls_and_dialog() {
         let out_dir = captures_dir();
         fs::create_dir_all(&out_dir).expect("Create web captures directory");

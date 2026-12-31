@@ -85,6 +85,7 @@ impl ComboboxPanel for AndroidCombobox {
             }
             Input::SelectRow(picker, index) => {
                 let row_id = format!("{}-row-{index}", picker.prefix());
+                let _ = self.driver.scroll_to(&row_id);
                 self.driver
                     .tap(&row_id)
                     .unwrap_or_else(|error| panic!("Tap {row_id}: {error}"));
@@ -106,6 +107,7 @@ impl ComboboxPanel for AndroidCombobox {
         std::future::ready(())
     }
 
+    #[allow(clippy::too_many_lines)]
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::PopupOpen(picker) => {
@@ -163,6 +165,7 @@ impl ComboboxPanel for AndroidCombobox {
             }
             Check::RowDisabled(picker, index) => {
                 let row_id = format!("{}-row-{index}", picker.prefix());
+                let _ = self.driver.scroll_to(&row_id);
                 self.driver
                     .wait_for(&format!("{row_id} disabled"), |hierarchy| {
                         hierarchy
@@ -174,6 +177,7 @@ impl ComboboxPanel for AndroidCombobox {
             }
             Check::RowEnabled(picker, index) => {
                 let row_id = format!("{}-row-{index}", picker.prefix());
+                let _ = self.driver.scroll_to(&row_id);
                 self.driver
                     .wait_for(&format!("{row_id} enabled"), |hierarchy| {
                         hierarchy
@@ -184,6 +188,8 @@ impl ComboboxPanel for AndroidCombobox {
                     .unwrap_or_else(|error| panic!("Verify {row_id} enabled: {error}"));
             }
             Check::RowChecked(picker, index, expected) => {
+                let row_id = format!("{}-row-{index}", picker.prefix());
+                let _ = self.driver.scroll_to(&row_id);
                 let mark_id = format!("{}-row-{index}-mark", picker.prefix());
                 if expected {
                     self.driver
@@ -196,6 +202,8 @@ impl ComboboxPanel for AndroidCombobox {
                 }
             }
             Check::RowBadge(picker, index, expected) => {
+                let row_id = format!("{}-row-{index}", picker.prefix());
+                let _ = self.driver.scroll_to(&row_id);
                 let badge_id = format!("{}-row-{index}-badge", picker.prefix());
                 match expected {
                     Some(text) => {

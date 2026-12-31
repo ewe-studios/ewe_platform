@@ -189,6 +189,7 @@ pub(super) async fn run_form_and_list<D: LivePopoverPanel>(driver: &mut D) {
     .await;
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) async fn run_context_style_boundary_and_async<D: LivePopoverPanel>(driver: &mut D) {
     LivePopoverSpec::new(driver)
         .run_steps(&[
@@ -376,7 +377,7 @@ pub(super) async fn run_scenario<D: LivePopoverPanel>(driver: &mut D, scenario: 
         Scenario::DefaultAndDismiss => run_default_and_dismiss(driver).await,
         Scenario::FormAndList => run_form_and_list(driver).await,
         Scenario::ContextStyleBoundaryAndAsync => {
-            run_context_style_boundary_and_async(driver).await
+            run_context_style_boundary_and_async(driver).await;
         }
         Scenario::AnchorsAndArrows => run_anchors_and_arrows(driver).await,
         Scenario::ThemeToggle => run_theme_toggle(driver).await,

@@ -15,6 +15,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -154,9 +155,11 @@ internal object ModalComponent {
             else -> SheetPlacement.CENTER
         }
         val flush = "kit-confirm-flush" in classes
-        val cancel = findCancelAction(record, store::record)
+        val explicitCancel = findExplicitCancelButton(record, store::record)
+        val cancel = explicitCancel
+            ?: findCancelAction(record, store::record)
             ?: if (!overlayLocked) findSingleActionFallback(record, store::record) else null
-        val toastText = findSiblingToastText(record, store::record)
+        val toastItems = findSiblingToastNodes(record, store::record)
         val modalKey = record.props[PropId.ID]?.label ?: record.id.toString()
         val dismissedModals = LocalDismissedModals.current
         val hostScope = LocalHostScope.current
@@ -196,6 +199,7 @@ internal object ModalComponent {
             bottomSheet = sheetPlacement == SheetPlacement.BOTTOM,
             placement = sheetPlacement,
             dismiss = dismiss,
+            allowBackDismiss = dismiss != null && explicitCancel != null,
             overlayLocked = overlayLocked,
             noOverlay = noOverlay,
             surfaceColor = when {
@@ -220,17 +224,18 @@ internal object ModalComponent {
                 else -> PaddingValues(20.dp)
             },
             maxDialogWidth = maxDialogWidth,
-            toastText = toastText,
+            toastItems = toastItems,
             children = children,
         )
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
     @Composable
     fun Render(
         modifier: Modifier,
         bottomSheet: Boolean,
         dismiss: (() -> Unit)?,
+        allowBackDismiss: Boolean = dismiss != null,
         overlayLocked: Boolean = false,
         noOverlay: Boolean = false,
         placement: SheetPlacement = if (bottomSheet) SheetPlacement.BOTTOM else SheetPlacement.CENTER,
@@ -243,7 +248,7 @@ internal object ModalComponent {
         showBorder: Boolean = false,
         contentPadding: PaddingValues = PaddingValues(24.dp),
         maxDialogWidth: androidx.compose.ui.unit.Dp = 420.dp,
-        toastText: String? = null,
+        toastItems: List<Pair<String?, String>> = emptyList(),
         children: @Composable () -> Unit,
     ) {
         val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
@@ -265,12 +270,22 @@ internal object ModalComponent {
                 },
                 sheetGesturesEnabled = dismiss != null && !overlayLocked,
                 properties = ModalBottomSheetProperties(
-                    shouldDismissOnBackPress = dismiss != null,
+                    shouldDismissOnBackPress = allowBackDismiss,
                     shouldDismissOnClickOutside = dismiss != null && !overlayLocked,
                 ),
             ) {
-                CompositionLocalProvider(LocalSheetWindow provides true) {
-                    LayerHost(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), children)
+                CompositionLocalProvider(
+                    LocalSheetWindow provides true,
+                    LocalInsideVerticalScroll provides true,
+                ) {
+                    LayerHost(
+                        modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        children,
+                    )
                 }
             }
         } else if (placement != SheetPlacement.CENTER) {
@@ -295,7 +310,7 @@ internal object ModalComponent {
                 onDismissRequest = { dismiss?.invoke() },
                 properties = DialogProperties(
                     usePlatformDefaultWidth = false,
-                    dismissOnBackPress = dismiss != null,
+                    dismissOnBackPress = allowBackDismiss,
                     dismissOnClickOutside = dismiss != null && !overlayLocked,
                 ),
             ) {
@@ -305,6 +320,8 @@ internal object ModalComponent {
                     modifier = Modifier
                         .fillMaxSize()
                         .background(if (noOverlay) Color.Transparent else Color.Black.copy(alpha = 0.24f))
+                        .testTag("ewe-modal-backdrop")
+                        .semantics { testTagsAsResourceId = true }
                         .clickable(
                             enabled = dismiss != null && !overlayLocked,
                             interactionSource = scrimInteraction,
@@ -348,6 +365,33 @@ internal object ModalComponent {
                             }
                         }
                     }
+                    if (toastItems.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 16.dp, start = 16.dp, end = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            toastItems.forEach { (itemId, itemText) ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.inverseSurface,
+                                    shadowElevation = 6.dp,
+                                ) {
+                                    val textMod = itemId?.let {
+                                        Modifier.testTag(it).semantics { testTagsAsResourceId = true }
+                                    } ?: Modifier
+                                    Text(
+                                        text = itemText,
+                                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = textMod.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         } else {
@@ -355,7 +399,7 @@ internal object ModalComponent {
                 onDismissRequest = { dismiss?.invoke() },
                 properties = DialogProperties(
                     usePlatformDefaultWidth = false,
-                    dismissOnBackPress = dismiss != null,
+                    dismissOnBackPress = allowBackDismiss,
                     dismissOnClickOutside = dismiss != null && !overlayLocked,
                 ),
             ) {
@@ -382,7 +426,10 @@ internal object ModalComponent {
                     ) {
                         LayerHost {
                             val resolvedContentColor = contentColor ?: LocalContentColor.current
-                            CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
+                            CompositionLocalProvider(
+                                LocalContentColor provides resolvedContentColor,
+                                LocalInsideVerticalScroll provides false,
+                            ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -392,18 +439,28 @@ internal object ModalComponent {
                             }
                         }
                     }
-                    if (!toastText.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.inverseSurface,
-                            shadowElevation = 6.dp,
+                    if (toastItems.isNotEmpty()) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
-                                text = toastText,
-                                color = MaterialTheme.colorScheme.inverseOnSurface,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            )
+                            toastItems.forEach { (itemId, itemText) ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.inverseSurface,
+                                    shadowElevation = 6.dp,
+                                ) {
+                                    val textMod = itemId?.let {
+                                        Modifier.testTag(it).semantics { testTagsAsResourceId = true }
+                                    } ?: Modifier
+                                    Text(
+                                        text = itemText,
+                                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = textMod.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -490,6 +547,22 @@ internal fun InlineSheetLayout(
     }
 }
 
+/** Find an explicit cancel button (`NodeKind.CANCEL_BUTTON`) inside this modal without entering another modal. */
+private fun findExplicitCancelButton(root: NodeRecord, lookup: (UInt) -> NodeRecord?): NodeRecord? {
+    fun search(node: NodeRecord): NodeRecord? {
+        for (id in node.children) {
+            val child = lookup(id) ?: continue
+            if (child.kind == NodeKind.MODAL) continue
+            if (!child.disabled && EventId.TAP in child.actions && child.kind == NodeKind.CANCEL_BUTTON) {
+                return child
+            }
+            search(child)?.let { return it }
+        }
+        return null
+    }
+    return search(root)
+}
+
 /** Find the cancel or close action inside this modal without entering another modal. */
 internal fun findCancelAction(root: NodeRecord, lookup: (UInt) -> NodeRecord?): NodeRecord? {
     var fallback: NodeRecord? = null
@@ -538,24 +611,29 @@ private fun findSingleActionFallback(root: NodeRecord, lookup: (UInt) -> NodeRec
     return buttons.singleOrNull()
 }
 
-/** Read visible toast text from a sibling notification node so it stays visible above the modal scrim. */
-private fun findSiblingToastText(modal: NodeRecord, lookup: (UInt) -> NodeRecord?): String? {
-    val parent = modal.parent?.let(lookup) ?: return null
+/** Read visible toast items from sibling notification nodes so they stay visible above the modal scrim. */
+private fun findSiblingToastNodes(modal: NodeRecord, lookup: (UInt) -> NodeRecord?): List<Pair<String?, String>> {
+    val parent = modal.parent?.let(lookup) ?: return emptyList()
+    val items = mutableListOf<Pair<String?, String>>()
     for (siblingId in parent.children) {
         if (siblingId == modal.id) continue
         val sibling = lookup(siblingId) ?: continue
         val classes = sibling.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
         val idName = sibling.props[PropId.ID]?.label.orEmpty()
-        if ("kit-confirm-toast" !in classes && !idName.contains("notification", ignoreCase = true)) continue
-        val texts = mutableListOf<String>()
+        val isToastSibling = "kit-confirm-toast" in classes ||
+            "kit-dialog-status-row" in classes ||
+            idName.contains("notification", ignoreCase = true) ||
+            idName == "sheet-selection-report"
+        if (!isToastSibling) continue
         fun gather(node: NodeRecord) {
-            node.text?.takeIf { it.isNotBlank() }?.let { texts += it }
+            node.text?.trim()?.takeIf { it.isNotEmpty() }?.let { text ->
+                items += node.props[PropId.ID]?.label to text
+            }
             for (childId in node.children) lookup(childId)?.let(::gather)
         }
         gather(sibling)
-        if (texts.isNotEmpty()) return texts.joinToString(" ")
     }
-    return null
+    return items
 }
 
 private val NodeRecord.disabled: Boolean

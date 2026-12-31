@@ -156,6 +156,7 @@ impl IosRadio<'_> {
 }
 
 impl RadioPanel for IosRadio<'_> {
+    #[allow(clippy::too_many_lines)]
     async fn activate(&mut self, control: Control) -> bool {
         match control {
             Control::Components => {
@@ -337,7 +338,7 @@ impl RadioPanel for IosRadio<'_> {
                 .as_ref()
                 .filter(|item| item.exists)
                 .map(|item| !item.enabled);
-            if let Some(ref item) = state.as_ref().filter(|item| item.exists) {
+            if let Some(item) = state.as_ref().filter(|item| item.exists) {
                 let expected = choice_label(choice);
                 let label = item.label.trim();
                 let name = if label.is_empty() || label.starts_with(expected) {
@@ -375,8 +376,7 @@ impl RadioPanel for IosRadio<'_> {
             .await
             .ok()
             .filter(|state| state.exists)
-            .and_then(|state| state.frame)
-            .or_else(|| None);
+            .and_then(|state| state.frame);
         let fallback_frame = if panel_frame.is_some() {
             panel_frame
         } else {
@@ -430,9 +430,9 @@ impl RadioPanel for IosRadio<'_> {
             .unwrap_or_else(|_| unreachable!("Three delivery descriptions"))
     }
 
-    async fn focus(&mut self) -> Option<Focus> {
+    fn focus(&mut self) -> impl std::future::Future<Output = Option<Focus>> {
         // IosElementState does not report keyboard focus; never synthesize local focus state.
-        None
+        std::future::ready(None)
     }
 
     async fn preview_express_checked(&mut self) -> Option<bool> {

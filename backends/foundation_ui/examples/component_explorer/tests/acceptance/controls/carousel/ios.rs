@@ -11,6 +11,7 @@ const MAX_SCROLL_STEPS: usize = 8;
 const MAX_VIEWPORT_HEIGHT: f64 = 860.0;
 
 #[derive(Clone, Copy)]
+#[allow(clippy::enum_variant_names)]
 enum IosScenario {
     HorizontalSwipe,
     VerticalSwipe,

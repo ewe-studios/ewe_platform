@@ -95,6 +95,7 @@ public struct LiveSpec: Equatable, Sendable {
   public var live: LiveSpec?
   public var webViewURL: String?
   public var webViewParent: UInt32?
+  public var inferredIdentity: String?
   init(_ id: UInt32, _ kind: NodeKind) {
     self.id = id
     self.kind = kind

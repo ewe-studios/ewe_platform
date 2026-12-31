@@ -164,11 +164,12 @@ impl LiveClipboardPanel for IosClipboard<'_> {
                 let visible = self.scroll_to_element(id, false).await;
                 assert!(visible, "Expected iOS element {id} to be visible");
             }
-            Check::TextEquals(id, expected) => self.wait_for_text(id, expected).await,
+            Check::TextEquals(id, expected) | Check::InputValue(id, expected) => {
+                self.wait_for_text(id, expected).await;
+            }
             Check::ConfirmationText(expected) => {
                 self.wait_for_text("clipboard-confirmation", expected).await;
             }
-            Check::InputValue(id, expected) => self.wait_for_text(id, expected).await,
             Check::NoticeVisible(expected) => {
                 if expected {
                     let visible = self.scroll_to_element("clipboard-notice", false).await;

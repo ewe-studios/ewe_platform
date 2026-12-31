@@ -100,7 +100,7 @@ fn chart_web_hover_tooltip_active_state() {
             page.set_theme(mode);
             page.scroll_into_view("chart-bar-card");
             page.eval(
-                r#"(() => {
+                r"(() => {
                     const canvas = document.getElementById('chart-bar-plot');
                     if (!canvas) return false;
                     const r = canvas.getBoundingClientRect();
@@ -111,7 +111,7 @@ fn chart_web_hover_tooltip_active_state() {
                         pointerType: 'mouse',
                     }));
                     return true;
-                })()"#,
+                })()",
             );
             page.wait_for_condition(
                 "chart hover tooltip visible",
@@ -127,11 +127,11 @@ fn chart_web_hover_tooltip_active_state() {
     });
 }
 
-fn luma(px: &image::Rgba<u8>) -> f64 {
+fn luma(px: image::Rgba<u8>) -> f64 {
     0.2126 * f64::from(px[0]) + 0.7152 * f64::from(px[1]) + 0.0722 * f64::from(px[2])
 }
 
-fn is_neutral(px: &image::Rgba<u8>) -> bool {
+fn is_neutral(px: image::Rgba<u8>) -> bool {
     let max_c = px[0].max(px[1]).max(px[2]);
     let min_c = px[0].min(px[1]).min(px[2]);
     max_c.saturating_sub(min_c) <= 22
@@ -139,6 +139,12 @@ fn is_neutral(px: &image::Rgba<u8>) -> bool {
 
 /// Verify that a Radar chart canvas renders crisp neutral net lines (outer hexagon
 /// ring and radial spokes) with clear contrast against the chart card background.
+#[allow(
+    clippy::too_many_lines,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)]
 fn assert_radar_net_lines_visible(png: &[u8], name: &str, mode: &str, outer_radius_ratio: f64) {
     let img = ImageReader::new(Cursor::new(png))
         .with_guessed_format()
@@ -153,7 +159,7 @@ fn assert_radar_net_lines_visible(png: &[u8], name: &str, mode: &str, outer_radi
     );
 
     // Sample the card background from the top-left corner of the plot canvas.
-    let bg = img.get_pixel(2, 2);
+    let bg = *img.get_pixel(2, 2);
     let bg_luma = luma(bg);
     let dark = mode == "dark";
     if dark {
@@ -194,7 +200,7 @@ fn assert_radar_net_lines_visible(png: &[u8], name: &str, mode: &str, outer_radi
             if px_x < 0.0 || px_y < 0.0 || px_x >= f64::from(w) || px_y >= f64::from(h) {
                 continue;
             }
-            let pixel = img.get_pixel(px_x as u32, px_y as u32);
+            let pixel = *img.get_pixel(px_x as u32, px_y as u32);
             if !is_neutral(pixel) {
                 continue;
             }
@@ -235,18 +241,18 @@ fn assert_radar_net_lines_visible(png: &[u8], name: &str, mode: &str, outer_radi
         let angle = (f64::from(i) * 60.0).to_radians();
         let dx = angle.sin();
         let dy = -angle.cos();
-        let px_perp = -dy;
-        let py_perp = dx;
+        let normal_x = -dy;
+        let normal_y = dx;
         let base_x = cx + dx * (outer_r * 0.90);
         let base_y = cy + dy * (outer_r * 0.90);
         let mut spoke_max_contrast = 0.0_f64;
         for dt in -3..=3 {
-            let px_x = (base_x + px_perp * f64::from(dt)).round();
-            let px_y = (base_y + py_perp * f64::from(dt)).round();
+            let px_x = (base_x + normal_x * f64::from(dt)).round();
+            let px_y = (base_y + normal_y * f64::from(dt)).round();
             if px_x < 0.0 || px_y < 0.0 || px_x >= f64::from(w) || px_y >= f64::from(h) {
                 continue;
             }
-            let pixel = img.get_pixel(px_x as u32, px_y as u32);
+            let pixel = *img.get_pixel(px_x as u32, px_y as u32);
             if !is_neutral(pixel) {
                 continue;
             }

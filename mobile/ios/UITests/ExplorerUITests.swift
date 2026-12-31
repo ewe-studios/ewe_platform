@@ -256,7 +256,17 @@ final class ExplorerUITests: XCTestCase {
         return .failure("Text input '\(id)' did not exist before typing")
       }
       guard ensureKeyboardFocus(on: target, in: app) else {
-        return .failure("Text input '\(id)' did not acquire focus before typing")
+        let matchCount = app.descendants(matching: .any).matching(identifier: id).count
+        let tfCount = app.textFields.matching(identifier: id).count
+        let kbExists = app.keyboards.firstMatch.exists
+        if target.exists {
+          return .failure(
+            "Text input '\(id)' did not acquire focus before typing (exists=true, enabled=\(target.isEnabled), hittable=\(target.isHittable), type=\(target.elementType.rawValue), frame=\(target.frame), kb=\(kbExists), matches=\(matchCount), tfMatches=\(tfCount))"
+          )
+        }
+        return .failure(
+          "Text input '\(id)' did not acquire focus before typing (exists=false, kb=\(kbExists), matches=\(matchCount), tfMatches=\(tfCount))"
+        )
       }
       target.typeText(text)
       // Verify typed text read-back and retry once if synthetic keystrokes dropped.
@@ -305,6 +315,13 @@ final class ExplorerUITests: XCTestCase {
         app.typeKey(.return, modifierFlags: [])
       case "escape":
         app.typeKey(.escape, modifierFlags: [])
+        CFNotificationCenterPostNotification(
+          CFNotificationCenterGetDarwinNotifyCenter(),
+          CFNotificationName("io.ewe.ui.escape" as CFString),
+          nil,
+          nil,
+          true
+        )
       default:
         return .failure("Unsupported key name '\(keyName)'")
       }
@@ -562,8 +579,12 @@ final class ExplorerUITests: XCTestCase {
     guard target.exists else { return false }
     let canQueryFocus = target.responds(to: Selector(("hasKeyboardFocus")))
     for attempt in 0..<2 {
-      safeTap(element: target, in: app)
-      let deadline = Date().addingTimeInterval(attempt == 0 ? 0.35 : 0.5)
+      if attempt == 0 {
+        safeTap(element: target, in: app)
+      } else {
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).press(forDuration: 0.05)
+      }
+      let deadline = Date().addingTimeInterval(attempt == 0 ? 0.45 : 0.75)
       while Date() < deadline {
         if !target.exists { return false }
         if hasKeyboardFocus(target) { return true }
@@ -586,8 +607,14 @@ final class ExplorerUITests: XCTestCase {
     guard ensureKeyboardFocus(on: target, in: app) else { return }
     let current = (target.value as? String) ?? ""
     if !current.isEmpty {
-      let deletes = String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count)
-      target.typeText(deletes)
+      target.typeKey("a", modifierFlags: .command)
+      target.typeText(XCUIKeyboardKey.delete.rawValue)
+      let remaining = (target.value as? String) ?? ""
+      if !remaining.isEmpty && remaining != target.placeholderValue {
+        let deletes = String(
+          repeating: XCUIKeyboardKey.delete.rawValue, count: remaining.count + 4)
+        target.typeText(deletes)
+      }
     }
   }
 
@@ -764,6 +791,9 @@ final class ExplorerUITests: XCTestCase {
       let matched = indexSnapshots(in: root, wanted: Set(ids))
       return ids.map { id in
         guard let snap = matched[id] else {
+          if ids.count == 1 {
+            return readElement(id: id, in: app)
+          }
           return ElementState(
             id: id,
             exists: false,
@@ -776,10 +806,16 @@ final class ExplorerUITests: XCTestCase {
           )
         }
         let rawValue: String?
-        if let stringValue = snap.value as? String {
+        if let stringValue = snap.value as? String, !stringValue.isEmpty {
           rawValue = stringValue
         } else if let numberValue = snap.value as? NSNumber {
           rawValue = numberValue.stringValue
+        } else if [.textField, .searchField, .secureTextField, .textView].contains(snap.elementType),
+          let placeholder = snap.placeholderValue, !placeholder.isEmpty
+        {
+          rawValue = placeholder
+        } else if let stringValue = snap.value as? String {
+          rawValue = stringValue
         } else {
           rawValue = nil
         }
@@ -834,10 +870,16 @@ final class ExplorerUITests: XCTestCase {
     }
 
     let rawValue: String?
-    if let stringValue = element.value as? String {
+    if let stringValue = element.value as? String, !stringValue.isEmpty {
       rawValue = stringValue
     } else if let numberValue = element.value as? NSNumber {
       rawValue = numberValue.stringValue
+    } else if [.textField, .searchField, .secureTextField, .textView].contains(element.elementType),
+      let placeholder = element.placeholderValue, !placeholder.isEmpty
+    {
+      rawValue = placeholder
+    } else if let stringValue = element.value as? String {
+      rawValue = stringValue
     } else {
       rawValue = nil
     }
