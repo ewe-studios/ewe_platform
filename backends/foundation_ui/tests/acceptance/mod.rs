@@ -25,6 +25,7 @@ mod form;
 mod input;
 mod kbd;
 mod label;
+mod link;
 mod menu;
 mod message;
 mod notification;

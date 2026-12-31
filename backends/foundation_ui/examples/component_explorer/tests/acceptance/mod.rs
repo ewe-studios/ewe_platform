@@ -89,6 +89,9 @@ mod kbd;
 #[path = "controls/label/live.rs"]
 mod label;
 #[cfg(feature = "server")]
+#[path = "controls/link/live.rs"]
+mod link;
+#[cfg(feature = "server")]
 #[path = "controls/menu/live.rs"]
 mod menu;
 #[cfg(feature = "server")]
