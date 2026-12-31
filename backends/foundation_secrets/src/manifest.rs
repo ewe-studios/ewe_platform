@@ -432,7 +432,14 @@ impl SecretManifest {
     pub fn resolve_for_env(&self, env_name: &str) -> Result<ResolvedManifestPlan, SecretsError> {
         let mut merged = self.shared.clone();
         let trimmed = env_name.trim();
-        let vault_opt = if trimmed.is_empty() {
+        let vault_opt = if trimmed.is_empty()
+            || (trimmed == "shared" && !self.environments.contains_key("shared"))
+        {
+            if trimmed == "shared" && self.shared.is_empty() && self.default_vault.is_none() {
+                return Err(SecretsError::Manifest(
+                    "environment \"shared\" is not defined in manifest".to_string(),
+                ));
+            }
             self.default_vault.clone()
         } else {
             let env_section = self.environments.get(trimmed).ok_or_else(|| {

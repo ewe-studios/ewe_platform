@@ -5,11 +5,11 @@ Updated: 2026-12-31
 ## Active unit
 
 Waves 1 through 6 are complete and verified locally.
-Wave 7 live Cloudflare Edge deployment and operator verification remain next.
+Wave 7 live Cloudflare Edge checks and the `foundation-secrets` shared-manifest fix are complete.
 
 ## Current step
 
-Documentation sync and Wave 5–6 verification wrap-up are in progress ahead of Wave 7 live Cloudflare Edge checks.
+Wave 7 verification is recorded ahead of owner review and story close checks.
 
 ## Done
 
@@ -41,10 +41,15 @@ Documentation sync and Wave 5–6 verification wrap-up are in progress ahead of 
   - Added production docs (`README.md`, `thinking-and-deployment-guide.md`, `production-guide.md`) and Rule 20 sandbox guide (`backends/foundation_sandbox/docs/guides/how-to-deploy-secrets-vault-cloudflare.md`).
 - Wave 6 (`task-01` feature matrix and story technical plans):
   - Completed `tasks/01-map-the-feature-matrix/feature-map.md` and `check.py` (passes for 20 features and 3 `wasm-runs`). Updated `WORKBENCH.md` runtime to `Valtron`, and created 6 story technical plans under `stories/{00,02,03}/plans/technicals/` mapping all 61 `#[scenario]` tests.
+- Wave 7 (live Cloudflare Edge checks and `foundation-secrets` CLI smoke verification):
+  - Verified `cf-login-app.trinoxf.workers.dev` on `/`, `/login`, and `/register` via live HTTP and browser checks. Recorded zero console or network errors, and confirmed separated passkey and password forms.
+  - Verified `cf-multitenant-auth-app.trinoxf.workers.dev` on `/` via live HTTP and browser checks. Recorded `7/7` initial Application Programming Interface (API) requests at HTTP 200, zero console or network errors, `D1 OK (31 migrations)`, hidden `SuperAdmin` badge while signed out, `platform/ownership` at `OPEN`, HTTP 200 on `/api/demo/outbox` and `/api/demo/audit`, and HTTP 401 on unauthenticated `/auth/v1/tenants`.
+  - Ran the `foundation-secrets` CLI live smoke test across `vault create`, `import-env --emit-manifest`, `vault copy`, `vault list`, `vault list-secrets`, `vault get`, `export --format wrangler-bulk`, `run` output redaction, and `vault audit`.
+  - Fixed `import-env --emit-manifest` for vaults with `environment = "shared"` in both TOML and YAML emitters, and verified `SecretManifest::parse` and `manifest check` pass without errors.
 
 ## Next
 
-- Wave 7 live checks: deploy `backends/foundation_secrets/worker/` to Cloudflare Edge with `ewe_sandbox`, and test live `foundation-secrets import-env`. Obtain owner review on live demos and PR #3064, and run `letsagent story close` checks.
+- Deploy `backends/foundation_secrets/worker/` to Cloudflare Edge with `ewe_sandbox` when ready, obtain owner review on live demos and Pull Request (PR) `#3064`, and run `letsagent story close` checks.
 
 ## Blockers
 
@@ -52,9 +57,9 @@ Documentation sync and Wave 5–6 verification wrap-up are in progress ahead of 
 
 ## Last check report
 
-- Check: Wave 5D and Wave 6 local verification (`foundation_secrets` CLI suite, Miniflare SQLite `DO` suite, `task-01` feature map)
-- Result: pass (Wave 7 live Cloudflare Edge deployment pending)
+- Check: Wave 7 live Cloudflare Edge checks and `foundation_secrets` shared-manifest fix verification
+- Result: pass
 - Evidence:
-  - `cargo test -p foundation_secrets --features cli` passes `29/29` tests.
-  - `backends/foundation_secrets/worker/test_do_vault.mjs` passes `9/9` Miniflare SQLite `DO` acceptance tests.
-  - `python3 .workbenches/foundation_auth/tasks/01-map-the-feature-matrix/check.py` exits 0 (`20` features and `3` `wasm-runs` verified).
+  - Live HTTP and browser checks pass on `cf-login-app.trinoxf.workers.dev` (`/`, `/login`, `/register`) and `cf-multitenant-auth-app.trinoxf.workers.dev` (`/`).
+  - Live `foundation-secrets` CLI smoke test passes across vault management, bulk import, manifest emission, export, redaction, and audit.
+  - `cargo fmt -p foundation_secrets -- --check`, `cargo test -p foundation_secrets --all-features`, and `cargo clippy -p foundation_secrets --all-targets --all-features -- -D warnings` pass.

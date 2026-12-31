@@ -17,9 +17,10 @@ use foundation_secrets::cli::{
     VaultCommand,
 };
 use foundation_secrets::{
-    mint_token, AuditStreamConfig, KekSealer, KeySealer, MemoryAuditStream, MemorySecretVaultStore,
-    MemoryTokenPolicyStore, ScopeAccess, SecretValue, SecretVaultManager, SecretsServiceHandler,
-    SqlSecretVaultStore, SqlTokenPolicyStore, TokenPolicyConfig, TokenPolicyStore as _, VaultName,
+    mint_token, AuditStreamConfig, KekSealer, KeySealer, ManifestFormat, MemoryAuditStream,
+    MemorySecretVaultStore, MemoryTokenPolicyStore, ScopeAccess, SecretManifest, SecretValue,
+    SecretVaultManager, SecretsServiceHandler, SqlSecretVaultStore, SqlTokenPolicyStore,
+    TokenPolicyConfig, TokenPolicyStore as _, VaultName,
 };
 use tempfile::TempDir;
 
@@ -2206,4 +2207,145 @@ fn remote_http_cli_supports_vault_crud_bulk_copy_resolve_and_cf_access_headers()
 
     shutdown.store(true, Ordering::Release);
     handle.join().expect("join loopback server");
+}
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn import_env_shared_vault_emits_valid_toml_and_yaml_manifests_without_environment() {
+    let dir = TempDir::new().expect("create temp dir");
+    let work_dir = dir.path().join("work");
+    std::fs::create_dir_all(&work_dir).expect("create work dir");
+
+    let db_path = dir.path().join("shared_import.db");
+    let db_arg = db_path.to_str().expect("utf-8 db path");
+    let kek_b64 = test_kek_b64(73);
+
+    let create_out = run_bin(
+        &[
+            "vault",
+            "create",
+            "--db",
+            db_arg,
+            "--vault",
+            "smoke-shared",
+            "--environment",
+            "shared",
+            "--kek-id",
+            "kek-shared-v1",
+        ],
+        &work_dir,
+        &[],
+        None,
+    );
+    assert!(
+        create_out.status.success(),
+        "vault create failed: {}",
+        String::from_utf8_lossy(&create_out.stderr)
+    );
+
+    let secret_db = "postgres://shared_user:Sh@redP@ss123@db.internal:5432/shared";
+    let secret_api = "sk_shared_secret_99887766";
+    let env_path = dir.path().join("shared.env");
+    let env_content = format!("DATABASE_URL={secret_db}\nAPI_KEY={secret_api}\n");
+    std::fs::write(&env_path, &env_content).expect("write shared.env");
+    let env_arg = env_path.to_str().expect("utf-8 env path");
+
+    let toml_path = dir.path().join("secrets.toml");
+    let toml_arg = toml_path.to_str().expect("utf-8 toml path");
+    let yaml_path = dir.path().join("secrets.yaml");
+    let yaml_arg = yaml_path.to_str().expect("utf-8 yaml path");
+
+    for (manifest_arg, fmt) in [
+        (toml_arg, ManifestFormat::Toml),
+        (yaml_arg, ManifestFormat::Yaml),
+    ] {
+        let import_out = run_bin(
+            &[
+                "import-env",
+                "--file",
+                env_arg,
+                "--vault",
+                "smoke-shared",
+                "--scope",
+                "shared",
+                "--emit-manifest",
+                manifest_arg,
+                "--db",
+                db_arg,
+                "--kek-env",
+                "TEST_SHARED_KEK",
+            ],
+            &work_dir,
+            &[("TEST_SHARED_KEK", &kek_b64)],
+            None,
+        );
+        assert!(
+            import_out.status.success(),
+            "import-env ({fmt:?}) failed: {}",
+            String::from_utf8_lossy(&import_out.stderr)
+        );
+        let import_stdout = String::from_utf8_lossy(&import_out.stdout);
+        assert!(!import_stdout.contains(secret_db));
+        assert!(!import_stdout.contains(secret_api));
+
+        let manifest_text = std::fs::read_to_string(manifest_arg).expect("read emitted manifest");
+        assert!(!manifest_text.contains(secret_db));
+        assert!(!manifest_text.contains(secret_api));
+
+        match fmt {
+            ManifestFormat::Toml => {
+                assert!(manifest_text.contains("vault = \"smoke-shared\""));
+                assert!(manifest_text.contains("[shared]"));
+                assert!(manifest_text.contains("API_KEY = \"shared/API_KEY\""));
+                assert!(manifest_text.contains("DATABASE_URL = \"shared/DATABASE_URL\""));
+            }
+            ManifestFormat::Yaml => {
+                assert!(manifest_text.contains("vault: \"smoke-shared\""));
+                assert!(manifest_text.contains("shared:"));
+                assert!(manifest_text.contains("  API_KEY: \"shared/API_KEY\""));
+                assert!(manifest_text.contains("  DATABASE_URL: \"shared/DATABASE_URL\""));
+            }
+        }
+
+        let parsed = SecretManifest::parse_str(&manifest_text, fmt)
+            .expect("emitted shared manifest must parse");
+        assert_eq!(
+            parsed.default_vault.as_ref().map(VaultName::as_str),
+            Some("smoke-shared")
+        );
+        assert_eq!(parsed.shared.len(), 2);
+        assert!(parsed.environments.is_empty());
+
+        let plan = parsed
+            .resolve_for_env("shared")
+            .expect("shared manifest must resolve");
+        assert_eq!(plan.vault.as_str(), "smoke-shared");
+        assert_eq!(plan.env_name, "shared");
+
+        let check_out = run_bin(
+            &[
+                "manifest",
+                "check",
+                "--manifest",
+                manifest_arg,
+                "--env",
+                "shared",
+            ],
+            &work_dir,
+            &[],
+            None,
+        );
+        assert!(
+            check_out.status.success(),
+            "manifest check ({fmt:?}) failed: {}",
+            String::from_utf8_lossy(&check_out.stderr)
+        );
+        let check_stdout = String::from_utf8_lossy(&check_out.stdout);
+        assert!(check_stdout.contains("vault: smoke-shared"));
+        assert!(check_stdout.contains("environment: shared"));
+        assert!(check_stdout.contains("API_KEY -> shared/API_KEY"));
+        assert!(check_stdout.contains("DATABASE_URL -> shared/DATABASE_URL"));
+        assert!(!check_stdout.contains(secret_db));
+        assert!(!check_stdout.contains(secret_api));
+    }
 }
