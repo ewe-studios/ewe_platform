@@ -125,6 +125,76 @@
       max-width: 360px;
     }
 
+    .social-auth-section {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 4px;
+    }
+
+    .social-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-social {
+      position: relative;
+      width: 100%;
+      height: 42px;
+      padding: 0 42px;
+      border: 1px solid var(--border-control);
+      border-radius: 8px;
+      background: var(--surface-pure);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .btn-social:hover {
+      background: var(--surface-showcase);
+      border-color: #D1D5DB;
+    }
+
+    .social-icon-badge {
+      position: absolute;
+      left: 12px;
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background: var(--ink-cta);
+      color: var(--surface-pure);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .social-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0 14px;
+      color: var(--ink-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .social-divider::before,
+    .social-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+
     /* 3-Step Horizontal Stepper */
     .stepper {
       list-style: none;
@@ -796,6 +866,36 @@
           <div class="mode-toggle" role="group" aria-label="Account setup mode" data-testid="account-mode-toggle">
             <button id="btn-mode-create" type="button" class="mode-btn" aria-pressed="true" data-mode="create" data-testid="mode-create">Create owner account</button>
             <button id="btn-mode-signin" type="button" class="mode-btn" aria-pressed="false" data-mode="signin" data-testid="mode-signin">Sign in with existing account</button>
+          </div>
+
+          <div id="social-auth-section" class="social-auth-section" data-testid="social-auth-section" hidden>
+            <div class="social-stack">
+              <a id="btn-social-google" class="btn-social" href="#" data-social-provider="google" data-testid="btn-social-google" hidden>
+                <span class="social-icon-badge" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M21.35 11.1h-9.18v2.92h5.27c-.23 1.38-1.45 4.05-5.27 4.05-3.17 0-5.76-2.63-5.76-5.87s2.59-5.87 5.76-5.87c1.81 0 3.02.77 3.71 1.43l2.53-2.44C16.79 3.81 14.69 2.9 12.17 2.9 7.15 2.9 3.08 6.97 3.08 12s4.07 9.1 9.09 9.1c5.25 0 8.73-3.69 8.73-8.89 0-.6-.07-1.05-.15-1.11z"/>
+                  </svg>
+                </span>
+                <span>Continue with Google</span>
+              </a>
+              <a id="btn-social-facebook" class="btn-social" href="#" data-social-provider="facebook" data-testid="btn-social-facebook" hidden>
+                <span class="social-icon-badge" aria-hidden="true">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.87.24-1.46 1.49-1.46h1.59V4.45c-.28-.04-1.22-.12-2.32-.12-2.3 0-3.87 1.4-3.87 3.98V10.5H7.8v3h2.59V21h3.11z"/>
+                  </svg>
+                </span>
+                <span>Continue with Facebook</span>
+              </a>
+              <a id="btn-social-x" class="btn-social" href="#" data-social-provider="x" data-testid="btn-social-x" hidden>
+                <span class="social-icon-badge" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                  </svg>
+                </span>
+                <span>Continue with X</span>
+              </a>
+            </div>
+            <div id="social-divider" class="social-divider" data-testid="social-divider">OR</div>
           </div>
 
           <div class="field">
@@ -1651,8 +1751,35 @@
         }
       });
 
+      async function loadSocialProviders() {
+        const section = $('social-auth-section');
+        if (!section) return;
+        try {
+          const r = await api('GET', '/auth/v1/social/providers');
+          if (!r.ok) return;
+          const list = Array.isArray(r.data)
+            ? r.data
+            : (Array.isArray(r.data.providers) ? r.data.providers : []);
+          let visibleCount = 0;
+          list.forEach((provider) => {
+            if (!provider || !provider.id || !provider.authorize_url_path) return;
+            const id = String(provider.id).toLowerCase() === 'twitter' ? 'x' : String(provider.id).toLowerCase();
+            const btn = $('btn-social-' + id);
+            if (!btn) return;
+            const sep = provider.authorize_url_path.includes('?') ? '&' : '?';
+            btn.href = provider.authorize_url_path + sep + 'return_to=%2Fsetup';
+            btn.hidden = false;
+            visibleCount += 1;
+          });
+          section.hidden = visibleCount === 0;
+        } catch {
+          section.hidden = true;
+        }
+      }
+
       // Boot sequence: check ownership state, existing session, and URL tokens
       async function boot() {
+        loadSocialProviders();
         const params = new URLSearchParams(window.location.search);
         const urlOwnershipToken = params.get('ownership_token') || '';
         const urlMagicToken = params.get('magic_token') || params.get('token') || '';

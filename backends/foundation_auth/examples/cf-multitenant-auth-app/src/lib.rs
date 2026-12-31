@@ -19,13 +19,13 @@ use foundation_auth::server::services::tenant_cedar::{
     grant_report_permission, is_super_admin, is_tenant_action_allowed,
 };
 use foundation_auth::server::services::{
-    hash_password, validate_password, verify_password, SessionService, SqlAuditSink,
-    WebAuthnRegisterFinishRequest, WebAuthnService,
+    hash_password, validate_password, verify_password, ProviderCrypto, ProviderService,
+    SessionService, SqlAuditSink, WebAuthnRegisterFinishRequest, WebAuthnService,
 };
 use foundation_auth::server::storage::{self, HandlerStorage};
 use foundation_auth::server::{IdpConfig, IdpServer};
 use foundation_auth::shared::credential_store::KvCredentialStore;
-use foundation_auth::SessionConfig;
+use foundation_auth::{ProviderUpdate, SessionConfig, UpstreamProvider};
 use foundation_context::Ctx;
 use foundation_core::url::Uri;
 use foundation_db::core::errors::{StorageError, StorageResult};
@@ -382,6 +382,12 @@ fn env_string(env: &worker::Env, name: &str) -> Option<String> {
 struct BootstrapVaultSecrets {
     setup_secret: Option<String>,
     owner_email: Option<String>,
+    google_client_id: Option<String>,
+    google_client_secret: Option<String>,
+    facebook_client_id: Option<String>,
+    facebook_client_secret: Option<String>,
+    x_client_id: Option<String>,
+    x_client_secret: Option<String>,
 }
 
 fn parse_vault_secret_key(raw: &str) -> Option<(&str, &str)> {
@@ -420,9 +426,26 @@ async fn pull_bootstrap_secrets_from_vault(env: &worker::Env) -> BootstrapVaultS
         return BootstrapVaultSecrets::default();
     };
 
-    let manifest_toml = format!(
+    let mut manifest_toml = format!(
         "[{vault_env}]\nvault = \"{vault_name}\"\nPLATFORM_SETUP_SECRET = \"{setup_scope}/{setup_name}\"\nPLATFORM_OWNER_EMAIL = \"{owner_scope}/{owner_name}\"\n"
     );
+    for (env_name, key_var) in [
+        ("GOOGLE_CLIENT_ID", "SECRETS_GOOGLE_CLIENT_ID_KEY"),
+        ("GOOGLE_CLIENT_SECRET", "SECRETS_GOOGLE_CLIENT_SECRET_KEY"),
+        ("FACEBOOK_CLIENT_ID", "SECRETS_FACEBOOK_CLIENT_ID_KEY"),
+        (
+            "FACEBOOK_CLIENT_SECRET",
+            "SECRETS_FACEBOOK_CLIENT_SECRET_KEY",
+        ),
+        ("X_CLIENT_ID", "SECRETS_X_CLIENT_ID_KEY"),
+        ("X_CLIENT_SECRET", "SECRETS_X_CLIENT_SECRET_KEY"),
+    ] {
+        if let Some(raw_key) = env_string(env, key_var) {
+            if let Some((scope, name)) = parse_vault_secret_key(&raw_key) {
+                manifest_toml.push_str(&format!("{env_name} = \"{scope}/{name}\"\n"));
+            }
+        }
+    }
     let payload = serde_json::json!({
         "manifest_toml": manifest_toml,
         "env": vault_env,
@@ -487,23 +510,123 @@ async fn pull_bootstrap_secrets_from_vault(env: &worker::Env) -> BootstrapVaultS
     };
 
     let env_map = parsed.get("env");
-    let setup_secret = env_map
-        .and_then(|map| map.get("PLATFORM_SETUP_SECRET"))
-        .and_then(serde_json::Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned);
-    let owner_email = env_map
-        .and_then(|map| map.get("PLATFORM_OWNER_EMAIL"))
-        .and_then(serde_json::Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToOwned::to_owned);
+    let read_vault_str = |key: &str| -> Option<String> {
+        env_map
+            .and_then(|map| map.get(key))
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned)
+    };
 
     BootstrapVaultSecrets {
-        setup_secret,
-        owner_email,
+        setup_secret: read_vault_str("PLATFORM_SETUP_SECRET"),
+        owner_email: read_vault_str("PLATFORM_OWNER_EMAIL"),
+        google_client_id: read_vault_str("GOOGLE_CLIENT_ID"),
+        google_client_secret: read_vault_str("GOOGLE_CLIENT_SECRET"),
+        facebook_client_id: read_vault_str("FACEBOOK_CLIENT_ID"),
+        facebook_client_secret: read_vault_str("FACEBOOK_CLIENT_SECRET"),
+        x_client_id: read_vault_str("X_CLIENT_ID"),
+        x_client_secret: read_vault_str("X_CLIENT_SECRET"),
     }
+}
+
+async fn upsert_social_provider(
+    service: &ProviderService<dyn QueryStore>,
+    provider: UpstreamProvider,
+    client_secret: &str,
+) -> Result<(), String> {
+    let id = provider.id.clone();
+    match service.find_by_id(&id).await {
+        Ok(Some(_)) => {
+            let update = ProviderUpdate {
+                name: Some(provider.name),
+                provider_type: Some(provider.provider_type),
+                client_id: Some(provider.client_id),
+                authorization_url: Some(provider.authorization_url),
+                token_url: Some(provider.token_url),
+                userinfo_url: Some(provider.userinfo_url),
+                discovery_url: Some(provider.discovery_url),
+                scopes: Some(provider.scopes),
+                is_active: Some(true),
+                mapping_config: Some(provider.mapping_config),
+            };
+            service
+                .update(&id, update)
+                .await
+                .map_err(|e| format!("failed to update social provider {id}: {e}"))?;
+        }
+        Ok(None) => {
+            service
+                .create(provider)
+                .await
+                .map_err(|e| format!("failed to create social provider {id}: {e}"))?;
+        }
+        Err(e) => {
+            return Err(format!("failed to lookup social provider {id}: {e}"));
+        }
+    }
+    service
+        .set_secret(&id, client_secret)
+        .await
+        .map_err(|e| format!("failed to store secret for social provider {id}: {e}"))?;
+    Ok(())
+}
+
+async fn sync_configured_social_providers(
+    env: &worker::Env,
+    vault: &BootstrapVaultSecrets,
+    service: &ProviderService<dyn QueryStore>,
+) -> Result<(), String> {
+    let google_id = vault
+        .google_client_id
+        .clone()
+        .or_else(|| env_string(env, "GOOGLE_CLIENT_ID"));
+    let google_secret = vault
+        .google_client_secret
+        .clone()
+        .or_else(|| env_string(env, "GOOGLE_CLIENT_SECRET"));
+    if let (Some(client_id), Some(client_secret)) = (google_id, google_secret) {
+        let provider = match env_string(env, "GOOGLE_ISSUER_BASE_URL") {
+            Some(issuer) => UpstreamProvider::google_with_issuer(client_id, issuer),
+            None => UpstreamProvider::google(client_id),
+        };
+        upsert_social_provider(service, provider, &client_secret).await?;
+    }
+
+    let fb_id = vault
+        .facebook_client_id
+        .clone()
+        .or_else(|| env_string(env, "FACEBOOK_CLIENT_ID"));
+    let fb_secret = vault
+        .facebook_client_secret
+        .clone()
+        .or_else(|| env_string(env, "FACEBOOK_CLIENT_SECRET"));
+    if let (Some(client_id), Some(client_secret)) = (fb_id, fb_secret) {
+        let provider = match env_string(env, "FACEBOOK_API_BASE_URL") {
+            Some(base) => UpstreamProvider::facebook_with_base_url(client_id, base),
+            None => UpstreamProvider::facebook(client_id),
+        };
+        upsert_social_provider(service, provider, &client_secret).await?;
+    }
+
+    let x_id = vault
+        .x_client_id
+        .clone()
+        .or_else(|| env_string(env, "X_CLIENT_ID"));
+    let x_secret = vault
+        .x_client_secret
+        .clone()
+        .or_else(|| env_string(env, "X_CLIENT_SECRET"));
+    if let (Some(client_id), Some(client_secret)) = (x_id, x_secret) {
+        let provider = match env_string(env, "X_API_BASE_URL") {
+            Some(base) => UpstreamProvider::x_with_base_url(client_id, base),
+            None => UpstreamProvider::x(client_id),
+        };
+        upsert_social_provider(service, provider, &client_secret).await?;
+    }
+
+    Ok(())
 }
 
 fn normalize_issuer_origin(req_url: &Url) -> String {
@@ -590,9 +713,11 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
     let vault_secrets = pull_bootstrap_secrets_from_vault(env).await;
     let setup_secret = vault_secrets
         .setup_secret
+        .clone()
         .or_else(|| env_string(env, "PLATFORM_SETUP_SECRET"));
     let owner_email = vault_secrets
         .owner_email
+        .clone()
         .or_else(|| env_string(env, "PLATFORM_OWNER_EMAIL"));
     let setup_secret_configured = setup_secret.is_some();
     let owner_email_configured = owner_email.is_some();
@@ -650,9 +775,22 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         ctx.clone(),
     );
 
+    let provider_secret_raw =
+        env_string(env, "PROVIDER_SECRET_KEY").unwrap_or_else(|| session_secret.clone());
+    let provider_crypto =
+        ProviderCrypto::from_key_bytes(derive_key_32(&provider_secret_raw), "default");
+    let provider_service: Arc<ProviderService<dyn QueryStore>> = Arc::new(ProviderService::new(
+        Arc::clone(&query_store),
+        provider_crypto,
+        ctx.clone(),
+    ));
+    sync_configured_social_providers(env, &vault_secrets, provider_service.as_ref()).await?;
+
     let server = IdpServer::try_new(config, Arc::clone(&handler_storage), ctx.clone())
         .map_err(|e| format!("IdpServer init failed: {e}"))?
         .with_route_prefix("/oidc")
+        .with_social_login_enabled(true)
+        .with_provider_service(provider_service)
         .with_audit_sink(audit_sink)
         .with_email_sender(email_sender);
 
@@ -750,6 +888,20 @@ fn redirect_response(location: &str) -> web_sys::Response {
     headers.set("Location", location).unwrap();
     init.set_headers(&headers);
     web_sys::Response::new_with_opt_str_and_init(Some(""), &init).unwrap()
+}
+
+fn handler_response_to_web(resp: HandlerResponse) -> web_sys::Response {
+    if matches!(resp.status, 301 | 302 | 303 | 307 | 308) {
+        let init = web_sys::ResponseInit::new();
+        init.set_status(resp.status);
+        let headers = web_sys::Headers::new().unwrap();
+        for (name, value) in &resp.headers {
+            let _ = headers.append(name, value);
+        }
+        init.set_headers(&headers);
+        return web_sys::Response::new_with_opt_str_and_init(Some(""), &init).unwrap();
+    }
+    json_response_with_headers(&resp.body, resp.status, &resp.headers)
 }
 
 fn json_response(body: &serde_json::Value, status: u16) -> web_sys::Response {
@@ -2425,6 +2577,33 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
         }
     }
 
+    if method == "GET" && path == "/auth/v1/magic-link/verify" {
+        if let Some(raw_token) = req_url
+            .query_pairs()
+            .find(|(k, _)| k == "token")
+            .map(|(_, v)| v.into_owned())
+            .filter(|t| !t.trim().is_empty())
+        {
+            let has_owner = match platform_has_owner(app.storage.as_ref()).await {
+                Ok(flag) => flag,
+                Err(err) => {
+                    log::error!("Ownership check failed on magic link redirect: {err}");
+                    return json_response(
+                        &serde_json::json!({
+                            "error": "service_unavailable",
+                            "error_description": "Cannot confirm platform ownership state.",
+                        }),
+                        503,
+                    );
+                }
+            };
+            let target_path = if has_owner { "/login" } else { "/setup" };
+            let encoded =
+                url::form_urlencoded::byte_serialize(raw_token.as_bytes()).collect::<String>();
+            return redirect_response(&format!("{target_path}?magic_token={encoded}"));
+        }
+    }
+
     if method == "POST" && matches!(path, "/auth/v1/users/register" | "/auth/v1/register") {
         return handle_gated_user_register(&app, &req, &req_url).await;
     }
@@ -2436,11 +2615,7 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
             Err(err) => return idp_error_to_response(err),
         };
         return match app.core.dispatch(&app.ctx, &simple_req).await {
-            Ok(HandlerResponse {
-                status,
-                body,
-                headers,
-            }) => json_response_with_headers(&body, status, &headers),
+            Ok(resp) => handler_response_to_web(resp),
             Err(err) => idp_error_to_response(err),
         };
     }

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -324,6 +325,16 @@ async function runTests() {
       assert.equal(gated.status, 302, `${gatedPath} must redirect to /setup before SuperAdmin exists`);
       assert.equal(gated.res.headers.get('location'), '/setup');
     }
+
+    // Before SuperAdmin exists, GET /auth/v1/magic-link/verify?token=abc must 302 to /setup?magic_token=abc (never 404).
+    const mlPreSetup = await reqJson('GET', '/auth/v1/magic-link/verify?token=abc');
+    assert.equal(mlPreSetup.status, 302);
+    assert.equal(mlPreSetup.res.headers.get('location'), '/setup?magic_token=abc');
+
+    // With zero social credentials bound, /auth/v1/social/providers returns an empty list.
+    const emptySocial = await reqJson('GET', '/auth/v1/social/providers');
+    assert.equal(emptySocial.status, 200);
+    assert.deepEqual(emptySocial.json.providers, []);
 
     const setupBefore = await reqJson('GET', '/setup');
     assert.equal(setupBefore.status, 200);
@@ -1595,7 +1606,327 @@ async function runTests() {
     }
     pass('13. Fail-closed PLATFORM_SETUP_SECRET & PLATFORM_OWNER_EMAIL, pointer vars, Sandboxfiles, and SECRETS_VAULT pull');
 
-    console.log(`\nALL SERVICE ACCEPTANCE TESTS PASSED (${passed}/13 groups)`);
+    // -----------------------------------------------------------------------
+    // 14. Post-claim GET /auth/v1/magic-link/verify redirect + Social OAuth/OIDC
+    //     end-to-end (Google, Facebook, X) against a local loopback mock server
+    // -----------------------------------------------------------------------
+    const mlPostClaim = await reqJson('GET', '/auth/v1/magic-link/verify?token=abc');
+    assert.equal(mlPostClaim.status, 302);
+    assert.equal(mlPostClaim.res.headers.get('location'), '/login?magic_token=abc');
+
+    // Verify wrangler.toml never stores social client secrets.
+    const wranglerSocialText = fs.readFileSync(path.join(__dirname, 'wrangler.toml'), 'utf8');
+    for (const forbiddenSecret of [
+      'GOOGLE_CLIENT_SECRET',
+      'FACEBOOK_CLIENT_SECRET',
+      'X_CLIENT_SECRET',
+    ]) {
+      assert.ok(
+        !wranglerSocialText.includes(forbiddenSecret),
+        `wrangler.toml must never contain ${forbiddenSecret}`,
+      );
+    }
+
+    // Start a local Node loopback mock OAuth 2.0 / OIDC server for Google, Facebook, and X.
+    const GOOGLE_CID = 'mf-google-cid';
+    const GOOGLE_CSEC = 'mf-google-secret-private';
+    const FB_CID = 'mf-fb-cid';
+    const FB_CSEC = 'mf-fb-secret-private';
+    const X_CID = 'mf-x-cid';
+    const X_CSEC = 'mf-x-secret-private';
+    const MOCK_KID = 'mf-google-ed25519-k1';
+
+    const { publicKey: edPub, privateKey: edPriv } = crypto.generateKeyPairSync('ed25519');
+    const edJwk = edPub.export({ format: 'jwk' });
+    const issuedCodes = new Map();
+    const issuedTokens = new Map();
+    let codeSeq = 0;
+
+    function signMockEd25519Jwt(claims) {
+      const header = { alg: 'EdDSA', typ: 'JWT', kid: MOCK_KID };
+      const enc = (obj) => Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
+      const signingInput = `${enc(header)}.${enc(claims)}`;
+      const sig = crypto.sign(null, Buffer.from(signingInput, 'utf8'), edPriv).toString('base64url');
+      return `${signingInput}.${sig}`;
+    }
+
+    let mockOrigin = '';
+    const mockServer = http.createServer(async (req, res) => {
+      const reqUrl = new URL(req.url, mockOrigin);
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const rawBody = Buffer.concat(chunks).toString('utf8');
+      const form = new URLSearchParams(rawBody);
+      const authHeader = req.headers.authorization || '';
+
+      const reply = (status, obj) => {
+        const text = JSON.stringify(obj);
+        res.writeHead(status, {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(text),
+        });
+        res.end(text);
+      };
+
+      if (reqUrl.pathname === '/google/.well-known/openid-configuration') {
+        const base = `${mockOrigin}/google`;
+        return reply(200, {
+          issuer: base,
+          authorization_endpoint: `${base}/authorize`,
+          token_endpoint: `${base}/token`,
+          userinfo_endpoint: `${base}/userinfo`,
+          jwks_uri: `${base}/jwks`,
+          response_types_supported: ['code'],
+          subject_types_supported: ['public'],
+          id_token_signing_alg_values_supported: ['EdDSA'],
+          code_challenge_methods_supported: ['S256'],
+          scopes_supported: ['openid', 'email', 'profile'],
+        });
+      }
+
+      if (reqUrl.pathname === '/google/jwks') {
+        return reply(200, {
+          keys: [
+            {
+              kty: 'OKP',
+              crv: 'Ed25519',
+              use: 'sig',
+              kid: MOCK_KID,
+              alg: 'EdDSA',
+              x: edJwk.x,
+            },
+          ],
+        });
+      }
+
+      const tokenRouteProvider =
+        reqUrl.pathname === '/google/token'
+          ? 'google'
+          : reqUrl.pathname === '/facebook/oauth/access_token'
+            ? 'facebook'
+            : reqUrl.pathname === '/x/2/oauth2/token'
+              ? 'x'
+              : null;
+
+      if (tokenRouteProvider) {
+        if (form.get('grant_type') !== 'authorization_code') {
+          return reply(400, { error: 'unsupported_grant_type' });
+        }
+        const code = form.get('code') || '';
+        const entry = issuedCodes.get(code);
+        if (!entry || entry.consumed || entry.provider !== tokenRouteProvider) {
+          return reply(400, { error: 'invalid_grant' });
+        }
+        if (tokenRouteProvider === 'google') {
+          if (form.get('client_id') !== GOOGLE_CID || form.get('client_secret') !== GOOGLE_CSEC) {
+            return reply(401, { error: 'invalid_client' });
+          }
+        } else if (tokenRouteProvider === 'facebook') {
+          if (form.get('client_id') !== FB_CID || form.get('client_secret') !== FB_CSEC) {
+            return reply(401, { error: 'invalid_client' });
+          }
+        } else if (tokenRouteProvider === 'x') {
+          const expectedBasic = `Basic ${Buffer.from(`${X_CID}:${X_CSEC}`).toString('base64')}`;
+          if (authHeader !== expectedBasic || form.has('client_secret')) {
+            return reply(401, { error: 'invalid_x_basic_auth' });
+          }
+        }
+        const verifier = form.get('code_verifier') || '';
+        const expectedChallenge = sha256(verifier).toString('base64url');
+        if (!entry.pkceChallenge || expectedChallenge !== entry.pkceChallenge) {
+          return reply(400, { error: 'pkce_mismatch' });
+        }
+        if (form.get('redirect_uri') !== entry.redirectUri) {
+          return reply(400, { error: 'redirect_uri_mismatch' });
+        }
+        entry.consumed = true;
+
+        const accessToken = `mf-${tokenRouteProvider}-at-${++codeSeq}`;
+        issuedTokens.set(accessToken, entry.profile);
+        const tokenPayload = {
+          access_token: accessToken,
+          token_type: 'Bearer',
+          expires_in: 3600,
+        };
+        if (tokenRouteProvider === 'google') {
+          const nowSec = Math.floor(Date.now() / 1000);
+          tokenPayload.id_token = signMockEd25519Jwt({
+            iss: `${mockOrigin}/google`,
+            sub: entry.profile.sub,
+            aud: GOOGLE_CID,
+            nonce: entry.nonce,
+            email: entry.profile.email,
+            email_verified: true,
+            name: entry.profile.name,
+            iat: nowSec,
+            exp: nowSec + 300,
+          });
+        }
+        return reply(200, tokenPayload);
+      }
+
+      if (
+        reqUrl.pathname === '/google/userinfo' ||
+        reqUrl.pathname === '/facebook/me' ||
+        reqUrl.pathname === '/x/2/users/me'
+      ) {
+        if (reqUrl.pathname === '/facebook/me' && reqUrl.searchParams.get('fields') !== 'id,name,email') {
+          return reply(400, { error: 'missing_fields' });
+        }
+        const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+        const prof = issuedTokens.get(bearer);
+        if (!prof) return reply(401, { error: 'invalid_token' });
+        return reply(200, prof);
+      }
+
+      return reply(404, { error: 'not_found', path: reqUrl.pathname });
+    });
+
+    await new Promise((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
+    const mockAddr = mockServer.address();
+    mockOrigin = `http://127.0.0.1:${mockAddr.port}`;
+
+    const socialOptions = {
+      modulesRoot: path.join(__dirname, 'build'),
+      modules: [
+        { type: 'ESModule', path: path.join(__dirname, 'build/index.js') },
+        { type: 'CompiledWasm', path: path.join(__dirname, 'build/index_bg.wasm') },
+      ],
+      d1Databases: { DB: 'test-multitenant-social-db' },
+      bindings: {
+        PLATFORM_SETUP_SECRET: SETUP_SECRET,
+        PLATFORM_OWNER_EMAIL: OWNER_EMAIL,
+        EMAIL_FROM: 'auth@ewetumo.com',
+        GOOGLE_CLIENT_ID: GOOGLE_CID,
+        GOOGLE_CLIENT_SECRET: GOOGLE_CSEC,
+        GOOGLE_ISSUER_BASE_URL: `${mockOrigin}/google`,
+        FACEBOOK_CLIENT_ID: FB_CID,
+        FACEBOOK_CLIENT_SECRET: FB_CSEC,
+        FACEBOOK_API_BASE_URL: `${mockOrigin}/facebook`,
+        X_CLIENT_ID: X_CID,
+        X_CLIENT_SECRET: X_CSEC,
+        X_API_BASE_URL: `${mockOrigin}/x`,
+      },
+      compatibilityDate: '2026-05-12',
+    };
+    const mfSocial = new Miniflare(
+      typeof convertV4MiniflareOptions === 'function'
+        ? convertV4MiniflareOptions(socialOptions)
+        : socialOptions,
+    );
+
+    try {
+      const provRes = await mfSocial.dispatchFetch(`${BASE_URL}/auth/v1/social/providers`, {
+        headers: { Origin: BASE_URL },
+      });
+      assert.equal(provRes.status, 200);
+      const provText = await provRes.text();
+      assert.ok(!provText.includes(GOOGLE_CSEC), 'social providers must never expose Google secret');
+      assert.ok(!provText.includes(FB_CSEC), 'social providers must never expose Facebook secret');
+      assert.ok(!provText.includes(X_CSEC), 'social providers must never expose X secret');
+      const provJson = JSON.parse(provText);
+      assert.deepEqual(provJson.providers, [
+        { id: 'facebook', name: 'Facebook', authorize_url_path: '/auth/v1/social/facebook/authorize' },
+        { id: 'google', name: 'Google', authorize_url_path: '/auth/v1/social/google/authorize' },
+        { id: 'x', name: 'X', authorize_url_path: '/auth/v1/social/x/authorize' },
+      ]);
+
+      const scenarios = [
+        {
+          id: 'google',
+          expectedScope: 'openid email profile',
+          expectNonce: true,
+          profile: {
+            sub: 'mf-google-sub-1',
+            email: 'g.user@social.test',
+            email_verified: true,
+            name: 'Grace Google',
+            preferred_username: 'grace_g',
+          },
+          expectedEmail: 'g.user@social.test',
+        },
+        {
+          id: 'facebook',
+          expectedScope: 'email public_profile',
+          expectNonce: false,
+          profile: {
+            id: 'mf-fb-sub-2',
+            name: 'Fiona Facebook',
+            email: 'fb.user@social.test',
+          },
+          expectedEmail: 'fb.user@social.test',
+        },
+        {
+          id: 'x',
+          expectedScope: 'users.read tweet.read',
+          expectNonce: false,
+          profile: {
+            data: {
+              id: 'mf-x-sub-3',
+              name: 'Xander X',
+              username: 'xander_x',
+            },
+          },
+          expectedEmail: 'x+mf-x-sub-3@users.noreply.local',
+        },
+      ];
+
+      for (const sc of scenarios) {
+        const authRes = await mfSocial.dispatchFetch(
+          `${BASE_URL}/auth/v1/social/${sc.id}/authorize?return_to=%2Fdashboard`,
+          { redirect: 'manual', headers: { Origin: BASE_URL } },
+        );
+        assert.equal(authRes.status, 302, `${sc.id} authorize must redirect 302`);
+        const loc = new URL(authRes.headers.get('location'));
+        assert.equal(loc.searchParams.get('scope'), sc.expectedScope);
+        assert.equal(loc.searchParams.get('code_challenge_method'), 'S256');
+        assert.ok(loc.searchParams.get('code_challenge'));
+        const state = loc.searchParams.get('state');
+        assert.ok(state);
+        if (sc.expectNonce) assert.ok(loc.searchParams.get('nonce'));
+
+        const code = `mf-code-${sc.id}-${++codeSeq}`;
+        issuedCodes.set(code, {
+          provider: sc.id,
+          pkceChallenge: loc.searchParams.get('code_challenge'),
+          nonce: loc.searchParams.get('nonce'),
+          redirectUri: loc.searchParams.get('redirect_uri'),
+          profile: sc.profile,
+          consumed: false,
+        });
+
+        const cbPath = `/auth/v1/social/${sc.id}/callback?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state)}`;
+        const cbRes = await mfSocial.dispatchFetch(`${BASE_URL}${cbPath}`, {
+          redirect: 'manual',
+          headers: { Origin: BASE_URL },
+        });
+        assert.equal(cbRes.status, 302, `${sc.id} callback must redirect 302`);
+        assert.equal(cbRes.headers.get('location'), '/dashboard');
+        const socialCookie = extractCookieHeader(cbRes);
+        assert.ok(socialCookie.includes('session_token='), `${sc.id} callback must set session cookie`);
+
+        const meRes = await mfSocial.dispatchFetch(`${BASE_URL}/api/demo/me`, {
+          headers: { Origin: BASE_URL, Cookie: socialCookie },
+        });
+        assert.equal(meRes.status, 200);
+        const meJson = await meRes.json();
+        assert.equal(meJson.authenticated, true);
+        assert.equal(meJson.email, sc.expectedEmail);
+
+        // Replaying the exact same state/code must be rejected with HTTP 400!
+        const replayRes = await mfSocial.dispatchFetch(`${BASE_URL}${cbPath}`, {
+          redirect: 'manual',
+          headers: { Origin: BASE_URL },
+        });
+        assert.equal(replayRes.status, 400, `${sc.id} replayed state must return 400`);
+      }
+    } finally {
+      await mfSocial.dispose();
+      await new Promise((resolve) => mockServer.close(resolve));
+    }
+    pass('14. Post-claim GET magic-link redirect and Miniflare Google, Facebook, and X OAuth/OIDC flows with replay rejection');
+
+    console.log(`\nALL SERVICE ACCEPTANCE TESTS PASSED (${passed}/14 groups)`);
   } finally {
     await mf.dispose();
   }

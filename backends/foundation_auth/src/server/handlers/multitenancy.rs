@@ -12,7 +12,7 @@ use tracing::instrument;
 
 use crate::accept_company_invitation::{
     AccessDecision, IdentityProvider, InvitationError, InvitationId, InvitationService,
-    MailboxProof, NoopIdentityProvider, Password, ServiceId, SignInMethod, SqlInvitationService,
+    MailboxProof, Password, ServiceId, SignInMethod, SqlInvitationService,
 };
 use crate::application_sign_in::Report;
 use crate::company_access::{
@@ -26,9 +26,11 @@ use crate::ownership::{
     OwnershipConfig, OwnershipService, SetupError, SqlOwnershipService, Token, UserId,
 };
 use crate::server::config::IdpConfig;
+use crate::server::services::pending_sign_in_store::PendingSignInStore;
 use crate::server::services::tenant_cedar::{
     is_report_allowed, is_tenant_action_allowed, is_tenant_service_allowed,
 };
+use crate::server::services::{ProviderService, UpstreamIdentityProvider};
 use crate::server::storage::{self, HandlerStorage};
 
 use super::core::{HandlerResponse, IdpError};
@@ -83,6 +85,12 @@ struct ActivateInvitationRequest {
     account_id: String,
     password: Option<String>,
     google_auth_code: Option<String>,
+    provider: Option<String>,
+    auth_code: Option<String>,
+    code_verifier: Option<String>,
+    redirect_uri: Option<String>,
+    nonce: Option<String>,
+    state: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -565,13 +573,20 @@ pub async fn tenant_invitations_create<KV: KeyValueStore + Clone>(
 /// Returns [`IdpError`] if mailbox proof is missing or invalid, or the invitation is invalid.
 #[instrument(skip_all)]
 pub async fn tenant_invitations_accept<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
     storage: &HandlerStorage<KV>,
+    provider_service: Option<&Arc<ProviderService<dyn QueryStore>>>,
     ctx: &Ctx,
     req: &SimpleIncomingRequest,
 ) -> Result<HandlerResponse, IdpError> {
     let tenant_id = extract_tenant_id(&req.request_url.url)?;
     let body: AcceptInvitationRequest = parse_json_body(req)?;
-    let identity_provider: Arc<dyn IdentityProvider> = Arc::new(NoopIdentityProvider);
+    let identity_provider: Arc<dyn IdentityProvider> = Arc::new(UpstreamIdentityProvider::new(
+        Arc::clone(&storage.query_store),
+        provider_service.cloned(),
+        config.issuer_url.clone(),
+        ctx.clone(),
+    ));
     let service = SqlInvitationService::new(
         Arc::clone(&storage.query_store),
         identity_provider,
@@ -597,23 +612,83 @@ pub async fn tenant_invitations_accept<KV: KeyValueStore + Clone>(
 /// Returns [`IdpError`] if the activation payload is invalid or setup fails.
 #[instrument(skip_all)]
 pub async fn tenant_invitations_activate<KV: KeyValueStore + Clone>(
+    config: &IdpConfig,
     storage: &HandlerStorage<KV>,
+    provider_service: Option<&Arc<ProviderService<dyn QueryStore>>>,
+    pending_sign_in_store: &PendingSignInStore<KV>,
     ctx: &Ctx,
     req: &SimpleIncomingRequest,
 ) -> Result<HandlerResponse, IdpError> {
     let tenant_id = extract_tenant_id(&req.request_url.url)?;
     let body: ActivateInvitationRequest = parse_json_body(req)?;
-    let method = match (body.password, body.google_auth_code) {
-        (Some(pw), None) if !pw.is_empty() => SignInMethod::Password(Password::new(&pw)),
-        (None, Some(code)) if !code.is_empty() => SignInMethod::google(code),
-        _ => {
-            return Err(IdpError::BadRequest(
-                "Provide either password or google_auth_code".into(),
-            ));
-        }
+    let has_password = body.password.as_deref().is_some_and(|pw| !pw.is_empty());
+    let has_google = body
+        .google_auth_code
+        .as_deref()
+        .is_some_and(|code| !code.is_empty());
+    let has_external = body
+        .provider
+        .as_deref()
+        .is_some_and(|p| !p.trim().is_empty())
+        && body
+            .auth_code
+            .as_deref()
+            .is_some_and(|code| !code.trim().is_empty());
+
+    let method = if has_password && !has_google && !has_external {
+        SignInMethod::Password(Password::new(body.password.as_deref().unwrap_or_default()))
+    } else if !has_password && (has_google || has_external) {
+        let (requested_provider, auth_code) = if has_external {
+            (
+                body.provider
+                    .as_deref()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_ascii_lowercase(),
+                body.auth_code.unwrap_or_default(),
+            )
+        } else {
+            (
+                "google".to_string(),
+                body.google_auth_code.unwrap_or_default(),
+            )
+        };
+
+        let (code_verifier, nonce) =
+            if let Some(state) = body.state.as_deref().filter(|s| !s.trim().is_empty()) {
+                let session = pending_sign_in_store
+                    .take(state, ctx)
+                    .await
+                    .map_err(|e| IdpError::BadRequest(format!("session: {e}")))?;
+                if !providers_equivalent(&session.provider_id, &requested_provider) {
+                    return Err(IdpError::BadRequest(
+                        "OAuth state does not match the requested provider".into(),
+                    ));
+                }
+                (session.code_verifier, session.nonce)
+            } else {
+                (body.code_verifier, body.nonce)
+            };
+
+        SignInMethod::external(
+            requested_provider,
+            auth_code,
+            code_verifier,
+            body.redirect_uri,
+            nonce,
+        )
+    } else {
+        return Err(IdpError::BadRequest(
+            "Provide either password, google_auth_code, or provider with auth_code".into(),
+        ));
     };
 
-    let identity_provider: Arc<dyn IdentityProvider> = Arc::new(NoopIdentityProvider);
+    let identity_provider: Arc<dyn IdentityProvider> = Arc::new(UpstreamIdentityProvider::new(
+        Arc::clone(&storage.query_store),
+        provider_service.cloned(),
+        config.issuer_url.clone(),
+        ctx.clone(),
+    ));
     let service = SqlInvitationService::new(
         Arc::clone(&storage.query_store),
         identity_provider,
@@ -628,6 +703,18 @@ pub async fn tenant_invitations_activate<KV: KeyValueStore + Clone>(
         "account_id": body.account_id,
         "account_state": "active",
     })))
+}
+
+fn providers_equivalent(a: &str, b: &str) -> bool {
+    let normalize = |raw: &str| {
+        let lower = raw.trim().to_ascii_lowercase();
+        if lower == "twitter" {
+            "x".to_string()
+        } else {
+            lower
+        }
+    };
+    normalize(a) == normalize(b)
 }
 
 /// Handle `GET /auth/v1/tenants/{id}/members`.

@@ -13,11 +13,11 @@ You resolve secret-free manifests in memory without writing `.env` files to disk
 - **Isolated named vaults**: [`SecretVaultManager`](./src/vault.rs) creates a `secret_vault_<safe_name>` table and a separate `KEK` sealer set per [`VaultName`](./src/vault.rs).
 - **Authenticated encryption**: [`SecretVault`](./src/vault.rs) binds Associated Data (`AAD`) to `foundation_secrets:v2:{vault}:{scope}:{name}:{version}` and enforces vault environment locks.
 - **Informational secret tags**: [`SecretVault::put_secret_with_tags`](./src/vault.rs) attaches optional tags for filtering. Tags never replace separate environment vaults.
-- **Key custody and envelope encryption**: [`KekSource`](./src/kek.rs) loads native or `WebCrypto` keys, and [`EnvelopeSealer`](./src/kms.rs) wraps Data Encryption Keys (`DEK`) in a remote Key Management Service (`KMS`).
+- **Key custody and envelope encryption**: [`KekSource`](./src/kek.rs) loads native or `WebCrypto` keys. [`EnvelopeSealer`](./src/kms.rs) wraps Data Encryption Keys (`DEK`) in a remote Key Management Service (`KMS`).
 - **Independent key rotation**: [`VaultMigration`](./src/migration.rs) rotates one vault across `KEK` identifiers in checkpointed batches without touching sibling vaults.
 - **Vault-scoped access control**: [`TokenPolicyStore`](./src/access.rs) binds each token to one vault, enforces `All` or `Selected` scopes, and revokes empty allowlists.
 - **Owner-only audit stream**: [`SecretAuditStream`](./src/audit_stream.rs) logs every vault, secret, and token event with the vault name for owner-only reads.
-- **Secret-free manifests and redaction**: [`SecretManifest`](./src/manifest.rs) parses YAML Ain't Markup Language (`YAML`) and Tom's Obvious, Minimal Language (`TOML`) files into [`ResolvedEnv`](./src/manifest.rs), and [`StreamingRedactor`](./src/redactor.rs) scrubs output streams.
+- **Secret-free manifests and redaction**: [`SecretManifest`](./src/manifest.rs) parses YAML Ain't Markup Language (`YAML`) and Tom's Obvious, Minimal Language (`TOML`) files into [`ResolvedEnv`](./src/manifest.rs). [`StreamingRedactor`](./src/redactor.rs) scrubs output streams.
 - **Private Service-Binding dispatcher**: [`SecretsServiceHandler`](./src/service.rs) serves `/internal/vaults*` JavaScript Object Notation (`JSON`) routes with zero public routes.
 - **Reusable SQLite Durable Objects (`DO`s)**: [`worker`](./src/worker/mod.rs) provides `VaultRegistryDo`, `SecretsVaultDo`, and `SecretsEdgeRouter` under the `worker` feature.
 
@@ -37,7 +37,7 @@ Its entry point delegates straight to `foundation_secrets::worker`.
 Deploying `backends/foundation_secrets/worker/` with `ewe_sandbox` creates the owner's personal secret vault (for example `ewe-studios-dev`), never a shared multi-project store.
 `ewe_sandbox` protects deployments behind Cloudflare Access by default, and `workers_dev = false` keeps the Worker private on Cloudflare.
 
-Runtime multi-vault pull is forbidden because cross-vault token access breaks failure isolation between shared secrets and environment-specific secrets.
+The crate forbids runtime multi-vault pull because cross-vault token access breaks isolation between shared and environment secrets.
 Keep shared template secrets in one personal or template vault, then copy keys with `foundation-secrets vault copy --from-vault <source> --to-vault <target>`.
 
 ## `foundation-secrets` CLI workflow
@@ -52,6 +52,7 @@ The remote client (`--url`) connects over Hypertext Transfer Protocol Secure (`H
 
 ## Quick links
 
+- Read the [Personal Cloudflare Vault Deployment Guide](./docs/deploy-personal-vault-cloudflare.md) for step-by-step operator setup, secret bindings, `ewe-studios-dev` creation, and `~/.userenv` import.
 - Read the [Thinking and Deployment Guide](./docs/thinking-and-deployment-guide.md) for boundary-injection design, `CLI` workflows, platform playbooks, and incident runbooks.
 - Read the [Production Guide](./docs/production-guide.md) for deployment modes, named vaults, manifests, key rotation, audit inspection, and security checks.
 - Read the [Cloudflare Secrets Vault Sandbox Guide](../foundation_sandbox/docs/guides/how-to-deploy-secrets-vault-cloudflare.md) to deploy `backends/foundation_secrets/worker/` with `ewe_sandbox` and copy `~/.userenv` non-destructively.

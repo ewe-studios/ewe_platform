@@ -4,12 +4,13 @@ Updated: 2026-12-31
 
 ## Active unit
 
-Waves 1 through 7 are complete and verified.
-Wave 8 closes Story 00 specification gaps, updates Story 02 and Story 03 technical plans, and audits release readiness.
+Waves 1 through 9 are complete and verified.
+Wave 10 builds the approved three-Worker hybrid runtime, `foundation_secrets::SecretBag`, and automatic `ewe_sandbox` secret manifest injection.
 
 ## Current step
 
-Story 00 specification updates, Story 02 and Story 03 plan updates, Learning `L11`, and the remaining gaps audit are recorded.
+Wave 9 is verified and ready for commit and push.
+Issue `#3086` is fixed and closes with Wave 9.
 
 ## Done
 
@@ -51,11 +52,18 @@ Story 00 specification updates, Story 02 and Story 03 plan updates, Learning `L1
   - Added `foundation_secrets` vault pointers, SuperAdmin-only `/api/demo/outbox` (`401` / `403` / `200`), `Binding::SendEmail` delivery, `ewe_sandbox` deployment, and central admission rules.
   - Updated Story `02-company-access` and Story `03-company-application-sign-in` technical plans (`core.md`) with `ewe_sandbox`, vault pointers, `Binding::SendEmail`, and outbox rules.
   - Recorded Learning `L11` in `learnings.md` with the Story 00 drift root causes and permanent fail-closed rules.
+- Wave 9 (Google, Facebook, and X social providers, Issue `#3086` fix, and personal vault deploy guide):
+  - Registered `GET /auth/v1/magic-link/verify` in `foundation_auth` and added a scanner-safe `302` redirect to `/setup` or `/login` in `cf-multitenant-auth-app`.
+  - Added built-in Google, Facebook, and X OAuth 2.0 and OpenID Connect (OIDC) presets, `UpstreamIdentityProvider`, public `GET /auth/v1/social/providers`, and single-use callback routes.
+  - Added loopback mock OAuth and OIDC end-to-end tests (`tests/social_providers_e2e.rs`) and Miniflare service and User Interface (UI) tests for social login buttons.
+  - Added `backends/foundation_secrets/docs/deploy-personal-vault-cloudflare.md` with exact `ewe_sandbox` commands and non-destructive `import-env` steps.
+  - Verified fresh across `foundation_auth`, `cf-multitenant-auth-app`, WebAssembly (Wasm) builds, and `foundation-ci plan` (`verify-wave9`, 9 of 9 checks pass).
 
 ## Next
 
-- Close the remaining `GOAL.md`, `RELEASE.md`, and `03-scenario-parity` gaps before running `letsagent story verify` and `letsagent story close`.
-- Deploy `backends/foundation_secrets/worker/` and `backends/foundation_auth/examples/cf-multitenant-auth-app/` to Cloudflare Edge through `ewe_sandbox`.
+- Implement Wave 10: the approved three-Worker hybrid (Auth Core API with SQLite Durable Objects, zero-database Web UI Worker, and Independent Tenant Product App Worker), `foundation_secrets::SecretBag`, and `ewe_sandbox` secret manifest auto-injection.
+- Confirm Gap C (delegated multi-tenant administrator) and Gap D (release boundary) with the owner, fix `03-scenario-parity` gaps, and run `letsagent story verify` and `story close`.
+- Deploy `backends/foundation_secrets/worker/` and the three-Worker auth stack to Cloudflare Edge through `ewe_sandbox`.
 
 ## Blockers
 
@@ -63,9 +71,11 @@ Story 00 specification updates, Story 02 and Story 03 plan updates, Learning `L1
 
 ## Last check report
 
-- Check: Wave 7 live Cloudflare Edge checks and `foundation_secrets` shared-manifest fix verification
+- Check: Wave 9 fresh verification (`verify-wave9`)
 - Result: pass
 - Evidence:
-  - Live HTTP and browser checks pass on `cf-login-app.trinoxf.workers.dev` (`/`, `/login`, `/register`) and `cf-multitenant-auth-app.trinoxf.workers.dev` (`/`).
-  - Live `foundation-secrets` CLI smoke test passes across vault management, bulk import, manifest emission, export, redaction, and audit.
-  - `cargo fmt -p foundation_secrets -- --check`, `cargo test -p foundation_secrets --all-features`, and `cargo clippy -p foundation_secrets --all-targets --all-features -- -D warnings` pass.
+  - `cargo fmt -p foundation_auth -- --check` exits 0.
+  - `social_providers_e2e` (`6/6`), `multitenancy_specs` (`63/63`), and `social_upstream` (`16/16`) pass.
+  - `cargo check -p foundation_auth --target wasm32-unknown-unknown --no-default-features --features server,wasm,webauthn` and clippy (`-D warnings`) exit 0.
+  - `cf-multitenant-auth-app` Miniflare `npm test` passes (`14/14` service tests and `7/7` UI tests).
+  - `./target/uat/foundation-ci plan` exits 0 across 166 packages.

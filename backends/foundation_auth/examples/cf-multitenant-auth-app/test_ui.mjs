@@ -92,6 +92,19 @@ async function runUiTests() {
     assert.ok(wranglerRaw.includes('SECRETS_VAULT_NAME = "auth-prod"'));
     assert.ok(wranglerRaw.includes('SECRETS_SETUP_SECRET_KEY = "bootstrap/PLATFORM_SETUP_SECRET"'));
     assert.ok(wranglerRaw.includes('SECRETS_OWNER_EMAIL_KEY = "bootstrap/PLATFORM_OWNER_EMAIL"'));
+    for (const forbiddenSecret of ['GOOGLE_CLIENT_SECRET', 'FACEBOOK_CLIENT_SECRET', 'X_CLIENT_SECRET']) {
+      assert.ok(!wranglerRaw.includes(forbiddenSecret), `wrangler.toml must not contain ${forbiddenSecret}`);
+    }
+
+    // 0b. Before SuperAdmin exists: GET /auth/v1/magic-link/verify?token=abc -> 302 /setup?magic_token=abc (never 404).
+    const preMl = await req('GET', '/auth/v1/magic-link/verify?token=abc');
+    assert.equal(preMl.status, 302);
+    assert.equal(preMl.res.headers.get('location'), '/setup?magic_token=abc');
+
+    // 0c. Zero social credentials bound -> /auth/v1/social/providers returns [].
+    const emptyProviders = await req('GET', '/auth/v1/social/providers');
+    assert.equal(emptyProviders.status, 200);
+    assert.deepEqual(emptyProviders.json.providers, []);
 
     // 1. Before SuperAdmin exists: /, /login, /register, /dashboard all 302 -> /setup; /setup returns 200
     for (const gatedPath of ['/', '/login', '/register', '/dashboard']) {
@@ -138,6 +151,16 @@ async function runUiTests() {
       'Claim SuperAdmin ownership',
       '/auth/v1/platform/ownership/claim',
       'ownership_token',
+      'magic_token',
+      'data-testid="social-auth-section" hidden',
+      'data-testid="btn-social-google" hidden',
+      'data-testid="btn-social-facebook" hidden',
+      'data-testid="btn-social-x" hidden',
+      'data-testid="social-divider"',
+      '/auth/v1/social/providers',
+      'Continue with Google',
+      'Continue with Facebook',
+      'Continue with X',
       'Establish Sole Platform Ownership.',
       'Cedar RBAC',
     ]) {
@@ -281,6 +304,11 @@ async function runUiTests() {
     const rootAuth = await req('GET', '/', undefined, ownerCookie);
     assert.equal(rootAuth.status, 302);
     assert.equal(rootAuth.res.headers.get('location'), '/dashboard');
+
+    // Post-claim GET /auth/v1/magic-link/verify?token=abc redirects to /login?magic_token=abc (never 404).
+    const postMl = await req('GET', '/auth/v1/magic-link/verify?token=abc');
+    assert.equal(postMl.status, 302);
+    assert.equal(postMl.res.headers.get('location'), '/login?magic_token=abc');
     pass('3. Post-claim routing closes /setup forever and restores /, /login, /register, /dashboard redirects');
 
     // 4. Dedicated /login HTML structure, 4 auth methods, constellation showcase, and zero inbox drawer
@@ -291,6 +319,15 @@ async function runUiTests() {
 
     for (const marker of [
       'Sign in to Foundation Auth',
+      'data-testid="social-auth-section" hidden',
+      'data-testid="btn-social-google" hidden',
+      'data-testid="btn-social-facebook" hidden',
+      'data-testid="btn-social-x" hidden',
+      'data-testid="social-divider"',
+      '/auth/v1/social/providers',
+      'Continue with Google',
+      'Continue with Facebook',
+      'Continue with X',
       'data-testid="auth-email"',
       'role="tablist"',
       'data-testid="method-password"',
@@ -336,6 +373,15 @@ async function runUiTests() {
       'data-testid="register-flow"',
       '/api/demo/invitations/verify',
       'Create your account',
+      'data-testid="social-auth-section" hidden',
+      'data-testid="btn-social-google" hidden',
+      'data-testid="btn-social-facebook" hidden',
+      'data-testid="btn-social-x" hidden',
+      'data-testid="social-divider"',
+      '/auth/v1/social/providers',
+      'Continue with Google',
+      'Continue with Facebook',
+      'Continue with X',
       'data-testid="auth-email"',
       'role="tablist"',
       'data-testid="method-password"',

@@ -58,6 +58,9 @@ pub enum Route {
     MagicLinkVerify,
     EmailOtpRequest,
     EmailOtpVerify,
+    SocialProviders,
+    SocialAuthorize,
+    SocialCallback,
     AdminListProviders,
     AdminCreateProvider,
     AdminGetProvider,
@@ -109,6 +112,9 @@ impl Route {
             | Self::MagicLinkVerify
             | Self::EmailOtpRequest
             | Self::EmailOtpVerify
+            | Self::SocialProviders
+            | Self::SocialAuthorize
+            | Self::SocialCallback
             | Self::PlatformOwnershipStatus
             | Self::PlatformOwnershipStart
             | Self::PlatformOwnershipClaim
@@ -249,6 +255,16 @@ use Verb::{Delete, Get, Post, Put};
 /// Every route the `IdP` serves. Keep it in step with
 /// `IdpServer::register_routes`.
 pub static ROUTES: &[RouteDef] = &[
+    // Exact public social login routes MUST precede the wildcard `*/authorize`
+    // and `*/callback` OIDC routes so `/auth/v1/social/{id}/authorize` and
+    // `/auth/v1/social/{id}/callback` never match the wildcard entries.
+    def(Get, "/auth/v1/social/providers", Route::SocialProviders),
+    def(
+        Get,
+        "/auth/v1/social/{id}/authorize",
+        Route::SocialAuthorize,
+    ),
+    def(Get, "/auth/v1/social/{id}/callback", Route::SocialCallback),
     // OIDC (under the configurable prefix)
     def(Get, "*/.well-known/openid-configuration", Route::Discovery),
     def(Get, "*/.well-known/jwks.json", Route::Jwks),
@@ -339,6 +355,7 @@ pub static ROUTES: &[RouteDef] = &[
     def(Post, "/auth/v1/tos/accept", Route::TosAccept),
     // Passwordless email login (magic links and email OTPs)
     def(Post, "/auth/v1/magic-link/request", Route::MagicLinkRequest),
+    def(Get, "/auth/v1/magic-link/verify", Route::MagicLinkVerify),
     def(Post, "/auth/v1/magic-link/verify", Route::MagicLinkVerify),
     def(Post, "/auth/v1/email-otp/request", Route::EmailOtpRequest),
     def(Post, "/auth/v1/email-otp/verify", Route::EmailOtpVerify),

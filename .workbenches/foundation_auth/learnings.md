@@ -14,6 +14,7 @@
 | L9 | Full `foundation_auth` + `foundation_cedar` + `foundation_email` + `foundation_db` stack runs natively on Cloudflare Workers D1 in 4 ms | wave-4 | 2026-12-30 |
 | L10 | `foundation_secrets` per-environment vaults, `foundation_secrets::worker` DO isolation, Cloudflare Access via `ewe_sandbox`, and non-destructive `import-env` | wave-5 | 2026-12-31 |
 | L11 | Story 00 setup drift: fail-closed owner config, `/setup` web gate, vault pointers, and `ewe_sandbox` deployment | wave-8 | 2026-12-31 |
+| L12 | Scanner-safe `GET /auth/v1/magic-link/verify` redirects and built-in Google, Facebook, and X OAuth presets | wave-9 | 2026-12-31 |
 
 See the [imported research findings](#research-findings) section below for prior decisions from `98-foundation-auth-platform`.
 Add new non-obvious findings as `## L1`, `## L2`, and so on using `cause -> effect` format.
@@ -161,3 +162,8 @@ Permanent rule for every instance:
 - Never place secret values or hardcoded defaults in `wrangler.toml`, Rust code, or the main database.
 - Restrict `/api/demo/outbox` to an authenticated `SuperAdmin` (`401` unauthenticated, `403` non-SuperAdmin, `200` `SuperAdmin`).
 - Deploy Cloudflare Workers exclusively through `ewe_sandbox` (`Sandboxfile` and `Sandboxfile.wrangler`), not direct `wrangler deploy`.
+
+## L12
+
+Email clients and security scanners open magic-link Uniform Resource Locators (URLs) with `GET`, and `routes.rs` registered only `POST /auth/v1/magic-link/verify` (Issue `#3086`) -> register `GET /auth/v1/magic-link/verify` in `foundation_auth` and intercept browser `GET` clicks in the web edge Worker with a scanner-safe `302` redirect to `/setup?magic_token=` or `/login?magic_token=` so the browser explicitly submits `POST`.
+Replacing `NoopIdentityProvider` with `UpstreamIdentityProvider` plus built-in Google, Facebook, and X OAuth 2.0 and OpenID Connect (OIDC) presets enables secret-free provider discovery (`GET /auth/v1/social/providers`) and loopback end-to-end verification without hardcoding secrets in config.

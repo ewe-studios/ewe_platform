@@ -156,6 +156,19 @@ pub enum SignInMethod {
         /// External identity verification code.
         auth_code: String,
     },
+    /// Link a verified external OAuth 2.0 or `OpenID` Connect (OIDC) provider account.
+    External {
+        /// Provider slug identifier (`"google"`, `"facebook"`, `"x"`).
+        provider_id: String,
+        /// Authorization code returned by the upstream provider.
+        auth_code: String,
+        /// Optional Proof Key for Code Exchange (PKCE) code verifier.
+        code_verifier: Option<String>,
+        /// Optional redirect URI bound to the authorization request.
+        redirect_uri: Option<String>,
+        /// Optional OIDC nonce expected in the upstream ID token.
+        nonce: Option<String>,
+    },
 }
 
 impl SignInMethod {
@@ -165,6 +178,44 @@ impl SignInMethod {
         Self::Google {
             auth_code: auth_code.into(),
         }
+    }
+
+    /// Create an external provider setup method for Google, Facebook, or X.
+    #[must_use]
+    pub fn external(
+        provider_id: impl Into<String>,
+        auth_code: impl Into<String>,
+        code_verifier: Option<String>,
+        redirect_uri: Option<String>,
+        nonce: Option<String>,
+    ) -> Self {
+        Self::External {
+            provider_id: provider_id.into(),
+            auth_code: auth_code.into(),
+            code_verifier,
+            redirect_uri,
+            nonce,
+        }
+    }
+
+    /// Create a Facebook OAuth 2.0 setup method.
+    #[must_use]
+    pub fn facebook(
+        auth_code: impl Into<String>,
+        code_verifier: Option<String>,
+        redirect_uri: Option<String>,
+    ) -> Self {
+        Self::external("facebook", auth_code, code_verifier, redirect_uri, None)
+    }
+
+    /// Create an X OAuth 2.0 setup method with PKCE code verifier.
+    #[must_use]
+    pub fn x(
+        auth_code: impl Into<String>,
+        code_verifier: Option<String>,
+        redirect_uri: Option<String>,
+    ) -> Self {
+        Self::external("x", auth_code, code_verifier, redirect_uri, None)
     }
 }
 
@@ -187,11 +238,29 @@ pub struct GoogleIdentity {
     pub email: String,
 }
 
-/// External `OpenID` Connect (OIDC) identity provider verification port.
+/// External `OpenID` Connect (OIDC) and OAuth 2.0 identity provider verification port.
 #[async_trait::async_trait]
 pub trait IdentityProvider: Send + Sync {
     /// Verify an authorization code and return the confirmed Google identity, if valid.
     async fn verify(&self, code: &str) -> Option<GoogleIdentity>;
+
+    /// Verify an authorization code against a named upstream provider (`google`, `facebook`, `x`).
+    ///
+    /// Default delegates `"google"` to [`verify`](Self::verify) and denies all other providers.
+    async fn verify_provider(
+        &self,
+        provider_id: &str,
+        code: &str,
+        _code_verifier: Option<&str>,
+        _redirect_uri: Option<&str>,
+        _nonce: Option<&str>,
+    ) -> Option<GoogleIdentity> {
+        if provider_id.eq_ignore_ascii_case("google") {
+            self.verify(code).await
+        } else {
+            None
+        }
+    }
 }
 
 /// Default deny-all identity provider used when no external provider is configured.
@@ -690,7 +759,11 @@ impl<QS: QueryStore + ?Sized + 'static> InvitationService for SqlInvitationServi
                     .map_err(|e| InvitationError::Storage(e.to_string()))?;
             }
             SignInMethod::Google { auth_code } => {
-                let Some(identity) = self.identity_provider.verify(&auth_code).await else {
+                let Some(identity) = self
+                    .identity_provider
+                    .verify_provider("google", &auth_code, None, None, None)
+                    .await
+                else {
                     warn!(tenant = %tenant.as_str(), account = %account.as_str(), "Google verification failed during setup");
                     return Err(InvitationError::NotAuthorized);
                 };
@@ -708,6 +781,64 @@ impl<QS: QueryStore + ?Sized + 'static> InvitationService for SqlInvitationServi
                         &[
                             DataValue::Text(link_id),
                             DataValue::Text(main_user_id),
+                            DataValue::Text(identity.subject),
+                            DataValue::Text(identity.email.trim().to_ascii_lowercase()),
+                            DataValue::Integer(now),
+                            DataValue::Integer(now),
+                        ],
+                    )
+                    .await
+                    .map_err(|e| InvitationError::Storage(e.to_string()))?;
+            }
+            SignInMethod::External {
+                provider_id,
+                auth_code,
+                code_verifier,
+                redirect_uri,
+                nonce,
+            } => {
+                let normalized_provider = provider_id.trim().to_ascii_lowercase();
+                if normalized_provider.is_empty() {
+                    return Err(InvitationError::NotAuthorized);
+                }
+                let Some(identity) = self
+                    .identity_provider
+                    .verify_provider(
+                        &normalized_provider,
+                        &auth_code,
+                        code_verifier.as_deref(),
+                        redirect_uri.as_deref(),
+                        nonce.as_deref(),
+                    )
+                    .await
+                else {
+                    warn!(
+                        tenant = %tenant.as_str(),
+                        account = %account.as_str(),
+                        provider = %normalized_provider,
+                        "external provider verification failed during invitation setup"
+                    );
+                    return Err(InvitationError::NotAuthorized);
+                };
+                let stored_provider_id = if normalized_provider == "twitter" {
+                    "x".to_string()
+                } else {
+                    normalized_provider
+                };
+                let env = self
+                    .ctx
+                    .require_env()
+                    .map_err(|e| InvitationError::Storage(e.to_string()))?;
+                let link_id = env.ids().next_id().to_string();
+                self.store
+                    .execute(
+                        "INSERT INTO user_provider_links \
+                         (id, user_id, provider_id, upstream_subject, upstream_email, created_at, last_used_at) \
+                         VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        &[
+                            DataValue::Text(link_id),
+                            DataValue::Text(main_user_id),
+                            DataValue::Text(stored_provider_id),
                             DataValue::Text(identity.subject),
                             DataValue::Text(identity.email.trim().to_ascii_lowercase()),
                             DataValue::Integer(now),

@@ -11,6 +11,7 @@ Any project crate that enables `foundation_secrets` with `features = ["worker"]`
 [backends/foundation_secrets/worker/](../../../foundation_secrets/worker/src/lib.rs) is the thin deployable Worker crate that delegates straight to `foundation_secrets::worker`.
 Deploying it directly creates your personal secret vault (for example `ewe-studios-dev`), never a shared multi-project secret store.
 
+See the [Personal Cloudflare Vault Deployment Guide](../../../foundation_secrets/docs/deploy-personal-vault-cloudflare.md) for the complete step-by-step operator walkthrough.
 See the [Thinking and Deployment Guide](../../../foundation_secrets/docs/thinking-and-deployment-guide.md) and the [foundation_secrets README](../../../foundation_secrets/README.md) for per-project binding rules.
 
 ## Prerequisites
@@ -49,6 +50,18 @@ ewe_sandbox deploy --host cf-secrets --name cf-secrets .
 ```
 
 2. Confirm `ewe_sandbox` publishes `VaultRegistryDo` and `SecretsVaultDo` with SQLite migration `v1`.
+
+## Configure Encrypted Worker Secrets
+
+The deployed Worker reads these encrypted Worker secret bindings at runtime:
+
+- `VAULT_OWNER_TOKEN`: Owner bearer token that authorizes vault creation, token minting, and audit reads.
+- `VAULT_DEFAULT_KEK_HEX`: 32 random bytes (64 hexadecimal characters). The Worker derives one key per vault with Secure Hash Algorithm 256-bit (`SHA-256`).
+- `VAULT_KEKS_JSON`: Optional JavaScript Object Notation (`JSON`) map of explicit `active` and `previous` Key Encryption Key (`KEK`) entries per vault.
+- `VAULT_DEFAULT_KEK_ID`: Optional `KEK` identifier for keys derived from `VAULT_DEFAULT_KEK_HEX` (defaults to `"kek-default-v1"`).
+
+Generate random values and upload them to the deployed Worker via standard input (`wrangler secret put <NAME> --name "<deployed-worker-name>"`).
+Read the [Personal Cloudflare Vault Deployment Guide](../../../foundation_secrets/docs/deploy-personal-vault-cloudflare.md#step-4-generate-and-set-encrypted-worker-secrets) for exact copyable commands.
 
 ## Pathway B: Deploy with Wrangler
 
@@ -111,7 +124,7 @@ foundation-secrets import-env \
 4. Confirm `~/.userenv` stays intact on disk because `import-env` opens it read-only.
 5. Run remote vault and manifest commands against `--url` as needed:
 
-- Manage vaults and secrets with `vault list`, `vault put`, `vault get`, `vault bulk-put`, `vault copy`, `vault delete`, `vault list-secrets`, and `vault audit`.
+- Manage vaults with `vault list`, `vault copy`, and `vault audit`. Manage secrets with `vault put`, `vault get`, `vault bulk-put`, `vault delete`, and `vault list-secrets`.
 - Pass `--token-env` for scoped service tokens or `--owner-token-env` for owner operations, plus `--cf-access-jwt` when using a JSON Web Token (`JWT`).
 - Run local processes in memory with `foundation-secrets run` or emit deploy payloads with `foundation-secrets export`.
 
@@ -125,7 +138,7 @@ ewe_sandbox stop --host cf-secrets --name cf-secrets
 
 ## Verification status
 
-- Verified locally in Miniflare: [test_do_vault.mjs](../../../foundation_secrets/worker/test_do_vault.mjs) passed `9 of 9` SQLite `DO` tests. It verifies Service Binding, External `DO` Binding, cross-vault denial, environment locks, owner audit, revocation, and independent Key Encryption Key (`KEK`) rotation.
-- Verified locally in Rust: `cargo test -p foundation_secrets --features cli` passed `29 of 29` `CLI`, manifest, vault, redactor, and service tests.
+- Verified locally in Miniflare: [test_do_vault.mjs](../../../foundation_secrets/worker/test_do_vault.mjs) passed `9 of 9` SQLite `DO` tests. It verifies Service Binding, External `DO` Binding, cross-vault denial, environment locks, owner audit, revocation, and independent `KEK` rotation.
+- Verified locally in Rust: `cargo test -p foundation_secrets --features cli` passed `29 of 29` tests. The suite covers `CLI`, manifest, vault, redactor, and service checks.
 - Verified locally in Miniflare: [test_service_binding.mjs](../../../foundation_secrets/examples/cf-private-secrets-worker/test_service_binding.mjs) verifies the separate D1 Service-Binding example.
 - Live `ewe_sandbox` deployment to Cloudflare Edge remains pending Wave 7 operator verification.

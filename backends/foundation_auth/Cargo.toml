@@ -302,3 +302,10 @@ required-features = ["webauthn"]
 name = "multitenancy_specs"
 path = "tests/multitenancy_specs.rs"
 required-features = ["server-test"]
+
+# Google, Facebook, and X OAuth 2.0 / OIDC end-to-end provider, replay, invitation,
+# and GET magic-link verification tests against a local loopback mock server.
+[[test]]
+name = "social_providers_e2e"
+path = "tests/social_providers_e2e.rs"
+required-features = ["server-test"]

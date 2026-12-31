@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 245,
+  "revision": 257,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -1778,6 +1778,93 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "impl-social-providers-google-fb-x": {
+      "name": "impl-social-providers-google-fb-x",
+      "record": "workers/impl-social-providers-google-fb-x.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement and test Google, Facebook, and X OAuth/OIDC adapters, replace NoopIdentityProvider in multitenancy.rs, add conditional social UI buttons matching auth-split-reference, and add automated mock OAuth/OIDC tests",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "51313933-aebd-473c-8c87-2d28ed8711e4",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "docs-secrets-deploy-guide": {
+      "name": "docs-secrets-deploy-guide",
+      "record": "workers/docs-secrets-deploy-guide.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add backends/foundation_secrets/docs/deploy-personal-vault-cloudflare.md with exact ewe_sandbox deploy, VAULT_OWNER_TOKEN/KEK secrets, and import-env commands, and link from README.md",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "43fd4982-33c2-4e0b-b26e-aae6023951bc",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-wave9": {
+      "name": "verify-wave9",
+      "record": "workers/verify-wave9.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fresh verification of Wave 9 social providers (Google, Facebook, X), Issue #3086 magic-link GET fix, cf-multitenant-auth-app Miniflare tests, and CI plan",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "a2047363-e410-408a-9bf3-8721573c546a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -1792,9 +1879,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 123,
-    "last_event": 61,
-    "reviewed_through": 61,
+    "sequence": 129,
+    "last_event": 64,
+    "reviewed_through": 64,
     "remaining_work": "none",
     "events": []
   },
@@ -1805,7 +1892,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 59,
+    "revision": 62,
     "resume_required": true,
     "pending": false,
     "history": [],

@@ -362,11 +362,16 @@ pub enum OAuthError {
 #[derive(Debug, Deserialize)]
 pub struct TokenResponse {
     pub access_token: String,
+    #[serde(default = "default_token_type")]
     pub token_type: String,
     pub expires_in: Option<u64>,
     pub refresh_token: Option<String>,
     pub scope: Option<String>,
     pub id_token: Option<String>,
+}
+
+fn default_token_type() -> String {
+    "bearer".to_string()
 }
 
 impl core::fmt::Display for OAuthError {

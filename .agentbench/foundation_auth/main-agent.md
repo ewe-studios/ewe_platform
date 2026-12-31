@@ -243,3 +243,15 @@ Reviewed impl-cloudflare-send-email-binding. Launching fresh verifier across all
 ## 59 · active
 
 Reviewed verify-wave8. Committing and pushing verified Wave 8 Story 00, /setup gate, and Binding::SendEmail work.
+
+## 60 · active
+
+Reviewed docs-secrets-deploy-guide. Waiting for impl-social-providers-google-fb-x before fresh verification and commit.
+
+## 61 · active
+
+Reviewed impl-social-providers-google-fb-x. Launching fresh verifier before committing Wave 9 and closing #3086.
+
+## 62 · active
+
+Reviewed verify-wave9 (9/9 PASS). Updated progress.md and learnings.md (L12). Committing and pushing Wave 9 and closing Issue #3086.
