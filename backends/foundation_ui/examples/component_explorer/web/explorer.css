@@ -983,18 +983,18 @@ body .example-colors{align-items:center;inline-size:100%;flex-wrap:wrap;max-widt
 body .button-with-content:has(>.example-colors.button-with-content-trigger){inline-size:100%;min-width:0}
 body .example-filled-custom{background:#5159e9;border-color:#5159e9;color:#eef2ff}
 body .button-with-content:has(>.example-filled-custom.button-with-content-trigger){color:#eef2ff}
-body .example-filled-danger{background:#FEE2E2;border-color:#991B1B;color:#991B1B}
-body .button-with-content:has(>.example-filled-danger.button-with-content-trigger){color:#991B1B}
-body .example-filled-info{background:#CFFAFE;border-color:#0E7490;color:#0E7490}
-body .button-with-content:has(>.example-filled-info.button-with-content-trigger){color:#0E7490}
+body .example-filled-danger{background:#C62828;border-color:#C62828;color:#ffffff}
+body .button-with-content:has(>.example-filled-danger.button-with-content-trigger){color:#ffffff}
+body .example-filled-info{background:#0E7490;border-color:#0E7490;color:#ffffff}
+body .button-with-content:has(>.example-filled-info.button-with-content-trigger){color:#ffffff}
 body .example-filled-primary{background:#171717;border-color:#171717;color:#fafafa}
 body .button-with-content:has(>.example-filled-primary.button-with-content-trigger){color:#fafafa}
 body .example-filled-secondary{background:#e1e1e1;border-color:#e1e1e1;color:#171717}
 body .button-with-content:has(>.example-filled-secondary.button-with-content-trigger){color:#171717}
-body .example-filled-success{background:#DCFCE7;border-color:#166534;color:#166534}
-body .button-with-content:has(>.example-filled-success.button-with-content-trigger){color:#166534}
-body .example-filled-warning{background:#FEF3C7;border-color:#92400E;color:#92400E}
-body .button-with-content:has(>.example-filled-warning.button-with-content-trigger){color:#92400E}
+body .example-filled-success{background:#15803D;border-color:#15803D;color:#ffffff}
+body .button-with-content:has(>.example-filled-success.button-with-content-trigger){color:#ffffff}
+body .example-filled-warning{background:#9A5B00;border-color:#9A5B00;color:#ffffff}
+body .button-with-content:has(>.example-filled-warning.button-with-content-trigger){color:#ffffff}
 body .example-frame{border-width:1px;border-style:solid;background:#EAEBF0;border-color:#C4C6CE;border-radius:7px;inline-size:100%;overflow:hidden;padding-inline:12px;padding-block:16px}
 body .button-with-content:has(>.example-frame.button-with-content-trigger){inline-size:100%;padding-inline:12px;padding-block:16px}
 body .example-notice{border-width:1px;border-style:solid;inline-size:100%;min-width:0}
@@ -5975,18 +5975,14 @@ body .year-key{align-self:start;margin-top:2px}
   :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-color-yellow{background:#42200680;border-color:#854d0e80;color:#fde047}
   :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-color-yellow.button-with-content-trigger){color:#fde047}
   :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-custom{background:#6366f1;border-color:#6366f1}
-  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-danger{background:#450A0A;border-color:#FECACA;color:#FECACA}
-  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-danger.button-with-content-trigger){color:#FECACA}
-  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-info{background:#164E63;border-color:#A5F3FC;color:#A5F3FC}
-  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-info.button-with-content-trigger){color:#A5F3FC}
+  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-danger{background:#B91C1C;border-color:#B91C1C}
+  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-info{background:#0369A1;border-color:#0369A1}
   :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-primary{background:#fafafa;border-color:#fafafa;color:#171717}
   :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-primary.button-with-content-trigger){color:#171717}
   :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-secondary{background:#27272a;border-color:#27272a;color:#fafafa}
   :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-secondary.button-with-content-trigger){color:#fafafa}
-  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-success{background:#14532D;border-color:#BBF7D0;color:#BBF7D0}
-  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-success.button-with-content-trigger){color:#BBF7D0}
-  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-warning{background:#451A03;border-color:#FDE68A;color:#FDE68A}
-  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-warning.button-with-content-trigger){color:#FDE68A}
+  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-success{background:#166534;border-color:#166534}
+  :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-filled-warning{background:#854D0E;border-color:#854D0E}
   :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-frame{background:#242429;border-color:#3F3F46}
   :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-notice-disconnected{background:#14100f;border-color:#3e2e2e}
   :where(:root:not([data-theme="light"])) body:where(:not(:has(.gallery-opposite))) .example-notice-expiry{background:#14130e;border-color:#46412e}
@@ -8393,18 +8389,14 @@ body .year-key{align-self:start;margin-top:2px}
   :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-color-yellow{background:#42200680;border-color:#854d0e80;color:#fde047}
   :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-color-yellow.button-with-content-trigger){color:#fde047}
   :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-custom{background:#6366f1;border-color:#6366f1}
-  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-danger{background:#450A0A;border-color:#FECACA;color:#FECACA}
-  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-danger.button-with-content-trigger){color:#FECACA}
-  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-info{background:#164E63;border-color:#A5F3FC;color:#A5F3FC}
-  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-info.button-with-content-trigger){color:#A5F3FC}
+  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-danger{background:#B91C1C;border-color:#B91C1C}
+  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-info{background:#0369A1;border-color:#0369A1}
   :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-primary{background:#fafafa;border-color:#fafafa;color:#171717}
   :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-primary.button-with-content-trigger){color:#171717}
   :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-secondary{background:#27272a;border-color:#27272a;color:#fafafa}
   :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-secondary.button-with-content-trigger){color:#fafafa}
-  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-success{background:#14532D;border-color:#BBF7D0;color:#BBF7D0}
-  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-success.button-with-content-trigger){color:#BBF7D0}
-  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-warning{background:#451A03;border-color:#FDE68A;color:#FDE68A}
-  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-warning.button-with-content-trigger){color:#FDE68A}
+  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-success{background:#166534;border-color:#166534}
+  :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-filled-warning{background:#854D0E;border-color:#854D0E}
   :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-frame{background:#242429;border-color:#3F3F46}
   :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-notice-disconnected{background:#14100f;border-color:#3e2e2e}
   :where(:root:not([data-theme="dark"])) body:where(:has(.gallery-opposite)) .example-notice-expiry{background:#14130e;border-color:#46412e}
@@ -10809,18 +10801,14 @@ body .year-key{align-self:start;margin-top:2px}
 :where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-color-yellow{background:#42200680;border-color:#854d0e80;color:#fde047}
 :where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-color-yellow.button-with-content-trigger){color:#fde047}
 :where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-custom{background:#6366f1;border-color:#6366f1}
-:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-danger{background:#450A0A;border-color:#FECACA;color:#FECACA}
-:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-danger.button-with-content-trigger){color:#FECACA}
-:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-info{background:#164E63;border-color:#A5F3FC;color:#A5F3FC}
-:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-info.button-with-content-trigger){color:#A5F3FC}
+:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-danger{background:#B91C1C;border-color:#B91C1C}
+:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-info{background:#0369A1;border-color:#0369A1}
 :where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-primary{background:#fafafa;border-color:#fafafa;color:#171717}
 :where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-primary.button-with-content-trigger){color:#171717}
 :where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-secondary{background:#27272a;border-color:#27272a;color:#fafafa}
 :where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-secondary.button-with-content-trigger){color:#fafafa}
-:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-success{background:#14532D;border-color:#BBF7D0;color:#BBF7D0}
-:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-success.button-with-content-trigger){color:#BBF7D0}
-:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-warning{background:#451A03;border-color:#FDE68A;color:#FDE68A}
-:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .button-with-content:has(>.example-filled-warning.button-with-content-trigger){color:#FDE68A}
+:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-success{background:#166534;border-color:#166534}
+:where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-filled-warning{background:#854D0E;border-color:#854D0E}
 :where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-frame{background:#242429;border-color:#3F3F46}
 :where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-notice-disconnected{background:#14100f;border-color:#3e2e2e}
 :where(:root[data-theme="dark"]) body:where(:not(:has(.gallery-opposite))) .example-notice-expiry{background:#14130e;border-color:#46412e}
@@ -13224,18 +13212,14 @@ body .year-key{align-self:start;margin-top:2px}
 :where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-color-yellow{background:#42200680;border-color:#854d0e80;color:#fde047}
 :where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-color-yellow.button-with-content-trigger){color:#fde047}
 :where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-custom{background:#6366f1;border-color:#6366f1}
-:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-danger{background:#450A0A;border-color:#FECACA;color:#FECACA}
-:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-danger.button-with-content-trigger){color:#FECACA}
-:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-info{background:#164E63;border-color:#A5F3FC;color:#A5F3FC}
-:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-info.button-with-content-trigger){color:#A5F3FC}
+:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-danger{background:#B91C1C;border-color:#B91C1C}
+:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-info{background:#0369A1;border-color:#0369A1}
 :where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-primary{background:#fafafa;border-color:#fafafa;color:#171717}
 :where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-primary.button-with-content-trigger){color:#171717}
 :where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-secondary{background:#27272a;border-color:#27272a;color:#fafafa}
 :where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-secondary.button-with-content-trigger){color:#fafafa}
-:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-success{background:#14532D;border-color:#BBF7D0;color:#BBF7D0}
-:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-success.button-with-content-trigger){color:#BBF7D0}
-:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-warning{background:#451A03;border-color:#FDE68A;color:#FDE68A}
-:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .button-with-content:has(>.example-filled-warning.button-with-content-trigger){color:#FDE68A}
+:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-success{background:#166534;border-color:#166534}
+:where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-filled-warning{background:#854D0E;border-color:#854D0E}
 :where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-frame{background:#242429;border-color:#3F3F46}
 :where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-notice-disconnected{background:#14100f;border-color:#3e2e2e}
 :where(:root[data-theme="light"]) body:where(:has(.gallery-opposite)) .example-notice-expiry{background:#14130e;border-color:#46412e}
@@ -18986,4 +18970,100 @@ body .explorer-chart-case {
 
 body .msg-retry-btn {
   cursor: pointer;
+}
+
+/* =========================================================================
+ * Batch 2 and Icon/Label/Link Web visual parity fixes
+ * ========================================================================= */
+
+/* Progress: keep kit-progress-track foreground above alphabetical .progress-track. */
+.gallery-shell .progress-track.kit-progress-track {
+  --ewe-drawing-color: #171717;
+}
+
+/* Popover: keep default-open popup on one line with a white Light surface. */
+.gallery-shell #popover-form.picker-popover {
+  max-inline-size: calc(100vw - 32px);
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.gallery-shell #popover-form:has(> .popover-default-body) {
+  white-space: nowrap;
+}
+
+/* Notification and Table toolbars: match Desktop GPUI container heights. */
+.gallery-shell #notif-toolbar {
+  min-block-size: 34px;
+  align-items: center;
+}
+
+.gallery-shell #table-toolbar {
+  min-block-size: 40px;
+  align-items: center;
+}
+
+/* Keep button-with-content wrappers horizontal and vertically centered above CORE_CSS .ewe-stack. */
+.gallery-shell .ewe-stack.button-with-content {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+/* Label: keep the masked balance card compact and centered like Desktop GPUI. */
+.gallery-shell .kit-label-inner-box.kit-label-masked-row,
+.gallery-shell #label-masked-box {
+  inline-size: min(100%, 320px);
+  max-inline-size: 320px;
+  align-self: center;
+  box-sizing: border-box;
+}
+
+/* Link and Bubble: restore 1px outline border and neutral link foreground ink. */
+.gallery-shell .bubble-surface.bubble-outline {
+  border-color: #e1e1e1;
+}
+
+.gallery-shell button.external-link.bubble-link {
+  color: inherit;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .progress-track.kit-progress-track {
+    --ewe-drawing-color: #fafafa;
+  }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) #popover-form.picker-popover {
+    background: #171717;
+  }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .bubble-surface.bubble-outline {
+    border-color: #404040;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .progress-track.kit-progress-track {
+    --ewe-drawing-color: #fafafa;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite #popover-form.picker-popover {
+    background: #171717;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .bubble-surface.bubble-outline {
+    border-color: #404040;
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .progress-track.kit-progress-track,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .progress-track.kit-progress-track {
+  --ewe-drawing-color: #fafafa;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) #popover-form.picker-popover,
+:root[data-theme="light"] .gallery-shell.gallery-opposite #popover-form.picker-popover {
+  background: #171717;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .bubble-surface.bubble-outline,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .bubble-surface.bubble-outline {
+  border-color: #404040;
 }

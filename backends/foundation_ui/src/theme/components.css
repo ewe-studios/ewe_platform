@@ -2689,3 +2689,99 @@ body .explorer-chart-case {
 body .msg-retry-btn {
   cursor: pointer;
 }
+
+/* =========================================================================
+ * Batch 2 and Icon/Label/Link Web visual parity fixes
+ * ========================================================================= */
+
+/* Progress: keep kit-progress-track foreground above alphabetical .progress-track. */
+.gallery-shell .progress-track.kit-progress-track {
+  --ewe-drawing-color: #171717;
+}
+
+/* Popover: keep default-open popup on one line with a white Light surface. */
+.gallery-shell #popover-form.picker-popover {
+  max-inline-size: calc(100vw - 32px);
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.gallery-shell #popover-form:has(> .popover-default-body) {
+  white-space: nowrap;
+}
+
+/* Notification and Table toolbars: match Desktop GPUI container heights. */
+.gallery-shell #notif-toolbar {
+  min-block-size: 34px;
+  align-items: center;
+}
+
+.gallery-shell #table-toolbar {
+  min-block-size: 40px;
+  align-items: center;
+}
+
+/* Keep button-with-content wrappers horizontal and vertically centered above CORE_CSS .ewe-stack. */
+.gallery-shell .ewe-stack.button-with-content {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+/* Label: keep the masked balance card compact and centered like Desktop GPUI. */
+.gallery-shell .kit-label-inner-box.kit-label-masked-row,
+.gallery-shell #label-masked-box {
+  inline-size: min(100%, 320px);
+  max-inline-size: 320px;
+  align-self: center;
+  box-sizing: border-box;
+}
+
+/* Link and Bubble: restore 1px outline border and neutral link foreground ink. */
+.gallery-shell .bubble-surface.bubble-outline {
+  border-color: #e1e1e1;
+}
+
+.gallery-shell button.external-link.bubble-link {
+  color: inherit;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .progress-track.kit-progress-track {
+    --ewe-drawing-color: #fafafa;
+  }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) #popover-form.picker-popover {
+    background: #171717;
+  }
+  :root:not([data-theme="light"]) .gallery-shell:not(.gallery-opposite) .bubble-surface.bubble-outline {
+    border-color: #404040;
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .progress-track.kit-progress-track {
+    --ewe-drawing-color: #fafafa;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite #popover-form.picker-popover {
+    background: #171717;
+  }
+  :root:not([data-theme="dark"]) .gallery-shell.gallery-opposite .bubble-surface.bubble-outline {
+    border-color: #404040;
+  }
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .progress-track.kit-progress-track,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .progress-track.kit-progress-track {
+  --ewe-drawing-color: #fafafa;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) #popover-form.picker-popover,
+:root[data-theme="light"] .gallery-shell.gallery-opposite #popover-form.picker-popover {
+  background: #171717;
+}
+
+:root[data-theme="dark"] .gallery-shell:not(.gallery-opposite) .bubble-surface.bubble-outline,
+:root[data-theme="light"] .gallery-shell.gallery-opposite .bubble-surface.bubble-outline {
+  border-color: #404040;
+}

@@ -1531,7 +1531,10 @@ function bindPortableDrawing(canvas, drawing) {
           case wire.DrawingVerb.Close: ctx.closePath(); break;
         }
       }
+      const alpha = (mark.color & 0xff) / 255;
       const color = tint || ("#" + mark.color.toString(16).padStart(8, "0"));
+      const prevAlpha = ctx.globalAlpha;
+      if (tint && alpha < 1) ctx.globalAlpha = prevAlpha * alpha;
       if (mark.strokeWidth) {
         ctx.strokeStyle = color;
         ctx.lineWidth = side * mark.strokeWidth;
@@ -1540,6 +1543,7 @@ function bindPortableDrawing(canvas, drawing) {
         ctx.fillStyle = color;
         ctx.fill();
       }
+      ctx.globalAlpha = prevAlpha;
     }
   };
   const schedule = () => {
