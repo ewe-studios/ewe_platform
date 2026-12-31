@@ -1,6 +1,7 @@
 //! Core data models, configuration, and signed request payloads for durable promises and tasks.
 
 use crate::durable::promises::shared::error::PromiseStoreError;
+use crate::durable::promises::shared::routing::ActionDescriptor;
 use crate::durable::promises::shared::store::PromiseStore;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
@@ -3188,6 +3189,157 @@ pub struct CreateScheduleRequest {
     pub holiday_policy: HolidayPolicy,
 }
 
+impl CreateScheduleRequest {
+    /// Creates a [`CreateScheduleRequestBuilder`] with sensible defaults.
+    ///
+    /// Defaults:
+    /// - `timezone`: `"UTC"`
+    /// - `promise_timeout_ms`: `60_000` (60 seconds)
+    /// - `overlap_policy`: [`OverlapPolicy::Skip`]
+    /// - `misfire_policy`: [`MisfirePolicy::FireOnce`]
+    /// - `holiday_policy`: [`HolidayPolicy::Skip`]
+    #[must_use]
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn builder(
+        unique_name: impl Into<String>,
+        cron: impl Into<String>,
+        action: impl ActionDescriptor,
+        data: PromisePayload,
+    ) -> CreateScheduleRequestBuilder {
+        CreateScheduleRequestBuilder {
+            unique_name: unique_name.into(),
+            cron: cron.into(),
+            timezone: String::from("UTC"),
+            action_name: action.action_name().to_owned(),
+            version: action.version().to_owned(),
+            data,
+            metadata: BTreeMap::new(),
+            promise_timeout_ms: 60_000,
+            overlap_policy: OverlapPolicy::Skip,
+            misfire_policy: MisfirePolicy::FireOnce,
+            retry_policy: None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            calendar: None,
+            holiday_policy: HolidayPolicy::Skip,
+        }
+    }
+}
+
+/// Fluent builder for [`CreateScheduleRequest`].
+#[derive(Clone, Debug)]
+pub struct CreateScheduleRequestBuilder {
+    unique_name: String,
+    cron: String,
+    timezone: String,
+    action_name: String,
+    version: String,
+    data: PromisePayload,
+    metadata: BTreeMap<String, String>,
+    promise_timeout_ms: u64,
+    overlap_policy: OverlapPolicy,
+    misfire_policy: MisfirePolicy,
+    retry_policy: Option<RetryPolicy>,
+    quarantine_policy: Option<QuarantinePolicy>,
+    ancestry_group_id: Option<String>,
+    calendar: Option<HolidayCalendar>,
+    holiday_policy: HolidayPolicy,
+}
+
+impl CreateScheduleRequestBuilder {
+    /// Sets the schedule timezone (`"UTC"`, `±HH:MM`, or IANA name).
+    #[must_use]
+    pub fn with_timezone(mut self, timezone: impl Into<String>) -> Self {
+        self.timezone = timezone.into();
+        self
+    }
+
+    /// Sets the execution deadline window in milliseconds from each fire timestamp.
+    #[must_use]
+    pub const fn with_timeout_ms(mut self, timeout_ms: u64) -> Self {
+        self.promise_timeout_ms = timeout_ms;
+        self
+    }
+
+    /// Sets the [`OverlapPolicy`] when a previous run is still pending.
+    #[must_use]
+    pub const fn with_overlap_policy(mut self, policy: OverlapPolicy) -> Self {
+        self.overlap_policy = policy;
+        self
+    }
+
+    /// Sets the [`MisfirePolicy`] when multiple slots pass before a tick.
+    #[must_use]
+    pub const fn with_misfire_policy(mut self, policy: MisfirePolicy) -> Self {
+        self.misfire_policy = policy;
+        self
+    }
+
+    /// Attaches a [`RetryPolicy`] copied onto spawned tasks.
+    #[must_use]
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+        self.retry_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a [`QuarantinePolicy`] copied onto spawned tasks.
+    #[must_use]
+    pub const fn with_quarantine_policy(mut self, policy: QuarantinePolicy) -> Self {
+        self.quarantine_policy = Some(policy);
+        self
+    }
+
+    /// Attaches a flat ancestry group identifier copied onto spawned tasks.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
+    /// Attaches a [`HolidayCalendar`] controlling non-working days and active date windows.
+    #[must_use]
+    pub fn with_calendar(mut self, calendar: HolidayCalendar) -> Self {
+        self.calendar = Some(calendar);
+        self
+    }
+
+    /// Sets the [`HolidayPolicy`] controlling how cron matches on non-working days behave.
+    #[must_use]
+    pub const fn with_holiday_policy(mut self, policy: HolidayPolicy) -> Self {
+        self.holiday_policy = policy;
+        self
+    }
+
+    /// Inserts one metadata key-value entry copied onto spawned tasks.
+    #[must_use]
+    pub fn with_metadata(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.metadata.insert(key.into(), value.into());
+        self
+    }
+
+    /// Consumes this builder and returns the finished [`CreateScheduleRequest`].
+    #[must_use]
+    pub fn build(self) -> CreateScheduleRequest {
+        CreateScheduleRequest {
+            unique_name: self.unique_name,
+            cron: self.cron,
+            timezone: self.timezone,
+            action_name: self.action_name,
+            version: self.version,
+            data: self.data,
+            metadata: self.metadata,
+            promise_timeout_ms: self.promise_timeout_ms,
+            overlap_policy: self.overlap_policy,
+            misfire_policy: self.misfire_policy,
+            retry_policy: self.retry_policy,
+            quarantine_policy: self.quarantine_policy,
+            ancestry_group_id: self.ancestry_group_id,
+            calendar: self.calendar,
+            holiday_policy: self.holiday_policy,
+        }
+    }
+}
+
 /// Request payload for `pause_schedule`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PauseScheduleRequest {
@@ -3437,6 +3589,42 @@ pub struct TriggerPromiseRequest {
     pub idempotency_key: Option<String>,
 }
 
+impl TriggerPromiseRequest {
+    /// Creates a trigger request targeting one promise by [`PromiseId`].
+    #[must_use]
+    pub const fn by_id(id: PromiseId) -> Self {
+        Self {
+            target: TriggerTarget::ById(id),
+            trigger_payload: None,
+            idempotency_key: None,
+        }
+    }
+
+    /// Creates a trigger request targeting one promise by `unique_name`.
+    #[must_use]
+    pub fn by_name(name: impl Into<String>) -> Self {
+        Self {
+            target: TriggerTarget::ByName(name.into()),
+            trigger_payload: None,
+            idempotency_key: None,
+        }
+    }
+
+    /// Attaches the typed [`PromisePayload`] delivered by this trigger.
+    #[must_use]
+    pub fn with_payload(mut self, payload: PromisePayload) -> Self {
+        self.trigger_payload = Some(payload);
+        self
+    }
+
+    /// Attaches a caller-supplied idempotency key recorded in audit details.
+    #[must_use]
+    pub fn with_idempotency_key(mut self, key: impl Into<String>) -> Self {
+        self.idempotency_key = Some(key.into());
+        self
+    }
+}
+
 impl CanonicalSigningPayload for TriggerPromiseRequest {
     fn signing_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
@@ -3563,6 +3751,53 @@ pub struct OperationalMetricsQuery {
     pub ancestry_group_id: Option<String>,
 }
 
+impl OperationalMetricsQuery {
+    /// Creates an unrestricted query matching all operational metrics.
+    #[must_use]
+    pub fn all() -> Self {
+        Self::default()
+    }
+
+    /// Creates a query scoped to one Coordinated Universal Time (UTC) calendar date.
+    #[must_use]
+    pub fn for_date(date: CalendarDate) -> Self {
+        Self {
+            time_filter: MetricsTimeFilter::Date(date),
+            ..Self::default()
+        }
+    }
+
+    /// Creates a query scoped to a half-open UTC unix millisecond range `[start_ms, end_ms)`.
+    #[must_use]
+    pub fn for_range(start_ms: u64, end_ms: u64) -> Self {
+        Self {
+            time_filter: MetricsTimeFilter::DateRange { start_ms, end_ms },
+            ..Self::default()
+        }
+    }
+
+    /// Filters operational metrics to one exact `action_name`.
+    #[must_use]
+    pub fn with_action(mut self, action_name: impl Into<String>) -> Self {
+        self.action_name = Some(action_name.into());
+        self
+    }
+
+    /// Filters operational metrics to one `root_scope`.
+    #[must_use]
+    pub fn with_scope(mut self, root_scope: impl Into<String>) -> Self {
+        self.root_scope = Some(root_scope.into());
+        self
+    }
+
+    /// Filters operational metrics to one flat `ancestry_group_id`.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.ancestry_group_id = Some(group_id.into());
+        self
+    }
+}
+
 /// Per-action terminal failure breakdown inside [`OperationalMetrics`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ActionFailureCount {
@@ -3649,6 +3884,63 @@ impl Default for DeadLetterQuery {
             limit: 100,
             cursor: None,
         }
+    }
+}
+
+impl DeadLetterQuery {
+    /// Creates a dead-letter query with default filters (`limit = 100`).
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Filters dead-letter entries to one Coordinated Universal Time (UTC) calendar date.
+    #[must_use]
+    pub const fn with_date(mut self, date: CalendarDate) -> Self {
+        self.time_filter = MetricsTimeFilter::Date(date);
+        self
+    }
+
+    /// Filters dead-letter entries to a half-open UTC unix millisecond range `[start_ms, end_ms)`.
+    #[must_use]
+    pub const fn with_range(mut self, start_ms: u64, end_ms: u64) -> Self {
+        self.time_filter = MetricsTimeFilter::DateRange { start_ms, end_ms };
+        self
+    }
+
+    /// Filters dead-letter entries to one exact `action_name`.
+    #[must_use]
+    pub fn with_action(mut self, action_name: impl Into<String>) -> Self {
+        self.action_name = Some(action_name.into());
+        self
+    }
+
+    /// Filters dead-letter entries to one `root_scope`.
+    #[must_use]
+    pub fn with_scope(mut self, root_scope: impl Into<String>) -> Self {
+        self.root_scope = Some(root_scope.into());
+        self
+    }
+
+    /// Filters dead-letter entries to one flat `ancestry_group_id`.
+    #[must_use]
+    pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
+        self.ancestry_group_id = Some(group_id.into());
+        self
+    }
+
+    /// Sets the requested maximum number of dead-letter entries in this page.
+    #[must_use]
+    pub const fn with_limit(mut self, limit: usize) -> Self {
+        self.limit = limit;
+        self
+    }
+
+    /// Sets the opaque keyset cursor for the next page.
+    #[must_use]
+    pub fn with_cursor(mut self, cursor: impl Into<String>) -> Self {
+        self.cursor = Some(cursor.into());
+        self
     }
 }
 

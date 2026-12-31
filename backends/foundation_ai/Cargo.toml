@@ -280,7 +280,7 @@ path = "examples/manual_openrouter.rs"
 [[example]]
 name = "agentic_v2_durable"
 path = "examples/agentic_v2_durable.rs"
-required-features = ["multi", "testing"]
+required-features = ["multi"]
 
 [lints]
 workspace = true

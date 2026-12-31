@@ -6907,6 +6907,7 @@ dependencies = [
  "foundation_macros",
  "foundation_nostd",
  "foundation_storage",
+ "foundation_storage_cas",
  "foundation_wasm",
  "futures-core",
  "futures-lite",
@@ -8214,10 +8215,12 @@ dependencies = [
  "ewe_specs",
  "foundation_compact",
  "foundation_core",
+ "foundation_nativeapis",
  "foundation_storage",
  "futures-core",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

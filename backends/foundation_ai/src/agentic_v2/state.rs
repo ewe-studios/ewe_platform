@@ -178,6 +178,145 @@ pub struct ConversationSpec {
     pub rolling_window_limit: usize,
 }
 
+impl ConversationSpec {
+    /// Creates a [`ConversationSpecBuilder`] with sensible defaults.
+    ///
+    /// Defaults:
+    /// - `kind`: [`ConversationKind::Main`]
+    /// - `system_prompt_doc`: [`PromiseDocument::None`]
+    /// - `deadlines`: [`TurnDeadlinesConfig::default()`]
+    /// - `compaction`: [`MemoryCompactionConfig::default()`]
+    /// - `rolling_window_limit`: `10`
+    #[must_use]
+    pub fn builder(
+        session_id: impl Into<String>,
+        model: impl Into<ModelId>,
+    ) -> ConversationSpecBuilder {
+        ConversationSpecBuilder {
+            conversation_id: None,
+            session_id: session_id.into(),
+            kind: ConversationKind::Main,
+            parent_conversation_id: None,
+            model: model.into(),
+            memory_model: None,
+            system_prompt_doc: PromiseDocument::None,
+            granted_tools: Vec::new(),
+            vfs_scope: None,
+            deadlines: TurnDeadlinesConfig::default(),
+            compaction: MemoryCompactionConfig::default(),
+            rolling_window_limit: 10,
+        }
+    }
+}
+
+/// Fluent builder for [`ConversationSpec`].
+#[derive(Clone, Debug)]
+pub struct ConversationSpecBuilder {
+    conversation_id: Option<String>,
+    session_id: String,
+    kind: ConversationKind,
+    parent_conversation_id: Option<String>,
+    model: ModelId,
+    memory_model: Option<ModelId>,
+    system_prompt_doc: PromiseDocument,
+    granted_tools: Vec<ToolDescriptor>,
+    vfs_scope: Option<String>,
+    deadlines: TurnDeadlinesConfig,
+    compaction: MemoryCompactionConfig,
+    rolling_window_limit: usize,
+}
+
+impl ConversationSpecBuilder {
+    /// Sets an explicit conversation identifier.
+    #[must_use]
+    pub fn with_id(mut self, id: impl Into<String>) -> Self {
+        self.conversation_id = Some(id.into());
+        self
+    }
+
+    /// Sets the [`ConversationKind`] for this conversation.
+    #[must_use]
+    pub const fn with_kind(mut self, kind: ConversationKind) -> Self {
+        self.kind = kind;
+        self
+    }
+
+    /// Sets the parent conversation identifier for forks and sub-agents.
+    #[must_use]
+    pub fn with_parent(mut self, parent_conversation_id: impl Into<String>) -> Self {
+        self.parent_conversation_id = Some(parent_conversation_id.into());
+        self
+    }
+
+    /// Sets the validated VFS and tool scope.
+    #[must_use]
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Self {
+        self.vfs_scope = Some(scope.into());
+        self
+    }
+
+    /// Sets the granted [`ToolDescriptor`] list for this conversation.
+    #[must_use]
+    pub fn with_tools(mut self, tools: Vec<ToolDescriptor>) -> Self {
+        self.granted_tools = tools;
+        self
+    }
+
+    /// Sets the system prompt document (inline or Content-Addressable Storage reference).
+    #[must_use]
+    pub fn with_system_prompt(mut self, system_prompt_doc: PromiseDocument) -> Self {
+        self.system_prompt_doc = system_prompt_doc;
+        self
+    }
+
+    /// Sets the optional model identifier used for inline memory distillation.
+    #[must_use]
+    pub fn with_memory_model(mut self, memory_model: impl Into<ModelId>) -> Self {
+        self.memory_model = Some(memory_model.into());
+        self
+    }
+
+    /// Overrides the configured [`TurnDeadlinesConfig`].
+    #[must_use]
+    pub const fn with_deadlines(mut self, deadlines: TurnDeadlinesConfig) -> Self {
+        self.deadlines = deadlines;
+        self
+    }
+
+    /// Overrides the configured [`MemoryCompactionConfig`].
+    #[must_use]
+    pub const fn with_compaction(mut self, compaction: MemoryCompactionConfig) -> Self {
+        self.compaction = compaction;
+        self
+    }
+
+    /// Sets the maximum recent messages retained in each settled turn checkpoint.
+    #[must_use]
+    pub const fn with_rolling_window_limit(mut self, limit: usize) -> Self {
+        self.rolling_window_limit = limit;
+        self
+    }
+
+    /// Consumes this builder and returns the finished [`ConversationSpec`].
+    #[must_use]
+    pub fn build(self) -> ConversationSpec {
+        ConversationSpec {
+            conversation_id: self.conversation_id,
+            session_id: self.session_id,
+            kind: self.kind,
+            parent_conversation_id: self.parent_conversation_id,
+            model: self.model,
+            memory_model: self.memory_model,
+            system_prompt_doc: self.system_prompt_doc,
+            granted_tools: self.granted_tools,
+            vfs_scope: self.vfs_scope,
+            deadlines: self.deadlines,
+            compaction: self.compaction,
+            rolling_window_limit: self.rolling_window_limit,
+        }
+    }
+}
+
 /// Persisted durable conversation fields stored in `KeyValueStore`.
 ///
 /// Separate from host-supplied [`crate::agentic_v2::AgenticContext`] so any host
@@ -512,6 +651,82 @@ pub struct SubAgentSpawnSpec {
     pub vfs_scope: Option<String>,
     /// When `true`, the child survives parent turn aborts unless explicitly cancelled.
     pub detached: bool,
+}
+
+impl SubAgentSpawnSpec {
+    /// Creates a [`SubAgentSpawnSpecBuilder`] with an answer-only tool set by default.
+    #[must_use]
+    pub fn builder(model: impl Into<ModelId>) -> SubAgentSpawnSpecBuilder {
+        SubAgentSpawnSpecBuilder {
+            child_conversation_id: None,
+            model: model.into(),
+            system_prompt_doc: PromiseDocument::None,
+            granted_tools: Vec::new(),
+            vfs_scope: None,
+            detached: false,
+        }
+    }
+}
+
+/// Fluent builder for [`SubAgentSpawnSpec`].
+#[derive(Clone, Debug)]
+pub struct SubAgentSpawnSpecBuilder {
+    child_conversation_id: Option<String>,
+    model: ModelId,
+    system_prompt_doc: PromiseDocument,
+    granted_tools: Vec<ToolDescriptor>,
+    vfs_scope: Option<String>,
+    detached: bool,
+}
+
+impl SubAgentSpawnSpecBuilder {
+    /// Sets an explicit child conversation identifier.
+    #[must_use]
+    pub fn with_id(mut self, id: impl Into<String>) -> Self {
+        self.child_conversation_id = Some(id.into());
+        self
+    }
+
+    /// Sets the child system prompt document.
+    #[must_use]
+    pub fn with_system_prompt(mut self, system_prompt_doc: PromiseDocument) -> Self {
+        self.system_prompt_doc = system_prompt_doc;
+        self
+    }
+
+    /// Sets the granted [`ToolDescriptor`] list for the child sub-agent.
+    #[must_use]
+    pub fn with_tools(mut self, tools: Vec<ToolDescriptor>) -> Self {
+        self.granted_tools = tools;
+        self
+    }
+
+    /// Sets the child VFS scope.
+    #[must_use]
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Self {
+        self.vfs_scope = Some(scope.into());
+        self
+    }
+
+    /// Marks the child sub-agent as detached from parent turn aborts.
+    #[must_use]
+    pub const fn detached(mut self) -> Self {
+        self.detached = true;
+        self
+    }
+
+    /// Consumes this builder and returns the finished [`SubAgentSpawnSpec`].
+    #[must_use]
+    pub fn build(self) -> SubAgentSpawnSpec {
+        SubAgentSpawnSpec {
+            child_conversation_id: self.child_conversation_id,
+            model: self.model,
+            system_prompt_doc: self.system_prompt_doc,
+            granted_tools: self.granted_tools,
+            vfs_scope: self.vfs_scope,
+            detached: self.detached,
+        }
+    }
 }
 
 /// Single durable tool invocation inside a turn stage.
