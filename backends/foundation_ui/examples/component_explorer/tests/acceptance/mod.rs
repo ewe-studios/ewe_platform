@@ -72,6 +72,9 @@ mod editor;
 #[path = "controls/editor_diff/live.rs"]
 mod editor_diff;
 #[cfg(feature = "server")]
+#[path = "controls/empty/live.rs"]
+mod empty;
+#[cfg(feature = "server")]
 mod focus_fixture;
 #[cfg(feature = "server")]
 #[path = "controls/form/live.rs"]

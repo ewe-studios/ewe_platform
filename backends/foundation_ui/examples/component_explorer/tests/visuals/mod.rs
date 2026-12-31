@@ -23,6 +23,7 @@ mod diff;
 mod dropdown_button;
 mod editor;
 mod editor_diff;
+mod empty;
 mod form;
 mod harness;
 mod input;
