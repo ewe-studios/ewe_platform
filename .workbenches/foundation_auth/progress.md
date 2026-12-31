@@ -108,6 +108,10 @@ A new conversation owns Waves 10 and 11 across both `foundation_auth` and `found
 4. Run live desktop (`1440x900`) and mobile (`390x844`) browser verification plus live `auth@ewetumo.com` email delivery across the deployed three-Worker stack.
 5. Run `letsagent story verify` and `letsagent story close --verified` for Stories `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in`.
 
+### Carried over from closed workbench `ai-sdk-and-protocol-providers`
+1. Fix and close GitHub issue `#3080` for the pre-existing Clippy warning in [file_tools_tests.rs](../../backends/foundation_ai/tests/tools/file_tools_tests.rs#L548).
+2. Run live Cloudflare Access validation for `backends/foundation_ai_js_providers/examples/cloudflare_worker` with `ewe_sandbox` after Wave 10 updates. Update [how-to-deploy-ai-js-providers-cloudflare.md](../../backends/foundation_sandbox/docs/guides/how-to-deploy-ai-js-providers-cloudflare.md).
+
 ## Blockers
 
 - None.
