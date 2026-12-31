@@ -8,7 +8,7 @@ use crate::components::{
         BarFill, BarOrigin, Candle, CandlestickChart, CartesianChart, ChartCategory, ChartSeries,
         LineShape, PieChart, PieSlice, RadarStyle, SankeyChart, SankeyLink, SankeyNode,
     },
-    menus::{Menu, MenuCommand, MenuEntry},
+    menus::{MenuCommand, MenuEntry, MenuPopupPlacement, ToolbarMenu},
     overlays::{Shimmer, Spinner},
     visuals::{
         Avatar, AvatarGroup, AvatarGroupOverflowScroll, AvatarSize, Badge, BadgeColor,
@@ -330,7 +330,8 @@ fn size_toolbar<const SERVER: bool>(
                 sample_actions::action::<SERVER, Visuals>(),
                 sample_actions::value(key, command),
             )
-            .with_checked(size == option);
+            .with_checked(size == option)
+            .with_utility_classes("accordion-option avatar-choice");
             MenuEntry::Command(if SERVER {
                 item.with_action_state()
             } else {
@@ -340,28 +341,15 @@ fn size_toolbar<const SERVER: bool>(
         .collect();
     let trigger = sample_actions::button::<SERVER, Visuals>(key, "current-size", current)
         .with_utility_classes("kit-alert-trigger avatar-size-trigger");
-    let mut menu = Menu::new(
+    let menu = ToolbarMenu::new(
         sample_actions::name(key, "size-menu"),
         size_label,
         trigger,
         choices,
     )
+    .with_popup_placement(MenuPopupPlacement::TopRight)
+    .with_popup_classes("accordion-menu")
     .render(open);
-    if let Some(entries) = menu.children.get_mut(1) {
-        for choice in &mut entries.children {
-            crate::stories::explorer::catalog::sample_class(
-                choice,
-                "accordion-option avatar-choice",
-            );
-        }
-        crate::stories::explorer::catalog::sample_class(
-            entries,
-            &format!(
-                "accordion-menu popup-anchor-{} popup-top-right",
-                sample_actions::name(key, "current-size")
-            ),
-        );
-    }
     foundation_ui_runtime::html! {
         <Stack axis="horizontal" class="avatar-toolbar">{menu}</Stack>
     }

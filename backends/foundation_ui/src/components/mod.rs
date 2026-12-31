@@ -34,7 +34,7 @@ pub mod kbd;
 pub use kbd::{Kbd, KbdStyle};
 pub mod language;
 pub mod menus;
-pub use menus::{InBuiltDropdown, NativeDropdown};
+pub use menus::{InBuiltDropdown, NativeDropdown, ToolbarMenu, ToolbarMenuState};
 pub mod navigation;
 pub use navigation::{
     CardListPresentation, MasterDetailShell, NativeCardList, NativeDetailStyle, NavigationTitle,

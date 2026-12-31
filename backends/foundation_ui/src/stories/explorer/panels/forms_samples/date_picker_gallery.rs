@@ -12,7 +12,10 @@ use super::{
     DatePickerDropdownLabels, DatePickerPreset, DatePickerSize, DateRange, HourCycle, Radio, Site,
     Time, TimeField, TimeFieldLabels,
 };
-use crate::components::{overlays::Popover, Button};
+use crate::components::{
+    menus::{MenuEntry, ToolbarMenu},
+    Button,
+};
 use crate::stories::explorer::document::Document;
 
 const SINGLE_PRESETS: &[(u16, &str)] = &[(1, "Yesterday"), (7, "Last Week"), (30, "Last Month")];
@@ -378,47 +381,41 @@ impl Gallery {
         if SERVER {
             size_trigger = size_trigger.with_action_state();
         }
-        let trigger_node = size_trigger.render(true);
-
-        let size_menu = self
-            .size_menu_open
-            .then(|| {
-                let options = DatePickerSize::ALL
-                    .into_iter()
-                    .map(|size| {
-                        let key = size.key();
-                        let mut radio = Radio::new(
-                            format!("date-picker-size-{key}"),
-                            size.label(),
-                            key,
-                            action::<SERVER>(),
-                        )
-                        .with_property_updates();
-                        if SERVER {
-                            radio = radio.with_action_state();
-                        }
-                        with_class(radio.render(size == self.size, true), "kit-alert-choice")
-                    })
-                    .collect::<Vec<_>>();
-                let mut content = foundation_ui_runtime::html! {
-                    <Stack id="date-picker-size-choices" spacing="2">
-                        {options}
-                    </Stack>
-                };
-                let mut popup = Popover::new("date-picker-size-menu", "Select size")
-                    .with_anchor("date-picker-size")
-                    .with_utility_classes(
-                        "menu-entries kit-alert-menu popup-top-right popup-dropdown popup-gap-4 dismiss-on-trigger",
-                    );
-                popup.open();
-                content = popup.render(content)?;
-                Some(content)
+        let options = DatePickerSize::ALL
+            .into_iter()
+            .map(|size| {
+                let key = size.key();
+                let mut radio = Radio::new(
+                    format!("date-picker-size-{key}"),
+                    size.label(),
+                    key,
+                    action::<SERVER>(),
+                )
+                .with_property_updates();
+                if SERVER {
+                    radio = radio.with_action_state();
+                }
+                with_class(radio.render(size == self.size, true), "kit-alert-choice")
             })
-            .flatten();
+            .collect::<Vec<_>>();
+        let choices = foundation_ui_runtime::html! {
+            <Stack id="date-picker-size-choices" spacing="2">
+                {options}
+            </Stack>
+        };
+        let size_menu = ToolbarMenu::new(
+            "date-picker-size-wrap",
+            "Select size",
+            size_trigger,
+            vec![MenuEntry::Custom(choices)],
+        )
+        .with_popup_id("date-picker-size-menu")
+        .with_popup_classes("kit-alert-menu dismiss-on-trigger")
+        .render(self.size_menu_open);
 
         foundation_ui_runtime::html! {
             <Stack class="example-toolbar" axis="horizontal">
-                <Stack>{trigger_node}{size_menu}</Stack>
+                {size_menu}
             </Stack>
         }
     }

@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use crate::components::{
     collections::Scrollbar,
-    menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
+    menus::{MenuCommand, MenuEntry},
     messages::SELECTABLE_DOCUMENT_CLASS,
     overlays::{Notification, Tooltip, TooltipPlacement},
     visuals::Icon,
@@ -16,7 +16,7 @@ use foundation_ui_runtime::{
     view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
-use super::Site;
+use super::{toolbar_menu, Site};
 
 mod share;
 
@@ -741,68 +741,67 @@ fn options_entry<const SERVER: bool>(
 }
 
 fn render_toolbar<const SERVER: bool>(options: &Options) -> Html {
-    let trigger =
-        styled_button::<SERVER>(OPTIONS, "Options".into(), "kit-alert-trigger center-face");
-    let menu = options.open.then(|| {
-        let entries = vec![
-            options_entry::<SERVER>(OPT_OVERLAY, "Overlay", options.dialog.overlay, false),
-            options_entry::<SERVER>(
-                OPT_CLOSABLE,
-                "Close on overlay click",
-                options.dialog.overlay_closable,
-                false,
-            ),
-            options_entry::<SERVER>(
-                OPT_CLOSE_BTN,
-                "Close button",
-                options.dialog.close_button,
-                false,
-            ),
-            options_entry::<SERVER>(OPT_KEYBOARD, "Keyboard", options.dialog.keyboard, false),
-            MenuEntry::Separator,
-            MenuEntry::Label {
-                id: "dialog-entrance-label".into(),
-                text: "Entrance".into(),
-            },
-            options_entry::<SERVER>(
-                ENTRANCE_SLIDE,
-                "Slide down",
-                options.dialog.entrance == DialogEntrance::SlideDown,
-                true,
-            ),
-            options_entry::<SERVER>(
-                ENTRANCE_FADE,
-                "Fade",
-                options.dialog.entrance == DialogEntrance::Fade,
-                true,
-            ),
-            options_entry::<SERVER>(
-                ENTRANCE_FADE_SLIDE,
-                "Fade and slide",
-                options.dialog.entrance == DialogEntrance::FadeSlide,
-                true,
-            ),
-            options_entry::<SERVER>(
-                ENTRANCE_NONE,
-                "No animation",
-                options.dialog.entrance == DialogEntrance::None,
-                true,
-            ),
-        ];
-        Menu::popup("dialog-options-menu", entries)
-            .with_popup_anchor(OPTIONS)
-            .with_popup_placement(MenuPopupPlacement::Dropdown)
-            .with_rich_items(true)
-            .with_check_side(MenuCheckSide::Left)
-            .with_icons(MenuIcons::from_root("/explorer-media"))
-            .with_popup_classes("kit-menu-popup kit-menu-short")
-            .render_popup()
-    });
-    foundation_ui_runtime::html! {
-        <Stack class="example-toolbar" axis="horizontal">
-            <Stack>{trigger}{menu}</Stack>
-        </Stack>
+    let mut trigger = Button::new(OPTIONS, "Options", activation::<SERVER>())
+        .with_value(OPTIONS)
+        .with_utility_classes("kit-alert-trigger center-face");
+    if SERVER {
+        trigger = trigger.with_action_state();
     }
+    let entries = vec![
+        options_entry::<SERVER>(OPT_OVERLAY, "Overlay", options.dialog.overlay, false),
+        options_entry::<SERVER>(
+            OPT_CLOSABLE,
+            "Close on overlay click",
+            options.dialog.overlay_closable,
+            false,
+        ),
+        options_entry::<SERVER>(
+            OPT_CLOSE_BTN,
+            "Close button",
+            options.dialog.close_button,
+            false,
+        ),
+        options_entry::<SERVER>(OPT_KEYBOARD, "Keyboard", options.dialog.keyboard, false),
+        MenuEntry::Separator,
+        MenuEntry::Label {
+            id: "dialog-entrance-label".into(),
+            text: "Entrance".into(),
+        },
+        options_entry::<SERVER>(
+            ENTRANCE_SLIDE,
+            "Slide down",
+            options.dialog.entrance == DialogEntrance::SlideDown,
+            true,
+        ),
+        options_entry::<SERVER>(
+            ENTRANCE_FADE,
+            "Fade",
+            options.dialog.entrance == DialogEntrance::Fade,
+            true,
+        ),
+        options_entry::<SERVER>(
+            ENTRANCE_FADE_SLIDE,
+            "Fade and slide",
+            options.dialog.entrance == DialogEntrance::FadeSlide,
+            true,
+        ),
+        options_entry::<SERVER>(
+            ENTRANCE_NONE,
+            "No animation",
+            options.dialog.entrance == DialogEntrance::None,
+            true,
+        ),
+    ];
+    let menu = toolbar_menu::rich_menu(
+        "dialog-options-wrap",
+        "Options",
+        trigger,
+        "dialog-options-menu",
+        "kit-menu-popup kit-menu-short",
+        entries,
+    )
+    .render(options.open);
+    toolbar_menu::toolbar_row(vec![menu])
 }
 
 fn section_button_label(example: Example, ctx: &Ctx) -> Cow<'static, str> {

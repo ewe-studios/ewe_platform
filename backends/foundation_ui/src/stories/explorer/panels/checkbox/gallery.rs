@@ -4,8 +4,8 @@ use super::{
     Selection, ServerChange, ALL, AUTOMATIC, BARE, CARGO, DISABLED_OFF, DISABLED_ON, MAIN, NOTIFY,
     PROJECT, README, REMEMBER, SIZES, TERMS, UPDATES,
 };
+use crate::components::menus::{MenuCommand, MenuEntry, MenuPopupPlacement, ToolbarMenu};
 use crate::stories::explorer::catalog::sample_class;
-use crate::components::menus::{Menu, MenuCommand, MenuEntry};
 
 pub(super) const MENU: &str = "checkbox-size";
 pub(super) const HELP: &str = "checkbox-automatic-help";
@@ -45,7 +45,8 @@ fn toolbar<const SERVER: bool>(selection: &Selection, ctx: &Ctx) -> Html {
         .into_iter()
         .map(|(id, option)| {
             let item = MenuCommand::new(id, label(option), action::<SERVER>(), id)
-                .with_checked(selection.size == option);
+                .with_checked(selection.size == option)
+                .with_utility_classes("accordion-option avatar-choice");
             MenuEntry::Command(if SERVER {
                 item.with_action_state()
             } else {
@@ -60,16 +61,10 @@ fn toolbar<const SERVER: bool>(selection: &Selection, ctx: &Ctx) -> Html {
     } else {
         button
     };
-    let mut menu = Menu::new("checkbox-size-menu", size, button, items).render(selection.menu_open);
-    if let Some(list) = menu.children.get_mut(1) {
-        sample_class(
-            list,
-            "accordion-menu popup-anchor-checkbox-size popup-top-right",
-        );
-        for item in &mut list.children {
-            sample_class(item, "accordion-option avatar-choice");
-        }
-    }
+    let menu = ToolbarMenu::new("checkbox-size-menu", size, button, items)
+        .with_popup_placement(MenuPopupPlacement::TopRight)
+        .with_popup_classes("accordion-menu")
+        .render(selection.menu_open);
     foundation_ui_runtime::html! {<Stack axis="horizontal" class="avatar-toolbar">{menu}</Stack>}
 }
 

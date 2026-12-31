@@ -32,6 +32,7 @@ mod sample_actions;
 mod settings_samples;
 mod switch;
 mod tabs;
+mod toolbar_menu;
 mod visual_information;
 pub(super) use visual_information::chart_toolbar;
 

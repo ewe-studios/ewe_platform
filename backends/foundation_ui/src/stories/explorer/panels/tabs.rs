@@ -11,7 +11,7 @@ use foundation_ui_runtime::{
 use super::Site;
 use crate::{
     components::{
-        menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
+        menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement, ToolbarMenu, ToolbarMenuState},
         navigation::{NavigationTab, Separator, SeparatorAxis, Tabs},
         visuals::{DrawingCommand, DrawingMark, Icon},
         Button, Tab, TabBarState,
@@ -28,7 +28,7 @@ const MORE: &str = "tabs-more";
 const RESET: &str = "tabs-reset";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ToolbarMenu {
+enum TabsMenu {
     Size,
     Width,
     Options,
@@ -43,7 +43,7 @@ pub(super) struct State {
     size: TabSize,
     max_width: Option<u16>,
     show_more: bool,
-    open_menu: Option<ToolbarMenu>,
+    open_menu: ToolbarMenuState<TabsMenu>,
 }
 
 impl Default for State {
@@ -56,7 +56,7 @@ impl Default for State {
             size: TabSize::Medium,
             max_width: None,
             show_more: false,
-            open_menu: None,
+            open_menu: ToolbarMenuState::new(),
         }
     }
 }
@@ -532,7 +532,7 @@ fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
             state.size == TabSize::Large,
         ),
     ];
-    let size_menu = Menu::new(
+    let size_menu = ToolbarMenu::new(
         "tabs-size-wrap",
         size_label.clone(),
         button::<SERVER>("tabs-size".into(), "menu-size", size_label)
@@ -541,10 +541,8 @@ fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     )
     .with_container_spacing("0")
     .with_popup_id("tabs-size-menu")
-    .with_popup_anchor("tabs-size")
-    .with_popup_placement(MenuPopupPlacement::Dropdown)
     .with_popup_classes("kit-tabs-menu")
-    .render(state.open_menu == Some(ToolbarMenu::Size));
+    .render(state.open_menu.is_open(TabsMenu::Size));
 
     let width_text = match state.max_width {
         Some(width) => format!("{width}px"),
@@ -588,7 +586,7 @@ fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
             state.max_width == Some(160),
         ),
     ];
-    let width_menu = Menu::new(
+    let width_menu = ToolbarMenu::new(
         "tabs-max-width-wrap",
         width_label.clone(),
         button::<SERVER>("tabs-max-width".into(), "menu-width", width_label)
@@ -597,10 +595,8 @@ fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     )
     .with_container_spacing("0")
     .with_popup_id("tabs-width-menu")
-    .with_popup_anchor("tabs-max-width")
-    .with_popup_placement(MenuPopupPlacement::Dropdown)
     .with_popup_classes("kit-tabs-menu")
-    .render(state.open_menu == Some(ToolbarMenu::Width));
+    .render(state.open_menu.is_open(TabsMenu::Width));
 
     let options_label = foundation_i18n::text!(ctx, "Options");
     let show_more_label = foundation_i18n::text!(ctx, "Show More");
@@ -610,7 +606,7 @@ fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
         show_more_label,
         state.show_more,
     )];
-    let options_menu = Menu::new(
+    let options_menu = ToolbarMenu::new(
         "tabs-options-wrap",
         options_label.clone(),
         button::<SERVER>("tabs-options".into(), "menu-options", options_label)
@@ -619,10 +615,8 @@ fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     )
     .with_container_spacing("0")
     .with_popup_id("tabs-options-menu")
-    .with_popup_anchor("tabs-options")
-    .with_popup_placement(MenuPopupPlacement::Dropdown)
     .with_popup_classes("kit-tabs-menu")
-    .render(state.open_menu == Some(ToolbarMenu::Options));
+    .render(state.open_menu.is_open(TabsMenu::Options));
 
     foundation_ui_runtime::html! {
         <Stack id="tabs-toolbar" class="kit-tabs-toolbar" axis="horizontal" spacing="0">
@@ -783,21 +777,19 @@ fn select<const SERVER: bool, T>(
                 return site.replace::<SERVER>(ctx, document, "Tabs");
             }
             "menu-size" if site.owns(document, "tabs-size", event) => {
-                let state = &mut document.panel_state.tabs;
-                state.open_menu =
-                    (state.open_menu != Some(ToolbarMenu::Size)).then_some(ToolbarMenu::Size);
+                document.panel_state.tabs.open_menu.toggle(TabsMenu::Size);
                 return site.replace::<SERVER>(ctx, document, "Tabs");
             }
             "menu-width" if site.owns(document, "tabs-max-width", event) => {
-                let state = &mut document.panel_state.tabs;
-                state.open_menu =
-                    (state.open_menu != Some(ToolbarMenu::Width)).then_some(ToolbarMenu::Width);
+                document.panel_state.tabs.open_menu.toggle(TabsMenu::Width);
                 return site.replace::<SERVER>(ctx, document, "Tabs");
             }
             "menu-options" if site.owns(document, "tabs-options", event) => {
-                let state = &mut document.panel_state.tabs;
-                state.open_menu =
-                    (state.open_menu != Some(ToolbarMenu::Options)).then_some(ToolbarMenu::Options);
+                document
+                    .panel_state
+                    .tabs
+                    .open_menu
+                    .toggle(TabsMenu::Options);
                 return site.replace::<SERVER>(ctx, document, "Tabs");
             }
             value if site.owns(document, &format!("tabs-{value}"), event) => {
@@ -815,7 +807,7 @@ fn select<const SERVER: bool, T>(
                     "show-more" => state.show_more = !state.show_more,
                     _ => return Err(input_error("Select an available tab option")),
                 }
-                state.open_menu = None;
+                state.open_menu.close();
                 for row in &mut state.rows {
                     row.state.close_more();
                 }
@@ -837,7 +829,7 @@ fn select<const SERVER: bool, T>(
                                 }
                             }
                         }
-                        document.panel_state.tabs.open_menu = None;
+                        document.panel_state.tabs.open_menu.close();
                         document.panel_state.tabs.rows[index] = row;
                         return site.replace::<SERVER>(ctx, document, "Tabs");
                     }
@@ -846,7 +838,7 @@ fn select<const SERVER: bool, T>(
             }
         };
         let state = &mut document.panel_state.tabs;
-        state.open_menu = None;
+        state.open_menu.close();
         if state.selected != selected {
             state.selected = selected;
             state.selections = state.selections.saturating_add(1);

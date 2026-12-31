@@ -1,11 +1,7 @@
 //! Compare a single set of labels across fill, shape and size choices.
-use super::super::examples::section;
+use super::super::{examples::section, toolbar_menu};
 use super::{sample_actions, Html, Tag, TagShape, TagStyle, TagVariant, Visuals};
-use crate::components::{
-    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
-    visuals::TagSize,
-    Button,
-};
+use crate::components::{menus::MenuEntry, visuals::TagSize, Button};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Size {
@@ -149,26 +145,25 @@ pub(super) fn render<const SERVER: bool>(size: Size, menu: bool) -> Html {
         .into_iter()
         .map(|choice| {
             let command = choice.command();
-            let mut item = MenuCommand::new(
+            let item = toolbar_menu::command::<SERVER>(
                 sample_actions::name("Tag", command),
                 choice.label(),
                 sample_actions::action::<SERVER, Visuals>(),
                 sample_actions::value("Tag", command),
+                choice == size,
             )
-            .with_checked(choice == size)
             .with_utility_classes("kit-alert-choice");
-            if SERVER {
-                item = item.with_action_state();
-            }
             MenuEntry::Command(item)
         })
         .collect();
-    let size_menu = Menu::new("tag-size-menu", "Size", trigger, choices)
-        .with_popup_id("tag-size-choices")
-        .with_popup_anchor("tag-size")
-        .with_popup_placement(MenuPopupPlacement::Dropdown)
-        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
-        .render(menu);
+    let size_menu = toolbar_menu::alert_menu(
+        "tag-size-menu",
+        "Size",
+        trigger,
+        "tag-size-choices",
+        choices,
+    )
+    .render(menu);
     let filled = section("tag-filled", "Default", "", row("filled", size));
     let outline = section("tag-outline", "Outline", "", row("outline", size));
     let rounded = section("tag-rounded", "Rounded", "", row("rounded", size));

@@ -45,6 +45,7 @@ mod switch;
 mod table;
 mod tabs;
 mod theme_contrast;
+mod toolbar_menu;
 mod tooltip;
 mod tree;
 mod walker_extractions;
