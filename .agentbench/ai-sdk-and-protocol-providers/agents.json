@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 115,
+  "revision": 121,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -777,6 +777,64 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "antigravity-env-builder": {
+      "name": "antigravity-env-builder",
+      "record": "workers/antigravity-env-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add optional interaction_environment (defaulting to remote for antigravity-* agents) across GeminiJsConfig, WireRequest, gemini.ts, and Cloudflare Worker example, rebuild bundle, and test live against v1beta.",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "0369e5f4-0c4d-42e7-aaa8-2de052eff870",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "valtron-guard-builder": {
+      "name": "valtron-guard-builder",
+      "record": "workers/valtron-guard-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add already-initialized no-op guard to #[valtron] macro (preserving #[valtron_test] serialization) and add tests in tests/",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "0caab67b-af11-4268-a463-3450dd19ee5f",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -791,11 +849,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 60,
-    "last_event": 31,
+    "sequence": 63,
+    "last_event": 32,
     "reviewed_through": 31,
-    "remaining_work": "none",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 32,
+        "name": "antigravity-env-builder",
+        "status": "completed",
+        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/antigravity-env-builder.md",
+        "outcome": "npm typecheck/build exit 0; miniflare 11/11; cloudflare worker 9/9; fmt/clippy/wasm32 exit 0; sdk_units 9/9; sdk_integration 3/3; compliance_router_units 11/11; live Deno/V8 antigravity-preview-09-2026 exit 0 (16293 ms, 4867 tokens).",
+        "revision": 2
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",

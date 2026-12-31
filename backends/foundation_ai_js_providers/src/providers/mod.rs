@@ -229,6 +229,9 @@ pub struct WireRequest {
     /// Optional API version header override.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub api_version: Option<String>,
+    /// Optional interaction environment override for agent requests.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interaction_environment: Option<String>,
     /// Optional combined system prompt.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub system_prompt: Option<String>,
@@ -293,6 +296,7 @@ pub fn build_wire_request(
         model: model_name.to_string(),
         base_url: base_url.map(str::to_string),
         api_version: api_version.map(str::to_string),
+        interaction_environment: None,
         system_prompt,
         messages,
         tools,
@@ -621,13 +625,22 @@ impl JsOfficialModelCore {
         recover_lock!(self.last_usage.lock()).clone()
     }
 
-    #[tracing::instrument(skip(self, interaction, params), fields(provider = %self.provider_id, model = %self.spec.name))]
     pub fn start_execution_stream(
         &self,
         interaction: &ModelInteraction,
         params: Option<&ModelParams>,
     ) -> Result<JsExecutionStream, StructuredError> {
-        let wire = build_wire_request(
+        self.start_execution_stream_with_env(interaction, params, None)
+    }
+
+    #[tracing::instrument(skip(self, interaction, params), fields(provider = %self.provider_id, model = %self.spec.name))]
+    pub fn start_execution_stream_with_env(
+        &self,
+        interaction: &ModelInteraction,
+        params: Option<&ModelParams>,
+        interaction_environment: Option<&str>,
+    ) -> Result<JsExecutionStream, StructuredError> {
+        let mut wire = build_wire_request(
             self.kind,
             &self.spec.id,
             self.base_url.as_deref(),
@@ -635,6 +648,7 @@ impl JsOfficialModelCore {
             interaction,
             params,
         )?;
+        wire.interaction_environment = interaction_environment.map(str::to_string);
         let payload = serde_json::to_vec(&wire).map_err(|err| {
             StructuredError::invalid_request(format!("failed to serialize wire request: {err}"))
         })?;
@@ -653,20 +667,39 @@ impl JsOfficialModelCore {
         interaction: &ModelInteraction,
         params: Option<&ModelParams>,
     ) -> GenerationResult<ModelStreamBox> {
+        self.stream_model_with_env(interaction, params, None)
+    }
+
+    pub fn stream_model_with_env(
+        &self,
+        interaction: &ModelInteraction,
+        params: Option<&ModelParams>,
+        interaction_environment: Option<&str>,
+    ) -> GenerationResult<ModelStreamBox> {
         let exec_stream = self
-            .start_execution_stream(interaction, params)
+            .start_execution_stream_with_env(interaction, params, interaction_environment)
             .map_err(|err| structured_to_generation_error(&err))?;
         Ok(exec_stream.into_model_stream_box(self.spec.id.clone(), self.kind.model_provider()))
     }
 
-    #[allow(clippy::cast_precision_loss)]
     pub async fn generate_async(
         &self,
         interaction: &ModelInteraction,
         params: Option<&ModelParams>,
     ) -> GenerationResult<Vec<Messages>> {
+        self.generate_async_with_env(interaction, params, None)
+            .await
+    }
+
+    #[allow(clippy::cast_precision_loss)]
+    pub async fn generate_async_with_env(
+        &self,
+        interaction: &ModelInteraction,
+        params: Option<&ModelParams>,
+        interaction_environment: Option<&str>,
+    ) -> GenerationResult<Vec<Messages>> {
         let mut exec_stream = self
-            .start_execution_stream(interaction, params)
+            .start_execution_stream_with_env(interaction, params, interaction_environment)
             .map_err(|err| structured_to_generation_error(&err))?;
 
         let ids: Arc<dyn IdSource> = self.ctx.env().map_or_else(
@@ -775,13 +808,26 @@ impl JsOfficialModelCore {
         interaction: &ModelInteraction,
         params: Option<&ModelParams>,
     ) -> GenerationResult<Vec<Messages>> {
+        self.generate_sync_with_env(interaction, params, None)
+    }
+
+    pub fn generate_sync_with_env(
+        &self,
+        interaction: &ModelInteraction,
+        params: Option<&ModelParams>,
+        interaction_environment: Option<&str>,
+    ) -> GenerationResult<Vec<Messages>> {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            futures_lite::future::block_on(self.generate_async(interaction, params))
+            futures_lite::future::block_on(self.generate_async_with_env(
+                interaction,
+                params,
+                interaction_environment,
+            ))
         }
         #[cfg(target_arch = "wasm32")]
         {
-            let _ = (interaction, params);
+            let _ = (interaction, params, interaction_environment);
             Err(GenerationError::Backend(
                 "synchronous generate() is unsupported on wasm32; use generate_async() or stream()"
                     .to_string(),

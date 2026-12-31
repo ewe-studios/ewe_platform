@@ -181,6 +181,28 @@ function validateStreamBody(body) {
       return { error: "Field 'maxTokens' must be a positive integer when provided" };
     }
   }
+  let environment;
+  if (body.environment !== undefined) {
+    if (typeof body.environment === "string") {
+      const trimmedEnv = body.environment.trim();
+      if (!trimmedEnv) {
+        return {
+          error: "Field 'environment' must be a non-empty string or an object when provided",
+        };
+      }
+      environment = trimmedEnv;
+    } else if (
+      body.environment &&
+      typeof body.environment === "object" &&
+      !Array.isArray(body.environment)
+    ) {
+      environment = body.environment;
+    } else {
+      return {
+        error: "Field 'environment' must be a non-empty string or an object when provided",
+      };
+    }
+  }
   return {
     value: {
       provider,
@@ -190,6 +212,7 @@ function validateStreamBody(body) {
       geminiModel: body.geminiModel?.trim(),
       system: body.system,
       maxTokens: body.maxTokens,
+      environment,
     },
   };
 }
@@ -234,6 +257,9 @@ function buildExecutionTargets(spec, openaiKey, geminiKey, loopbackOrigin) {
         provider: "gemini",
         model,
         baseUrl: buildWireBaseUrl("gemini", loopbackOrigin),
+        ...(spec.environment !== undefined
+          ? { interactionEnvironment: spec.environment }
+          : {}),
         systemPrompt: spec.system,
         messages: baseMessages,
         params,
@@ -252,6 +278,9 @@ function buildExecutionTargets(spec, openaiKey, geminiKey, loopbackOrigin) {
         provider: "gemini",
         model,
         baseUrl: buildWireBaseUrl("gemini", loopbackOrigin),
+        ...(spec.environment !== undefined
+          ? { interactionEnvironment: spec.environment }
+          : {}),
         systemPrompt: spec.system,
         messages: baseMessages,
         params,

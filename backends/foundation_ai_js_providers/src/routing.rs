@@ -28,6 +28,7 @@ use foundation_context::Ctx;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AuthMode;
+use crate::config::ExecutionLimits;
 use crate::providers::{
     AnthropicJsConfig, AnthropicJsProvider, GeminiJsConfig, GeminiJsProvider, OpenAiJsConfig,
     OpenAiJsProvider,
@@ -655,6 +656,9 @@ impl JsPresets {
     /// Builds a Google Gemini Interactions Application Programming Interface (API) router with
     /// `antigravity-preview-09-2026` as primary and `gemini-4-neon` as memory model.
     ///
+    /// Configures remote sandbox timeouts (`120_000` ms idle and `300_000` ms total) by default.
+    /// Use [`Self::antigravity_sdk_with_limits`] to pass custom [`ExecutionLimits`].
+    ///
     /// # Errors
     ///
     /// Returns [`ComplianceError`] when credential validation or provider setup fails.
@@ -663,8 +667,29 @@ impl JsPresets {
         runtime: Arc<JsProviderRuntime>,
         ctx: Ctx,
     ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        let limits = ExecutionLimits::default()
+            .with_total_deadline_ms(300_000)
+            .with_idle_chunk_timeout_ms(120_000);
+        Self::antigravity_sdk_with_limits(api_key, runtime, limits, ctx)
+    }
+
+    /// Builds a Google Gemini Interactions API router with explicit [`ExecutionLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when credential validation or provider setup fails.
+    pub fn antigravity_sdk_with_limits(
+        api_key: impl Into<String>,
+        runtime: Arc<JsProviderRuntime>,
+        limits: ExecutionLimits,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
         MultiLayerRouterBuilder::official_cloud_sdks()
-            .with_gemini_js_config(runtime, ctx, GeminiJsConfig::api_key(api_key))
+            .with_gemini_js_config(
+                runtime,
+                ctx,
+                GeminiJsConfig::api_key(api_key).with_limits(limits),
+            )
             .with_primary_model("antigravity-preview-09-2026")
             .with_memory_model("gemini-4-neon")
             .build()
@@ -838,6 +863,9 @@ impl JsPresets {
 
     /// Builds a native Antigravity SDK router with a default embedded runtime.
     ///
+    /// Configures remote sandbox timeouts (`120_000` ms idle and `300_000` ms total) by default.
+    /// Use [`Self::antigravity_sdk_native_with_limits`] to pass custom [`ExecutionLimits`].
+    ///
     /// # Errors
     ///
     /// Returns [`ComplianceError`] when runtime startup, credential checks, or provider setup fail.
@@ -846,8 +874,25 @@ impl JsPresets {
         api_key: impl Into<String>,
         ctx: Ctx,
     ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
-        let runtime = Self::native_runtime(&ctx)?;
-        Self::antigravity_sdk(api_key, runtime, ctx)
+        let limits = ExecutionLimits::default()
+            .with_total_deadline_ms(300_000)
+            .with_idle_chunk_timeout_ms(120_000);
+        Self::antigravity_sdk_native_with_limits(api_key, limits, ctx)
+    }
+
+    /// Builds a native Antigravity SDK router with explicit [`ExecutionLimits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when runtime startup, credential checks, or provider setup fail.
+    #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
+    pub fn antigravity_sdk_native_with_limits(
+        api_key: impl Into<String>,
+        limits: ExecutionLimits,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        let runtime = Self::native_runtime_with_limits(&ctx, limits.clone())?;
+        Self::antigravity_sdk_with_limits(api_key, runtime, limits, ctx)
     }
 
     /// Builds a native `OpenAI` and Google Gemini router with a shared embedded runtime.
@@ -882,14 +927,22 @@ impl JsPresets {
 
     #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
     fn native_runtime(ctx: &Ctx) -> Result<Arc<JsProviderRuntime>, ComplianceError> {
+        Self::native_runtime_with_limits(ctx, ExecutionLimits::default())
+    }
+
+    #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
+    fn native_runtime_with_limits(
+        ctx: &Ctx,
+        limits: ExecutionLimits,
+    ) -> Result<Arc<JsProviderRuntime>, ComplianceError> {
         let min_len = CompliancePolicy::default().min_redaction_secret_len;
-        let runtime =
-            JsProviderRuntime::native(RuntimeConfig::default(), ctx.clone()).map_err(|err| {
-                ComplianceError::ProviderInitialization {
-                    provider_name: String::from("js_provider_runtime"),
-                    reason: sanitize_compliance_message(&err.to_string(), &[], min_len),
-                }
-            })?;
+        let runtime_cfg = RuntimeConfig::default().with_default_limits(limits);
+        let runtime = JsProviderRuntime::native(runtime_cfg, ctx.clone()).map_err(|err| {
+            ComplianceError::ProviderInitialization {
+                provider_name: String::from("js_provider_runtime"),
+                reason: sanitize_compliance_message(&err.to_string(), &[], min_len),
+            }
+        })?;
         Ok(Arc::new(runtime))
     }
 }
