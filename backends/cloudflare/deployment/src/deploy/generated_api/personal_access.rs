@@ -1,5 +1,7 @@
 //! Apply and inspect one Worker-wide Access application.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use foundation_context::Ctx;
@@ -11,10 +13,13 @@ use crate::deploy::{
 };
 use crate::generated::access::{
     access_applications_add_an_application_request,
+    access_applications_delete_an_access_application_request,
     access_applications_get_an_access_application_request,
-    access_applications_list_access_applications_request, AccessAppRequest, AccessAppResponse,
-    AccessApplicationsAddAnApplicationArgs, AccessApplicationsGetAnAccessApplicationArgs,
-    AccessApplicationsListAccessApplicationsArgs, AccessDestination, AccessExactEmail,
+    access_applications_list_access_applications_request,
+    access_applications_update_an_access_application_request, AccessAppRequest, AccessAppResponse,
+    AccessApplicationsAddAnApplicationArgs, AccessApplicationsDeleteAnAccessApplicationArgs,
+    AccessApplicationsGetAnAccessApplicationArgs, AccessApplicationsListAccessApplicationsArgs,
+    AccessApplicationsUpdateAnAccessApplicationArgs, AccessDestination, AccessExactEmail,
     AccessExactEmailSelector, AccessPersonalOauthConfiguration, AccessPersonalOauthRegistration,
     AccessPersonalWorkerPolicy, AccessPersonalWorkerRequest, AccessPolicySelector,
     AccessWorkerDestination,
@@ -534,8 +539,22 @@ impl GeneratedCloudflareApi {
         worker_tag: &str,
         email: &str,
     ) -> Result<PersonalAccessApplication, DeployError> {
+        self.create_personal_access_for_emails(name, worker_tag, &[email.to_owned()])
+            .await
+    }
+
+    /// Create protection for all addresses of the given Worker for exact email addresses.
+    ///
+    /// # Errors
+    /// Returns an error if an email is invalid or if the application cannot be created or verified.
+    pub async fn create_personal_access_for_emails(
+        &self,
+        name: &str,
+        worker_tag: &str,
+        emails: &[String],
+    ) -> Result<PersonalAccessApplication, DeployError> {
         let selected = self
-            .create_personal_access_unverified(name, worker_tag, email)
+            .create_personal_access_unverified_for_emails(name, worker_tag, emails)
             .await?;
         self.verify_personal_access(&selected).await?;
         Ok(selected)
@@ -550,38 +569,26 @@ impl GeneratedCloudflareApi {
         worker_tag: &str,
         email: &str,
     ) -> Result<PersonalAccessApplication, DeployError> {
+        self.create_personal_access_unverified_for_emails(name, worker_tag, &[email.to_owned()])
+            .await
+    }
+
+    /// Create a scoped Access application for exact email addresses before a follow-up read.
+    ///
+    /// # Errors
+    /// Returns an error if an email is invalid or Cloudflare refuses creation.
+    pub async fn create_personal_access_unverified_for_emails(
+        &self,
+        name: &str,
+        worker_tag: &str,
+        emails: &[String],
+    ) -> Result<PersonalAccessApplication, DeployError> {
+        let body = build_personal_worker_access_request(name, worker_tag, emails)?;
         let response = access_applications_add_an_application_request(
             self.http.clone(),
             &AccessApplicationsAddAnApplicationArgs {
                 account_id: self.account_id.clone(),
-                body: AccessAppRequest::AccessPersonalWorkerRequest(AccessPersonalWorkerRequest {
-                    r#type: "self_hosted".into(),
-                    name: name.into(),
-                    destinations: vec![AccessDestination::AccessWorkerDestination(
-                        AccessWorkerDestination {
-                            r#type: "worker".into(),
-                            worker_id: worker_tag.into(),
-                        },
-                    )],
-                    oauth_configuration: AccessPersonalOauthConfiguration {
-                        enabled: true,
-                        dynamic_client_registration: AccessPersonalOauthRegistration {
-                            enabled: true,
-                            allow_any_on_loopback: true,
-                        },
-                    },
-                    policies: vec![AccessPersonalWorkerPolicy {
-                        decision: "allow".into(),
-                        name: "Initial access".into(),
-                        include: vec![AccessPolicySelector::AccessExactEmailSelector(
-                            AccessExactEmailSelector {
-                                email: AccessExactEmail {
-                                    email: email.into(),
-                                },
-                            },
-                        )],
-                    }],
-                }),
+                body,
             },
             &self.base_url,
             Some(self.auth()),
@@ -602,6 +609,168 @@ impl GeneratedCloudflareApi {
             &response.body.errors,
         )?;
         confirmed_application(response.body.result, worker_tag)
+    }
+
+    /// Create or reconcile a scoped Access application for one published Worker tag.
+    ///
+    /// # Errors
+    /// Returns an error if the inputs are invalid, an existing app targets another Worker, or Cloudflare refuses the change.
+    pub async fn ensure_worker_access(
+        &self,
+        name: &str,
+        worker_tag: &str,
+        emails: &[String],
+    ) -> Result<PersonalAccessApplication, DeployError> {
+        let body = build_personal_worker_access_request(name, worker_tag, emails)?;
+        let existing = self.list_personal_access(name).await?;
+        let selected = match existing.len() {
+            0 => {
+                let response = access_applications_add_an_application_request(
+                    self.http.clone(),
+                    &AccessApplicationsAddAnApplicationArgs {
+                        account_id: self.account_id.clone(),
+                        body,
+                    },
+                    &self.base_url,
+                    Some(self.auth()),
+                )
+                .await
+                .map_err(|error| {
+                    super::tracked::classify_mutation_error(self.access_operation_error(
+                        "create the Access application",
+                        name,
+                        &error,
+                    ))
+                })?;
+                self.check_response(
+                    "create the Access application",
+                    name,
+                    response.status,
+                    response.body.success,
+                    &response.body.errors,
+                )?;
+                confirmed_application(response.body.result, worker_tag)?
+            }
+            1 => {
+                let current = confirmed_application(existing.into_iter().next(), worker_tag)?;
+                let response = access_applications_update_an_access_application_request(
+                    self.http.clone(),
+                    &AccessApplicationsUpdateAnAccessApplicationArgs {
+                        account_id: self.account_id.clone(),
+                        app_id: current.app_id.clone(),
+                        body,
+                    },
+                    &self.base_url,
+                    Some(self.auth()),
+                )
+                .await
+                .map_err(|error| {
+                    super::tracked::classify_mutation_error(self.access_operation_error(
+                        "update the Access application",
+                        &current.app_id,
+                        &error,
+                    ))
+                })?;
+                self.check_response(
+                    "update the Access application",
+                    &current.app_id,
+                    response.status,
+                    response.body.success,
+                    &response.body.errors,
+                )?;
+                let updated = confirmed_application(response.body.result, worker_tag)?;
+                if updated.app_id != current.app_id {
+                    return Err(identity_error("the Access application identifier changed"));
+                }
+                updated
+            }
+            _ => {
+                return Err(identity_error(
+                    "multiple Access applications match the Worker",
+                ));
+            }
+        };
+        self.verify_personal_access(&selected).await?;
+        Ok(selected)
+    }
+
+    /// Delete one Access application by identifier. Treat a missing application as deleted.
+    ///
+    /// # Errors
+    /// Returns an error if the identifier is empty or Cloudflare refuses the deletion.
+    pub async fn delete_access_application(&self, app_id: &str) -> Result<(), DeployError> {
+        if app_id.trim().is_empty() {
+            return Err(DeployError::InvalidPlan {
+                field: "access.app_id".into(),
+                reason: "the Access application identifier is empty".into(),
+            });
+        }
+        let result = access_applications_delete_an_access_application_request(
+            self.http.clone(),
+            &AccessApplicationsDeleteAnAccessApplicationArgs {
+                account_id: self.account_id.clone(),
+                app_id: app_id.to_owned(),
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await;
+        match result {
+            Ok(response) => self.check_response(
+                "delete the Access application",
+                app_id,
+                response.status,
+                response.body.success,
+                &response.body.errors,
+            ),
+            Err(super::ApiError::HttpStatus { code: 404, .. }) => Ok(()),
+            Err(error) => {
+                Err(self.access_operation_error("delete the Access application", app_id, &error))
+            }
+        }
+    }
+
+    /// Delete every Worker-scoped Access application that matches one exact workload script name.
+    ///
+    /// # Errors
+    /// Returns an error if a matched application targets a different Worker or deletion fails.
+    pub async fn delete_worker_access_applications(&self, name: &str) -> Result<(), DeployError> {
+        let applications = self.list_personal_access(name).await?;
+        if applications.is_empty() {
+            return Ok(());
+        }
+        let worker_tag = self.worker_tag(name).await?;
+        for app in applications {
+            let AccessAppResponse::AccessPersonalWorkerResponse(candidate) = app else {
+                return Err(identity_error(
+                    "the matched Access application has an unexpected type",
+                ));
+            };
+            let [AccessDestination::AccessWorkerDestination(destination)] =
+                candidate.destinations.as_slice()
+            else {
+                return Err(identity_error(
+                    "the matched Access application does not target one Worker",
+                ));
+            };
+            if destination.r#type != "worker"
+                || destination.worker_id.is_empty()
+                || candidate.id.is_empty()
+            {
+                return Err(identity_error(
+                    "the matched Access application has an invalid Worker destination",
+                ));
+            }
+            if let Some(expected_tag) = worker_tag.as_deref() {
+                if destination.worker_id != expected_tag {
+                    return Err(identity_error(
+                        "the matched Access application protects a different Worker",
+                    ));
+                }
+            }
+            self.delete_access_application(&candidate.id).await?;
+        }
+        Ok(())
     }
 
     /// Check whether the selected account permits listing Access applications.
@@ -821,6 +990,78 @@ fn confirmed_application(
     Err(identity_error(
         "Access does not protect exactly the selected Worker with Managed OAuth",
     ))
+}
+
+fn build_personal_worker_access_request(
+    name: &str,
+    worker_tag: &str,
+    emails: &[String],
+) -> Result<AccessAppRequest, DeployError> {
+    if name.trim().is_empty() {
+        return Err(DeployError::InvalidPlan {
+            field: "access.name".into(),
+            reason: "the Access application name is empty".into(),
+        });
+    }
+    if worker_tag.trim().is_empty() {
+        return Err(DeployError::InvalidPlan {
+            field: "access.worker_tag".into(),
+            reason: "the Worker tag is empty".into(),
+        });
+    }
+    let normalized = normalize_exact_emails(emails)?;
+    Ok(AccessAppRequest::AccessPersonalWorkerRequest(
+        AccessPersonalWorkerRequest {
+            r#type: "self_hosted".into(),
+            name: name.into(),
+            destinations: vec![AccessDestination::AccessWorkerDestination(
+                AccessWorkerDestination {
+                    r#type: "worker".into(),
+                    worker_id: worker_tag.into(),
+                },
+            )],
+            oauth_configuration: AccessPersonalOauthConfiguration {
+                enabled: true,
+                dynamic_client_registration: AccessPersonalOauthRegistration {
+                    enabled: true,
+                    allow_any_on_loopback: true,
+                },
+            },
+            policies: vec![AccessPersonalWorkerPolicy {
+                decision: "allow".into(),
+                name: "Initial access".into(),
+                include: normalized
+                    .into_iter()
+                    .map(|email| {
+                        AccessPolicySelector::AccessExactEmailSelector(AccessExactEmailSelector {
+                            email: AccessExactEmail { email },
+                        })
+                    })
+                    .collect(),
+            }],
+        },
+    ))
+}
+
+fn normalize_exact_emails(emails: &[String]) -> Result<Vec<String>, DeployError> {
+    if emails.is_empty() {
+        return Err(DeployError::InvalidPlan {
+            field: "access.allow_emails".into(),
+            reason: "supply at least one exact email address for Cloudflare Access".into(),
+        });
+    }
+    let mut normalized = BTreeSet::new();
+    for raw in emails {
+        let email = raw.trim().to_ascii_lowercase();
+        if !GeneratedCloudflareApi::is_exact_personal_email(&email) {
+            return Err(DeployError::InvalidPlan {
+                field: "access.allow_emails".into(),
+                reason: "each Cloudflare Access entry must be an exact email address".into(),
+            });
+        }
+        normalized.insert(email);
+    }
+    Ok(normalized.into_iter().collect())
 }
 
 pub(super) fn identity_error(reason: &str) -> DeployError {

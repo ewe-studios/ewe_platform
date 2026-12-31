@@ -10,7 +10,7 @@ use foundation_ui_runtime::{
     view::{typed_action_reference, RenderPlatform},
 };
 
-use super::{sample_actions, Site, Update};
+use super::{Site, Update};
 use crate::{
     components::{
         fields::{OtpInput, OtpInputSize},
@@ -245,8 +245,7 @@ impl Gallery {
         .with_masked(self.masked)
         .with_value("123456");
         locked.set_enabled(false);
-        let mut locked_view = locked.render_cells(false, false);
-        normalize_otp_cells(&mut locked_view);
+        let locked_view = locked.render_cells(false, false);
         let disabled_sec = section(
             "otp-input-disabled",
             "Disabled",
@@ -276,10 +275,7 @@ impl Gallery {
         if SERVER {
             otp = otp.with_action_state();
         }
-        let mut rendered =
-            otp.render_cells(self.focused_row == Some(row), self.focus_input == Some(row));
-        normalize_otp_cells(&mut rendered);
-        rendered
+        otp.render_cells(self.focused_row == Some(row), self.focus_input == Some(row))
     }
 
     fn render_toolbar<const SERVER: bool>(&self, action: &str) -> Html {
@@ -366,22 +362,6 @@ impl Gallery {
                 </Stack>
             </Stack>
         }
-    }
-}
-
-fn normalize_otp_cells(node: &mut Html) {
-    let has_cell_class = node.attributes.iter().any(|(name, value)| {
-        name.name() == Some("class")
-            && value
-                .as_ref()
-                .split_ascii_whitespace()
-                .any(|item| item == "kit-otp-cell")
-    });
-    if node.tag.as_ref().and_then(|tag| tag.name()) == Some("Button") && has_cell_class {
-        sample_actions::add_classes(node, "center-face");
-    }
-    for child in &mut node.children {
-        normalize_otp_cells(child);
     }
 }
 

@@ -1,7 +1,6 @@
 name = "ai-js-providers-example"
 main = "index.js"
 compatibility_date = "2026-05-12"
-compatibility_flags = ["enable_request_signal"]
 
 [vars]
 # Defense-in-depth email allowlist checked against Cf-Access-Authenticated-User-Email.
@@ -10,6 +9,4 @@ ALLOWED_EMAILS = "trinoxf@gmail.com,alex.ewetumo@gmail.com"
 
 # Store provider Application Programming Interface (API) keys as Cloudflare Worker secrets.
 # Never place secret keys in this file or in [vars].
-# Configure both secrets with Wrangler:
-#   wrangler secret put OPENAI_API_KEY
-#   wrangler secret put GEMINI_API_KEY
+# Pass --secret OPENAI_API_KEY --secret GEMINI_API_KEY to ewe_sandbox deploy.

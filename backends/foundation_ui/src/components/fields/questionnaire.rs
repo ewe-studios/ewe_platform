@@ -363,6 +363,8 @@ pub struct QuestionnaireRenderOptions {
     pub show_progress: bool,
     /// Constrain inner width to 448px instead of 600px.
     pub narrow_column: bool,
+    /// Expand the freeform text input to fill the full column width.
+    pub full_column_input: bool,
     /// Apply full-width flow or keep standard container sizing.
     pub show_freeform_error_inline: bool,
     /// Optional cancel button (`(id, label, value)`) placed before navigation actions.
@@ -382,6 +384,7 @@ impl Default for QuestionnaireRenderOptions {
         Self {
             show_progress: true,
             narrow_column: false,
+            full_column_input: false,
             show_freeform_error_inline: true,
             cancel_button: None,
             value_prefix: Cow::Borrowed(""),
@@ -1218,6 +1221,9 @@ impl Questionnaire {
             format!("{QUESTIONNAIRE_FREEFORM_CLASS} q-input q-input-{size_suffix}");
         if has_error {
             input_classes.push_str(" q-input-error");
+        }
+        if options.full_column_input {
+            input_classes.push_str(" kit-textarea-col");
         }
         let mut input = TextInput::new(format!("{}-freeform", self.name), question.label.clone())
             .with_placeholder(placeholder.clone())

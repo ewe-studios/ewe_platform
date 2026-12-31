@@ -72,6 +72,9 @@ mod editor;
 #[path = "controls/editor_diff/live.rs"]
 mod editor_diff;
 #[cfg(feature = "server")]
+#[path = "controls/empty/live.rs"]
+mod empty;
+#[cfg(feature = "server")]
 mod focus_fixture;
 #[cfg(feature = "server")]
 #[path = "controls/form/live.rs"]
@@ -79,6 +82,15 @@ mod form;
 #[cfg(feature = "server")]
 #[path = "controls/input/live.rs"]
 mod input;
+#[cfg(feature = "server")]
+#[path = "controls/kbd/live.rs"]
+mod kbd;
+#[cfg(feature = "server")]
+#[path = "controls/label/live.rs"]
+mod label;
+#[cfg(feature = "server")]
+#[path = "controls/link/live.rs"]
+mod link;
 #[cfg(feature = "server")]
 #[path = "controls/menu/live.rs"]
 mod menu;
@@ -93,6 +105,9 @@ mod picker;
 #[cfg(feature = "server")]
 #[path = "controls/popover/live.rs"]
 mod popover;
+#[cfg(feature = "server")]
+#[path = "controls/progress/live.rs"]
+mod progress;
 #[cfg(feature = "server")]
 #[path = "controls/radio/live.rs"]
 mod radio;
@@ -110,8 +125,14 @@ mod shell;
 #[cfg(feature = "android-acceptance")]
 mod shell_scroll_android;
 #[cfg(feature = "server")]
+#[path = "controls/skeleton/live.rs"]
+mod skeleton;
+#[cfg(feature = "server")]
 #[path = "controls/slider/live.rs"]
 mod slider;
+#[cfg(feature = "server")]
+#[path = "controls/spinner/live.rs"]
+mod spinner;
 #[cfg(feature = "server")]
 mod stories;
 #[cfg(feature = "server")]

@@ -1,5 +1,6 @@
 //! Build one pinned Worker from a private project snapshot.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -43,6 +44,8 @@ struct CloudflareWorkerConfig {
 struct WorkerSettings {
     main: PathBuf,
     compatibility_date: String,
+    #[serde(default)]
+    vars: BTreeMap<String, toml::Value>,
     #[serde(default)]
     durable_objects: Option<DurableObjectsSettings>,
     #[serde(default)]
@@ -91,6 +94,35 @@ struct MigrationSettings {
 struct RenamedClassSettings {
     from: String,
     to: String,
+}
+
+fn parse_var_bindings(vars: BTreeMap<String, toml::Value>) -> Result<Vec<Binding>, DeployError> {
+    let mut bindings = Vec::with_capacity(vars.len());
+    for (name, raw) in vars {
+        if name.trim().is_empty() || name != name.trim() {
+            return Err(DeployError::InvalidPlan {
+                field: "vars".into(),
+                reason: "each Worker variable name must be non-empty without outer whitespace"
+                    .into(),
+            });
+        }
+        let value = match raw {
+            toml::Value::String(text) => text,
+            toml::Value::Integer(number) => number.to_string(),
+            toml::Value::Float(number) => number.to_string(),
+            toml::Value::Boolean(flag) => flag.to_string(),
+            _ => {
+                return Err(DeployError::InvalidPlan {
+                    field: format!("vars.{name}"),
+                    reason:
+                        "Worker [vars] entries must be string, integer, float, or boolean values"
+                            .into(),
+                });
+            }
+        };
+        bindings.push(Binding::PlainText { name, value });
+    }
+    Ok(bindings)
 }
 
 fn parse_durable_object_bindings(
@@ -234,6 +266,7 @@ async fn load_wrangler_plan(
     };
     let mut bindings = parse_durable_object_bindings(settings.durable_objects)?;
     bindings.extend(parse_send_email_bindings(settings.send_email));
+    bindings.extend(parse_var_bindings(settings.vars)?);
     let migrations = parse_migrations(settings.migrations)?;
     let plan = DeploymentPlan {
         worker: WorkerDeployment {

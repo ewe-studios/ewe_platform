@@ -997,3 +997,200 @@ allowed_destination_addresses = ["two@example.com"]
         );
     });
 }
+
+#[test]
+#[cfg(feature = "workload-client")]
+fn project_snapshot_forwards_wrangler_vars_as_sorted_plain_text_bindings() {
+    use foundation_deployment_cloudflare::deploy::{validate, Binding};
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::sync::Arc;
+
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        let staging = root.path().join("staging");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(&staging).unwrap();
+
+        let version = FoundationCloudflareDeployer::VERSION;
+        std::fs::write(
+            project.join("Sandboxfile"),
+            format!("FROM ewe/Cloudflare:{version}\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            project.join("wrangler.toml"),
+            r#"name = "vars-example"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+
+[[durable_objects.bindings]]
+name = "STATE"
+class_name = "StateDo"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["StateDo"]
+
+[vars]
+ZETA = "last"
+ALLOWED_EMAILS = "owner@example.com,guest@example.com"
+MAX_RETRIES = 3
+ENABLE_STREAMING = true
+RATIO = 1.5
+"#,
+        )
+        .unwrap();
+
+        let ctx = Ctx::host();
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+        let target = WorkerPublicationTarget {
+            project: "a".repeat(64).parse().unwrap(),
+            name: "vars-example".parse().unwrap(),
+            tool: WorkerBase::Ewe(version.into()),
+        };
+
+        let prepared = build_project_worker(
+            &ctx,
+            Arc::new(FakeWorkerBuild),
+            &project,
+            &staging,
+            target,
+            SandboxLimits::default(),
+        )
+        .await
+        .expect("build_project_worker forwards [vars] and DO bindings");
+
+        let expected = vec![
+            Binding::DurableObject {
+                name: "STATE".into(),
+                class_name: "StateDo".into(),
+            },
+            Binding::PlainText {
+                name: "ALLOWED_EMAILS".into(),
+                value: "owner@example.com,guest@example.com".into(),
+            },
+            Binding::PlainText {
+                name: "ENABLE_STREAMING".into(),
+                value: "true".into(),
+            },
+            Binding::PlainText {
+                name: "MAX_RETRIES".into(),
+                value: "3".into(),
+            },
+            Binding::PlainText {
+                name: "RATIO".into(),
+                value: "1.5".into(),
+            },
+            Binding::PlainText {
+                name: "ZETA".into(),
+                value: "last".into(),
+            },
+        ];
+        assert_eq!(prepared.modules.bindings(), expected.as_slice());
+
+        let plan = DeploymentPlan {
+            worker: WorkerDeployment {
+                name: "vars-example".into(),
+                main: prepared.manifest.main_module.clone().into(),
+                compatibility_date: "2026-05-12".into(),
+                cpu_ms: None,
+            },
+            bindings: prepared.modules.bindings().to_vec(),
+            migrations: prepared.modules.migrations().to_vec(),
+            containers: Vec::new(),
+            routes: Vec::new(),
+            secrets: Vec::new(),
+        };
+        validate(&plan).expect("plan with [vars] and DO bindings is valid");
+    });
+}
+
+#[test]
+#[cfg(feature = "workload-client")]
+fn project_snapshot_rejects_invalid_wrangler_vars() {
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::sync::Arc;
+
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let version = FoundationCloudflareDeployer::VERSION;
+        for (name, wrangler_toml) in [
+            (
+                "empty key",
+                r#"main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+[vars]
+"" = "value"
+"#,
+            ),
+            (
+                "whitespace key",
+                r#"main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+[vars]
+" KEY " = "value"
+"#,
+            ),
+            (
+                "non-scalar table value",
+                r#"main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+[vars]
+NESTED = { a = "b" }
+"#,
+            ),
+            (
+                "duplicate DO and var binding name",
+                r#"main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+[[durable_objects.bindings]]
+name = "SHARED"
+class_name = "SharedDo"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SharedDo"]
+[vars]
+SHARED = "clash"
+"#,
+            ),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let project = root.path().join("project");
+            let staging = root.path().join("staging");
+            std::fs::create_dir_all(&project).unwrap();
+            std::fs::create_dir_all(&staging).unwrap();
+            std::fs::write(
+                project.join("Sandboxfile"),
+                format!("FROM ewe/Cloudflare:{version}\n"),
+            )
+            .unwrap();
+            std::fs::write(project.join("wrangler.toml"), wrangler_toml).unwrap();
+
+            let ctx = Ctx::host();
+            ctx.store(NativeFs::for_host(root.path()).unwrap());
+            let target = WorkerPublicationTarget {
+                project: "a".repeat(64).parse().unwrap(),
+                name: "vars-bad".parse().unwrap(),
+                tool: WorkerBase::Ewe(version.into()),
+            };
+
+            let result = build_project_worker(
+                &ctx,
+                Arc::new(FakeWorkerBuild),
+                &project,
+                &staging,
+                target,
+                SandboxLimits::default(),
+            )
+            .await;
+            assert!(
+                matches!(result, Err(DeployError::InvalidPlan { .. })),
+                "case `{name}` should fail with InvalidPlan"
+            );
+        }
+    });
+}

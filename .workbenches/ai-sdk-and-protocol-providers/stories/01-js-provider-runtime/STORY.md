@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-31
+---
+
 # Run JavaScript provider adapters safely
 
 ## Product goals

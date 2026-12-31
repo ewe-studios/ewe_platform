@@ -1429,6 +1429,84 @@ fn deploy_preset_accepts_the_default_project_and_refuses_a_disk_override() {
     assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn deploy_parses_worker_secrets_and_cloudflare_access_flags() {
+    use clap::Parser as _;
+    use foundation_sandbox::cli::sandbox::SandboxCli;
+
+    for args in [
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--host",
+            "cf-personal",
+            "--name",
+            "ai-worker",
+            "--secret",
+            "OPENAI_API_KEY",
+            "--secret",
+            "GEMINI_API_KEY",
+            "--with-cf-access",
+            "--allow-email",
+            "owner@example.com",
+            "--allow-email",
+            "guest@example.com",
+            ".",
+        ],
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--host",
+            "cf-personal",
+            "--name",
+            "ai-worker",
+            "--with-cf-access",
+            ".",
+        ],
+    ] {
+        SandboxCli::try_parse_from(&args).unwrap_or_else(|err| panic!("{args:?}: {err}"));
+    }
+
+    for args in [
+        // --allow-email requires --with-cf-access
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--name",
+            "ai-worker",
+            "--allow-email",
+            "owner@example.com",
+            ".",
+        ],
+        // --secret conflicts with --rootfs
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--name",
+            "guest",
+            "--secret",
+            "OPENAI_API_KEY",
+            "--rootfs",
+            "disk.ext4",
+            "--kernel",
+            "vmlinux",
+        ],
+        // --with-cf-access conflicts with --preset
+        vec![
+            "ewe_sandbox",
+            "deploy",
+            "--name",
+            "assistant",
+            "--preset",
+            "agent_rpc",
+            "--with-cf-access",
+        ],
+    ] {
+        assert!(SandboxCli::try_parse_from(&args).is_err(), "{args:?}");
+    }
+}
+
 #[cfg(all(windows, feature = "operator-cli"))]
 struct WindowsLocalOperator {
     directory: std::path::PathBuf,
