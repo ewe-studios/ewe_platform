@@ -320,6 +320,7 @@ name = "cf-login-app"
 version = "0.1.0"
 dependencies = [
  "argon2",
+ "async-trait",
  "base64",
  "chrono",
  "console_error_panic_hook",
@@ -336,6 +337,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "tracing",
+ "url",
  "uuid",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -819,6 +821,7 @@ dependencies = [
  "chacha20poly1305",
  "chrono",
  "derive_more",
+ "ed25519-compact",
  "foundation_compact",
  "foundation_context",
  "foundation_core",
@@ -830,14 +833,17 @@ dependencies = [
  "getrandom 0.2.17",
  "hmac",
  "jwt-simple",
+ "p256",
  "pbkdf2",
  "rpassword",
  "serde",
+ "serde_cbor",
  "serde_json",
  "sha1",
  "sha2 0.11.1",
  "time",
  "tracing",
+ "url",
  "urlencoding",
  "uuid",
  "zeroize",
@@ -1236,6 +1242,12 @@ dependencies = [
  "rand_core 0.10.1",
  "subtle",
 ]
+
+[[package]]
+name = "half"
+version = "1.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1b43ede17f21864e81be2fa654110bf1e793774238d86ef8555c37e6519c0403"
 
 [[package]]
 name = "hashbrown"
@@ -2197,6 +2209,16 @@ dependencies = [
  "js-sys",
  "serde",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "serde_cbor"
+version = "0.11.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2bef2ebfde456fb76bbcf9f59315333decc4fda0b2b44b420243c11e0f5ec1f5"
+dependencies = [
+ "half",
+ "serde",
 ]
 
 [[package]]

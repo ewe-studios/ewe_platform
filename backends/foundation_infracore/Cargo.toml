@@ -19,6 +19,7 @@ toml = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
 
 [features]
+authz = ["dep:serde"]
 manifest = ["dep:serde", "dep:serde_json", "dep:toml", "dep:url"]
 
 # The signer tests live in tests/mod.rs.

@@ -1,0 +1,12 @@
+name = "cf-multitenant-auth-app"
+main = "build/index.js"
+compatibility_date = "2024-01-01"
+
+[vars]
+PLATFORM_SETUP_SECRET = "demo-deployer-secret"
+EMAIL_FROM = "auth@demo.local"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cf-multitenant-auth-db"
+database_id = "bd86bd8d-db9b-4e29-a451-d4bdebd4360c"

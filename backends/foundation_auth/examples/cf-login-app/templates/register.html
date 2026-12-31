@@ -9,12 +9,22 @@
         body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
         .card { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); width: 100%; max-width: 400px; }
         h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.25rem; background: #f1f5f9; border-radius: 6px; margin-bottom: 0.75rem; }
+        .tab-btn { padding: 0.5rem 0.75rem; background: transparent; color: #475569; border: none; border-radius: 4px; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+        .tab-btn:hover { background: rgba(255,255,255,0.65); color: #0f172a; }
+        .tab-btn[aria-selected="true"] { background: #ffffff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+        .tab-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+        [hidden] { display: none !important; }
         label { display: block; font-size: 0.875rem; font-weight: 500; margin-top: 1rem; margin-bottom: 0.25rem; }
         input { display: block; width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
         input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
-        button { margin-top: 1.5rem; width: 100%; padding: 0.625rem; background: #2563eb; color: white; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; }
-        button:hover { background: #1d4ed8; }
-        .error { color: #dc2626; font-size: 0.875rem; min-height: 1.25rem; margin-top: 0.5rem; }
+        .submit-btn { margin-top: 1.5rem; width: 100%; padding: 0.625rem; background: #2563eb; color: white; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; }
+        .submit-btn:hover { background: #1d4ed8; }
+        .submit-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+        .submit-btn.passkey-btn { background: #0f172a; }
+        .submit-btn.passkey-btn:hover { background: #1e293b; }
+        .error { color: #dc2626; font-size: 0.875rem; min-height: 1.25rem; margin-top: 0.25rem; }
+        .status { color: #16a34a; font-size: 0.875rem; min-height: 1.25rem; margin-top: 0.25rem; }
         .link { text-align: center; margin-top: 1rem; font-size: 0.875rem; }
         .link a { color: #2563eb; text-decoration: none; }
         .link a:hover { text-decoration: underline; }
@@ -23,15 +33,180 @@
 <body>
     <div class="card">
         <h1>Create Account</h1>
-        {% if error %}<p class="error">{{ error }}</p>{% endif %}
-        <form method="POST" action="/register">
-            <label for="email">Email</label>
-            <input type="email" id="email" name="email" required>
-            <label for="password">Password</label>
-            <input type="password" id="password" name="password" required minlength="6">
-            <button type="submit">Register</button>
-        </form>
+        <div class="tabs" role="tablist" aria-label="Registration method">
+            <button type="button" role="tab" id="tab-passkey" class="tab-btn" aria-selected="{% if password_tab %}false{% else %}true{% endif %}" aria-controls="panel-passkey" tabindex="{% if password_tab %}-1{% else %}0{% endif %}">Passkey</button>
+            <button type="button" role="tab" id="tab-password" class="tab-btn" aria-selected="{% if password_tab %}true{% else %}false{% endif %}" aria-controls="panel-password" tabindex="{% if password_tab %}0{% else %}-1{% endif %}">Password</button>
+        </div>
+        <p id="feedback" class="error" aria-live="polite">{% if error %}{{ error }}{% endif %}</p>
+        <div id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey"{% if password_tab %} hidden{% endif %}>
+            <form id="passkey-register-form">
+                <label for="passkey-email">Email</label>
+                <input type="email" id="passkey-email" required placeholder="you@example.com" autocomplete="email">
+                <label for="passkey-name">Passkey name (optional)</label>
+                <input type="text" id="passkey-name" placeholder="My device">
+                <button type="submit" id="passkey-register-btn" class="submit-btn passkey-btn">Register with Passkey</button>
+            </form>
+        </div>
+        <div id="panel-password" role="tabpanel" aria-labelledby="tab-password"{% if not password_tab %} hidden{% endif %}>
+            <form method="POST" action="/register" id="password-register-form">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required autocomplete="email">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" required minlength="6" autocomplete="new-password">
+                <button type="submit" class="submit-btn">Register</button>
+            </form>
+        </div>
         <p class="link">Already have an account? <a href="/login">Sign in</a></p>
     </div>
+    <script>
+        function base64urlToArrayBuffer(input) {
+            const padded = input.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(input.length / 4) * 4, '=');
+            const binary = atob(padded);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function arrayBufferToBase64url(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function setFeedback(message, isOk) {
+            const el = document.getElementById('feedback');
+            el.textContent = message;
+            el.className = isOk ? 'status' : 'error';
+        }
+
+        const tabs = [
+            { tab: document.getElementById('tab-passkey'), panel: document.getElementById('panel-passkey') },
+            { tab: document.getElementById('tab-password'), panel: document.getElementById('panel-password') },
+        ];
+
+        function activateTab(index, moveFocus, preserveFeedback) {
+            tabs.forEach((entry, i) => {
+                const selected = i === index;
+                entry.tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+                entry.tab.tabIndex = selected ? 0 : -1;
+                entry.panel.hidden = !selected;
+            });
+            if (!preserveFeedback) {
+                setFeedback('', false);
+            }
+            if (moveFocus) {
+                tabs[index].tab.focus();
+            }
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('tab') === 'password') {
+            activateTab(1, false, true);
+        }
+
+        tabs.forEach((entry, index) => {
+            entry.tab.addEventListener('click', () => activateTab(index, false));
+            entry.tab.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    const next = e.key === 'ArrowRight' ? (index + 1) % tabs.length : (index - 1 + tabs.length) % tabs.length;
+                    activateTab(next, true);
+                } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    activateTab(0, true);
+                } else if (e.key === 'End') {
+                    e.preventDefault();
+                    activateTab(tabs.length - 1, true);
+                }
+            });
+        });
+
+        document.getElementById('passkey-register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('passkey-email').value.trim();
+            const name = document.getElementById('passkey-name').value.trim();
+            const submitBtn = document.getElementById('passkey-register-btn');
+            if (!email) {
+                setFeedback('Enter your email first.', false);
+                return;
+            }
+            if (!window.PublicKeyCredential || !navigator.credentials) {
+                setFeedback('Passkeys are not supported in this browser.', false);
+                return;
+            }
+
+            submitBtn.disabled = true;
+            try {
+                setFeedback('Starting passkey registration...', true);
+                const startRes = await fetch('/api/passkey/register/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, name }),
+                });
+                const startData = await startRes.json();
+                if (!startRes.ok) {
+                    setFeedback(startData.error || 'Failed to start passkey registration.', false);
+                    return;
+                }
+
+                const options = startData.options;
+                const publicKey = {
+                    rp: options.rp,
+                    user: {
+                        id: base64urlToArrayBuffer(options.user.id),
+                        name: options.user.name,
+                        displayName: options.user.displayName,
+                    },
+                    challenge: base64urlToArrayBuffer(options.challenge),
+                    pubKeyCredParams: options.pubKeyCredParams,
+                    timeout: options.timeout,
+                    attestation: options.attestation,
+                    authenticatorSelection: options.authenticatorSelection,
+                    excludeCredentials: (options.excludeCredentials || []).map((item) => ({
+                        type: item.type,
+                        id: base64urlToArrayBuffer(item.id),
+                    })),
+                };
+
+                const cred = await navigator.credentials.create({ publicKey });
+                if (!cred) {
+                    setFeedback('Passkey registration was cancelled.', false);
+                    return;
+                }
+
+                const credential = {
+                    id: cred.id,
+                    rawId: arrayBufferToBase64url(cred.rawId),
+                    type: cred.type,
+                    response: {
+                        clientDataJSON: arrayBufferToBase64url(cred.response.clientDataJSON),
+                        attestationObject: arrayBufferToBase64url(cred.response.attestationObject),
+                    },
+                };
+
+                const finishRes = await fetch('/api/passkey/register/finish', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ challenge_id: startData.challenge_id, credential }),
+                });
+                const finishData = await finishRes.json();
+                if (!finishRes.ok) {
+                    setFeedback(finishData.error || 'Failed to finish passkey registration.', false);
+                    return;
+                }
+
+                window.location.href = '/dashboard';
+            } catch (err) {
+                setFeedback(err.message || 'Passkey registration failed.', false);
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+    </script>
 </body>
 </html>

@@ -1,7 +1,9 @@
 //! Contract tests for `CedarAuthorizer` and `CedarPolicyLimits`.
 
-use foundation_auth::{ActionKind, Audience, AuthDecision, AuthRequest, Authorizer, PrincipalKind};
 use foundation_cedar::{CedarAuthorizer, CedarError, CedarPolicyLimits};
+use foundation_infracore::authorization::{
+    ActionKind, Audience, AuthDecision, AuthRequest, Authorizer, PrincipalKind,
+};
 use futures_util::future::FutureExt;
 
 fn block_ready<F: std::future::Future>(fut: F) -> F::Output {

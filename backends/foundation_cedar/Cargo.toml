@@ -11,7 +11,7 @@ keywords.workspace = true
 
 [dependencies]
 cedar-policy = "4.11"
-foundation_auth = { workspace = true, default-features = false }
+foundation_infracore = { workspace = true, features = ["authz"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 smol_str = "0.3"

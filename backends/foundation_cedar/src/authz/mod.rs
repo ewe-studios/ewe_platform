@@ -1,4 +1,4 @@
-//! Bounded, WebAssembly-safe Cedar authorizer implementing `foundation_auth::Authorizer`.
+//! Bounded, WebAssembly-safe Cedar authorizer implementing `foundation_infracore::authorization::Authorizer`.
 
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -7,7 +7,7 @@ use cedar_policy::{
     Authorizer as PolicyAuthorizer, Context, Decision, Entities, EntityId, EntityTypeName,
     EntityUid, Policy, PolicyId, PolicySet, Request, Schema, ValidationMode, Validator,
 };
-use foundation_auth::{
+use foundation_infracore::authorization::{
     is_valid_scope, validate_approval_decision, validate_request_identity_and_audience,
     AuthDecision, AuthRequest, Authorizer, AuthzFuture, PrincipalKind, DEFAULT_MAX_SCOPE_BYTES,
 };

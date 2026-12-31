@@ -14,6 +14,10 @@
 
 pub mod signer;
 
+/// Shared runtime-neutral authorization traits and types.
+#[cfg(feature = "authz")]
+pub mod authorization;
+
 /// Shared manifest parsing and service declarations.
 #[cfg(feature = "manifest")]
 pub mod manifest;

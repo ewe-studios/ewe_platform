@@ -13,7 +13,8 @@ use crate::core::storage_provider::{
     AsyncListStream, AsyncQueryStream, BlobStore, DataValue, KeyValueStore, QueryStore,
     RateLimiterStore, SqlRow,
 };
-use crate::wasm::bindgen::{D1Database, D1PreparedStatement};
+pub use crate::split_sql_statements;
+use crate::wasm::bindgen::{D1Database, D1DatabaseSession, D1PreparedStatement};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use foundation_compact::SendWrapper;
 use foundation_context::Ctx;
@@ -25,16 +26,48 @@ use wasm_bindgen_futures::JsFuture;
 // D1WasmStorage
 // ===========================================================================
 
+#[derive(Clone)]
+enum D1Target {
+    Database(Arc<D1Database>),
+    Session {
+        db: Arc<D1Database>,
+        session: Arc<D1DatabaseSession>,
+    },
+}
+
+impl D1Target {
+    fn db(&self) -> &Arc<D1Database> {
+        match self {
+            Self::Database(db) | Self::Session { db, .. } => db,
+        }
+    }
+
+    fn prepare(&self, sql: &str) -> D1PreparedStatement {
+        match self {
+            Self::Database(db) => db.prepare(sql),
+            Self::Session { session, .. } => session.prepare(sql),
+        }
+    }
+
+    fn bookmark(&self) -> Option<String> {
+        match self {
+            Self::Database(_) => None,
+            Self::Session { session, .. } => session.get_bookmark(),
+        }
+    }
+}
+
 /// D1 storage backend using wasm-bindgen JS bindings.
 ///
 /// # Safety: `Send` and `Sync` on wasm32
-/// `D1WasmStorage` wraps a `D1Database` (a JS type) which is `!Send` by default.
-/// On the `wasm32-unknown-unknown` target, all code runs on a single thread with
-/// no shared memory, so it is safe to mark this type `Send + Sync`. This allows
-/// it to be used with APIs that require `Send + Sync` bounds (e.g. `SessionManager`).
+/// `D1WasmStorage` wraps a `D1Database` or `D1DatabaseSession` (a JS type)
+/// which is `!Send` by default. On the `wasm32-unknown-unknown` target, all
+/// code runs on a single thread with no shared memory, so it is safe to mark
+/// this type `Send + Sync`. This allows it to be used with APIs that require
+/// `Send + Sync` bounds (e.g. `SessionManager`).
 #[derive(Clone)]
 pub struct D1WasmStorage {
-    db: Arc<D1Database>,
+    target: D1Target,
     table_prefix: String,
 }
 
@@ -48,9 +81,41 @@ impl D1WasmStorage {
     #[must_use]
     pub fn new(db: Arc<D1Database>, table_prefix: &str) -> Self {
         Self {
-            db,
+            target: D1Target::Database(db),
             table_prefix: table_prefix.to_string(),
         }
+    }
+
+    /// Start a D1 database session with an optional constraint or bookmark token.
+    ///
+    /// Pass `Some("first-primary")` or a bookmark token from [`Self::get_bookmark`]
+    /// to enforce read-your-writes consistency. Pass `None` or
+    /// `Some("first-unconstrained")` to allow replica reads.
+    #[must_use]
+    pub fn with_session(&self, constraint_or_bookmark: Option<&str>) -> Self {
+        tracing::debug!(
+            table_prefix = %self.table_prefix,
+            has_constraint = constraint_or_bookmark.is_some(),
+            "starting D1 database session"
+        );
+        let db = Arc::clone(self.target.db());
+        let session = Arc::new(db.with_session(constraint_or_bookmark));
+        Self {
+            target: D1Target::Session { db, session },
+            table_prefix: self.table_prefix.clone(),
+        }
+    }
+
+    /// Return the latest bookmark token for this session, or `None` outside a session.
+    #[must_use]
+    pub fn get_bookmark(&self) -> Option<String> {
+        let bookmark = self.target.bookmark();
+        tracing::debug!(
+            table_prefix = %self.table_prefix,
+            has_bookmark = bookmark.is_some(),
+            "reading D1 session bookmark"
+        );
+        bookmark
     }
 
     fn table_name(&self) -> String {
@@ -73,7 +138,7 @@ impl D1WasmStorage {
         sql: &str,
         params: &[DataValue],
     ) -> Result<(), StorageError> {
-        let stmt = prepared_statement(&self.db, sql, params)?;
+        let stmt = prepared_statement(&self.target, sql, params)?;
         let promise = stmt.run();
         SendWrapper::new(JsFuture::from(promise))
             .await
@@ -88,7 +153,7 @@ impl D1WasmStorage {
         sql: &str,
         params: &[DataValue],
     ) -> Result<Option<js_sys::Object>, StorageError> {
-        let stmt = prepared_statement(&self.db, sql, params)?;
+        let stmt = prepared_statement(&self.target, sql, params)?;
         let first_result = stmt.first(None);
         let result = SendWrapper::new(JsFuture::from(first_result))
             .await
@@ -111,7 +176,7 @@ impl D1WasmStorage {
         sql: &str,
         params: &[DataValue],
     ) -> Result<Vec<js_sys::Object>, StorageError> {
-        let stmt = prepared_statement(&self.db, sql, params)?;
+        let stmt = prepared_statement(&self.target, sql, params)?;
         let all_result = stmt.all();
         let result = SendWrapper::new(JsFuture::from(all_result))
             .await
@@ -146,7 +211,7 @@ impl D1WasmStorage {
         sql: &str,
         params: &[DataValue],
     ) -> Result<u64, StorageError> {
-        let stmt = prepared_statement(&self.db, sql, params)?;
+        let stmt = prepared_statement(&self.target, sql, params)?;
         let run_result = stmt.run();
         let result = SendWrapper::new(JsFuture::from(run_result))
             .await
@@ -187,17 +252,17 @@ impl D1WasmStorage {
         &self,
         key: &str,
     ) -> Result<Option<V>, StorageError> {
-        Self::do_get_async(&self.db, &self.table_prefix, key).await
+        Self::do_get_async(&self.target, &self.table_prefix, key).await
     }
 
     async fn do_get_async<V: serde::de::DeserializeOwned + Send + 'static>(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         table_prefix: &str,
         key: &str,
     ) -> Result<Option<V>, StorageError> {
         let table = format!("{table_prefix}_kv");
         let sql = format!("SELECT value FROM {table} WHERE key = ?");
-        let row = do_query_first(db, &sql, &[DataValue::Text(key.to_string())]).await?;
+        let row = do_query_first(target, &sql, &[DataValue::Text(key.to_string())]).await?;
 
         match row {
             Some(obj) => {
@@ -218,11 +283,11 @@ impl D1WasmStorage {
         key: &str,
         value: V,
     ) -> Result<(), StorageError> {
-        Self::do_set_async(&self.db, &self.table_prefix, key, value).await
+        Self::do_set_async(&self.target, &self.table_prefix, key, value).await
     }
 
     async fn do_set_async<V: serde::Serialize>(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         table_prefix: &str,
         key: &str,
         value: V,
@@ -236,7 +301,7 @@ impl D1WasmStorage {
         );
 
         do_execute_sql(
-            db,
+            target,
             &sql,
             &[
                 DataValue::Text(key.to_string()),
@@ -249,42 +314,42 @@ impl D1WasmStorage {
 
     /// Delete a key from D1.
     async fn delete_async(&self, key: &str) -> Result<(), StorageError> {
-        Self::do_delete_async(&self.db, &self.table_prefix, key).await
+        Self::do_delete_async(&self.target, &self.table_prefix, key).await
     }
 
     async fn do_delete_async(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         table_prefix: &str,
         key: &str,
     ) -> Result<(), StorageError> {
         let table = format!("{table_prefix}_kv");
         let sql = format!("DELETE FROM {table} WHERE key = ?");
-        do_execute_sql(db, &sql, &[DataValue::Text(key.to_string())]).await
+        do_execute_sql(target, &sql, &[DataValue::Text(key.to_string())]).await
     }
 
     /// Check if a key exists in D1.
     async fn exists_async(&self, key: &str) -> Result<bool, StorageError> {
-        Self::do_exists_async(&self.db, &self.table_prefix, key).await
+        Self::do_exists_async(&self.target, &self.table_prefix, key).await
     }
 
     async fn do_exists_async(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         table_prefix: &str,
         key: &str,
     ) -> Result<bool, StorageError> {
         let table = format!("{table_prefix}_kv");
         let sql = format!("SELECT 1 FROM {table} WHERE key = ? LIMIT 1");
-        let row = do_query_first(db, &sql, &[DataValue::Text(key.to_string())]).await?;
+        let row = do_query_first(target, &sql, &[DataValue::Text(key.to_string())]).await?;
         Ok(row.is_some())
     }
 
     /// List all keys with optional prefix filter.
     async fn list_keys_async(&self, prefix: Option<&str>) -> Result<Vec<String>, StorageError> {
-        Self::do_list_keys_async(&self.db, &self.table_prefix, prefix).await
+        Self::do_list_keys_async(&self.target, &self.table_prefix, prefix).await
     }
 
     async fn do_list_keys_async(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         table_prefix: &str,
         prefix: Option<&str>,
     ) -> Result<Vec<String>, StorageError> {
@@ -297,7 +362,7 @@ impl D1WasmStorage {
             None => (format!("SELECT key FROM {table} ORDER BY key"), vec![]),
         };
 
-        let rows = do_query_all(db, &sql, &params).await?;
+        let rows = do_query_all(target, &sql, &params).await?;
         let keys: Result<Vec<String>, StorageError> = rows
             .iter()
             .map(|obj| {
@@ -371,7 +436,8 @@ impl KeyValueStore for D1WasmStorage {
         foundation_compact::SendWrapper::new(async move {
             let table = format!("{}_kv", self.table_prefix);
             let sql = format!("DELETE FROM {table} WHERE key = ? RETURNING value");
-            let row = do_query_first(&self.db, &sql, &[DataValue::Text(key.to_string())]).await?;
+            let row =
+                do_query_first(&self.target, &sql, &[DataValue::Text(key.to_string())]).await?;
             match row {
                 Some(obj) => {
                     let value = Self::get_str_field(&obj, "value").ok_or_else(|| {
@@ -412,15 +478,15 @@ impl D1WasmStorage {
         sql: &str,
         params: &[DataValue],
     ) -> Result<Vec<SqlRow>, StorageError> {
-        Self::do_query_rows_async(&self.db, sql, params).await
+        Self::do_query_rows_async(&self.target, sql, params).await
     }
 
     async fn do_query_rows_async(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         sql: &str,
         params: &[DataValue],
     ) -> Result<Vec<SqlRow>, StorageError> {
-        let rows = do_query_all(db, sql, params).await?;
+        let rows = do_query_all(target, sql, params).await?;
 
         let results: Vec<SqlRow> = rows
             .iter()
@@ -435,33 +501,31 @@ impl D1WasmStorage {
 
     /// Execute a SQL statement and return the number of rows affected.
     async fn execute_async(&self, sql: &str, params: &[DataValue]) -> Result<u64, StorageError> {
-        Self::do_execute_async(&self.db, sql, params).await
+        Self::do_execute_async(&self.target, sql, params).await
     }
 
     async fn do_execute_async(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         sql: &str,
         params: &[DataValue],
     ) -> Result<u64, StorageError> {
-        do_execute_with_changes(db, sql, params).await
+        do_execute_with_changes(target, sql, params).await
     }
 
     /// Execute a batch of SQL statements.
     async fn execute_batch_async(&self, sql: &str) -> Result<(), StorageError> {
-        Self::do_execute_batch_async(&self.db, sql).await
+        Self::do_execute_batch_async(&self.target, sql).await
     }
 
-    async fn do_execute_batch_async(db: &Arc<D1Database>, sql: &str) -> Result<(), StorageError> {
+    async fn do_execute_batch_async(target: &D1Target, sql: &str) -> Result<(), StorageError> {
         // `D1Database::exec` splits its argument on newlines, so a formatted
-        // `CREATE TABLE` (its columns are on later lines) fails with an
-        // incomplete statement. Split on `;` instead and run each statement
-        // through a prepared statement. A `;` inside a string literal in a
-        // batch is not supported; no caller writes one.
-        for statement in sql.split(';') {
-            let statement = statement.trim();
-            if !statement.is_empty() {
-                do_execute_sql(db, statement, &[]).await?;
-            }
+        // `CREATE TABLE` fails with an incomplete statement. Strip SQL
+        // comments and split statements outside quoted literals, then run each
+        // non-empty statement through a prepared statement.
+        let statements = split_sql_statements(sql);
+        tracing::debug!(statement_count = statements.len(), "executing D1 SQL batch");
+        for statement in statements {
+            do_execute_sql(target, &statement, &[]).await?;
         }
         Ok(())
     }
@@ -536,11 +600,11 @@ impl RateLimiterStore for D1WasmStorage {
 impl D1WasmStorage {
     /// Put a blob into D1 (base64-encoded in the KV table).
     async fn put_blob_async(&self, key: &str, data: &[u8]) -> Result<(), StorageError> {
-        Self::do_put_blob_async(&self.db, &self.table_prefix, key, data).await
+        Self::do_put_blob_async(&self.target, &self.table_prefix, key, data).await
     }
 
     async fn do_put_blob_async(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         table_prefix: &str,
         key: &str,
         data: &[u8],
@@ -559,7 +623,7 @@ impl D1WasmStorage {
         );
 
         do_execute_sql(
-            db,
+            target,
             &sql,
             &[
                 DataValue::Text(key.to_string()),
@@ -572,17 +636,17 @@ impl D1WasmStorage {
 
     /// Get a blob from D1 (base64-decoded).
     async fn get_blob_async(&self, key: &str) -> Result<Option<Vec<u8>>, StorageError> {
-        Self::do_get_blob_async(&self.db, &self.table_prefix, key).await
+        Self::do_get_blob_async(&self.target, &self.table_prefix, key).await
     }
 
     async fn do_get_blob_async(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         table_prefix: &str,
         key: &str,
     ) -> Result<Option<Vec<u8>>, StorageError> {
         let table = format!("{table_prefix}_kv");
         let sql = format!("SELECT value FROM {table} WHERE key = ?");
-        let row = do_query_first(db, &sql, &[DataValue::Text(key.to_string())]).await?;
+        let row = do_query_first(target, &sql, &[DataValue::Text(key.to_string())]).await?;
 
         match row {
             Some(obj) => {
@@ -619,32 +683,32 @@ impl D1WasmStorage {
 
     /// Delete a blob from D1.
     async fn delete_blob_async(&self, key: &str) -> Result<(), StorageError> {
-        Self::do_delete_blob_async(&self.db, &self.table_prefix, key).await
+        Self::do_delete_blob_async(&self.target, &self.table_prefix, key).await
     }
 
     async fn do_delete_blob_async(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         table_prefix: &str,
         key: &str,
     ) -> Result<(), StorageError> {
         let table = format!("{table_prefix}_kv");
         let sql = format!("DELETE FROM {table} WHERE key = ?");
-        do_execute_sql(db, &sql, &[DataValue::Text(key.to_string())]).await
+        do_execute_sql(target, &sql, &[DataValue::Text(key.to_string())]).await
     }
 
     /// Check if a blob exists in D1.
     async fn blob_exists_async(&self, key: &str) -> Result<bool, StorageError> {
-        Self::do_blob_exists_async(&self.db, &self.table_prefix, key).await
+        Self::do_blob_exists_async(&self.target, &self.table_prefix, key).await
     }
 
     async fn do_blob_exists_async(
-        db: &Arc<D1Database>,
+        target: &D1Target,
         table_prefix: &str,
         key: &str,
     ) -> Result<bool, StorageError> {
         let table = format!("{table_prefix}_kv");
         let sql = format!("SELECT 1 FROM {table} WHERE key = ? LIMIT 1");
-        let row = do_query_first(db, &sql, &[DataValue::Text(key.to_string())]).await?;
+        let row = do_query_first(target, &sql, &[DataValue::Text(key.to_string())]).await?;
         Ok(row.is_some())
     }
 }
@@ -849,17 +913,34 @@ fn typed_sql(sql: &str, params: &[DataValue]) -> Result<(String, Array), Storage
 }
 
 fn prepared_statement(
-    db: &D1Database,
+    target: &D1Target,
     sql: &str,
     params: &[DataValue],
 ) -> Result<D1PreparedStatement, StorageError> {
     let (sql, bound) = typed_sql(sql, params)?;
-    let statement = db.prepare(&sql);
+    let statement = target.prepare(&sql);
     if bound.length() == 0 {
         Ok(statement)
     } else {
         Ok(statement.bind(bound))
     }
+}
+
+/// Convert a JavaScript array of byte integers (`0..=255`) into `Vec<u8>`.
+///
+/// Returns `None` when any element is not an integer in `0..=255`.
+fn try_js_array_to_bytes(arr: &Array) -> Option<Vec<u8>> {
+    let len = usize::try_from(arr.length()).ok()?;
+    let mut bytes = Vec::with_capacity(len);
+    for i in 0..arr.length() {
+        let f = arr.get(i).as_f64()?;
+        if !f.is_finite() || f.fract() != 0.0 || !(0.0..=255.0).contains(&f) {
+            return None;
+        }
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        bytes.push(f as u8);
+    }
+    Some(bytes)
 }
 
 /// Extract columns from a JS object (row from D1).
@@ -889,6 +970,18 @@ fn js_object_to_columns(obj: &js_sys::Object) -> Vec<(String, DataValue)> {
             DataValue::Blob(u8.to_vec())
         } else if let Some(b) = val.dyn_ref::<Uint8Array>() {
             DataValue::Blob(b.to_vec())
+        } else if Array::is_array(&val) {
+            let arr = val.unchecked_ref::<Array>();
+            if let Some(bytes) = try_js_array_to_bytes(arr) {
+                tracing::trace!(column = %key_str, len = bytes.len(), "decoded D1 byte array as Blob");
+                DataValue::Blob(bytes)
+            } else {
+                DataValue::Text(
+                    js_sys::JSON::stringify(&val)
+                        .map(|s| s.as_string().unwrap_or_default())
+                        .unwrap_or_else(|_| String::new()),
+                )
+            }
         } else {
             // Fallback: serialize to JSON string
             DataValue::Text(
@@ -906,15 +999,15 @@ fn js_object_to_columns(obj: &js_sys::Object) -> Vec<(String, DataValue)> {
 
 // ============================================================================
 // Inline helper functions for the `do_*` static methods — avoids needing
-// `&self` when we just need `db` + params.
+// `&self` when we just need `target` + params.
 // ============================================================================
 
 async fn do_execute_sql(
-    db: &Arc<D1Database>,
+    target: &D1Target,
     sql: &str,
     params: &[DataValue],
 ) -> Result<(), StorageError> {
-    let stmt = prepared_statement(db, sql, params)?;
+    let stmt = prepared_statement(target, sql, params)?;
     let promise = stmt.run();
     SendWrapper::new(JsFuture::from(promise))
         .await
@@ -923,11 +1016,11 @@ async fn do_execute_sql(
 }
 
 async fn do_query_first(
-    db: &Arc<D1Database>,
+    target: &D1Target,
     sql: &str,
     params: &[DataValue],
 ) -> Result<Option<js_sys::Object>, StorageError> {
-    let stmt = prepared_statement(db, sql, params)?;
+    let stmt = prepared_statement(target, sql, params)?;
     let first_result = stmt.first(None);
     let result = SendWrapper::new(JsFuture::from(first_result))
         .await
@@ -944,11 +1037,11 @@ async fn do_query_first(
 }
 
 async fn do_query_all(
-    db: &Arc<D1Database>,
+    target: &D1Target,
     sql: &str,
     params: &[DataValue],
 ) -> Result<Vec<js_sys::Object>, StorageError> {
-    let stmt = prepared_statement(db, sql, params)?;
+    let stmt = prepared_statement(target, sql, params)?;
     let all_result = stmt.all();
     let result = SendWrapper::new(JsFuture::from(all_result))
         .await
@@ -977,11 +1070,11 @@ async fn do_query_all(
 }
 
 async fn do_execute_with_changes(
-    db: &Arc<D1Database>,
+    target: &D1Target,
     sql: &str,
     params: &[DataValue],
 ) -> Result<u64, StorageError> {
-    let stmt = prepared_statement(db, sql, params)?;
+    let stmt = prepared_statement(target, sql, params)?;
     let run_result = stmt.run();
     let result = SendWrapper::new(JsFuture::from(run_result))
         .await

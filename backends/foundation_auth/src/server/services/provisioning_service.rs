@@ -19,6 +19,7 @@ use foundation_db::{AsyncQueryStream, DataValue, QueryStore, SqlRow, StorageResu
 use futures_lite::StreamExt;
 
 use crate::server::models::provider::UpstreamProvider;
+use crate::shared::clock::now_millis;
 use crate::shared::upstream_client::UpstreamProfile;
 
 // ---------------------------------------------------------------------------
@@ -221,7 +222,7 @@ impl<QS: QueryStore + ?Sized + 'static> ProvisioningService<QS> {
         let stream = self
             .query_store
             .query(
-                "SELECT id FROM users WHERE email = ? AND email_verified = 1 LIMIT 2",
+                "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND email_verified = 1 LIMIT 2",
                 &[DataValue::Text(email.to_string())],
             )
             .await
@@ -250,15 +251,17 @@ impl<QS: QueryStore + ?Sized + 'static> ProvisioningService<QS> {
             .ids()
             .next_id()
             .to_string();
+        let now = now_millis(&self.ctx);
         self.query_store
             .execute(
                 "INSERT OR IGNORE INTO user_provider_links \
-                 (id, provider_id, upstream_subject, user_id) VALUES (?, ?, ?, ?)",
+                 (id, provider_id, upstream_subject, user_id, created_at) VALUES (?, ?, ?, ?, ?)",
                 &[
                     DataValue::Text(link_id),
                     DataValue::Text(provider.id.clone()),
                     DataValue::Text(upstream_sub.to_string()),
                     DataValue::Text(user_id.to_string()),
+                    DataValue::Integer(now),
                 ],
             )
             .await
@@ -275,18 +278,31 @@ impl<QS: QueryStore + ?Sized + 'static> ProvisioningService<QS> {
             .next_id()
             .to_string();
         let email = profile.email.clone().unwrap_or_default();
-        let name = profile.name.clone().unwrap_or_default();
+        let username = profile
+            .name
+            .as_deref()
+            .or(profile.preferred_username.as_deref())
+            .filter(|s| !s.is_empty());
+        let username_val = match username {
+            Some(u) => DataValue::Text(u.to_string()),
+            None => DataValue::Null,
+        };
         let email_verified = i64::from(profile.email_verified);
+        let now = now_millis(&self.ctx);
+        let email_verified_at = if profile.email_verified { now } else { 0 };
 
         self.query_store
             .execute(
-                "INSERT INTO users (id, email, username, email_verified, created_at, updated_at) \
-                 VALUES (?, ?, ?, ?, strftime('%s', 'now') * 1000, strftime('%s', 'now') * 1000)",
+                "INSERT INTO users (id, email, username, password_hash, email_verified, email_verified_at, created_at, updated_at) \
+                 VALUES (?, ?, ?, '', ?, ?, ?, ?)",
                 &[
                     DataValue::Text(user_id.clone()),
                     DataValue::Text(email),
-                    DataValue::Text(name),
+                    username_val,
                     DataValue::Integer(email_verified),
+                    DataValue::Integer(email_verified_at),
+                    DataValue::Integer(now),
+                    DataValue::Integer(now),
                 ],
             )
             .await

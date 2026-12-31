@@ -1,3 +1,5 @@
+#![cfg(not(target_family = "wasm"))]
+
 use std::io::Write;
 
 use foundation_cedar::{FilePolicyStore, PolicyStore};

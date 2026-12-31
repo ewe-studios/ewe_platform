@@ -110,7 +110,8 @@ pub use wasm::{DoSqlExecutor, DurableObjectStorage};
 // Wasm-bindgen CF types re-exports (wasm32 only)
 #[cfg(all(target_family = "wasm", feature = "wasm-bindgen-storage"))]
 pub use wasm::bindgen::{
-    D1Database, D1PreparedStatement, KVNamespace, R2Bucket, R2Object, R2ObjectBody, R2Objects,
+    D1Database, D1DatabaseSession, D1PreparedStatement, KVNamespace, R2Bucket, R2Object,
+    R2ObjectBody, R2Objects,
 };
 
 // State store module

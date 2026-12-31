@@ -10,6 +10,7 @@ fn test_client(secret: &str) -> OAuthClient {
         redirect_uris: vec!["https://app.example.com/callback".into()],
         grant_types: vec!["authorization_code".into(), "refresh_token".into()],
         scopes: vec!["openid".into(), "profile".into(), "email".into()],
+        allowed_audiences: Vec::new(),
         is_public: false,
         created_at: 0,
     }

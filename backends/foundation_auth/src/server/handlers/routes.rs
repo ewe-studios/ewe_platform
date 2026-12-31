@@ -11,6 +11,8 @@
 
 use foundation_http::SimpleMethod;
 
+use super::policy::RouteAccessPolicy;
+
 /// The handler a request goes to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Route {
@@ -52,6 +54,158 @@ pub enum Route {
     PasskeyLoginFinish,
     TosLatest,
     TosAccept,
+    MagicLinkRequest,
+    MagicLinkVerify,
+    EmailOtpRequest,
+    EmailOtpVerify,
+    AdminListProviders,
+    AdminCreateProvider,
+    AdminGetProvider,
+    AdminUpdateProvider,
+    AdminDeleteProvider,
+    AdminSetProviderSecret,
+    PlatformOwnershipStatus,
+    PlatformOwnershipStart,
+    PlatformOwnershipClaim,
+    TenantsList,
+    TenantsCreate,
+    TenantSuspend,
+    TenantOwner,
+    TenantRoles,
+    TenantInvitationsCreate,
+    TenantInvitationsAccept,
+    TenantInvitationsActivate,
+    TenantMembersList,
+    TenantAuthorize,
+}
+
+impl Route {
+    /// Return the default-deny access policy for this route.
+    ///
+    /// This match is exhaustive so every new route must declare its policy.
+    #[must_use]
+    pub const fn policy(self) -> RouteAccessPolicy {
+        match self {
+            Self::Discovery
+            | Self::Jwks
+            | Self::Authorize
+            | Self::Callback
+            | Self::Login
+            | Self::Mfa
+            | Self::Register
+            | Self::DevRegister
+            | Self::RequestPasswordReset
+            | Self::SetPassword
+            | Self::PowChallenge
+            | Self::PowSolve
+            | Self::TemplateConfig
+            | Self::PasswordPolicy
+            | Self::WebauthnAuthStart
+            | Self::WebauthnAuthFinish
+            | Self::PasskeyLoginStart
+            | Self::PasskeyLoginFinish
+            | Self::TosLatest
+            | Self::MagicLinkRequest
+            | Self::MagicLinkVerify
+            | Self::EmailOtpRequest
+            | Self::EmailOtpVerify
+            | Self::PlatformOwnershipStatus
+            | Self::PlatformOwnershipStart
+            | Self::PlatformOwnershipClaim
+            | Self::TenantInvitationsAccept
+            | Self::TenantInvitationsActivate => RouteAccessPolicy::Public,
+            Self::Token | Self::Introspect | Self::DeviceAuthorize => RouteAccessPolicy::ClientAuth,
+            Self::Userinfo => RouteAccessPolicy::Authenticated {
+                allow_bearer: true,
+                required_scope: Some("openid"),
+                require_self_or_admin: false,
+            },
+            Self::GetUser => RouteAccessPolicy::Authenticated {
+                allow_bearer: true,
+                required_scope: Some("profile"),
+                require_self_or_admin: true,
+            },
+            Self::ListSessions => RouteAccessPolicy::Authenticated {
+                allow_bearer: true,
+                required_scope: None,
+                require_self_or_admin: true,
+            },
+            Self::TosAccept | Self::TenantAuthorize => RouteAccessPolicy::Authenticated {
+                allow_bearer: true,
+                required_scope: None,
+                require_self_or_admin: false,
+            },
+            Self::UpdateUser | Self::ChangePassword | Self::RevokeUser => {
+                RouteAccessPolicy::Authenticated {
+                    allow_bearer: false,
+                    required_scope: None,
+                    require_self_or_admin: true,
+                }
+            }
+            Self::TotpEnrollStart
+            | Self::TotpEnrollConfirm
+            | Self::Logout
+            | Self::WebauthnRegisterStart
+            | Self::WebauthnRegisterFinish
+            | Self::DeletePasskey
+            | Self::RenamePasskey
+            | Self::TenantInvitationsCreate
+            | Self::TenantMembersList => RouteAccessPolicy::Authenticated {
+                allow_bearer: false,
+                required_scope: None,
+                require_self_or_admin: false,
+            },
+            Self::AdminListProviders
+            | Self::AdminCreateProvider
+            | Self::AdminGetProvider
+            | Self::AdminUpdateProvider
+            | Self::AdminDeleteProvider
+            | Self::AdminSetProviderSecret
+            | Self::TenantsList
+            | Self::TenantsCreate
+            | Self::TenantSuspend
+            | Self::TenantOwner
+            | Self::TenantRoles => RouteAccessPolicy::Admin {
+                allow_bearer: false,
+            },
+        }
+    }
+
+    /// Return `(action, resource_type)` for routes guarded by the audit door.
+    #[must_use]
+    pub const fn audit_metadata(self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Self::UpdateUser => Some(("user.update", "user")),
+            Self::ChangePassword => Some(("user.change_password", "user")),
+            Self::RevokeUser => Some(("user.revoke", "user")),
+            Self::DeletePasskey => Some(("passkey.delete", "passkey")),
+            Self::RenamePasskey => Some(("passkey.rename", "passkey")),
+            Self::TotpEnrollStart => Some(("mfa.totp_enroll_start", "mfa")),
+            Self::TotpEnrollConfirm => Some(("mfa.totp_enroll_confirm", "mfa")),
+            Self::WebauthnRegisterFinish => Some(("passkey.register_finish", "passkey")),
+            Self::TosAccept => Some(("tos.accept", "tos")),
+            Self::Logout => Some(("session.logout", "session")),
+            Self::SetPassword => Some(("user.reset_password", "user")),
+            Self::MagicLinkRequest => Some(("magic_link.request", "magic_link")),
+            Self::MagicLinkVerify => Some(("magic_link.verify", "magic_link")),
+            Self::EmailOtpRequest => Some(("email_otp.request", "email_otp")),
+            Self::EmailOtpVerify => Some(("email_otp.verify", "email_otp")),
+            Self::AdminCreateProvider => Some(("provider.create", "provider")),
+            Self::AdminUpdateProvider => Some(("provider.update", "provider")),
+            Self::AdminDeleteProvider => Some(("provider.delete", "provider")),
+            Self::AdminSetProviderSecret => Some(("provider.set_secret", "provider")),
+            Self::PlatformOwnershipStart => Some(("platform.ownership_start", "platform")),
+            Self::PlatformOwnershipClaim => Some(("platform.ownership_claim", "platform")),
+            Self::TenantsCreate => Some(("tenant.create", "tenant")),
+            Self::TenantSuspend => Some(("tenant.suspend", "tenant")),
+            Self::TenantOwner => Some(("tenant.owner", "tenant")),
+            Self::TenantRoles => Some(("tenant.roles", "tenant")),
+            Self::TenantInvitationsCreate => Some(("tenant.invitation_create", "tenant")),
+            Self::TenantInvitationsAccept => Some(("tenant.invitation_accept", "tenant")),
+            Self::TenantInvitationsActivate => Some(("tenant.invitation_activate", "tenant")),
+            _ => None,
+        }
+    }
 }
 
 /// The methods the table knows.
@@ -183,6 +337,81 @@ pub static ROUTES: &[RouteDef] = &[
     // Terms of Service
     def(Get, "/auth/v1/tos/latest", Route::TosLatest),
     def(Post, "/auth/v1/tos/accept", Route::TosAccept),
+    // Passwordless email login (magic links and email OTPs)
+    def(Post, "/auth/v1/magic-link/request", Route::MagicLinkRequest),
+    def(Post, "/auth/v1/magic-link/verify", Route::MagicLinkVerify),
+    def(Post, "/auth/v1/email-otp/request", Route::EmailOtpRequest),
+    def(Post, "/auth/v1/email-otp/verify", Route::EmailOtpVerify),
+    // Upstream provider administration
+    def(Get, "/auth/v1/admin/providers", Route::AdminListProviders),
+    def(Post, "/auth/v1/admin/providers", Route::AdminCreateProvider),
+    def(
+        Get,
+        "/auth/v1/admin/providers/{id}",
+        Route::AdminGetProvider,
+    ),
+    def(
+        Put,
+        "/auth/v1/admin/providers/{id}",
+        Route::AdminUpdateProvider,
+    ),
+    def(
+        Delete,
+        "/auth/v1/admin/providers/{id}",
+        Route::AdminDeleteProvider,
+    ),
+    def(
+        Put,
+        "/auth/v1/admin/providers/{id}/secret",
+        Route::AdminSetProviderSecret,
+    ),
+    // Platform ownership first-time setup
+    def(
+        Get,
+        "/auth/v1/platform/ownership",
+        Route::PlatformOwnershipStatus,
+    ),
+    def(
+        Post,
+        "/auth/v1/platform/ownership/start",
+        Route::PlatformOwnershipStart,
+    ),
+    def(
+        Post,
+        "/auth/v1/platform/ownership/claim",
+        Route::PlatformOwnershipClaim,
+    ),
+    // Multi-tenant management, invitations, members, and authorization
+    def(Get, "/auth/v1/tenants", Route::TenantsList),
+    def(Post, "/auth/v1/tenants", Route::TenantsCreate),
+    def(Post, "/auth/v1/tenants/{id}/suspend", Route::TenantSuspend),
+    def(Post, "/auth/v1/tenants/{id}/owner", Route::TenantOwner),
+    def(Post, "/auth/v1/tenants/{id}/roles", Route::TenantRoles),
+    def(
+        Post,
+        "/auth/v1/tenants/{id}/invitations",
+        Route::TenantInvitationsCreate,
+    ),
+    def(
+        Post,
+        "/auth/v1/tenants/{id}/invitations/accept",
+        Route::TenantInvitationsAccept,
+    ),
+    def(
+        Post,
+        "/auth/v1/tenants/{id}/invitations/activate",
+        Route::TenantInvitationsActivate,
+    ),
+    def(
+        Get,
+        "/auth/v1/tenants/{id}/members",
+        Route::TenantMembersList,
+    ),
+    def(
+        Post,
+        "/auth/v1/tenants/{id}/authorize",
+        Route::TenantAuthorize,
+    ),
 ];
 
 /// True if `path` matches `pattern` as a whole (see the module docs).

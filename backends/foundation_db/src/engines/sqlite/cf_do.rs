@@ -252,14 +252,14 @@ impl DoSqlStore {
 
 /// Run a batch as separate statements.
 ///
-/// A DO SQL engine runs one statement per call. A migration text uses `;`, so
-/// the store splits it. An empty statement is skipped.
+/// A Durable Object (DO) SQL engine runs one statement per call. This helper
+/// strips SQL comments and splits statements outside quoted literals. Empty
+/// chunks are skipped.
 async fn execute_statements(sql: &dyn DoSql, batch: &str) -> StorageResult<()> {
-    for statement in batch.split(';') {
-        let statement = statement.trim();
-        if !statement.is_empty() {
-            sql.execute(statement, &[]).await?;
-        }
+    let statements = crate::split_sql_statements(batch);
+    tracing::debug!(statement_count = statements.len(), "executing DO SQL batch");
+    for statement in statements {
+        sql.execute(&statement, &[]).await?;
     }
     Ok(())
 }
@@ -308,6 +308,54 @@ impl KeyValueStore for DoSqlStore {
 
     async fn delete(&self, key: &str) -> StorageResult<()> {
         self.kv_delete(key).await
+    }
+
+    async fn insert_if_absent_async<V: serde::Serialize + Send + 'static>(
+        &self,
+        key: &str,
+        value: V,
+    ) -> StorageResult<bool> {
+        let text = serde_json::to_string(&value)
+            .map_err(|error| StorageError::Serialization(error.to_string()))?;
+        let table = self.kv_table();
+        let sql = format!(
+            "INSERT OR IGNORE INTO {table} (key, value, updated_at) VALUES (?, ?, strftime('%s', 'now') * 1000)"
+        );
+        let changed = self
+            .sql
+            .execute(
+                &sql,
+                &[DataValue::Text(key.to_string()), DataValue::Text(text)],
+            )
+            .await?;
+        tracing::debug!(table = %table, inserted = changed > 0, "DO SQL insert_if_absent");
+        Ok(changed > 0)
+    }
+
+    fn take_is_atomic(&self) -> bool {
+        true
+    }
+
+    async fn take<V: serde::de::DeserializeOwned + Send + 'static>(
+        &self,
+        key: &str,
+    ) -> StorageResult<Option<V>> {
+        let table = self.kv_table();
+        let sql = format!("DELETE FROM {table} WHERE key = ? RETURNING value");
+        let rows = self
+            .sql
+            .query(&sql, &[DataValue::Text(key.to_string())])
+            .await?;
+        tracing::debug!(table = %table, found = !rows.is_empty(), "DO SQL atomic take");
+        match rows.first() {
+            Some(row) => {
+                let value = row.get_by_name::<String>("value")?;
+                serde_json::from_str(&value)
+                    .map(Some)
+                    .map_err(|error| StorageError::Deserialization(error.to_string()))
+            }
+            None => Ok(None),
+        }
     }
 
     async fn exists(&self, key: &str) -> StorageResult<bool> {
