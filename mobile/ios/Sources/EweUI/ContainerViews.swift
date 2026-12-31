@@ -271,6 +271,43 @@ struct EwePercentMaxWidthLayout: Layout {
   var classes: Set<String> = []
   var readings: [String: String] = [:]
   @State private var selectedMark: (name: String, label: String, normalized: CGPoint)? = nil
+  @Environment(\.colorScheme) private var colorScheme
+
+  private func ensureGridContrast(_ color: Color, dark: Bool, isRadar: Bool) -> Color {
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 1
+    #if os(iOS)
+      guard UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a) else {
+        return color
+      }
+    #elseif os(macOS)
+      guard let srgb = NSColor(color).usingColorSpace(.sRGB) else {
+        return color
+      }
+      srgb.getRed(&r, green: &g, blue: &b, alpha: &a)
+    #endif
+    let bgR: CGFloat = dark ? 36 : 234
+    let bgG: CGFloat = dark ? 36 : 235
+    let bgB: CGFloat = dark ? 41 : 240
+    let compR = (r * 255) * a + bgR * (1 - a)
+    let compG = (g * 255) * a + bgG * (1 - a)
+    let compB = (b * 255) * a + bgB * (1 - a)
+    let bgLuma = 0.2126 * bgR + 0.7152 * bgG + 0.0722 * bgB
+    let blendedLuma = 0.2126 * compR + 0.7152 * compG + 0.0722 * compB
+    let signedDelta = dark ? (blendedLuma - bgLuma) : (bgLuma - blendedLuma)
+    if isRadar {
+      if signedDelta >= 38 { return color }
+      return dark
+        ? Color(.sRGB, red: 244 / 255, green: 244 / 255, blue: 247 / 255, opacity: 92 / 255)
+        : Color(.sRGB, red: 71 / 255, green: 85 / 255, blue: 105 / 255, opacity: 92 / 255)
+    }
+    if signedDelta >= 22 { return color }
+    return dark
+      ? Color(.sRGB, red: 244 / 255, green: 244 / 255, blue: 247 / 255, opacity: 46 / 255)
+      : Color(.sRGB, red: 71 / 255, green: 85 / 255, blue: 105 / 255, opacity: 46 / 255)
+  }
 
   private var isInteractiveChart: Bool {
     drawing.marks.count > 1 && !classes.contains("icon") && !classes.contains("decorative-icon")
@@ -365,12 +402,14 @@ struct EwePercentMaxWidthLayout: Layout {
             CGPoint(x: b.originX + CGFloat(x) * b.scaleX, y: b.originY + CGFloat(y) * b.scaleY)
           }
 
+          let isDark = colorScheme == .dark
           // 1. Background plot grid.
-          if style.plotGridIntervals > 0, let gridColor = style.plotGridColor {
+          if style.plotGridIntervals > 0, let rawGridColor = style.plotGridColor {
+            let gridColor = ensureGridContrast(rawGridColor, dark: isDark, isRadar: false)
             let extent = style.plotGridVertical ? b.scaleX : b.scaleY
             let spanLen = max(0, extent - style.plotGridTop - style.plotGridBottom)
             let axisIdx = min(style.plotGridIntervals, max(0, style.plotGridAxis ?? style.plotGridIntervals))
-            let axisColor = style.plotGridAxisColor ?? gridColor
+            let axisColor = ensureGridContrast(style.plotGridAxisColor ?? gridColor, dark: isDark, isRadar: false)
             for i in 0...style.plotGridIntervals {
               if i == style.plotGridIntervals && axisIdx > 0 && axisIdx < style.plotGridIntervals { continue }
               let pos = min(max(0, extent - 1), style.plotGridTop + spanLen * CGFloat(i) / CGFloat(style.plotGridIntervals))
@@ -397,8 +436,14 @@ struct EwePercentMaxWidthLayout: Layout {
             let alpha = Double(rgba & 0xff) / 255.0
             let dimFactor = (dimOthers && mark.strokeWidth <= 0 && mark.name != selectedMark?.name) ? 0.55 : 1.0
             let color: Color
-            if isGrid, let gc = style.drawingGridColor {
-              color = gc
+            if isGrid {
+              let rawGrid = style.drawingGridColor ?? Color(
+                .sRGB,
+                red: Double((rgba >> 24) & 0xff) / 255.0,
+                green: Double((rgba >> 16) & 0xff) / 255.0,
+                blue: Double((rgba >> 8) & 0xff) / 255.0,
+                opacity: alpha)
+              color = ensureGridContrast(rawGrid, dark: isDark, isRadar: true)
             } else if let tintColor {
               color = tintColor.opacity(alpha * dimFactor)
             } else {

@@ -919,6 +919,7 @@ private fun RenderContent(
                             appearance = appearance,
                             classes = classes.toSet(),
                             readings = readings,
+                            dark = dark,
                         )
                     } else {
                         EweDrawingSurface(
@@ -3200,6 +3201,30 @@ private fun collectChartReadings(store: NodeStore, canvasNode: NodeRecord): Map<
     return out
 }
 
+/** Keep chart net lines and plot grid rules legible on Light and Dark cards. */
+internal fun ensureGridContrast(color: Color, dark: Boolean, isRadar: Boolean): Color {
+    val bgR = if (dark) 36f else 234f
+    val bgG = if (dark) 36f else 235f
+    val bgB = if (dark) 41f else 240f
+    val r = color.red * 255f
+    val g = color.green * 255f
+    val b = color.blue * 255f
+    val a = color.alpha
+    val compR = r * a + bgR * (1f - a)
+    val compG = g * a + bgG * (1f - a)
+    val compB = b * a + bgB * (1f - a)
+    val bgLuma = 0.2126f * bgR + 0.7152f * bgG + 0.0722f * bgB
+    val blendedLuma = 0.2126f * compR + 0.7152f * compG + 0.0722f * compB
+    val signedDelta = if (dark) blendedLuma - bgLuma else bgLuma - blendedLuma
+    return if (isRadar) {
+        if (signedDelta >= 38f) color
+        else if (dark) Color(244, 244, 247, 92) else Color(71, 85, 105, 92)
+    } else {
+        if (signedDelta >= 22f) color
+        else if (dark) Color(244, 244, 247, 46) else Color(71, 85, 105, 46)
+    }
+}
+
 @Composable
 private fun DrawingCanvas(
     drawing: DrawingSpec,
@@ -3209,6 +3234,7 @@ private fun DrawingCanvas(
     appearance: NodeAppearance? = null,
     classes: Set<String> = emptySet(),
     readings: Map<String, String> = emptyMap(),
+    dark: Boolean = isSystemInDarkTheme(),
 ) {
     val interactive = drawing.marks.size > 1 && "icon" !in classes && "decorative-icon" !in classes
     var selectedMark by remember(drawing) { mutableStateOf<Triple<String, String, Offset>?>(null) }
@@ -3360,7 +3386,7 @@ private fun DrawingCanvas(
 
             // 1. Paint background plot grid when configured in theme.
             val gridIntervals = appearance?.plotGridIntervals ?: 0
-            val gridColor = appearance?.plotGridColor
+            val gridColor = appearance?.plotGridColor?.let { ensureGridContrast(it, dark, isRadar = false) }
             if (gridIntervals > 0 && gridColor != null) {
                 val vertical = appearance.plotGridVertical
                 val extent = if (vertical) scaleX else scaleY
@@ -3368,7 +3394,9 @@ private fun DrawingCanvas(
                 val gBottom = appearance.plotGridBottom * density
                 val spanLen = (extent - gTop - gBottom).coerceAtLeast(0f)
                 val axisIdx = (appearance.plotGridAxis ?: gridIntervals).coerceIn(0, gridIntervals)
-                val axisColor = appearance.plotGridAxisColor ?: gridColor
+                val axisColor = (appearance.plotGridAxisColor ?: gridColor).let {
+                    ensureGridContrast(it, dark, isRadar = false)
+                }
                 val dashEffect = if (appearance.plotGridDashed) {
                     PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 2.dp.toPx()), 0f)
                 } else null
@@ -3416,7 +3444,7 @@ private fun DrawingCanvas(
                 val b = ((mark.colorRgba shr 8) and 0xFFu).toInt()
                 val a = (mark.colorRgba and 0xFFu).toInt()
                 var baseColor = when {
-                    isGrid && drawingGridColor != null -> drawingGridColor
+                    isGrid -> ensureGridContrast(drawingGridColor ?: Color(r, g, b, a), dark, isRadar = true)
                     overrideColor != null -> overrideColor.copy(alpha = (a / 255f) * overrideColor.alpha)
                     else -> Color(r, g, b, a)
                 }

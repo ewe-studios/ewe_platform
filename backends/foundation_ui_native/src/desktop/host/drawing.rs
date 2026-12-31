@@ -104,8 +104,15 @@ pub(super) fn render<'a>(
                     }
                     plot::size_dot(&mut mark, bounds, radius);
                     stack::constrain(&mut mark, bounds.size.width, limit);
-                    let brush =
-                        mark_color(&mark, &drawing.marks, tint, grid, ribbons.as_ref(), fade);
+                    let brush = mark_color(
+                        &mark,
+                        &drawing.marks,
+                        tint,
+                        grid,
+                        ribbons.as_ref(),
+                        fade,
+                        dark,
+                    );
                     let brush = brush.animate(frame.as_ref(), &mark.name);
                     if let Some(layout) = &layout {
                         layout.place(mark.to_mut());
@@ -446,13 +453,15 @@ fn mark_color(
     grid: Option<u32>,
     ribbons: Option<&flow::RibbonStyle>,
     fade: bool,
+    dark: bool,
 ) -> Brush {
     if let Some(ink) = ribbons.and_then(|style| style.tint(mark, marks)) {
         return ink;
     }
 
-    if let Some(ink) = grid.filter(|_| grid_mark(&mark.name)) {
-        return Brush::solid(ink);
+    if grid_mark(&mark.name) {
+        let base = grid.unwrap_or(mark.color);
+        return Brush::solid(plot::ensure_grid_contrast(base, dark, true));
     }
     let ink = tint.map_or(mark.color, |rgb| (rgb & 0xFFFF_FF00) | (mark.color & 0xFF));
     if fade && mark.stroke_width <= 0. && ink & 255 != 0 {

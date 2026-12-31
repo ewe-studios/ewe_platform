@@ -91,7 +91,7 @@ impl View {
                 side,
                 radius,
                 if self == Self::Beta { 5 } else { 4 },
-                0xE5E5_E599,
+                0x4755_695C,
             )
             .expect("The review grid fits");
         let mut series = Vec::new();
