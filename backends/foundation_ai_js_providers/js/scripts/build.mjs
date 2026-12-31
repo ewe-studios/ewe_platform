@@ -80,4 +80,11 @@ if (badLine !== -1) {
 }
 writeFileSync(outfile, cleanBundle, "utf8");
 
-console.log("Bundled dist/providers.bundle.mjs");
+const cfExampleDir = resolve(root, "../examples/cloudflare_worker");
+mkdirSync(cfExampleDir, { recursive: true });
+const cfExampleBundle = resolve(cfExampleDir, "providers.bundle.mjs");
+writeFileSync(cfExampleBundle, cleanBundle, "utf8");
+
+console.log(
+  "Bundled dist/providers.bundle.mjs and synced examples/cloudflare_worker/providers.bundle.mjs",
+);

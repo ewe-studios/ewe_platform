@@ -95,5 +95,7 @@ Hosted named publication still needs its acceptance checks.
 
 [Deploy durable promise workers on Cloudflare](how-to-deploy-promise-workers-cloudflare.md). The [cf-promise example](../../../foundation_durables/examples/cf-promise/README.md) builds for `wasm32-unknown-unknown`, and [workload build tests](../../tests/deploy/workload_build.rs) verify Durable Object bindings and `new_sqlite_classes` migration forwarding. Hosted Cloudflare deployment remains pending.
 
+[Deploy Artificial Intelligence JavaScript providers on Cloudflare](how-to-deploy-ai-js-providers-cloudflare.md). The [Cloudflare Worker example](../../../foundation_ai_js_providers/examples/cloudflare_worker/README.md) passes local Cloudflare `workerd` tests ([worker.test.mjs](../../../foundation_ai_js_providers/examples/cloudflare_worker/test/worker.test.mjs)) and `wrangler deploy --dry-run` on Apple Silicon macOS. Live Cloudflare deployment remains pending.
+
 [Provision and verify two personal agent Workers](how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers).
 This check uses two approved identities and verifies cross-owner denial before the model call.

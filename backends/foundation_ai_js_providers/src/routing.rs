@@ -16,11 +16,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use foundation_ai::backends::a2a::A2aProvider;
-use foundation_ai::backends::acp::AcpProvider;
+use foundation_ai::backends::acp::{AcpAuthMode, AcpConfig, AcpHarnessKind, AcpProvider};
 use foundation_ai::backends::compliance::{
     a2a_provider_audit_name, sanitize_compliance_message, AuthPreflightValidator,
-    ComplianceAuditReport, ComplianceAuthDescriptor, ComplianceAuthKind, ComplianceError,
-    CompliancePolicy, ProviderLayer,
+    BuiltProtocolRouter, ComplianceAuditReport, ComplianceAuthDescriptor, ComplianceAuthKind,
+    ComplianceError, CompliancePolicy, ProtocolRouterBuilder, ProviderLayer,
 };
 use foundation_ai::harness::RouterPreset;
 use foundation_ai::types::{ModelId, ModelProvider, ProviderRouter, RoutableProvider, RoutingRule};
@@ -33,6 +33,8 @@ use crate::providers::{
     OpenAiJsProvider,
 };
 use crate::JsProviderRuntime;
+#[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
+use crate::RuntimeConfig;
 
 /// Multi-layer router preset declaring which architectural provider layers must be present.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -585,5 +587,309 @@ fn materialize_entry(
             Ok(Box::new(initialized))
         }
         StagedProvider::Custom { provider, .. } => Ok(provider),
+    }
+}
+
+/// One-line compliance-verified router presets for official JS SDK providers and ACP harnesses.
+///
+/// Each constructor validates credentials with [`AuthPreflightValidator`] before it registers any
+/// provider. The runtime-injected constructors work on native hosts and `wasm32`. Native helper
+/// constructors create a default [`JsProviderRuntime`] automatically.
+pub struct JsPresets;
+
+impl JsPresets {
+    /// Builds an Anthropic JS SDK router with `claude-sonnet-4-5` as primary and
+    /// `claude-haiku-4-5` as memory model.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when credential validation or provider setup fails.
+    pub fn anthropic(
+        api_key: impl Into<String>,
+        runtime: Arc<JsProviderRuntime>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        MultiLayerRouterBuilder::official_cloud_sdks()
+            .with_anthropic_js_config(runtime, ctx, AnthropicJsConfig::api_key(api_key))
+            .with_primary_model("claude-sonnet-4-5")
+            .with_memory_model("claude-haiku-4-5")
+            .build()
+    }
+
+    /// Builds an `OpenAI` JS SDK router with `gpt-6.3-astra` as primary and
+    /// `gpt-4.1-mini` as memory model.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when credential validation or provider setup fails.
+    pub fn openai(
+        api_key: impl Into<String>,
+        runtime: Arc<JsProviderRuntime>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        MultiLayerRouterBuilder::official_cloud_sdks()
+            .with_openai_js_config(runtime, ctx, OpenAiJsConfig::api_key(api_key))
+            .with_primary_model("gpt-6.3-astra")
+            .with_memory_model("gpt-4.1-mini")
+            .build()
+    }
+
+    /// Builds a Google Gemini JS SDK router with `gemini-4-neon` as primary and
+    /// `gemini-2.5-flash` as memory model.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when credential validation or provider setup fails.
+    pub fn gemini(
+        api_key: impl Into<String>,
+        runtime: Arc<JsProviderRuntime>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        MultiLayerRouterBuilder::official_cloud_sdks()
+            .with_gemini_js_config(runtime, ctx, GeminiJsConfig::api_key(api_key))
+            .with_primary_model("gemini-4-neon")
+            .with_memory_model("gemini-2.5-flash")
+            .build()
+    }
+
+    /// Builds a Google Gemini Interactions Application Programming Interface (API) router with
+    /// `antigravity-preview-09-2026` as primary and `gemini-4-neon` as memory model.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when credential validation or provider setup fails.
+    pub fn antigravity_sdk(
+        api_key: impl Into<String>,
+        runtime: Arc<JsProviderRuntime>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        MultiLayerRouterBuilder::official_cloud_sdks()
+            .with_gemini_js_config(runtime, ctx, GeminiJsConfig::api_key(api_key))
+            .with_primary_model("antigravity-preview-09-2026")
+            .with_memory_model("gemini-4-neon")
+            .build()
+    }
+
+    /// Builds a dual-provider router with `gpt-6.3-astra` as primary, `gemini-4-neon` as
+    /// fallback, and `gpt-4.1-mini` as memory model.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when credential validation or provider setup fails.
+    pub fn chatgpt_and_gemini(
+        openai_api_key: impl Into<String>,
+        gemini_api_key: impl Into<String>,
+        runtime: Arc<JsProviderRuntime>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        MultiLayerRouterBuilder::official_cloud_sdks()
+            .with_openai_js_config(
+                Arc::clone(&runtime),
+                ctx.clone(),
+                OpenAiJsConfig::api_key(openai_api_key),
+            )
+            .with_gemini_js_config(runtime, ctx, GeminiJsConfig::api_key(gemini_api_key))
+            .with_primary_model("gpt-6.3-astra")
+            .with_fallback_model("gemini-4-neon")
+            .with_memory_model("gpt-4.1-mini")
+            .build()
+    }
+
+    /// Builds a hybrid router combining Antigravity ACP with `OpenAI` and Google Gemini JS SDK
+    /// fallbacks.
+    ///
+    /// Sets `acp:antigravity/gemini-4-neon-high` as primary and adds `gpt-6.3-astra` and
+    /// `gemini-4-neon` as fallback models.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when credential validation or provider setup fails.
+    pub fn hybrid_antigravity_and_sdks(
+        openai_api_key: impl Into<String>,
+        gemini_api_key: impl Into<String>,
+        runtime: Arc<JsProviderRuntime>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        let acp_provider = AcpProvider::new(
+            AcpConfig::new(AcpHarnessKind::Antigravity)
+                .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+            ctx.clone(),
+        );
+        MultiLayerRouterBuilder::hybrid_sdk_and_harnesses()
+            .with_openai_js_config(
+                Arc::clone(&runtime),
+                ctx.clone(),
+                OpenAiJsConfig::api_key(openai_api_key),
+            )
+            .with_gemini_js_config(runtime, ctx, GeminiJsConfig::api_key(gemini_api_key))
+            .with_acp_provider(acp_provider)
+            .with_primary_model("acp:antigravity/gemini-4-neon-high")
+            .with_fallback_model("gpt-6.3-astra")
+            .with_fallback_model("gemini-4-neon")
+            .build()
+    }
+
+    /// Builds a pure-Rust Antigravity ACP router using harness-managed subscription mode.
+    ///
+    /// Sets `acp:antigravity/gemini-4-neon-high` as the primary model.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when preflight validation or ACP provider setup fails.
+    pub fn antigravity_acp(ctx: Ctx) -> Result<BuiltProtocolRouter, ComplianceError> {
+        let acp_provider = AcpProvider::new(
+            AcpConfig::new(AcpHarnessKind::Antigravity)
+                .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+            ctx,
+        );
+        ProtocolRouterBuilder::acp_only()
+            .with_acp_provider(acp_provider)
+            .with_primary_model("acp:antigravity/gemini-4-neon-high")
+            .build()
+    }
+
+    /// Builds a pure-Rust `OpenAI` Codex App-Server ACP router using harness-managed subscription mode.
+    ///
+    /// Sets `acp:codex-app-server/gpt-6.3-astra` as the primary model.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when preflight validation or ACP provider setup fails.
+    pub fn codex_acp(ctx: Ctx) -> Result<BuiltProtocolRouter, ComplianceError> {
+        let acp_provider = AcpProvider::new(
+            AcpConfig::new(AcpHarnessKind::CodexAppServer)
+                .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+            ctx,
+        );
+        ProtocolRouterBuilder::acp_only()
+            .with_acp_provider(acp_provider)
+            .with_primary_model("acp:codex-app-server/gpt-6.3-astra")
+            .build()
+    }
+
+    /// Builds a dual-subscription pure-Rust ACP router combining Google Antigravity and `OpenAI` Codex App-Server.
+    ///
+    /// Registers both `AcpHarnessKind::Antigravity` and `AcpHarnessKind::CodexAppServer` in one router.
+    /// Sets `acp:antigravity/gemini-4-neon-high` as primary and `acp:codex-app-server/gpt-6.3-astra` as fallback.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when preflight validation or ACP provider setup fails.
+    pub fn antigravity_and_codex_acp(ctx: Ctx) -> Result<BuiltProtocolRouter, ComplianceError> {
+        let antigravity_provider = AcpProvider::new(
+            AcpConfig::new(AcpHarnessKind::Antigravity)
+                .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+            ctx.clone(),
+        );
+        let codex_provider = AcpProvider::new(
+            AcpConfig::new(AcpHarnessKind::CodexAppServer)
+                .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+            ctx,
+        );
+        ProtocolRouterBuilder::acp_only()
+            .with_acp_provider(antigravity_provider)
+            .with_acp_provider(codex_provider)
+            .with_primary_model("acp:antigravity/gemini-4-neon-high")
+            .with_fallback_model("acp:codex-app-server/gpt-6.3-astra")
+            .build()
+    }
+
+    /// Builds a native Anthropic JS SDK router with a default embedded runtime.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when runtime startup, credential checks, or provider setup fail.
+    #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
+    pub fn anthropic_native(
+        api_key: impl Into<String>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        let runtime = Self::native_runtime(&ctx)?;
+        Self::anthropic(api_key, runtime, ctx)
+    }
+
+    /// Builds a native `OpenAI` JS SDK router with a default embedded runtime.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when runtime startup, credential checks, or provider setup fail.
+    #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
+    pub fn openai_native(
+        api_key: impl Into<String>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        let runtime = Self::native_runtime(&ctx)?;
+        Self::openai(api_key, runtime, ctx)
+    }
+
+    /// Builds a native Google Gemini JS SDK router with a default embedded runtime.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when runtime startup, credential checks, or provider setup fail.
+    #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
+    pub fn gemini_native(
+        api_key: impl Into<String>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        let runtime = Self::native_runtime(&ctx)?;
+        Self::gemini(api_key, runtime, ctx)
+    }
+
+    /// Builds a native Antigravity SDK router with a default embedded runtime.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when runtime startup, credential checks, or provider setup fail.
+    #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
+    pub fn antigravity_sdk_native(
+        api_key: impl Into<String>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        let runtime = Self::native_runtime(&ctx)?;
+        Self::antigravity_sdk(api_key, runtime, ctx)
+    }
+
+    /// Builds a native `OpenAI` and Google Gemini router with a shared embedded runtime.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when runtime startup, credential checks, or provider setup fail.
+    #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
+    pub fn chatgpt_and_gemini_native(
+        openai_api_key: impl Into<String>,
+        gemini_api_key: impl Into<String>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        let runtime = Self::native_runtime(&ctx)?;
+        Self::chatgpt_and_gemini(openai_api_key, gemini_api_key, runtime, ctx)
+    }
+
+    /// Builds a native hybrid Antigravity ACP and JS SDK router with a shared embedded runtime.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ComplianceError`] when runtime startup, credential checks, or provider setup fail.
+    #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
+    pub fn hybrid_antigravity_and_sdks_native(
+        openai_api_key: impl Into<String>,
+        gemini_api_key: impl Into<String>,
+        ctx: Ctx,
+    ) -> Result<BuiltMultiLayerRouter, ComplianceError> {
+        let runtime = Self::native_runtime(&ctx)?;
+        Self::hybrid_antigravity_and_sdks(openai_api_key, gemini_api_key, runtime, ctx)
+    }
+
+    #[cfg(all(feature = "native-deno", not(target_arch = "wasm32")))]
+    fn native_runtime(ctx: &Ctx) -> Result<Arc<JsProviderRuntime>, ComplianceError> {
+        let min_len = CompliancePolicy::default().min_redaction_secret_len;
+        let runtime =
+            JsProviderRuntime::native(RuntimeConfig::default(), ctx.clone()).map_err(|err| {
+                ComplianceError::ProviderInitialization {
+                    provider_name: String::from("js_provider_runtime"),
+                    reason: sanitize_compliance_message(&err.to_string(), &[], min_len),
+                }
+            })?;
+        Ok(Arc::new(runtime))
     }
 }

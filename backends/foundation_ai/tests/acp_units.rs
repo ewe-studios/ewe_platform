@@ -4,9 +4,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use foundation_ai::backends::acp::{
-    AcpAuthMode, AcpConfig, AcpError, AcpFramingMode, AcpHarnessKind, AcpProvider, AcpRedactor,
-    AcpSessionUpdate, FrameEncoder, IncrementalFrameDecoder, JsonRpcId, JsonRpcMessage,
-    JsonRpcNotification, JsonRpcRequest, JsonRpcResponse,
+    AcpAuthMode, AcpConfig, AcpError, AcpFramingMode, AcpHarnessKind, AcpProtocolDialect,
+    AcpProvider, AcpRedactor, AcpSessionUpdate, FrameEncoder, IncrementalFrameDecoder, JsonRpcId,
+    JsonRpcMessage, JsonRpcNotification, JsonRpcRequest, JsonRpcResponse,
 };
 use foundation_ai::types::{ModelId, ModelProvider, ProviderRouter, RoutableProvider};
 use foundation_context::Ctx;
@@ -430,4 +430,168 @@ fn session_update_parses_metadata_and_rejects_unknown_kind() {
         AcpSessionUpdate::from_notification(&unknown_note),
         Err(AcpError::ProtocolViolation { .. })
     ));
+}
+
+#[test]
+fn codex_app_server_harness_defaults_and_router_routing() {
+    let kind = AcpHarnessKind::CodexAppServer;
+    assert_eq!(kind.name(), "codex-app-server");
+    assert_eq!(kind.default_command(), "codex");
+    assert_eq!(
+        kind.default_args(),
+        vec![
+            String::from("app-server"),
+            String::from("--listen"),
+            String::from("stdio://"),
+            String::from("--forced-login-method"),
+            String::from("chatgpt"),
+        ]
+    );
+    assert_eq!(kind.default_dialect(), AcpProtocolDialect::CodexAppServer);
+    assert_eq!(
+        AcpHarnessKind::Antigravity.default_dialect(),
+        AcpProtocolDialect::Acp
+    );
+    assert_eq!(
+        AcpHarnessKind::Codex.default_dialect(),
+        AcpProtocolDialect::Acp
+    );
+
+    let cfg = AcpConfig::new(kind).with_auth_mode(AcpAuthMode::HarnessManagedSubscription);
+    assert_eq!(cfg.protocol_dialect, AcpProtocolDialect::CodexAppServer);
+    assert_eq!(
+        cfg.clone()
+            .with_protocol_dialect(AcpProtocolDialect::Acp)
+            .protocol_dialect,
+        AcpProtocolDialect::Acp
+    );
+    assert!(format!("{cfg:?}").contains("protocol_dialect: CodexAppServer"));
+
+    let clock = Arc::new(SimulatedClock::new(Duration::from_secs(1)));
+    let ctx = Ctx::fixed(clock);
+    let codex_provider = AcpProvider::new(cfg, ctx.clone())
+        .create(None)
+        .expect("create codex app-server provider");
+    assert_eq!(codex_provider.name(), "acp:codex-app-server");
+    assert!(codex_provider.serves(&ModelId::from("acp:codex-app-server")));
+    assert!(codex_provider.serves(&ModelId::from("acp:codex-app-server/gpt-6.3-astra")));
+    assert!(!codex_provider.serves(&ModelId::from("acp:antigravity")));
+
+    let ag_provider = AcpProvider::new(
+        AcpConfig::new(AcpHarnessKind::Antigravity)
+            .with_auth_mode(AcpAuthMode::HarnessManagedSubscription),
+        ctx,
+    )
+    .create(None)
+    .expect("create antigravity provider");
+
+    let router = ProviderRouter::builder()
+        .add_provider(Box::new(ag_provider))
+        .add_provider(Box::new(codex_provider))
+        .build();
+
+    assert_eq!(
+        router
+            .resolve(&ModelId::from("acp:codex-app-server"))
+            .expect("resolve acp:codex-app-server")
+            .name(),
+        "acp:codex-app-server"
+    );
+    assert_eq!(
+        router
+            .resolve(&ModelId::from("acp:codex-app-server/gpt-6.3-astra"))
+            .expect("resolve acp:codex-app-server sub-model")
+            .name(),
+        "acp:codex-app-server"
+    );
+    assert!(router
+        .get_model(&ModelId::from("acp:codex-app-server/gpt-6.3-astra"))
+        .is_ok());
+    assert_eq!(
+        router
+            .resolve(&ModelId::from("acp:antigravity/gemini-4-neon-high"))
+            .expect("resolve antigravity alongside codex app-server")
+            .name(),
+        "acp:antigravity"
+    );
+}
+
+#[test]
+fn codex_app_server_dialect_accepts_omitted_jsonrpc_and_rejects_invalid_version() {
+    let raw_response = br#"{"id":1,"result":{"userAgent":"codex/0.180.0"}}"#;
+    let raw_delta =
+        br#"{"method":"item/agentMessage/delta","params":{"delta":"Hello from Codex."}}"#;
+
+    // Strict ACP dialect rejects messages that omit "jsonrpc".
+    assert!(matches!(
+        JsonRpcMessage::from_json_slice(raw_response),
+        Err(AcpError::ProtocolViolation { .. })
+    ));
+    assert!(matches!(
+        JsonRpcMessage::from_json_slice(raw_delta),
+        Err(AcpError::ProtocolViolation { .. })
+    ));
+
+    // CodexAppServer dialect accepts omitted "jsonrpc" and normalizes it to "2.0".
+    let decoded_resp = JsonRpcMessage::from_json_slice_with_dialect(
+        raw_response,
+        AcpProtocolDialect::CodexAppServer,
+    )
+    .expect("codex app-server response without jsonrpc");
+    assert_eq!(
+        decoded_resp,
+        JsonRpcMessage::Response(JsonRpcResponse {
+            jsonrpc: String::from("2.0"),
+            id: JsonRpcId::Number(1),
+            result: Some(json!({ "userAgent": "codex/0.180.0" })),
+            error: None,
+        })
+    );
+
+    let decoded_note =
+        JsonRpcMessage::from_json_slice_with_dialect(raw_delta, AcpProtocolDialect::CodexAppServer)
+            .expect("codex app-server notification without jsonrpc");
+    assert_eq!(
+        decoded_note,
+        JsonRpcMessage::Notification(JsonRpcNotification::new(
+            "item/agentMessage/delta",
+            Some(json!({ "delta": "Hello from Codex." })),
+        ))
+    );
+
+    // Invalid explicit "jsonrpc" versions are still rejected in CodexAppServer dialect.
+    assert!(matches!(
+        JsonRpcMessage::from_json_slice_with_dialect(
+            br#"{"jsonrpc":"1.0","id":1,"result":{}}"#,
+            AcpProtocolDialect::CodexAppServer,
+        ),
+        Err(AcpError::ProtocolViolation { .. })
+    ));
+    assert!(matches!(
+        JsonRpcMessage::from_json_slice_with_dialect(
+            br#"{"jsonrpc":2,"method":"turn/completed"}"#,
+            AcpProtocolDialect::CodexAppServer,
+        ),
+        Err(AcpError::ProtocolViolation { .. })
+    ));
+
+    // IncrementalFrameDecoder respects the configured dialect across chunked NDJSON streams.
+    let stream_bytes = [raw_response.as_slice(), b"\n", raw_delta.as_slice(), b"\n"].concat();
+    let mut strict_decoder = IncrementalFrameDecoder::new(AcpFramingMode::Ndjson, 4096);
+    assert!(matches!(
+        strict_decoder.push_bytes(&stream_bytes),
+        Err(AcpError::ProtocolViolation { .. })
+    ));
+
+    let mut codex_decoder = IncrementalFrameDecoder::new_with_dialect(
+        AcpFramingMode::Ndjson,
+        4096,
+        AcpProtocolDialect::CodexAppServer,
+    );
+    let mut out = Vec::new();
+    for chunk in stream_bytes.chunks(11) {
+        out.extend(codex_decoder.push_bytes(chunk).expect("decode codex chunk"));
+    }
+    assert_eq!(out, vec![decoded_resp, decoded_note]);
+    assert_eq!(codex_decoder.buffered_len(), 0);
 }

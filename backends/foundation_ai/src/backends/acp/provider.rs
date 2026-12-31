@@ -91,6 +91,7 @@ impl AcpProvider {
             super::config::AcpHarnessKind::GeminiCli => "acp:gemini-cli",
             super::config::AcpHarnessKind::ClaudeCode => "acp:claude-code",
             super::config::AcpHarnessKind::Codex => "acp:codex",
+            super::config::AcpHarnessKind::CodexAppServer => "acp:codex-app-server",
             super::config::AcpHarnessKind::Custom { .. } => "acp:custom",
         }
     }
