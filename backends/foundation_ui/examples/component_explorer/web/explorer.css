@@ -15468,6 +15468,7 @@ body:has(.explorer-shell) {
 #gallery-tabs-sample > .ewe-stack { inline-size: 100%; }
 #gallery-checkbox-sample { gap: 0 !important; }
 #gallery-checkbox-sample > .ewe-stack { flex-direction: row-reverse !important; }
+body .avatar-portraits { flex-direction: row-reverse !important; }
 #gallery-checkbox-sample input,
 #gallery-switch-enabled {
   position: relative;

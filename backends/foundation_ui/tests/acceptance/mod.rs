@@ -2,6 +2,7 @@
 mod accordion;
 mod alert;
 mod alert_dialog_notification;
+mod avatar;
 mod badge;
 mod breadcrumb;
 mod button;

@@ -12,6 +12,9 @@ mod alert_dialog_live;
 #[cfg(feature = "android-acceptance")]
 mod android;
 #[cfg(feature = "server")]
+#[path = "controls/avatar/live.rs"]
+mod avatar;
+#[cfg(feature = "server")]
 mod browser;
 #[cfg(feature = "server")]
 #[path = "controls/badge/live.rs"]
