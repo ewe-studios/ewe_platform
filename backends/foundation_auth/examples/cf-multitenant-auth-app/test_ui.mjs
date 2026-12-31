@@ -1,7 +1,9 @@
 // UI acceptance tests for cf-multitenant-auth-app on live Miniflare Worker.
-// Verifies rendered HTML structure, zero external CDN dependencies, accessible
-// tabs/forms/test-IDs, inbox token extraction patterns, and end-to-end UI API flows.
+// Verifies Story 00 /setup bootstrap gate, separated /login, /register, /dashboard
+// routes after SuperAdmin claim, zero external CDN dependencies, zero innerHTML XSS,
+// light-mode design craft rules, and end-to-end UI API flows.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +12,7 @@ const __dirname = path.dirname(__filename);
 const BASE_URL = 'http://localhost:8792';
 const STRONG_PASS = 'ValidPass123!';
 const SETUP_SECRET = 'demo-deployer-secret';
+const OWNER_EMAIL = 'ui-owner@demo.test';
 
 function extractCookieHeader(res) {
   const cookies =
@@ -17,6 +20,18 @@ function extractCookieHeader(res) {
       ? res.headers.getSetCookie()
       : [res.headers.get('set-cookie')].filter(Boolean);
   return cookies.map((entry) => entry.split(';', 1)[0]).join('; ');
+}
+
+function assertCleanHtml(html, label) {
+  assert.ok(!/<script[^>]+src=["']https?:/i.test(html), `${label} must not depend on external JS CDN`);
+  assert.ok(!/<link[^>]+href=["']https?:/i.test(html), `${label} must not depend on external CSS CDN`);
+  assert.ok(!html.includes('.innerHTML'), `${label} must avoid innerHTML to prevent XSS`);
+  assert.ok(
+    html.includes('[hidden] { display: none !important; }'),
+    `${label} CSS must enforce [hidden] { display: none !important; }`,
+  );
+  assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(html), `${label} must use SVG icons, never emoji`);
+  assert.ok(!html.includes(SETUP_SECRET), `${label} must never leak or hint the bootstrap secret value`);
 }
 
 async function runUiTests() {
@@ -31,9 +46,10 @@ async function runUiTests() {
     d1Databases: { DB: 'test-multitenant-ui-db' },
     bindings: {
       PLATFORM_SETUP_SECRET: SETUP_SECRET,
-      EMAIL_FROM: 'auth@demo.local',
+      PLATFORM_OWNER_EMAIL: OWNER_EMAIL,
+      EMAIL_FROM: 'auth@ewetumo.com',
     },
-    compatibilityDate: '2024-01-01',
+    compatibilityDate: '2026-05-12',
   };
   const mf = new Miniflare(
     typeof convertV4MiniflareOptions === 'function'
@@ -67,96 +83,102 @@ async function runUiTests() {
   }
 
   try {
-    // 1. Rendered HTML root page checks (offline-safe, zero CDN, zero innerHTML XSS)
-    const home = await req('GET', '/');
-    assert.equal(home.status, 200);
-    assert.ok((home.res.headers.get('content-type') || '').includes('text/html'));
-    const html = home.text;
-
-    assert.ok(!/<script[^>]+src=["']https?:/i.test(html), 'UI must not depend on external JS CDN');
-    assert.ok(!/<link[^>]+href=["']https?:/i.test(html), 'UI must not depend on external CSS CDN');
-    assert.ok(!html.includes('.innerHTML'), 'UI script must avoid innerHTML to prevent XSS');
-    assert.ok(
-      html.includes('[hidden] { display: none !important; }'),
-      'UI CSS must enforce [hidden] { display: none !important; }',
-    );
-    pass('1. Root HTML serves cleanly with zero external CDN dependencies and no innerHTML');
-
-    // 2. Verify all accessible tabs, panels, status bar, sidebar, and form controls exist
-    const requiredIdsAndTestIds = [
-      'data-testid="top-status-bar"',
-      'data-testid="health-badge"',
-      'data-testid="identity-badge"',
-      'data-testid="superadmin-badge"',
-      'data-testid="btn-sign-out"',
-      'role="tablist"',
-      'id="tab-auth"',
-      'id="tab-ownership"',
-      'id="tab-tenants"',
-      'id="tab-invitations"',
-      'id="panel-auth"',
-      'id="panel-ownership"',
-      'id="panel-tenants"',
-      'id="panel-invitations"',
-      'id="form-register"',
-      'id="form-login"',
-      'id="form-reset-request"',
-      'id="form-reset-complete"',
-      'id="form-passkey-register"',
-      'id="form-passkey-login"',
-      'id="form-magic-request"',
-      'id="form-magic-verify"',
-      'id="form-otp-request"',
-      'id="form-otp-verify"',
-      'id="btn-totp-start"',
-      'id="form-totp-confirm"',
-      'id="form-mfa-challenge"',
-      'id="btn-fetch-discovery"',
-      'id="btn-fetch-jwks"',
-      'id="form-ownership-start"',
-      'id="form-ownership-claim"',
-      'id="form-tenant-create"',
-      'id="tenants-list"',
-      'id="form-tenant-owner"',
-      'id="form-tenant-role"',
-      'id="form-invite-create"',
-      'id="form-invite-accept"',
-      'id="form-invite-activate"',
-      'id="form-members-list"',
-      'id="form-cedar-authz"',
-      'id="cedar-decision-banner"',
-      'id="cedar-decision-json"',
-      'id="outbox-list"',
-      'id="audit-list"',
-    ];
-    for (const marker of requiredIdsAndTestIds) {
-      assert.ok(html.includes(marker), `Missing required UI marker: ${marker}`);
+    // 0. Static check: wrangler.toml must never hold secret values and must define pointer vars.
+    const wranglerRaw = fs.readFileSync(path.join(__dirname, 'wrangler.toml'), 'utf8');
+    assert.ok(!/^\s*PLATFORM_SETUP_SECRET\s*=/m.test(wranglerRaw), 'wrangler.toml must not define PLATFORM_SETUP_SECRET');
+    assert.ok(!/^\s*PLATFORM_OWNER_EMAIL\s*=/m.test(wranglerRaw), 'wrangler.toml must not define PLATFORM_OWNER_EMAIL');
+    assert.ok(!wranglerRaw.includes(SETUP_SECRET), 'wrangler.toml must not contain hardcoded secret');
+    assert.ok(wranglerRaw.includes('SECRETS_ENVIRONMENT = "prod"'));
+    assert.ok(wranglerRaw.includes('SECRETS_VAULT_NAME = "auth-prod"'));
+    assert.ok(wranglerRaw.includes('SECRETS_SETUP_SECRET_KEY = "bootstrap/PLATFORM_SETUP_SECRET"'));
+    assert.ok(wranglerRaw.includes('SECRETS_OWNER_EMAIL_KEY = "bootstrap/PLATFORM_OWNER_EMAIL"'));
+    for (const forbiddenSecret of ['GOOGLE_CLIENT_SECRET', 'FACEBOOK_CLIENT_SECRET', 'X_CLIENT_SECRET']) {
+      assert.ok(!wranglerRaw.includes(forbiddenSecret), `wrangler.toml must not contain ${forbiddenSecret}`);
     }
-    pass('2. All 4 tabs, forms, Cedar tester, outbox panel, and audit panel markers present');
 
-    // 3. Verify UI boot calls (/api/demo/health, /api/demo/me, /api/demo/outbox, /api/demo/audit, /api/demo/users, ownership)
-    const [health, me, outbox, audit, users, ownership] = await Promise.all([
-      req('GET', '/api/demo/health'),
-      req('GET', '/api/demo/me'),
-      req('GET', '/api/demo/outbox'),
-      req('GET', '/api/demo/audit'),
-      req('GET', '/api/demo/users'),
-      req('GET', '/auth/v1/platform/ownership'),
-    ]);
-    assert.equal(health.status, 200);
-    assert.equal(me.status, 200);
-    assert.equal(me.json.authenticated, false);
-    assert.equal(outbox.status, 200);
-    assert.ok(Array.isArray(outbox.json.emails));
-    assert.equal(audit.status, 200);
-    assert.ok(Array.isArray(audit.json.logs));
-    assert.equal(users.status, 200);
-    assert.ok(Array.isArray(users.json.users));
-    assert.equal(ownership.status, 200);
-    assert.equal(ownership.json.state, 'open');
-    pass('3. Initial UI boot endpoints all return valid JSON');
+    // 0b. Before SuperAdmin exists: GET /auth/v1/magic-link/verify?token=abc -> 302 /setup?magic_token=abc (never 404).
+    const preMl = await req('GET', '/auth/v1/magic-link/verify?token=abc');
+    assert.equal(preMl.status, 302);
+    assert.equal(preMl.res.headers.get('location'), '/setup?magic_token=abc');
 
-    // 4. Exercise exact UI quick-fill regexes against real D1 outbox emails
+    // 0c. Zero social credentials bound -> /auth/v1/social/providers returns [].
+    const emptyProviders = await req('GET', '/auth/v1/social/providers');
+    assert.equal(emptyProviders.status, 200);
+    assert.deepEqual(emptyProviders.json.providers, []);
+
+    // 1. Before SuperAdmin exists: /, /login, /register, /dashboard all 302 -> /setup; /setup returns 200
+    for (const gatedPath of ['/', '/login', '/register', '/dashboard']) {
+      const gated = await req('GET', gatedPath);
+      assert.equal(gated.status, 302, `${gatedPath} must redirect 302 to /setup before SuperAdmin exists`);
+      assert.equal(gated.res.headers.get('location'), '/setup');
+    }
+
+    const setupRes = await req('GET', '/setup');
+    assert.equal(setupRes.status, 200);
+    assert.ok((setupRes.res.headers.get('content-type') || '').includes('text/html'));
+    assertCleanHtml(setupRes.text, '/setup');
+
+    for (const marker of [
+      'Welcome, SuperAdmin',
+      'Verify your email and bootstrap secret to claim sole ownership of this platform.',
+      'data-testid="setup-stepper"',
+      '1. Account',
+      '2. Secret',
+      '3. Verify',
+      'data-testid="signed-in-owner-pill"',
+      'Use another email',
+      'Create owner account',
+      'Sign in with existing account',
+      'data-testid="setup-email"',
+      'role="tablist"',
+      'data-testid="method-password"',
+      'data-testid="method-passkey"',
+      'data-testid="method-magic"',
+      'data-testid="method-otp"',
+      'data-testid="form-setup-password"',
+      'data-testid="form-setup-passkey"',
+      'data-testid="form-setup-magic-request"',
+      'data-testid="form-setup-otp-request"',
+      'data-testid="setup-secret-missing-banner"',
+      'setup_secret_configured',
+      'data-testid="form-setup-secret"',
+      'data-testid="setup-secret-input"',
+      'Enter your PLATFORM_SETUP_SECRET',
+      'Send mailbox proof',
+      '/auth/v1/platform/ownership/start',
+      'data-testid="form-setup-claim"',
+      'data-testid="setup-ownership-token"',
+      'Claim SuperAdmin ownership',
+      '/auth/v1/platform/ownership/claim',
+      'ownership_token',
+      'magic_token',
+      'data-testid="social-auth-section" hidden',
+      'data-testid="btn-social-google" hidden',
+      'data-testid="btn-social-facebook" hidden',
+      'data-testid="btn-social-x" hidden',
+      'data-testid="social-divider"',
+      '/auth/v1/social/providers',
+      'Continue with Google',
+      'Continue with Facebook',
+      'Continue with X',
+      'Establish Sole Platform Ownership.',
+      'Cedar RBAC',
+    ]) {
+      assert.ok(setupRes.text.includes(marker), `Missing /setup marker: ${marker}`);
+    }
+    for (const forbidden of [
+      'Captured Email Inbox',
+      '/api/demo/outbox',
+      'inbox-drawer',
+      'btn-toggle-inbox',
+      'href="/login"',
+      'href="/register"',
+    ]) {
+      assert.ok(!setupRes.text.includes(forbidden), `/setup must not contain ${forbidden}`);
+    }
+    pass('1. Pre-SuperAdmin gate redirects /, /login, /register, /dashboard to /setup and renders Welcome SuperAdmin cleanly');
+
+    // 2. Complete Step 1 (owner auth) -> Step 2 (secret + mailbox proof) -> Step 3 (claim SuperAdmin)
     const reg = await req('POST', '/auth/v1/users/register', {
       email: 'ui-owner@demo.test',
       password: STRONG_PASS,
@@ -171,18 +193,74 @@ async function runUiTests() {
     assert.equal(login.status, 202);
     const ownerCookie = login.cookie;
 
-    // Verify /api/demo/users shows the registered user for quick-fill chips.
-    const usersAfter = await req('GET', '/api/demo/users');
-    assert.ok(usersAfter.json.users.some((u) => u.email === 'ui-owner@demo.test'));
+    // While still unclaimed, signed-in owner on /, /login, /register, /dashboard is still routed to /setup.
+    for (const gatedPath of ['/', '/login', '/register', '/dashboard']) {
+      const gatedSignedIn = await req('GET', gatedPath, undefined, ownerCookie);
+      assert.equal(gatedSignedIn.status, 302);
+      assert.equal(gatedSignedIn.res.headers.get('location'), '/setup');
+    }
 
-    // Trigger ownership start, magic link, OTP, and password reset emails and verify UI regexes parse every one.
-    await req('POST', '/auth/v1/platform/ownership/start', { secret: SETUP_SECRET }, ownerCookie);
+    const [
+      health,
+      me,
+      outboxUnauth,
+      outboxNonSuper,
+      auditUnauth,
+      audit,
+      usersUnauth,
+      users,
+      ownership,
+      passkeys,
+    ] = await Promise.all([
+      req('GET', '/api/demo/health'),
+      req('GET', '/api/demo/me', undefined, ownerCookie),
+      req('GET', '/api/demo/outbox'),
+      req('GET', '/api/demo/outbox', undefined, ownerCookie),
+      req('GET', '/api/demo/audit'),
+      req('GET', '/api/demo/audit', undefined, ownerCookie),
+      req('GET', '/api/demo/users'),
+      req('GET', '/api/demo/users', undefined, ownerCookie),
+      req('GET', '/auth/v1/platform/ownership'),
+      req('GET', '/api/demo/passkeys', undefined, ownerCookie),
+    ]);
+    assert.equal(health.status, 200);
+    assert.equal(health.json.email_binding_configured, false);
+    assert.equal(health.json.email_from, 'auth@ewetumo.com');
+    assert.equal(health.json.setup_secret_configured, true);
+    assert.equal(health.json.owner_email_configured, true);
+    assert.equal(me.status, 200);
+    assert.equal(me.json.authenticated, true);
+    assert.equal(me.json.has_password, true);
+    assert.equal(me.json.is_super_admin, false);
+    assert.equal(outboxUnauth.status, 401);
+    assert.equal(outboxNonSuper.status, 403);
+    assert.equal(auditUnauth.status, 401);
+    assert.equal(audit.status, 200);
+    assert.equal(usersUnauth.status, 401);
+    assert.equal(users.status, 200);
+    assert.equal(ownership.status, 200);
+    assert.equal(ownership.json.state, 'open');
+    assert.equal(passkeys.status, 200);
+    assert.ok(Array.isArray(passkeys.json.passkeys));
+
+    const badSecret = await req('POST', '/auth/v1/platform/ownership/start', { secret: 'wrong-secret' }, ownerCookie);
+    assert.equal(badSecret.status, 403);
+
+    const startRes = await req('POST', '/auth/v1/platform/ownership/start', { secret: SETUP_SECRET }, ownerCookie);
+    assert.equal(startRes.status, 200);
+    assert.equal(startRes.json.status, 'verification_sent');
+
     await req('POST', '/auth/v1/magic-link/request', { email: 'ui-owner@demo.test' });
     await req('POST', '/auth/v1/email-otp/request', { email: 'ui-owner@demo.test' });
     await req('POST', '/auth/v1/users/request_reset', { email: 'ui-owner@demo.test' });
 
-    const outboxAfter = await req('GET', '/api/demo/outbox');
-    const bodies = outboxAfter.json.emails.map((e) => e.text_body).join('\n---\n');
+    // Read mailbox proof token directly from D1 demo_outbox in Miniflare.
+    const db = await mf.getD1Database('DB');
+    const { results: d1Emails } = await db
+      .prepare('SELECT id, recipient, subject, text_body, delivery_status, delivery_error FROM demo_outbox ORDER BY created_at DESC, id DESC')
+      .all();
+    assert.ok(Array.isArray(d1Emails) && d1Emails.length >= 4);
+    const bodies = d1Emails.map((e) => e.text_body).join('\n---\n');
     const ownMatch = bodies.match(/Platform setup verification token:\s*([A-Za-z0-9_-]+)/);
     const mlMatch = bodies.match(/[?&]token=([A-Za-z0-9_-]+)/);
     const otpMatch = bodies.match(/verification code is:\s*(\d{6})/i);
@@ -193,9 +271,7 @@ async function runUiTests() {
     assert.ok(mlMatch, 'UI regex must extract magic link token');
     assert.ok(otpMatch, 'UI regex must extract 6-digit email OTP');
     assert.ok(resetCodeMatch && resetUserMatch, 'UI regex must extract password reset user ID and code');
-    pass('4. UI Captured Email Inbox quick-fill regexes extract every token type cleanly');
 
-    // 5. Complete UI Ownership -> Tenant -> Invitation -> Cedar Tester flow
     const claimed = await req(
       'POST',
       '/auth/v1/platform/ownership/claim',
@@ -206,6 +282,240 @@ async function runUiTests() {
 
     const meOwner = await req('GET', '/api/demo/me', undefined, ownerCookie);
     assert.equal(meOwner.json.is_super_admin, true);
+    pass('2. Complete SuperAdmin setup claim via D1 mailbox proof, 401/403 outbox guards, and regex checks');
+
+    // 3. After SuperAdmin is claimed: /setup permanently redirects (302 -> /dashboard or /login), normal routing unlocks
+    const setupAfterAuth = await req('GET', '/setup', undefined, ownerCookie);
+    assert.equal(setupAfterAuth.status, 302);
+    assert.equal(setupAfterAuth.res.headers.get('location'), '/dashboard');
+
+    const setupAfterUnauth = await req('GET', '/setup');
+    assert.equal(setupAfterUnauth.status, 302);
+    assert.equal(setupAfterUnauth.res.headers.get('location'), '/login');
+
+    const rootUnauth = await req('GET', '/');
+    assert.equal(rootUnauth.status, 302);
+    assert.equal(rootUnauth.res.headers.get('location'), '/login');
+
+    const dashUnauth = await req('GET', '/dashboard');
+    assert.equal(dashUnauth.status, 302);
+    assert.equal(dashUnauth.res.headers.get('location'), '/login');
+
+    const rootAuth = await req('GET', '/', undefined, ownerCookie);
+    assert.equal(rootAuth.status, 302);
+    assert.equal(rootAuth.res.headers.get('location'), '/dashboard');
+
+    // Post-claim GET /auth/v1/magic-link/verify?token=abc redirects to /login?magic_token=abc (never 404).
+    const postMl = await req('GET', '/auth/v1/magic-link/verify?token=abc');
+    assert.equal(postMl.status, 302);
+    assert.equal(postMl.res.headers.get('location'), '/login?magic_token=abc');
+    pass('3. Post-claim routing closes /setup forever and restores /, /login, /register, /dashboard redirects');
+
+    // 4. Dedicated /login HTML structure, 4 auth methods, constellation showcase, and zero inbox drawer
+    const loginRes = await req('GET', '/login');
+    assert.equal(loginRes.status, 200);
+    assert.ok((loginRes.res.headers.get('content-type') || '').includes('text/html'));
+    assertCleanHtml(loginRes.text, '/login');
+
+    for (const marker of [
+      'Sign in to Foundation Auth',
+      'data-testid="social-auth-section" hidden',
+      'data-testid="btn-social-google" hidden',
+      'data-testid="btn-social-facebook" hidden',
+      'data-testid="btn-social-x" hidden',
+      'data-testid="social-divider"',
+      '/auth/v1/social/providers',
+      'Continue with Google',
+      'Continue with Facebook',
+      'Continue with X',
+      'data-testid="auth-email"',
+      'role="tablist"',
+      'data-testid="method-password"',
+      'data-testid="method-passkey"',
+      'data-testid="method-magic"',
+      'data-testid="method-otp"',
+      'data-testid="form-login-password"',
+      'data-testid="form-login-passkey"',
+      'data-testid="form-login-magic-request"',
+      'data-testid="form-login-magic-verify"',
+      'data-testid="form-login-otp-request"',
+      'data-testid="form-login-otp-verify"',
+      'data-testid="form-login-mfa"',
+      'data-testid="btn-forgot-toggle"',
+      'href="/register"',
+      'Identity, Multi-Tenancy &amp; Policy.',
+      'Cedar RBAC',
+    ]) {
+      assert.ok(loginRes.text.includes(marker), `Missing /login marker: ${marker}`);
+    }
+    for (const forbidden of [
+      'Captured Email Inbox',
+      '/api/demo/outbox',
+      'inbox-drawer',
+      'btn-toggle-inbox',
+    ]) {
+      assert.ok(!loginRes.text.includes(forbidden), `/login must not contain ${forbidden}`);
+    }
+    pass('4. Dedicated /login page renders cleanly after setup with all 4 sign-in methods and zero outbox drawer');
+
+    // 5. Dedicated /register HTML structure: invitation-only gate, independent 4-method forms, and zero inbox drawer
+    const regRes = await req('GET', '/register');
+    assert.equal(regRes.status, 200);
+    assert.ok((regRes.res.headers.get('content-type') || '').includes('text/html'));
+    assertCleanHtml(regRes.text, '/register');
+
+    for (const marker of [
+      'Invitation required',
+      'data-testid="invite-gate"',
+      'data-testid="form-invite-verify"',
+      'data-testid="invite-token-input"',
+      'data-testid="btn-invite-continue"',
+      'data-testid="register-flow"',
+      '/api/demo/invitations/verify',
+      'Create your account',
+      'data-testid="social-auth-section" hidden',
+      'data-testid="btn-social-google" hidden',
+      'data-testid="btn-social-facebook" hidden',
+      'data-testid="btn-social-x" hidden',
+      'data-testid="social-divider"',
+      '/auth/v1/social/providers',
+      'Continue with Google',
+      'Continue with Facebook',
+      'Continue with X',
+      'data-testid="auth-email"',
+      'role="tablist"',
+      'data-testid="method-password"',
+      'data-testid="method-passkey"',
+      'data-testid="method-magic"',
+      'data-testid="method-otp"',
+      'data-testid="form-register-password"',
+      'data-testid="form-register-passkey"',
+      'data-testid="reg-passkey-name"',
+      'data-testid="btn-register-passkey"',
+      'data-testid="form-register-magic-request"',
+      'data-testid="form-register-magic-verify"',
+      'data-testid="form-register-otp-request"',
+      'data-testid="form-register-otp-verify"',
+      'href="/login"',
+    ]) {
+      assert.ok(regRes.text.includes(marker), `Missing /register marker: ${marker}`);
+    }
+    for (const forbidden of [
+      'Captured Email Inbox',
+      '/api/demo/outbox',
+      'inbox-drawer',
+      'btn-toggle-inbox',
+    ]) {
+      assert.ok(!regRes.text.includes(forbidden), `/register must not contain ${forbidden}`);
+    }
+
+    // Uninvited public signup on /register endpoints is blocked after SuperAdmin exists.
+    const uninvitedUiReg = await req('POST', '/auth/v1/users/register', {
+      email: 'uninvited-ui@demo.test',
+      password: STRONG_PASS,
+    });
+    assert.equal(uninvitedUiReg.status, 403);
+    assert.equal(uninvitedUiReg.json.error, 'invitation_required');
+    pass('5. Dedicated /register renders Invitation required gate, blocks public signup, and keeps 4 independent methods');
+
+    // 6. Authenticated /dashboard light-mode shell, zero secret leak, Delivery column, and mobile topbar
+    const dashRes = await req('GET', '/dashboard', undefined, ownerCookie);
+    assert.equal(dashRes.status, 200);
+    assert.ok((dashRes.res.headers.get('content-type') || '').includes('text/html'));
+    assertCleanHtml(dashRes.text, '/dashboard');
+
+    for (const marker of [
+      'data-testid="top-status-bar"',
+      'data-testid="health-badge"',
+      'data-testid="identity-badge"',
+      'data-testid="superadmin-badge"',
+      'data-testid="btn-sign-out"',
+      'data-testid="nav-overview"',
+      'data-testid="nav-ownership"',
+      'data-testid="nav-tenants"',
+      'data-testid="nav-members"',
+      'data-testid="nav-invitations"',
+      'data-testid="nav-inbox" hidden',
+      'data-testid="btn-bell-inbox" hidden',
+      'data-testid="bell-count" hidden',
+      'data-testid="kpi-audit-pill"',
+      'data-testid="section-inbox" hidden',
+      'data-testid="nav-audit"',
+      'data-testid="nav-security"',
+      'data-testid="kpi-platform"',
+      'data-testid="kpi-tenants"',
+      'data-testid="kpi-users"',
+      'data-testid="kpi-audit"',
+      'data-testid="btn-overview-add-tenant"',
+      'data-testid="btn-fetch-discovery"',
+      'data-testid="btn-fetch-jwks"',
+      'data-testid="form-ownership-start"',
+      'data-testid="form-ownership-claim"',
+      'Enter your PLATFORM_SETUP_SECRET',
+      'data-testid="form-tenant-create"',
+      'data-testid="form-tenant-owner"',
+      'data-testid="form-tenant-role"',
+      'data-testid="form-members-list"',
+      'data-testid="form-invite-create"',
+      'data-testid="form-invite-accept"',
+      'data-testid="form-invite-activate"',
+      'data-testid="form-cedar-authz"',
+      'data-testid="cedar-decision-banner"',
+      'data-testid="outbox-list"',
+      '<th>Delivery</th>',
+      '.pill.coral',
+      'dataset.deliveryStatus',
+      'em.delivery_error',
+      'data-testid="audit-list"',
+      'data-testid="form-passkey-register"',
+      'data-testid="form-password-set"',
+      'data-testid="btn-totp-start"',
+      'data-testid="form-totp-confirm"',
+    ]) {
+      assert.ok(dashRes.text.includes(marker), `Missing /dashboard marker: ${marker}`);
+    }
+    assert.ok(
+      dashRes.text.includes('min-height: 64px;') && dashRes.text.includes('height: auto;'),
+      '/dashboard .topbar must allow auto height with 64px min-height',
+    );
+    const topbarRightBlock = dashRes.text.match(/\.topbar-right\s*\{[^}]*\}/);
+    assert.ok(topbarRightBlock && topbarRightBlock[0].includes('flex-wrap: nowrap;'), '/dashboard .topbar-right must not wrap');
+    assert.ok(
+      topbarRightBlock && !topbarRightBlock[0].includes('flex-wrap: wrap;'),
+      '/dashboard .topbar-right must never set flex-wrap: wrap',
+    );
+    assert.ok(
+      dashRes.text.includes('#btn-sign-out') && dashRes.text.includes('flex-shrink: 0;'),
+      '/dashboard Sign out button must never shrink or wrap',
+    );
+    assert.ok(
+      dashRes.text.includes('@media (max-width: 768px)') && dashRes.text.includes('@media (max-width: 480px)'),
+      '/dashboard must include mobile responsive topbar breakpoints',
+    );
+    assert.ok(
+      dashRes.text.includes('await Promise.all([') && dashRes.text.includes('renderDashboard();'),
+      '/dashboard must hydrate atomically with Promise.all and one renderDashboard() call',
+    );
+    assert.ok(
+      dashRes.text.includes("kpiPill.textContent = 'Registered';") && dashRes.text.includes("auditPill.textContent = 'Recorded';"),
+      '/dashboard KPI cards must use stable single-purpose badges',
+    );
+    for (const stale of [
+      '>Unclaimed<',
+      '>0 active<',
+      '>Directory<',
+      '>Loading...<',
+      'kpi-inbox-pill',
+      "$('kpi-users-pill').textContent = state.me.is_super_admin",
+    ]) {
+      assert.ok(!dashRes.text.includes(stale), `/dashboard must not contain stale or conflicting placeholder: ${stale}`);
+    }
+    pass('6. Authenticated /dashboard renders light-mode shell, zero leaked secret, Delivery column, and atomic KPIs');
+
+    // 7. SuperAdmin Outbox, Tenant, Invitation, Cedar Authorization, and Regular User Inbox Hiding
+    const outboxSuperAdmin = await req('GET', '/api/demo/outbox', undefined, ownerCookie);
+    assert.equal(outboxSuperAdmin.status, 200);
+    assert.ok(Array.isArray(outboxSuperAdmin.json.emails) && outboxSuperAdmin.json.emails.length >= 4);
 
     const createdTenant = await req(
       'POST',
@@ -231,7 +541,12 @@ async function runUiTests() {
     );
     assert.equal(invited.status, 200);
 
-    const outboxInv = await req('GET', '/api/demo/outbox');
+    const invList = await req('GET', '/api/demo/tenants/acme/invitations', undefined, ownerCookie);
+    assert.equal(invList.status, 200);
+    assert.equal(invList.json.invitations.length, 1);
+
+    const outboxInv = await req('GET', '/api/demo/outbox', undefined, ownerCookie);
+    assert.equal(outboxInv.status, 200);
     const invMail = outboxInv.json.emails.find((e) => e.recipient === 'member@acme.test');
     assert.ok(invMail);
     const invTenantMatch = invMail.text_body.match(/invited to tenant\s+(\S+)\s+as/i);
@@ -266,6 +581,13 @@ async function runUiTests() {
     });
     assert.equal(memberLogin.status, 202);
 
+    // Regular member opens /dashboard with Email Inbox hidden and receives 403 from /api/demo/outbox.
+    const memberDash = await req('GET', '/dashboard', undefined, memberLogin.cookie);
+    assert.equal(memberDash.status, 200);
+    assert.ok(memberDash.text.includes('data-testid="nav-inbox" hidden'));
+    const memberOutbox = await req('GET', '/api/demo/outbox', undefined, memberLogin.cookie);
+    assert.equal(memberOutbox.status, 403);
+
     const cedarSales = await req(
       'POST',
       '/auth/v1/tenants/acme/authorize',
@@ -289,9 +611,9 @@ async function runUiTests() {
       memberLogin.cookie,
     );
     assert.equal(cedarCentral.json.decision, 'denied');
-    pass('5. Complete UI Ownership, Tenant, Invitation, and Cedar Authorization Tester flow');
+    pass('7. SuperAdmin outbox, tenant, invitation, Cedar authorization, and regular member inbox hiding');
 
-    console.log(`\nALL UI ACCEPTANCE TESTS PASSED (${passed}/5 groups)`);
+    console.log(`\nALL UI ACCEPTANCE TESTS PASSED (${passed}/7 groups)`);
   } finally {
     await mf.dispose();
   }

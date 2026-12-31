@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 127,
+  "revision": 261,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -908,6 +908,992 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "wave5-secrets-planner": {
+      "name": "wave5-secrets-planner",
+      "record": "workers/wave5-secrets-planner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect foundation_auth/src/keystore/, all workspace dependents of keystore types, and YAML/crypto workspace dependencies to produce exact Wave 5 foundation_secrets extraction brief",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "e31afbcb-f35c-4c2b-b50e-b6aec8e11379",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-foundation-secrets-crate": {
+      "name": "impl-foundation-secrets-crate",
+      "record": "workers/impl-foundation-secrets-crate.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Extract generic sealing/KEK/KMS/WebCrypto/KeyStore into backends/foundation_secrets, build simplified vault, VaultMigration, Durable Stream audit, Selected empty-allowlist revocation, YAML manifest injector, streaming redactor, and Service Binding handler; wire foundation_auth to depend on foundation_secrets with zero downstream breakage",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "c1425e2f-26d1-4951-9285-beb7da999cef",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-secrets-toml-and-cf-worker": {
+      "name": "impl-secrets-toml-and-cf-worker",
+      "record": "workers/impl-secrets-toml-and-cf-worker.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add TOML manifest support, deploy-time Wrangler/FoundationDeployer export helpers, Service-Binding manifest request/response helpers, and private Cloudflare Service-Binding Worker example with multi-Worker Miniflare acceptance tests",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "d6324d12-1ed2-43d1-b6c8-5447d34eacfd",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-task01-and-story-plans": {
+      "name": "impl-task01-and-story-plans",
+      "record": "workers/impl-task01-and-story-plans.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Complete task-01 feature matrix (feature-map.md + check.py), update WORKBENCH.md runtime to Valtron, add technical plan scenario mappings for Stories 00/02/03, and verify workbench checks",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "df5ff6e4-5507-49b3-8fc6-97f975fd9ad7",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "docs-production-user": {
+      "name": "docs-production-user",
+      "record": "workers/docs-production-user.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write comprehensive ASD-STE100 production user documentation for foundation_secrets, foundation_auth, and foundation_email covering both deploy-time and Service-Binding secret injection, TOML/YAML manifests, and multi-tenant auth operations",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "3d88227d-0fd7-4afe-9878-c99205ba0eb1",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-named-vaults-per-env": {
+      "name": "impl-named-vaults-per-env",
+      "record": "workers/impl-named-vaults-per-env.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add named isolated vaults per environment (separate SQL table, separate KEK, vault-level environment lock, vault-scoped tokens, per-env vault in TOML/YAML manifests, /internal/vaults/:vault/* routes), update cf-private-secrets-worker tests, and update foundation_secrets production docs",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "e3f10110-0c02-45ac-af39-da1a3c1dfe31",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-waves5-6": {
+      "name": "verify-waves5-6",
+      "record": "workers/verify-waves5-6.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run fresh verification across Waves 5 and 6 (foundation_secrets, foundation_auth keystore/multitenancy, cf-private-secrets-worker, task-01 check, foundation-ci plan, and hygiene)",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "3d1aec9b-a407-49e4-8bd5-7d2130dbdac1",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "docs-secrets-thinking-guide": {
+      "name": "docs-secrets-thinking-guide",
+      "record": "workers/docs-secrets-thinking-guide.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Write backends/foundation_secrets/docs/thinking-and-deployment-guide.md covering mental models, boundary injection, local dev, Cloudflare Workers/DOs (including Secret Refresh DO security analysis), DigitalOcean, Hetzner, GCP Cloud Run, and clap CLI usage in ASD-STE100 STE",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "a4f26e4d-9cb3-4e78-8538-856fea7f50fe",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-secrets-clap-cli": {
+      "name": "impl-secrets-clap-cli",
+      "record": "workers/impl-secrets-clap-cli.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build clap 4.6 foundation-secrets CLI binary (manifest check, run with in-memory env injection and StreamingRedactor, export wrangler-bulk/json, and vault management) gated behind cli feature with full CLI tests",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "52bf14f0-782a-4b8b-b821-cc727176db27",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-secrets-do-sandbox-and-import": {
+      "name": "impl-secrets-do-sandbox-and-import",
+      "record": "workers/impl-secrets-do-sandbox-and-import.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build foundation_secrets DO worker, Sandboxfile, and CLI remote/import/copy",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "cf5fd347-d941-4f80-a3dd-9ace679ff18f",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "docs-per-project-and-sandbox-guide": {
+      "name": "docs-per-project-and-sandbox-guide",
+      "record": "workers/docs-per-project-and-sandbox-guide.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update foundation_secrets docs for per-project DO principle and add Rule 20 sandbox guide",
+      "status": "completed",
+      "revision": 2,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "22debb5a-32ae-454d-ab61-f88e5bcd0b95",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "docs-final-sync": {
+      "name": "docs-final-sync",
+      "record": "workers/docs-final-sync.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Sync foundation_secrets docs for Cloudflare Access CLI flags and foundation_secrets::worker module path, and update workbench progress.md and learnings.md",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "8a1c952f-59cf-450f-8422-8489993fb460",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-waves5-6-final": {
+      "name": "verify-waves5-6-final",
+      "record": "workers/verify-waves5-6-final.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fresh end-to-end verification of foundation_secrets, worker DOs, examples, foundation_auth re-exports, task-01, placement, and CI plan",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "1ba7c4d6-69c5-46eb-bd55-4ea020e0bc7f",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "wave7-live-http-and-cli": {
+      "name": "wave7-live-http-and-cli",
+      "record": "workers/wave7-live-http-and-cli.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run Wave 7 live HTTP checks on cf-login-app and cf-multitenant-auth-app, live foundation-secrets CLI smoke test on temp files, and check PR 3064",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "d6e9a3dc-6238-4184-a649-037eea821a49",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "wave7-live-browser": {
+      "name": "wave7-live-browser",
+      "record": "workers/wave7-live-browser.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run Wave 7 live browser visual checks on cf-login-app and cf-multitenant-auth-app",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "d505a118-634f-4632-9461-c8bf3368be00",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "fix-import-env-shared-manifest": {
+      "name": "fix-import-env-shared-manifest",
+      "record": "workers/fix-import-env-shared-manifest.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix import-env --emit-manifest for vaults with environment='shared', add CLI regression test, and record Wave 7 live results in progress.md",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "0b7f28dc-46bb-4bdd-b87c-161d53e620b3",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-wave7-final": {
+      "name": "verify-wave7-final",
+      "record": "workers/verify-wave7-final.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fresh verification of shared-manifest fix across native tests, clippy, and wasm32 worker target",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "08fe8950-f475-47c3-9803-fc1402c61bc0",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "design-workbench-and-refs": {
+      "name": "design-workbench-and-refs",
+      "record": "workers/design-workbench-and-refs.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Save owner UI reference images into workbench design/references and write Lets Design PRODUCT.md, DESIGN.md, and login/register/dashboard screen specs",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "34feabfb-1902-4193-82aa-d2e435edb30d",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "redesign-cf-multitenant-app": {
+      "name": "redesign-cf-multitenant-app",
+      "record": "workers/redesign-cf-multitenant-app.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Redesign cf-multitenant-auth-app with separated /login, /register (4 auth methods), and light-mode /dashboard matching workbench references, test on Miniflare, and deploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "08b892b2-a481-4efb-8d1e-10a5930d731a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "redesign-cf-login-app": {
+      "name": "redesign-cf-login-app",
+      "record": "workers/redesign-cf-login-app.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Redesign cf-login-app with separated /login, /register (4 auth methods), and light-mode /dashboard matching workbench references, test on Miniflare, and deploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "5f785669-0cbb-4a65-bc49-96e76eed009e",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-browser-cf-login": {
+      "name": "verify-browser-cf-login",
+      "record": "workers/verify-browser-cf-login.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Live browser visual and interactive verification of redesigned cf-login-app (/login, /register, /dashboard) against reference images",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "0e18efd3-5196-4231-b62c-fe47ea96b7a1",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-browser-cf-multitenant": {
+      "name": "verify-browser-cf-multitenant",
+      "record": "workers/verify-browser-cf-multitenant.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Live browser visual and interactive verification of redesigned cf-multitenant-auth-app (/login, /register, /dashboard) against reference images without claiming platform ownership",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "ce7d80b8-5ca2-4ceb-b0f9-3ab5e3ef5463",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "lock-outbox-superadmin": {
+      "name": "lock-outbox-superadmin",
+      "record": "workers/lock-outbox-superadmin.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Lock Captured Email Inbox and /api/demo/outbox strictly to authenticated SuperAdmin in cf-multitenant-auth-app, remove inbox drawer from /login and /register, update tests and design specs, and redeploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "86694904-1607-461c-bffc-9f73c378076c",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "fix-mobile-header-and-kpi-flicker": {
+      "name": "fix-mobile-header-and-kpi-flicker",
+      "record": "workers/fix-mobile-header-and-kpi-flicker.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix mobile header overflow (Sign out hanging off topbar) and eliminate staggered multi-state KPI card flicker on login/reload in cf-multitenant-auth-app and cf-login-app, test on Miniflare, and redeploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "dd0f54de-15b7-4aa9-b346-1131970ae7be",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-mobile-and-desktop-live": {
+      "name": "verify-mobile-and-desktop-live",
+      "record": "workers/verify-mobile-and-desktop-live.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify mobile (390x844) header layout, reload KPI consistency, and desktop rendering on live cf-multitenant-auth-app",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "2638b956-6ebb-45a7-99ba-378363ee4f8a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "wire-cloudflare-send-email": {
+      "name": "wire-cloudflare-send-email",
+      "record": "workers/wire-cloudflare-send-email.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix foundation_email CloudflareBindingEmailSender address_to_js schema, wire per-request SEND_EMAIL binding (auth@ewestudios.com) into cf-multitenant-auth-app and cf-login-app, test on Miniflare, and deploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "232ade8d-bb53-43b0-a641-f1bbf0d8f678",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-superadmin-welcome-setup": {
+      "name": "impl-superadmin-welcome-setup",
+      "record": "workers/impl-superadmin-welcome-setup.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement mandatory Welcome SuperAdmin /setup bootstrap workflow when no SuperAdmin exists, blocking /login and /register until ownership is claimed, update tests and design specs, and deploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "6ce0e7e0-de68-4cfd-b55c-6fa688d144b1",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "update-stories-and-plans": {
+      "name": "update-stories-and-plans",
+      "record": "workers/update-stories-and-plans.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update Story 00 and technical plans for mandatory /setup gate, deployment-time PLATFORM_OWNER_EMAIL and PLATFORM_SETUP_SECRET fail-closed rules, audit Stories 02-03 gaps, and record learning L11",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "72a7d948-0901-4bc7-aa5f-aa7c2394cd2f",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-cloudflare-send-email-binding": {
+      "name": "impl-cloudflare-send-email-binding",
+      "record": "workers/impl-cloudflare-send-email-binding.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add Binding::SendEmail support to foundation_deployment_cloudflare and foundation_sandbox so ewe_sandbox deploy supports [[send_email]] Workers cleanly",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "1fa6d977-dddd-48df-aab9-9731324cf6b9",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-wave8": {
+      "name": "verify-wave8",
+      "record": "workers/verify-wave8.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fresh verification of Wave 8 across foundation_auth, foundation_deployment_cloudflare, foundation_sandbox, cf-multitenant-auth-app, workbench docs check, and CI plan",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "d770af75-9abc-49c7-9a59-aff7fc4c17f0",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-social-providers-google-fb-x": {
+      "name": "impl-social-providers-google-fb-x",
+      "record": "workers/impl-social-providers-google-fb-x.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement and test Google, Facebook, and X OAuth/OIDC adapters, replace NoopIdentityProvider in multitenancy.rs, add conditional social UI buttons matching auth-split-reference, and add automated mock OAuth/OIDC tests",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "51313933-aebd-473c-8c87-2d28ed8711e4",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "docs-secrets-deploy-guide": {
+      "name": "docs-secrets-deploy-guide",
+      "record": "workers/docs-secrets-deploy-guide.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add backends/foundation_secrets/docs/deploy-personal-vault-cloudflare.md with exact ewe_sandbox deploy, VAULT_OWNER_TOKEN/KEK secrets, and import-env commands, and link from README.md",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "43fd4982-33c2-4e0b-b26e-aae6023951bc",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-wave9": {
+      "name": "verify-wave9",
+      "record": "workers/verify-wave9.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fresh verification of Wave 9 social providers (Google, Facebook, X), Issue #3086 magic-link GET fix, cf-multitenant-auth-app Miniflare tests, and CI plan",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "a2047363-e410-408a-9bf3-8721573c546a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "sync-master-and-open-pr": {
+      "name": "sync-master-and-open-pr",
+      "record": "workers/sync-master-and-open-pr.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Merge origin/master into foundation_auth preserving all master CI fixes and Waves 5-9 changes, verify affected crates and CI plan, and report readiness for PR",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "ac320d33-8ef4-47ac-9863-3449a796a5ea",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -922,9 +1908,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 63,
-    "last_event": 31,
-    "reviewed_through": 31,
+    "sequence": 131,
+    "last_event": 65,
+    "reviewed_through": 65,
     "remaining_work": "none",
     "events": []
   },
@@ -935,7 +1921,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 31,
+    "revision": 63,
     "resume_required": true,
     "pending": false,
     "history": [],

@@ -1,0 +1,16 @@
+name = "foundation-secrets"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+workers_dev = false
+
+[[durable_objects.bindings]]
+name = "VAULT_REGISTRY"
+class_name = "VaultRegistryDo"
+
+[[durable_objects.bindings]]
+name = "SECRETS_VAULT"
+class_name = "SecretsVaultDo"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VaultRegistryDo", "SecretsVaultDo"]

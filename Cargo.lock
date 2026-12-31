@@ -5950,6 +5950,7 @@ dependencies = [
  "foundation_infracore",
  "foundation_nativeapis",
  "foundation_netio",
+ "foundation_secrets",
  "foundation_testing",
  "futures-core",
  "futures-lite",
@@ -8158,6 +8159,43 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "tar",
+]
+
+[[package]]
+name = "foundation_secrets"
+version = "0.0.1"
+dependencies = [
+ "argon2",
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "clap",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_infracore",
+ "foundation_netio",
+ "futures-lite",
+ "futures-util",
+ "hex",
+ "js-sys",
+ "rpassword",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2 0.11.1",
+ "subtle",
+ "tempfile",
+ "toml 0.9.6",
+ "tracing",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "wasm-bindgen-test",
+ "web-sys",
+ "worker",
+ "zeroize",
 ]
 
 [[package]]

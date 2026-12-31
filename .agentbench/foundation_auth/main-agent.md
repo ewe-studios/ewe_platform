@@ -131,3 +131,131 @@ Reviewed fix-cf-multitenant-ui. Re-verifying live header and network panel in br
 ## 31 · active
 
 All 4 waves verified end-to-end including live browser check on Version 6eeb6078-7fb9-479d-af5c-5dfdf2631e40 (zero console errors, zero 4xx/5xx load errors, SuperAdmin pill hidden while signed out). Committing Wave 4 now.
+
+## 32 · active
+
+Reviewed wave5-secrets-planner. Launching impl-foundation-secrets-crate (Wave 5A).
+
+## 33 · active
+
+Reviewed impl-foundation-secrets-crate (10/10 checks pass). Launching Wave 5B (TOML manifest support, Wrangler/FoundationDeployer helpers, and private Cloudflare Service-Binding Worker example).
+
+## 34 · active
+
+Reviewed impl-task01-and-story-plans (task-01 PASS, 61 scenarios mapped). Waiting for impl-secrets-toml-and-cf-worker (Wave 5B) to finish.
+
+## 35 · active
+
+Reviewed impl-secrets-toml-and-cf-worker (9/9 multi-Worker Miniflare pass, 19/19 crate pass). Waiting for docs-production-user and owner confirmation on vault-per-environment design.
+
+## 36 · active
+
+Reviewed docs-production-user (59/59 links, 0 STE issues). Owner confirmed vault-per-environment security design. Launching Wave 5C (impl-named-vaults-per-env).
+
+## 37 · active
+
+Reviewed impl-named-vaults-per-env (20/20 crate, 10/10 Miniflare Service Binding). Launching fresh verify-waves5-6 before committing Waves 5 and 6.
+
+## 38 · active
+
+Reviewed verify-waves5-6 (171/171 pass). Launching impl-secrets-clap-cli to add real clap 4.6 foundation-secrets CLI binary while docs-secrets-thinking-guide writes production thinking guide.
+
+## 39 · active
+
+Reviewed docs-secrets-thinking-guide (0 broken links, 0 STE issues). Waiting for impl-secrets-clap-cli to finish.
+
+## 40 · active
+
+Reviewed impl-secrets-clap-cli (25/25 pass, wasm clean). Launching Worker+DO Sandboxfile + import-env/remote CLI worker and per-project docs + sandbox guide worker in parallel.
+
+## 41 · active
+
+Reviewed docs-per-project-and-sandbox-guide. Updated active impl-secrets-do-sandbox-and-import worker with owner rules: reusable DOs in foundation_secrets::worker (matching foundation_promise), Cloudflare Access headers on CLI HTTP client, and vault get/copy/bulk-put.
+
+## 42 · active
+
+Reviewed impl-secrets-do-sandbox-and-import (29/29 CLI+secrets tests, 9/9 DO Miniflare tests, wasm worker clippy clean). Launched docs-final-sync and verify-waves5-6-final.
+
+## 43 · active
+
+Reviewed docs-final-sync. Waiting for verify-waves5-6-final before committing and pushing Waves 5 and 6.
+
+## 44 · active
+
+Reviewed verify-waves5-6-final. Ready to commit and push Waves 5 and 6, then run Wave 7 live verification.
+
+## 45 · active
+
+Reviewed Wave 7 live checks. Dispatching fix-import-env-shared-manifest to fix emit-manifest when vault environment is 'shared' and record Wave 7 verification in progress.md.
+
+## 46 · active
+
+Reviewed fix-import-env-shared-manifest. Launching final fresh verifier before committing Wave 7 fix.
+
+## 47 · active
+
+All approved Waves 1 through 7 complete and verified. Committing Wave 7 fix and progress record.
+
+## 48 · active
+
+Reviewed design-workbench-and-refs. Launching parallel redesign workers for cf-multitenant-auth-app and cf-login-app.
+
+## 49 · active
+
+Reviewed redesign-cf-login-app. Waiting for redesign-cf-multitenant-app before running live browser visual verification against both reference images.
+
+## 50 · active
+
+Reviewed redesign-cf-multitenant-app. Launching live browser visual verification on cf-multitenant-auth-app against both reference images.
+
+## 51 · active
+
+Reviewed both live browser verifications for cf-multitenant-auth-app and cf-login-app. Waiting for final /login screenshot check before committing and pushing.
+
+## 52 · active
+
+Reviewed lock-outbox-superadmin. Committing and pushing verified SuperAdmin inbox lockdown.
+
+## 53 · active
+
+Reviewed fix-mobile-header-and-kpi-flicker. Launching live mobile (390x844) and desktop browser verification.
+
+## 54 · active
+
+Reviewed verify-mobile-and-desktop-live. Committing and pushing verified mobile header and atomic KPI fixes.
+
+## 55 · active
+
+Reviewed wire-cloudflare-send-email. Committing and pushing verified Cloudflare Email Sending wiring.
+
+## 56 · active
+
+Reviewed update-stories-and-plans. Waiting for impl-superadmin-welcome-setup and impl-cloudflare-send-email-binding before fresh verification and commit.
+
+## 57 · active
+
+Reviewed impl-superadmin-welcome-setup. Waiting for impl-cloudflare-send-email-binding to finish before fresh verification and commit.
+
+## 58 · active
+
+Reviewed impl-cloudflare-send-email-binding. Launching fresh verifier across all Wave 8 crates before committing and pushing.
+
+## 59 · active
+
+Reviewed verify-wave8. Committing and pushing verified Wave 8 Story 00, /setup gate, and Binding::SendEmail work.
+
+## 60 · active
+
+Reviewed docs-secrets-deploy-guide. Waiting for impl-social-providers-google-fb-x before fresh verification and commit.
+
+## 61 · active
+
+Reviewed impl-social-providers-google-fb-x. Launching fresh verifier before committing Wave 9 and closing #3086.
+
+## 62 · active
+
+Reviewed verify-wave9 (9/9 PASS). Updated progress.md and learnings.md (L12). Committing and pushing Wave 9 and closing Issue #3086.
+
+## 63 · active
+
+Reviewed sync-master-and-open-pr (13/13 PASS against origin/master 7ca01a34a0). Updated workbench handover records (WORKBENCH.md, progress.md, learnings.md L13) for joint foundation_auth and foundation_secrets ownership and pushing to PR #3090.

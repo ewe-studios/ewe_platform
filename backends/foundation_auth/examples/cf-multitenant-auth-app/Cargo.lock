@@ -1108,6 +1108,7 @@ dependencies = [
  "foundation_http",
  "foundation_infracore",
  "foundation_netio",
+ "foundation_secrets",
  "futures-core",
  "futures-lite",
  "futures-util",
@@ -1430,6 +1431,33 @@ dependencies = [
  "libc",
  "tracing",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "foundation_secrets"
+version = "0.0.1"
+dependencies = [
+ "argon2",
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_infracore",
+ "foundation_netio",
+ "futures-util",
+ "rpassword",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2",
+ "subtle",
+ "toml",
+ "tracing",
+ "zeroize",
 ]
 
 [[package]]

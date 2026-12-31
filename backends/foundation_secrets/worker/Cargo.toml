@@ -1,0 +1,27 @@
+[package]
+name = "foundation-secrets-worker"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+license = "Apache-2.0"
+authors = ["EweStudios Consulting Limited"]
+repository = "https://github.com/ewe-studios/ewe_platform"
+publish = false
+description = "Deployable Cloudflare Worker and SQLite Durable Objects package for foundation_secrets"
+keywords = ["cloudflare", "wasm", "secrets", "vault", "durable-objects"]
+
+# Standalone workspace root because Worker packages are excluded from the root workspace.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+foundation_secrets = { path = "..", version = "0.0.1", default-features = false, features = ["worker"] }
+worker = "0.8.3"
+wasm-bindgen = "=0.2.130"
+console_error_panic_hook = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true

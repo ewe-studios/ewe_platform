@@ -1,0 +1,14 @@
+name = "foundation-secrets-vault"
+main = "build/index.js"
+compatibility_date = "2024-01-01"
+workers_dev = false
+
+[vars]
+VAULT_OWNER_TOKEN = "demo-vault-owner-token"
+# Per-vault Key Encryption Keys (KEKs). Upload as encrypted Worker secrets in production.
+VAULT_KEKS_JSON = '{"acme-dev":{"active":{"kek_id":"kek-dev-v1","kek_hex":"1111111111111111111111111111111111111111111111111111111111111111"},"previous":[]},"acme-prod":{"active":{"kek_id":"kek-prod-v1","kek_hex":"2222222222222222222222222222222222222222222222222222222222222222"},"previous":[]}}'
+
+[[d1_databases]]
+binding = "DB"
+database_name = "foundation-secrets-vault-db"
+database_id = "00000000-0000-0000-0000-000000000001"

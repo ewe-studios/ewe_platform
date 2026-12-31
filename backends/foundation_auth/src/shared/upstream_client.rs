@@ -23,6 +23,8 @@
 
 use std::sync::Arc;
 
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
 use foundation_context::env::EntropySource;
 use foundation_netio::shared::http::SimpleHeader;
 use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequestBuilder};
@@ -351,16 +353,33 @@ impl UpstreamOidcClient {
             ("client_id".to_string(), config.client_id.clone()),
         ];
 
-        if let Some(secret) = client_secret.or(config.client_secret.as_deref()) {
-            form.push(("client_secret".to_string(), secret.to_string()));
+        let secret = client_secret.or(config.client_secret.as_deref());
+        let use_basic_auth = self.provider.id.eq_ignore_ascii_case("x") && secret.is_some();
+
+        if let Some(secret) = secret {
+            if !use_basic_auth {
+                form.push(("client_secret".to_string(), secret.to_string()));
+            }
         }
         if let Some(verifier) = code_verifier {
             form.push(("code_verifier".to_string(), verifier.to_string()));
         }
 
+        let basic_auth = if use_basic_auth {
+            secret.map(|s| format_basic_auth(&config.client_id, s))
+        } else {
+            None
+        };
+
         let body = encode_form(&form);
-        let response =
-            http_post_form(&self.http, &config.token_url, &body, self.max_error_body).await?;
+        let response = http_post_form(
+            &self.http,
+            &config.token_url,
+            &body,
+            basic_auth.as_deref(),
+            self.max_error_body,
+        )
+        .await?;
         let token: TokenResponse = serde_json::from_str(&response).map_err(|e| {
             UpstreamClientError::TokenExchange(format!("parse token response: {e}"))
         })?;
@@ -476,11 +495,19 @@ impl UpstreamProfile {
         json: &serde_json::Value,
         mapping: &super::provider::ProviderMapping,
     ) -> Option<Self> {
+        let email = claim(json, &mapping.email_field)
+            .and_then(|v| v.as_str())
+            .or_else(|| {
+                if mapping.email_field == "data.email" {
+                    claim(json, "data.confirmed_email").and_then(|v| v.as_str())
+                } else {
+                    None
+                }
+            })
+            .map(String::from);
         Some(Self {
             sub: claim(json, &mapping.subject_field)?.as_str()?.to_string(),
-            email: claim(json, &mapping.email_field)
-                .and_then(|v| v.as_str())
-                .map(String::from),
+            email,
             email_verified: claim(json, &mapping.email_verified_field)
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false),
@@ -535,22 +562,33 @@ fn encode_form(fields: &[(String, String)]) -> String {
         .join("&")
 }
 
+/// Encode RFC 6749 HTTP Basic client credentials (`Basic <base64(id:secret)>`).
+fn format_basic_auth(client_id: &str, client_secret: &str) -> String {
+    let encoded_id = urlencoding::encode(client_id);
+    let encoded_secret = urlencoding::encode(client_secret);
+    let raw = format!("{encoded_id}:{encoded_secret}");
+    format!("Basic {}", BASE64_STANDARD.encode(raw.as_bytes()))
+}
+
 /// POST a form-urlencoded body and return the response text.
 async fn http_post_form(
     client: &DynNetClient,
     url: &str,
     body: &str,
+    authorization_header: Option<&str>,
     max_error_body: usize,
 ) -> Result<String, UpstreamClientError> {
-    let req = PreparedRequestBuilder::post(url)
+    let mut builder = PreparedRequestBuilder::post(url)
         .map_err(|e| UpstreamClientError::TokenExchange(format!("invalid token URL: {e}")))?
         .header(
             SimpleHeader::CONTENT_TYPE,
             "application/x-www-form-urlencoded",
         )
-        .header(SimpleHeader::ACCEPT, "application/json")
-        .body_text(body)
-        .build();
+        .header(SimpleHeader::ACCEPT, "application/json");
+    if let Some(auth) = authorization_header {
+        builder = builder.header(SimpleHeader::AUTHORIZATION, auth);
+    }
+    let req = builder.body_text(body).build();
 
     let resp = client
         .send_async(req)

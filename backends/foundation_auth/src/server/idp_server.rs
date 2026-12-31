@@ -287,9 +287,14 @@ impl<KV: KeyValueStore + Clone + 'static> IdpServer<KV> {
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/tos/accept");
         // Passwordless email login endpoints
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/magic-link/request");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/magic-link/verify");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/magic-link/verify");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/email-otp/request");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/email-otp/verify");
+        // Public social login discovery and direct browser OAuth/OIDC endpoints
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/social/providers");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/social/:id/authorize");
+        app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/social/:id/callback");
         // Upstream provider administration endpoints
         app.route::<ServeAdapter<KV>>(SimpleMethod::GET, "/auth/v1/admin/providers");
         app.route::<ServeAdapter<KV>>(SimpleMethod::POST, "/auth/v1/admin/providers");

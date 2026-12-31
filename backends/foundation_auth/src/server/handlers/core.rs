@@ -1302,11 +1302,12 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             pending.redirect_uri.unwrap_or_else(|| "/".to_string()),
         ));
         Ok(HandlerResponse {
-            status: 202,
-            body: serde_json::json!({
-                "status": "authenticated",
-                "user_id": user_id,
-            }),
+            status: if pending.auth_method == "social_session" {
+                302
+            } else {
+                202
+            },
+            body: serde_json::json!({ "status": "authenticated", "user_id": user_id }),
             headers,
         })
     }
@@ -2434,6 +2435,307 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         format!("{origin}{prefix}/callback?provider={id}")
     }
 
+    /// Direct first-party social login callback URL (`/auth/v1/social/{id}/callback`).
+    fn direct_social_callback_url(&self, provider_id: &str) -> String {
+        let origin = self.config.issuer_url.trim_end_matches('/');
+        let id = urlencoding::encode(provider_id);
+        format!("{origin}/auth/v1/social/{id}/callback")
+    }
+
+    /// List enabled social login providers: `GET /auth/v1/social/providers`.
+    ///
+    /// Returns only active providers with `id`, `name`, and `authorize_url_path`.
+    /// Never exposes client secrets or internal credentials.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::Internal`] if reading providers from storage fails.
+    #[tracing::instrument(skip_all)]
+    pub async fn social_providers(
+        &self,
+        _ctx: &Ctx,
+        _req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        if !self.social_login_enabled {
+            return Ok(HandlerResponse::ok(serde_json::json!({ "providers": [] })));
+        }
+        let mut stream = self
+            .storage
+            .query_store
+            .query(
+                "SELECT id, name FROM upstream_providers WHERE is_active = 1 ORDER BY id ASC",
+                &[],
+            )
+            .await
+            .map_err(|e| IdpError::Internal(format!("provider list: {e}")))?;
+
+        let mut providers = Vec::new();
+        while let Some(item) = stream.next().await {
+            let row = item.map_err(|e| IdpError::Internal(format!("provider row: {e}")))?;
+            let id: String = row
+                .get_by_name("id")
+                .map_err(|e| IdpError::Internal(format!("provider id: {e}")))?;
+            let name: String = row
+                .get_by_name("name")
+                .map_err(|e| IdpError::Internal(format!("provider name: {e}")))?;
+            let encoded_id = urlencoding::encode(&id);
+            providers.push(serde_json::json!({
+                "id": id,
+                "name": name,
+                "authorize_url_path": format!("/auth/v1/social/{encoded_id}/authorize"),
+            }));
+        }
+
+        Ok(HandlerResponse::ok(
+            serde_json::json!({ "providers": providers }),
+        ))
+    }
+
+    /// Start direct first-party social login: `GET /auth/v1/social/{id}/authorize`.
+    ///
+    /// Generates single-use state, PKCE S256 challenge, and OIDC nonce, stores
+    /// the pending session in [`PendingSignInStore`], and redirects to the
+    /// upstream provider authorization endpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError`] if social login is disabled, the provider is missing
+    /// or inactive, or upstream configuration fails.
+    #[tracing::instrument(skip_all)]
+    pub async fn social_direct_authorize(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        if !self.social_login_enabled {
+            return Err(IdpError::BadRequest("social login not configured".into()));
+        }
+        let requested_id = extract_social_provider_param(&req.request_url.url)
+            .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        let provider = lookup_upstream_provider(self.storage.query_store.as_ref(), &requested_id)
+            .await
+            .map_err(|e| IdpError::Internal(format!("provider lookup: {e}")))?
+            .ok_or_else(|| IdpError::NotFound(format!("unknown provider: {requested_id}")))?;
+        if !provider.is_active {
+            return Err(IdpError::Forbidden(format!(
+                "provider {} is not active",
+                provider.id
+            )));
+        }
+
+        let query = extract_query(&req.request_url.url);
+        let return_to = query_param(&query, "return_to")
+            .or_else(|| query_param(&query, "next"))
+            .filter(|path| is_safe_relative_redirect(path))
+            .unwrap_or("/")
+            .to_string();
+
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .entropy();
+        let callback_url = self.direct_social_callback_url(&provider.id);
+        let mut client =
+            UpstreamOidcClient::new(provider.clone(), callback_url, Arc::clone(&entropy));
+        if provider.discovery_url.is_some() {
+            let mut dc = crate::shared::discovery::DiscoveryClient::default();
+            client
+                .discover_and_configure(&mut dc)
+                .await
+                .map_err(|e| IdpError::BadRequest(format!("discovery: {e}")))?;
+        } else {
+            client
+                .configure()
+                .map_err(|e| IdpError::BadRequest(format!("oauth config: {e}")))?;
+        }
+
+        let nonce = if provider.provider_type == ProviderType::Oidc {
+            Some(
+                crate::shared::oauth::OAuthManager::generate_nonce(entropy.as_ref())
+                    .map_err(|e| IdpError::Internal(e.to_string()))?,
+            )
+        } else {
+            None
+        };
+
+        let upstream_state = crate::shared::oauth::OAuthManager::generate_state(entropy.as_ref())
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+        let (auth_url, pkce) = client
+            .authorize_url_with_nonce(&upstream_state, nonce.as_deref())
+            .map_err(|e| IdpError::Internal(format!("authorize url: {e}")))?;
+
+        self.pending_sign_in_store
+            .insert(&UpstreamAuthSession::new(
+                upstream_state,
+                provider.id.clone(),
+                Some(pkce.code_verifier),
+                nonce,
+                Some(return_to),
+                self.config.social_auth_ttl.as_secs(),
+                &self.ctx,
+            ))
+            .await
+            .map_err(|e| IdpError::Internal(format!("session store: {e}")))?;
+
+        Ok(HandlerResponse::redirect(&auth_url))
+    }
+
+    /// Exchange an upstream authorization code, verify any OIDC ID token,
+    /// fetch userinfo, and provision or link the local user account.
+    async fn exchange_and_provision_social_user(
+        &self,
+        provider: &UpstreamProvider,
+        callback_url: String,
+        code: &str,
+        code_verifier: Option<&str>,
+        expected_nonce: Option<&str>,
+    ) -> Result<String, IdpError> {
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .entropy();
+        let mut client = UpstreamOidcClient::new(provider.clone(), callback_url, entropy);
+        if provider.discovery_url.is_some() {
+            let mut dc = crate::shared::discovery::DiscoveryClient::default();
+            client
+                .discover_and_configure(&mut dc)
+                .await
+                .map_err(|e| IdpError::BadRequest(format!("discovery: {e}")))?;
+        } else {
+            client
+                .configure()
+                .map_err(|e| IdpError::BadRequest(format!("oauth config: {e}")))?;
+        }
+
+        // A confidential client proves its identity at the token endpoint with
+        // its secret. A public client (PKCE only) has none. The secret never
+        // enters a log line or an error message.
+        let client_secret = match self.provider_service.as_ref() {
+            Some(service) => service
+                .decrypt_provider_secret(provider)
+                .map_err(|e| IdpError::Internal(format!("provider secret: {e}")))?,
+            None if provider.client_secret_ciphertext.is_some() => {
+                return Err(IdpError::Internal(
+                    "the provider has a client secret, but the IdP holds no ProviderService".into(),
+                ));
+            }
+            None => None,
+        };
+        let token = client
+            .exchange_code(
+                code,
+                code_verifier,
+                client_secret.as_ref().map(|secret| secret.as_str()),
+            )
+            .await
+            .map_err(|e| IdpError::BadRequest(format!("token exchange: {e}")))?;
+
+        if provider.provider_type == ProviderType::Oidc {
+            self.verify_id_token(&client, provider, &token, expected_nonce)
+                .await?;
+        }
+
+        let mut profile = client
+            .fetch_userinfo(&token.access_token)
+            .await
+            .map_err(|e| IdpError::BadRequest(format!("userinfo: {e}")))?;
+
+        // GitHub returns `null` for a private email. Its email list is the
+        // authoritative source, so read it and never invent an address.
+        if provider.id.eq_ignore_ascii_case("github") && profile.email.is_none() {
+            let emails = client
+                .fetch_github_emails(&token.access_token)
+                .await
+                .map_err(|e| IdpError::BadRequest(format!("github emails: {e}")))?;
+            if let Some(email) = select_github_email(&emails) {
+                profile.email = Some(email);
+                profile.email_verified = true;
+            }
+        }
+
+        let provisioning =
+            ProvisioningService::new(Arc::clone(&self.storage.query_store), self.ctx.clone());
+        let provisioned = provisioning
+            .provision(provider, &profile)
+            .await
+            .map_err(|e| IdpError::Internal(format!("provisioning: {e}")))?;
+        Ok(provisioned.user_id().to_string())
+    }
+
+    /// Complete direct first-party social login: `GET /auth/v1/social/{id}/callback`.
+    ///
+    /// Atomically consumes the single-use OAuth state, validates the provider,
+    /// exchanges the code with PKCE, verifies any OIDC ID token, provisions or
+    /// links the account, sets the browser session cookie, and redirects.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError`] if state is missing/replayed/tampered, PKCE or ID
+    /// token validation fails, or upstream exchange fails.
+    #[tracing::instrument(skip_all)]
+    pub async fn social_direct_callback(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        if !self.social_login_enabled {
+            return Err(IdpError::BadRequest("social login not configured".into()));
+        }
+        let requested_id = extract_social_provider_param(&req.request_url.url)
+            .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        let query = extract_query(&req.request_url.url);
+        if let Some(err_code) = query_param(&query, "error") {
+            return Err(IdpError::BadRequest(format!(
+                "upstream provider returned error: {err_code}"
+            )));
+        }
+        let code = query_param(&query, "code")
+            .ok_or_else(|| IdpError::BadRequest("Missing 'code' query param".into()))?;
+        let state = query_param(&query, "state")
+            .ok_or_else(|| IdpError::BadRequest("Missing 'state' query param".into()))?;
+
+        let session = self
+            .pending_sign_in_store
+            .take(state, &self.ctx)
+            .await
+            .map_err(|e| IdpError::BadRequest(format!("session: {e}")))?;
+
+        if !social_provider_ids_match(&requested_id, &session.provider_id) {
+            return Err(IdpError::BadRequest(
+                "callback provider does not match login session".into(),
+            ));
+        }
+
+        let provider =
+            lookup_upstream_provider(self.storage.query_store.as_ref(), &session.provider_id)
+                .await
+                .map_err(|e| IdpError::Internal(format!("provider lookup: {e}")))?
+                .ok_or_else(|| {
+                    IdpError::NotFound(format!("unknown provider: {}", session.provider_id))
+                })?;
+
+        let user_id = self
+            .exchange_and_provision_social_user(
+                &provider,
+                self.direct_social_callback_url(&provider.id),
+                code,
+                session.code_verifier.as_deref(),
+                session.nonce.as_deref(),
+            )
+            .await?;
+
+        let pending = PendingLogin {
+            auth_method: "social_session".into(),
+            client_id: None,
+            redirect_uri: session.redirect_to.clone(),
+            state: session.app_state.clone(),
+            nonce: session.nonce.clone(),
+        };
+        self.complete_login(&user_id, pending, req).await
+    }
+
     /// Verify the OIDC ID token of a token response.
     ///
     /// The token must exist, carry a valid signature from a key in the
@@ -2617,6 +2919,14 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .await
             .map_err(|e| IdpError::BadRequest(format!("session: {e}")))?;
 
+        if let Some(callback_provider) = query_param(&query, "provider") {
+            if !social_provider_ids_match(callback_provider, &session.provider_id) {
+                return Err(IdpError::BadRequest(
+                    "callback provider does not match login session".into(),
+                ));
+            }
+        }
+
         let provider =
             lookup_upstream_provider(self.storage.query_store.as_ref(), &session.provider_id)
                 .await
@@ -2625,83 +2935,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                     IdpError::NotFound(format!("unknown provider: {}", session.provider_id))
                 })?;
 
-        // Build configured client, exchange code, fetch userinfo. The token
-        // form must carry the same redirect URI as the authorize request.
-        let entropy = self
-            .ctx
-            .require_env()
-            .map_err(|e| IdpError::Internal(e.to_string()))?
-            .entropy();
-        let mut client = UpstreamOidcClient::new(
-            provider.clone(),
-            self.upstream_callback_url(&session.provider_id),
-            entropy,
-        );
-        if provider.discovery_url.is_some() {
-            let mut dc = crate::shared::discovery::DiscoveryClient::default();
-            client
-                .discover_and_configure(&mut dc)
-                .await
-                .map_err(|e| IdpError::BadRequest(format!("discovery: {e}")))?;
-        } else {
-            client
-                .configure()
-                .map_err(|e| IdpError::BadRequest(format!("oauth config: {e}")))?;
-        }
-
-        // A confidential client proves its identity at the token endpoint with
-        // its secret. A public client (PKCE only) has none. The secret never
-        // enters a log line or an error message.
-        let client_secret = match self.provider_service.as_ref() {
-            Some(service) => service
-                .decrypt_provider_secret(&provider)
-                .map_err(|e| IdpError::Internal(format!("provider secret: {e}")))?,
-            None if provider.client_secret_ciphertext.is_some() => {
-                return Err(IdpError::Internal(
-                    "the provider has a client secret, but the IdP holds no ProviderService".into(),
-                ));
-            }
-            None => None,
-        };
-        let token = client
-            .exchange_code(
+        let user_id = self
+            .exchange_and_provision_social_user(
+                &provider,
+                self.upstream_callback_url(&session.provider_id),
                 code,
                 session.code_verifier.as_deref(),
-                client_secret.as_ref().map(|secret| secret.as_str()),
+                session.nonce.as_deref(),
             )
-            .await
-            .map_err(|e| IdpError::BadRequest(format!("token exchange: {e}")))?;
-
-        if provider.provider_type == ProviderType::Oidc {
-            self.verify_id_token(&client, &provider, &token, session.nonce.as_deref())
-                .await?;
-        }
-
-        let mut profile = client
-            .fetch_userinfo(&token.access_token)
-            .await
-            .map_err(|e| IdpError::BadRequest(format!("userinfo: {e}")))?;
-
-        // GitHub returns `null` for a private email. Its email list is the
-        // authoritative source, so read it and never invent an address.
-        if provider.id.eq_ignore_ascii_case("github") && profile.email.is_none() {
-            let emails = client
-                .fetch_github_emails(&token.access_token)
-                .await
-                .map_err(|e| IdpError::BadRequest(format!("github emails: {e}")))?;
-            if let Some(email) = select_github_email(&emails) {
-                profile.email = Some(email);
-                profile.email_verified = true;
-            }
-        }
-
-        let provisioning =
-            ProvisioningService::new(Arc::clone(&self.storage.query_store), self.ctx.clone());
-        let provisioned = provisioning
-            .provision(&provider, &profile)
-            .await
-            .map_err(|e| IdpError::Internal(format!("provisioning: {e}")))?;
-        let user_id = provisioned.user_id().to_string();
+            .await?;
 
         let pending = PendingLogin {
             auth_method: "social".into(),
@@ -3426,6 +3668,9 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 Box::pin(self.audit_door(route, &caller, req, || self.email_otp_verify(ctx, req)))
                     .await
             }
+            Route::SocialProviders => self.social_providers(ctx, req).await,
+            Route::SocialAuthorize => self.social_direct_authorize(ctx, req).await,
+            Route::SocialCallback => self.social_direct_callback(ctx, req).await,
             Route::AdminListProviders => self.admin_list_providers(ctx, req).await,
             Route::AdminCreateProvider => {
                 Box::pin(
@@ -3533,13 +3778,26 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             }
             Route::TenantInvitationsAccept => {
                 Box::pin(self.audit_door(route, &caller, req, || {
-                    multitenancy::tenant_invitations_accept(&self.storage, &self.ctx, req)
+                    multitenancy::tenant_invitations_accept(
+                        &self.config,
+                        &self.storage,
+                        self.provider_service.as_ref(),
+                        &self.ctx,
+                        req,
+                    )
                 }))
                 .await
             }
             Route::TenantInvitationsActivate => {
                 Box::pin(self.audit_door(route, &caller, req, || {
-                    multitenancy::tenant_invitations_activate(&self.storage, &self.ctx, req)
+                    multitenancy::tenant_invitations_activate(
+                        &self.config,
+                        &self.storage,
+                        self.provider_service.as_ref(),
+                        &self.pending_sign_in_store,
+                        &self.ctx,
+                        req,
+                    )
                 }))
                 .await
             }
@@ -3689,8 +3947,63 @@ fn select_github_email(emails: &[crate::shared::upstream_client::GithubEmail]) -
         .map(|e| e.email.clone())
 }
 
-/// Look up an upstream provider by slug from the `IdP` database.
+/// Extract the `{id}` segment from `/auth/v1/social/{id}/authorize` or `/auth/v1/social/{id}/callback`.
+fn extract_social_provider_param(url: &str) -> Option<String> {
+    let path = url.split('?').next().unwrap_or(url);
+    let rest = path.strip_prefix("/auth/v1/social/")?;
+    let id = rest.split('/').next()?;
+    if id.is_empty() {
+        return None;
+    }
+    Some(id.to_ascii_lowercase())
+}
+
+/// Check that two social provider identifiers refer to the same provider,
+/// treating legacy `twitter` as an alias for `x`.
+fn social_provider_ids_match(a: &str, b: &str) -> bool {
+    let canonical = |raw: &str| {
+        let lower = raw.trim().to_ascii_lowercase();
+        if lower == "twitter" {
+            "x".to_string()
+        } else {
+            lower
+        }
+    };
+    canonical(a) == canonical(b)
+}
+
+/// Reject open redirects by requiring a single-slash relative path without control chars.
+fn is_safe_relative_redirect(path: &str) -> bool {
+    path.starts_with('/')
+        && !path.starts_with("//")
+        && !path.contains('\\')
+        && !path.contains('\r')
+        && !path.contains('\n')
+}
+
+/// Look up an upstream provider by slug from the `IdP` database, with
+/// fallback alias lookup between `x` and legacy `twitter`.
 async fn lookup_upstream_provider(
+    qs: &dyn QueryStore,
+    id: &str,
+) -> Result<Option<UpstreamProvider>, String> {
+    if let Some(found) = lookup_upstream_provider_exact(qs, id).await? {
+        return Ok(Some(found));
+    }
+    let alias = if id.eq_ignore_ascii_case("x") {
+        Some("twitter")
+    } else if id.eq_ignore_ascii_case("twitter") {
+        Some("x")
+    } else {
+        None
+    };
+    if let Some(alt) = alias {
+        return lookup_upstream_provider_exact(qs, alt).await;
+    }
+    Ok(None)
+}
+
+async fn lookup_upstream_provider_exact(
     qs: &dyn QueryStore,
     id: &str,
 ) -> Result<Option<UpstreamProvider>, String> {

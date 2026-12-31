@@ -184,7 +184,7 @@ impl<QS: QueryStore + ?Sized + 'static> ProvisioningService<QS> {
         }
 
         // 3. Create new local user
-        let user_id = self.create_user(profile).await?;
+        let user_id = self.create_user(provider, profile).await?;
         self.create_link(provider, &profile.sub, &user_id).await?;
         Ok(ProvisioningResult::Created {
             user_id,
@@ -269,7 +269,11 @@ impl<QS: QueryStore + ?Sized + 'static> ProvisioningService<QS> {
         Ok(())
     }
 
-    async fn create_user(&self, profile: &UpstreamProfile) -> Result<String, ProvisioningError> {
+    async fn create_user(
+        &self,
+        provider: &UpstreamProvider,
+        profile: &UpstreamProfile,
+    ) -> Result<String, ProvisioningError> {
         let user_id = self
             .ctx
             .require_env()
@@ -277,7 +281,16 @@ impl<QS: QueryStore + ?Sized + 'static> ProvisioningService<QS> {
             .ids()
             .next_id()
             .to_string();
-        let email = profile.email.clone().unwrap_or_default();
+        let email = match profile.email.as_deref().map(str::trim) {
+            Some(addr) if !addr.is_empty() => addr.to_ascii_lowercase(),
+            _ if provider.id.eq_ignore_ascii_case("x") => {
+                // X does not always return an email address. Assign a deterministic
+                // non-routable local placeholder so multiple email-less X accounts
+                // never collide on the UNIQUE users.email constraint.
+                format!("x+{}@users.noreply.local", profile.sub.trim())
+            }
+            _ => String::new(),
+        };
         let username = profile
             .name
             .as_deref()

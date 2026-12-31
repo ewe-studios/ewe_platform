@@ -112,6 +112,8 @@ manifests = [
   "backends/foundation_auth/examples/cf-login-app/Cargo.toml",
   "backends/foundation_auth/examples/cf-multitenant-auth-app/Cargo.toml",
   "backends/foundation_sandbox/examples/cf-sandbox-demo/Cargo.toml",
+  "backends/foundation_secrets/examples/cf-private-secrets-worker/Cargo.toml",
+  "backends/foundation_secrets/worker/Cargo.toml",
   "backends/foundation_core/examples/cf-valtron-counter/Cargo.toml",
   "backends/foundation_durables/examples/cf-promise/Cargo.toml",
 ]
@@ -592,6 +594,16 @@ wasm-runs = [
   "--no-default-features --features wasm-bindgen-session,turso",
   # The portable identity provider server core and pure-Rust WebAuthn verifier.
   "--no-default-features --features server,wasm,webauthn",
+]
+
+[packages.foundation_secrets]
+fmt = "enforce"
+clippy-deny-warnings = true
+wasm = "enforce"
+wasm-runs = [
+  "--no-default-features --features wasm",
+  "--no-default-features --features wasm,wasm-kek",
+  "--no-default-features --features worker",
 ]
 
 [packages.foundation_email]
