@@ -21,6 +21,8 @@ mod dropdown_button;
 mod editor;
 mod empty;
 #[cfg(feature = "stories")]
+mod explorer_ownership_gate;
+#[cfg(feature = "stories")]
 mod explorer_stories;
 mod form;
 mod input;

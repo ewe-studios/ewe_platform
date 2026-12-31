@@ -207,6 +207,14 @@ This file contains project rules. The shared agent configuration is in `.agents/
       Covered files include `shell.css`, `explorer.css`, `explorer.js`, and `native-theme.json`.
       Execute the full Web acceptance suite across all components before completion.
 
+24. **Keep `ComponentExplorer` a thin story showcase; build all reusable user interface (UI) in `foundation_ui`.**
+    Place all reusable components, state machines, Web component Cascading Style Sheets (CSS), and native theme tokens in `backends/foundation_ui/src/components/` and `backends/foundation_ui/src/theme/`.
+    Never place reusable component logic or component styles in `backends/foundation_ui/src/stories/explorer/panels/` or `backends/foundation_ui/examples/component_explorer/web/shell.css`.
+    Keep `backends/foundation_ui/src/theme/native-theme.json`, `src/theme/css.rs`, and `src/theme/components.css` as the single source of truth for themes and component CSS.
+    Implement platform-specific rendering through `RenderPlatform` (`web`, `desktop`, `mobile`, with `ctx.platform()`) or typed component options in `src/components/`.
+    Never add `&mut Html` post-processing walkers, hand-rolled floating dropdowns, or panel-level `Platform` and `MountSurface` workarounds in `stories/explorer/panels/`.
+    The automated `explorer_ownership_gate` acceptance test in `backends/foundation_ui/tests/acceptance/explorer_ownership_gate.rs` enforces these rules on every test run and Continuous Integration (CI) build.
+
 ---
 
 ## Migration Notice
