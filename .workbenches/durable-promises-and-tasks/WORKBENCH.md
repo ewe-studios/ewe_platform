@@ -1,7 +1,7 @@
 ---
 workbench: durable-promises-and-tasks
 created: 2026-12-21
-status: active
+status: completed
 stack: [rust]
 ---
 
@@ -23,17 +23,17 @@ See the [owner goal](GOAL.md).
 | 06 | Story 5: Child steps and handles | story | 05 | complete |
 | 07 | Story 6: Audit log and history | story | 06 | complete |
 | 08 | Story 7: Authoritative durable promise server | story | 07 | complete (merged to `master`, live Cloudflare Edge verified) |
-| 09 | Story 8: Delayed promises and schedules | story | 08 | complete (PR #3057) |
-| 10 | Story 9: Retries and quarantine | story | 09 | complete (PR #3057) |
-| 11 | Story 10: Ancestry group identifier | story | 10 | complete (PR #3057) |
-| 12 | Story 11: Module alignment and Durable Streams hosts (`foundation_durables`) | story | 11 | complete |
-| 13 | Story 12: Cron holiday calendars and active date windows | story | 12 | complete |
-| 14 | Story 13: External triggers and operational Dead-Letter Queue (DLQ) metrics | story | 13 | complete |
-| 15 | Story 14: Server hooks and durable event streams | story | 14 | complete |
-| 16 | Story 15: Content-Addressed Storage (CAS) document attachments | story | 15 | complete |
-| 17 | Story 16: Action routing, scope isolation, and live authorization | story | 16 | complete |
-| 18 | Story 17: Durable `agentic_v2` runtime and `agentrpc` v2 facade | story | 17 | complete |
-| 19 | Story 18: Comprehensive runnable examples and `cf-promise` showcase | story | 18 | complete |
+| 09 | Story 8: Delayed promises and schedules | story | 08 | complete (PR #3057, PR #3070) |
+| 10 | Story 9: Retries and quarantine | story | 09 | complete (PR #3057, PR #3070) |
+| 11 | Story 10: Ancestry group identifier | story | 10 | complete (PR #3057, PR #3070) |
+| 12 | Story 11: Module alignment and Durable Streams hosts (`foundation_durables`) | story | 11 | complete (PR #3070) |
+| 13 | Story 12: Cron holiday calendars and active date windows | story | 12 | complete (PR #3070) |
+| 14 | Story 13: External triggers and operational Dead-Letter Queue (DLQ) metrics | story | 13 | complete (PR #3070) |
+| 15 | Story 14: Server hooks and durable event streams | story | 14 | complete (PR #3070) |
+| 16 | Story 15: Content-Addressed Storage (CAS) document attachments | story | 15 | complete (PR #3070) |
+| 17 | Story 16: Action routing, scope isolation, and live authorization | story | 16 | complete (PR #3070) |
+| 18 | Story 17: Durable `agentic_v2` runtime and `agentrpc` v2 facade | story | 17 | complete (PR #3070) |
+| 19 | Story 18: Comprehensive runnable examples and `cf-promise` showcase | story | 18 | complete (PR #3070, PR #3073) |
 
 ## Skills
 
@@ -68,6 +68,7 @@ Resolve paths from the installed ewe-skills package.
 ## Current focus
 
 All 18 stories are complete and verified.
-Stories 1 through 7 are merged to `master`.
-Stories 8 through 18 are complete on their feature branches with runnable examples and full verification.
+Stories 1 through 7 merge to `master` in earlier Pull Requests (PRs).
+Stories 8 through 18 merge to `master` via PR #3070.
+Builders, examples, and guides merge to `master` via PR #3073.
 See [progress](progress.md).
