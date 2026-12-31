@@ -7,6 +7,12 @@ version = "1.7.12"
 backend = "aqua:rhysd/actionlint"
 specifiers = ["1.7.12"]
 
+[tools.actionlint."platforms.linux-arm64"]
+checksum = "sha256:325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6"
+url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/384924897"
+provenance = "github-attestations"
+
 [tools.actionlint."platforms.linux-x64"]
 checksum = "sha256:8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
 url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz"
@@ -30,6 +36,11 @@ version = "2.9.7"
 backend = "aqua:denoland/deno"
 specifiers = ["2.9.7"]
 
+[tools."aqua:denoland/deno"."platforms.linux-arm64"]
+checksum = "sha256:c832298b1ad4422481334855f6003e0f54145762c5a134f20a489511d2f65bbf"
+url = "https://github.com/denoland/deno/releases/download/v2.9.7/deno-aarch64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/568418344"
+
 [tools."aqua:denoland/deno"."platforms.linux-x64"]
 checksum = "sha256:c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490"
 url = "https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-unknown-linux-gnu.zip"
@@ -51,6 +62,12 @@ url = "https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-pc-
 version = "1.25.2"
 backend = "aqua:cargo-bins/cargo-binstall"
 specifiers = ["1.25.2"]
+
+[tools.cargo-binstall."platforms.linux-arm64"]
+checksum = "sha256:de0877ebf0ccf3e6901c1a2b0d33a3033acba0555df2cd4ca0fde1566577b9f9"
+url = "https://github.com/cargo-bins/cargo-binstall/releases/download/v1.25.2/cargo-binstall-aarch64-unknown-linux-gnu.tgz"
+url_api = "https://api.github.com/repos/cargo-bins/cargo-binstall/releases/assets/615575955"
+provenance = "github-attestations"
 
 [tools.cargo-binstall."platforms.linux-x64"]
 checksum = "sha256:2b8687cb3297d335efdac1ee839fab47ac4c2b8f5f90b9e290aa7ba52f607803"
@@ -90,6 +107,11 @@ version = "3.31.12"
 backend = "aqua:Kitware/CMake"
 specifiers = ["3.31.12"]
 
+[tools.cmake."platforms.linux-arm64"]
+checksum = "sha256:83f8fd91d2038a56556e1400390fcfe42f79602940c494f6c6f1cdae7f9e7f40"
+url = "https://github.com/Kitware/CMake/releases/download/v3.31.12/cmake-3.31.12-linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/Kitware/CMake/releases/assets/400960659"
+
 [tools.cmake."platforms.linux-x64"]
 checksum = "sha256:0dc2e9a6860f06bf10bd8fadc03e35d9eeb4df46e33763a7e480e987758f385c"
 url = "https://github.com/Kitware/CMake/releases/download/v3.31.12/cmake-3.31.12-linux-x86_64.tar.gz"
@@ -112,6 +134,11 @@ version = "version_133"
 backend = "github:WebAssembly/binaryen"
 specifiers = ["version_133"]
 
+[tools."github:WebAssembly/binaryen"."platforms.linux-arm64"]
+checksum = "sha256:89c07ea56faf38d0fbecf36ca8ec0721756716185f265b568e133d427f299bf8"
+url = "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-aarch64-linux.tar.gz"
+url_api = "https://api.github.com/repos/WebAssembly/binaryen/releases/assets/580038503"
+
 [tools."github:WebAssembly/binaryen"."platforms.linux-x64"]
 checksum = "sha256:2dc9c7813f5375db93d96ead4b78222fcc3e2677bbb832297af4797782a37489"
 url = "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-linux.tar.gz"
@@ -133,6 +160,11 @@ url = "https://github.com/WebAssembly/binaryen/releases/download/version_133/bin
 version = "4.1.2"
 backend = "github:bbqsrc/cargo-ndk"
 specifiers = ["4.1.2"]
+
+[tools."github:bbqsrc/cargo-ndk"."platforms.linux-arm64"]
+checksum = "sha256:87ff3bf1fa9dfe630b4037f3ce90b3ab9af90477b8dfc772208e466cbcaa4e57"
+url = "https://github.com/bbqsrc/cargo-ndk/releases/download/v4.1.2/cargo-ndk-aarch64-unknown-linux-gnu-v4.1.2.tgz"
+url_api = "https://api.github.com/repos/bbqsrc/cargo-ndk/releases/assets/280972295"
 
 [tools."github:bbqsrc/cargo-ndk"."platforms.linux-x64"]
 checksum = "sha256:9451622c4567e8abb2c8005001855e32901c0b716ccdd3a173a4375fd03426e1"
@@ -159,6 +191,11 @@ version = "25.9.23"
 backend = "github:google/flatbuffers"
 specifiers = ["25.9.23"]
 
+[tools."github:google/flatbuffers"."platforms.linux-arm64"]
+checksum = "sha256:de0c6ad114a5a686ecf64322528c602c7d4512446a93f290f54f00ee5abea487"
+url = "https://github.com/google/flatbuffers/releases/download/v25.9.23/Linux.flatc.binary.g%2B%2B-13.zip"
+url_api = "https://api.github.com/repos/google/flatbuffers/releases/assets/296660860"
+
 [tools."github:google/flatbuffers"."platforms.linux-x64"]
 checksum = "sha256:de0c6ad114a5a686ecf64322528c602c7d4512446a93f290f54f00ee5abea487"
 url = "https://github.com/google/flatbuffers/releases/download/v25.9.23/Linux.flatc.binary.g%2B%2B-13.zip"
@@ -183,6 +220,12 @@ url_api = "https://api.github.com/repos/google/flatbuffers/releases/assets/29666
 version = "0.2.130"
 backend = "github:wasm-bindgen/wasm-bindgen"
 specifiers = ["0.2.130"]
+
+[tools."github:wasm-bindgen/wasm-bindgen"."platforms.linux-arm64"]
+checksum = "sha256:cc8dd8e90aa9111758168d30c63a14b7f0276997d9d60d3e160a1fb5e7d3b919"
+url = "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/wasm-bindgen/wasm-bindgen/releases/assets/691140661"
+provenance = "github-attestations"
 
 [tools."github:wasm-bindgen/wasm-bindgen"."platforms.linux-x64"]
 checksum = "sha256:9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f"
@@ -213,6 +256,11 @@ version = "0.15.0"
 backend = "github:wasm-bindgen/wasm-pack"
 specifiers = ["0.15.0"]
 
+[tools."github:wasm-bindgen/wasm-pack"."platforms.linux-arm64"]
+checksum = "sha256:e17ef0806381c3a0acb9c9ddad643a49facaa5a2ecf657a421d4d8f3357a24b7"
+url = "https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.0/wasm-pack-v0.15.0-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/wasm-bindgen/wasm-pack/releases/assets/420850444"
+
 [tools."github:wasm-bindgen/wasm-pack"."platforms.linux-x64"]
 checksum = "sha256:c09f971ecaed9a2efc80fdcea7a00ef6b53c7fadc8c57d1f61b53a6aa66b668a"
 url = "https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.0/wasm-pack-v0.15.0-x86_64-unknown-linux-musl.tar.gz"
@@ -234,6 +282,11 @@ url = "https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.0/wasm-
 version = "9.9.1"
 backend = "aqua:gradle/gradle-distributions"
 specifiers = ["9.9.1"]
+
+[tools.gradle."platforms.linux-arm64"]
+checksum = "sha256:d8a18a7a841dd5df825d35a685fad6f2d7f12ac0c280e57b67c27b4a520ba228"
+url = "https://github.com/gradle/gradle-distributions/releases/download/v9.9.1/gradle-9.9.1-bin.zip"
+url_api = "https://api.github.com/repos/gradle/gradle-distributions/releases/assets/732145113"
 
 [tools.gradle."platforms.linux-x64"]
 checksum = "sha256:d8a18a7a841dd5df825d35a685fad6f2d7f12ac0c280e57b67c27b4a520ba228"
@@ -284,6 +337,10 @@ version = "temurin-25.0.5+8.0.LTS"
 backend = "core:java"
 specifiers = ["temurin-25.0.5+8.0.LTS"]
 
+[tools.java."platforms.linux-arm64"]
+checksum = "sha256:bb5b2ded252f21c6090cf780b0a408ad0d83bbb557e702955643557f13231880"
+url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jdk_aarch64_linux_hotspot_25.0.5_8.tar.gz"
+
 [tools.java."platforms.linux-x64"]
 checksum = "sha256:68982529869257d0ee6b824ec5aa270ff8b118bb438670da0b97ebdab178d7fb"
 url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5%2B8/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5_8.tar.gz"
@@ -307,6 +364,11 @@ specifiers = ["2.4.21"]
 
 [tools.kotlin.options]
 asset_pattern = "kotlin-compiler-*.zip"
+
+[tools.kotlin."platforms.linux-arm64"]
+checksum = "sha256:7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd"
+url = "https://github.com/JetBrains/kotlin/releases/download/v2.4.21/kotlin-compiler-2.4.21.zip"
+url_api = "https://api.github.com/repos/JetBrains/kotlin/releases/assets/621287401"
 
 [tools.kotlin."platforms.linux-x64"]
 checksum = "sha256:7cc140e76daf416a0424a5557f99afd7ca89ebd463ea1101261e3e01c33e75cd"
@@ -333,6 +395,11 @@ version = "1.13.2"
 backend = "aqua:ninja-build/ninja"
 specifiers = ["1.13.2"]
 
+[tools.ninja."platforms.linux-arm64"]
+checksum = "sha256:fd2cacc8050a7f12a16a2e48f9e06fca5c14fc4c2bee2babb67b58be17a607fc"
+url = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux-aarch64.zip"
+url_api = "https://api.github.com/repos/ninja-build/ninja/releases/assets/318864579"
+
 [tools.ninja."platforms.linux-x64"]
 checksum = "sha256:5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6"
 url = "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux.zip"
@@ -355,6 +422,10 @@ version = "24.21.0"
 backend = "core:node"
 specifiers = ["24.21.0"]
 
+[tools.node."platforms.linux-arm64"]
+checksum = "sha256:724282c3b43aec998aa9527380465b45d229e021b58035f5f4f63095eabfe5d5"
+url = "https://nodejs.org/dist/v24.21.0/node-v24.21.0-linux-arm64.tar.gz"
+
 [tools.node."platforms.linux-x64"]
 checksum = "sha256:6e1db87ef58b8819e5d5402eff1536491b18edd8eb7bee5ef7897876e88dc5ff"
 url = "https://nodejs.org/dist/v24.21.0/node-v24.21.0-linux-x64.tar.gz"
@@ -375,6 +446,11 @@ url = "https://nodejs.org/dist/v24.21.0/node-v24.21.0-win-x64.zip"
 version = "0.116.1"
 backend = "aqua:nushell/nushell"
 specifiers = ["0.116.1"]
+
+[tools.nushell."platforms.linux-arm64"]
+checksum = "sha256:e7bbb1639253fb83e2391600b957ba3e918f04a2c81850e9f30a68cb1ef20ef8"
+url = "https://github.com/nushell/nushell/releases/download/0.116.1/nu-0.116.1-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/nushell/nushell/releases/assets/610027667"
 
 [tools.nushell."platforms.linux-x64"]
 checksum = "sha256:d6d8ace4be491ed8abba4026e73b60c0470b4671d7039307e7d772282ef863da"
@@ -398,6 +474,11 @@ version = "2.30.1"
 backend = "aqua:jdx/pitchfork"
 specifiers = ["2.30.1"]
 
+[tools.pitchfork."platforms.linux-arm64"]
+checksum = "sha256:b20bdf5bf3e1f5d7ec227e67a493f1966a6f8967e78bbff702c331f77739b2a3"
+url = "https://github.com/jdx/pitchfork/releases/download/v2.30.1/pitchfork-aarch64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/pitchfork/releases/assets/620131164"
+
 [tools.pitchfork."platforms.linux-x64"]
 checksum = "sha256:cc2aa26c9d3c0833bfa16d79f8ae167bd7d88a708b489322296286517643a1c4"
 url = "https://github.com/jdx/pitchfork/releases/download/v2.30.1/pitchfork-x86_64-unknown-linux-gnu.tar.gz"
@@ -415,6 +496,11 @@ url = "https://github.com/jdx/pitchfork/releases/download/v2.30.1/pitchfork-x86_
 version = "10.34.6"
 backend = "aqua:pnpm/pnpm"
 specifiers = ["10.34.6"]
+
+[tools.pnpm."platforms.linux-arm64"]
+checksum = "sha256:5e18e460aec11c0d39b345a732fbbdee0811354f6f384e2da230c6438ae2137c"
+url = "https://github.com/pnpm/pnpm/releases/download/v10.34.6/pnpm-linux-arm64"
+url_api = "https://api.github.com/repos/pnpm/pnpm/releases/assets/596100723"
 
 [tools.pnpm."platforms.linux-x64"]
 checksum = "sha256:1bdfa04c3acbbf019befa4cf51f73f1de2729f4a513f737d1295905277f3b9cf"
@@ -464,6 +550,11 @@ version = "3.12.15"
 backend = "core:python"
 specifiers = ["3.12.15"]
 
+[tools.python."platforms.linux-arm64"]
+checksum = "sha256:b4567aa5a11f51b540c4dfd9e082ebf23e554f8ac17b85caa6cea23e83693394"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
+provenance = "github-attestations"
+
 [tools.python."platforms.linux-x64"]
 checksum = "sha256:731af898886c5f821890dc901eca3c651cca8e51fa7308c159d12a1194aeac91"
 url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261003/cpython-3.12.15%2B20261003-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
@@ -486,6 +577,11 @@ version = "0.18.0"
 backend = "aqua:mozilla/sccache"
 specifiers = ["0.18.0"]
 
+[tools.sccache."platforms.linux-arm64"]
+checksum = "sha256:2b3284d5da3b46a47dc4229e75bb7b88ac4aa99c8d754fb7d2f84997e5a4354a"
+url = "https://github.com/mozilla/sccache/releases/download/v0.18.0/sccache-v0.18.0-aarch64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/mozilla/sccache/releases/assets/563129830"
+
 [tools.sccache."platforms.linux-x64"]
 checksum = "sha256:45f1447fbe231e3037bde351ef70677dd212216c8d62ae7ca409fecc4d6acc89"
 url = "https://github.com/mozilla/sccache/releases/download/v0.18.0/sccache-v0.18.0-x86_64-unknown-linux-musl.tar.gz"
@@ -507,6 +603,12 @@ url = "https://github.com/mozilla/sccache/releases/download/v0.18.0/sccache-v0.1
 version = "49.0.2"
 backend = "aqua:bytecodealliance/wasmtime"
 specifiers = ["49.0.2"]
+
+[tools.wasmtime."platforms.linux-arm64"]
+checksum = "sha256:ca14988c6da3d92512bd9c3bad6cbd06b1f5743b6911a9e709f1a6fa30637d7f"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v49.0.2/wasmtime-v49.0.2-aarch64-linux.tar.xz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/606056495"
+provenance = "github-attestations"
 
 [tools.wasmtime."platforms.linux-x64"]
 checksum = "sha256:a4d6e9e3a5a60f527cf7793d674c48930c80c2e8977995b8a275cad3254b9322"
