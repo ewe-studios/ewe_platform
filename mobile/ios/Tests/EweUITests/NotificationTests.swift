@@ -47,6 +47,10 @@ final class NotificationTests: XCTestCase {
     #if os(iOS)
       XCTAssertTrue(EweScreen.isHiddenDesktopElement(diffPlus))
     #endif
+
+    let expireButton = NodeRecord(14, .button)
+    expireButton.props[.utilityClasses] = .text("toast-expire")
+    XCTAssertTrue(EweScreen.isHiddenDesktopElement(expireButton))
   }
 
   @MainActor func testNativeNotificationCommandDispatchesToCommandHostAndCenter() throws {

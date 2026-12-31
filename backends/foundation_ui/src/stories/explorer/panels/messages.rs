@@ -260,7 +260,9 @@ fn field<const SERVER: bool, T>(
             state.copied = Some(event.input_value.clone());
             return site.refresh::<SERVER>(ctx, document, "Clipboard", &["clipboard-confirmation"]);
         }
-        if event.event_name != "change" || !site.owns(document, CLIPBOARD, event) {
+        if !matches!(event.event_name.as_str(), "change" | "input")
+            || !site.owns(document, CLIPBOARD, event)
+        {
             return Err(input_error("Edit the named message sample field"));
         }
         document.panel_state.messages.copy_source = Some(event.input_value.clone());

@@ -1,6 +1,6 @@
 //! Verify Combobox behavior through the shared executable specification.
 
-#[cfg(feature = "server")]
+#[cfg(feature = "android-acceptance")]
 mod android;
 mod dsl;
 #[cfg(all(feature = "ios-acceptance", target_os = "macos"))]

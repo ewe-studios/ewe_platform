@@ -162,6 +162,33 @@ This file contains project rules. The shared agent configuration is in `.agents/
     Verify the documented steps against the implementation and record the platform and result.
     Keep the workflow open until its guide and matching verification exist.
 
+21. **Never bootstrap golden visual references from the platform under test.**
+    Never run `EWE_VISUAL_UPDATE_REFERENCES=1` to capture unverified Web, Android, or iPhone Operating System (iOS) output as its own golden reference.
+    Self-captured baselines lock broken rendering into tests and let broken user interface (UI) pass visual checks.
+    Enforce golden reference provenance across all platforms:
+    - Web and `GPUIKit` references must come from audited Desktop Graphical Processing Unit Interface (GPUI) goldens or explicit owner-approved references.
+    - Android Material Design 3 references must come from the audited Material Design 3 Figma or mobile-references golden set.
+      Use audited Desktop GPUI goldens for Android Material Design 3 only when no Material equivalent exists.
+    - iOS Apple Human Interface Guidelines (HIG) references must come from the audited Apple HIG Figma or mobile-references golden set.
+      Use audited Desktop GPUI goldens for iOS Apple HIG only when no Apple HIG equivalent exists.
+    If you do not know the golden reference source for a component or variant, stop immediately.
+    Ask the owner where to get or approve the true golden reference.
+    Never self-capture a golden reference to make a test pass.
+    An intentional, owner-approved theme or token change can refresh existing regression baselines.
+    Inspect 100% of updated Portable Network Graphics (PNG) files against the true golden reference before committing.
+    Never inspect only a two-image sample when multiple baseline images change.
+
+22. **Never mark compiled-only (`--no-run`) tests as `PASS`.**
+    Compiling a test binary proves syntax only, not runtime behavior or visual correctness.
+    For `ewe-ui`, visual testing, and general testing, a task or component passes only when tests execute live.
+    An `ewe-ui` component passes only when Desktop, Web, Android, and iOS behavior and visual tests run live on each host.
+    Run mobile suites with `foundation-ci mobile-test` using per-device locking on Android emulators and iOS simulators.
+    Per-device locking runs mobile suites sequentially so concurrent runs never clobber shared devices.
+    Compare every visual test live against its true golden reference, never against a self-captured screenshot of its previous self:
+    - Android `Material`: audited Material Design 3 Figma references.
+    - iOS: audited Apple HIG Figma references.
+    - `GPUIKit` and Web: audited Desktop GPUI references.
+
 ---
 
 ## Migration Notice

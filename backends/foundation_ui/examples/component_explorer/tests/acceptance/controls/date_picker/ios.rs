@@ -1,7 +1,9 @@
 //! Run the shared Date Picker executable specification against the live iOS Simulator.
 
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
-use foundation_ui_native::inspect::visual::VisualRenderMode;
+use foundation_ui_native::{
+    infrastructure::testing::ios::IosElementState, inspect::visual::VisualRenderMode,
+};
 
 use super::{
     dsl::{Example, Start, Step},
@@ -39,6 +41,9 @@ fn target_name(target: Target) -> String {
         Target::Preset(picker, days) => format!("{}-last-{days}", picker_name(picker)),
         Target::Clear(picker) => format!("{}-clear", picker_name(picker)),
         Target::Prev(picker) => format!("{}-prev", picker_name(picker)),
+        Target::Next(picker) => format!("{}-next", picker_name(picker)),
+        Target::MonthView(picker) => format!("{}-month", picker_name(picker)),
+        Target::PickMonth(picker, month) => format!("{}-pick-month-{month}", picker_name(picker)),
         Target::YearView(picker) => format!("{}-year", picker_name(picker)),
         Target::PickYear(picker, year) => format!("{}-pick-year-{year}", picker_name(picker)),
         Target::Time(picker, part) => {
@@ -63,8 +68,57 @@ fn target_name(target: Target) -> String {
     }
 }
 
+const MAX_SCROLL_STEPS: usize = 8;
+
 struct IosDatePicker<'a> {
     driver: &'a mut IosExplorerDriver,
+}
+
+impl IosDatePicker<'_> {
+    fn is_visible_element(state: &IosElementState) -> bool {
+        state.exists
+            && state.hittable
+            && state
+                .frame
+                .is_some_and(|frame| frame.y >= 0.0 && frame.width > 0.0 && frame.height > 0.0)
+    }
+
+    async fn scroll_to_element(&mut self, id: &str) -> bool {
+        if let Ok(state) = self.driver.read_element(id).await {
+            if Self::is_visible_element(&state) {
+                return true;
+            }
+        }
+        for _ in 0..MAX_SCROLL_STEPS {
+            let direction = match self.driver.read_element(id).await {
+                Ok(state) if Self::is_visible_element(&state) => return true,
+                Ok(state) if state.exists && state.frame.is_some_and(|frame| frame.y < 0.0) => {
+                    "down"
+                }
+                _ => "up",
+            };
+            let _ = self.driver.scroll(direction, None).await;
+            let _ = self.driver.wait_settled().await;
+            if let Ok(state) = self.driver.read_element(id).await {
+                if Self::is_visible_element(&state) {
+                    return true;
+                }
+            }
+        }
+        for _ in 0..MAX_SCROLL_STEPS {
+            let _ = self.driver.scroll("down", None).await;
+            let _ = self.driver.wait_settled().await;
+            if let Ok(state) = self.driver.read_element(id).await {
+                if Self::is_visible_element(&state) {
+                    return true;
+                }
+            }
+        }
+        self.driver
+            .read_element(id)
+            .await
+            .is_ok_and(|state| state.exists)
+    }
 }
 
 impl DatePickerPanel for IosDatePicker<'_> {
@@ -72,6 +126,7 @@ impl DatePickerPanel for IosDatePicker<'_> {
         match action {
             Action::Enter(target) => {
                 let id = target_name(target);
+                let _ = self.scroll_to_element(&id).await;
                 let Ok(state) = self.driver.read_element(&id).await else {
                     return Some(false);
                 };
@@ -87,6 +142,7 @@ impl DatePickerPanel for IosDatePicker<'_> {
             }
             Action::Focus(target) => {
                 let id = target_name(target);
+                let _ = self.scroll_to_element(&id).await;
                 let Ok(state) = self.driver.read_element(&id).await else {
                     return Some(false);
                 };
@@ -102,6 +158,7 @@ impl DatePickerPanel for IosDatePicker<'_> {
             }
             Action::ClickDay(picker, date) => {
                 let id = day_name(picker, date);
+                let _ = self.scroll_to_element(&id).await;
                 self.driver
                     .tap(&id)
                     .await
@@ -134,6 +191,7 @@ impl DatePickerPanel for IosDatePicker<'_> {
             Display::DateValue => "date-picker-value".to_owned(),
             Display::TimeValue => "date-picker-time-value".to_owned(),
         };
+        let _ = self.scroll_to_element(&id).await;
         let state = self.driver.read_element(&id).await.ok()?;
         if !state.exists {
             return None;
@@ -173,6 +231,7 @@ impl DatePickerPanel for IosDatePicker<'_> {
             }
             other => {
                 let id = target_name(other);
+                let _ = self.scroll_to_element(&id).await;
                 self.driver
                     .read_element(&id)
                     .await
@@ -183,6 +242,7 @@ impl DatePickerPanel for IosDatePicker<'_> {
 
     async fn focused(&mut self, target: Target) -> bool {
         let id = target_name(target);
+        let _ = self.scroll_to_element(&id).await;
         self.driver
             .read_element(&id)
             .await
@@ -240,7 +300,6 @@ macro_rules! register_ios_case {
     ($mode:expr, $example:ident, _) => {};
     ($mode:expr, $example:ident, $name:ident) => {
         #[valtron_test]
-        #[ignore = "Requires a booted iOS Simulator with Component Explorer installed"]
         fn $name() {
             run_ios_example($mode, &$example, stringify!($name));
         }

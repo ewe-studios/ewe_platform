@@ -36,15 +36,6 @@ impl<'a, D: MessagePanel> Message<'a, D> {
         assert_eq!(self.0.has_node(name).await, present, "{name}");
     }
 
-    pub(super) async fn then_image_ends_with(&mut self, name: &str, suffix: &str) {
-        let path = self
-            .0
-            .image_end(name)
-            .await
-            .unwrap_or_else(|| panic!("Resolve image {name}"));
-        assert!(path.ends_with(suffix), "{name} resolved to {path}");
-    }
-
     pub(super) async fn then_focused(&mut self, expected: &str) {
         assert_eq!(
             self.0.focused().await.as_deref(),

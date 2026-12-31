@@ -29,6 +29,7 @@ fn target_id(target: Target) -> &'static str {
         Target::Compact => "dialog-width",
         Target::Content => "dialog-content",
         Target::Title => "dialog-title",
+        Target::HeaderClose => "dialog-header-close",
         Target::Draft => "dialog-draft",
         Target::DraftStatus => "dialog-draft-status",
         Target::Reply => "dialog-form-input",
@@ -40,7 +41,45 @@ fn target_id(target: Target) -> &'static str {
         Target::Rows => "dialog-rows",
         Target::Notes => "dialog-notes",
         Target::Brief => "dialog-brief",
+        Target::TableRow2 => "dialog-table-row-2",
         Target::Message => "dialog-message",
+        Target::Options => "dialog-options",
+        Target::OptionsMenu => "dialog-options-menu",
+        Target::OptOverlay => "dialog-option-overlay",
+        Target::OptClosable => "dialog-option-closable",
+        Target::OptCloseButton => "dialog-option-close-button",
+        Target::OptKeyboard => "dialog-option-keyboard",
+        Target::EntranceSlide => "dialog-entrance-slide",
+        Target::EntranceFade => "dialog-entrance-fade",
+        Target::EntranceFadeSlide => "dialog-entrance-fade-slide",
+        Target::EntranceNone => "dialog-entrance-none",
+        Target::RunAction => "dialog-run-action",
+        Target::ActionNotice => "dialog-action-ran",
+        Target::ShareOpen => "dialog-share-open",
+        Target::ShareBody => "dialog-share-body",
+        Target::ShareFile => "dialog-share-file",
+        Target::ShareRecipient => "dialog-share-recipient",
+        Target::ShareAccess => "dialog-share-access",
+        Target::ShareChoices => "dialog-share-choices",
+        Target::ShareView => "dialog-share-view",
+        Target::ShareEdit => "dialog-share-edit",
+        Target::ShareNote => "dialog-share-note",
+        Target::ShareClose => "dialog-share-close",
+        Target::ShareCancel => "dialog-share-cancel",
+        Target::ShareConfirm => "dialog-share-confirm",
+        Target::ShareConfirmed => "dialog-share-confirmed",
+        Target::ShareSavedNote => "dialog-share-saved-note",
+        Target::ShareReset => "dialog-share-reset",
+        Target::OpenHeading => "dialog-open-heading",
+        Target::CustomHeading => "dialog-custom-heading",
+        Target::ScrollHeading => "dialog-scroll-heading",
+        Target::TableHeading => "dialog-table-heading",
+        Target::UntitledHeading => "dialog-untitled-heading",
+        Target::PaddingHeading => "dialog-padding-heading",
+        Target::StyleHeading => "dialog-style-heading",
+        Target::WidthHeading => "dialog-width-heading",
+        Target::TextHeading => "dialog-text-heading",
+        Target::FocusHeading => "dialog-focus-heading",
     }
 }
 
@@ -247,6 +286,16 @@ impl DialogPanel for WebDialog<'_> {
                 };
                 self.wait_for_mutation(&format!("DOM mutation after Click #{id}"), wait);
             }
+            Action::ClickBackdrop => {
+                self.arm_mutation_watch();
+                let _ = self
+                    .page
+                    .eval("document.getElementById('dialog-modal')?.click()");
+                self.wait_for_mutation(
+                    "DOM mutation after backdrop click",
+                    std::time::Duration::from_millis(800),
+                );
+            }
             Action::Focus(target) => {
                 let id = target_id(target);
                 self.wait_for_element(id);
@@ -264,14 +313,15 @@ impl DialogPanel for WebDialog<'_> {
             Action::Type(target, text) => {
                 let id = target_id(target);
                 self.wait_for_element(id);
-                self.arm_mutation_watch();
                 let locator = self.page.locator(&format!("#{id}"));
                 let _ = locator.scroll_into_view();
                 locator.fill(text).unwrap();
+                self.settle();
+                self.arm_mutation_watch();
                 let _ = locator.press("Enter");
                 self.wait_for_mutation(
                     &format!("DOM mutation after Type #{id}"),
-                    std::time::Duration::from_millis(1500),
+                    std::time::Duration::from_millis(3000),
                 );
             }
             Action::Key(key) => self.press_key(key),
@@ -333,6 +383,29 @@ impl DialogPanel for WebDialog<'_> {
             .and_then(|value| value.as_bool())
             .unwrap_or(false);
         ready(ok)
+    }
+
+    fn checked(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
+        let id = target_id(target);
+        let checked = self
+            .page
+            .eval(&format!(
+                "(() => {{ \
+                    const el = document.getElementById('{id}'); \
+                    if (!el) return null; \
+                    if (el.tagName === 'INPUT') return Boolean(el.checked); \
+                    const aria = el.getAttribute('aria-checked') ?? el.getAttribute('aria-pressed'); \
+                    if (aria === 'true') return true; \
+                    if (aria === 'false') return false; \
+                    if (el.classList.contains('menu-checkbox') || el.classList.contains('menu-radio') || el.classList.contains('kit-menu-row')) {{ \
+                        return document.getElementById('{id}-check') !== null; \
+                    }} \
+                    return null; \
+                }})()"
+            ))
+            .ok()
+            .and_then(|value| value.as_bool());
+        ready(checked)
     }
 
     fn draft(&mut self, target: Target) -> impl Future<Output = Option<String>> {

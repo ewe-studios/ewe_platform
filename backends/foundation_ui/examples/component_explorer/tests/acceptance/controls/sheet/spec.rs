@@ -94,7 +94,8 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
 
         s.act(Input::SelectSushi).await;
         s.expect_present("sheet-food-check-43", true).await;
-        s.expect_text("sheet-selection-prefix", "You have selected:").await;
+        s.expect_text("sheet-selection-prefix", "You have selected:")
+            .await;
         s.expect_text("sheet-selected-food", "Sushi (Japan)").await;
     }
 
@@ -117,12 +118,14 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
         s.expect_present("sheet-confirm-modal", false).await;
         s.expect_present("sheet-panel", true).await;
         s.expect_input("sheet-name-input", "Ada").await;
-        s.expect_text("sheet-notice-2", "You have pressed cancel.").await;
+        s.expect_text("sheet-notice-2", "You have pressed cancel.")
+            .await;
 
         s.act(Input::OpenConfirmDialog).await;
         s.act(Input::ConfirmOk).await;
         s.expect_present("sheet-confirm-modal", false).await;
-        s.expect_text("sheet-notice-3", "You have pressed ok.").await;
+        s.expect_text("sheet-notice-3", "You have pressed ok.")
+            .await;
         s.expect_input("sheet-name-input", "Ada").await;
 
         s.act(Input::CancelSheet).await;
@@ -151,7 +154,8 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
         s.open_panel().await;
         s.act(Input::OpenOptions).await;
         s.expect_checked("sheet-option-overlay", true).await;
-        s.expect_checked("sheet-option-overlay-closable", true).await;
+        s.expect_checked("sheet-option-overlay-closable", true)
+            .await;
         s.act(Input::OpenRight).await;
         s.act(Input::ClickBackdrop).await;
         s.expect_present("sheet-panel", false).await;
@@ -159,7 +163,8 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
 
         s.act(Input::OpenOptions).await;
         s.act(Input::ToggleOverlayClosable).await;
-        s.expect_checked("sheet-option-overlay-closable", false).await;
+        s.expect_checked("sheet-option-overlay-closable", false)
+            .await;
         s.act(Input::OpenRight).await;
         s.act(Input::ClickBackdrop).await;
         s.expect_present("sheet-panel", true).await;

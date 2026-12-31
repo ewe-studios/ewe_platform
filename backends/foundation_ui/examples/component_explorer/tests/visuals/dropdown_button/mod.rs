@@ -9,5 +9,5 @@ mod android;
 mod desktop_gpui;
 #[cfg(feature = "ios-visuals")]
 mod ios;
-#[cfg(feature = "server")]
+#[cfg(feature = "web-visuals")]
 mod web;

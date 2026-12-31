@@ -14,7 +14,10 @@ impl<'a, D: DiffPanel> DiffDsl<'a, D> {
     }
 
     pub(super) async fn when_i_activate(&mut self, target: &'static str) {
-        assert!(self.0.act(Input::Activate(target)).await, "Activate {target}");
+        assert!(
+            self.0.act(Input::Activate(target)).await,
+            "Activate {target}"
+        );
     }
 
     pub(super) async fn when_i_open_example(&mut self, index: usize) {
@@ -83,7 +86,11 @@ impl<'a, D: DiffPanel> DiffDsl<'a, D> {
     }
 
     pub(super) async fn then_present(&mut self, name: &str, present: bool) {
-        assert_eq!(self.0.has_node(name).await, present, "{name} present={present}");
+        assert_eq!(
+            self.0.has_node(name).await,
+            present,
+            "{name} present={present}"
+        );
     }
 
     pub(super) async fn then_enabled(&mut self, name: &str, enabled: bool) {
@@ -91,7 +98,11 @@ impl<'a, D: DiffPanel> DiffDsl<'a, D> {
     }
 
     pub(super) async fn then_selected(&mut self, name: &str, selected: bool) {
-        assert_eq!(self.0.selected(name).await, Some(selected), "{name} selected");
+        assert_eq!(
+            self.0.selected(name).await,
+            Some(selected),
+            "{name} selected"
+        );
     }
 
     pub(super) async fn then_checked(&mut self, name: &str, checked: bool) {

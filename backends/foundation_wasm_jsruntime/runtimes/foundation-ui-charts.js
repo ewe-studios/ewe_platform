@@ -248,10 +248,23 @@ function collectLabels(canvas) {
   for (const el of nodes) {
     const id = el.getAttribute("id");
     if (!id || el === canvas) continue;
+    if (el.children && el.children.length > 0) continue;
     const text = (el.textContent ?? "").trim();
     if (text) labels.set(id, text);
   }
   return labels;
+}
+
+function unblockOverlaySiblings(canvas) {
+  const scope = canvas.closest?.(".round-plot, .solid-field, .round-label-plane, .radar-plot-232, .radar-plot-204, .acceptance-card, .explorer-chart-case")
+    ?? canvas.parentElement;
+  if (!scope) return;
+  const overlays = scope.querySelectorAll?.(
+    ".solid-overlay, .round-center, .round-slot, .radar-slot, .cash-overlay"
+  ) ?? [];
+  for (const overlay of overlays) {
+    if (overlay !== canvas) overlay.style.pointerEvents = "none";
+  }
 }
 
 function isGridMark(name) {
@@ -449,6 +462,7 @@ function buildGuides(canvas, drawing, style, wire) {
     if (!source && !tip) continue;
     const sector = tip && !radial ? readSector(mark.commands, wire) : null;
     const node = flow ? readFlowNode(mark, labels, wire) : null;
+    const ribbon = flow && isRibbonMark(mark, wire) ? mark.commands : null;
     const location = sector
       ? sectorMiddle(sector)
       : markCenter(mark.commands, wire, pointGuides);
@@ -459,6 +473,7 @@ function buildGuides(canvas, drawing, style, wire) {
       location,
       sector,
       node,
+      ribbon,
       band: readStackBand(mark, limit, wire),
       radialLimit: null,
       sessionPitch: null,
@@ -585,7 +600,7 @@ function hitTest(guides, bounds, px, py) {
     return null;
   }
   if (guides.axis === "nodes") {
-    return candidates.find(d => {
+    const nodeHit = candidates.find(d => {
       if (!d.node) return false;
       const r = d.node.painted ?? {
         x: bounds.x + d.node.start[0] * bounds.w,
@@ -593,8 +608,25 @@ function hitTest(guides, bounds, px, py) {
         w: (d.node.end[0] - d.node.start[0]) * bounds.w,
         h: (d.node.end[1] - d.node.start[1]) * bounds.h,
       };
-      return px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
-    }) ?? null;
+      return px >= r.x - 8 && px <= r.x + r.w + 8 && py >= r.y - 4 && py <= r.y + r.h + 4;
+    });
+    if (nodeHit) return nodeHit;
+    const nx = (px - bounds.x) / Math.max(1, bounds.w);
+    const ny = (py - bounds.y) / Math.max(1, bounds.h);
+    const ribbonHit = candidates.find(d => {
+      if (!d.ribbon) return false;
+      const c = d.ribbon;
+      const x0 = Math.min(c[0].x, c[1].x);
+      const x1 = Math.max(c[0].x, c[1].x);
+      if (nx < x0 - 0.02 || nx > x1 + 0.02) return false;
+      const t = Math.max(0, Math.min(1, (nx - c[0].x) / Math.max(1e-4, c[1].x - c[0].x)));
+      const s = t * t * (3 - 2 * t);
+      const yTop = c[0].y + (c[1].y - c[0].y) * s;
+      const yBot = c[3].y + (c[2].y - c[3].y) * s;
+      return ny >= Math.min(yTop, yBot) - 0.03 && ny <= Math.max(yTop, yBot) + 0.03;
+    });
+    if (ribbonHit) return ribbonHit;
+    return null;
   }
   if (candidates[0].radialLimit !== null) {
     const cx = bounds.x + bounds.w / 2;
@@ -730,12 +762,11 @@ function computeFlowLayout(ctx, guides, bounds, style) {
   ctx.font = "10px system-ui, -apple-system, sans-serif";
   const width = Math.max(1, bounds.w);
   const cap = width * 0.22;
-  const edgePad = 4;
   let left = 0, right = 0;
   for (const item of items) {
     if (item.node.side === "above") continue;
     for (const line of item.lines) {
-      const m = ctx.measureText(line.text).width + 6 + edgePad;
+      const m = ctx.measureText(line.text).width + 6;
       if (item.node.side === "left") left = Math.min(cap, Math.max(left, m));
       else right = Math.min(cap, Math.max(right, m));
     }
@@ -765,10 +796,11 @@ function mapFlowX(layout, x) {
 
 function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
   if (!flowLayout || opacity <= 0) return;
-  const edgePad = 4;
   ctx.save();
   ctx.textBaseline = "top";
   ctx.font = "10px system-ui, -apple-system, sans-serif";
+
+  const intersects = (a, b) => a && b && a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 
   // Arrange caption blocks first so middle labels tighten cleanly beside nearby figures.
   const blocks = [];
@@ -782,19 +814,19 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
     if (item.node.side === "left") {
       anchor = rect.x - 6;
       top = sideTop;
-      available = Math.max(12, rect.x - (bounds.x + edgePad) - 6);
+      available = Math.max(12, rect.x - bounds.x - 6);
       align = "right";
     } else if (item.node.side === "right") {
       anchor = rect.x + rect.w + 6;
       top = sideTop;
-      available = Math.max(12, (bounds.x + bounds.w - edgePad) - (rect.x + rect.w) - 6);
+      available = Math.max(12, (bounds.x + bounds.w) - (rect.x + rect.w) - 6);
       align = "left";
     } else {
       anchor = rect.x + rect.w / 2;
       top = Math.max(bounds.y, rect.y - height - 2);
       available = Math.max(
         24,
-        Math.min(anchor - (bounds.x + edgePad), (bounds.x + bounds.w - edgePad) - anchor) * 2,
+        Math.min(anchor - bounds.x, (bounds.x + bounds.w) - anchor) * 2,
       );
       align = "center";
     }
@@ -809,10 +841,32 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
       else figures.push(box);
       y += 12;
     }
-    blocks.push({ item, anchor, top, available, nameWidth: available, align, figures, nameBox });
+    const blk = { item, anchor, top, available, nameWidth: available, align, figures, nameBox };
+    if (item.node.side === "above" && blk.nameBox) {
+      while (true) {
+        let minTop = Infinity;
+        for (const placed of blocks) {
+          for (const rectBox of placed.figures) {
+            if (blk.figures.some(fig => intersects(fig, rectBox))) {
+              minTop = Math.min(minTop, rectBox.t);
+            }
+          }
+        }
+        if (!Number.isFinite(minTop)) break;
+        const shift = blk.nameBox.b + 2 - minTop;
+        if (shift <= 0 || blk.top - shift < bounds.y) break;
+        blk.top -= shift;
+        blk.nameBox.t -= shift;
+        blk.nameBox.b -= shift;
+        for (const fig of blk.figures) {
+          fig.t -= shift;
+          fig.b -= shift;
+        }
+      }
+    }
+    blocks.push(blk);
   }
 
-  const overlaps = (a, b) => a && b && a.l < b.r + 4 && a.r + 4 > b.l && a.t < b.b && a.b > b.t;
   for (let i = 0; i < blocks.length; i++) {
     const blk = blocks[i];
     if (blk.item.node.side !== "above" || !blk.nameBox) continue;
@@ -821,15 +875,15 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
       if (i === j) continue;
       const other = blocks[j];
       for (const fig of other.figures) {
-        if (overlaps(blk.nameBox, fig)) {
+        if (intersects(blk.nameBox, fig)) {
           const half = Math.max(blk.anchor - fig.r, fig.l - blk.anchor);
-          limit = Math.min(limit, Math.max(20, half * 2 - 8));
+          limit = Math.min(limit, Math.max(20, half * 2 - 1));
         }
       }
-      if (other.nameBox && overlaps(blk.nameBox, other.nameBox)) {
+      if (other.nameBox && intersects(blk.nameBox, other.nameBox)) {
         const dist = Math.abs(blk.anchor - (other.nameBox.l + other.nameBox.r) / 2);
         const reserved = Math.min(other.nameBox.w, dist);
-        limit = Math.min(limit, Math.max(20, dist * 2 - reserved - 6));
+        limit = Math.min(limit, Math.max(20, dist * 2 - reserved - 1));
       }
     }
     blk.nameWidth = limit;
@@ -845,14 +899,18 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
       ctx.font = `${fontSize}px system-ui, -apple-system, sans-serif`;
       if (line.kind === "name") {
         if (ctx.measureText(text).width > maxWidth) {
-          while (text.length > 1 && ctx.measureText(text + "…").width > maxWidth) {
+          while (text.length > 0 && ctx.measureText(text + "…").width > maxWidth) {
             text = text.slice(0, -1);
+          }
+          if (!text.length) {
+            y += 12;
+            continue;
           }
           text = text + "…";
         }
       } else {
         while (fontSize > 8 && ctx.measureText(text).width > maxWidth) {
-          fontSize -= 0.5;
+          fontSize = Math.max(8, fontSize - 0.25);
           ctx.font = `${fontSize}px system-ui, -apple-system, sans-serif`;
         }
       }
@@ -1450,6 +1508,7 @@ export function bindChartSurface(canvas, drawing, wire) {
   }
 
   function ensureGuides() {
+    unblockOverlaySiblings(canvas);
     if (!state.style) state.style = readChartStyle(canvas);
     state.guides = buildGuides(canvas, drawing, state.style, wire);
     if (state.guides.candidates.length > 0) {

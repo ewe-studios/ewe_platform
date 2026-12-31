@@ -1,3 +1,27 @@
 //! Verify the public controls without a platform host.
+mod accordion;
+mod alert;
 mod alert_dialog_notification;
+mod button;
+mod carousel;
 mod chart;
+mod checkbox;
+mod clipboard;
+mod color_picker;
+mod combobox;
+mod date_picker;
+mod dialog;
+mod diff;
+mod dropdown_button;
+mod editor;
+mod form;
+mod menu;
+mod message;
+mod notification;
+mod radio;
+mod select;
+mod sheet;
+mod slider;
+mod switch;
+mod tabs;
+mod theme_contrast;

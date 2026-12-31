@@ -51,3 +51,10 @@ pub(super) fn replay_entrance(mut chart: ChartSurfaceSteps<impl ChartSurface>) {
     chart.when_i_trigger_replay_entrance();
     chart.then_replay_entrance_completes_cleanly();
 }
+
+#[cfg(feature = "web-acceptance")]
+pub(super) fn all_chart_families_interaction(mut chart: ChartSurfaceSteps<impl ChartSurface>) {
+    chart.given_interactive_charts_are_mounted();
+    chart.when_i_interact_with_every_chart_family();
+    chart.then_every_chart_family_supports_hover_and_keyboard();
+}

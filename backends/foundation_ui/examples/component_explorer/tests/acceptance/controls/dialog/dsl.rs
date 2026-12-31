@@ -7,6 +7,7 @@ pub(super) enum Observation {
     Closed(Target, &'static str),
     Visible(Target, bool),
     Focused(Target),
+    Checked(Target, bool),
     DraftContains(Target, char),
     DraftValue(Target, &'static str),
     DraftPreserved,
@@ -65,6 +66,13 @@ impl<'a, D: DialogPanel> DialogSteps<'a, D> {
                 }
                 Observation::Focused(target) => {
                     assert!(self.panel.focused(target).await, "Focus {target:?}");
+                }
+                Observation::Checked(target, expected) => {
+                    assert_eq!(
+                        self.panel.checked(target).await,
+                        Some(expected),
+                        "{target:?}"
+                    );
                 }
                 Observation::DraftContains(target, character) => {
                     assert!(

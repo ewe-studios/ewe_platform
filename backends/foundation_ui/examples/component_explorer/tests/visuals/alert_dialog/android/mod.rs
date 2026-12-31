@@ -2,20 +2,88 @@
 //!
 //! Co-located reference captures live in
 //! `tests/visuals/alert_dialog/android/references/`.
-//! Material 3 and `GPUIKit` theme variants share per-section crop definitions
-//! across on-device and server-rendered frame modes.
+//! Material 3 and `GPUIKit` tests capture every section, open modal, and
+//! notification state using live element bounds across both render modes.
 
 use std::{fs, net::TcpListener, sync::Arc, thread, time::Duration};
 
 use foundation_ui_http::http::{shared::app::HttpApp, Serve, ShutdownSignal};
 use foundation_ui_native::inspect::visual::{
-    assert_still_matches, crop_png, AndroidUiConfig, AndroidUiDriver, AndroidVisualDriver,
-    StillVisualSpec, VisualCrop, VisualPlatform, VisualRenderMode, VisualThemeVariant,
+    assert_still_matches, crop_png, AndroidUiConfig, AndroidUiDriver, StillVisualSpec,
+    VisualPlatform, VisualRenderMode, VisualThemeVariant,
 };
 
 use crate::harness::visuals_root;
 
 const SERVER_PACKAGE: &str = "io.ewe.examples.componentexplorer";
+const ON_DEVICE_PACKAGE: &str = "io.ewe.examples.componentexplorer.local";
+
+const ANDROID_THEME_VARIANTS: [VisualThemeVariant; 2] =
+    [VisualThemeVariant::Material, VisualThemeVariant::GpuiKit];
+
+const TRIGGER_SECTIONS: [(&str, &str); 10] = [
+    ("alert-dialog-draft-frame", "section-default-light"),
+    ("alert-dialog-file-frame", "section-imperative-api-light"),
+    ("alert-dialog-permission-frame", "section-icon-light"),
+    ("alert-dialog-account-frame", "section-destructive-light"),
+    ("alert-dialog-untitled-frame", "section-without-title-light"),
+    ("alert-dialog-session-frame", "section-custom-footer-light"),
+    ("alert-dialog-update-frame", "section-custom-content-light"),
+    ("alert-dialog-notice-frame", "section-keyboard-light"),
+    (
+        "alert-dialog-confirmation-frame",
+        "section-confirm-mode-light",
+    ),
+    ("alert-dialog-sync-frame", "section-prevent-close-light"),
+];
+
+const MODAL_VARIANTS: [(&str, &str, &str); 9] = [
+    (
+        "alert-dialog-draft",
+        "modal-default-light",
+        "alert-dialog-cancel",
+    ),
+    (
+        "alert-dialog-file",
+        "modal-imperative-api-light",
+        "alert-dialog-cancel",
+    ),
+    (
+        "alert-dialog-permission",
+        "modal-icon-light",
+        "alert-dialog-cancel",
+    ),
+    (
+        "alert-dialog-account",
+        "modal-destructive-light",
+        "alert-dialog-cancel",
+    ),
+    (
+        "alert-dialog-untitled",
+        "modal-without-title-light",
+        "alert-dialog-cancel",
+    ),
+    (
+        "alert-dialog-session",
+        "modal-custom-footer-light",
+        "alert-dialog-confirm",
+    ),
+    (
+        "alert-dialog-update",
+        "modal-custom-content-light",
+        "alert-dialog-cancel",
+    ),
+    (
+        "alert-dialog-notice",
+        "modal-keyboard-light",
+        "alert-dialog-confirm",
+    ),
+    (
+        "alert-dialog-confirmation",
+        "modal-confirm-mode-light",
+        "alert-dialog-cancel",
+    ),
+];
 
 struct LoopbackServer {
     stop: Arc<ShutdownSignal>,
@@ -53,96 +121,24 @@ fn serve_loopback(app: HttpApp<Arc<dyn Serve>>) -> (LoopbackServer, std::net::So
     )
 }
 
-const ANDROID_THEME_VARIANTS: [VisualThemeVariant; 2] =
-    [VisualThemeVariant::Material, VisualThemeVariant::GpuiKit];
-
-const ALERT_DIALOG_SECTIONS: [(&str, VisualCrop); 12] = [
-    ("section-default-light", VisualCrop::new(32, 240, 1016, 280)),
-    (
-        "section-imperative-api-light",
-        VisualCrop::new(32, 540, 1016, 280),
-    ),
-    ("section-icon-light", VisualCrop::new(32, 840, 1016, 280)),
-    (
-        "section-destructive-light",
-        VisualCrop::new(32, 1140, 1016, 280),
-    ),
-    (
-        "section-without-title-light",
-        VisualCrop::new(32, 1440, 1016, 280),
-    ),
-    (
-        "section-custom-footer-light",
-        VisualCrop::new(32, 240, 1016, 280),
-    ),
-    (
-        "section-custom-content-light",
-        VisualCrop::new(32, 540, 1016, 280),
-    ),
-    (
-        "section-keyboard-light",
-        VisualCrop::new(32, 840, 1016, 280),
-    ),
-    (
-        "section-confirm-mode-light",
-        VisualCrop::new(32, 1140, 1016, 280),
-    ),
-    (
-        "section-prevent-close-light",
-        VisualCrop::new(32, 1440, 1016, 280),
-    ),
-    ("modal-default-light", VisualCrop::new(80, 760, 920, 680)),
-    (
-        "modal-prevent-close-light",
-        VisualCrop::new(80, 760, 920, 720),
-    ),
-];
-
-fn build_android_specs() -> Vec<(StillVisualSpec, VisualCrop)> {
-    let root = visuals_root();
-    let mut specs = Vec::new();
-    for theme in ANDROID_THEME_VARIANTS {
-        for mode in VisualRenderMode::ALL {
-            for (section, crop) in ALERT_DIALOG_SECTIONS {
-                let spec =
-                    StillVisualSpec::new(&root, "alert_dialog", section, VisualPlatform::Android)
-                        .with_theme_variant(theme)
-                        .with_render_mode(mode)
-                        .with_actual_crop(crop);
-                specs.push((spec, crop));
-            }
-        }
+fn resolve_explorer_endpoint() -> (Option<LoopbackServer>, String) {
+    if std::net::TcpStream::connect_timeout(
+        &"127.0.0.1:8191".parse().expect("Valid default server addr"),
+        Duration::from_millis(200),
+    )
+    .is_ok()
+    {
+        return (None, "http://10.0.2.2:8191/".to_string());
     }
-    specs
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx).expect("Build component_explorer server app");
+    let (server, address) = serve_loopback(app);
+    (Some(server), format!("http://10.0.2.2:{}/", address.port()))
 }
 
-#[test]
-fn alert_dialog_android_capture_sections() {
-    let driver = AndroidVisualDriver::default();
-    assert!(
-        driver.is_device_ready(),
-        "Boot an Android emulator or attach a device before running Android visual capture"
-    );
-
-    for (spec, crop) in build_android_specs() {
-        let cropped_png = driver
-            .capture_cropped_png(crop)
-            .unwrap_or_else(|error| panic!("Capture Android {}: {error}", spec.artifact_name()));
-        let spec_without_double_crop = StillVisualSpec::new(
-            visuals_root(),
-            "alert_dialog",
-            spec.name,
-            VisualPlatform::Android,
-        )
-        .with_theme_variant(spec.theme_variant.expect("Android theme variant"))
-        .with_render_mode(spec.render_mode.expect("Android render mode"));
-        assert_still_matches(&spec_without_double_crop, &cropped_png);
-    }
-}
-
-fn open_alert_dialog_and_trigger_sync_cancelled(driver: &AndroidUiDriver) {
+fn open_alert_dialog_panel(driver: &AndroidUiDriver, package: &str) {
     let search = driver
-        .wait_for_id(Some(SERVER_PACKAGE), "mobile-catalog-search")
+        .wait_for_id(Some(package), "mobile-catalog-search")
         .expect("Locate catalog search bar");
     let (sx, sy) = search.bounds.center();
     driver.tap_point(sx, sy).expect("Focus catalog search bar");
@@ -153,7 +149,7 @@ fn open_alert_dialog_and_trigger_sync_cancelled(driver: &AndroidUiDriver) {
     thread::sleep(Duration::from_millis(400));
 
     let card = driver
-        .wait_for(Some(SERVER_PACKAGE), "AlertDialog catalog card", |tree| {
+        .wait_for(Some(package), "AlertDialog catalog card", |tree| {
             tree.nodes
                 .iter()
                 .find(|node| {
@@ -167,8 +163,349 @@ fn open_alert_dialog_and_trigger_sync_cancelled(driver: &AndroidUiDriver) {
     let (cx, cy) = card.bounds.center();
     driver.tap_point(cx, cy).expect("Open AlertDialog detail");
     driver
-        .wait_for_id(Some(SERVER_PACKAGE), "mobile-detail-back")
+        .wait_for_id(Some(package), "mobile-detail-back")
         .expect("Wait for AlertDialog TopAppBar");
+}
+
+fn scroll_to_top(driver: &AndroidUiDriver, package: &str) {
+    for _ in 0..8 {
+        if driver
+            .dump_hierarchy(Some(package))
+            .ok()
+            .and_then(|tree| tree.by_id("alert-dialog-draft-frame").cloned())
+            .is_some_and(|node| node.is_visible() && node.bounds.top >= 0)
+        {
+            return;
+        }
+        if driver.scroll_up(Some(package)).is_err() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
+fn select_theme_variant(driver: &AndroidUiDriver, package: &str, theme: VisualThemeVariant) {
+    let desired = match theme {
+        VisualThemeVariant::Material => "Material",
+        VisualThemeVariant::GpuiKit => "GPUIKit",
+        VisualThemeVariant::AppleIos => return,
+    };
+    let toggle = driver
+        .wait_for_id(Some(package), "mobile-style-toggle")
+        .expect("Locate mobile-style-toggle");
+    if toggle.effective_text() != desired {
+        let (tx, ty) = toggle.bounds.center();
+        driver
+            .tap_point(tx, ty)
+            .expect("Switch Android theme variant");
+        thread::sleep(Duration::from_millis(500));
+    }
+    scroll_to_top(driver, package);
+}
+
+fn capture_element_by_bounds(
+    driver: &AndroidUiDriver,
+    package: &str,
+    element_id: &str,
+    scroll: bool,
+) -> Vec<u8> {
+    let mut node = if scroll {
+        driver.scroll_to_id(Some(package), element_id)
+    } else {
+        driver.wait_for_id(Some(package), element_id)
+    }
+    .unwrap_or_else(|error| panic!("Locate Android element {element_id}: {error}"));
+    if scroll {
+        for _ in 0..4 {
+            let hierarchy = driver
+                .dump_hierarchy(Some(package))
+                .unwrap_or_else(|error| panic!("Dump Android hierarchy for {element_id}: {error}"));
+            let viewport = hierarchy.viewport_bounds();
+            let current = hierarchy.by_id(element_id).cloned().unwrap_or(node.clone());
+            let top_clipped = current.bounds.top < 0;
+            let bottom_clipped = viewport.is_some_and(|vp| current.bounds.bottom > vp.bottom);
+            if !top_clipped && !bottom_clipped {
+                node = current;
+                break;
+            }
+            if let Some(vp) = viewport {
+                let mid_x = vp.center().0;
+                let height = (vp.bottom - vp.top).max(200);
+                if top_clipped {
+                    let _ = driver.swipe(
+                        mid_x,
+                        vp.top + height / 3,
+                        mid_x,
+                        vp.top + (height * 2) / 3,
+                        250,
+                    );
+                } else {
+                    let _ = driver.swipe(
+                        mid_x,
+                        vp.top + (height * 2) / 3,
+                        mid_x,
+                        vp.top + height / 3,
+                        250,
+                    );
+                }
+                thread::sleep(Duration::from_millis(200));
+            } else {
+                break;
+            }
+            node = driver
+                .wait_for_id(Some(package), element_id)
+                .unwrap_or_else(|error| panic!("Re-locate Android element {element_id}: {error}"));
+        }
+    }
+    assert!(
+        node.bounds.top >= 0,
+        "Element {element_id} must sit within viewport top bounds: {:?}",
+        node.bounds
+    );
+    let crop = node.bounds.to_visual_crop().unwrap_or_else(|| {
+        panic!(
+            "Element {element_id} has zero-area bounds: {:?}",
+            node.bounds
+        )
+    });
+    let full_png = driver
+        .capture_screenshot()
+        .unwrap_or_else(|error| panic!("Capture Android screen for {element_id}: {error}"));
+    crop_png(&full_png, crop)
+        .unwrap_or_else(|error| panic!("Crop Android element {element_id} at {crop:?}: {error}"))
+}
+
+fn match_element_by_bounds(
+    driver: &AndroidUiDriver,
+    package: &str,
+    element_id: &str,
+    slug: &str,
+    theme: VisualThemeVariant,
+    mode: VisualRenderMode,
+    scroll: bool,
+) -> Vec<u8> {
+    let cropped_png = capture_element_by_bounds(driver, package, element_id, scroll);
+    let spec = StillVisualSpec::new(
+        visuals_root(),
+        "alert_dialog",
+        slug,
+        VisualPlatform::Android,
+    )
+    .with_theme_variant(theme)
+    .with_render_mode(mode);
+    assert_still_matches(&spec, &cropped_png);
+    cropped_png
+}
+
+fn reset_sample(driver: &AndroidUiDriver, package: &str) {
+    driver
+        .scroll_to_id(Some(package), "alert-dialog-reset")
+        .expect("Scroll to alert-dialog-reset");
+    driver
+        .tap_id(Some(package), "alert-dialog-reset")
+        .expect("Tap alert-dialog-reset");
+    let _ = driver.wait_for_id_absent(Some(package), "alert-dialog-result");
+}
+
+#[test]
+fn alert_dialog_android_capture_sections() {
+    let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
+    assert!(
+        driver.is_device_ready(),
+        "Boot an Android emulator or attach a device before running Android visual capture"
+    );
+
+    for mode in VisualRenderMode::ALL {
+        let package = match mode {
+            VisualRenderMode::ServerRendered => SERVER_PACKAGE,
+            VisualRenderMode::OnDevice => ON_DEVICE_PACKAGE,
+        };
+        assert!(
+            driver.is_package_installed(package).unwrap_or(false),
+            "Install {package} before running Android AlertDialog visual tests"
+        );
+
+        let (_server, extras) = match mode {
+            VisualRenderMode::ServerRendered => {
+                let (server, endpoint) = resolve_explorer_endpoint();
+                (
+                    server,
+                    vec![
+                        ("server".to_string(), endpoint),
+                        ("index_path".to_string(), "/catalog/frame".to_string()),
+                    ],
+                )
+            }
+            VisualRenderMode::OnDevice => (None, Vec::new()),
+        };
+
+        driver
+            .force_stop(package)
+            .expect("Stop previous Component Explorer instance");
+        let extra_refs: Vec<(&str, &str)> = extras
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        driver
+            .launch_package(package, &extra_refs)
+            .expect("Launch Component Explorer on Android");
+        thread::sleep(Duration::from_millis(1200));
+
+        open_alert_dialog_panel(&driver, package);
+
+        for theme in ANDROID_THEME_VARIANTS {
+            select_theme_variant(&driver, package, theme);
+
+            let mut default_trigger_crop = Vec::new();
+            for (frame_id, slug) in TRIGGER_SECTIONS {
+                let crop =
+                    match_element_by_bounds(&driver, package, frame_id, slug, theme, mode, true);
+                if frame_id == "alert-dialog-draft-frame" {
+                    default_trigger_crop = crop;
+                }
+            }
+
+            for (trigger_id, slug, close_id) in MODAL_VARIANTS {
+                driver
+                    .scroll_to_id(Some(package), trigger_id)
+                    .unwrap_or_else(|error| panic!("Scroll to {trigger_id}: {error}"));
+                driver
+                    .tap_id(Some(package), trigger_id)
+                    .unwrap_or_else(|error| panic!("Tap {trigger_id}: {error}"));
+                driver
+                    .wait_for_id(Some(package), "alert-dialog-modal")
+                    .expect("Wait for alert-dialog-modal");
+                let modal_crop = match_element_by_bounds(
+                    &driver,
+                    package,
+                    "alert-dialog-modal",
+                    slug,
+                    theme,
+                    mode,
+                    false,
+                );
+                if trigger_id == "alert-dialog-draft" {
+                    assert_ne!(
+                        default_trigger_crop, modal_crop,
+                        "Default AlertDialog trigger and open modal crops must differ"
+                    );
+                }
+                driver
+                    .tap_id(Some(package), close_id)
+                    .unwrap_or_else(|error| panic!("Tap {close_id}: {error}"));
+                driver
+                    .wait_for_id_absent(Some(package), "alert-dialog-modal")
+                    .expect("Wait for alert-dialog-modal to close");
+            }
+
+            // Capture Draft Cancel and Discard feedback notifications.
+            driver
+                .scroll_to_id(Some(package), "alert-dialog-draft")
+                .expect("Scroll to alert-dialog-draft");
+            driver
+                .tap_id(Some(package), "alert-dialog-draft")
+                .expect("Open Default draft dialog");
+            driver
+                .tap_id(Some(package), "alert-dialog-cancel")
+                .expect("Cancel draft dialog");
+            driver
+                .wait_for_text(Some(package), "Continuing to edit")
+                .expect("Wait for Continuing to edit toast");
+            match_element_by_bounds(
+                &driver,
+                package,
+                "ewe-notification-card",
+                "toast-draft-cancel-light",
+                theme,
+                mode,
+                false,
+            );
+            reset_sample(&driver, package);
+
+            driver
+                .scroll_to_id(Some(package), "alert-dialog-draft")
+                .expect("Scroll to alert-dialog-draft");
+            driver
+                .tap_id(Some(package), "alert-dialog-draft")
+                .expect("Open Default draft dialog for Discard");
+            driver
+                .tap_id(Some(package), "alert-dialog-confirm")
+                .expect("Confirm Discard draft");
+            driver
+                .wait_for_text(Some(package), "Draft discarded")
+                .expect("Wait for Draft discarded toast");
+            match_element_by_bounds(
+                &driver,
+                package,
+                "ewe-notification-card",
+                "toast-draft-discard-light",
+                theme,
+                mode,
+                false,
+            );
+            reset_sample(&driver, package);
+
+            // Capture Prevent close modal and Wait / Close notifications.
+            driver
+                .scroll_to_id(Some(package), "alert-dialog-sync")
+                .expect("Scroll to alert-dialog-sync");
+            driver
+                .tap_id(Some(package), "alert-dialog-sync")
+                .expect("Open Close During Sync dialog");
+            driver
+                .wait_for_id(Some(package), "alert-dialog-modal")
+                .expect("Wait for sync alert-dialog-modal");
+            match_element_by_bounds(
+                &driver,
+                package,
+                "alert-dialog-modal",
+                "modal-prevent-close-light",
+                theme,
+                mode,
+                false,
+            );
+            driver
+                .tap_id(Some(package), "alert-dialog-cancel")
+                .expect("Tap Wait inside sync dialog");
+            driver
+                .wait_for_text(Some(package), "Waiting...")
+                .expect("Wait for Waiting... toast");
+            match_element_by_bounds(
+                &driver,
+                package,
+                "ewe-notification-card",
+                "toast-sync-wait-light",
+                theme,
+                mode,
+                false,
+            );
+            driver
+                .tap_id(Some(package), "alert-dialog-confirm")
+                .expect("Tap Close inside sync dialog");
+            driver
+                .wait_for_id_absent(Some(package), "alert-dialog-modal")
+                .expect("Wait for sync dialog to close");
+            driver
+                .wait_for_text(Some(package), "Sync cancelled")
+                .expect("Wait for Sync cancelled toast");
+            match_element_by_bounds(
+                &driver,
+                package,
+                "ewe-notification-card",
+                "toast-sync-closed-light",
+                theme,
+                mode,
+                false,
+            );
+            reset_sample(&driver, package);
+        }
+
+        let _ = driver.force_stop(package);
+    }
+}
+
+fn open_alert_dialog_and_trigger_sync_cancelled(driver: &AndroidUiDriver) {
+    open_alert_dialog_panel(driver, SERVER_PACKAGE);
 
     driver
         .scroll_to_id(Some(SERVER_PACKAGE), "alert-dialog-sync")
@@ -197,21 +534,6 @@ fn open_alert_dialog_and_trigger_sync_cancelled(driver: &AndroidUiDriver) {
                 .cloned()
         })
         .expect("Wait for Sync cancelled notification");
-}
-
-fn resolve_explorer_endpoint() -> (Option<LoopbackServer>, String) {
-    if std::net::TcpStream::connect_timeout(
-        &"127.0.0.1:8191".parse().expect("Valid default server addr"),
-        Duration::from_millis(200),
-    )
-    .is_ok()
-    {
-        return (None, "http://10.0.2.2:8191/".to_string());
-    }
-    let ctx = foundation_core::env::host();
-    let app = component_explorer::server::app(ctx).expect("Build component_explorer server app");
-    let (server, address) = serve_loopback(app);
-    (Some(server), format!("http://10.0.2.2:{}/", address.port()))
 }
 
 fn assert_sync_notification_layout(

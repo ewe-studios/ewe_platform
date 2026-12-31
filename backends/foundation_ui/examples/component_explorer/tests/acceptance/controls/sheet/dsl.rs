@@ -28,7 +28,11 @@ impl<'a, P: SheetPanel> SheetSteps<'a, P> {
     }
 
     pub(super) async fn expect_present(&mut self, name: &str, present: bool) {
-        assert_eq!(self.panel.has_node(name).await, present, "Presence of {name}");
+        assert_eq!(
+            self.panel.has_node(name).await,
+            present,
+            "Presence of {name}"
+        );
     }
 
     pub(super) async fn expect_focused(&mut self, name: &str) {

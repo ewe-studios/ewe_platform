@@ -1,9 +1,7 @@
 //! Connect Dialog actions and observations to the simulated desktop.
 
-use foundation_ui_native::desktop::{px, HeadlessDesktop};
-use gpui::{
-    point, size, Bounds, Modifiers, Pixels, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase,
-};
+use foundation_ui_native::desktop::{point, px, HeadlessDesktop};
+use gpui::{size, Bounds, Modifiers, Pixels, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
 use std::future::{ready, Future};
 
 use crate::dialog::protocol::{Action, DialogPanel, Key, Layout, Target};
@@ -43,14 +41,22 @@ impl DesktopDialog {
 }
 
 pub(crate) fn wheel_rows(app: &mut HeadlessDesktop, viewport: Bounds<Pixels>) {
-    app.scroll_event(ScrollEvent {
-        position: viewport.center(),
-        delta: ScrollDelta::Pixels(point(px(0.), px(-480.))),
-        modifiers: Modifiers::default(),
-        touch_phase: TouchPhase::Moved,
-        source: ScrollSource::Pointer,
-    });
-    app.redraw();
+    for _ in 0..4 {
+        if app
+            .named_bounds("dialog-row-14")
+            .is_some_and(|row| inside_viewport(row, viewport))
+        {
+            break;
+        }
+        app.scroll_event(ScrollEvent {
+            position: viewport.center(),
+            delta: ScrollDelta::Pixels(gpui::point(px(0.), px(-480.))),
+            modifiers: Modifiers::default(),
+            touch_phase: TouchPhase::Moved,
+            source: ScrollSource::Pointer,
+        });
+        app.redraw();
+    }
 }
 
 fn inside_viewport(row: Bounds<Pixels>, viewport: Bounds<Pixels>) -> bool {
@@ -72,6 +78,7 @@ fn name(target: Target) -> &'static str {
         Target::Compact => "dialog-width",
         Target::Content => "dialog-content",
         Target::Title => "dialog-title",
+        Target::HeaderClose => "dialog-header-close",
         Target::Draft => "dialog-draft",
         Target::DraftStatus => "dialog-draft-status",
         Target::Reply => "dialog-form-input",
@@ -83,7 +90,45 @@ fn name(target: Target) -> &'static str {
         Target::Rows => "dialog-rows",
         Target::Notes => "dialog-notes",
         Target::Brief => "dialog-brief",
+        Target::TableRow2 => "dialog-table-row-2",
         Target::Message => "dialog-message",
+        Target::Options => "dialog-options",
+        Target::OptionsMenu => "dialog-options-menu",
+        Target::OptOverlay => "dialog-option-overlay",
+        Target::OptClosable => "dialog-option-closable",
+        Target::OptCloseButton => "dialog-option-close-button",
+        Target::OptKeyboard => "dialog-option-keyboard",
+        Target::EntranceSlide => "dialog-entrance-slide",
+        Target::EntranceFade => "dialog-entrance-fade",
+        Target::EntranceFadeSlide => "dialog-entrance-fade-slide",
+        Target::EntranceNone => "dialog-entrance-none",
+        Target::RunAction => "dialog-run-action",
+        Target::ActionNotice => "dialog-action-ran",
+        Target::ShareOpen => "dialog-share-open",
+        Target::ShareBody => "dialog-share-body",
+        Target::ShareFile => "dialog-share-file",
+        Target::ShareRecipient => "dialog-share-recipient",
+        Target::ShareAccess => "dialog-share-access",
+        Target::ShareChoices => "dialog-share-choices",
+        Target::ShareView => "dialog-share-view",
+        Target::ShareEdit => "dialog-share-edit",
+        Target::ShareNote => "dialog-share-note",
+        Target::ShareClose => "dialog-share-close",
+        Target::ShareCancel => "dialog-share-cancel",
+        Target::ShareConfirm => "dialog-share-confirm",
+        Target::ShareConfirmed => "dialog-share-confirmed",
+        Target::ShareSavedNote => "dialog-share-saved-note",
+        Target::ShareReset => "dialog-share-reset",
+        Target::OpenHeading => "dialog-open-heading",
+        Target::CustomHeading => "dialog-custom-heading",
+        Target::ScrollHeading => "dialog-scroll-heading",
+        Target::TableHeading => "dialog-table-heading",
+        Target::UntitledHeading => "dialog-untitled-heading",
+        Target::PaddingHeading => "dialog-padding-heading",
+        Target::StyleHeading => "dialog-style-heading",
+        Target::WidthHeading => "dialog-width-heading",
+        Target::TextHeading => "dialog-text-heading",
+        Target::FocusHeading => "dialog-focus-heading",
     }
 }
 
@@ -102,6 +147,43 @@ fn stroke(key: Key) -> &'static str {
     }
 }
 
+fn reveal_in_detail(app: &mut HeadlessDesktop, target_name: &str) {
+    let Some(viewport) = app.named_bounds("panel-detail-scroll") else {
+        return;
+    };
+    for _ in 0..16 {
+        let Some(bounds) = app.named_bounds(target_name) else {
+            return;
+        };
+        if viewport.contains(&bounds.center()) {
+            return;
+        }
+        let step = if bounds.top() < viewport.top() {
+            260.
+        } else {
+            -260.
+        };
+        app.scroll_event(ScrollEvent {
+            position: viewport.center(),
+            delta: ScrollDelta::Pixels(point(px(0.), px(step))),
+            modifiers: Modifiers::default(),
+            touch_phase: TouchPhase::Moved,
+            source: ScrollSource::Pointer,
+        });
+        app.redraw();
+    }
+}
+
+fn clear_and_type(app: &mut HeadlessDesktop, id: &str, text: &str) {
+    assert!(app.focus_named(id), "Focus {id}");
+    let existing = app.draft_value(id).map_or(0, |value| value.chars().count());
+    for _ in 0..existing {
+        app.press_key("backspace");
+    }
+    app.type_text(text);
+    app.press_key("enter");
+}
+
 impl DialogPanel for DesktopDialog {
     fn act(&mut self, action: Action) -> impl Future<Output = ()> {
         match action {
@@ -111,16 +193,34 @@ impl DialogPanel for DesktopDialog {
                 assert_eq!(self.app.surface_error(), None);
             }
             Action::Click(target) => {
+                if self.app.named_bounds("dialog-content").is_none()
+                    && self.app.named_bounds("dialog-share-body").is_none()
+                    && self.app.named_bounds("dialog-options-menu").is_none()
+                {
+                    reveal_in_detail(&mut self.app, name(target));
+                }
                 let center = self.bounds(target).center();
                 self.app.pointer_press(center);
                 self.app.pointer_release(center);
                 self.app.redraw();
                 assert_eq!(self.app.surface_error(), None);
             }
+            Action::ClickBackdrop => {
+                let content = self.bounds(Target::Content);
+                let outside = if f32::from(content.left()) > 20.0 {
+                    point(px(10.0), px(200.0))
+                } else {
+                    point(px(1100.0), px(200.0))
+                };
+                self.app.pointer_press(outside);
+                self.app.pointer_release(outside);
+                self.app.redraw();
+                assert_eq!(self.app.surface_error(), None);
+            }
             Action::Focus(target) => {
                 assert!(self.app.focus_named(name(target)), "Focus {target:?}");
             }
-            Action::Type(target, text) => crate::type_into(&mut self.app, name(target), text),
+            Action::Type(target, text) => clear_and_type(&mut self.app, name(target), text),
             Action::Key(key) => {
                 self.app.press_key(stroke(key));
                 if matches!(key, Key::X) {
@@ -146,6 +246,17 @@ impl DialogPanel for DesktopDialog {
 
     fn focused(&mut self, target: Target) -> impl Future<Output = bool> {
         ready(self.app.focused_name().as_deref() == Some(name(target)))
+    }
+
+    fn checked(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
+        let target_name = name(target);
+        let checked = self.app.checked_flag(target_name).map(|flag| {
+            flag || self
+                .app
+                .named_bounds(&format!("{target_name}-check"))
+                .is_some()
+        });
+        ready(checked)
     }
 
     fn draft(&mut self, target: Target) -> impl Future<Output = Option<String>> {

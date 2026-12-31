@@ -1,8 +1,8 @@
 //! Exercise the public Button examples through the simulated desktop driver.
 use super::super::measurements::same_position;
 use super::super::protocol::{
-    ButtonVariantsPanel, Control, Example, GalleryOption, GroupChoice, InputResult, Key, SIZES,
-    VARIANTS, Variant,
+    ButtonVariantsPanel, Control, Example, GalleryOption, GroupChoice, InputResult, Key, Variant,
+    SIZES, VARIANTS,
 };
 use crate::simulated_button::{Rect, Section};
 use crate::simulated_button_variants::DesktopButtonVariants as Desktop;
@@ -690,7 +690,11 @@ fn then_unavailable_face(
     let alpha = match option {
         GalleryOption::Disabled => {
             assert_ne!(fills[0], normal, "{name:?} must dim");
-            if index == 0 { 0.15 } else { 0.1 }
+            if index == 0 {
+                0.15
+            } else {
+                0.1
+            }
         }
         GalleryOption::Loading => {
             assert_magenta(dark, normal, 0.2, name, "idle");
@@ -844,13 +848,13 @@ fn then_heights_match(d: &Desktop, height: f32) {
 fn then_outlines_use_the_kit_palette(d: &mut Desktop) {
     let dark = d.dark();
     for (name, light_color, dark_color) in [
-        (Control::Variant(Variant::Default), "#0a0a0a", "#ffffff"),
+        (Control::Variant(Variant::Default), "#18181b", "#f4f4f5"),
         (Control::Variant(Variant::Primary), "#fafafa", "#171717"),
         (Control::Variant(Variant::Secondary), "#0a0a0a", "#ffffff"),
-        (Control::Variant(Variant::Danger), "#b85955", "#da787a"),
-        (Control::Variant(Variant::Warning), "#cfaf4a", "#e4c783"),
-        (Control::Variant(Variant::Success), "#63ab73", "#88bf98"),
-        (Control::Variant(Variant::Info), "#5ea5b8", "#75bbc9"),
+        (Control::Variant(Variant::Danger), "#991b1b", "#fecaca"),
+        (Control::Variant(Variant::Warning), "#92400e", "#fde68a"),
+        (Control::Variant(Variant::Success), "#166534", "#bbf7d0"),
+        (Control::Variant(Variant::Info), "#0e7490", "#a5f3fc"),
         (Control::Variant(Variant::Ghost), "#171717", "#ffffff"),
         (Control::Variant(Variant::Link), "#0a0a0a", "#ffffff"),
         (Control::Variant(Variant::Text), "#0a0a0a", "#e0e0e0"),
@@ -901,23 +905,23 @@ fn then_variant_fills_use_the_kit_palette(d: &mut Desktop, dark: bool) {
         ),
         (
             Variant::Danger,
-            [249., 214., 214., 255.],
-            [51., 28., 28., 255.],
+            [254., 226., 226., 255.],
+            [69., 10., 10., 255.],
         ),
         (
             Variant::Warning,
-            [250., 239., 202., 255.],
-            [51., 44., 15., 255.],
+            [254., 243., 199., 255.],
+            [69., 26., 3., 255.],
         ),
         (
             Variant::Success,
-            [209., 241., 219., 255.],
-            [23., 45., 31., 255.],
+            [220., 252., 231., 255.],
+            [20., 83., 45., 255.],
         ),
         (
             Variant::Info,
-            [204., 236., 246., 255.],
-            [17., 43., 49., 255.],
+            [207., 250., 254., 255.],
+            [22., 78., 99., 255.],
         ),
     ] {
         let paint = d.paint(Control::Variant(variant));

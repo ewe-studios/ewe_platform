@@ -1961,12 +1961,12 @@
       "1"
     ],
     "border-color": [
-      "#74c58d",
-      "#22C55E"
+      "#166534",
+      "#4ADE80"
     ],
     "color": [
-      "#74c58d",
-      "#22C55E"
+      "#166534",
+      "#4ADE80"
     ],
     "font-size": [
       "11",
@@ -2435,12 +2435,12 @@
       "0"
     ],
     "background": [
-      "#ffffff",
-      "#0d0d0d"
+      "#E4E5EA",
+      "#09090B"
     ],
     "color": [
-      "#20222c",
-      "#FAFAFA"
+      "#18181B",
+      "#F4F4F5"
     ],
     "accent-color": [
       "#5844cc",
@@ -2845,7 +2845,7 @@
       "10"
     ],
     "background": [
-      "#f7f8fa",
+      "#E4E5EA",
       "#09090B"
     ],
     "hide-below-wide": [
@@ -2875,7 +2875,7 @@
       "14"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "color": [
@@ -3097,7 +3097,7 @@
       "0"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-width": [
@@ -3105,8 +3105,8 @@
       "1"
     ],
     "border-color": [
-      "#e2e4eb",
-      "#27272A"
+      "#C4C6CE",
+      "#3F3F46"
     ],
     "border-radius": [
       "18",
@@ -3143,8 +3143,8 @@
       "center"
     ],
     "background": [
-      "#f7f8fc",
-      "#141416"
+      "#EAEBF0",
+      "#242429"
     ],
     "border-radius": [
       "16",
@@ -3189,7 +3189,7 @@
       "14"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "hover-background": [
@@ -3285,8 +3285,8 @@
       "4"
     ],
     "color": [
-      "#636779",
-      "#b1b4c5"
+      "#52525B",
+      "#A1A1AA"
     ]
   },
   "explorer-shell": {
@@ -3303,12 +3303,12 @@
       "true"
     ],
     "background": [
-      "#f7f6f2",
+      "#E4E5EA",
       "#09090B"
     ],
     "color": [
-      "#17243b",
-      "#f1f4fb"
+      "#18181B",
+      "#F4F4F5"
     ],
     "font-family": [
       "Avenir Next",
@@ -3553,7 +3553,7 @@
       "16"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "color": [
@@ -3631,7 +3631,7 @@
       "16"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "color": [
@@ -3715,7 +3715,7 @@
       "4"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-color": [
@@ -3809,12 +3809,12 @@
       "16"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-color": [
-      "#d9e0eb",
-      "#27272A"
+      "#C4C6CE",
+      "#3F3F46"
     ],
     "border-width": [
       "1",
@@ -3931,8 +3931,8 @@
       "6"
     ],
     "color": [
-      "#495975",
-      "#c6d0e4"
+      "#52525B",
+      "#A1A1AA"
     ]
   },
   "explorer-card-open": {
@@ -4051,7 +4051,7 @@
       "44"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "color": [
@@ -4089,7 +4089,7 @@
       "6"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-color": [
@@ -4805,7 +4805,7 @@
       "true"
     ],
     "background": [
-      "#fafafa",
+      "#E4E5EA",
       "#0a0a0a"
     ]
   },
@@ -5045,6 +5045,14 @@
     "padding-bottom": [
       "8",
       "8"
+    ],
+    "background": [
+      "#E4E5EA",
+      "#09090B"
+    ],
+    "color": [
+      "#18181B",
+      "#F4F4F5"
     ]
   },
   "explorer-detail-viewport": {
@@ -5595,20 +5603,20 @@
   },
   "button-demo-default": {
     "background": [
-      "#ffffff",
-      "#151515"
+      "#F7F7FA",
+      "#18181B"
     ],
     "color": [
-      "#0a0a0a",
-      "#ffffff"
+      "#18181B",
+      "#F4F4F5"
     ],
     "border-width": [
       "1",
       "1"
     ],
     "border-color": [
-      "#e0e0e0",
-      "#2a2a2a"
+      "#6B6E78",
+      "#71717A"
     ]
   },
   "button-demo-primary": {
@@ -5651,12 +5659,12 @@
   },
   "button-demo-danger": {
     "background": [
-      "#f9d6d6",
-      "#331c1c"
+      "#FEE2E2",
+      "#450A0A"
     ],
     "color": [
-      "#b85955",
-      "#da787a"
+      "#991B1B",
+      "#FECACA"
     ]
   },
   "button-demo-outline-danger": {
@@ -5679,12 +5687,12 @@
   },
   "button-demo-warning": {
     "background": [
-      "#faefca",
-      "#332c0f"
+      "#FEF3C7",
+      "#451A03"
     ],
     "color": [
-      "#cfaf4a",
-      "#e4c783"
+      "#92400E",
+      "#FDE68A"
     ]
   },
   "button-demo-outline-warning": {
@@ -5707,12 +5715,12 @@
   },
   "button-demo-success": {
     "background": [
-      "#d1f1db",
-      "#172d1f"
+      "#DCFCE7",
+      "#14532D"
     ],
     "color": [
-      "#63ab73",
-      "#88bf98"
+      "#166534",
+      "#BBF7D0"
     ]
   },
   "button-demo-outline-success": {
@@ -5735,12 +5743,12 @@
   },
   "button-demo-info": {
     "background": [
-      "#ccecf6",
-      "#112b31"
+      "#CFFAFE",
+      "#164E63"
     ],
     "color": [
-      "#5ea5b8",
-      "#75bbc9"
+      "#0E7490",
+      "#A5F3FC"
     ]
   },
   "button-demo-outline-info": {
@@ -6117,16 +6125,16 @@
       "20"
     ],
     "background": [
-      "#f1f5fc",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-color": [
-      "#c7d3e7",
-      "#27272A"
+      "#C4C6CE",
+      "#3F3F46"
     ],
     "color": [
-      "#17243b",
-      "#f1f4fb"
+      "#18181B",
+      "#F4F4F5"
     ]
   },
   "explorer-detail-flow": {
@@ -6165,7 +6173,7 @@
       "550"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-color": [
@@ -6249,7 +6257,7 @@
       "650"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-color": [
@@ -6291,7 +6299,7 @@
       "650"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-color": [
@@ -6347,20 +6355,20 @@
       "15"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-color": [
-      "#c7d3e7",
-      "#27272A"
+      "#6B6E78",
+      "#71717A"
     ],
     "color": [
-      "#17243b",
-      "#f1f4fb"
+      "#18181B",
+      "#F4F4F5"
     ],
     "placeholder-color": [
-      "#495975",
-      "#c6d0e4"
+      "#52525B",
+      "#A1A1AA"
     ]
   },
   "explorer-detail-field-compact": {
@@ -6393,7 +6401,7 @@
       "15"
     ],
     "background": [
-      "#ffffff",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-color": [
@@ -6551,7 +6559,7 @@
       "24"
     ],
     "background": [
-      "#FFFFFF",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-color": [
@@ -6833,7 +6841,7 @@
       "10"
     ],
     "background": [
-      "#FFFFFF",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-width": [
@@ -6904,7 +6912,7 @@
       "#3F3F46"
     ],
     "background": [
-      "#FFFFFF",
+      "#F7F7FA",
       "#27272A"
     ],
     "border-radius": [
@@ -6930,7 +6938,7 @@
       "#3F3F46"
     ],
     "background": [
-      "#FFFFFF",
+      "#F7F7FA",
       "#27272A"
     ],
     "border-radius": [
@@ -6956,7 +6964,7 @@
       "#3F3F46"
     ],
     "background": [
-      "#FFFFFF",
+      "#F7F7FA",
       "#27272A"
     ],
     "border-radius": [
@@ -6986,7 +6994,7 @@
       "#3F3F46"
     ],
     "background": [
-      "#FFFFFF",
+      "#F7F7FA",
       "#27272A"
     ],
     "border-radius": [
@@ -10548,12 +10556,12 @@
       "8"
     ],
     "border-color": [
-      "#E5E5E5",
-      "#222222"
+      "#C4C6CE",
+      "#3F3F46"
     ],
     "background": [
-      "#FFFFFF",
-      "#0D0D0D"
+      "#EAEBF0",
+      "#242429"
     ]
   },
   "chart-card": {
@@ -12198,7 +12206,7 @@
       "0"
     ],
     "background": [
-      "#FFFFFF",
+      "#F7F7FA",
       "#18181B"
     ],
     "border-width": [
@@ -13668,8 +13676,8 @@
       "32"
     ],
     "color": [
-      "#b1b1b1",
-      "#525252"
+      "#52525B",
+      "#A1A1AA"
     ],
     "text-align": [
       "center",
@@ -14428,12 +14436,12 @@
       ".SystemUIFont"
     ],
     "background": [
-      "#ffffff",
-      "#0d0d0d"
+      "#F7F7FA",
+      "#18181B"
     ],
     "color": [
-      "#0a0a0a",
-      "#fafafa"
+      "#18181B",
+      "#F4F4F5"
     ]
   },
   "input-gallery-title": {
@@ -15628,12 +15636,20 @@
   },
   "bubble-muted": {
     "background": [
-      "#f3f3f3",
-      "#222222"
+      "#DCDDE5",
+      "#323238"
     ],
     "color": [
-      "#0a0a0a",
-      "#ffffff"
+      "#18181B",
+      "#F4F4F5"
+    ],
+    "border-width": [
+      "1",
+      "1"
+    ],
+    "border-color": [
+      "#C4C6CE",
+      "#3F3F46"
     ]
   },
   "bubble-tinted": {
@@ -15662,12 +15678,12 @@
   },
   "bubble-error": {
     "background": [
-      "#fce9ea",
-      "#481e22"
+      "#FEE2E2",
+      "#481E22"
     ],
     "color": [
-      "#dc2626",
-      "#f87171"
+      "#991B1B",
+      "#FCA5A5"
     ]
   },
   "bubble-ghost": {
@@ -15694,8 +15710,8 @@
   },
   "bubble-success": {
     "background": [
-      "#dcfce7",
-      "#163f2b"
+      "#DCFCE7",
+      "#163F2B"
     ],
     "border-color": [
       "#b1e8c6",
@@ -15706,8 +15722,8 @@
       "6"
     ],
     "color": [
-      "#16a34a",
-      "#4ade80"
+      "#166534",
+      "#4ADE80"
     ]
   },
   "bubble-button": {
@@ -15950,8 +15966,8 @@
       "19"
     ],
     "color": [
-      "#c1c1c1",
-      "#505050"
+      "#52525B",
+      "#A1A1AA"
     ]
   },
   "breadcrumb-heading": {
@@ -16124,8 +16140,8 @@
       "1"
     ],
     "border-color": [
-      "#e5e5e5",
-      "#222222"
+      "#C4C6CE",
+      "#3F3F46"
     ],
     "border-radius": [
       "8",
@@ -16142,6 +16158,10 @@
     "min-width": [
       "0",
       "0"
+    ],
+    "background": [
+      "#EAEBF0",
+      "#242429"
     ]
   },
   "att-wide": {
@@ -16486,16 +16506,16 @@
       "1"
     ],
     "border-color": [
-      "#e5e5e5",
-      "#242424"
+      "#C4C6CE",
+      "#3F3F46"
     ],
     "border-radius": [
       "6",
       "6"
     ],
     "background": [
-      "#ffffff",
-      "#0d0d0d"
+      "#EAEBF0",
+      "#242429"
     ],
     "overflow": [
       "hidden",
@@ -16790,8 +16810,8 @@
   },
   "att-muted": {
     "color": [
-      "#737373",
-      "#9b9b9b"
+      "#52525B",
+      "#A1A1AA"
     ]
   },
   "att-error": {
@@ -17278,8 +17298,12 @@
       "8"
     ],
     "border-color": [
-      "#e1e1e1",
-      "#222222"
+      "#C4C6CE",
+      "#3F3F46"
+    ],
+    "background": [
+      "#EAEBF0",
+      "#242429"
     ]
   },
   "kit-alert-column": {
@@ -17604,12 +17628,16 @@
       "7"
     ],
     "border-color": [
-      "#e4e4e7",
-      "#222222"
+      "#C4C6CE",
+      "#3F3F46"
     ],
     "overflow": [
       "hidden",
       "hidden"
+    ],
+    "background": [
+      "#EAEBF0",
+      "#242429"
     ]
   },
   "remove-trigger": {
@@ -18160,16 +18188,16 @@
   },
   "example-filled-danger": {
     "background": [
-      "#ec373e",
-      "#dc2626"
+      "#FEE2E2",
+      "#450A0A"
     ],
     "color": [
-      "#ffffff",
-      "#ffffff"
+      "#991B1B",
+      "#FECACA"
     ],
     "border-color": [
-      "#ec373e",
-      "#dc2626"
+      "#991B1B",
+      "#FECACA"
     ]
   },
   "example-outline-danger": {
@@ -18192,16 +18220,16 @@
   },
   "example-filled-success": {
     "background": [
-      "#07bd57",
-      "#16a34a"
+      "#DCFCE7",
+      "#14532D"
     ],
     "color": [
-      "#ffffff",
-      "#ffffff"
+      "#166534",
+      "#BBF7D0"
     ],
     "border-color": [
-      "#07bd57",
-      "#16a34a"
+      "#166534",
+      "#BBF7D0"
     ]
   },
   "example-outline-success": {
@@ -18224,16 +18252,16 @@
   },
   "example-filled-warning": {
     "background": [
-      "#e7a900",
-      "#ca8a04"
+      "#FEF3C7",
+      "#451A03"
     ],
     "color": [
-      "#ffffff",
-      "#ffffff"
+      "#92400E",
+      "#FDE68A"
     ],
     "border-color": [
-      "#e7a900",
-      "#ca8a04"
+      "#92400E",
+      "#FDE68A"
     ]
   },
   "example-outline-warning": {
@@ -18256,16 +18284,16 @@
   },
   "example-filled-info": {
     "background": [
-      "#00acce",
-      "#0891b2"
+      "#CFFAFE",
+      "#164E63"
     ],
     "color": [
-      "#ffffff",
-      "#ffffff"
+      "#0E7490",
+      "#A5F3FC"
     ],
     "border-color": [
-      "#00acce",
-      "#0891b2"
+      "#0E7490",
+      "#A5F3FC"
     ]
   },
   "example-outline-info": {
@@ -18584,8 +18612,8 @@
   },
   "rating-outline": {
     "color": [
-      "#0a0a0a",
-      "#0a0a0a"
+      "#18181B",
+      "#F4F4F5"
     ]
   },
   "example-notice": {
@@ -18640,8 +18668,8 @@
   },
   "kit-alert-info": {
     "color": [
-      "#00a5c3",
-      "#69c3e6"
+      "#0E7490",
+      "#22D3EE"
     ]
   },
   "example-notice-maintenance": {
@@ -18666,8 +18694,8 @@
   },
   "kit-alert-success": {
     "color": [
-      "#31b35e",
-      "#67c68a"
+      "#166534",
+      "#4ADE80"
     ]
   },
   "example-notice-transfer": {
@@ -18692,8 +18720,8 @@
   },
   "kit-alert-warning": {
     "color": [
-      "#d1a837",
-      "#e7b953"
+      "#92400E",
+      "#FBBF24"
     ]
   },
   "example-notice-recovery": {
@@ -18718,8 +18746,8 @@
   },
   "kit-alert-error": {
     "color": [
-      "#c8433f",
-      "#ef7777"
+      "#991B1B",
+      "#F87171"
     ]
   },
   "example-notice-payment": {
@@ -22350,8 +22378,8 @@
       "20"
     ],
     "color": [
-      "#71717a",
-      "#a1a1aa"
+      "#52525B",
+      "#A1A1AA"
     ]
   },
   "hc-card-handle": {
@@ -22618,8 +22646,8 @@
       "500"
     ],
     "color": [
-      "#18181b",
-      "#9f9f9f"
+      "#18181B",
+      "#E4E4E7"
     ]
   },
   "msg-meta-muted": {
@@ -22926,8 +22954,16 @@
       "8"
     ],
     "background": [
-      "#f5f5f559",
-      "#22222259"
+      "#DCDDE5",
+      "#323238"
+    ],
+    "border-width": [
+      "1",
+      "1"
+    ],
+    "border-color": [
+      "#C4C6CE",
+      "#3F3F46"
     ]
   },
   "msg-custom-body": {
@@ -22982,16 +23018,16 @@
       "1"
     ],
     "border-color": [
-      "#e4e4e7",
-      "#27272a"
+      "#C4C6CE",
+      "#3F3F46"
     ],
     "border-radius": [
       "24",
       "24"
     ],
     "background": [
-      "#ffffff",
-      "#0d0d0d"
+      "#EAEBF0",
+      "#242429"
     ],
     "overflow": [
       "hidden",
@@ -23112,16 +23148,16 @@
       "1"
     ],
     "border-color": [
-      "#e4e4e7",
-      "#27272a"
+      "#C4C6CE",
+      "#3F3F46"
     ],
     "border-radius": [
       "16",
       "16"
     ],
     "background": [
-      "#ffffff",
-      "#0d0d0d"
+      "#EAEBF0",
+      "#242429"
     ],
     "padding": [
       "16",
@@ -24268,8 +24304,8 @@
       "20"
     ],
     "color": [
-      "#737373",
-      "#a3a3a3"
+      "#52525B",
+      "#A1A1AA"
     ]
   },
   "q-subheading": {
@@ -37921,8 +37957,8 @@
       "#131313"
     ],
     "color": [
-      "#737373",
-      "#525252"
+      "#52525B",
+      "#A1A1AA"
     ],
     "flex-shrink": [
       "0",
@@ -37965,8 +38001,8 @@
   },
   "kit-dt-header-text": {
     "color": [
-      "#737373",
-      "#525252"
+      "#52525B",
+      "#A1A1AA"
     ],
     "text-overflow": [
       "ellipsis",
@@ -38817,20 +38853,20 @@
       "1"
     ],
     "border-color": [
-      "#e5e5e5",
-      "#2a2a2a"
+      "#6B6E78",
+      "#71717A"
     ],
     "border-radius": [
       "6",
       "6"
     ],
     "background": [
-      "#ffffff",
-      "#151515"
+      "#F7F7FA",
+      "#18181B"
     ],
     "color": [
-      "#171717",
-      "#fafafa"
+      "#18181B",
+      "#F4F4F5"
     ],
     "placeholder-color": [
       "#737373",
@@ -45345,8 +45381,8 @@
   },
   "rating-outline-disabled": {
     "color": [
-      "#0a0a0a",
-      "#0a0a0a"
+      "#52525B",
+      "#F4F4F5"
     ],
     "opacity": [
       "1",
@@ -46815,12 +46851,12 @@
   "kit-menu-scroll-short": {},
   "msg-avatar-fallback": {
     "background": [
-      "#e1e1e1",
-      "#2a2a2a"
+      "#DCDDE5",
+      "#3F3F46"
     ],
     "color": [
-      "#e1e1e1",
-      "#2a2a2a"
+      "#52525B",
+      "#D4D4D8"
     ]
   },
   "kit-table-bordered-inner": {
@@ -49035,12 +49071,12 @@
   },
   "bubble-imessage-out": {
     "background": [
-      "#007aff",
-      "#0a84ff"
+      "#005FCC",
+      "#0A66C2"
     ],
     "color": [
-      "#ffffff",
-      "#ffffff"
+      "#FFFFFF",
+      "#FFFFFF"
     ],
     "padding-horizontal": [
       "14",

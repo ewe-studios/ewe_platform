@@ -255,10 +255,14 @@ impl<'a, P: FormPanel> FormSpec<'a, P> {
         s.expect_text("panel-title", "Form").await;
         s.expect_text("panel-description", "Form to collect multiple inputs.")
             .await;
+        s.expect_text("form-name-field-label", "Name").await;
+        s.expect_text("form-email-field-label", "Email").await;
+        s.expect_text("form-bio-field-label", "Bio").await;
         s.expect_text("form-birthday-field-label", "Please select your birthday")
             .await;
         s.expect_text("form-newsletter-label", "Subscribe our newsletter")
             .await;
+        s.expect_text("form-color-field-label", "Theme color").await;
         s.expect_text("form-future-events", "Use this color for future events")
             .await;
     }

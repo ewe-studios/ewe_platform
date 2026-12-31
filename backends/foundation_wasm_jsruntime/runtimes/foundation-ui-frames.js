@@ -243,9 +243,369 @@ function applyClasses(node, classes) {
 
 // Track optional <label class="ewe-checkbox-label" | "ewe-radio-label" | "ewe-toggle-label"> wrappers around void inputs.
 const labeledInputWrappers = new WeakMap();
+const codeEditorWrappers = new WeakMap();
 const wiredRadioGroups = new WeakSet();
+const wiredTabStrips = new WeakSet();
 const wiredTimeFields = new WeakSet();
-const mountedNode = node => labeledInputWrappers.get(node)?.label ?? node;
+const wiredCarouselViewports = new WeakSet();
+const carouselWheelState = new WeakMap();
+const CAROUSEL_WHEEL_QUIET_MS = 40;
+const CAROUSEL_WHEEL_THRESHOLD_PX = 4;
+const wiredCodeEditors = new WeakSet();
+const mountedNode = node =>
+  labeledInputWrappers.get(node)?.label ?? codeEditorWrappers.get(node)?.wrap ?? node;
+
+const RUST_KEYWORDS = new Set([
+  "as", "async", "await", "break", "const", "continue", "crate", "dyn",
+  "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in",
+  "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return",
+  "self", "Self", "static", "struct", "super", "trait", "true", "type",
+  "unsafe", "use", "where", "while",
+]);
+
+function tokenizeRust(source) {
+  const spans = [];
+  const len = source.length;
+  let i = 0;
+  while (i < len) {
+    const ch = source[i];
+    if (ch === "/" && source[i + 1] === "/") {
+      const nl = source.indexOf("\n", i);
+      const end = nl === -1 ? len : nl;
+      spans.push({ start: i, end, kind: "cmt" });
+      i = end;
+      continue;
+    }
+    if (ch === "/" && source[i + 1] === "*") {
+      let depth = 1;
+      let j = i + 2;
+      while (j + 1 < len && depth > 0) {
+        if (source[j] === "/" && source[j + 1] === "*") {
+          depth++;
+          j += 2;
+        } else if (source[j] === "*" && source[j + 1] === "/") {
+          depth--;
+          j += 2;
+        } else {
+          j++;
+        }
+      }
+      const end = depth === 0 ? j : len;
+      spans.push({ start: i, end, kind: "cmt" });
+      i = end;
+      continue;
+    }
+    if (ch === '"') {
+      let j = i + 1;
+      let esc = false;
+      while (j < len) {
+        const c = source[j];
+        if (esc) {
+          esc = false;
+        } else if (c === "\\") {
+          esc = true;
+        } else if (c === '"') {
+          j++;
+          break;
+        }
+        j++;
+      }
+      spans.push({ start: i, end: j, kind: "str" });
+      i = j;
+      continue;
+    }
+    if (ch >= "0" && ch <= "9") {
+      let j = i + 1;
+      while (j < len && /[0-9a-zA-Z._]/.test(source[j])) j++;
+      spans.push({ start: i, end: j, kind: "num" });
+      i = j;
+      continue;
+    }
+    if ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || ch === "_") {
+      let j = i + 1;
+      while (j < len && /[0-9a-zA-Z_]/.test(source[j])) j++;
+      const word = source.slice(i, j);
+      let kind = null;
+      if (RUST_KEYWORDS.has(word)) {
+        kind = "kw";
+      } else if (ch >= "A" && ch <= "Z") {
+        kind = "ty";
+      } else {
+        let k = j;
+        while (k < len && (source[k] === " " || source[k] === "\t")) k++;
+        if (source[k] === "(") kind = "fn";
+      }
+      if (kind) spans.push({ start: i, end: j, kind });
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return spans;
+}
+
+function parseEditorMarks(classList, prefix, textLen) {
+  const marks = [];
+  for (const cls of classList) {
+    if (!cls.startsWith(prefix)) continue;
+    const rest = cls.slice(prefix.length);
+    const parts = rest.split("-");
+    if (prefix === "editor-mark-" && parts.length >= 3) {
+      const end = Number.parseInt(parts[parts.length - 1], 10);
+      const start = Number.parseInt(parts[parts.length - 2], 10);
+      const role = parts.slice(0, -2).join("-");
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start && start < textLen) {
+        marks.push({ role, start, end: Math.min(end, textLen) });
+      }
+    } else if (prefix === "editor-match-" && parts.length === 2) {
+      const start = Number.parseInt(parts[0], 10);
+      const end = Number.parseInt(parts[1], 10);
+      if (Number.isFinite(start) && Number.isFinite(end) && end > start && start < textLen) {
+        marks.push({ role: "match", start, end: Math.min(end, textLen) });
+      }
+    }
+  }
+  marks.sort((a, b) => a.start - b.start);
+  return marks;
+}
+
+function appendHighlightedText(doc, container, text, spans, withIndentGuides) {
+  let cursor = 0;
+  if (withIndentGuides) {
+    let lead = 0;
+    while (lead < text.length && text[lead] === " ") lead++;
+    const stops = Math.floor(lead / 4);
+    for (let s = 0; s < stops; s++) {
+      const guide = doc.createElement("span");
+      guide.className = "ewe-indent-guide";
+      guide.textContent = "    ";
+      container.appendChild(guide);
+      cursor += 4;
+    }
+  }
+  for (const span of spans) {
+    const s = Math.max(span.start, cursor);
+    const e = Math.min(span.end, text.length);
+    if (e <= s) continue;
+    if (s > cursor) {
+      container.appendChild(doc.createTextNode(text.slice(cursor, s)));
+    }
+    const el = doc.createElement("span");
+    el.className = span.cls;
+    el.textContent = text.slice(s, e);
+    container.appendChild(el);
+    cursor = e;
+  }
+  if (cursor < text.length) {
+    container.appendChild(doc.createTextNode(text.slice(cursor)));
+  }
+}
+
+function syncCodeEditorSurface(doc, ta) {
+  let state = codeEditorWrappers.get(ta);
+  if (!state) {
+    const wrap = doc.createElement("div");
+    wrap.className = "ewe-code-editor-wrap";
+    const gutter = doc.createElement("div");
+    gutter.className = "ewe-editor-gutter";
+    gutter.setAttribute("aria-hidden", "true");
+    const stage = doc.createElement("div");
+    stage.className = "ewe-editor-stage";
+    const backdrop = doc.createElement("div");
+    backdrop.className = "ewe-editor-backdrop";
+    backdrop.setAttribute("aria-hidden", "true");
+    if (ta.parentNode) {
+      ta.parentNode.insertBefore(wrap, ta);
+    }
+    stage.appendChild(backdrop);
+    stage.appendChild(ta);
+    wrap.appendChild(gutter);
+    wrap.appendChild(stage);
+    state = { wrap, gutter, stage, backdrop };
+    codeEditorWrappers.set(ta, state);
+  }
+  // Sync font size and family classes onto wrapper so gutter and backdrop match textarea metrics.
+  state.wrap.className = "ewe-code-editor-wrap";
+  for (const cls of ta.classList) {
+    if (cls.startsWith("editor-font-") || cls === "editor-code-view" || cls === "editor-decorated-view") {
+      state.wrap.classList.add(cls);
+    }
+  }
+
+  const text = ta.value ?? "";
+  const isRust = ta.classList.contains("editor-code-view");
+  const isDecorated = ta.classList.contains("editor-decorated-view");
+  const caretPos = typeof ta.selectionStart === "number" ? ta.selectionStart : 0;
+  const lines = text.split("\n");
+  const foldedLines = new Set();
+  for (const cls of ta.classList) {
+    if (cls.startsWith("editor-folded-line-")) {
+      const idx = Number.parseInt(cls.slice("editor-folded-line-".length), 10);
+      if (Number.isFinite(idx)) foldedLines.add(idx);
+    }
+  }
+  const allSpans = isRust
+    ? tokenizeRust(text).map(s => ({ start: s.start, end: s.end, cls: `ewe-syn-${s.kind}` }))
+    : isDecorated
+      ? parseEditorMarks(ta.classList, "editor-mark-", text.length).map(m => ({
+          start: m.start,
+          end: m.end,
+          role: m.role,
+          cls: `ewe-mark-${m.role}`,
+        }))
+      : [];
+
+  let activeLine = 0;
+  let acc = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const end = acc + lines[i].length;
+    if (caretPos >= acc && caretPos <= end) {
+      activeLine = i;
+      break;
+    }
+    acc = end + 1;
+  }
+
+  const gutterFrag = doc.createDocumentFragment();
+  const backdropFrag = doc.createDocumentFragment();
+  let offset = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const lineText = lines[i];
+    const start = offset;
+    const end = start + lineText.length;
+    offset = end + 1;
+    const isActive = i === activeLine;
+
+    const lineSpans = [];
+    let rowMark = null;
+    for (const sp of allSpans) {
+      if (sp.end <= start || sp.start >= end) continue;
+      if (sp.role === "plus" || sp.role === "minus" || sp.role === "star") {
+        rowMark = sp.role;
+      } else {
+        lineSpans.push({
+          start: Math.max(sp.start, start) - start,
+          end: Math.min(sp.end, end) - start,
+          cls: sp.cls,
+        });
+      }
+    }
+
+    const gRow = doc.createElement("div");
+    gRow.className = "ewe-editor-gutter-line" + (isActive ? " ewe-editor-gutter-active" : "");
+    if (rowMark === "plus" || rowMark === "minus" || rowMark === "star") {
+      const icon = doc.createElement("span");
+      icon.className = `ewe-editor-gutter-mark ewe-editor-gutter-${rowMark}`;
+      icon.textContent = rowMark === "plus" ? "+" : rowMark === "minus" ? "−" : "★";
+      gRow.appendChild(icon);
+    }
+    const numSpan = doc.createElement("span");
+    numSpan.className = "ewe-editor-gutter-num";
+    numSpan.textContent = String(i + 1);
+    gRow.appendChild(numSpan);
+    gutterFrag.appendChild(gRow);
+
+    const bRow = doc.createElement("div");
+    bRow.className = "ewe-editor-line"
+      + (isActive ? " ewe-editor-line-active" : "")
+      + (rowMark === "plus" ? " ewe-editor-line-added" : "")
+      + (rowMark === "minus" ? " ewe-editor-line-removed" : "");
+    if (lineText.length === 0) {
+      bRow.textContent = " ";
+    } else {
+      appendHighlightedText(doc, bRow, lineText, lineSpans, isRust);
+      if (foldedLines.has(i)) {
+        const foldBadge = doc.createElement("span");
+        foldBadge.className = "ewe-editor-fold-ellipsis";
+        foldBadge.textContent = "  ⋯";
+        bRow.appendChild(foldBadge);
+      }
+    }
+    backdropFrag.appendChild(bRow);
+  }
+  state.gutter.replaceChildren(gutterFrag);
+  state.backdrop.replaceChildren(backdropFrag);
+
+  // Size textarea height to fit lines cleanly when full editor panel is shown.
+  const lineH = ta.classList.contains("editor-font-20") ? 28 : 20;
+  const minH = Math.max(lines.length * lineH + 20, 220);
+  state.stage.style.minHeight = `${minH}px`;
+  ta.style.minHeight = `${minH}px`;
+
+  if (!wiredCodeEditors.has(ta)) {
+    wiredCodeEditors.add(ta);
+    const refresh = () => syncCodeEditorSurface(doc, ta);
+    ta.addEventListener("input", refresh);
+    ta.addEventListener("keyup", refresh);
+    ta.addEventListener("click", refresh);
+    ta.addEventListener("scroll", () => {
+      state.backdrop.scrollTop = ta.scrollTop;
+      state.backdrop.scrollLeft = ta.scrollLeft;
+      state.gutter.scrollTop = ta.scrollTop;
+    });
+  }
+}
+
+function syncCodeEditorsAndDiffs(doc) {
+  for (const ta of doc.querySelectorAll("textarea.editor-code-surface")) {
+    syncCodeEditorSurface(doc, ta);
+  }
+  // Syntax highlight read-only code lines in Diff and EditorDiff.
+  for (const el of doc.querySelectorAll(".editor-diff-code, .diff-line")) {
+    // If this is a horizontal container with inline-diff child segments, highlight leaf segments.
+    if (el.children.length > 0 && !el.dataset.eweSynText) {
+      const leaves = el.querySelectorAll(".editor-font-menlo");
+      for (const leaf of leaves) {
+        const raw = leaf.textContent ?? "";
+        if (leaf.dataset.eweSynText === raw && leaf.childElementCount > 0) continue;
+        const spans = tokenizeRust(raw).map(s => ({ start: s.start, end: s.end, cls: `ewe-syn-${s.kind}` }));
+        leaf.dataset.eweSynText = raw;
+        if (spans.length === 0) continue;
+        const frag = doc.createDocumentFragment();
+        appendHighlightedText(doc, frag, raw, spans, false);
+        leaf.replaceChildren(frag);
+      }
+      continue;
+    }
+    const raw = el.textContent ?? "";
+    if (el.dataset.eweSynText === raw) continue;
+    const spans = tokenizeRust(raw).map(s => ({ start: s.start, end: s.end, cls: `ewe-syn-${s.kind}` }));
+    const hasIndent = raw.startsWith("    ");
+    el.dataset.eweSynText = raw;
+    if (spans.length === 0 && !hasIndent) continue;
+    const frag = doc.createDocumentFragment();
+    appendHighlightedText(doc, frag, raw, spans, hasIndent);
+    el.replaceChildren(frag);
+  }
+  // Highlight completion match substrings on .editor-completion-match items.
+  for (const el of doc.querySelectorAll(".editor-completion-match")) {
+    const raw = el.textContent ?? "";
+    if (el.dataset.eweMatchText === raw) continue;
+    const marks = parseEditorMarks(el.classList, "editor-match-", raw.length)
+      .map(m => ({ start: m.start, end: m.end, cls: "ewe-syn-match" }));
+    if (marks.length === 0) continue;
+    el.dataset.eweMatchText = raw;
+    const frag = doc.createDocumentFragment();
+    appendHighlightedText(doc, frag, raw, marks, false);
+    el.replaceChildren(frag);
+  }
+  // Ensure EditorDiff minus/plus gutter markers render crisp signs with red/green tint.
+  for (const marker of doc.querySelectorAll(".editor-diff-marker")) {
+    const cell = marker.closest(".editor-diff-cell");
+    if (!cell) continue;
+    if (cell.classList.contains("editor-diff-removed")) {
+      marker.classList.add("ewe-diff-marker-removed");
+      if (marker.tagName !== "IMG" && !marker.textContent.trim()) {
+        marker.textContent = "−";
+      }
+    } else if (cell.classList.contains("editor-diff-added")) {
+      marker.classList.add("ewe-diff-marker-added");
+      if (marker.tagName !== "IMG" && !marker.textContent.trim()) {
+        marker.textContent = "+";
+      }
+    }
+  }
+}
 
 function syncToggleLabel(doc, node) {
   if (node.classList.contains("switch-bare") || node.id === "gallery-switch-enabled") {
@@ -483,6 +843,170 @@ function syncTimeFields(doc) {
   }
 }
 
+function tabStripButtons(strip) {
+  const buttons = [];
+  for (const child of strip.children) {
+    if (child.tagName === "BUTTON") {
+      buttons.push(child);
+    } else if (child.classList?.contains("button-with-content")) {
+      const trigger = child.querySelector("button.button-with-content-trigger");
+      if (trigger) buttons.push(trigger);
+    }
+  }
+  return buttons;
+}
+
+function isTabButtonEnabled(button) {
+  return !button.disabled
+    && button.getAttribute("aria-disabled") !== "true"
+    && !button.closest("[hidden], [inert]");
+}
+
+function isTabButtonSelected(button) {
+  return button.getAttribute("aria-pressed") === "true"
+    || button.getAttribute("aria-selected") === "true"
+    || button.getAttribute("data-checked") === "true"
+    || button.hasAttribute("data-checked")
+    || button.getAttribute("checked") === "true";
+}
+
+function syncTabStrips(doc) {
+  for (const strip of doc.querySelectorAll(".tabs-strip")) {
+    const buttons = tabStripButtons(strip);
+    if (buttons.length === 0) continue;
+    const enabled = buttons.filter(isTabButtonEnabled);
+    const active = enabled.find(btn => btn === doc.activeElement)
+      ?? enabled.find(isTabButtonSelected)
+      ?? enabled[0]
+      ?? null;
+    for (const button of buttons) {
+      button.tabIndex = button === active ? 0 : -1;
+    }
+    if (!wiredTabStrips.has(strip)) {
+      wiredTabStrips.add(strip);
+      strip.addEventListener("keydown", event => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+        const target = event.target?.closest?.("button");
+        if (!target || !strip.contains(target)) return;
+        const currentButtons = tabStripButtons(strip);
+        const currentEnabled = currentButtons.filter(isTabButtonEnabled);
+        const index = currentEnabled.indexOf(target);
+        if (index < 0 || currentEnabled.length === 0) return;
+        event.preventDefault();
+        const dir = doc.defaultView?.getComputedStyle?.(strip)?.direction
+          || strip.getAttribute("dir")
+          || "ltr";
+        const rtl = dir === "rtl";
+        let nextIndex;
+        if (event.key === "Home") {
+          nextIndex = 0;
+        } else if (event.key === "End") {
+          nextIndex = currentEnabled.length - 1;
+        } else {
+          const forward = event.key === "ArrowRight" ? !rtl : rtl;
+          const delta = forward ? 1 : -1;
+          nextIndex = (index + delta + currentEnabled.length) % currentEnabled.length;
+        }
+        const next = currentEnabled[nextIndex];
+        for (const button of currentButtons) {
+          button.tabIndex = button === next ? 0 : -1;
+        }
+        next.focus({ preventScroll: true });
+      });
+    }
+  }
+}
+
+function findCarouselControl(viewport, selector) {
+  const group = viewport.closest(".carousel-controls-x, .carousel-controls-y")
+    ?? viewport.closest(".carousel-horizontal, .carousel-vertical")
+    ?? viewport.parentElement;
+  return group ? group.querySelector(selector) : null;
+}
+
+function isCarouselControlEnabled(button) {
+  if (!button) return false;
+  if (button.disabled) return false;
+  if (button.getAttribute("aria-disabled") === "true") return false;
+  if (button.closest("[hidden], [inert]")) return false;
+  return true;
+}
+
+function syncCarouselViewports(doc) {
+  for (const viewport of doc.querySelectorAll(".carousel-viewport")) {
+    if (wiredCarouselViewports.has(viewport)) continue;
+    wiredCarouselViewports.add(viewport);
+    viewport.addEventListener("wheel", event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const vertical = viewport.classList.contains("carousel-track-vertical");
+      const dir = doc.defaultView?.getComputedStyle?.(viewport)?.direction
+        || viewport.getAttribute("dir")
+        || "ltr";
+      const rtl = dir === "rtl";
+      const scale = event.deltaMode === 1
+        ? 16
+        : event.deltaMode === 2
+          ? Math.max(1, vertical ? viewport.clientHeight : viewport.clientWidth)
+          : 1;
+      const dx = event.deltaX * scale;
+      const dy = event.deltaY * scale;
+      const primary = vertical ? dy : (rtl ? -dx : dx);
+      const cross = vertical ? dx : dy;
+      if (primary === 0) return;
+      if (Math.abs(primary) < Math.abs(cross) || (!vertical && Math.abs(primary) === Math.abs(cross))) {
+        return;
+      }
+
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      let state = carouselWheelState.get(viewport);
+      if (!state) {
+        state = { lastAt: -Infinity, lastDir: 0, lastConsumed: false, accum: 0, accumAt: -Infinity };
+        carouselWheelState.set(viewport, state);
+      }
+
+      const forward = primary > 0;
+      const sign = forward ? 1 : -1;
+      const button = findCarouselControl(viewport, forward ? ".carousel-next" : ".carousel-previous");
+      const canMove = isCarouselControlEnabled(button);
+
+      if (sign === state.lastDir && now - state.lastAt < CAROUSEL_WHEEL_QUIET_MS) {
+        state.lastAt = now;
+        if (state.lastConsumed) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+
+      if (now - state.accumAt > 120 || (state.accum !== 0 && Math.sign(state.accum) !== sign)) {
+        state.accum = 0;
+      }
+      state.accum += primary;
+      state.accumAt = now;
+      if (Math.abs(state.accum) < CAROUSEL_WHEEL_THRESHOLD_PX) {
+        if (canMove) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+      state.accum = 0;
+
+      state.lastAt = now;
+      state.lastDir = sign;
+      state.lastConsumed = canMove;
+      if (!canMove) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      button.click();
+    }, { passive: false });
+  }
+}
+
 function syncLabeledInput(doc, input, text, labelClass) {
   const existing = labeledInputWrappers.get(input);
   if (!text) {
@@ -516,7 +1040,7 @@ function syncLabeledInput(doc, input, text, labelClass) {
 const DEFAULT_COLOR_WHEEL_CONFIG = Object.freeze({
   radiusFraction: 0.48,
   indicatorRadiusFraction: 0.056,
-  dragThrottleMs: 40,
+  dragThrottleMs: 0,
 });
 
 function hsvToRgbBytes(hueDeg, sat, val) {
@@ -629,6 +1153,7 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
   let lastDispatched = "";
   let lastDispatchAt = 0;
   let throttleTimer = null;
+  let pendingEmitMicrotask = false;
   let rafId = 0;
 
   const syncDataset = () => {
@@ -739,6 +1264,7 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
     dragging = true;
+    canvas.__eweWheelDragging = true;
     activePointer = event.pointerId ?? null;
     lastDispatchAt = Date.now();
     try {
@@ -750,14 +1276,24 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
   const onPointerMove = (event) => {
     if (!dragging) return;
     if (activePointer !== null && event.pointerId !== undefined && event.pointerId !== activePointer) return;
-    updateFromEvent(event, true, false);
+    updateFromEvent(event, false, false);
+    if (!pendingEmitMicrotask) {
+      pendingEmitMicrotask = true;
+      queueMicrotask(() => {
+        if (!pendingEmitMicrotask) return;
+        pendingEmitMicrotask = false;
+        emitChange(true);
+      });
+    }
   };
 
   const finishDrag = (event) => {
     if (!dragging) return;
     if (activePointer !== null && event.pointerId !== undefined && event.pointerId !== activePointer) return;
+    pendingEmitMicrotask = false;
     updateFromEvent(event, true, true);
     dragging = false;
+    canvas.__eweWheelDragging = false;
     try {
       if (activePointer !== null && canvas.releasePointerCapture) canvas.releasePointerCapture(activePointer);
     } catch (_) {}
@@ -776,6 +1312,7 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
 
   return {
     disconnect() {
+      canvas.__eweWheelDragging = false;
       if (rafId && host.cancelAnimationFrame) host.cancelAnimationFrame(rafId);
       if (throttleTimer !== null) host.clearTimeout(throttleTimer);
       canvas.removeEventListener("pointerdown", onPointerDown);
@@ -877,6 +1414,7 @@ function bindPortableDrawing(canvas, drawing) {
   const unsubTheme = subscribeThemeChanges(canvas.ownerDocument, schedule);
   portableDrawings.set(canvas, {
     disconnect() {
+      canvas.__eweWheelDragging = false;
       if (rafId && host.cancelAnimationFrame) host.cancelAnimationFrame(rafId);
       observer.disconnect();
       unsubTheme();
@@ -1349,8 +1887,11 @@ export class FrameApplicator {
         upper.style.width = Math.max(0, Math.min(100, ((groupMax - upMin) / span) * 100)) + "%";
       }
       syncRadioGroups(this.document);
+      syncTabStrips(this.document);
       syncTimeFields(this.document);
+      syncCarouselViewports(this.document);
       syncAnchoredPopovers(this.document);
+      syncCodeEditorsAndDiffs(this.document);
       for (const target of this.pendingFocus.splice(0)) {
         if (!target.isConnected || target.closest("[hidden], [inert]")) continue;
         const focusable = target.matches("input, textarea, select, button, [tabindex]")
@@ -1408,6 +1949,9 @@ export class FrameApplicator {
     if (!name || name !== replacement.getAttribute("id")) return false;
     for (const attribute of Array.from(replacement.attributes ?? [])) {
       if (attribute.name !== "value" && attribute.name !== "primal-id") target.setAttribute(attribute.name, attribute.value);
+    }
+    if (target !== this.document.activeElement && replacement.value !== target.value) {
+      target.value = replacement.value;
     }
     target.className = replacement.className;
     for (const [prop, field] of [["disabled", "disabled"], ["hidden", "hidden"], ["checked", "checked"], ["readOnly", "readOnly"]]) {
@@ -1630,6 +2174,68 @@ export class FrameApplicator {
     try { this.applyPlacement(reader, index); }
     finally { this.registry = previous; }
   }
+  preserveInteractiveControls(mountTarget, mountReplacement) {
+    if (!mountTarget?.querySelectorAll || !mountReplacement?.querySelectorAll) return null;
+    const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;
+    const preserved = [];
+    const replacementById = new Map();
+    for (const node of mountReplacement.querySelectorAll("[id]")) {
+      const id = node.getAttribute?.("id");
+      if (id) replacementById.set(id, node);
+    }
+    const candidates = Array.from(mountTarget.querySelectorAll('canvas.color-sheet-wheel[id], input[type="range"][id]'));
+    for (const oldEl of candidates) {
+      const id = oldEl.getAttribute?.("id");
+      if (!id) continue;
+      const isWheel = oldEl.tagName === "CANVAS" && oldEl.__eweWheelDragging === true;
+      const isRange = oldEl.tagName === "INPUT" && oldEl.type === "range"
+        && (oldEl === this.document.activeElement || oldEl.__eweRangeActive === true || oldEl.matches?.(":active"));
+      if (!isWheel && !isRange) continue;
+      const newEl = replacementById.get(id);
+      if (!newEl || newEl.tagName !== oldEl.tagName) continue;
+      const hadFocus = oldEl === this.document.activeElement;
+      const oldId = Number(oldEl.getAttribute("primal-id"));
+      const newId = Number(newEl.getAttribute("primal-id"));
+      for (const attr of Array.from(oldEl.attributes ?? [])) {
+        if (attr.name.startsWith("primal:on") && !newEl.hasAttribute(attr.name)) {
+          oldEl.removeAttribute(attr.name);
+          dispatcher?.off?.(oldEl, attr.name.slice("primal:on".length));
+        }
+      }
+      for (const attr of Array.from(newEl.attributes ?? [])) {
+        if (isWheel && (attr.name === "data-wheel-x" || attr.name === "data-wheel-y")) continue;
+        if (isRange && attr.name === "value") continue;
+        oldEl.setAttribute(attr.name, attr.value);
+      }
+      if (isRange) {
+        for (const prop of ["--ewe-hsla-h", "--ewe-hsla-s", "--ewe-hsla-l"]) {
+          const val = newEl.style?.getPropertyValue?.(prop);
+          if (val) oldEl.style?.setProperty?.(prop, val);
+          else oldEl.style?.removeProperty?.(prop);
+        }
+        oldEl.disabled = newEl.disabled;
+      }
+      if (Number.isFinite(oldId) && this.registry.get(oldId) === oldEl) {
+        this.registry.unregister(oldId);
+      }
+      if (Number.isFinite(newId)) {
+        this.registry.register(newId, oldEl);
+        this.nodeIds.set(oldEl, newId);
+      }
+      this.drawingTargets = this.drawingTargets.filter(([target]) => target !== newEl);
+      dispatcher?.scanAndWire?.(oldEl);
+      newEl.replaceWith(oldEl);
+      this.discard(newEl);
+      if (hadFocus) preserved.push(oldEl);
+    }
+    return () => {
+      for (const el of preserved) {
+        if (el.isConnected && !el.disabled && this.document.activeElement !== el) {
+          el.focus({ preventScroll: true });
+        }
+      }
+    };
+  }
   applyPlacement(reader, index) {
     const kind = wire.PlacementKind[reader.kind()];
     if (kind === "FullView") {
@@ -1667,9 +2273,11 @@ export class FrameApplicator {
       const restoreInlineScroll = preserveInlineScroll(target, replacement);
       const mountTarget = mountedNode(target);
       const mountReplacement = mountedNode(replacement);
+      const restorePreservedFocus = this.preserveInteractiveControls(mountTarget, mountReplacement);
       this.discard(mountTarget);
       mountTarget.replaceWith(mountReplacement);
       restoreInlineScroll?.();
+      restorePreservedFocus?.();
       if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" &&
           nextFocus.getAttribute("role") === focused.getAttribute("role") &&
           !nextFocus.matches(":disabled") && !nextFocus.closest("[hidden], [inert]")) {
@@ -1701,6 +2309,12 @@ export class FrameApplicator {
         this.sharedKinds.set(el, wire.NodeKind[m.kind]);
         el.className = kind?.cls ?? "ewe-unknown";
         if (m.kind === wire.NodeKind.DRAWING_SURFACE) this.drawingTargets.push([el, m.nodeId]);
+        if (m.kind === wire.NodeKind.SLIDER && typeof el.addEventListener === "function") {
+          el.addEventListener("pointerdown", () => { el.__eweRangeActive = true; });
+          const clearRange = () => { el.__eweRangeActive = false; };
+          el.addEventListener("pointerup", clearRange);
+          el.addEventListener("pointercancel", clearRange);
+        }
         if (m.kind === wire.NodeKind.RANGE_SLIDER) this.rangeSliders.add(el);
         for (const [attr, value] of kind?.attrs ?? []) el.setAttribute(attr, value);
         el.setAttribute("primal-id", String(m.nodeId));
@@ -1727,6 +2341,28 @@ export class FrameApplicator {
               triggerCancel();
             }, options);
             el.addEventListener("keydown", event => {
+              if (event.key === "Tab" && el.open) {
+                const selector = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]';
+                const tabbable = Array.from(el.querySelectorAll(selector)).filter(node => {
+                  if (node.tabIndex < 0 || node.closest("[hidden], [inert]")) return false;
+                  if (node.closest("dialog") !== el) return false;
+                  const r = node.getBoundingClientRect();
+                  return r.width > 0 && r.height > 0;
+                });
+                if (tabbable.length > 0) {
+                  const first = tabbable[0];
+                  const last = tabbable[tabbable.length - 1];
+                  const active = d.activeElement;
+                  if (event.shiftKey && (active === first || !el.contains(active))) {
+                    event.preventDefault();
+                    last.focus({ preventScroll: true });
+                  } else if (!event.shiftKey && (active === last || !el.contains(active))) {
+                    event.preventDefault();
+                    first.focus({ preventScroll: true });
+                  }
+                }
+                return;
+              }
               if (event.key !== "Escape") return;
               if (event.target?.closest?.("dialog") !== el) return;
               event.preventDefault();
@@ -1735,7 +2371,11 @@ export class FrameApplicator {
             }, options);
             if (m.kind === wire.NodeKind.MODAL) {
               el.addEventListener("click", event => {
-                if (event.target !== el || el.classList.contains("sheet-overlay-locked")) return;
+                if (
+                  event.target !== el
+                  || el.classList.contains("sheet-overlay-locked")
+                  || el.classList.contains("alert-dialog")
+                ) return;
                 const rect = el.getBoundingClientRect();
                 const syntheticZero = !event.isTrusted && event.clientX === 0 && event.clientY === 0;
                 const outside = syntheticZero
@@ -1821,18 +2461,23 @@ export class FrameApplicator {
       }
       case "BindAction": case "UnbindAction": {
         const el = this.node(m.nodeId);
+        const kind = this.sharedKinds.get(el);
         const liveEdit = m.event === wire.EventId.CHANGE
-          && ["SEARCH_INPUT", "TEXT_INPUT", "TEXTAREA"].includes(this.sharedKinds.get(el));
-        const event = liveEdit ? "input" : vocab.WEB_EVENTS[m.event];
-        if (!event) throw problem("UnknownOp");
-        if (m.event === wire.EventId.SCROLL_VIEWPORT) {
-          viewportBindings.get(el)?.();
-          if (name === "BindAction") bindViewport(el);
-        }
-        const attr = "primal:on" + event;
+          && ["SEARCH_INPUT", "TEXT_INPUT", "TEXTAREA"].includes(kind);
+        const events = m.event === wire.EventId.CHANGE && kind === "SLIDER"
+          ? ["input", "change"]
+          : [liveEdit ? "input" : vocab.WEB_EVENTS[m.event]];
         const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;
-        if (name === "BindAction") { el.setAttribute(attr, m.action); dispatcher?.scanAndWire?.(el); }
-        else { el.removeAttribute(attr); dispatcher?.off?.(el, event); }
+        for (const event of events) {
+          if (!event) throw problem("UnknownOp");
+          if (m.event === wire.EventId.SCROLL_VIEWPORT) {
+            viewportBindings.get(el)?.();
+            if (name === "BindAction") bindViewport(el);
+          }
+          const attr = "primal:on" + event;
+          if (name === "BindAction") { el.setAttribute(attr, m.action); dispatcher?.scanAndWire?.(el); }
+          else { el.removeAttribute(attr); dispatcher?.off?.(el, event); }
+        }
         break;
       }
       case "AttachState": this.node(m.rootNode).setAttribute("primal::state", base64urlEncode(m.state ?? [])); break;
@@ -2056,6 +2701,7 @@ export function installFrameRuntime(wasmUi, options = {}) {
   bindLiveMounts(runtime, runtime.frames);
   wasmUi.Hydrator.behaviourMarkers = registryBehaviours.hydrateMarkers;
   if (doc.body) registryBehaviours.hydrateMarkers(doc.body);
+  syncCarouselViewports(doc);
   wasmUi.ProtocolHandler.frameHook = {isFrame, splitFrames, readFrames, readViewResponse, maxFrameBytes: runtime.frames.maxFrameBytes};
   return runtime.frames;
 }

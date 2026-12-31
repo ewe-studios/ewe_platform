@@ -362,5 +362,82 @@ final class ThemeTests: XCTestCase {
     XCTAssertTrue(EweModal<EmptyView>.hasClassToken("sheet-overlay-locked", in: sheetModal, children: []))
     XCTAssertTrue(EweModal<EmptyView>.hasClassToken("sheet-no-overlay", in: sheetModal, children: []))
   }
+
+  @MainActor func testSearchInputKeepsNoOuterBoxAndLightSurfacesUseTonedPalette() throws {
+    let manifestJson = """
+      {
+        "explorer-search": {
+          "background": ["#ffffff", "#18181B"],
+          "border-color": ["#d9e0eb", "#27272A"],
+          "border-width": ["1", "1"],
+          "border-radius": ["12", "12"],
+          "height": ["48", "48"],
+          "min-height": ["48", "48"],
+          "padding-horizontal": ["16", "16"]
+        },
+        "explorer-shell": { "background": ["#F4F4F5", "#09090B"] },
+        "explorer-card": {
+          "background": ["#FFFFFF", "#18181B"],
+          "border-color": ["#D4D4D8", "#3F3F46"],
+          "border-width": ["1", "1"]
+        },
+        "example-frame": {
+          "background": ["#F4F4F5", "#242429"],
+          "border-color": ["#D4D4D8", "#3F3F46"],
+          "border-width": ["1", "1"]
+        }
+      }
+      """
+    let manifest = try XCTUnwrap(manifestJson.data(using: .utf8))
+    let theme = try EweTheme(manifest: manifest)
+
+    for designStyle in [EweDesignStyle.appleIOS, EweDesignStyle.gpuiKit] {
+      for dark in [false, true] {
+        let search = NodeRecord(30, .searchInput)
+        search.props[.utilityClasses] = .text("explorer-search explorer-controls-search")
+        let (searchStyle, searchPadding) = EweNodeStyle.resolvedCompactStyle(
+          theme: theme, node: search, dark: dark, compact: true, designStyle: designStyle)
+        XCTAssertNil(searchStyle.background)
+        XCTAssertNil(searchStyle.borderColor)
+        XCTAssertNil(searchStyle.borderWidth)
+        XCTAssertTrue(searchStyle.borderRadius.isZero)
+        XCTAssertTrue(searchPadding.isZero)
+        XCTAssertNil(searchStyle.height)
+        XCTAssertNil(searchStyle.minHeight)
+      }
+    }
+
+    let page = NodeRecord(31, .stack)
+    page.props[.utilityClasses] = .text("explorer-shell")
+    let (iosPage, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: page, dark: false, compact: true, designStyle: .appleIOS)
+    XCTAssertEqual(iosPage.background, EweTheme.color("#E5E5EA"))
+
+    let (gpuiPage, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: page, dark: false, compact: true, designStyle: .gpuiKit)
+    XCTAssertEqual(gpuiPage.background, EweTheme.color("#E4E5EA"))
+
+    let card = NodeRecord(32, .stack)
+    card.props[.utilityClasses] = .text("explorer-card")
+    let (iosCard, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: card, dark: false, compact: true, designStyle: .appleIOS)
+    XCTAssertEqual(iosCard.background, EweTheme.color("#F7F7FA"))
+
+    let (gpuiCard, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: card, dark: false, compact: true, designStyle: .gpuiKit)
+    XCTAssertEqual(gpuiCard.background, EweTheme.color("#F7F7FA"))
+    XCTAssertEqual(gpuiCard.borderColor, EweTheme.color("#C4C6CE"))
+
+    let nested = NodeRecord(33, .stack)
+    nested.props[.utilityClasses] = .text("example-frame")
+    let (iosNested, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: nested, dark: false, compact: true, designStyle: .appleIOS)
+    XCTAssertEqual(iosNested.background, EweTheme.color("#EBEBF0"))
+
+    let (gpuiNested, _) = EweNodeStyle.resolvedCompactStyle(
+      theme: theme, node: nested, dark: false, compact: true, designStyle: .gpuiKit)
+    XCTAssertEqual(gpuiNested.background, EweTheme.color("#EAEBF0"))
+    XCTAssertEqual(gpuiNested.borderColor, EweTheme.color("#C4C6CE"))
+  }
   #endif
 }

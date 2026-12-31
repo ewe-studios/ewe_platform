@@ -69,4 +69,6 @@ register_delivery_modes!(
     go_back_after_detail_selection => going_back_keeps_express_and_restores_card_focus;
     reopen_detail => reopening_detail_keeps_both_choices;
     reset_after_reopening => reset_restores_both_defaults;
+    headings_and_descriptions => headings_and_descriptions_match_radio_cards;
+    reset_in_detail => reset_in_detail_restores_both_defaults;
 );

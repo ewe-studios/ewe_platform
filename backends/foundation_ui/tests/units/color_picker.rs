@@ -181,7 +181,7 @@ fn color_card_renders_committed_color_and_opacity() {
     );
     assert_eq!(
         text_content(find_by_id(&card, "color-picker-accent-value").expect("Hex readout")),
-        Some("#6366F1")
+        Some("#6366F180")
     );
 
     let accent = find_by_id(&card, "color-picker-accent").expect("Accent button");

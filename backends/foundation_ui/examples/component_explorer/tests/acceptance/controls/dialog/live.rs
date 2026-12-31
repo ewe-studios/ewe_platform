@@ -1,5 +1,6 @@
-//! Exercise the Dialog examples across live web, Android, and iOS hosts.
+//! Exercise the Dialog examples across live Web, Android, and iOS hosts.
 
+#[cfg(feature = "android-acceptance")]
 #[path = "android.rs"]
 mod android;
 #[path = "dsl.rs"]

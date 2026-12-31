@@ -94,7 +94,10 @@ import SwiftUI
     }()
     @State private var address = ProcessInfo.processInfo.environment["EWE_SERVER"] ?? defaultServer
     @State private var preferredScheme: ColorScheme?
-    @State private var designStyle: EweDesignStyle = .appleIOS
+    @State private var designStyle: EweDesignStyle = {
+        let raw = ProcessInfo.processInfo.environment["EWE_DESIGN_STYLE"]?.lowercased()
+        return raw == "gpuikit" ? .gpuiKit : .appleIOS
+    }()
 
     var body: some Scene {
         WindowGroup {

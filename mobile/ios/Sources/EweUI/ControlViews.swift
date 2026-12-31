@@ -266,6 +266,15 @@ import SwiftUI
   }
 
   var body: some View {
+    if classTokens.contains("editor-code-surface") {
+      EweCodeEditorView(node: node, bridge: bridge)
+    } else {
+      plainTextAreaBody
+    }
+  }
+
+  @ViewBuilder
+  private var plainTextAreaBody: some View {
     let binding = Binding<String>(
       get: { sheetDraft?.value(for: node) ?? text },
       set: { value in
@@ -399,6 +408,8 @@ struct SliderSpec: Equatable, Sendable {
   let onChange: (String) -> Void
   @State private var current: Double = 0
   @State private var initialized = false
+  @State private var isDragging = false
+  @State private var lastSent: String? = nil
   @Environment(\.eweDesignStyle) private var designStyle
 
   private var spec: SliderSpec { SliderSpec(node: node) }
@@ -424,18 +435,28 @@ struct SliderSpec: Equatable, Sendable {
         spec: activeSpec,
         value: initialized ? current : propValue,
         disabled: isDisabled,
-        label: label
+        label: label,
+        onEditingChanged: { editing in
+          isDragging = editing
+        }
       ) { next in
         current = next
         initialized = true
-        onChange(activeSpec.format(next))
+        let formatted = activeSpec.format(next)
+        if formatted != lastSent {
+          lastSent = formatted
+          onChange(formatted)
+        }
       }
       .onAppear {
         current = propValue
         initialized = true
+        lastSent = activeSpec.format(propValue)
       }
       .onChange(of: node.props[.value]) { _, _ in
+        guard !isDragging else { return }
         current = propValue
+        lastSent = activeSpec.format(propValue)
       }
       .accessibilityValue(activeSpec.format(initialized ? current : propValue))
     } else if isVertical {
@@ -654,6 +675,7 @@ private enum ColorChannelKind {
   let value: Double
   let disabled: Bool
   let label: String
+  var onEditingChanged: (Bool) -> Void = { _ in }
   let onChange: (Double) -> Void
 
   private var gradientColors: [Color] {
@@ -730,12 +752,20 @@ private enum ColorChannelKind {
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
       .contentShape(Rectangle())
       .gesture(
-        DragGesture(minimumDistance: 0)
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
           .onChanged { gesture in
+            guard !disabled else { return }
+            onEditingChanged(true)
+            let t = Double((gesture.location.x - thumbSize / 2) / usableWidth)
+            let next = spec.value(for: t)
+            onChange(next)
+          }
+          .onEnded { gesture in
             guard !disabled else { return }
             let t = Double((gesture.location.x - thumbSize / 2) / usableWidth)
             let next = spec.value(for: t)
             onChange(next)
+            onEditingChanged(false)
           }
       )
     }

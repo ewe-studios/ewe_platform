@@ -55,3 +55,12 @@ fn web_background_grid_and_area_gradient() {
 fn web_replay_entrance() {
     spec::replay_entrance(dsl::ChartSurfaceSteps::new(infra::drivers::WebReport::new()));
 }
+
+#[cfg(feature = "web-acceptance")]
+#[test]
+#[serial_test::serial]
+fn web_all_chart_families_interaction() {
+    spec::all_chart_families_interaction(dsl::ChartSurfaceSteps::new(
+        infra::drivers::WebReport::new(),
+    ));
+}

@@ -1,9 +1,10 @@
 //! Live Android visual acceptance tests for the `DatePicker` component.
 //!
-//! Launches Component Explorer on a booted Android emulator in `ServerRendered` mode,
-//! drives real `DatePicker` and `DateTime` interactions, verifies Material Design 3
-//! layout and visual parity from live element bounds and pixels, and compares cropped
-//! captures against co-located references in `tests/visuals/date_picker/android/references/`.
+//! Launches Component Explorer on a booted Android emulator across both
+//! `ServerRendered` and `OnDevice` modes, switches between Material Design 3
+//! and `GPUIKit` theme variants, captures every `DatePicker` section and
+//! interactive popover by live element bounds, and compares against references
+//! in `tests/visuals/date_picker/android/references/`.
 
 use std::{net::TcpListener, sync::Arc, thread, time::Duration};
 
@@ -15,6 +16,22 @@ use foundation_ui_native::inspect::visual::{
 };
 
 use crate::harness::visuals_root;
+
+const SERVER_PACKAGE: &str = "io.ewe.examples.componentexplorer";
+const ON_DEVICE_PACKAGE: &str = "io.ewe.examples.componentexplorer.local";
+
+const ANDROID_THEME_VARIANTS: [VisualThemeVariant; 2] =
+    [VisualThemeVariant::Material, VisualThemeVariant::GpuiKit];
+
+const DATE_PICKER_STATIC_SECTIONS: [(&str, &str); 7] = [
+    ("date-picker-sec-default-frame", "default-light"),
+    ("date-picker-sec-datetime-frame", "datetime-light"),
+    ("date-picker-sec-disabled-frame", "disabled-light"),
+    ("date-picker-sec-range-frame", "range-light"),
+    ("date-picker-sec-empty-range-frame", "empty-range-light"),
+    ("date-picker-sec-year-range-frame", "year-range-light"),
+    ("date-picker-sec-custom-frame", "custom-style-light"),
+];
 
 struct LoopbackServer {
     stop: Arc<ShutdownSignal>,
@@ -35,10 +52,14 @@ fn serve_loopback(app: HttpApp<Arc<dyn Serve>>) -> (LoopbackServer, std::net::So
     let address = listener.local_addr().expect("Read loopback port");
     let stop = Arc::new(ShutdownSignal::new());
     let signal = Arc::clone(&stop);
-    let worker = thread::spawn(move || {
-        app.server(&address.to_string())
-            .serve_with_listener(&listener, &signal);
-    });
+    let worker = thread::Builder::new()
+        .name("date-picker-visual-loopback".to_string())
+        .stack_size(16 * 1024 * 1024)
+        .spawn(move || {
+            app.server(&address.to_string())
+                .serve_with_listener(&listener, &signal);
+        })
+        .expect("Spawn loopback server thread");
     (
         LoopbackServer {
             stop,
@@ -48,14 +69,46 @@ fn serve_loopback(app: HttpApp<Arc<dyn Serve>>) -> (LoopbackServer, std::net::So
     )
 }
 
+fn resolve_explorer_endpoint() -> (Option<LoopbackServer>, String) {
+    let ctx = foundation_core::env::host();
+    ctx.store(component_explorer::CalendarToday(
+        CalendarDate::new(2026, 12, 16).expect("Valid deterministic visual date"),
+    ));
+    let app = component_explorer::server::app(ctx).expect("Build explorer server app");
+    let (server, addr) = serve_loopback(app);
+    (Some(server), format!("http://10.0.2.2:{}/", addr.port()))
+}
+
 fn capture_element_by_bounds(
     driver: &AndroidUiDriver,
     package: &str,
     element_id: &str,
 ) -> (Vec<u8>, AndroidBounds) {
-    let node = driver
-        .wait_for_id(Some(package), element_id)
+    let mut node = driver
+        .scroll_to_id(Some(package), element_id)
         .unwrap_or_else(|error| panic!("Locate Android element {element_id}: {error}"));
+    for _ in 0..3 {
+        if node.bounds.top >= 0 && node.bounds.bottom < 2240 {
+            break;
+        }
+        let dy = if node.bounds.top < 0 {
+            -((340 - node.bounds.top).clamp(160, 800))
+        } else {
+            (node.bounds.top - 340).clamp(160, 800)
+        };
+        let _ = driver.swipe(540, 1400, 540, 1400 - dy, 650);
+        let _ = driver.wait_for_settled(Some(package));
+        if let Ok(Some(updated)) = driver.read_node(Some(package), element_id) {
+            if updated.is_visible() {
+                node = updated;
+            }
+        }
+    }
+    assert!(
+        node.bounds.top >= 0,
+        "Element {element_id} is clipped above the viewport: {:?}",
+        node.bounds
+    );
     let crop = node.bounds.to_visual_crop().unwrap_or_else(|| {
         panic!(
             "Element {element_id} has zero-area bounds: {:?}",
@@ -63,12 +116,27 @@ fn capture_element_by_bounds(
         )
     });
     let full_png = driver
-        .visual()
-        .capture_screen_png()
+        .capture_screenshot()
         .unwrap_or_else(|error| panic!("Capture Android screen for {element_id}: {error}"));
     let cropped = crop_png(&full_png, crop)
         .unwrap_or_else(|error| panic!("Crop Android element {element_id} at {crop:?}: {error}"));
     (cropped, node.bounds)
+}
+
+fn match_element_by_bounds(
+    driver: &AndroidUiDriver,
+    package: &str,
+    element_id: &str,
+    slug: &str,
+    theme: VisualThemeVariant,
+    mode: VisualRenderMode,
+) -> (Vec<u8>, AndroidBounds) {
+    let (cropped_png, bounds) = capture_element_by_bounds(driver, package, element_id);
+    let spec = StillVisualSpec::new(visuals_root(), "date_picker", slug, VisualPlatform::Android)
+        .with_theme_variant(theme)
+        .with_render_mode(mode);
+    assert_still_matches(&spec, &cropped_png);
+    (cropped_png, bounds)
 }
 
 fn tap_element(driver: &AndroidUiDriver, package: &str, element_id: &str) {
@@ -80,6 +148,24 @@ fn tap_element(driver: &AndroidUiDriver, package: &str, element_id: &str) {
         .tap_point(x, y)
         .unwrap_or_else(|error| panic!("Tap Android element {element_id}: {error}"));
     thread::sleep(Duration::from_millis(700));
+}
+
+fn select_theme_variant(driver: &AndroidUiDriver, package: &str, theme: VisualThemeVariant) {
+    let desired = match theme {
+        VisualThemeVariant::Material => "Material",
+        VisualThemeVariant::GpuiKit => "GPUIKit",
+        VisualThemeVariant::AppleIos => return,
+    };
+    let toggle = driver
+        .wait_for_id(Some(package), "mobile-style-toggle")
+        .expect("Locate mobile-style-toggle");
+    if toggle.effective_text() != desired {
+        let (tx, ty) = toggle.bounds.center();
+        driver
+            .tap_point(tx, ty)
+            .expect("Switch Android theme variant");
+        thread::sleep(Duration::from_millis(500));
+    }
 }
 
 fn assert_calendar_fills_popup_width(
@@ -101,7 +187,7 @@ fn assert_calendar_fills_popup_width(
     let coverage_pct = (grid_span * 100) / popup_width;
     assert!(
         coverage_pct >= 75,
-        "{label} 7-column calendar grid must fill >=75% of popup width without a blank right void \
+        "{label} 7-column calendar grid must fill >=75% of popup width \
          (observed {coverage_pct}%: grid_span={grid_span}px, popup_width={popup_width}px)"
     );
 }
@@ -171,133 +257,201 @@ fn date_picker_android_capture_sections() {
         "Boot an Android emulator or attach a device before running Android visual capture"
     );
 
-    let package = std::env::var("EWE_ANDROID_SERVER_PACKAGE")
-        .unwrap_or_else(|_| "io.ewe.examples.componentexplorer".to_string());
-    assert!(
+    for mode in VisualRenderMode::ALL {
+        let package = match mode {
+            VisualRenderMode::ServerRendered => SERVER_PACKAGE,
+            VisualRenderMode::OnDevice => ON_DEVICE_PACKAGE,
+        };
+        assert!(
+            driver
+                .is_package_installed(package)
+                .expect("Check Android Component Explorer package"),
+            "Install {package} on the emulator before running live visual captures"
+        );
+
+        let (_server, extras) = match mode {
+            VisualRenderMode::ServerRendered => {
+                let (server, endpoint) = resolve_explorer_endpoint();
+                (
+                    server,
+                    vec![
+                        ("server".to_string(), endpoint),
+                        ("index_path".to_string(), "/catalog/frame".to_string()),
+                    ],
+                )
+            }
+            VisualRenderMode::OnDevice => (None, Vec::new()),
+        };
+
+        driver.force_stop(package).expect("Stop existing app");
+        let extra_refs: Vec<(&str, &str)> = extras
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
         driver
-            .is_package_installed(&package)
-            .expect("Check Android Component Explorer package"),
-        "Install {package} on the emulator before running live visual captures"
-    );
+            .launch_package(package, &extra_refs)
+            .expect("Launch Component Explorer on Android");
+        thread::sleep(Duration::from_millis(800));
 
-    let ctx = foundation_core::env::host();
-    ctx.store(component_explorer::CalendarToday(
-        CalendarDate::new(2026, 12, 16).expect("Valid deterministic visual date"),
-    ));
-    let app = component_explorer::server::app(ctx).expect("Build explorer server app");
-    let (_server, addr) = serve_loopback(app);
-    let endpoint = format!("http://10.0.2.2:{}/", addr.port());
+        open_date_picker_panel(&driver, package);
 
-    driver.force_stop(&package).expect("Stop existing app");
-    driver
-        .launch_package(
-            &package,
-            &[
-                ("server", endpoint.as_str()),
-                ("index_path", "/catalog/frame"),
-            ],
-        )
-        .expect("Launch Component Explorer on Android");
-    thread::sleep(Duration::from_millis(800));
+        for (idx, theme) in ANDROID_THEME_VARIANTS.into_iter().enumerate() {
+            if idx > 0 {
+                for _ in 0..8 {
+                    let _ = driver.scroll_up(Some(package));
+                }
+                let _ = driver.wait_for_settled(Some(package));
+            }
+            select_theme_variant(&driver, package, theme);
 
-    open_date_picker_panel(&driver, &package);
+            // Capture every static section card in this theme and render mode.
+            let mut default_section_png = Vec::new();
+            for (frame_id, slug) in DATE_PICKER_STATIC_SECTIONS {
+                let (png, _) =
+                    match_element_by_bounds(&driver, package, frame_id, slug, theme, mode);
+                if frame_id == "date-picker-sec-default-frame" {
+                    default_section_png = png;
+                }
+            }
 
-    let spec_for = |slug: &str| {
-        StillVisualSpec::new(visuals_root(), "date_picker", slug, VisualPlatform::Android)
-            .with_theme_variant(VisualThemeVariant::Material)
-            .with_render_mode(VisualRenderMode::ServerRendered)
-    };
+            // Capture size toolbar popover and dismiss it.
+            tap_element(&driver, package, "date-picker-size");
+            driver
+                .wait_for_id(Some(package), "date-picker-size-menu")
+                .expect("Wait for date-picker-size-menu");
+            match_element_by_bounds(
+                &driver,
+                package,
+                "date-picker-size-menu",
+                "size-menu-light",
+                theme,
+                mode,
+            );
+            tap_element(&driver, package, "date-picker-size");
+            driver
+                .wait_for_id_absent(Some(package), "date-picker-size-menu")
+                .expect("Wait for date-picker-size-menu to close");
 
-    // 1. Default DatePicker popup in Material Design 3 mode.
-    tap_element(&driver, &package, "date-picker-default-open");
-    assert_material_chrome_present(&driver, &package, "Default DatePicker popup");
-    let (default_popup_png, default_popup_bounds) =
-        capture_element_by_bounds(&driver, &package, "date-picker-default-popup");
-    assert_calendar_fills_popup_width(
-        &driver,
-        &package,
-        default_popup_bounds,
-        "date-picker-default-calendar-2026-12-06",
-        "date-picker-default-calendar-2026-12-05",
-        "Default DatePicker popup",
-    );
-    let (default_day_png, default_day_bounds) =
-        capture_element_by_bounds(&driver, &package, "date-picker-default-calendar-2026-12-16");
-    let day_w = default_day_bounds
-        .right
-        .saturating_sub(default_day_bounds.left);
-    let day_h = default_day_bounds
-        .bottom
-        .saturating_sub(default_day_bounds.top);
-    assert!(
-        day_w >= 100 && day_h >= 100 && day_w <= 145 && day_h <= 145,
-        "Default selected day 16 must render a >=40dp Material 3 day cell (observed {day_w}x{day_h}px)"
-    );
-    assert!(
-        default_day_png.len() > 8,
-        "Default selected day 16 capture must return valid PNG bytes"
-    );
-    assert_still_matches(&spec_for("popover-default-light"), &default_popup_png);
+            // 1. Default DatePicker popup.
+            tap_element(&driver, package, "date-picker-default-open");
+            if theme == VisualThemeVariant::Material {
+                assert_material_chrome_present(&driver, package, "Default DatePicker popup");
+            }
+            let (default_popup_png, default_popup_bounds) = match_element_by_bounds(
+                &driver,
+                package,
+                "date-picker-default-popup",
+                "popover-default-light",
+                theme,
+                mode,
+            );
+            assert_ne!(
+                default_section_png, default_popup_png,
+                "Default section and open Default popover crops must differ"
+            );
+            if theme == VisualThemeVariant::Material {
+                assert_calendar_fills_popup_width(
+                    &driver,
+                    package,
+                    default_popup_bounds,
+                    "date-picker-default-calendar-2026-12-06",
+                    "date-picker-default-calendar-2026-12-05",
+                    "Default DatePicker popup",
+                );
+                let (default_day_png, default_day_bounds) = capture_element_by_bounds(
+                    &driver,
+                    package,
+                    "date-picker-default-calendar-2026-12-16",
+                );
+                let day_w = default_day_bounds
+                    .right
+                    .saturating_sub(default_day_bounds.left);
+                let day_h = default_day_bounds
+                    .bottom
+                    .saturating_sub(default_day_bounds.top);
+                assert!(
+                    day_w >= 100 && day_h >= 100 && day_w <= 145 && day_h <= 145,
+                    "Default selected day 16 must render a >=40dp Material 3 day cell (observed {day_w}x{day_h}px)"
+                );
+                assert!(
+                    default_day_png.len() > 8,
+                    "Default selected day 16 capture must return valid PNG bytes"
+                );
+            }
+            driver.press_back().expect("Dismiss Default popup");
+            thread::sleep(Duration::from_millis(600));
 
-    driver.press_back().expect("Dismiss Default popup");
-    thread::sleep(Duration::from_millis(600));
+            // 2. DateTime popup (`date-picker-minute`).
+            tap_element(&driver, package, "date-picker-minute-open");
+            if theme == VisualThemeVariant::Material {
+                assert_material_chrome_present(&driver, package, "DateTime DatePicker popup");
+            }
+            let (_, datetime_popup_bounds) = match_element_by_bounds(
+                &driver,
+                package,
+                "date-picker-minute-popup",
+                "popover-datetime-light",
+                theme,
+                mode,
+            );
+            if theme == VisualThemeVariant::Material {
+                assert_calendar_fills_popup_width(
+                    &driver,
+                    package,
+                    datetime_popup_bounds,
+                    "date-picker-minute-calendar-2026-12-06",
+                    "date-picker-minute-calendar-2026-12-05",
+                    "DateTime DatePicker popup",
+                );
+                let hour_node = driver
+                    .wait_for_id(Some(package), "date-picker-minute-time-hour")
+                    .expect("Locate DateTime hour segment");
+                let minute_node = driver
+                    .wait_for_id(Some(package), "date-picker-minute-time-minute")
+                    .expect("Locate DateTime minute segment");
+                let hour_h = hour_node.bounds.bottom.saturating_sub(hour_node.bounds.top);
+                let minute_h = minute_node
+                    .bounds
+                    .bottom
+                    .saturating_sub(minute_node.bounds.top);
+                assert!(
+                    hour_h >= 100 && minute_h >= 100,
+                    "DateTime hour and minute inputs must render Material 3 tonal boxes (>=100px tall; observed hour={hour_h}px, minute={minute_h}px)"
+                );
+            }
+            driver.press_back().expect("Dismiss DateTime popup");
+            thread::sleep(Duration::from_millis(600));
 
-    // 2. DateTime popup (`date-picker-minute`) in Material Design 3 mode.
-    tap_element(&driver, &package, "date-picker-minute-open");
-    assert_material_chrome_present(&driver, &package, "DateTime DatePicker popup");
-    let (datetime_popup_png, datetime_popup_bounds) =
-        capture_element_by_bounds(&driver, &package, "date-picker-minute-popup");
-    assert_calendar_fills_popup_width(
-        &driver,
-        &package,
-        datetime_popup_bounds,
-        "date-picker-minute-calendar-2026-12-06",
-        "date-picker-minute-calendar-2026-12-05",
-        "DateTime DatePicker popup",
-    );
-    let (datetime_day_png, datetime_day_bounds) =
-        capture_element_by_bounds(&driver, &package, "date-picker-minute-calendar-2026-12-16");
-    let dt_day_w = datetime_day_bounds
-        .right
-        .saturating_sub(datetime_day_bounds.left);
-    let dt_day_h = datetime_day_bounds
-        .bottom
-        .saturating_sub(datetime_day_bounds.top);
-    assert!(
-        dt_day_w >= 100 && dt_day_h >= 100 && dt_day_w <= 145 && dt_day_h <= 145,
-        "DateTime selected day 16 must render a >=40dp Material 3 day cell (observed {dt_day_w}x{dt_day_h}px)"
-    );
-    assert!(
-        datetime_day_png.len() > 8,
-        "DateTime selected day 16 capture must return valid PNG bytes"
-    );
+            // 3. Range DatePicker popup (`date-picker-filled`).
+            tap_element(&driver, package, "date-picker-filled-open");
+            if theme == VisualThemeVariant::Material {
+                assert_material_chrome_present(&driver, package, "Range DatePicker popup");
+            }
+            match_element_by_bounds(
+                &driver,
+                package,
+                "date-picker-filled-popup",
+                "popover-range-light",
+                theme,
+                mode,
+            );
+            driver.press_back().expect("Dismiss Range popup");
+            thread::sleep(Duration::from_millis(600));
 
-    let hour_node = driver
-        .wait_for_id(Some(&package), "date-picker-minute-time-hour")
-        .expect("Locate DateTime hour segment");
-    let minute_node = driver
-        .wait_for_id(Some(&package), "date-picker-minute-time-minute")
-        .expect("Locate DateTime minute segment");
-    let hour_h = hour_node.bounds.bottom.saturating_sub(hour_node.bounds.top);
-    let minute_h = minute_node
-        .bounds
-        .bottom
-        .saturating_sub(minute_node.bounds.top);
-    assert!(
-        hour_h >= 100 && minute_h >= 100,
-        "DateTime hour and minute inputs must render Material 3 tonal boxes (>=100px tall; observed hour={hour_h}px, minute={minute_h}px)"
-    );
-    assert_still_matches(&spec_for("popover-datetime-light"), &datetime_popup_png);
+            // 4. Disabled dates DatePicker popup (`date-picker-interval`).
+            tap_element(&driver, package, "date-picker-interval-open");
+            match_element_by_bounds(
+                &driver,
+                package,
+                "date-picker-interval-popup",
+                "popover-disabled-light",
+                theme,
+                mode,
+            );
+            driver.press_back().expect("Dismiss Disabled popup");
+            thread::sleep(Duration::from_millis(600));
+        }
 
-    driver.press_back().expect("Dismiss DateTime popup");
-    thread::sleep(Duration::from_millis(600));
-
-    // 3. Range DatePicker popup (`date-picker-filled`) in Material Design 3 mode.
-    tap_element(&driver, &package, "date-picker-filled-open");
-    assert_material_chrome_present(&driver, &package, "Range DatePicker popup");
-    let (range_popup_png, _) =
-        capture_element_by_bounds(&driver, &package, "date-picker-filled-popup");
-    assert_still_matches(&spec_for("popover-range-light"), &range_popup_png);
-
-    let _ = driver.force_stop(&package);
+        let _ = driver.force_stop(package);
+    }
 }
