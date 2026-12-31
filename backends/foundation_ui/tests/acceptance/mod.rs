@@ -24,6 +24,7 @@ mod explorer_stories;
 mod form;
 mod input;
 mod kbd;
+mod label;
 mod menu;
 mod message;
 mod notification;
