@@ -42201,6 +42201,114 @@
     "min-width": [
       "0",
       "0"
+    ],
+    "layout-narrow": [
+      "vertical",
+      "vertical"
+    ]
+  },
+  "kit-sidebar-mobile-page": {
+    "fill-width": [
+      "true",
+      "true"
+    ],
+    "min-width": [
+      "0",
+      "0"
+    ]
+  },
+  "kit-sidebar-mobile-main": {
+    "fill-width": [
+      "true",
+      "true"
+    ],
+    "min-width": [
+      "0",
+      "0"
+    ],
+    "padding": [
+      "12",
+      "12"
+    ]
+  },
+  "kit-sidebar-mobile-topbar": {
+    "fill-width": [
+      "true",
+      "true"
+    ],
+    "min-width": [
+      "0",
+      "0"
+    ],
+    "padding-bottom": [
+      "8",
+      "8"
+    ],
+    "border-bottom-width": [
+      "1",
+      "1"
+    ],
+    "border-bottom-color": [
+      "#e4e4e7",
+      "#27272a"
+    ]
+  },
+  "kit-sidebar-mobile-drawer": {
+    "width": [
+      "292",
+      "292"
+    ],
+    "fill-height": [
+      "true",
+      "true"
+    ]
+  },
+  "kit-sidebar-drawer-header": {
+    "fill-width": [
+      "true",
+      "true"
+    ],
+    "min-width": [
+      "0",
+      "0"
+    ],
+    "padding-bottom": [
+      "8",
+      "8"
+    ],
+    "border-bottom-width": [
+      "1",
+      "1"
+    ],
+    "border-bottom-color": [
+      "#e4e4e7",
+      "#27272a"
+    ]
+  },
+  "kit-sidebar-drawer-close": {
+    "keep-button-palette": [
+      "true",
+      "true"
+    ],
+    "width": [
+      "32",
+      "32"
+    ],
+    "height": [
+      "32",
+      "32"
+    ],
+    "border-radius": [
+      "16",
+      "16"
+    ],
+    "background": [
+      "#f4f4f5",
+      "#27272a"
+    ],
+    "color": [
+      "#18181b",
+      "#fafafa"
     ]
   },
   "kit-sidebar-card": {

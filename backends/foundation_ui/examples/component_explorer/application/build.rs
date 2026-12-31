@@ -57,13 +57,12 @@ fn resolve_native_theme_path() -> std::io::Result<std::path::PathBuf> {
         std::env::var_os("CARGO_MANIFEST_DIR")
             .ok_or_else(|| std::io::Error::other("Missing CARGO_MANIFEST_DIR"))?,
     );
-    let relative = manifest_dir.join("../../../src/stories/explorer/native-theme.json");
+    let relative = manifest_dir.join("../../../src/theme/native-theme.json");
     if relative.is_file() {
         return Ok(relative);
     }
     for ancestor in manifest_dir.ancestors() {
-        let candidate =
-            ancestor.join("backends/foundation_ui/src/stories/explorer/native-theme.json");
+        let candidate = ancestor.join("backends/foundation_ui/src/theme/native-theme.json");
         if candidate.is_file() {
             return Ok(candidate);
         }
@@ -103,7 +102,9 @@ fn resolve_explorer_media_dir() -> std::io::Result<std::path::PathBuf> {
 }
 
 /// Stage explorer portraits, icons, and artwork under `explorer-media/` for mobile targets.
-fn stage_explorer_media(resources: &mut foundation_resources::ResourceBundler) -> std::io::Result<()> {
+fn stage_explorer_media(
+    resources: &mut foundation_resources::ResourceBundler,
+) -> std::io::Result<()> {
     let media_dir = resolve_explorer_media_dir()?;
     println!("cargo:rerun-if-changed={}", media_dir.display());
     let mut entries = Vec::new();
