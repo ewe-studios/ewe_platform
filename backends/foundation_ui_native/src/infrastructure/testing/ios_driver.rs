@@ -1628,10 +1628,17 @@ impl IosAcceptanceBridge {
                 Vec::new()
             } else {
                 let udid = self.config.udid.clone();
+                let developer_dir = self.config.developer_dir.clone();
                 let window = self.config.diagnostic_log_window.clone();
                 let max_bytes = self.config.diagnostic_log_max_bytes;
                 blocking::unblock(move || {
-                    capture_bounded_simulator_log(&udid, &window, max_bytes, remaining)
+                    capture_bounded_simulator_log(
+                        &udid,
+                        developer_dir.as_deref(),
+                        &window,
+                        max_bytes,
+                        remaining,
+                    )
                 })
                 .await
             }
@@ -2011,6 +2018,7 @@ impl IosFailureDiagnosticBundle {
 
 fn capture_bounded_simulator_log(
     udid: &str,
+    developer_dir: Option<&Path>,
     window: &str,
     max_bytes: usize,
     timeout: Duration,
@@ -2018,7 +2026,11 @@ fn capture_bounded_simulator_log(
     if max_bytes == 0 || timeout.is_zero() {
         return Vec::new();
     }
-    let Ok(mut child) = std::process::Command::new("xcrun")
+    let mut cmd = std::process::Command::new("xcrun");
+    if let Some(dir) = developer_dir {
+        cmd.env("DEVELOPER_DIR", dir);
+    }
+    let Ok(mut child) = cmd
         .args([
             "simctl", "spawn", udid, "log", "show", "--last", window, "--style", "compact",
         ])
