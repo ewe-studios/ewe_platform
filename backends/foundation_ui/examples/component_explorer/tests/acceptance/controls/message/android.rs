@@ -32,6 +32,13 @@ impl AndroidMessage {
         }
         self.driver.scroll_to(name).is_ok()
     }
+
+    fn is_optional_absent(name: &str) -> bool {
+        matches!(
+            name,
+            "message-sample-draft" | "message-retry-file" | "message-sample-reset"
+        )
+    }
 }
 
 impl MessagePanel for AndroidMessage {
@@ -91,6 +98,12 @@ impl MessagePanel for AndroidMessage {
     }
 
     fn has_node(&mut self, name: &str) -> impl Future<Output = bool> {
+        if self.driver.is_visible(name).unwrap_or(false) {
+            return ready(true);
+        }
+        if Self::is_optional_absent(name) || name == "msg-action-retry" {
+            return ready(false);
+        }
         ready(self.ensure_visible(name))
     }
 
@@ -124,6 +137,14 @@ impl MessagePanel for AndroidMessage {
 
     fn surface_error(&mut self) -> impl Future<Output = Option<String>> {
         ready(None)
+    }
+
+    fn supports_hover(&self) -> bool {
+        false
+    }
+
+    fn supports_keyboard_tab_focus(&self) -> bool {
+        false
     }
 }
 

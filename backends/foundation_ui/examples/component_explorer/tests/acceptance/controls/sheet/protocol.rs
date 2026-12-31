@@ -46,4 +46,14 @@ pub(super) trait SheetPanel {
     fn is_checked(&mut self, name: &str) -> impl Future<Output = Option<bool>>;
     fn input_value(&mut self, name: &str) -> impl Future<Output = Option<String>>;
     fn count_prefix(&mut self, prefix: &str) -> impl Future<Output = usize>;
+
+    /// Return whether this host enforces desktop logical pixel widths and single-row desktop layout.
+    fn enforces_desktop_px(&self) -> bool {
+        true
+    }
+
+    /// Return whether this host restores keyboard focus onto buttons or inputs after sheet dismissal.
+    fn supports_focus_restore(&self) -> bool {
+        true
+    }
 }

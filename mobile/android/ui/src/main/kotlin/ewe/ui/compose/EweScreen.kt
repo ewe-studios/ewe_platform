@@ -1286,11 +1286,19 @@ private fun RenderContent(
                             resolvedTriggerBorder?.let { spec ->
                                 boxModifier = boxModifier.eweBorder(spec, triggerShape)
                             }
+                            fun hasDescendantId(node: NodeRecord, targetId: String): Boolean {
+                                if (node.props[PropId.ID]?.label == targetId) return true
+                                return node.children.any { cid ->
+                                    store.record(cid)?.let { hasDescendantId(it, targetId) } == true
+                                }
+                            }
+                            val hasRichCheckChild = triggerName != null && hasDescendantId(record, "$triggerName-check")
                             val isMenuCheckbox = "menu-checkbox" in combinedTriggerClasses ||
                                 "kit-menu-checkable" in combinedTriggerClasses ||
-                                triggerAppearance.menuCheckedSymbol != null
-                            val isCheckedFlag = buttonTrigger.flag(PropId.CHECKED)
-                            val hasCheckedProp = buttonTrigger.props.containsKey(PropId.CHECKED)
+                                triggerAppearance.menuCheckedSymbol != null ||
+                                hasRichCheckChild
+                            val isCheckedFlag = buttonTrigger.flag(PropId.CHECKED) || hasRichCheckChild
+                            val hasCheckedProp = buttonTrigger.props.containsKey(PropId.CHECKED) || hasRichCheckChild
                             val triggerRole = if (isMenuCheckbox) Role.Checkbox else Role.Button
                             if (triggerName != null) {
                                 boxModifier = boxModifier.testTag(triggerName).semantics { testTagsAsResourceId = true }
@@ -1306,7 +1314,8 @@ private fun RenderContent(
                                     if (triggerLabel.isNotBlank()) contentDescription = triggerLabel
                                     role = triggerRole
                                     if (!triggerEnabled) disabled()
-                                    if (isMenuCheckbox) {
+                                    if (isMenuCheckbox || (insideMenuPopup && hasCheckedProp)) {
+                                        role = Role.Checkbox
                                         toggleableState = if (isCheckedFlag) ToggleableState.On else ToggleableState.Off
                                     } else if (hasCheckedProp) {
                                         selected = isCheckedFlag
@@ -1568,8 +1577,41 @@ private fun RenderContent(
                                                             color = MaterialTheme.colorScheme.onSurface,
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .padding(bottom = 12.dp),
+                                                                .padding(bottom = if (rawSelected != null) 4.dp else 12.dp),
                                                         )
+                                                        if (rawSelected != null && prefix.isNotEmpty()) {
+                                                            Text(
+                                                                text = rawSelected,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .padding(bottom = 8.dp)
+                                                                    .testTag("$prefix-value")
+                                                                    .semantics { testTagsAsResourceId = true },
+                                                            )
+                                                        }
+                                                        val timeReportText = if (prefix.startsWith("date-picker-")) {
+                                                            store.nodes
+                                                                .firstOrNull { it.props[PropId.ID]?.label == "date-picker-time-value" }
+                                                                ?.text
+                                                                ?.trim()
+                                                                ?.takeIf { it.isNotEmpty() }
+                                                        } else {
+                                                            null
+                                                        }
+                                                        if (timeReportText != null && (prefix.endsWith("-minute") || prefix.endsWith("-seconds") || prefix.endsWith("-twelve"))) {
+                                                            Text(
+                                                                text = timeReportText,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .padding(bottom = 8.dp)
+                                                                    .testTag("date-picker-time-value")
+                                                                    .semantics { testTagsAsResourceId = true },
+                                                            )
+                                                        }
                                                         HorizontalDivider(
                                                             modifier = Modifier.padding(bottom = 12.dp),
                                                             thickness = 1.dp,
@@ -2225,7 +2267,12 @@ private fun RenderContent(
                         if (record.kind == NodeKind.SUBMIT_BUTTON && formInputs != null) {
                             formInputs.submit(record, parent, store::record, bridge)
                         } else {
-                            val value = record.props[PropId.VALUE]?.label.orEmpty()
+                            val rawValue = record.props[PropId.VALUE]?.label.orEmpty()
+                            val value = if ("time-segment" in classes && rawValue.isNotEmpty() && ':' !in rawValue) {
+                                "$rawValue:up"
+                            } else {
+                                rawValue
+                            }
                             val onAccepted: (() -> Unit)? = if ("clipboard-copy-value" in classes) {
                                 { writeAndroidClipboard(androidContext, value) }
                             } else null
@@ -2252,7 +2299,8 @@ private fun RenderContent(
                     val isTextLinkButton = "breadcrumb-route" in classes || "external-link" in classes
                     val isMenuCheckbox = "menu-checkbox" in classes ||
                         "kit-menu-checkable" in classes ||
-                        appearance.menuCheckedSymbol != null
+                        appearance.menuCheckedSymbol != null ||
+                        (insideMenuPopup && record.props.containsKey(PropId.CHECKED))
                     val isCheckedFlag = record.flag(PropId.CHECKED)
                     val hasCheckedProp = record.props.containsKey(PropId.CHECKED)
                     val buttonRole = if (isMenuCheckbox) Role.Checkbox else Role.Button

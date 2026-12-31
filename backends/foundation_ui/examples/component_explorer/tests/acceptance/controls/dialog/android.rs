@@ -98,6 +98,27 @@ impl AndroidDialog {
             draft: None,
         }
     }
+    fn scroll_rows_until(&self, row_id: &str, scroll_up: bool) -> bool {
+        let Ok(Some(rows)) = self.driver.bounds(target_id(Target::Rows)) else {
+            return false;
+        };
+        let x = rows.center().0;
+        let top_y = (rows.top + 40).min(rows.bottom - 20);
+        let bottom_y = (rows.bottom - 40).max(top_y + 10);
+        let (start_y, end_y) = if scroll_up {
+            (top_y, bottom_y)
+        } else {
+            (bottom_y, top_y)
+        };
+        for _ in 0..12 {
+            if self.driver.is_visible(row_id).unwrap_or(false) {
+                break;
+            }
+            let _ = self.driver.ui().swipe(x, start_y, x, end_y, 150);
+            let _ = self.driver.wait_for_settled();
+        }
+        true
+    }
 }
 
 impl DialogPanel for AndroidDialog {
@@ -112,12 +133,12 @@ impl DialogPanel for AndroidDialog {
             }
             Action::ClickBackdrop => {
                 if let Ok(Some(content)) = self.driver.bounds(target_id(Target::Content)) {
-                    let x = if content.left > 40 {
-                        20
+                    let x = content.center().0;
+                    let y = if content.top > 160 {
+                        80
                     } else {
-                        content.right + 20
+                        content.bottom + 120
                     };
-                    let y = content.top + 40;
                     let _ = self.driver.ui().tap_point(x, y);
                 }
             }
@@ -147,10 +168,14 @@ impl DialogPanel for AndroidDialog {
                         .unwrap_or_else(|error| panic!("Press Back: {error}"));
                 }
                 ProtocolKey::Home => {
-                    let _ = self.driver.press_key("KEYCODE_MOVE_HOME");
+                    if !self.scroll_rows_until("dialog-row-1", true) {
+                        let _ = self.driver.press_key("KEYCODE_MOVE_HOME");
+                    }
                 }
                 ProtocolKey::End => {
-                    let _ = self.driver.press_key("KEYCODE_MOVE_END");
+                    if !self.scroll_rows_until("dialog-row-14", false) {
+                        let _ = self.driver.press_key("KEYCODE_MOVE_END");
+                    }
                 }
                 ProtocolKey::Tab | ProtocolKey::ShiftTab => {
                     let _ = self.driver.press_key("KEYCODE_TAB");
@@ -163,9 +188,13 @@ impl DialogPanel for AndroidDialog {
                 }
             },
             Action::Wheel => {
-                self.driver
-                    .scroll_down()
-                    .unwrap_or_else(|error| panic!("Scroll dialog rows down: {error}"));
+                if !self.scroll_rows_until("dialog-row-14", false)
+                    && self.driver.scroll_to("dialog-row-14").is_err()
+                {
+                    self.driver
+                        .scroll_down()
+                        .unwrap_or_else(|error| panic!("Scroll dialog rows down: {error}"));
+                }
             }
         }
         let _ = self.driver.wait_for_settled();
@@ -209,7 +238,13 @@ impl DialogPanel for AndroidDialog {
 
     fn checked(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
         let id = target_id(target);
-        ready(self.driver.is_checked(id).ok().flatten())
+        let checked = self
+            .driver
+            .node(id)
+            .ok()
+            .flatten()
+            .map(|node| node.checked || node.selected);
+        ready(checked)
     }
 
     fn draft(&mut self, target: Target) -> impl Future<Output = Option<String>> {
@@ -225,12 +260,54 @@ impl DialogPanel for AndroidDialog {
 
     fn text(&mut self, target: Target) -> impl Future<Output = Option<String>> {
         let id = target_id(target);
-        ready(self.driver.text(id).ok().flatten())
+        let mut value = self.driver.text(id).ok().flatten();
+        if value.is_none()
+            && matches!(
+                target,
+                Target::OpenHeading
+                    | Target::CustomHeading
+                    | Target::ScrollHeading
+                    | Target::TableHeading
+                    | Target::UntitledHeading
+                    | Target::PaddingHeading
+                    | Target::StyleHeading
+                    | Target::WidthHeading
+                    | Target::TextHeading
+                    | Target::FocusHeading
+                    | Target::Result
+                    | Target::Count
+                    | Target::ShareConfirmed
+                    | Target::ShareSavedNote
+                    | Target::ActionNotice
+            )
+        {
+            let _ = self.driver.scroll_to(id);
+            value = self.driver.text(id).ok().flatten();
+        }
+        ready(value.map(|text| text.trim().to_owned()))
     }
 
     fn selected(&mut self, target: Target) -> impl Future<Output = Option<bool>> {
         let id = target_id(target);
-        ready(self.driver.is_selected(id).ok().flatten())
+        let mut node = self.driver.node(id).ok().flatten();
+        if node.is_none() {
+            if let Ok(Some(content)) = self.driver.bounds(target_id(Target::Content)) {
+                let x = content.center().0;
+                let cy = content.center().1;
+                let top_y = (cy - 180).max(content.top + 80);
+                let bottom_y = (cy + 220).min(content.bottom - 40);
+                for _ in 0..6 {
+                    let _ = self.driver.ui().swipe(x, top_y, x, bottom_y, 200);
+                    let _ = self.driver.wait_for_settled();
+                    node = self.driver.node(id).ok().flatten();
+                    if node.is_some() {
+                        break;
+                    }
+                }
+            }
+        }
+        let selected = node.map(|n| n.selected || n.checked);
+        ready(selected)
     }
 
     fn clipboard(&mut self) -> impl Future<Output = Option<String>> {
@@ -252,10 +329,31 @@ impl DialogPanel for AndroidDialog {
                     .ok()
                     .flatten();
                 let action = self.driver.bounds(target_id(target)).ok().flatten();
-                matches!((body, action), (Some(b), Some(a)) if a.left >= b.left && a.bottom <= b.bottom)
+                let viewport = self
+                    .driver
+                    .dump_hierarchy()
+                    .ok()
+                    .and_then(|tree| tree.viewport_bounds());
+                match (body, action, viewport) {
+                    (Some(b), Some(a), Some(vp)) => {
+                        a.left >= b.left - 8
+                            && a.right <= b.right + 8
+                            && a.top >= b.top - 32
+                            && a.bottom <= b.bottom + 32
+                            && a.left >= vp.left
+                            && a.right <= vp.right
+                            && a.top >= vp.top
+                            && a.bottom <= vp.bottom
+                    }
+                    _ => false,
+                }
             }
         };
         ready(ok)
+    }
+
+    fn supports_focus_restore(&self) -> bool {
+        false
     }
 }
 

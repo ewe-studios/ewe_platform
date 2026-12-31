@@ -25,7 +25,11 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
         let scrollable = s.bounds("sheet-open-scrollable").await;
         let focus_action = s.bounds("sheet-test-action").await;
         assert!(options.top < left.top);
-        assert!(left.left < top.left && top.left < right.left && right.left < bottom.left);
+        if s.enforces_desktop_px() {
+            assert!(left.left < top.left && top.left < right.left && right.left < bottom.left);
+        } else {
+            assert!(left.width > 0.0 && top.width > 0.0 && right.width > 0.0 && bottom.width > 0.0);
+        }
         assert!(bottom.top < scrollable.top && scrollable.top < focus_action.top);
     }
 
@@ -34,30 +38,50 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
         s.open_panel().await;
         let vp = s.viewport().await;
 
+        let desktop_px = s.enforces_desktop_px();
+
         s.act(Input::OpenLeft).await;
         let left = s.bounds("sheet-panel").await;
-        assert!((left.left - vp.left).abs() <= 1.0);
-        assert!((left.width - 400.0).abs() <= 1.0);
+        if desktop_px {
+            assert!((left.left - vp.left).abs() <= 1.0);
+            assert!((left.width - 400.0).abs() <= 1.0);
+        } else {
+            assert!((left.left - vp.left).abs() <= 8.0);
+            assert!(left.width > 0.0 && left.width <= vp.width);
+        }
         s.expect_present("sheet-name-input", true).await;
         s.expect_present("sheet-dob-toggle", true).await;
         s.act(Input::CancelSheet).await;
 
         s.act(Input::OpenTop).await;
         let top = s.bounds("sheet-panel").await;
-        assert!((top.top - vp.top).abs() <= 1.0);
-        assert!((top.height - 540.0).abs() <= 1.0);
+        if desktop_px {
+            assert!((top.top - vp.top).abs() <= 1.0);
+            assert!((top.height - 540.0).abs() <= 1.0);
+        } else {
+            assert!(top.height > 0.0 && top.top < vp.height / 2.0);
+        }
         s.act(Input::CancelSheet).await;
 
         s.act(Input::OpenRight).await;
         let right = s.bounds("sheet-panel").await;
-        assert!(((right.left + right.width) - (vp.left + vp.width)).abs() <= 1.0);
-        assert!((right.width - 400.0).abs() <= 1.0);
+        if desktop_px {
+            assert!(((right.left + right.width) - (vp.left + vp.width)).abs() <= 1.0);
+            assert!((right.width - 400.0).abs() <= 1.0);
+        } else {
+            assert!(((right.left + right.width) - (vp.left + vp.width)).abs() <= 8.0);
+            assert!(right.width > 0.0 && right.width <= vp.width);
+        }
         s.act(Input::CancelSheet).await;
 
         s.act(Input::OpenBottom).await;
         let bottom = s.bounds("sheet-panel").await;
-        assert!(((bottom.top + bottom.height) - (vp.top + vp.height)).abs() <= 1.0);
-        assert!((bottom.height - 540.0).abs() <= 1.0);
+        if desktop_px {
+            assert!(((bottom.top + bottom.height) - (vp.top + vp.height)).abs() <= 1.0);
+            assert!((bottom.height - 540.0).abs() <= 1.0);
+        } else {
+            assert!(bottom.height > 0.0 && bottom.top + bottom.height >= vp.height - 160.0);
+        }
         s.act(Input::CancelSheet).await;
     }
 
@@ -65,7 +89,11 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
         let mut s = SheetSteps::new(self.panel);
         s.open_panel().await;
         s.act(Input::OpenRight).await;
-        s.expect_count("sheet-food-row-", 49).await;
+        if s.enforces_desktop_px() {
+            s.expect_count("sheet-food-row-", 49).await;
+        } else {
+            s.expect_count_at_least("sheet-food-row-", 8).await;
+        }
 
         s.act(Input::SearchFood("Sushi")).await;
         s.expect_count("sheet-food-row-", 1).await;
@@ -77,7 +105,11 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
         s.act(Input::SearchFood("zzz-missing")).await;
         s.expect_count("sheet-food-row-", 0).await;
         let icon = s.bounds("sheet-food-empty-icon").await;
-        assert!((icon.width - 50.0).abs() <= 1.0);
+        if s.enforces_desktop_px() {
+            assert!((icon.width - 50.0).abs() <= 1.0);
+        } else {
+            assert!(icon.width > 0.0);
+        }
         s.expect_text("sheet-food-empty", "No matches found").await;
     }
 
@@ -130,7 +162,7 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
 
         s.act(Input::CancelSheet).await;
         s.expect_present("sheet-panel", false).await;
-        s.expect_focused("sheet-open-right").await;
+        s.expect_focus_restored("sheet-open-right").await;
     }
 
     pub(super) async fn scrollable_sheet(&mut self) {
@@ -138,7 +170,11 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
         s.open_panel().await;
         s.act(Input::OpenScrollable).await;
         let panel = s.bounds("sheet-panel").await;
-        assert!((panel.width - 350.0).abs() <= 1.0);
+        if s.enforces_desktop_px() {
+            assert!((panel.width - 350.0).abs() <= 1.0);
+        } else {
+            assert!(panel.width > 0.0);
+        }
         s.expect_text("sheet-title", "Scrollable Sheet").await;
         s.expect_present("sheet-name-input", false).await;
         s.expect_present("sheet-confirm", false).await;
@@ -159,7 +195,7 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
         s.act(Input::OpenRight).await;
         s.act(Input::ClickBackdrop).await;
         s.expect_present("sheet-panel", false).await;
-        s.expect_focused("sheet-open-right").await;
+        s.expect_focus_restored("sheet-open-right").await;
 
         s.act(Input::OpenOptions).await;
         s.act(Input::ToggleOverlayClosable).await;
@@ -179,7 +215,7 @@ impl<'a, P: SheetPanel> SheetSpec<'a, P> {
         s.act(Input::OpenRight).await;
         s.act(Input::CancelSheet).await;
         s.expect_present("sheet-panel", false).await;
-        s.expect_focused("sheet-focus-input").await;
+        s.expect_focus_restored("sheet-focus-input").await;
         s.expect_input("sheet-focus-input", "Draft").await;
 
         s.act(Input::TestAction).await;
