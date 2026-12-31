@@ -1,5 +1,6 @@
 //! Publish and remove receipt-bound Workers from the native client.
 
+use std::collections::BTreeSet;
 use std::io::Read as _;
 use std::sync::Arc;
 
@@ -8,7 +9,8 @@ use foundation_deployment_cloudflare::deploy::generated_api::WorkerContentDigest
 use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
 use foundation_deployment_cloudflare::deploy::{
     validate, CloudflareDeployHost, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
-    GeneratedCloudflareApi, PreparedWorkerBundle, WorkerDeployment,
+    GeneratedCloudflareApi, PreparedWorkerBundle, SecretRef, SecretSource, SecretStore,
+    WorkerDeployment,
 };
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::OpenMode;
@@ -24,6 +26,31 @@ use crate::shared::worker_workload::{
 use crate::shared::Secret;
 
 use super::workload_build::PreparedWorkloadModules;
+
+/// Local-only options applied directly when publishing a receipt-bound Worker.
+#[derive(Clone, Default)]
+pub struct WorkerPublishOptions {
+    /// Declared Worker secret names to bind from `secret_store`.
+    pub secrets: Vec<String>,
+    /// Local secret store used to resolve values for `secrets`.
+    pub secret_store: Option<Arc<dyn SecretStore>>,
+    /// Protect the published Worker script with Cloudflare Access.
+    pub with_cf_access: bool,
+    /// Additional exact email addresses allowed by the workload Access policy.
+    pub allow_emails: Vec<String>,
+}
+
+impl std::fmt::Debug for WorkerPublishOptions {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("WorkerPublishOptions")
+            .field("secrets", &self.secrets)
+            .field("secret_store", &self.secret_store.is_some())
+            .field("with_cf_access", &self.with_cf_access)
+            .field("allow_emails", &self.allow_emails)
+            .finish()
+    }
+}
 
 /// Local provider operations for a verified personal control plane.
 pub struct WorkerWorkloadDeployer {
@@ -60,7 +87,42 @@ impl WorkerWorkloadDeployer {
         modules: &PreparedWorkloadModules,
         token: Secret,
     ) -> Result<WorkerPublication, DeployError> {
+        self.publish_with_options(
+            ctx,
+            host,
+            endpoint,
+            receipt,
+            destination,
+            workload,
+            modules,
+            token,
+            &WorkerPublishOptions::default(),
+        )
+        .await
+    }
+
+    /// Verify the local modules, bind declared local secrets, and apply optional Cloudflare Access protection.
+    ///
+    /// # Errors
+    /// Returns a destination, option validation, module verification, or provider error.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the caller supplies the verified receipt, local build, and publication options"
+    )]
+    pub async fn publish_with_options(
+        &self,
+        ctx: &Ctx,
+        host: &PersonalHostKey,
+        endpoint: &str,
+        receipt: &SandboxId,
+        destination: &WorkerPublicationDestination,
+        workload: &WorkerWorkload,
+        modules: &PreparedWorkloadModules,
+        token: Secret,
+        options: &WorkerPublishOptions,
+    ) -> Result<WorkerPublication, DeployError> {
         check_destination(host, &workload.project, endpoint, receipt, destination)?;
+        let (secret_refs, allowed_emails) = validate_publish_options(host, modules, options)?;
         if modules.tool != workload.tool {
             return Err(invalid_bundle(
                 "the build tool differs from its declaration",
@@ -90,12 +152,16 @@ impl WorkerWorkloadDeployer {
             migrations: modules.migrations.clone(),
             containers: Vec::new(),
             routes: Vec::new(),
-            secrets: Vec::new(),
+            secrets: secret_refs,
         };
         validate(&plan)?;
         let api = Arc::new(self.provider(destination, token).await?);
+        let mut deploy_host = CloudflareDeployHost::new().with_api(api.clone());
+        if let Some(store) = &options.secret_store {
+            deploy_host = deploy_host.with_secrets(Arc::clone(store));
+        }
         let ctx = ctx.with_empty_map();
-        ctx.store(CloudflareDeployHost::new().with_api(api.clone()));
+        ctx.store(deploy_host);
         let outcome = FoundationCloudflareDeployer::new()
             .deploy_prepared(ctx, plan, modules.bundle.clone())
             .await?;
@@ -106,13 +172,23 @@ impl WorkerWorkloadDeployer {
         }
         api.verify_recorded_deployment(&destination.script, &outcome.id)
             .await?;
+        if let Some(emails) = allowed_emails {
+            let worker_tag = api.worker_tag(&destination.script).await?.ok_or_else(|| {
+                DeployError::Conflict {
+                    message: "the published Worker has no immutable tag for Cloudflare Access"
+                        .into(),
+                }
+            })?;
+            api.ensure_worker_access(&destination.script, &worker_tag, &emails)
+                .await?;
+        }
         Ok(WorkerPublication {
             deployment: outcome.id.as_str().to_owned(),
             address: outcome.worker_url,
         })
     }
 
-    /// Remove only the script derived from the verified plane and receipt.
+    /// Remove only the script and any scoped Access application derived from the verified plane and receipt.
     ///
     /// # Errors
     /// Returns a destination or provider error.
@@ -126,10 +202,10 @@ impl WorkerWorkloadDeployer {
         token: Secret,
     ) -> Result<(), DeployError> {
         check_destination(host, project, endpoint, receipt, destination)?;
-        self.provider(destination, token)
-            .await?
-            .delete_configured_script()
-            .await
+        let api = self.provider(destination, token).await?;
+        api.delete_worker_access_applications(&destination.script)
+            .await?;
+        api.delete_configured_script().await
     }
 
     /// Recover the deployment from exact provider content after an interrupted publication.
@@ -236,6 +312,87 @@ impl WorkerWorkloadDeployer {
         }
         Ok(api)
     }
+}
+
+fn validate_publish_options(
+    host: &PersonalHostKey,
+    modules: &PreparedWorkloadModules,
+    options: &WorkerPublishOptions,
+) -> Result<(Vec<SecretRef>, Option<Vec<String>>), DeployError> {
+    let mut secret_names = BTreeSet::new();
+    for name in &options.secrets {
+        if name.eq_ignore_ascii_case("CLOUDFLARE_API_TOKEN") {
+            return Err(DeployError::InvalidPlan {
+                field: "secrets".into(),
+                reason: "the account management token cannot be a Worker secret".into(),
+            });
+        }
+        let valid = !name.is_empty()
+            && !name.as_bytes()[0].is_ascii_digit()
+            && name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+        if !valid {
+            return Err(DeployError::InvalidPlan {
+                field: "secrets".into(),
+                reason: format!("invalid Worker secret name: {name}"),
+            });
+        }
+        if modules
+            .bindings
+            .iter()
+            .any(|binding| binding.name() == name)
+        {
+            return Err(DeployError::InvalidPlan {
+                field: "secrets".into(),
+                reason: format!("the Worker secret {name} conflicts with a declared binding"),
+            });
+        }
+        secret_names.insert(name.clone());
+    }
+    if !secret_names.is_empty() && options.secret_store.is_none() {
+        return Err(DeployError::HostNotConfigured {
+            entry: "secrets".into(),
+        });
+    }
+    if !options.with_cf_access && !options.allow_emails.is_empty() {
+        return Err(DeployError::InvalidPlan {
+            field: "access.allow_emails".into(),
+            reason: "--allow-email requires --with-cf-access".into(),
+        });
+    }
+    let allowed_emails = if options.with_cf_access {
+        let mut emails = BTreeSet::new();
+        let owner = host.owner().trim().to_ascii_lowercase();
+        if !GeneratedCloudflareApi::is_exact_personal_email(&owner) {
+            return Err(DeployError::InvalidPlan {
+                field: "access.allow_emails".into(),
+                reason: "the personal host owner email is invalid for Cloudflare Access".into(),
+            });
+        }
+        emails.insert(owner);
+        for raw in &options.allow_emails {
+            let email = raw.trim().to_ascii_lowercase();
+            if !GeneratedCloudflareApi::is_exact_personal_email(&email) {
+                return Err(DeployError::InvalidPlan {
+                    field: "access.allow_emails".into(),
+                    reason: format!("invalid Cloudflare Access email address: {raw}"),
+                });
+            }
+            emails.insert(email);
+        }
+        Some(emails.into_iter().collect())
+    } else {
+        None
+    };
+    let secret_refs = secret_names
+        .into_iter()
+        .map(|name| SecretRef {
+            name,
+            source: SecretSource::WorkerSecret,
+        })
+        .collect();
+    Ok((secret_refs, allowed_emails))
 }
 
 fn check_destination(

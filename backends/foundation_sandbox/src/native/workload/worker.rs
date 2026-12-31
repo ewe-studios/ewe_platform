@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use foundation_context::Ctx;
+use foundation_deployment_cloudflare::deploy::SecretStore;
 use foundation_tasks::Cancellation;
 use futures::StreamExt as _;
 
@@ -15,7 +16,7 @@ use crate::host_client::{
     HostEndpoint, HostIdentity, HostName, NamedHostClient, NamedHostError, WorkloadRoute,
 };
 use crate::native::task_history::{record_cleanup, record_outcome, record_step};
-use crate::project_deploy::workload_provider::WorkerWorkloadDeployer;
+use crate::project_deploy::workload_provider::{WorkerPublishOptions, WorkerWorkloadDeployer};
 use crate::shared::control::{ExitReport, SandboxProvider};
 use crate::shared::error::SandboxError;
 use crate::shared::guest_deploy::{
@@ -43,6 +44,7 @@ type ProviderCredential = dyn Fn(&PersonalHostKey) -> Result<Secret, NamedHostEr
 pub struct WorkerLocalDeployment {
     deployer: WorkerWorkloadDeployer,
     credential: Box<ProviderCredential>,
+    secrets: Option<Arc<dyn SecretStore>>,
 }
 
 impl WorkerLocalDeployment {
@@ -55,7 +57,15 @@ impl WorkerLocalDeployment {
         Self {
             deployer,
             credential: Box::new(credential),
+            secrets: None,
         }
+    }
+
+    /// Attach a local secret store for declared Worker secrets.
+    #[must_use]
+    pub fn with_secrets(mut self, secrets: Arc<dyn SecretStore>) -> Self {
+        self.secrets = Some(secrets);
+        self
     }
 }
 
@@ -114,6 +124,10 @@ pub(super) async fn deploy_worker(
 ) -> Result<WorkloadResult, NamedHostError> {
     let scope = PublicationScope::new(route)?;
     let (project, tool) = project;
+    let worker_options = request
+        .worker_options
+        .normalized()
+        .map_err(NamedHostError::Sandbox)?;
     request.firecracker_launch.validate(None)?;
     let advertised = route.session.probe.workload_capabilities.as_ref();
     if let Some(capabilities) = advertised {
@@ -153,6 +167,15 @@ pub(super) async fn deploy_worker(
     let local = ctx
         .get::<WorkerLocalDeployment>()
         .ok_or(NamedHostError::ServicesMissing)?;
+    if !worker_options.secrets.is_empty() && local.secrets.is_none() {
+        return Err(io_failure("the client has no local Worker secret store"));
+    }
+    let publish_options = WorkerPublishOptions {
+        secrets: worker_options.secrets,
+        secret_store: local.secrets.clone(),
+        with_cf_access: worker_options.with_cf_access,
+        allow_emails: worker_options.allow_emails,
+    };
     progress(DeployProgress::Accepted);
     let prepared = (builder.run)(
         ctx.clone(),
@@ -261,7 +284,7 @@ pub(super) async fn deploy_worker(
     };
     let published = local
         .deployer
-        .publish(
+        .publish_with_options(
             ctx,
             scope.host,
             scope.endpoint,
@@ -270,6 +293,7 @@ pub(super) async fn deploy_worker(
             &prepared.manifest,
             &prepared.modules,
             token,
+            &publish_options,
         )
         .await;
     let publication = match published {

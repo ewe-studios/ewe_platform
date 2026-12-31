@@ -17,7 +17,86 @@ pub use preset::target_for_driver as preset_target_for_driver;
 #[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) use archive::source_path as virtual_path;
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
+
+/// Local-only deployment options for a published Cloudflare Worker workload.
+///
+/// The client applies these options directly against Cloudflare and never sends them to the control plane.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkerDeployOptions {
+    /// Declared Worker secret names to read from the local secret store.
+    pub secrets: Vec<String>,
+    /// Protect the published Worker script with a Cloudflare Access application.
+    pub with_cf_access: bool,
+    /// Additional exact email addresses allowed by the workload Access policy.
+    pub allow_emails: Vec<String>,
+}
+
+impl WorkerDeployOptions {
+    /// Return `true` when no local Worker secret or Access option is set.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.secrets.is_empty() && !self.with_cf_access && self.allow_emails.is_empty()
+    }
+
+    /// Validate, normalize, and deduplicate local Worker options before any network call.
+    ///
+    /// # Errors
+    /// Rejects invalid secret names, provider management tokens, invalid emails, or emails without Access.
+    pub fn normalized(&self) -> Result<Self, crate::shared::error::SandboxError> {
+        let mut secrets = BTreeSet::new();
+        for name in &self.secrets {
+            validate_worker_secret_name(name)?;
+            secrets.insert(name.clone());
+        }
+        if !self.with_cf_access && !self.allow_emails.is_empty() {
+            return Err(crate::shared::error::SandboxError::InvalidSpec {
+                field: "allow_emails".into(),
+                reason: "--allow-email requires --with-cf-access".into(),
+            });
+        }
+        let mut allow_emails = BTreeSet::new();
+        for raw in &self.allow_emails {
+            let email = raw.trim().to_ascii_lowercase();
+            if !crate::shared::personal_host::valid_email(&email) {
+                return Err(crate::shared::error::SandboxError::InvalidSpec {
+                    field: "allow_emails".into(),
+                    reason: format!("invalid Cloudflare Access email address: {raw}"),
+                });
+            }
+            allow_emails.insert(email);
+        }
+        Ok(Self {
+            secrets: secrets.into_iter().collect(),
+            with_cf_access: self.with_cf_access,
+            allow_emails: allow_emails.into_iter().collect(),
+        })
+    }
+}
+
+pub(crate) fn validate_worker_secret_name(
+    name: &str,
+) -> Result<(), crate::shared::error::SandboxError> {
+    if name.eq_ignore_ascii_case("CLOUDFLARE_API_TOKEN") {
+        return Err(crate::shared::error::SandboxError::InvalidSpec {
+            field: "secrets".into(),
+            reason: "the account management token cannot be a Worker secret".into(),
+        });
+    }
+    let valid = !name.is_empty()
+        && !name.as_bytes()[0].is_ascii_digit()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_');
+    if !valid {
+        return Err(crate::shared::error::SandboxError::InvalidSpec {
+            field: "secrets".into(),
+            reason: format!("invalid Worker secret name: {name}"),
+        });
+    }
+    Ok(())
+}
 
 /// Input files selected by the client.
 #[derive(Clone, Debug)]
@@ -53,6 +132,8 @@ pub struct DeployRequest {
     pub input: DeployInput,
     /// The launch request for a prebuilt Firecracker guest.
     pub firecracker_launch: crate::shared::spec::FirecrackerLaunch,
+    /// Local-only Worker secret and Cloudflare Access options.
+    pub worker_options: WorkerDeployOptions,
 }
 
 use std::sync::{Arc, Mutex};
@@ -562,6 +643,11 @@ where
         .probe
         .guest_arch
         .ok_or_else(|| io_failure("the target did not report a guest architecture"))?;
+    if !request.worker_options.is_empty() {
+        return Err(io_failure(
+            "Worker secret and Cloudflare Access options apply only to Cloudflare Worker workloads",
+        ));
+    }
     let preset = if let DeployInput::Preset { project, selector } = &request.input {
         match preset::resolve(ctx, &files.source, project, selector, &route.session.probe).await? {
             preset::PresetSelection::Native(preset) => Some(*preset),

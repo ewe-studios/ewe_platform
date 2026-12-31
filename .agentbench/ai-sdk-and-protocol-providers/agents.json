@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 140,
+  "revision": 149,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -928,6 +928,64 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "wrangler-and-cf-plane-prep": {
+      "name": "wrangler-and-cf-plane-prep",
+      "record": "workers/wrangler-and-cf-plane-prep.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Upgrade local wrangler to latest, check how sandbox_worker validates Wrangler version, check Kiri container readiness, and read Cloudflare Zero Trust access_team and personal plane setup requirements.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "18b5f698-c6a2-4b79-9033-b47baa8e70a5",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "sandbox-workload-upgrade-builder": {
+      "name": "sandbox-workload-upgrade-builder",
+      "record": "workers/sandbox-workload-upgrade-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement #3084 in foundation_sandbox and foundation_deployment_cloudflare: parse and forward wrangler.toml [vars], support --secret references on ewe_sandbox deploy, and support optional Cloudflare Access protection (--with-cf-access, --access-team, --allow-email) on published workload Worker scripts with tests.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "6ce12017-4d2c-4cbe-bb30-799bc799bf2d",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -942,17 +1000,17 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 72,
-    "last_event": 37,
-    "reviewed_through": 36,
+    "sequence": 76,
+    "last_event": 39,
+    "reviewed_through": 38,
     "remaining_work": "unknown",
     "events": [
       {
-        "number": 37,
-        "name": "cf-live-deploy-runner",
+        "number": 39,
+        "name": "sandbox-workload-upgrade-builder",
         "status": "completed",
-        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/cf-live-deploy-runner.md",
-        "outcome": "cargo build -p foundation_sandbox --bin ewe_sandbox --features operator-cli exit 0; ewe_sandbox hosts exit 0; worker.test.mjs 9/9 pass; wrangler deploy --dry-run exit 0; git diff --check exit 0; filed #3084.",
+        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/sandbox-workload-upgrade-builder.md",
+        "outcome": "fmt/clippy/git-diff-check exit 0; foundation_deployment_cloudflare 101/101 pass; foundation_sandbox deploy+cli+workload_client 133/133 pass; ewe_sandbox --features operator-cli build exit 0.",
         "revision": 1
       }
     ]
@@ -964,7 +1022,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 40,
+    "revision": 43,
     "resume_required": true,
     "pending": false,
     "history": [],

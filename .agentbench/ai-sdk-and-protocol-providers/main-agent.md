@@ -167,3 +167,15 @@ Reviewed crate-readme-writer, pushed commit 2fb1c2460a with both crate READMEs t
 ## 40 · active
 
 Reviewed lockfile-sync-fixer (60b244152e pushed and verified). PR #3081 already merged at dd6dd30ecc; closing all five verified stories and launching live ewe_sandbox Cloudflare deployment next.
+
+## 41 · active
+
+Reviewed cf-live-deploy-runner, filed #3084 for WorkerWorkloadDeployer dropping [vars]/secrets/workload Access, pushed guide update e3903e09e9. Waiting for owner choice (Option A direct wrangler+Access, Option B fix #3084 + ewe_sandbox Access plane, or Option C final PR + letsagent stop).
+
+## 42 · active
+
+All active workers idle; waiting for owner choice between Option A (direct wrangler + Access), Option B (fix #3084 + ewe_sandbox Access plane), or Option C (final PR + letsagent stop).
+
+## 43 · active
+
+Reviewed wrangler-and-cf-plane-prep; wrangler 4.177.0 ready, Kiri ready, access_team=ewestudios, subdomain=trinoxf. Preparing control-plane artifacts while sandbox-workload-upgrade-builder finishes #3084.
