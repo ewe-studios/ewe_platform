@@ -87,6 +87,7 @@ impl AcpProvider {
 
     fn descriptor_static_name(&self) -> &'static str {
         match &self.config.harness {
+            super::config::AcpHarnessKind::Antigravity => "acp:antigravity",
             super::config::AcpHarnessKind::GeminiCli => "acp:gemini-cli",
             super::config::AcpHarnessKind::ClaudeCode => "acp:claude-code",
             super::config::AcpHarnessKind::Codex => "acp:codex",
@@ -99,6 +100,7 @@ impl AcpProvider {
         let harness_name = self.config.harness.name();
         target == harness_name
             || target == format!("acp:{harness_name}")
+            || target.starts_with(&format!("acp:{harness_name}/"))
             || target.starts_with(&format!("acp/{harness_name}"))
             || target.starts_with(&format!("{harness_name}/"))
     }
@@ -450,6 +452,16 @@ impl Iterator for AcpModelStream {
                     );
                     Some(Stream::Next(msg))
                 }
+                AcpSessionUpdate::ThoughtDelta { text, .. } => {
+                    let msg = self.build_assistant_message(
+                        ModelOutput::ThinkingContent {
+                            thinking: text,
+                            signature: None,
+                        },
+                        StopReason::Stop,
+                    );
+                    Some(Stream::Next(msg))
+                }
                 AcpSessionUpdate::ToolCall {
                     id,
                     name,
@@ -500,6 +512,7 @@ impl Iterator for AcpModelStream {
                         AcpError::JsonRpc { code, message }.to_string(),
                     )))
                 }
+                AcpSessionUpdate::Metadata { .. } => Some(Stream::Ignore),
             },
             Ok(AcpStreamItem::Completed { .. }) => {
                 self.ended = true;

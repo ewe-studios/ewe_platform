@@ -273,6 +273,40 @@ pub fn build_prompt_params(
 // Native `stdio` child-process transport
 // ============================================================================
 
+/// Fixed allowlist of non-secret operating system (OS) runtime locator variables.
+#[cfg(not(target_family = "wasm"))]
+const HOST_RUNTIME_ENV_ALLOWLIST: &[&str] = &[
+    "HOME",
+    "USER",
+    "TMPDIR",
+    "LANG",
+    "XDG_CONFIG_HOME",
+    "XDG_CACHE_HOME",
+    "XDG_DATA_HOME",
+    "USERPROFILE",
+    "APPDATA",
+    "LOCALAPPDATA",
+];
+
+/// Extracts an optional sub-model identifier from a routed ACP model name.
+#[cfg(not(target_family = "wasm"))]
+fn extract_sub_model_id(harness_name: &str, model_name: &str) -> Option<String> {
+    let prefixes = [
+        format!("acp:{harness_name}/"),
+        format!("acp/{harness_name}/"),
+        format!("{harness_name}/"),
+    ];
+    for prefix in &prefixes {
+        if let Some(rest) = model_name.strip_prefix(prefix.as_str()) {
+            let trimmed = rest.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    None
+}
+
 /// Native `stdio` child-process transport speaking JSON-RPC 2.0 to an external ACP harness.
 #[cfg(not(target_family = "wasm"))]
 #[derive(Debug, Default)]
@@ -327,6 +361,13 @@ impl AcpTransport for StdioProcessTransport {
         if config.inherit_path {
             if let Ok(path_var) = std::env::var("PATH") {
                 cmd.env("PATH", path_var);
+            }
+        }
+        if config.inherit_host_runtime_env {
+            for key in HOST_RUNTIME_ENV_ALLOWLIST {
+                if let Ok(value) = std::env::var(key) {
+                    cmd.env(key, value);
+                }
             }
         }
         for (key, value) in config.child_environment() {
@@ -636,9 +677,13 @@ impl AcpTransport for StdioProcessTransport {
             };
 
             let mut run_protocol = || -> Result<String, AcpError> {
+                let mut next_id: i64 = 1;
+
                 // Step 1: initialize
+                let init_id = JsonRpcId::Number(next_id);
+                next_id += 1;
                 let init_req = JsonRpcMessage::Request(JsonRpcRequest::new(
-                    JsonRpcId::Number(1),
+                    init_id.clone(),
                     "initialize",
                     Some(json!({
                         "protocolVersion": 1,
@@ -662,7 +707,7 @@ impl AcpTransport for StdioProcessTransport {
                         });
                     };
                     if let JsonRpcMessage::Response(resp) = msg {
-                        if resp.id == JsonRpcId::Number(1) {
+                        if resp.id == init_id {
                             if let Some(err) = resp.error {
                                 return Err(redactor.redact_error(AcpError::JsonRpc {
                                     code: err.code,
@@ -675,16 +720,20 @@ impl AcpTransport for StdioProcessTransport {
                 }
 
                 // Step 2: session/new
+                let new_id = JsonRpcId::Number(next_id);
+                next_id += 1;
                 let cwd = worker_config
                     .working_dir
-                    .as_ref()
+                    .clone()
+                    .or_else(|| std::env::current_dir().ok())
                     .map(|p| p.display().to_string());
                 let new_req = JsonRpcMessage::Request(JsonRpcRequest::new(
-                    JsonRpcId::Number(2),
+                    new_id.clone(),
                     "session/new",
                     Some(json!({
                         "model": worker_model_id.name(),
                         "cwd": cwd,
+                        "mcpServers": [],
                     })),
                 ));
                 write_msg(&new_req)?;
@@ -698,7 +747,7 @@ impl AcpTransport for StdioProcessTransport {
                         });
                     };
                     if let JsonRpcMessage::Response(resp) = msg {
-                        if resp.id == JsonRpcId::Number(2) {
+                        if resp.id == new_id {
                             if let Some(err) = resp.error {
                                 return Err(redactor.redact_error(AcpError::JsonRpc {
                                     code: err.code,
@@ -726,7 +775,46 @@ impl AcpTransport for StdioProcessTransport {
                     (*guard).clone_from(&session_id);
                 }
 
+                // Step 2b: optional session/set_model when model_id selects a harness sub-model
+                if let Some(sub_model) =
+                    extract_sub_model_id(worker_config.harness.name(), worker_model_id.name())
+                {
+                    let set_model_id = JsonRpcId::Number(next_id);
+                    next_id += 1;
+                    let set_model_req = JsonRpcMessage::Request(JsonRpcRequest::new(
+                        set_model_id.clone(),
+                        "session/set_model",
+                        Some(json!({
+                            "sessionId": session_id,
+                            "modelId": sub_model,
+                        })),
+                    ));
+                    write_msg(&set_model_req)?;
+
+                    loop {
+                        let Some(msg) = read_next_message()? else {
+                            return Err(AcpError::ProtocolViolation {
+                                message: String::from(
+                                    "ACP process closed stdout before session/set_model response",
+                                ),
+                            });
+                        };
+                        if let JsonRpcMessage::Response(resp) = msg {
+                            if resp.id == set_model_id {
+                                if let Some(err) = resp.error {
+                                    return Err(redactor.redact_error(AcpError::JsonRpc {
+                                        code: err.code,
+                                        message: err.message,
+                                    }));
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+
                 // Step 3: session/prompt
+                let prompt_id = JsonRpcId::Number(next_id);
                 let prompt_params = build_prompt_params(
                     &session_id,
                     &worker_model_id,
@@ -734,7 +822,7 @@ impl AcpTransport for StdioProcessTransport {
                     worker_params.as_ref(),
                 );
                 let prompt_req = JsonRpcMessage::Request(JsonRpcRequest::new(
-                    JsonRpcId::Number(3),
+                    prompt_id.clone(),
                     "session/prompt",
                     Some(prompt_params),
                 ));
@@ -761,6 +849,12 @@ impl AcpTransport for StdioProcessTransport {
                                 AcpSessionUpdate::Completed { stop_reason, .. } => {
                                     return Ok(stop_reason);
                                 }
+                                AcpSessionUpdate::Metadata { kind, .. } => {
+                                    tracing::debug!(
+                                        kind = %kind,
+                                        "skipping informational ACP session update"
+                                    );
+                                }
                                 other => {
                                     if !push_item(AcpStreamItem::Update(other)) {
                                         return Err(AcpError::Cancelled {
@@ -770,11 +864,39 @@ impl AcpTransport for StdioProcessTransport {
                                 }
                             }
                         }
-                        JsonRpcMessage::Response(resp) if resp.id == JsonRpcId::Number(3) => {
+                        JsonRpcMessage::Response(resp) if resp.id == prompt_id => {
                             if let Some(err) = resp.error {
                                 return Err(redactor.redact_error(AcpError::JsonRpc {
                                     code: err.code,
                                     message: err.message,
+                                }));
+                            }
+                            if let Some(usage_obj) = resp
+                                .result
+                                .as_ref()
+                                .and_then(|v| v.get("usage"))
+                                .and_then(Value::as_object)
+                            {
+                                let input_tokens = usage_obj
+                                    .get("inputTokens")
+                                    .or_else(|| usage_obj.get("input_tokens"))
+                                    .and_then(Value::as_u64)
+                                    .unwrap_or(0);
+                                let output_tokens = usage_obj
+                                    .get("outputTokens")
+                                    .or_else(|| usage_obj.get("output_tokens"))
+                                    .and_then(Value::as_u64)
+                                    .unwrap_or(0);
+                                let total_tokens = usage_obj
+                                    .get("totalTokens")
+                                    .or_else(|| usage_obj.get("total_tokens"))
+                                    .and_then(Value::as_u64)
+                                    .unwrap_or_else(|| input_tokens.saturating_add(output_tokens));
+                                let _ = push_item(AcpStreamItem::Update(AcpSessionUpdate::Usage {
+                                    session_id: session_id.clone(),
+                                    input_tokens,
+                                    output_tokens,
+                                    total_tokens,
                                 }));
                             }
                             let stop_reason = resp

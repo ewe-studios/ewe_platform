@@ -79,5 +79,9 @@ ewe_specs = { workspace = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 proptest = { workspace = true }
 
+[[example]]
+name = "chatgpt_and_gemini_live"
+required-features = ["native-deno"]
+
 [lints]
 workspace = true

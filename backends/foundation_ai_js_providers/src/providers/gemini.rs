@@ -26,9 +26,15 @@ use crate::providers::{
 use crate::stream::JsExecutionStream;
 use crate::JsProviderRuntime;
 
-const GEMINI_CATALOG: &[&str] = &["gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.0-flash"];
+const GEMINI_CATALOG: &[&str] = &[
+    "gemini-4-neon",
+    "antigravity-preview-09-2026",
+    "gemini-2.5-pro",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+];
 
-const GEMINI_PREFIXES: &[&str] = &["gemini-"];
+const GEMINI_PREFIXES: &[&str] = &["gemini-", "antigravity-"];
 
 /// Configuration for `GeminiJsProvider`.
 ///

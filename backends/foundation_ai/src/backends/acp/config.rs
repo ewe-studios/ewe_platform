@@ -12,6 +12,8 @@ use super::error::{AcpError, AcpRedactor};
 /// Supported Command Line Interface (CLI) coding harness targets for the Agent Client Protocol (ACP).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AcpHarnessKind {
+    /// Google Antigravity CLI harness running in ACP mode.
+    Antigravity,
     /// Google Gemini CLI harness running in ACP mode.
     GeminiCli,
     /// Anthropic Claude Code harness running in ACP mode.
@@ -34,6 +36,7 @@ impl AcpHarnessKind {
     #[must_use]
     pub fn name(&self) -> &str {
         match self {
+            Self::Antigravity => "antigravity",
             Self::GeminiCli => "gemini-cli",
             Self::ClaudeCode => "claude-code",
             Self::Codex => "codex",
@@ -45,6 +48,7 @@ impl AcpHarnessKind {
     #[must_use]
     pub fn default_command(&self) -> &str {
         match self {
+            Self::Antigravity => "agy",
             Self::GeminiCli => "gemini",
             Self::ClaudeCode => "claude",
             Self::Codex => "codex",
@@ -56,6 +60,7 @@ impl AcpHarnessKind {
     #[must_use]
     pub fn default_args(&self) -> Vec<String> {
         match self {
+            Self::Antigravity => vec![String::from("acp")],
             Self::GeminiCli => vec![String::from("--experimental-acp")],
             Self::ClaudeCode | Self::Codex => vec![String::from("--acp")],
             Self::Custom { default_args, .. } => default_args.clone(),
@@ -178,6 +183,13 @@ pub struct AcpConfig {
     pub env_allowlist: BTreeMap<String, String>,
     /// Whether to forward only the host `PATH` variable for binary lookup (default `true`).
     pub inherit_path: bool,
+    /// Controls whether the transport forwards non-secret operating system (OS) runtime locator variables.
+    ///
+    /// Forwards only `HOME`, `USER`, `TMPDIR`, `LANG`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`,
+    /// `XDG_DATA_HOME`, `USERPROFILE`, `APPDATA`, and `LOCALAPPDATA` when present.
+    /// `HarnessManagedSubscription` harnesses use these directories to start inside their own
+    /// process while `env_clear()` still blocks every ambient secret and API key. Default: `true`.
+    pub inherit_host_runtime_env: bool,
     /// Explicit authentication mode required before starting any harness process.
     pub auth_mode: Option<AcpAuthMode>,
     /// Optional `foundation_auth` credential exposed through [`AuthProvider`].
@@ -226,6 +238,7 @@ impl std::fmt::Debug for AcpConfig {
                 &self.env_allowlist.keys().collect::<Vec<_>>(),
             )
             .field("inherit_path", &self.inherit_path)
+            .field("inherit_host_runtime_env", &self.inherit_host_runtime_env)
             .field("auth_mode", &self.auth_mode)
             .field("framing", &self.framing)
             .field("initialize_timeout_ms", &self.initialize_timeout_ms)
@@ -254,6 +267,7 @@ impl Clone for AcpConfig {
             working_dir: self.working_dir.clone(),
             env_allowlist: self.env_allowlist.clone(),
             inherit_path: self.inherit_path,
+            inherit_host_runtime_env: self.inherit_host_runtime_env,
             auth_mode: self.auth_mode.clone(),
             auth_credential,
             framing: self.framing,
@@ -285,6 +299,7 @@ impl AcpConfig {
             working_dir: None,
             env_allowlist: BTreeMap::new(),
             inherit_path: true,
+            inherit_host_runtime_env: true,
             auth_mode: None,
             auth_credential: None,
             framing: AcpFramingMode::Ndjson,
@@ -330,6 +345,13 @@ impl AcpConfig {
     #[must_use]
     pub fn with_inherit_path(mut self, inherit: bool) -> Self {
         self.inherit_path = inherit;
+        self
+    }
+
+    /// Controls whether the child process receives non-secret OS runtime locator variables.
+    #[must_use]
+    pub fn with_inherit_host_runtime_env(mut self, inherit: bool) -> Self {
+        self.inherit_host_runtime_env = inherit;
         self
     }
 

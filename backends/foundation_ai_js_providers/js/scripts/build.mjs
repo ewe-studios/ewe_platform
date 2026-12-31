@@ -10,8 +10,9 @@ mkdirSync(outDir, { recursive: true });
 
 /**
  * Hard compliance plugin: disables ambient environment variable reads in
- * bundled vendor SDK helpers (`internal/utils/env.*`) by construction so all
- * credentials come exclusively from explicit caller `AuthMode`.
+ * bundled vendor SDK helpers (`internal/utils/env.*` and `@google/genai`
+ * `env()`) by construction so all credentials come exclusively from explicit
+ * caller `AuthMode`.
  */
 const noAmbientEnvPlugin = {
   name: "no-ambient-env",
@@ -20,6 +21,24 @@ const noAmbientEnvPlugin = {
       contents: "export const readEnv = () => undefined;\n",
       loader: "js",
     }));
+    pluginBuild.onLoad({ filter: /@google[\\/]genai[\\/]dist[\\/]web[\\/]index\.mjs$/ }, (args) => {
+      const source = readFileSync(args.path, "utf8");
+      const envFnPattern =
+        /function env\(\)\s*\{[\s\S]*?envMemo = Object\.create[\s\S]*?return envMemo;\r?\n\}/;
+      if (!envFnPattern.test(source)) {
+        throw new Error(
+          `Expected function env() in ${args.path} to strip ambient environment reads`,
+        );
+      }
+      const patched = source.replace(
+        envFnPattern,
+        "function env() { return { GOOGLE_GENAI_DEBUG: false }; }",
+      );
+      return {
+        contents: patched,
+        loader: "js",
+      };
+    });
   },
 };
 

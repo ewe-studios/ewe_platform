@@ -316,6 +316,92 @@ function startMockVendorServer() {
         return;
       }
 
+      // Google Gemini Interactions API SSE endpoint (Antigravity agent)
+      if (url.pathname.endsWith("/interactions")) {
+        const apiKey = String(req.headers["x-goog-api-key"] ?? url.searchParams.get("key") ?? "");
+        if (apiKey === "gem-invalid-secret-key") {
+          res.writeHead(401, { "content-type": "application/json" });
+          res.end(
+            JSON.stringify({
+              error: { code: 401, message: "API key not valid", status: "UNAUTHENTICATED" },
+            }),
+          );
+          return;
+        }
+        res.writeHead(200, {
+          "content-type": "text/event-stream",
+          "cache-control": "no-cache",
+          connection: "close",
+        });
+        const events = [
+          {
+            event_type: "interaction.created",
+            interaction: {
+              id: "inter_mf_01",
+              agent: body.agent ?? "antigravity-preview-09-2026",
+              status: "in_progress",
+            },
+          },
+          {
+            event_type: "step.start",
+            index: 0,
+            step: { type: "model_output", content: [] },
+          },
+          {
+            event_type: "step.delta",
+            index: 0,
+            delta: { type: "text", text: "Hello " },
+          },
+          {
+            event_type: "step.delta",
+            index: 0,
+            delta: { type: "text", text: "Antigravity!" },
+          },
+          {
+            event_type: "step.stop",
+            index: 0,
+          },
+          {
+            event_type: "step.start",
+            index: 1,
+            step: {
+              type: "function_call",
+              id: "ag_call_01",
+              name: "lookup_weather",
+              arguments: {},
+            },
+          },
+          {
+            event_type: "step.delta",
+            index: 1,
+            delta: { type: "arguments_delta", arguments: "{\"city\":\"Kigali\"}" },
+          },
+          {
+            event_type: "step.stop",
+            index: 1,
+          },
+          {
+            event_type: "interaction.completed",
+            interaction: {
+              id: "inter_mf_01",
+              agent: body.agent ?? "antigravity-preview-09-2026",
+              status: "completed",
+              usage: {
+                total_input_tokens: 20,
+                total_output_tokens: 13,
+                total_tokens: 33,
+              },
+            },
+          },
+        ];
+        for (const ev of events) {
+          res.write(`data: ${JSON.stringify(ev)}\n\n`);
+        }
+        res.write("data: [DONE]\n\n");
+        res.end();
+        return;
+      }
+
       res.writeHead(404, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: `unhandled mock path ${url.pathname}` }));
     });
@@ -599,7 +685,44 @@ try {
     assert.equal(out.failure?.retryAfterMs, 9000);
   }
 
-  // 10. Per-provider host isolation inside workerd
+  // 10. Antigravity agent Interactions API streaming via @google/genai
+  {
+    const out = await invokeWorker({
+      allowedOrigin: baseUrl,
+      auth: { mode: "api_key", key: "gem-valid-secret-key" },
+      request: {
+        provider: "gemini",
+        model: "antigravity-preview-09-2026",
+        baseUrl,
+        systemPrompt: "Be concise.",
+        messages: [{ role: "user", content: "Check weather in Kigali" }],
+        tools: [
+          {
+            name: "lookup_weather",
+            description: "Look up weather",
+            parameters: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },
+          },
+        ],
+      },
+    });
+    assert.equal(out.failure, null, `unexpected antigravity failure: ${JSON.stringify(out.failure)}`);
+    const payloads = out.events.map((e) => e.payload);
+    assert.equal(
+      payloads.filter((p) => p.type === "text_chunk").map((p) => p.text).join(""),
+      "Hello Antigravity!",
+    );
+    assert.deepEqual(
+      payloads.find((p) => p.type === "tool_call"),
+      { type: "tool_call", id: "ag_call_01", name: "lookup_weather", arguments: "{\"city\":\"Kigali\"}" },
+    );
+    assert.deepEqual(
+      payloads.find((p) => p.type === "usage_update"),
+      { type: "usage_update", input_tokens: 20, output_tokens: 13, total_tokens: 33 },
+    );
+    assert.deepEqual(payloads.at(-1), { type: "completion", stop_reason: "tool_use" });
+  }
+
+  // 11. Per-provider host isolation inside workerd
   {
     const out = await invokeWorker({
       allowedOrigin: "https://api.anthropic.com",
@@ -615,7 +738,7 @@ try {
     assert.ok(!JSON.stringify(out).includes("sk-ant-valid-secret-key"));
   }
 
-  console.log("PASS: All 10 Miniflare workerd official SDK tests succeeded (Anthropic, OpenAI, Gemini).");
+  console.log("PASS: All 11 Miniflare workerd official SDK tests succeeded (Anthropic, OpenAI, Gemini, Antigravity Interactions).");
 } finally {
   await mf.dispose();
   server.close();

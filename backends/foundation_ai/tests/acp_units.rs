@@ -1,10 +1,16 @@
 //! Unit and property tests for the pure-Rust Agent Client Protocol (ACP) provider.
 
+use std::sync::Arc;
+use std::time::Duration;
+
 use foundation_ai::backends::acp::{
-    AcpAuthMode, AcpConfig, AcpError, AcpFramingMode, AcpHarnessKind, AcpRedactor,
+    AcpAuthMode, AcpConfig, AcpError, AcpFramingMode, AcpHarnessKind, AcpProvider, AcpRedactor,
     AcpSessionUpdate, FrameEncoder, IncrementalFrameDecoder, JsonRpcId, JsonRpcMessage,
     JsonRpcNotification, JsonRpcRequest, JsonRpcResponse,
 };
+use foundation_ai::types::{ModelId, ModelProvider, ProviderRouter, RoutableProvider};
+use foundation_context::Ctx;
+use foundation_core::valtron::SimulatedClock;
 use proptest::prelude::*;
 use serde_json::json;
 
@@ -217,4 +223,211 @@ fn session_update_parses_flat_and_nested_acp_variants() {
             arguments: Some(json!({ "cmd": "ls" })),
         }
     );
+}
+
+#[test]
+fn antigravity_harness_defaults_and_router_sub_model_routing() {
+    let kind = AcpHarnessKind::Antigravity;
+    assert_eq!(kind.name(), "antigravity");
+    assert_eq!(kind.default_command(), "agy");
+    assert_eq!(kind.default_args(), vec![String::from("acp")]);
+
+    let cfg = AcpConfig::new(kind).with_auth_mode(AcpAuthMode::HarnessManagedSubscription);
+    assert!(cfg.inherit_host_runtime_env);
+    assert!(
+        !cfg.clone()
+            .with_inherit_host_runtime_env(false)
+            .inherit_host_runtime_env
+    );
+    assert!(format!("{cfg:?}").contains("inherit_host_runtime_env: true"));
+
+    let clock = Arc::new(SimulatedClock::new(Duration::from_secs(1)));
+    let ctx = Ctx::fixed(clock);
+    let ag_provider = AcpProvider::new(cfg, ctx.clone())
+        .create(None)
+        .expect("create");
+    assert!(ag_provider.serves(&ModelId::from("acp:antigravity")));
+    assert!(ag_provider.serves(&ModelId::from("acp:antigravity/gemini-4-neon-high")));
+    assert!(!ag_provider.serves(&ModelId::from("acp:codex")));
+
+    let codex_cfg = AcpConfig::new(AcpHarnessKind::Codex)
+        .with_auth_mode(AcpAuthMode::HarnessManagedSubscription);
+    let codex_provider = AcpProvider::new(codex_cfg, ctx)
+        .create(None)
+        .expect("create codex");
+
+    let router = ProviderRouter::builder()
+        .add_provider(Box::new(codex_provider))
+        .add_provider(Box::new(ag_provider))
+        .build();
+
+    assert_eq!(
+        router
+            .resolve(&ModelId::from("acp:antigravity"))
+            .expect("resolve acp:antigravity")
+            .name(),
+        "acp:antigravity"
+    );
+    assert_eq!(
+        router
+            .resolve(&ModelId::from("acp:antigravity/gemini-4-neon-high"))
+            .expect("resolve acp:antigravity sub-model")
+            .name(),
+        "acp:antigravity"
+    );
+    assert!(router
+        .get_model(&ModelId::from("acp:antigravity/gemini-4-neon-high"))
+        .is_ok());
+    assert_eq!(
+        router
+            .resolve(&ModelId::from("acp:codex"))
+            .expect("resolve acp:codex")
+            .name(),
+        "acp:codex"
+    );
+}
+
+#[test]
+fn session_update_parses_antigravity_thought_and_usage_variants() {
+    let thought_note = JsonRpcNotification::new(
+        "session/update",
+        Some(json!({
+            "sessionId": "ag-1",
+            "update": {
+                "sessionUpdate": "agent_thought_chunk",
+                "content": { "type": "text", "text": "checking context" }
+            }
+        })),
+    );
+    assert_eq!(
+        AcpSessionUpdate::from_notification(&thought_note).unwrap(),
+        AcpSessionUpdate::ThoughtDelta {
+            session_id: String::from("ag-1"),
+            text: String::from("checking context"),
+        }
+    );
+
+    let message_note = JsonRpcNotification::new(
+        "session/update",
+        Some(json!({
+            "sessionId": "ag-1",
+            "update": {
+                "sessionUpdate": "agent_message_chunk",
+                "content": { "type": "text", "text": "Hello from Antigravity." }
+            }
+        })),
+    );
+    assert_eq!(
+        AcpSessionUpdate::from_notification(&message_note).unwrap(),
+        AcpSessionUpdate::TextDelta {
+            session_id: String::from("ag-1"),
+            text: String::from("Hello from Antigravity."),
+        }
+    );
+
+    let pre_turn_usage = JsonRpcNotification::new(
+        "session/update",
+        Some(json!({
+            "sessionId": "ag-1",
+            "update": {
+                "sessionUpdate": "usage_update",
+                "used": 1200,
+                "size": 200_000
+            }
+        })),
+    );
+    assert_eq!(
+        AcpSessionUpdate::from_notification(&pre_turn_usage).unwrap(),
+        AcpSessionUpdate::Usage {
+            session_id: String::from("ag-1"),
+            input_tokens: 0,
+            output_tokens: 0,
+            total_tokens: 1200,
+        }
+    );
+
+    let post_turn_usage = JsonRpcNotification::new(
+        "session/update",
+        Some(json!({
+            "sessionId": "ag-1",
+            "update": {
+                "sessionUpdate": "usage_update",
+                "used": 1500,
+                "size": 200_000,
+                "_meta": {
+                    "antigravity": {
+                        "turnUsage": {
+                            "inputTokens": 45,
+                            "outputTokens": 15,
+                            "cachedReadTokens": 10,
+                            "cachedWriteTokens": 0,
+                            "thoughtTokens": 5,
+                            "totalTokens": 60
+                        }
+                    }
+                }
+            }
+        })),
+    );
+    assert_eq!(
+        AcpSessionUpdate::from_notification(&post_turn_usage).unwrap(),
+        AcpSessionUpdate::Usage {
+            session_id: String::from("ag-1"),
+            input_tokens: 45,
+            output_tokens: 15,
+            total_tokens: 60,
+        }
+    );
+}
+
+#[test]
+fn session_update_parses_metadata_and_rejects_unknown_kind() {
+    for meta_kind in [
+        "available_commands_update",
+        "session_info_update",
+        "config_option_update",
+        "current_mode_update",
+        "plan",
+        "user_message_chunk",
+    ] {
+        let meta_note = JsonRpcNotification::new(
+            "session/update",
+            Some(json!({
+                "sessionId": "ag-1",
+                "update": {
+                    "sessionUpdate": meta_kind,
+                    "items": []
+                }
+            })),
+        );
+        match AcpSessionUpdate::from_notification(&meta_note).unwrap() {
+            AcpSessionUpdate::Metadata {
+                session_id,
+                kind,
+                payload,
+            } => {
+                assert_eq!(session_id, "ag-1");
+                assert_eq!(kind, meta_kind);
+                assert_eq!(
+                    payload.get("sessionUpdate").and_then(|v| v.as_str()),
+                    Some(meta_kind)
+                );
+            }
+            other => panic!("expected Metadata for {meta_kind}, got {other:?}"),
+        }
+    }
+
+    let unknown_note = JsonRpcNotification::new(
+        "session/update",
+        Some(json!({
+            "sessionId": "ag-1",
+            "update": {
+                "sessionUpdate": "unexpected_bogus_event"
+            }
+        })),
+    );
+    assert!(matches!(
+        AcpSessionUpdate::from_notification(&unknown_note),
+        Err(AcpError::ProtocolViolation { .. })
+    ));
 }

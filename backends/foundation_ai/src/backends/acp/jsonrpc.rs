@@ -190,6 +190,13 @@ pub enum AcpSessionUpdate {
         /// Incremental text delta.
         text: String,
     },
+    /// Incremental assistant reasoning chunk.
+    ThoughtDelta {
+        /// Owning ACP session identifier.
+        session_id: String,
+        /// Incremental thought delta.
+        text: String,
+    },
     /// Tool call event emitted by the harness.
     ToolCall {
         /// Owning ACP session identifier.
@@ -227,6 +234,15 @@ pub enum AcpSessionUpdate {
         code: i64,
         /// Error description.
         message: String,
+    },
+    /// Informational session metadata update emitted by the harness.
+    Metadata {
+        /// Owning ACP session identifier.
+        session_id: String,
+        /// Update kind string reported by the harness.
+        kind: String,
+        /// Raw JSON update object for debug inspection.
+        payload: Value,
     },
 }
 
@@ -289,6 +305,23 @@ impl AcpSessionUpdate {
                     text: text.to_string(),
                 })
             }
+            "agent_thought_chunk" | "thought_delta" => {
+                let text = update_obj
+                    .get("text")
+                    .or_else(|| {
+                        update_obj
+                            .get("content")
+                            .and_then(|c| c.get("text").or(Some(c)))
+                    })
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| AcpError::ProtocolViolation {
+                        message: String::from("thought_delta update missing string text field"),
+                    })?;
+                Ok(Self::ThoughtDelta {
+                    session_id,
+                    text: text.to_string(),
+                })
+            }
             "tool_call" | "tool_call_update" => {
                 let id = update_obj
                     .get("id")
@@ -315,22 +348,54 @@ impl AcpSessionUpdate {
                     arguments,
                 })
             }
-            "usage" => {
-                let input_tokens = update_obj
-                    .get("input_tokens")
-                    .or_else(|| update_obj.get("inputTokens"))
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0);
-                let output_tokens = update_obj
-                    .get("output_tokens")
-                    .or_else(|| update_obj.get("outputTokens"))
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0);
-                let total_tokens = update_obj
-                    .get("total_tokens")
-                    .or_else(|| update_obj.get("totalTokens"))
-                    .and_then(Value::as_u64)
-                    .unwrap_or(input_tokens.saturating_add(output_tokens));
+            "usage" | "usage_update" => {
+                let turn_usage = update_obj
+                    .get("_meta")
+                    .and_then(|meta| meta.get("antigravity"))
+                    .and_then(|ag| ag.get("turnUsage"))
+                    .and_then(Value::as_object);
+
+                let (input_tokens, output_tokens, total_tokens) = if let Some(tu) = turn_usage {
+                    let input = tu
+                        .get("inputTokens")
+                        .or_else(|| tu.get("input_tokens"))
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0);
+                    let output = tu
+                        .get("outputTokens")
+                        .or_else(|| tu.get("output_tokens"))
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0);
+                    let total = tu
+                        .get("totalTokens")
+                        .or_else(|| tu.get("total_tokens"))
+                        .and_then(Value::as_u64)
+                        .unwrap_or_else(|| input.saturating_add(output));
+                    (input, output, total)
+                } else {
+                    let raw_input = update_obj
+                        .get("input_tokens")
+                        .or_else(|| update_obj.get("inputTokens"))
+                        .and_then(Value::as_u64);
+                    let raw_output = update_obj
+                        .get("output_tokens")
+                        .or_else(|| update_obj.get("outputTokens"))
+                        .and_then(Value::as_u64);
+                    let raw_total = update_obj
+                        .get("total_tokens")
+                        .or_else(|| update_obj.get("totalTokens"))
+                        .and_then(Value::as_u64);
+
+                    if raw_input.is_none() && raw_output.is_none() && raw_total.is_none() {
+                        let used = update_obj.get("used").and_then(Value::as_u64).unwrap_or(0);
+                        (0, 0, used)
+                    } else {
+                        let input = raw_input.unwrap_or(0);
+                        let output = raw_output.unwrap_or(0);
+                        let total = raw_total.unwrap_or_else(|| input.saturating_add(output));
+                        (input, output, total)
+                    }
+                };
                 Ok(Self::Usage {
                     session_id,
                     input_tokens,
@@ -366,6 +431,16 @@ impl AcpSessionUpdate {
                     message,
                 })
             }
+            "available_commands_update"
+            | "session_info_update"
+            | "config_option_update"
+            | "current_mode_update"
+            | "plan"
+            | "user_message_chunk" => Ok(Self::Metadata {
+                session_id,
+                kind: kind.to_string(),
+                payload: Value::Object(update_obj.clone()),
+            }),
             other => Err(AcpError::ProtocolViolation {
                 message: format!("unknown session/update kind: '{other}'"),
             }),

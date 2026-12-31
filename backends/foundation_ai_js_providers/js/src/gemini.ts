@@ -12,6 +12,7 @@ import {
   type FunctionDeclaration,
   type GenerateContentConfig,
   type HttpOptions,
+  type Interactions,
   type Part,
 } from "@google/genai/web";
 
@@ -166,6 +167,279 @@ function normalizeFinishReason(raw: string | undefined): string {
   }
 }
 
+function mapInteractionInput(
+  messages: WireMessage[],
+): Interactions.InteractionCreateParams.CreateAgentInteractionParamsStreaming["input"] {
+  const steps: Interactions.Step[] = [];
+  let singleUserText: string | undefined;
+  let nonSystemCount = 0;
+
+  for (const msg of messages) {
+    if (msg.role === "system") {
+      continue;
+    }
+    nonSystemCount += 1;
+
+    if (msg.role === "user") {
+      if (nonSystemCount === 1) {
+        singleUserText = msg.content;
+      } else {
+        singleUserText = undefined;
+      }
+      steps.push({
+        type: "user_input",
+        content: [{ type: "text", text: msg.content }],
+      });
+      continue;
+    }
+
+    singleUserText = undefined;
+    if (msg.role === "assistant") {
+      if (msg.content && msg.content.length > 0) {
+        steps.push({
+          type: "model_output",
+          content: [{ type: "text", text: msg.content }],
+        });
+      }
+      if (msg.toolCalls) {
+        for (const call of msg.toolCalls) {
+          let parsedArgs: Record<string, unknown> = {};
+          try {
+            const parsed = JSON.parse(call.arguments);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              parsedArgs = parsed as Record<string, unknown>;
+            }
+          } catch {
+            parsedArgs = {};
+          }
+          steps.push({
+            type: "function_call",
+            id: call.id,
+            name: call.name,
+            arguments: parsedArgs,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (msg.role === "tool") {
+      steps.push({
+        type: "function_result",
+        call_id: msg.toolCallId,
+        name: msg.name,
+        result: msg.content,
+        ...(msg.isError !== undefined ? { is_error: msg.isError } : {}),
+      });
+    }
+  }
+
+  if (nonSystemCount === 1 && singleUserText !== undefined) {
+    return singleUserText;
+  }
+  return steps;
+}
+
+function mapInteractionTools(
+  tools: WireTool[] | undefined,
+): Interactions.InteractionCreateParams.CreateAgentInteractionParamsStreaming["tools"] {
+  if (!tools || tools.length === 0) {
+    return undefined;
+  }
+  return tools.map((tool) => ({
+    type: "function" as const,
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.parameters,
+  }));
+}
+
+async function emitInteractionUsage(
+  host: ProviderHost,
+  usage: Interactions.Usage | undefined,
+): Promise<void> {
+  if (!usage) {
+    return;
+  }
+  const inputTokens = usage.total_input_tokens ?? usage.initial_input_tokens ?? 0;
+  const outputTokens = usage.total_output_tokens ?? 0;
+  const totalTokens = usage.total_tokens ?? inputTokens + outputTokens;
+  await host.emit({
+    payload: {
+      type: "usage_update",
+      input_tokens: inputTokens,
+      output_tokens: outputTokens,
+      total_tokens: totalTokens,
+    },
+  });
+}
+
+async function runAntigravityInteraction(
+  ai: GoogleGenAI,
+  host: ProviderHost,
+  request: WireRequest,
+  allSystem: string,
+): Promise<void> {
+  const agentConfig: Interactions.AntigravityAgentConfig = {
+    type: "antigravity",
+    ...(request.params?.maxTokens !== undefined
+      ? { max_total_tokens: String(request.params.maxTokens) }
+      : {}),
+  };
+
+  const tools = mapInteractionTools(request.tools);
+  const input = mapInteractionInput(request.messages);
+
+  const responseStream = await ai.interactions.create(
+    {
+      agent: request.model,
+      agent_config: agentConfig,
+      input,
+      stream: true,
+      ...(allSystem.length > 0 ? { system_instruction: allSystem } : {}),
+      ...(tools ? { tools } : {}),
+    },
+    {
+      signal: host.signal,
+      retries: { strategy: "none" },
+    },
+  );
+
+  let stopReason = "stop";
+  let emittedToolCall = false;
+  const pendingCalls = new Map<
+    number,
+    { id: string; name: string; initialArgs?: Record<string, unknown>; streamedArgs: string }
+  >();
+
+  const flushToolCall = async (index: number): Promise<void> => {
+    const pending = pendingCalls.get(index);
+    if (!pending) {
+      return;
+    }
+    pendingCalls.delete(index);
+    const argsJson =
+      pending.streamedArgs.length > 0
+        ? pending.streamedArgs
+        : JSON.stringify(pending.initialArgs ?? {});
+    emittedToolCall = true;
+    await host.emit({
+      payload: {
+        type: "tool_call",
+        id: pending.id,
+        name: pending.name,
+        arguments: argsJson,
+      },
+    });
+  };
+
+  for await (const event of responseStream) {
+    switch (event.event_type) {
+      case "step.start": {
+        const step = event.step;
+        if (step.type === "function_call") {
+          pendingCalls.set(event.index, {
+            id: step.id,
+            name: step.name,
+            initialArgs: step.arguments,
+            streamedArgs: "",
+          });
+        } else if (step.type === "model_output" && step.content) {
+          for (const part of step.content) {
+            if (part.type === "text" && typeof part.text === "string" && part.text.length > 0) {
+              await host.emit({
+                payload: {
+                  type: "text_chunk",
+                  text: part.text,
+                },
+              });
+            }
+          }
+        }
+        break;
+      }
+      case "step.delta": {
+        const delta = event.delta;
+        if (delta.type === "text" && typeof delta.text === "string" && delta.text.length > 0) {
+          await host.emit({
+            payload: {
+              type: "text_chunk",
+              text: delta.text,
+            },
+          });
+        } else if (
+          delta.type === "arguments_delta" &&
+          typeof delta.arguments === "string"
+        ) {
+          const pending = pendingCalls.get(event.index);
+          if (pending) {
+            pending.streamedArgs += delta.arguments;
+          }
+        }
+        await emitInteractionUsage(host, event.metadata?.total_usage);
+        break;
+      }
+      case "step.stop": {
+        await flushToolCall(event.index);
+        await emitInteractionUsage(host, event.usage ?? event.step_usage);
+        break;
+      }
+      case "interaction.status_update": {
+        await emitInteractionUsage(host, event.usage);
+        if (event.status === "failed") {
+          host.fail("upstream_provider", "Antigravity interaction failed");
+          return;
+        }
+        if (event.status === "cancelled") {
+          host.fail("cancellation", "Antigravity interaction cancelled");
+          return;
+        }
+        break;
+      }
+      case "interaction.completed": {
+        await emitInteractionUsage(host, event.interaction.usage);
+        if (event.interaction.status === "failed") {
+          host.fail("upstream_provider", "Antigravity interaction failed");
+          return;
+        }
+        if (event.interaction.status === "cancelled") {
+          host.fail("cancellation", "Antigravity interaction cancelled");
+          return;
+        }
+        if (event.interaction.status === "incomplete") {
+          stopReason = "length";
+        } else if (event.interaction.status === "requires_action") {
+          stopReason = "tool_use";
+        }
+        break;
+      }
+      case "error": {
+        const errMsg =
+          event.error?.message ?? event.error?.code ?? "Antigravity interaction error";
+        host.fail("upstream_provider", errMsg);
+        return;
+      }
+      default:
+        break;
+    }
+  }
+
+  for (const index of Array.from(pendingCalls.keys())) {
+    await flushToolCall(index);
+  }
+
+  if (emittedToolCall && stopReason === "stop") {
+    stopReason = "tool_use";
+  }
+
+  await host.emit({
+    payload: {
+      type: "completion",
+      stop_reason: stopReason,
+    },
+  });
+}
+
 export async function runGeminiRequest(
   host: ProviderHost,
   request: WireRequest,
@@ -208,6 +482,11 @@ export async function runGeminiRequest(
     ...(request.systemPrompt ? [request.systemPrompt] : []),
     ...systemParts,
   ].join("\n\n");
+
+  if (request.model.startsWith("antigravity-")) {
+    await runAntigravityInteraction(ai, host, request, allSystem);
+    return;
+  }
 
   const config: GenerateContentConfig = {
     abortSignal: host.signal,

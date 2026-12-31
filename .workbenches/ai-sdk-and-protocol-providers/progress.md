@@ -1,6 +1,6 @@
 # Progress
 
-Updated: 2026-12-30
+Updated: 2026-12-31
 
 ## Active unit
 
@@ -19,6 +19,11 @@ Workbench complete and awaiting owner merge of Pull Request #3063 or `letsagent 
 - **Story 04 (`04-a2a-remote-agent-provider`)**: Verified and pushed (`12c1f04a74`, pure-Rust Agent2Agent (A2A) provider on `foundation_netio` and `foundation_connectrpc` + real loopback HTTP/SSE tests).
 - **Story 05 (`05-auth-compliance-and-router-presets`)**: Unified `AuthPreflightValidator`, `ProtocolRouterBuilder`, `MultiLayerRouterBuilder`, `JsRouterPreset`, and real three-layer end-to-end routing proof (`compliance_router_e2e`).
 - **Final fresh verification (`workbench-final-verifier-2`)**: **PASS** across all 21 gates (`219` `foundation_ai_js_providers` tests twice, `137` `--no-default-features`, `40` `foundation_ai` ACP/A2A tests, `13` `--no-default-features` ACP/A2A unit tests, `10` real `miniflare` tests, `wasm32-unknown-unknown` on both crates, Clippy `-D warnings`, `02-docs`, `03-scenario-parity` across 5 feature files, `05-placement`, telemetry, zero sleeps, zero banned macros, all 5 research SHA-256 hashes verified).
+- **Post-Story-05 Antigravity and live examples (`2026-12-31`)**:
+  - This update adds `AcpHarnessKind::Antigravity` (`agy acp` over standard input and output `stdio`) with full real ACP wire handling. It handles `agent_thought_chunk`, `agent_message_chunk`, `usage_update` (with `_meta.antigravity.turnUsage`), informational metadata updates, `session/set_model`, and `result.usage`. It also forwards fixed non-secret operating system (OS) runtime locators under `env_clear()`.
+  - The update adds Google `@google/genai` `3.12.0` Interactions Application Programming Interface (API) streaming (`ai.interactions.create`) for `antigravity-*` agents (`antigravity-preview-09-2026`) in `GeminiJsProvider`. It rebuilds `dist/providers.bundle.mjs` and passes `11/11` Miniflare `workerd` tests and embedded V8 integration tests.
+  - It adds top flagship defaults (`gpt-6.3-astra`, `gemini-4-neon`, and `gemini-4-neon-high`) and `backends/foundation_ai_js_providers/examples/chatgpt_and_gemini_live.rs`. The example supports `--mode live`, `--mode acp`, and `--mode hybrid` with zero mock demo servers.
+  - Checks verify live streaming against local `agy acp` (`acp:antigravity/gemini-4-neon-high`) with zero credential scraping.
 
 ## Next
 

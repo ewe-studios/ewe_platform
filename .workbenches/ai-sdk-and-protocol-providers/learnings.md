@@ -14,6 +14,8 @@
 | L8 | Check `Array.isArray` before `typeof x.forEach === "function"` when normalizing JavaScript Fetch `HeadersInit` | story-01 | 2026-12-30 |
 | L9 | Gate non-`Send` `SendWrapper` wake callbacks to `cfg(all(not(feature = "multi"), target_family = "wasm"))` | story-03 | 2026-12-30 |
 | L10 | Escape trailing whitespace in minified `esbuild` template literals so `git diff --check` passes | story-02 | 2026-12-30 |
+| L11 | Real `agy acp` wire protocol requires `session/set_model`, operating system locators, and non-fatal metadata updates | post-story-05 | 2026-12-31 |
+| L12 | `@google/genai` `3.12.0` exposes Antigravity via `ai.interactions.create` and needs `noAmbientEnvPlugin` | post-story-05 | 2026-12-31 |
 
 An agent reads the index first. It reads only the rows that the current unit needs.
 
@@ -76,3 +78,20 @@ Source: `backends/foundation_ai/src/backends/acp/transport.rs`.
 Minified `esbuild` output from `openai` includes a raw space before a newline inside a template literal → `git diff --check` rejects trailing whitespace, so `js/scripts/build.mjs` rewrites `` ` \n `` to `` `\x20\n `` and enforces zero trailing-whitespace lines.
 
 Source: `backends/foundation_ai_js_providers/js/scripts/build.mjs`.
+
+## L11
+
+The real Agent Client Protocol (ACP) subcommand `agy acp` ignores `model` in `session/new` and requires `session/set_model`.
+Under `env_clear()`, `agy acp` requires only non-secret operating system (OS) runtime locators (`PATH`, `HOME`, `USER`, `TMPDIR`).
+It emits `agent_thought_chunk` and `usage_update` (with `_meta.antigravity.turnUsage`).
+It also emits informational metadata notifications (`available_commands_update`, `session_info_update`, `config_option_update`) that must not stop the stream.
+
+Source: `backends/foundation_ai/src/backends/acp/` and live `agy acp` verification.
+
+## L12
+
+Google `@google/genai` `3.12.0` exposes Antigravity agents natively through the Interactions Application Programming Interface (API) call `ai.interactions.create({ agent: "antigravity-preview-09-2026", stream: true })`.
+Its internal `env()` helper reads ambient environment variables.
+`noAmbientEnvPlugin` in `js/scripts/build.mjs` neutralizes `env()` so embedded V8 never invokes `Deno.env.toObject()`.
+
+Source: `backends/foundation_ai_js_providers/js/scripts/build.mjs` and `GeminiJsProvider`.

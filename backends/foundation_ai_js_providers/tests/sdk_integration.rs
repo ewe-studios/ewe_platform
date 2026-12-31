@@ -215,33 +215,58 @@ mod native_sdk_e2e {
         }
 
         if path.contains(":streamGenerateContent") {
-            if headers.contains("gem-invalid-secret") || path.contains("gem-invalid-secret") {
-                write_json(
-                    &mut stream,
-                    401,
-                    "",
-                    r#"{"error":{"code":401,"message":"invalid gem-invalid-secret","status":"UNAUTHENTICATED"}}"#,
-                );
-                return;
-            }
-            if headers.contains("gem-ratelimit-secret") || path.contains("gem-ratelimit-secret") {
-                write_json(
-                    &mut stream,
-                    429,
-                    "Retry-After: 8\r\n",
-                    r#"{"error":{"code":429,"message":"quota reached","status":"RESOURCE_EXHAUSTED"}}"#,
-                );
-                return;
-            }
-            let frames = vec![
-                "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hello \"}]}}]}\n\n".to_string(),
-                "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"from Gemini\"},{\"functionCall\":{\"id\":\"gem_e2e_1\",\"name\":\"lookup_weather\",\"args\":{\"city\":\"Accra\"}}}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":14,\"candidatesTokenCount\":8,\"totalTokenCount\":22}}\n\n".to_string(),
-            ];
-            write_chunked_sse(&mut stream, &frames);
+            write_gemini_generate_sse(&mut stream, &path, &headers);
+            return;
+        }
+
+        if path.ends_with("/interactions") {
+            write_antigravity_interaction_sse(&mut stream);
             return;
         }
 
         write_json(&mut stream, 404, "", r#"{"error":"not found"}"#);
+    }
+
+    fn write_gemini_generate_sse(stream: &mut TcpStream, path: &str, headers: &str) {
+        if headers.contains("gem-invalid-secret") || path.contains("gem-invalid-secret") {
+            write_json(
+                stream,
+                401,
+                "",
+                r#"{"error":{"code":401,"message":"invalid gem-invalid-secret","status":"UNAUTHENTICATED"}}"#,
+            );
+            return;
+        }
+        if headers.contains("gem-ratelimit-secret") || path.contains("gem-ratelimit-secret") {
+            write_json(
+                stream,
+                429,
+                "Retry-After: 8\r\n",
+                r#"{"error":{"code":429,"message":"quota reached","status":"RESOURCE_EXHAUSTED"}}"#,
+            );
+            return;
+        }
+        let frames = vec![
+            "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hello \"}]}}]}\n\n".to_string(),
+            "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"from Gemini\"},{\"functionCall\":{\"id\":\"gem_e2e_1\",\"name\":\"lookup_weather\",\"args\":{\"city\":\"Accra\"}}}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":14,\"candidatesTokenCount\":8,\"totalTokenCount\":22}}\n\n".to_string(),
+        ];
+        write_chunked_sse(stream, &frames);
+    }
+
+    fn write_antigravity_interaction_sse(stream: &mut TcpStream) {
+        let frames = vec![
+            "data: {\"event_type\":\"interaction.created\",\"interaction\":{\"id\":\"inter_v8_1\",\"agent\":\"antigravity-preview-09-2026\",\"status\":\"in_progress\"}}\n\n".to_string(),
+            "data: {\"event_type\":\"step.start\",\"index\":0,\"step\":{\"type\":\"model_output\",\"content\":[]}}\n\n".to_string(),
+            "data: {\"event_type\":\"step.delta\",\"index\":0,\"delta\":{\"type\":\"text\",\"text\":\"Hello \"}}\n\n".to_string(),
+            "data: {\"event_type\":\"step.delta\",\"index\":0,\"delta\":{\"type\":\"text\",\"text\":\"from Antigravity\"}}\n\n".to_string(),
+            "data: {\"event_type\":\"step.stop\",\"index\":0}\n\n".to_string(),
+            "data: {\"event_type\":\"step.start\",\"index\":1,\"step\":{\"type\":\"function_call\",\"id\":\"ag_v8_1\",\"name\":\"lookup_weather\",\"arguments\":{}}}\n\n".to_string(),
+            "data: {\"event_type\":\"step.delta\",\"index\":1,\"delta\":{\"type\":\"arguments_delta\",\"arguments\":\"{\\\"city\\\":\\\"Kigali\\\"}\"}}\n\n".to_string(),
+            "data: {\"event_type\":\"step.stop\",\"index\":1}\n\n".to_string(),
+            "data: {\"event_type\":\"interaction.completed\",\"interaction\":{\"id\":\"inter_v8_1\",\"agent\":\"antigravity-preview-09-2026\",\"status\":\"completed\",\"usage\":{\"total_input_tokens\":20,\"total_output_tokens\":13,\"total_tokens\":33}}}\n\n".to_string(),
+            "data: [DONE]\n\n".to_string(),
+        ];
+        write_chunked_sse(stream, &frames);
     }
 
     fn weather_interaction() -> ModelInteraction {
@@ -402,6 +427,22 @@ mod native_sdk_e2e {
         );
         assert!(finished);
         assert_eq!(tokens, Some(22.0));
+
+        // 4. Antigravity Interactions API via GeminiJsProvider and ProviderRouter
+        let ag = router
+            .get_model(&ModelId::from("antigravity-preview-09-2026"))
+            .expect("antigravity model");
+        let stream = ag
+            .stream(weather_interaction(), None)
+            .expect("antigravity stream");
+        let (text, calls, finished, tokens) = drain_model_stream(stream).await;
+        assert_eq!(text, "Hello from Antigravity");
+        assert_eq!(
+            calls,
+            vec![("lookup_weather".to_string(), "Kigali".to_string())]
+        );
+        assert!(finished);
+        assert_eq!(tokens, Some(33.0));
     }
 
     #[valtron_test]

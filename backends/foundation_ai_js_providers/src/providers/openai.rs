@@ -27,6 +27,7 @@ use crate::stream::JsExecutionStream;
 use crate::JsProviderRuntime;
 
 const OPENAI_CATALOG: &[&str] = &[
+    "gpt-6.3-astra",
     "gpt-4.1",
     "gpt-4.1-mini",
     "gpt-4o",
