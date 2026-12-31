@@ -22,7 +22,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use foundation_core::valtron::{
-    sync_collect_one, sync_one, valtron, valtron_test, TaskIterator, TaskStatus,
+    initialize_pool, is_pool_initialized, sync_collect_one, sync_one, valtron, valtron_test,
+    TaskIterator, TaskStatus,
 };
 
 use foundation_context::Ctx;
@@ -90,16 +91,19 @@ fn result_returning_bodies_pass_their_output_through() -> Result<(), String> {
     Ok(())
 }
 
-/// An entry-point-style fn: `#[valtron]` brings the engine up around it and
+/// An entry-point-style fn: `#[valtron]` reuses an active pool when nested and
 /// hands back the body's return value.
 #[valtron(seed = 7, threads = 3)]
 fn entry_point_style() -> Vec<usize> {
+    assert!(is_pool_initialized());
     run_counting_task()
 }
 
-#[test]
+#[valtron_test]
 fn valtron_entry_point_wraps_and_returns() {
     assert_eq!(entry_point_style(), vec![1, 2, 3]);
+    assert!(is_pool_initialized());
+    assert_eq!(run_counting_task(), vec![1, 2, 3]);
 }
 
 // ============================================================================
@@ -113,12 +117,14 @@ fn entry_with_arguments(ctx: Ctx, command: String) -> String {
     command
 }
 
-#[test]
+#[valtron_test]
 fn valtron_entry_uses_the_supplied_context_and_returns_the_owned_argument() {
     assert_eq!(
         entry_with_arguments(Ctx::host(), String::from("serve")),
         "serve"
     );
+    assert!(is_pool_initialized());
+    assert_eq!(run_counting_task(), vec![1, 2, 3]);
 }
 
 /// A future that yields once — it self-wakes on the first poll (`Pending`) and
@@ -169,9 +175,65 @@ async fn async_entry_point() -> u32 {
     YieldOnce(false).await + core::future::ready(1u32).await
 }
 
-#[test]
+#[valtron_test]
 fn valtron_async_entry_point_returns() {
     assert_eq!(async_entry_point(), 8);
+    assert!(is_pool_initialized());
+    assert_eq!(run_counting_task(), vec![1, 2, 3]);
+}
+
+#[valtron(timeout = 2000, threads = 3)]
+fn nested_entry_with_timeout() -> Vec<usize> {
+    assert!(is_pool_initialized());
+    run_counting_task()
+}
+
+/// Nested `#[valtron]` calls inside a manual `initialize_pool` guard must not
+/// deadlock and must keep the outer pool active after returning.
+#[test]
+fn nested_valtron_inside_initialize_pool_keeps_outer_pool_alive() {
+    let _guard = initialize_pool(13, Some(3));
+    assert!(is_pool_initialized());
+    assert_eq!(entry_point_style(), vec![1, 2, 3]);
+    assert!(is_pool_initialized());
+    assert_eq!(async_entry_point(), 8);
+    assert!(is_pool_initialized());
+    assert_eq!(nested_entry_with_timeout(), vec![1, 2, 3]);
+    assert!(is_pool_initialized());
+    assert_eq!(run_counting_task(), vec![1, 2, 3]);
+}
+
+/// Task that invokes a sync `#[valtron]` helper from inside a pool worker.
+struct NestedValtronWorkerTask {
+    done: bool,
+}
+
+#[valtron(seed = 19, threads = 3)]
+fn worker_side_valtron_helper(value: usize) -> usize {
+    assert!(is_pool_initialized());
+    value + 10
+}
+
+impl TaskIterator for NestedValtronWorkerTask {
+    type Ready = usize;
+    type Pending = ();
+
+    fn next_status(&mut self, _ctx: Ctx) -> Option<TaskStatus<Self::Ready, Self::Pending>> {
+        if self.done {
+            return None;
+        }
+        self.done = true;
+        Some(TaskStatus::Ready(worker_side_valtron_helper(32)))
+    }
+}
+
+#[valtron_test]
+fn nested_valtron_from_pool_worker_does_not_deadlock() {
+    let result = sync_collect_one(NestedValtronWorkerTask { done: false })
+        .expect("worker task must complete");
+    assert_eq!(result, 42);
+    assert!(is_pool_initialized());
+    assert_eq!(run_counting_task(), vec![1, 2, 3]);
 }
 
 // ============================================================================

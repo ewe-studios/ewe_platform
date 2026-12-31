@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 121,
+  "revision": 123,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -813,9 +813,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Add already-initialized no-op guard to #[valtron] macro (preserving #[valtron_test] serialization) and add tests in tests/",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -849,18 +849,18 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 63,
-    "last_event": 32,
-    "reviewed_through": 31,
+    "sequence": 64,
+    "last_event": 33,
+    "reviewed_through": 32,
     "remaining_work": "unknown",
     "events": [
       {
-        "number": 32,
-        "name": "antigravity-env-builder",
+        "number": 33,
+        "name": "valtron-guard-builder",
         "status": "completed",
-        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/antigravity-env-builder.md",
-        "outcome": "npm typecheck/build exit 0; miniflare 11/11; cloudflare worker 9/9; fmt/clippy/wasm32 exit 0; sdk_units 9/9; sdk_integration 3/3; compliance_router_units 11/11; live Deno/V8 antigravity-preview-09-2026 exit 0 (16293 ms, 4867 tokens).",
-        "revision": 2
+        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/valtron-guard-builder.md",
+        "outcome": "fmt/clippy/wasm32 exit 0; foundation_macros all pass; foundation_core multi valtron 569/569; valtron_entry_standalone 6/6; valtron_macro_tests 14/14; foundation_core std-only 365/365.",
+        "revision": 1
       }
     ]
   },
@@ -871,7 +871,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 35,
+    "revision": 36,
     "resume_required": true,
     "pending": false,
     "history": [],
