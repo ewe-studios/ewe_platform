@@ -117,7 +117,7 @@ extensions.getByType<ApplicationAndroidComponentsExtension>().onVariants { varia
         producerDirectory.set(layout.buildDirectory.dir("resource-producer/${variant.name}"))
         assets.set(layout.buildDirectory.dir("generated/ewe-assets/${variant.name}"))
         launchRes.set(layout.buildDirectory.dir("generated/ewe-launch/${variant.name}/res"))
-        themeManifest.set(layout.projectDirectory.file("../../../../src/stories/explorer/native-theme.json"))
+        themeManifest.set(layout.projectDirectory.file("../../../../src/theme/native-theme.json"))
         explorerMediaDirectory.set(layout.projectDirectory.dir("../../../../assets/explorer-media"))
         // Cargo tracks the manifest, directories and generated inputs.
         outputs.upToDateWhen { false }

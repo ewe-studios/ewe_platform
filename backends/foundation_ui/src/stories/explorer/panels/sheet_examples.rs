@@ -12,7 +12,7 @@ use super::Site;
 use crate::components::{
     collections::Scrollbar,
     fields::{CalendarDate, DatePicker, DatePickerLabels},
-    menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
+    menus::{MenuCommand, MenuEntry},
     overlays::{
         AlertDialog, AlertDialogFooterLayout, Notification, Sheet, SheetEdge, SheetTitle, Tooltip,
         TooltipPlacement,
@@ -21,6 +21,7 @@ use crate::components::{
     Button, CancelButton, TextInput,
 };
 use crate::stories::explorer::document::{input_error, with_state};
+use crate::stories::explorer::panels::toolbar_menu;
 
 const FOODS: [&str; 49] = [
     "Baguette (France)",
@@ -299,41 +300,36 @@ impl Examples {
     }
 
     fn render_toolbar<const SERVER: bool>(&self) -> Html {
-        let options = button::<SERVER>(
-            "sheet-options",
-            "options",
+        let trigger = make_button::<SERVER>(
+            "sheet-options".to_owned(),
             "Options",
+            "options".to_owned(),
             "sheet-options-trigger",
         );
-        let menu = self.options.open.then(|| {
-            let entries = vec![
-                make_option_command::<SERVER>(
-                    "sheet-option-overlay",
-                    "Overlay",
-                    "option-overlay",
-                    self.options.overlay,
-                ),
-                make_option_command::<SERVER>(
-                    "sheet-option-overlay-closable",
-                    "Close on overlay click",
-                    "option-overlay-closable",
-                    self.options.overlay_closable,
-                ),
-            ];
-            Menu::popup("sheet-options-menu", entries)
-                .with_popup_anchor("sheet-options")
-                .with_popup_placement(MenuPopupPlacement::Dropdown)
-                .with_rich_items(true)
-                .with_check_side(MenuCheckSide::Left)
-                .with_icons(MenuIcons::from_root("/explorer-media"))
-                .with_popup_classes("kit-menu-popup kit-sheet-options-menu")
-                .render_popup()
-        });
-        foundation_ui_runtime::html! {
-            <Stack class="example-toolbar" axis="horizontal">
-                <Stack>{options}{menu}</Stack>
-            </Stack>
-        }
+        let entries = vec![
+            make_option_command::<SERVER>(
+                "sheet-option-overlay",
+                "Overlay",
+                "option-overlay",
+                self.options.overlay,
+            ),
+            make_option_command::<SERVER>(
+                "sheet-option-overlay-closable",
+                "Close on overlay click",
+                "option-overlay-closable",
+                self.options.overlay_closable,
+            ),
+        ];
+        let menu = toolbar_menu::rich_menu(
+            "sheet-options-wrap",
+            "Options",
+            trigger,
+            "sheet-options-menu",
+            "kit-menu-popup kit-sheet-options-menu",
+            entries,
+        )
+        .render(self.options.open);
+        toolbar_menu::toolbar_row(vec![menu])
     }
 
     fn render_focus_back<const SERVER: bool>(&self) -> Html {

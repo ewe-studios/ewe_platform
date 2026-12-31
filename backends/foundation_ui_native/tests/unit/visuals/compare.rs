@@ -168,3 +168,64 @@ fn display_p3_icc_detection_and_srgb_conversion_math() {
     );
     assert_eq!(shifted[3], 255);
 }
+
+#[test]
+fn visual_compare_rejects_collapsed_or_divergent_height_beyond_config_tolerance() {
+    use foundation_ui_native::inspect::visual::{
+        compare_png_regions_with_config, VisualCompareConfig,
+    };
+
+    let dir = tempdir().expect("Create temp directory");
+    let ref_path = dir.path().join("ref.png");
+    let collapsed_path = dir.path().join("collapsed.png");
+    let close_path = dir.path().join("close.png");
+
+    write_solid_block_png(
+        &ref_path,
+        100,
+        100,
+        [248, 250, 252, 255],
+        Some((20, 20, 60, 60, [23, 23, 23, 255])),
+    );
+    write_solid_block_png(
+        &collapsed_path,
+        100,
+        20,
+        [248, 250, 252, 255],
+        Some((20, 4, 60, 12, [23, 23, 23, 255])),
+    );
+    write_solid_block_png(
+        &close_path,
+        100,
+        92,
+        [248, 250, 252, 255],
+        Some((20, 20, 60, 60, [23, 23, 23, 255])),
+    );
+
+    let err = compare_png_with_reference(&ref_path, &collapsed_path)
+        .expect_err("Collapsed height must fail default comparison");
+    assert!(
+        err.to_string().contains("Visual height mismatch"),
+        "Expected height mismatch error, got: {err}"
+    );
+
+    let within = compare_png_regions_with_config(
+        &ref_path,
+        None,
+        &close_path,
+        None,
+        VisualCompareConfig::default().with_max_height_mismatch_ratio(0.10),
+    )
+    .expect("8% height difference must pass 10% tolerance");
+    assert_eq!(within.compared_height, 92);
+
+    let strict_err = compare_png_regions_with_config(
+        &ref_path,
+        None,
+        &close_path,
+        None,
+        VisualCompareConfig::default().with_max_height_mismatch_ratio(0.05),
+    )
+    .expect_err("8% height difference must fail 5% tolerance");
+    assert!(strict_err.to_string().contains("Visual height mismatch"));
+}

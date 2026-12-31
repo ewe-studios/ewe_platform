@@ -1,9 +1,12 @@
 //! Render the five Spinner gallery sections and size selector matching the Kit reference.
 
-use super::{Html, Samples, Site, sample_actions};
-use crate::components::{
-    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
-    overlays::{Spinner, SpinnerEasing, SpinnerIcon, SpinnerSize},
+use super::{sample_actions, Html, Samples, Site};
+use crate::{
+    components::{
+        menus::MenuEntry,
+        overlays::{Spinner, SpinnerEasing, SpinnerIcon, SpinnerSize},
+    },
+    stories::explorer::panels::toolbar_menu,
 };
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -97,26 +100,25 @@ impl Examples {
             .into_iter()
             .map(|choice| {
                 let command = choice.command();
-                let mut item = MenuCommand::new(
+                let item = toolbar_menu::command::<SERVER>(
                     format!("spinner-{command}"),
                     choice.label(),
                     sample_actions::action::<SERVER, Samples>(),
                     sample_actions::value("Spinner", command),
+                    choice == self.size,
                 )
-                .with_checked(choice == self.size)
                 .with_utility_classes("kit-alert-choice");
-                if SERVER {
-                    item = item.with_action_state();
-                }
                 MenuEntry::Command(item)
             })
             .collect();
-        let size_menu = Menu::new("spinner-size-menu", "Size", trigger, entries)
-            .with_popup_id("spinner-size-choices")
-            .with_popup_anchor("spinner-size")
-            .with_popup_placement(MenuPopupPlacement::Dropdown)
-            .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
-            .render(self.menu);
+        let size_menu = toolbar_menu::alert_menu(
+            "spinner-size-menu",
+            "Size",
+            trigger,
+            "spinner-size-choices",
+            entries,
+        )
+        .render(self.menu);
         let sections = render_sections(spinner_size, default_spinner);
 
         foundation_ui_runtime::html! {
@@ -158,12 +160,10 @@ fn render_sections(spinner_size: SpinnerSize, default_spinner: Html) -> Html {
         "spinner-custom-size",
         "Custom size",
         "A fixed pixel size is also supported.",
-        vec![
-            Spinner::new("spinner-custom-0", "Loading")
-                .with_size(SpinnerSize::Custom(64))
-                .with_color_class("kit-spinner-fg")
-                .render(),
-        ],
+        vec![Spinner::new("spinner-custom-0", "Loading")
+            .with_size(SpinnerSize::Custom(64))
+            .with_color_class("kit-spinner-fg")
+            .render()],
     );
 
     let icon_sec = section(

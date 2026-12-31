@@ -4,6 +4,19 @@ use alloc::{collections::BTreeSet, string::String, vec, vec::Vec};
 use core::ops::Range;
 
 mod context;
+mod dom;
+mod options;
+mod rows;
+mod toolbar;
+mod view;
+
+pub use dom::{DiffActionConfig, DiffLineIdOverride, DiffWarning};
+pub use options::{
+    char_diff, word_diff, DiffChangeIndicator, DiffCommandError, DiffHunkSeparator, DiffInlineMode,
+    DiffSubmenu, DiffViewOptions, DiffViewState,
+};
+pub use toolbar::{DiffCustomSubmenu, DiffToolbar, DiffToolbarLabels};
+pub use view::DiffView;
 
 /// A side identifies the original or modified source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

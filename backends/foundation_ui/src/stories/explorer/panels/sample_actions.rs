@@ -2,8 +2,8 @@
 
 use std::marker::PhantomData;
 
-use foundation_errstacks::ErrorTrace;
 use crate::components::Button;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
@@ -47,6 +47,14 @@ pub(super) trait Family: Send + Sync + 'static {
         key: &str,
         command: &str,
     ) -> Result<Update, ErrorTrace<ActionError>>;
+
+    fn change_mobile(
+        document: &mut Document,
+        key: &str,
+        command: &str,
+    ) -> Result<Update, ErrorTrace<ActionError>> {
+        Self::change(document, key, command)
+    }
 }
 
 struct Local<F>(PhantomData<F>);
@@ -62,7 +70,23 @@ impl<F: Family> RenderPlatform for Local<F> {
         reason = "The action queues its named update immediately"
     )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
-        apply::<false, F, _>(ctx, "", &event)
+        apply::<false, F, _>(ctx, "", &event, false)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named mobile update immediately"
+    )]
+    async fn mobile(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        apply::<false, F, _>(ctx, "", &event, true)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named desktop update immediately"
+    )]
+    async fn desktop(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        apply::<false, F, _>(ctx, "", &event, false)
     }
 }
 
@@ -80,7 +104,23 @@ impl<F: Family> RenderPlatform for Server<F> {
         reason = "The action queues its named update immediately"
     )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
-        apply::<true, F, _>(ctx, &event.state, &event)
+        apply::<true, F, _>(ctx, &event.state, &event, false)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named mobile update immediately"
+    )]
+    async fn mobile(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        apply::<true, F, _>(ctx, &event.state, &event, true)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named desktop update immediately"
+    )]
+    async fn desktop(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        apply::<true, F, _>(ctx, &event.state, &event, false)
     }
 }
 
@@ -88,6 +128,7 @@ fn apply<const SERVER: bool, F: Family, S>(
     ctx: &Context,
     token: &str,
     event: &Interaction<S>,
+    mobile: bool,
 ) -> ActionResult {
     let (key, command) = event
         .input_value
@@ -105,7 +146,12 @@ fn apply<const SERVER: bool, F: Family, S>(
         {
             return Err(input_error("Activate the named sample command"));
         }
-        match F::change(document, key, command)? {
+        let update = if mobile {
+            F::change_mobile(document, key, command)?
+        } else {
+            F::change(document, key, command)?
+        };
+        match update {
             Update::None => Ok(()),
             Update::Replace => site.replace::<SERVER>(ctx, document, key),
             Update::Refresh(names) => site.refresh::<SERVER>(ctx, document, key, names),

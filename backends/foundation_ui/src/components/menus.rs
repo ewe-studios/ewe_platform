@@ -227,6 +227,7 @@ pub struct MenuCommand {
     shortcut: Option<Cow<'static, str>>,
     attach_state: bool,
     utility_classes: Option<Cow<'static, str>>,
+    content: Option<Box<Html>>,
     rich: Option<Box<MenuCommandRich>>,
 }
 
@@ -249,6 +250,7 @@ impl MenuCommand {
             shortcut: None,
             attach_state: false,
             utility_classes: None,
+            content: None,
             rich: None,
         }
     }
@@ -318,6 +320,13 @@ impl MenuCommand {
     #[must_use]
     pub fn with_utility_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
         self.utility_classes = Some(classes.into());
+        self
+    }
+
+    /// Set custom visible content for plain menu rendering.
+    #[must_use]
+    pub fn with_content(mut self, content: Html) -> Self {
+        self.content = Some(Box::new(content));
         self
     }
 
@@ -428,7 +437,10 @@ impl MenuCommand {
     /// Render the named command in a Foundation view.
     #[must_use]
     pub fn render(&self) -> Html {
-        self.button(true).render(self.enabled)
+        match &self.content {
+            Some(content) => self.render_with_content((**content).clone()),
+            None => self.button(true).render(self.enabled),
+        }
     }
 
     /// Render the named command with custom visible content.
@@ -651,6 +663,8 @@ pub enum MenuEntry {
     },
     /// A nested menu and its current open state.
     Submenu(Menu, bool),
+    /// A custom rendered entry such as a radio option row inside a dropdown menu.
+    Custom(Html),
 }
 
 impl MenuEntry {
@@ -1039,6 +1053,7 @@ impl Menu {
                         menu.render_entries(*sub_open, retain)
                     }
                 }
+                MenuEntry::Custom(node) => node.clone(),
             })
             .collect()
     }
@@ -1194,6 +1209,7 @@ impl Menu {
                     MenuEntry::Submenu(menu, sub_open) => {
                         menu.render_app_bar_submenu(*sub_open, bar_enabled)
                     }
+                    MenuEntry::Custom(node) => node.clone(),
                 }));
             let mut popover = Popover::new(format!("{}-entries", self.name), self.label.clone())
                 .with_anchor(String::from(self.trigger.name()))
@@ -1265,6 +1281,7 @@ impl Menu {
                     MenuEntry::Submenu(menu, sub_open) => {
                         menu.render_app_bar_submenu(*sub_open, bar_enabled)
                     }
+                    MenuEntry::Custom(node) => node.clone(),
                 }));
             let mut popover = Popover::new(format!("{}-entries", self.name), self.label.clone())
                 .with_anchor(String::from(self.trigger.name()))
@@ -1426,7 +1443,7 @@ fn build_native_menu(menu: &Menu) -> gpui::Menu {
         .items(menu.entries.iter().filter_map(|entry| {
             match entry {
                 MenuEntry::Separator => Some(gpui::MenuItem::separator()),
-                MenuEntry::Label { .. } => None,
+                MenuEntry::Label { .. } | MenuEntry::Custom(_) => None,
                 MenuEntry::Submenu(menu, _) => {
                     Some(gpui::MenuItem::submenu(build_native_menu(menu)))
                 }
@@ -1593,6 +1610,192 @@ impl DropdownButton {
         };
         control.children.extend([primary, menu]);
         control
+    }
+}
+
+/// Controlled open state for one or more floating toolbar menus.
+///
+/// At most one toolbar menu in a group stays open at a time.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ToolbarMenuState<K = &'static str> {
+    open: Option<K>,
+}
+
+impl<K> Default for ToolbarMenuState<K> {
+    fn default() -> Self {
+        Self { open: None }
+    }
+}
+
+impl<K: Copy + Eq> ToolbarMenuState<K> {
+    /// Create a toolbar menu state with all menus closed.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self { open: None }
+    }
+
+    /// Return the currently open menu key, if any.
+    #[must_use]
+    pub const fn open(&self) -> Option<K> {
+        self.open
+    }
+
+    /// Return true when the named menu is currently open.
+    #[must_use]
+    pub fn is_open(&self, key: K) -> bool {
+        self.open == Some(key)
+    }
+
+    /// Return true when any menu in this group is currently open.
+    #[must_use]
+    pub const fn is_any_open(&self) -> bool {
+        self.open.is_some()
+    }
+
+    /// Toggle `key`, closing any other open menu, and return whether `key` is now open.
+    pub fn toggle(&mut self, key: K) -> bool {
+        if self.open == Some(key) {
+            self.open = None;
+            false
+        } else {
+            self.open = Some(key);
+            true
+        }
+    }
+
+    /// Set the open menu key explicitly.
+    pub fn set_open(&mut self, key: Option<K>) {
+        self.open = key;
+    }
+
+    /// Close any open menu and return true when a menu was open.
+    pub fn close(&mut self) -> bool {
+        self.open.take().is_some()
+    }
+}
+
+/// A floating toolbar dropdown menu anchored to its trigger button.
+///
+/// Wraps [`Menu`] with automatic trigger anchoring and dropdown placement defaults
+/// so toolbars do not hand-build `menu-entries` and `popup-anchor-*` stacks.
+#[derive(Clone, Debug)]
+pub struct ToolbarMenu {
+    menu: Menu,
+}
+
+impl ToolbarMenu {
+    /// Create a floating toolbar menu anchored to `trigger` with dropdown placement.
+    #[must_use]
+    pub fn new(
+        name: impl Into<Cow<'static, str>>,
+        label: impl Into<HtmlText>,
+        trigger: Button,
+        entries: Vec<MenuEntry>,
+    ) -> Self {
+        let anchor = String::from(trigger.name());
+        let menu = Menu::new(name, label, trigger, entries)
+            .with_popup_anchor(anchor)
+            .with_popup_placement(MenuPopupPlacement::Dropdown);
+        Self { menu }
+    }
+
+    /// Set a stable element identifier for the popup entries container.
+    #[must_use]
+    pub fn with_popup_id(mut self, id: impl Into<Cow<'static, str>>) -> Self {
+        self.menu = self.menu.with_popup_id(id);
+        self
+    }
+
+    /// Override the element identifier that anchors the floating popup.
+    #[must_use]
+    pub fn with_popup_anchor(mut self, anchor: impl Into<Cow<'static, str>>) -> Self {
+        self.menu = self.menu.with_popup_anchor(anchor);
+        self
+    }
+
+    /// Override the popup placement preset.
+    #[must_use]
+    pub fn with_popup_placement(mut self, placement: MenuPopupPlacement) -> Self {
+        self.menu = self.menu.with_popup_placement(placement);
+        self
+    }
+
+    /// Append utility classes to the popup entries container.
+    #[must_use]
+    pub fn with_popup_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.menu = self.menu.with_popup_classes(classes);
+        self
+    }
+
+    /// Set the stack spacing attribute on the popup entries container.
+    #[must_use]
+    pub fn with_popup_spacing(mut self, spacing: impl Into<Cow<'static, str>>) -> Self {
+        self.menu = self.menu.with_popup_spacing(spacing);
+        self
+    }
+
+    /// Append utility classes to the outer menu container.
+    #[must_use]
+    pub fn with_container_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.menu = self.menu.with_container_classes(classes);
+        self
+    }
+
+    /// Set the stack spacing attribute on the outer menu container.
+    #[must_use]
+    pub fn with_container_spacing(mut self, spacing: impl Into<Cow<'static, str>>) -> Self {
+        self.menu = self.menu.with_container_spacing(spacing);
+        self
+    }
+
+    /// Set custom visible content inside the trigger button.
+    #[must_use]
+    pub fn with_trigger_content(mut self, content: Html) -> Self {
+        self.menu = self.menu.with_trigger_content(content);
+        self
+    }
+
+    /// Override the selected state reported on the trigger button.
+    #[must_use]
+    pub fn with_trigger_selected(mut self, selected: bool) -> Self {
+        self.menu = self.menu.with_trigger_selected(selected);
+        self
+    }
+
+    /// Enable rich menu rows with the given check mark placement and icons.
+    #[must_use]
+    pub fn with_rich_items(mut self, check_side: MenuCheckSide, icons: MenuIcons) -> Self {
+        self.menu = self
+            .menu
+            .with_rich_items(true)
+            .with_check_side(check_side)
+            .with_icons(icons);
+        self
+    }
+
+    /// Set whether the toolbar menu can open and dispatch commands.
+    #[must_use]
+    pub fn with_enabled(mut self, enabled: bool) -> Self {
+        self.menu = self.menu.with_enabled(enabled);
+        self
+    }
+
+    /// Return the underlying [`Menu`] configuration.
+    #[must_use]
+    pub fn into_menu(self) -> Menu {
+        self.menu
+    }
+
+    /// Render the trigger button and, when open, the anchored floating popup.
+    #[must_use]
+    pub fn render(&self, open: bool) -> Html {
+        self.menu.render(open)
+    }
+
+    /// Render only the anchored floating popup panel.
+    #[must_use]
+    pub fn render_popup(&self) -> Html {
+        self.menu.render_popup()
     }
 }
 

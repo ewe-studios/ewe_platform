@@ -2,7 +2,9 @@
 mod palette;
 mod view;
 
-use crate::components::fields::{ColorPickerSize, ColorPickerTab, ColorSelect, RgbColor};
+use crate::components::fields::{
+    parse_channel_value, ColorPickerSheet, ColorPickerSize, ColorPickerTab, ColorSelect, RgbColor,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Open {
@@ -10,48 +12,6 @@ enum Open {
     Picker(usize),
     Sheet,
 }
-
-/// Active readout format displayed in the `ColorPickerSheet` stepper.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum SheetReadoutMode {
-    Hsla,
-    Rgba,
-    Hex,
-}
-
-impl SheetReadoutMode {
-    const fn next(self) -> Self {
-        match self {
-            Self::Hsla => Self::Rgba,
-            Self::Rgba => Self::Hex,
-            Self::Hex => Self::Hsla,
-        }
-    }
-
-    const fn prev(self) -> Self {
-        match self {
-            Self::Hsla => Self::Hex,
-            Self::Rgba => Self::Hsla,
-            Self::Hex => Self::Rgba,
-        }
-    }
-}
-
-/// Twelve recent color presets for the 2x6 `ColorPickerSheet` swatch grid.
-pub(super) const RECENT_SHEET_COLORS: [(&str, u32); 12] = [
-    ("Olive", 0x96_A9_24),
-    ("Royal Blue", 0x34_6A_E0),
-    ("Soft Pink", 0xF4_A7_C6),
-    ("Coral", 0xFF_5D_30),
-    ("Mustard", 0xD4_BE_2A),
-    ("Soft Violet", 0x8B_72_F5),
-    ("Orchid", 0xDF_84_E8),
-    ("Periwinkle", 0x91_95_C6),
-    ("Peach", 0xEE_9F_72),
-    ("Cobalt", 0x3C_62_E8),
-    ("Mint", 0x2B_C4_91),
-    ("Sunflower", 0xFC_D7_1E),
-];
 
 const TARGETS: [&str; 3] = ["accent", "first", "second"];
 
@@ -62,9 +22,7 @@ pub(super) struct Gallery {
     open: Option<Open>,
     tab: ColorPickerTab,
     editing: bool,
-    sheet_color: RgbColor,
-    sheet_alpha: u32,
-    sheet_mode: SheetReadoutMode,
+    sheet: ColorPickerSheet,
 }
 
 impl Default for Gallery {
@@ -81,9 +39,7 @@ impl Default for Gallery {
             open: None,
             tab: ColorPickerTab::Palette,
             editing: false,
-            sheet_color: coral,
-            sheet_alpha: 78,
-            sheet_mode: SheetReadoutMode::Hsla,
+            sheet: ColorPickerSheet::new(coral).with_alpha(78),
         }
     }
 }
@@ -106,14 +62,14 @@ impl Gallery {
             command,
             "sheet-mode-prev" | "sheet-inline-mode-prev" | "sheet-popup-mode-prev"
         ) {
-            self.sheet_mode = self.sheet_mode.prev();
+            self.sheet.prev_mode();
             return Some(());
         }
         if matches!(
             command,
             "sheet-mode-next" | "sheet-inline-mode-next" | "sheet-popup-mode-next"
         ) {
-            self.sheet_mode = self.sheet_mode.next();
+            self.sheet.next_mode();
             return Some(());
         }
         if let Some(index) = command
@@ -122,9 +78,7 @@ impl Gallery {
             .or_else(|| command.strip_prefix("sheet-swatch-"))
             .and_then(|raw| raw.parse::<usize>().ok())
         {
-            let (_, rgb) = *RECENT_SHEET_COLORS.get(index)?;
-            self.sheet_color = RgbColor::new(rgb);
-            return Some(());
+            return self.sheet.select_swatch(index).then_some(());
         }
         if matches!(self.open, Some(Open::Picker(_))) && matches!(command, "palette" | "hsla") {
             self.editing = false;
@@ -165,18 +119,14 @@ impl Gallery {
             "color-sheet-inline-alpha" | "color-sheet-popup-alpha"
         ) || (field == "color-picker-alpha" && !matches!(self.open, Some(Open::Picker(_))))
         {
-            let parsed = parse_channel_value(value)?;
-            self.sheet_alpha = parsed.min(100);
-            return Some(true);
+            return self.sheet.set_alpha_from_input(value).then_some(true);
         }
         if matches!(
             field,
             "color-sheet-inline-wheel" | "color-sheet-popup-wheel"
         ) && matches!(event, "change" | "input" | "tap" | "click")
         {
-            let color = parse_wheel_color(value)?;
-            self.sheet_color = color;
-            return Some(true);
+            return self.sheet.select_wheel(value).then_some(true);
         }
         let Open::Picker(i) = self.open? else {
             return None;
@@ -226,31 +176,4 @@ impl Gallery {
         }
         Some(true)
     }
-}
-
-/// Parse an integer or rounded finite float slider value.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "Rounded non-negative channel values fit in u32"
-)]
-fn parse_channel_value(value: &str) -> Option<u32> {
-    let trimmed = value.trim();
-    if let Ok(int) = trimmed.parse::<u32>() {
-        return Some(int);
-    }
-    let float = trimmed.parse::<f32>().ok()?;
-    (float.is_finite() && float >= 0.0).then_some(float.round() as u32)
-}
-
-/// Parse a wheel payload formatted as `"hue,saturation"` (degrees 0..360, percent 0..100) into RGB.
-fn parse_wheel_color(payload: &str) -> Option<RgbColor> {
-    let (raw_h, raw_s) = payload.split_once(',')?;
-    let hue = raw_h.trim().parse::<f32>().ok()?;
-    let sat = raw_s.trim().parse::<f32>().ok()?;
-    if !hue.is_finite() || !sat.is_finite() {
-        return None;
-    }
-    let rgba = view::hsv_to_rgba(hue.rem_euclid(360.0), (sat / 100.0).clamp(0.0, 1.0), 1.0);
-    Some(RgbColor::new(rgba >> 8))
 }

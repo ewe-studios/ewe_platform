@@ -82,6 +82,18 @@ pub mod remote_page;
 // Re-exports for convenience. `Orientation` is intentionally NOT re-exported
 // at the crate root (defined by both `separator` and `toggle_group`); reach it
 // via the module path.
+pub use crate::theme::{components_css, web_css, COMPONENTS_CSS, NATIVE_THEME, NATIVE_THEME_JSON};
+
+/// Return the full browser stylesheet combining `CORE_CSS`, generated theme rules, and `COMPONENTS_CSS`.
+#[must_use]
+pub fn stylesheet() -> alloc::string::String {
+    alloc::format!(
+        "{}\n{}",
+        foundation_ui_wire::vocab::CORE_CSS,
+        crate::theme::web_css()
+    )
+}
+
 pub use accordion::{accordion, AccordionConfig, AccordionItem};
 pub use avatar::{avatar, AvatarConfig, AvatarSlots, ImageLoadingStatus};
 pub use button::{button, button_with_click, ButtonConfig, ButtonSlots};

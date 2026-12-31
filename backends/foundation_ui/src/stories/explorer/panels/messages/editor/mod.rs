@@ -1,19 +1,14 @@
 //! Explore Rust code, decorations, and completion matches in one editor.
 
-use std::collections::BTreeSet;
-use std::fmt::Write as _;
-
-use foundation_context::Ctx;
-use foundation_errstacks::ErrorTrace;
 use crate::components::{
     editor::{
-        completion_binding_classes, completion_query, decoration_mark_class, folded_line_class,
-        rust_folds, track_range, CompletionMatchMode, CompletionState, CompletionSuggestion,
-        CODE_EDITOR_CLASS, DECORATED_EDITOR_CLASS,
+        completion_query, rust_folds, CodeEditorSurface, CodeFoldState, CompletionMatchMode,
+        CompletionPopup, CompletionState, CompletionSuggestion, DecorationTrackState,
     },
     menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
-    messages::Editor,
 };
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{ActionError, ActionResult, Context, Interaction},
     view::template_types::{Html, HtmlText},
@@ -103,45 +98,40 @@ fn highlight_label(mode: CompletionMatchMode, ctx: &Ctx) -> HtmlText {
 pub(super) struct State {
     active: Tab,
     buffers: [String; 3],
-    marks: Vec<(&'static str, &'static str, std::ops::Range<usize>)>,
+    decorations: DecorationTrackState,
     family: usize,
     size: usize,
     completion: CompletionState,
     options: bool,
     readonly: bool,
-    folded: BTreeSet<usize>,
+    folds: CodeFoldState,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
             active: Tab::Code,
-            marks: [
-                ("notice", "Decoration styles"),
-                ("color", "Color"),
-                ("italic", "Italic"),
-                ("underline", "Underline"),
-                ("fill", "marks a tracked range."),
-                ("frame", "outlines a tracked range."),
-                ("plus", "Added:"),
-                ("minus", "Removed:"),
-                ("star", "Bookmark:"),
-            ]
-            .into_iter()
-            .map(|(role, content)| {
-                let start = DECORATIONS
-                    .find(content)
-                    .expect("The sample contains the marked text");
-                (role, content, start..start + content.len())
-            })
-            .collect(),
+            decorations: DecorationTrackState::from_baseline(
+                DECORATIONS,
+                &[
+                    ("notice", "Decoration styles"),
+                    ("color", "Color"),
+                    ("italic", "Italic"),
+                    ("underline", "Underline"),
+                    ("fill", "marks a tracked range."),
+                    ("frame", "outlines a tracked range."),
+                    ("plus", "Added:"),
+                    ("minus", "Removed:"),
+                    ("star", "Bookmark:"),
+                ],
+            ),
             buffers: [SOURCE.into(), DECORATIONS.into(), String::new()],
             family: 0,
             size: 1,
             completion: CompletionState::new(),
             options: false,
             readonly: false,
-            folded: BTreeSet::new(),
+            folds: CodeFoldState::new(),
         }
     }
 }
@@ -211,15 +201,9 @@ pub(super) fn change(state: &mut State, command: &str) -> Result<Update, ErrorTr
             let line = fold[5..]
                 .parse::<usize>()
                 .map_err(|_| input_error("Choose a foldable source line"))?;
-            if state.active != Tab::Code
-                || !rust_folds(state.buffer())
-                    .iter()
-                    .any(|fold| fold.first_line == line)
-            {
+            let active = state.active as usize;
+            if state.active != Tab::Code || !state.folds.toggle(&state.buffers[active], line) {
                 return Err(input_error("Choose a foldable source line"));
-            }
-            if !state.folded.remove(&line) {
-                state.folded.insert(line);
             }
             state.options = false;
         }
@@ -258,32 +242,13 @@ pub(super) fn field<const SERVER: bool, T>(
     }
     if active == Tab::Decorations {
         let before = &state.buffers[active as usize];
-        for (_, original, range) in &mut state.marks {
-            let removed = range.start == range.end;
-            *range = track_range(before, &event.input_value, range.clone());
-            if removed {
-                // Undo can restore several deleted marks with one insertion.
-                let start = DECORATIONS
-                    .find(*original)
-                    .expect("The sample contains the marked text");
-                let restored = track_range(
-                    DECORATIONS,
-                    &event.input_value,
-                    start..start + original.len(),
-                );
-                if event.input_value.get(restored.clone()) == Some(*original) {
-                    *range = restored;
-                }
-            }
-        }
+        state.decorations.apply_edit(before, &event.input_value);
     }
     state.buffers[active as usize].clone_from(&event.input_value);
     state.completion.reset_on_edit();
     if active == Tab::Code {
-        let folds = rust_folds(state.buffer());
-        state
-            .folded
-            .retain(|line| folds.iter().any(|fold| fold.first_line == *line));
+        let source = state.buffers[active as usize].clone();
+        state.folds.sync_with_source(&source);
     }
     Some(if active == Tab::Completions {
         site.replace::<SERVER>(ctx, document, "Editor")
@@ -311,7 +276,7 @@ pub(super) fn view<const SERVER: bool>(state: &State, ctx: &Ctx, site: Site) -> 
         rust_folds(state.buffer())
             .into_iter()
             .map(|fold| {
-                let folded = state.folded.contains(&fold.first_line);
+                let folded = state.folds.is_folded(fold.first_line);
                 let line = fold.first_line + 1;
                 let label = if folded {
                     foundation_i18n::text!(ctx, "Expand line {line}", line = line)
@@ -345,51 +310,33 @@ pub(super) fn view<const SERVER: bool>(state: &State, ctx: &Ctx, site: Site) -> 
 }
 
 fn render_field<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
-    let mut classes = format!(
-        "editor-code-surface {} {}",
-        FAMILIES[state.family].2, SIZES[state.size].2
-    );
-    if state.active == Tab::Code {
-        classes.push(' ');
-        classes.push_str(CODE_EDITOR_CLASS);
-        for line in &state.folded {
-            write!(classes, " {}", folded_line_class(*line))
-                .expect("Writing to a string succeeds");
-        }
-    }
-    if state.active == Tab::Completions {
-        classes.push_str(" editor-return-editor-completion-content");
-    }
-    if let Some(suggestion) = state.suggestions().get(state.completion.highlighted()) {
-        write!(
-            classes,
-            " {}",
-            completion_binding_classes(
-                "editor-up",
-                "editor-down",
-                &format!("editor-complete-{}", suggestion.word),
-                "editor-dismiss",
-            )
-        )
-        .expect("Writing to a string succeeds");
-    }
-    if state.active == Tab::Decorations {
-        classes.push(' ');
-        classes.push_str(DECORATED_EDITOR_CLASS);
-        for (name, _, range) in &state.marks {
-            if let Some(mark_class) = decoration_mark_class(name, range) {
-                write!(classes, " {mark_class}").expect("Writing to a string succeeds");
-            }
-        }
-    }
-    let mut editor = Editor::new(
+    let mut surface = CodeEditorSurface::new(
         state.active.field(),
         state.active.label(ctx),
-        state.buffer(),
+        state.buffer().to_owned(),
         field_action::<SERVER>(),
-    );
-    editor.set_read_only(state.readonly);
-    editor.render_live(field_action::<SERVER>(), &classes)
+    )
+    .with_read_only(state.readonly)
+    .with_extra_class(FAMILIES[state.family].2)
+    .with_extra_class(SIZES[state.size].2);
+    if state.active == Tab::Code {
+        surface = surface.with_code_folds(&state.folds);
+    }
+    if state.active == Tab::Completions {
+        surface = surface.with_extra_class("editor-return-editor-completion-content");
+    }
+    if let Some(suggestion) = state.suggestions().get(state.completion.highlighted()) {
+        surface = surface.with_completion_bindings(
+            "editor-up",
+            "editor-down",
+            &format!("editor-complete-{}", suggestion.word),
+            "editor-dismiss",
+        );
+    }
+    if state.active == Tab::Decorations {
+        surface = surface.with_decorations(&state.decorations);
+    }
+    surface.render_live(field_action::<SERVER>())
 }
 
 fn menu_entry<const SERVER: bool>(command: &str, label: HtmlText, selected: bool) -> MenuEntry {
@@ -492,13 +439,9 @@ fn render_completions<const SERVER: bool>(state: &State, _ctx: &Ctx) -> Html {
             )
         })
         .collect();
-    foundation_ui_runtime::html! {
-        <Stack id="editor-completion-examples" spacing="4">
-            <Stack class="editor-gutter-actions">{commands}</Stack>
-            <Text class="kit-menu-muted">Type fl or log to compare highlights.</Text>
-            {suggestions}
-        </Stack>
-    }
+    CompletionPopup::new("editor-completion-examples")
+        .with_hint("Type fl or log to compare highlights.")
+        .render(commands, suggestions)
 }
 
 fn item<const SERVER: bool>(command: &str, label: HtmlText, selected: bool) -> Html {

@@ -131,6 +131,47 @@ impl Backend for BiDiBackend<'_> {
         }]))
     }
 
+    fn mouse_down_at(&self, x: f64, y: f64) -> Result<()> {
+        let (x, y) = (wire_coord(x), wire_coord(y));
+        self.perform(&json!([{
+            "type": "pointer", "id": "mouse", "parameters": { "pointerType": "mouse" },
+            "actions": [
+                { "type": "pointerMove", "x": x, "y": y },
+                { "type": "pointerDown", "button": 0 },
+            ],
+        }]))
+    }
+
+    fn mouse_move_at(&self, x: f64, y: f64, _buttons: u32) -> Result<()> {
+        let (x, y) = (wire_coord(x), wire_coord(y));
+        self.perform(&json!([{
+            "type": "pointer", "id": "mouse", "parameters": { "pointerType": "mouse" },
+            "actions": [ { "type": "pointerMove", "x": x, "y": y } ],
+        }]))
+    }
+
+    fn mouse_up_at(&self, x: f64, y: f64) -> Result<()> {
+        let (x, y) = (wire_coord(x), wire_coord(y));
+        self.perform(&json!([{
+            "type": "pointer", "id": "mouse", "parameters": { "pointerType": "mouse" },
+            "actions": [
+                { "type": "pointerMove", "x": x, "y": y },
+                { "type": "pointerUp", "button": 0 },
+            ],
+        }]))
+    }
+
+    fn mouse_wheel_at(&self, x: f64, y: f64, delta_x: f64, delta_y: f64) -> Result<()> {
+        let (x, y) = (wire_coord(x), wire_coord(y));
+        let (dx, dy) = (wire_coord(delta_x), wire_coord(delta_y));
+        self.perform(&json!([{
+            "type": "wheel", "id": "wheel",
+            "actions": [
+                { "type": "scroll", "x": x, "y": y, "deltaX": dx, "deltaY": dy },
+            ],
+        }]))
+    }
+
     fn hover_at(&self, x: f64, y: f64) -> Result<()> {
         let (x, y) = (wire_coord(x), wire_coord(y));
         self.perform(&json!([{

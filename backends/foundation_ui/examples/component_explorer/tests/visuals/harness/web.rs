@@ -14,7 +14,10 @@ use std::{
 use foundation_browser::{supervisor::TestBrowserProfile, web, BrowserDriver, LaunchConfig, Page};
 use foundation_core::valtron::block_on_future_scoped;
 use foundation_ui_http::http::{shared::app::HttpApp, Serve, ShutdownSignal};
-use foundation_ui_native::inspect::visual::{crop_png, VisualCaptureConfig, VisualCrop};
+use foundation_ui_native::inspect::visual::{
+    assert_still_matches, crop_png, StillVisualSpec, VisualCaptureConfig, VisualComparison,
+    VisualCrop, VisualPlatform, VisualThresholds,
+};
 
 static CAPTURE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -70,6 +73,7 @@ pub(crate) fn with_web_session<R>(
     };
     session.open_root();
     let output = action(&session);
+    session.assert_no_errors(&url);
 
     drop(page);
     browser.close().expect("Close isolated browser");
@@ -110,6 +114,59 @@ impl WebVisualPage<'_> {
         self.click_id(panel_key);
         self.wait_for_text("panel-title", panel_key);
         self.settle_reactive();
+    }
+
+    /// Navigate directly to `/components/<slug>` and wait until the component panel renders.
+    #[allow(dead_code)]
+    pub(crate) fn open_component_route(&self, slug: &str, panel_key: &str) {
+        let trimmed = slug.trim_start_matches('/');
+        self.goto_path(&format!("/components/{trimmed}"));
+        self.wait_for_text("panel-title", panel_key);
+        self.settle_reactive();
+    }
+
+    /// Move the pointer to viewport `(x, y)` with no held buttons.
+    #[allow(dead_code)]
+    pub(crate) fn mouse_move(&self, x: f64, y: f64) {
+        self.page
+            .mouse_move(x, y)
+            .unwrap_or_else(|error| panic!("Move mouse to ({x}, {y}): {error}"));
+    }
+
+    /// Press the primary mouse button at viewport `(x, y)`.
+    #[allow(dead_code)]
+    pub(crate) fn mouse_down(&self, x: f64, y: f64) {
+        self.page
+            .mouse_down(x, y)
+            .unwrap_or_else(|error| panic!("Mouse down at ({x}, {y}): {error}"));
+    }
+
+    /// Release the primary mouse button at viewport `(x, y)`.
+    #[allow(dead_code)]
+    pub(crate) fn mouse_up(&self, x: f64, y: f64) {
+        self.page
+            .mouse_up(x, y)
+            .unwrap_or_else(|error| panic!("Mouse up at ({x}, {y}): {error}"));
+    }
+
+    /// Drag the pointer from `(x1, y1)` to `(x2, y2)` across `steps` interpolated moves.
+    #[allow(dead_code)]
+    pub(crate) fn mouse_drag(&self, x1: f64, y1: f64, x2: f64, y2: f64, steps: u32) {
+        self.page
+            .mouse_drag(x1, y1, x2, y2, steps)
+            .unwrap_or_else(|error| {
+                panic!("Drag mouse from ({x1}, {y1}) to ({x2}, {y2}) in {steps} steps: {error}")
+            });
+    }
+
+    /// Dispatch a mouse wheel scroll event at viewport `(x, y)` with `(delta_x, delta_y)`.
+    #[allow(dead_code)]
+    pub(crate) fn mouse_wheel(&self, x: f64, y: f64, delta_x: f64, delta_y: f64) {
+        self.page
+            .mouse_wheel(x, y, delta_x, delta_y)
+            .unwrap_or_else(|error| {
+                panic!("Mouse wheel at ({x}, {y}) by ({delta_x}, {delta_y}): {error}")
+            });
     }
 
     /// Switch the Document Object Model (DOM) theme attribute (`"light"` or `"dark"`).
@@ -217,6 +274,14 @@ impl WebVisualPage<'_> {
             script_errors.is_empty(),
             "Unexpected page script errors during {context}: {script_errors:?}"
         );
+        let cdp_console_errors = self
+            .page
+            .console_errors()
+            .expect("Read browser console errors");
+        assert!(
+            cdp_console_errors.is_empty(),
+            "Unexpected browser console errors during {context}: {cdp_console_errors:?}"
+        );
         let console_errors = self
             .page
             .eval("window.__eweConsoleErrors || []")
@@ -269,11 +334,12 @@ impl WebVisualPage<'_> {
         crop_png(&full_png, crop)
     }
 
-    /// Measure a CSS selector's viewport bounds in device pixels.
+    /// Measure a CSS selector's viewport bounds in device pixels after verifying
+    /// computed visibility (`display !== 'none'`, `visibility === 'visible'`, `opacity > 0`).
     ///
     /// # Errors
-    /// Returns an error when the selector matches no visible element or returns
-    /// non-positive dimensions.
+    /// Returns an error when the selector matches no visible element, is hidden by
+    /// computed style, or returns non-positive dimensions.
     pub(crate) fn element_crop_rect(&self, selector: &str) -> Result<VisualCrop, String> {
         let quoted = serde_json::to_string(selector)
             .map_err(|error| format!("Encode selector {selector}: {error}"))?;
@@ -281,13 +347,17 @@ impl WebVisualPage<'_> {
             "(() => {{ \
                 const el = document.querySelector({quoted}); \
                 if (!el) return null; \
+                const style = getComputedStyle(el); \
                 const r = el.getBoundingClientRect(); \
                 return {{ \
                     x: r.left, \
                     y: r.top, \
                     width: r.width, \
                     height: r.height, \
-                    dpr: window.devicePixelRatio || 1 \
+                    dpr: window.devicePixelRatio || 1, \
+                    display: style.display, \
+                    visibility: style.visibility, \
+                    opacity: parseFloat(style.opacity || '1') \
                 }}; \
             }})()"
         );
@@ -297,6 +367,31 @@ impl WebVisualPage<'_> {
             .map_err(|error| format!("Measure bounds for {selector}: {error}"))?;
         if value.is_null() {
             return Err(format!("Element not found for selector {selector}"));
+        }
+        let display = value
+            .get("display")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+        if display == "none" {
+            return Err(format!("Element {selector} has computed display: none"));
+        }
+        let visibility = value
+            .get("visibility")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+        if visibility != "visible" {
+            return Err(format!(
+                "Element {selector} has computed visibility: {visibility}"
+            ));
+        }
+        let opacity = value
+            .get("opacity")
+            .and_then(serde_json::Value::as_f64)
+            .unwrap_or(0.0);
+        if opacity <= 0.0 || opacity.is_nan() {
+            return Err(format!(
+                "Element {selector} has computed opacity: {opacity}"
+            ));
         }
         let x = value
             .get("x")
@@ -326,6 +421,26 @@ impl WebVisualPage<'_> {
         VisualCrop::from_logical(x, y, width, height, scale)
             .ok_or_else(|| format!("Element {selector} has empty bounds ({width}x{height})"))
     }
+}
+
+/// Compare a live Web capture directly against the component's audited Desktop GPUI golden
+/// at `tests/visuals/<component>/desktop_gpui/references/light.png`.
+#[allow(dead_code)]
+pub(crate) fn assert_web_matches_desktop_golden(
+    component: &str,
+    case_name: &str,
+    png_bytes: &[u8],
+    reference_crop: Option<VisualCrop>,
+    thresholds: VisualThresholds,
+) -> VisualComparison {
+    let root = super::visuals_root();
+    let mut spec = StillVisualSpec::new(&root, component, case_name, VisualPlatform::Web)
+        .against_desktop_gpui_golden(&root, "light")
+        .with_thresholds(thresholds);
+    if let Some(crop) = reference_crop {
+        spec = spec.with_reference_crop(crop);
+    }
+    assert_still_matches(&spec, png_bytes)
 }
 
 fn serve_loopback(app: HttpApp<Arc<dyn Serve>>) -> (LoopbackServer, SocketAddr) {

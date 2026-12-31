@@ -5,14 +5,16 @@ use std::num::{NonZeroU32, NonZeroUsize};
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
-    action::{ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
+    action::{
+        ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
+    },
     view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use crate::{
     components::{
         collections::{ScrollbarAxis, ScrollbarPlacement, VirtualList},
-        menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
+        menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuPopupPlacement, ToolbarMenu},
         visuals::Icon,
         Button,
     },
@@ -20,7 +22,7 @@ use crate::{
     stories::explorer::{
         catalog::replace_sample_target,
         document::{input_error, with_state},
-        panels::{sample_actions, Site},
+        panels::{sample_actions, toolbar_menu, Site},
     },
 };
 
@@ -234,13 +236,7 @@ fn handle<const SERVER: bool, T>(
                     site,
                     "scrollbar-toolbar",
                 )?;
-                replace_sample_target::<SERVER>(
-                    ctx,
-                    document,
-                    "Scrollbar",
-                    site,
-                    "scrollbar-frame",
-                )
+                replace_sample_target::<SERVER>(ctx, document, "Scrollbar", site, "scrollbar-frame")
             }
         }
     })?
@@ -317,7 +313,10 @@ impl Gallery {
         let act = action::<SERVER>();
         let toolbar = self.render_toolbar::<SERVER>(&act);
 
-        let initial = self.list.is_none().then(|| make_list::<SERVER>(self.placement));
+        let initial = self
+            .list
+            .is_none()
+            .then(|| make_list::<SERVER>(self.placement));
         let list = self
             .list
             .as_ref()
@@ -359,7 +358,7 @@ impl Gallery {
             trigger
         };
 
-        let menu = Menu::new(
+        let menu = ToolbarMenu::new(
             "scrollbar-options-wrap",
             "Options",
             trigger,
@@ -374,11 +373,8 @@ impl Gallery {
                 ),
             ],
         )
-        .with_rich_items(true)
-        .with_icons(MenuIcons::from_root("/explorer-media"))
+        .with_rich_items(MenuCheckSide::None, toolbar_menu::menu_icons())
         .with_popup_id("scrollbar-options-menu")
-        .with_popup_anchor("scrollbar-options")
-        .with_popup_placement(MenuPopupPlacement::Dropdown)
         .with_popup_classes("kit-menu-popup kit-alert-menu")
         .render(self.options_open);
 
@@ -409,20 +405,18 @@ impl Gallery {
             "sub-dataset",
             self.submenu == SubmenuOpen::Dataset,
         );
-        Menu::new(
+        ToolbarMenu::new(
             "scrollbar-opt-dataset-wrap",
             "Dataset",
             dataset_trigger,
             dataset_items,
         )
         .with_trigger_content(submenu_trigger_face("scrollbar-opt-dataset", "Dataset"))
-        .with_rich_items(true)
-        .with_check_side(MenuCheckSide::Left)
-        .with_icons(MenuIcons::from_root("/explorer-media"))
+        .with_rich_items(MenuCheckSide::Left, toolbar_menu::menu_icons())
         .with_popup_id("scrollbar-dataset-menu")
-        .with_popup_anchor("scrollbar-opt-dataset")
         .with_popup_placement(MenuPopupPlacement::Branch)
         .with_popup_classes("kit-menu-popup kit-alert-menu")
+        .into_menu()
     }
 
     fn render_placement_submenu<const SERVER: bool>(&self, act: &str) -> Menu {
@@ -451,23 +445,18 @@ impl Gallery {
             "sub-placement",
             self.submenu == SubmenuOpen::Placement,
         );
-        Menu::new(
+        ToolbarMenu::new(
             "scrollbar-opt-placement-wrap",
             "Placement",
             placement_trigger,
             placement_items,
         )
-        .with_trigger_content(submenu_trigger_face(
-            "scrollbar-opt-placement",
-            "Placement",
-        ))
-        .with_rich_items(true)
-        .with_check_side(MenuCheckSide::Left)
-        .with_icons(MenuIcons::from_root("/explorer-media"))
+        .with_trigger_content(submenu_trigger_face("scrollbar-opt-placement", "Placement"))
+        .with_rich_items(MenuCheckSide::Left, toolbar_menu::menu_icons())
         .with_popup_id("scrollbar-placement-menu")
-        .with_popup_anchor("scrollbar-opt-placement")
         .with_popup_placement(MenuPopupPlacement::Branch)
         .with_popup_classes("kit-menu-popup kit-alert-menu")
+        .into_menu()
     }
 
     fn render_legacy_controls<const SERVER: bool>(&self, ctx: &Ctx) -> Html {

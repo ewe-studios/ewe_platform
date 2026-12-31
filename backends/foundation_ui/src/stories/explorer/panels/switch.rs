@@ -2,15 +2,15 @@
 
 use std::{borrow::Cow, collections::BTreeSet};
 
-use foundation_context::Ctx;
 use crate::{
     components::{
-        menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
+        menus::MenuEntry,
         navigation::{Separator, SeparatorAxis},
-        Button, Switch, SwitchColor, SwitchSize,
+        Button, Switch, SwitchColor, SwitchLabelPlacement, SwitchSize,
     },
     shared::ui_base::SwitchState,
 };
+use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
     view::{template_types::Html, typed_action_reference, RenderPlatform},
@@ -18,7 +18,7 @@ use foundation_ui_runtime::{
 
 use foundation_ui_wire::MountSurface;
 
-use super::Site;
+use super::{toolbar_menu, Site};
 
 use crate::stories::explorer::document::{input_error, with_state};
 
@@ -88,31 +88,24 @@ fn control<const SERVER: bool>(
     if SERVER {
         control = control.with_action_state();
     }
-    let control = control.render(SwitchState {
-        checked: state.checked.contains(id),
-        enabled: EDITABLE.contains(&id),
-    });
-    if matches!(id, ENABLED | SECURITY | LOCKED) {
-        control
-    } else if surface == MountSurface::Web {
-        foundation_ui_runtime::html! {
-            <Stack axis="horizontal" align="center" spacing="10"><Text>{label}</Text>{control}</Stack>
-        }
-    } else {
-        let label_class = if matches!(id, TRANSCRIBE | DOWNLOAD) {
-            "kit-switch-long-label"
-        } else if matches!(id, AIRPLANE | DISABLED) {
-            "kit-switch-disabled-label"
-        } else {
-            "kit-switch-inline-label"
-        };
-        foundation_ui_runtime::html! {
-            <Stack axis="horizontal" align="center" spacing="8">
-                {control}
-                <Text class={label_class}>{label}</Text>
-            </Stack>
+    if !matches!(id, ENABLED | SECURITY | LOCKED) {
+        let placement = SwitchLabelPlacement::for_web(surface == MountSurface::Web);
+        control = control.with_label_placement(placement);
+        if placement == SwitchLabelPlacement::Trailing {
+            let label_class = if matches!(id, TRANSCRIBE | DOWNLOAD) {
+                "kit-switch-long-label"
+            } else if matches!(id, AIRPLANE | DISABLED) {
+                "kit-switch-disabled-label"
+            } else {
+                "kit-switch-inline-label"
+            };
+            control = control.with_label_classes(label_class);
         }
     }
+    control.render(SwitchState {
+        checked: state.checked.contains(id),
+        enabled: EDITABLE.contains(&id),
+    })
 }
 
 pub(super) fn preview<const SERVER: bool>(state: &State, ctx: &Ctx, surface: MountSurface) -> Html {
@@ -151,21 +144,25 @@ fn toolbar<const SERVER: bool>(state: &State, ctx: &Ctx) -> Html {
     let entries = SIZES
         .into_iter()
         .map(|(id, size)| {
-            let mut item = MenuCommand::new(id, size_name(size), action.clone(), id)
-                .with_checked(state.size == size)
-                .with_utility_classes("kit-alert-choice");
-            if SERVER {
-                item = item.with_action_state();
-            }
+            let item = toolbar_menu::command::<SERVER>(
+                id,
+                size_name(size),
+                action.clone(),
+                id,
+                state.size == size,
+            )
+            .with_utility_classes("kit-alert-choice");
             MenuEntry::Command(item)
         })
         .collect();
-    let size_menu = Menu::new("switch-size-menu", size_label, trigger, entries)
-        .with_popup_id("switch-size-choices")
-        .with_popup_anchor(SIZE_MENU)
-        .with_popup_placement(MenuPopupPlacement::Dropdown)
-        .with_popup_classes("kit-alert-menu popup-top-right popup-gap-4")
-        .render(state.menu);
+    let size_menu = toolbar_menu::alert_menu(
+        "switch-size-menu",
+        size_label,
+        trigger,
+        "switch-size-choices",
+        entries,
+    )
+    .render(state.menu);
     let value = if state.checked.contains(ENABLED) {
         foundation_i18n::text!(ctx, "Product updates are on")
     } else {
@@ -206,7 +203,8 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, surface: Moun
     let toolbar = toolbar::<SERVER>(state, ctx);
     let row = |id, label| control::<SERVER>(state, id, label, surface);
     let default_title = foundation_i18n::text!(ctx, "Default");
-    let default_desc = foundation_i18n::text!(ctx, "Switches work well in a compact settings list.");
+    let default_desc =
+        foundation_i18n::text!(ctx, "Switches work well in a compact settings list.");
     let updates_title = foundation_i18n::text!(ctx, "Product updates");
     let updates_help = foundation_i18n::text!(ctx, "New features and release notes.");
     let enabled = row(ENABLED, updates_title.clone());
@@ -214,7 +212,10 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, surface: Moun
     let security_help = foundation_i18n::text!(ctx, "Important activity on your account.");
     let security = row(SECURITY, security_title.clone());
     let long_title = foundation_i18n::text!(ctx, "Long labels");
-    let long_desc = foundation_i18n::text!(ctx, "Long setting names wrap while the track keeps its size.");
+    let long_desc = foundation_i18n::text!(
+        ctx,
+        "Long setting names wrap while the track keeps its size."
+    );
     let transcribe = row(
         TRANSCRIBE,
         foundation_i18n::text!(ctx, "Automatically transcribe downloaded episodes"),
@@ -224,11 +225,13 @@ pub(super) fn render<const SERVER: bool>(state: &State, ctx: &Ctx, surface: Moun
         foundation_i18n::text!(ctx, "Automatically download new episodes"),
     );
     let disabled_title = foundation_i18n::text!(ctx, "Disabled");
-    let disabled_desc = foundation_i18n::text!(ctx, "Unavailable switches preserve their current value.");
+    let disabled_desc =
+        foundation_i18n::text!(ctx, "Unavailable switches preserve their current value.");
     let locked = row(LOCKED, foundation_i18n::text!(ctx, "Locked preference"));
     let airplane = row(AIRPLANE, foundation_i18n::text!(ctx, "Airplane mode"));
     let color_title = foundation_i18n::text!(ctx, "Color");
-    let color_desc = foundation_i18n::text!(ctx, "Semantic colors can reinforce the setting state.");
+    let color_desc =
+        foundation_i18n::text!(ctx, "Semantic colors can reinforce the setting state.");
     let success = row(SUCCESS, foundation_i18n::text!(ctx, "Success"));
     let destructive = row(DESTRUCTIVE, foundation_i18n::text!(ctx, "Destructive"));
     let disabled = row(DISABLED, disabled_title.clone());
