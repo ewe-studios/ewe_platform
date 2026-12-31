@@ -164,6 +164,28 @@ pub struct AgenticContext {
 }
 
 impl AgenticContext {
+    /// Creates an [`AgenticContextBuilder`] with default client configuration and no VFS factory.
+    #[must_use]
+    pub fn builder(
+        promise_transport: Arc<dyn PromiseTransport>,
+        streams: Arc<dyn AgenticStreamStore>,
+        router: Arc<ProviderRouter>,
+        kv: Arc<dyn AgenticKvStore>,
+        authorizer: Arc<dyn Authorizer>,
+        tools: Arc<ToolActionRegistry>,
+    ) -> AgenticContextBuilder {
+        AgenticContextBuilder {
+            promise_transport,
+            client_config: ClientConfig::default(),
+            streams,
+            router,
+            kv,
+            authorizer,
+            tools,
+            vfs_factory: None,
+        }
+    }
+
     /// Extracts the injected [`AgenticContext`] from `ctx`.
     ///
     /// # Errors
@@ -174,6 +196,50 @@ impl AgenticContext {
             .ok_or_else(|| AgenticV2Error::MissingContext {
                 reason: String::from("AgenticContext is not registered in Ctx"),
             })
+    }
+}
+
+/// Fluent builder for [`AgenticContext`].
+#[derive(Clone)]
+pub struct AgenticContextBuilder {
+    promise_transport: Arc<dyn PromiseTransport>,
+    client_config: ClientConfig,
+    streams: Arc<dyn AgenticStreamStore>,
+    router: Arc<ProviderRouter>,
+    kv: Arc<dyn AgenticKvStore>,
+    authorizer: Arc<dyn Authorizer>,
+    tools: Arc<ToolActionRegistry>,
+    vfs_factory: Option<Arc<dyn ScopedVfsFactory>>,
+}
+
+impl AgenticContextBuilder {
+    /// Overrides the [`ClientConfig`] paired with `promise_transport`.
+    #[must_use]
+    pub const fn with_client_config(mut self, client_config: ClientConfig) -> Self {
+        self.client_config = client_config;
+        self
+    }
+
+    /// Attaches a [`ScopedVfsFactory`] for durable virtual file system tool actions.
+    #[must_use]
+    pub fn with_vfs_factory(mut self, vfs_factory: Arc<dyn ScopedVfsFactory>) -> Self {
+        self.vfs_factory = Some(vfs_factory);
+        self
+    }
+
+    /// Consumes this builder and returns the finished [`AgenticContext`].
+    #[must_use]
+    pub fn build(self) -> AgenticContext {
+        AgenticContext {
+            promise_transport: self.promise_transport,
+            client_config: self.client_config,
+            streams: self.streams,
+            router: self.router,
+            kv: self.kv,
+            authorizer: self.authorizer,
+            tools: self.tools,
+            vfs_factory: self.vfs_factory,
+        }
     }
 }
 

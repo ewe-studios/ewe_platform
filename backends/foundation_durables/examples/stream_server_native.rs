@@ -3,7 +3,7 @@
 //! Run this example with:
 //!
 //! ```sh
-//! cargo run -p foundation_durables --features h3,testing --example stream_server_native
+//! cargo run -p foundation_durables --features h3 --example stream_server_native
 //! ```
 //!
 //! This example shows:
