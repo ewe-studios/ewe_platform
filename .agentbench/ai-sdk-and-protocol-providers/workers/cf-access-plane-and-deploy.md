@@ -7,3 +7,7 @@ Workbench: ai-sdk-and-protocol-providers
 ## Assignment
 
 Update examples/cloudflare_worker for Wrangler 4.177.0, build personal control-plane artifacts in Kiri, launch ewe_sandbox create cloudflare --with-cf-access --email trinoxf@gmail.com for owner browser sign-in, and deploy examples/cloudflare_worker live with secrets and Cloudflare Access.
+
+## 1 · waiting
+
+Personal Cloudflare Access plane ai-providers deployed live at https://ewe-ph-753bee8be7f7262459e84efba7c4b81d697a25b99d317ffc3b1e651e.trinoxf.workers.dev (HTTP 401 OAuth discovery + team ewestudios verified). Waiting for owner interactive OAuth sign-in to complete host registration, then will run ewe_sandbox deploy.

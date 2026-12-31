@@ -11,7 +11,7 @@ Run all steps on a macOS client machine.
 Prepare these tools, files, and environment variables on the macOS client:
 
 - Preview `ewe_sandbox` binary built with `--features operator-cli` (or `--features deploy-cloudflare-cli,native-lan` for Cloudflare Access `grant` and `refresh`).
-- `wrangler` matching the exact version in `Sandboxfile` (`4.170.0` by default). Check the local version with `wrangler --version`.
+- `wrangler` matching the exact version in `Sandboxfile` (`4.177.0` by default). Check the local version with `wrangler --version`.
 - A prepared personal control-plane project directory with `deploy/cf/personal.toml`, the built sandbox Worker upload archive, and the local guest image in Kiri or Docker Engine. See [Provision a personal Cloudflare Worker](how-to-provision-a-personal-cloudflare-worker.md).
 - `CLOUDFLARE_API_TOKEN` with Workers, Containers, and Access permissions in the target account.
 - `CLOUDFLARE_ACCOUNT_ID` for the target Cloudflare account.
@@ -52,39 +52,36 @@ The example Worker rejects any missing or non-allowlisted email with Hypertext T
 
 ## Deploy the Worker
 
-On the macOS client, verify that `wrangler --version` equals the version in `Sandboxfile` (`4.170.0`).
+On the macOS client, verify that `wrangler --version` equals the version in `Sandboxfile` (`4.177.0`).
+Export `OPENAI_API_KEY` and `GEMINI_API_KEY` in the shell environment before deployment.
+Never place Application Programming Interface (API) keys in `wrangler.toml`.
 Deploy from `backends/foundation_ai_js_providers/examples/cloudflare_worker`.
 
 ```sh
 cd backends/foundation_ai_js_providers/examples/cloudflare_worker
-ewe_sandbox deploy --host ai-providers --name ai-js-providers-example .
+ewe_sandbox deploy \
+  --host ai-providers \
+  --name ai-js-providers-example \
+  --secret OPENAI_API_KEY \
+  --secret GEMINI_API_KEY \
+  --with-cf-access \
+  --allow-email trinoxf@gmail.com \
+  --allow-email alex.ewetumo@gmail.com \
+  .
 ```
 
-The command reads `Sandboxfile` (`FROM Cloudflare/wrangler:4.170.0`) and `wrangler.toml` (`main` and `compatibility_date`).
+The command reads `Sandboxfile` (`FROM Cloudflare/wrangler:4.177.0`) and `wrangler.toml` (`main` and `compatibility_date`).
 It packages `index.js` with `providers.bundle.mjs` and publishes a receipt-derived Worker script named `ewe-wl-<56-hex>`.
+Each `--secret` option reads the named key from the local environment and uploads it as an encrypted Worker secret.
+The `--with-cf-access` option creates a Cloudflare Access application for `<WORKER_SCRIPT_NAME>.<SUBDOMAIN>.workers.dev`.
+Each `--allow-email` option adds an exact email rule to the workload Cloudflare Access policy.
 The command prints the sandbox identifier and the live Hypertext Transfer Protocol Secure (HTTPS) address (`https://<WORKER_SCRIPT_NAME>.<SUBDOMAIN>.workers.dev`).
 Record `<WORKER_URL>` and `<WORKER_SCRIPT_NAME>` from the output.
 
-The `ewe_sandbox deploy` publisher forwards `main`, `compatibility_date`, Durable Object bindings, and migrations only.
-It does not copy `[vars]` or secrets from `wrangler.toml`.
+The `ewe_sandbox deploy` publisher forwards `main`, `compatibility_date`, Durable Object bindings, migrations, and declared `--secret` bindings.
+It does not copy `[vars]` from `wrangler.toml`.
 Because `env.ALLOWED_EMAILS` is absent, `index.js` uses its default allowlist (`trinoxf@gmail.com,alex.ewetumo@gmail.com`).
-
-## Configure Worker secrets and workload Access protection
-
-Never place Application Programming Interface (API) keys in `wrangler.toml`.
-On the macOS client, attach both encrypted Worker secrets to the published `<WORKER_SCRIPT_NAME>` script.
-
-```sh
-printf '%s' "$OPENAI_API_KEY" | wrangler secret put OPENAI_API_KEY --name "<WORKER_SCRIPT_NAME>"
-printf '%s' "$GEMINI_API_KEY" | wrangler secret put GEMINI_API_KEY --name "<WORKER_SCRIPT_NAME>"
-```
-
 If a required secret is absent, `/v1/stream` returns HTTP status `503` and names the missing binding.
-
-`ewe_sandbox create cloudflare --with-cf-access` protects the control-plane Worker (`ewe-ph-<56-hex>`).
-`ewe_sandbox deploy` does not create a Cloudflare Access application for the published workload Worker (`ewe-wl-<56-hex>`).
-`ewe_sandbox deploy fetch` only sends HTTP `GET` requests without Access identity headers.
-Protect `<WORKER_SCRIPT_NAME>.<SUBDOMAIN>.workers.dev` with a Cloudflare Access application. Allow `trinoxf@gmail.com` and `alex.ewetumo@gmail.com` before you test `/health` or `/v1/stream`.
 
 ## Verify health and streaming
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 155,
+  "revision": 157,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -993,8 +993,8 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Update examples/cloudflare_worker for Wrangler 4.177.0, build personal control-plane artifacts in Kiri, launch ewe_sandbox create cloudflare --with-cf-access --email trinoxf@gmail.com for owner browser sign-in, and deploy examples/cloudflare_worker live with secrets and Cloudflare Access.",
-      "status": "active",
-      "revision": 0,
+      "status": "waiting",
+      "revision": 1,
       "resume_required": true,
       "pending": false,
       "history": [
@@ -1060,18 +1060,9 @@
     },
     "sequence": 79,
     "last_event": 40,
-    "reviewed_through": 39,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 40,
-        "name": "cf-zero-container-plane-builder",
-        "status": "completed",
-        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/cf-zero-container-plane-builder.md",
-        "outcome": "cargo fmt --check exit 0; cargo clippy --features operator-cli --lib --tests -D warnings exit 0; cargo test deploy:: cli:: 122/122 pass; git diff --check exit 0.",
-        "revision": 1
-      }
-    ]
+    "reviewed_through": 40,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -1080,7 +1071,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 44,
+    "revision": 45,
     "resume_required": true,
     "pending": false,
     "history": [],
