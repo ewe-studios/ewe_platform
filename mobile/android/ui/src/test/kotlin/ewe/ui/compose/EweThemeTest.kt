@@ -37,6 +37,7 @@ class EweThemeTest {
                 "margin-top": ["24", "24"],
                 "margin-inline-start": ["-14", "-14"],
                 "gap": ["6", "6"],
+                "grid-columns": ["3", "3"],
                 "border-width": ["1", "1"],
                 "border-color": ["#E5E5E5", "#262626"],
                 "border-style": ["solid", "solid"],
@@ -78,6 +79,7 @@ class EweThemeTest {
         assertEquals(EdgeInsets(start = 12f, top = 8f, end = 12f, bottom = 16f), light.paddingInsets)
         assertEquals(EdgeInsets(start = -14f, top = 24f, end = 0f, bottom = 0f), light.marginInsets)
         assertEquals(6f, light.gap)
+        assertEquals(3, light.gridColumns)
         assertEquals(1f, light.borderWidth)
         assertEquals("solid", light.borderStyle)
         assertEquals(8f, light.radius)

@@ -515,3 +515,115 @@ fn text_and_semantic_contrast() {
         failures.join("\n")
     );
 }
+
+#[test]
+fn separator_contrast_and_definition() {
+    let manifest = load_manifest();
+    let mut failures = Vec::new();
+
+    let primary_separator_classes = [
+        ("kit-separator-rule", "border-color"),
+        ("kit-separator-vertical", "border-color"),
+        ("kit-separator-context-h", "border-color"),
+        ("kit-separator-context-v", "border-color"),
+    ];
+    let structural_separator_classes = [
+        ("menu-separator", "background"),
+        ("toolbar-separator", "background"),
+        ("explorer-sidebar-separator", "background"),
+        ("kit-confirm-separator", "border-color"),
+        ("select-region-separator", "background"),
+        ("command-rule", "background"),
+    ];
+    let separator_text_classes = [
+        "kit-separator-label",
+        "kit-separator-caption",
+        "kit-separator-context-body",
+    ];
+    let surfaces = ["gallery-shell", "gallery-card", "kit-alert-frame"];
+
+    for mode in [0usize, 1usize] {
+        for (class_name, prop) in primary_separator_classes {
+            let line = match token_rgba(&manifest, class_name, prop, mode) {
+                Ok(color) => color,
+                Err(error) => {
+                    failures.push(format!("[{}] {error}", mode_name(mode)));
+                    continue;
+                }
+            };
+            let hex = token_hex(&manifest, class_name, prop, mode).unwrap_or("?");
+            for surface in surfaces {
+                let bg = match token_rgba(&manifest, surface, "background", mode) {
+                    Ok(color) => color,
+                    Err(error) => {
+                        failures.push(format!("[{}] {error}", mode_name(mode)));
+                        continue;
+                    }
+                };
+                let ratio = contrast_ratio(composite_over(line, bg), bg);
+                if ratio < 2.0 {
+                    let bg_hex = token_hex(&manifest, surface, "background", mode).unwrap_or("?");
+                    failures.push(format!(
+                        "[{}] Separator {class_name}.{prop} ({hex}) on {surface} ({bg_hex}): {ratio:.2}:1 < 2.00:1",
+                        mode_name(mode)
+                    ));
+                }
+            }
+        }
+
+        for (class_name, prop) in structural_separator_classes {
+            let line = match token_rgba(&manifest, class_name, prop, mode) {
+                Ok(color) => color,
+                Err(error) => {
+                    failures.push(format!("[{}] {error}", mode_name(mode)));
+                    continue;
+                }
+            };
+            let hex = token_hex(&manifest, class_name, prop, mode).unwrap_or("?");
+            for surface in ["gallery-card", "kit-alert-frame"] {
+                let bg = match token_rgba(&manifest, surface, "background", mode) {
+                    Ok(color) => color,
+                    Err(error) => {
+                        failures.push(format!("[{}] {error}", mode_name(mode)));
+                        continue;
+                    }
+                };
+                let ratio = contrast_ratio(composite_over(line, bg), bg);
+                if ratio < 1.8 {
+                    let bg_hex = token_hex(&manifest, surface, "background", mode).unwrap_or("?");
+                    failures.push(format!(
+                        "[{}] Divider {class_name}.{prop} ({hex}) on {surface} ({bg_hex}): {ratio:.2}:1 < 1.80:1",
+                        mode_name(mode)
+                    ));
+                }
+            }
+        }
+
+        for text_class in separator_text_classes {
+            for surface in surfaces {
+                check_text_contrast(&manifest, mode, text_class, surface, 4.5, &mut failures);
+            }
+        }
+    }
+
+    // Verify Web CSS defines visible line rules for horizontal, vertical, and dashed separators.
+    let shell_css = include_str!("../../../examples/component_explorer/web/shell.css");
+    for selector in [
+        ".separator-horizontal",
+        ".separator-vertical",
+        ".separator-dashed",
+    ] {
+        if !shell_css.contains(selector) {
+            failures.push(format!(
+                "Web shell.css is missing '{selector}' rule for Separator line rendering"
+            ));
+        }
+    }
+
+    assert!(
+        failures.is_empty(),
+        "Separator contrast and definition failures ({}):\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}

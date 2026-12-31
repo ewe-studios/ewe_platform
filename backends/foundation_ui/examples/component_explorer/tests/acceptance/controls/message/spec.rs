@@ -366,13 +366,34 @@ impl<'a, D: MessagePanel> MessageSpec<'a, D> {
         self.message
             .given(&[OpenMessage, Focus("msg-action-retry")])
             .await;
-        let before = self.message.action_count().await;
         self.message.when(PressKey("enter")).await;
-        assert_eq!(self.message.action_count().await, before);
+        self.message
+            .then_text("msg-failed-status", "Delivered")
+            .await;
+        self.message
+            .then_text("msg-actions-failed-bubble-text", "The response was sent.")
+            .await;
+        self.message.then_present("msg-action-retry", false).await;
+        self.message
+            .then_text("msg-att-file-title", "sales-dashboard.pdf")
+            .await;
+        self.message.then_no_links_and_no_errors().await;
+    }
+
+    pub(super) async fn click_its_retry_action(&mut self) {
+        self.message.given(&[OpenMessage]).await;
         self.message
             .then_text("msg-failed-status", "Failed to send")
             .await;
         self.message.then_text("msg-action-retry", "Retry").await;
+        self.message.when(Click("msg-action-retry")).await;
+        self.message
+            .then_text("msg-failed-status", "Delivered")
+            .await;
+        self.message
+            .then_text("msg-actions-failed-bubble-text", "The response was sent.")
+            .await;
+        self.message.then_present("msg-action-retry", false).await;
         self.message
             .then_text("msg-att-file-title", "sales-dashboard.pdf")
             .await;

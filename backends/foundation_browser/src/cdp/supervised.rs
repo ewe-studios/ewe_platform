@@ -130,13 +130,20 @@ impl<'ctx> SupervisedChromium<'ctx> {
     /// # Errors
     /// Chromium rejects target creation or the page session fails.
     pub fn open_window(&self) -> Result<Page<'_>> {
-        let session = attach_target(
+        let target = attach_target(
             &self.engine,
             json!({
                 "url": "about:blank", "newWindow": true, "background": false, "focus": false
             }),
         )?;
-        let backend = CdpBackend::for_session(&self.engine, self.ctx, self.timeout, session)?;
+        let backend = CdpBackend::for_session(
+            &self.engine,
+            self.ctx,
+            self.timeout,
+            target.target_id,
+            target.session_id,
+            None,
+        )?;
         Ok(Page::from_chromium(backend, self.ctx))
     }
 

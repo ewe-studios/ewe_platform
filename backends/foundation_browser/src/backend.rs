@@ -21,6 +21,7 @@ use serde_json::Value;
 
 use crate::accessibility::{AccessibilityLimits, AccessibilityTree};
 use crate::browser::{BrowserScriptError, RequestRecording};
+use crate::cdp::fetch::{FetchConfig, NetworkInterceptor};
 use crate::error::{BrowserError, Result};
 use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState};
 use crate::screenshots::{ScreenshotCapture, ScreenshotLimits, ScreenshotMode};
@@ -171,6 +172,14 @@ pub(crate) trait Backend {
         Err(BrowserError::Unsupported {
             browser: "Firefox",
             operation: "grant browser permissions",
+        })
+    }
+
+    /// Enable CDP `Fetch` network interception on this page session.
+    fn intercept_network(&self, _config: &FetchConfig) -> Result<NetworkInterceptor<'_>> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "intercept network requests",
         })
     }
 }

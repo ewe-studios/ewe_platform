@@ -1,97 +1,180 @@
 //! Render the Kit Message sections using `foundation_ui::components::messages`.
 
-use crate::components::{
-    messages::{
-        Bubble, BubbleAlignment, BubbleGroupPosition, BubbleReactionEdge, Message, MessageStyle,
+use crate::{
+    components::{
+        messages::{
+            Bubble, BubbleAlignment, BubbleGroupPosition, BubbleReactionEdge, Message, MessageStyle,
+        },
+        overlays::Tooltip,
+        visuals::{Avatar, AvatarSize, Icon},
+        Button, Picture,
     },
-    overlays::Tooltip,
-    visuals::{Avatar, AvatarSize, Icon},
-    Button, Picture,
+    stories::explorer::document::{input_error, with_state, Document},
 };
-use foundation_ui_runtime::view::template_types::Html;
+use foundation_ui_runtime::{
+    action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
+};
 
-pub(super) fn render() -> Html {
-    let sections = vec![
-        section(
-            1,
-            "Alignment",
-            "The message owns alignment for all of its named slots.",
-            "20",
-            alignment(),
-        ),
-        section(
-            2,
-            "Avatar",
-            "Use sender avatars, initials, or an empty slot to preserve alignment.",
-            "20",
-            avatar(),
-        ),
-        section(
-            3,
-            "Header and footer",
-            "Compose sender metadata, timestamps, and delivery status explicitly.",
-            "20",
-            header_and_footer(),
-        ),
-        section(
-            4,
-            "Actions",
-            "Keep copy, feedback, and retry actions keyboard-accessible.",
-            "20",
-            actions(),
-        ),
-        section(
-            5,
-            "Attachment",
-            "Mix image previews, file attachments, and text within one message.",
-            "20",
-            attachment(),
-        ),
-        section(
-            6,
-            "Multiple bubbles",
-            "A message can hold multiple surfaces, reactions, and long-form text.",
-            "20",
-            multiple_bubbles(),
-        ),
-        section(
-            7,
-            "Group",
-            "Group consecutive messages while keeping each row composable.",
-            "0",
-            group(),
-        ),
-        section(
-            8,
-            "Custom style",
-            "Every structural part accepts GPUI style refinements.",
-            "0",
-            custom_style(),
-        ),
-        section(
-            9,
-            "Ghost surface",
-            "Typed ghost bubbles automatically remove metadata insets.",
-            "0",
-            ghost_surface(),
-        ),
-        section(
-            10,
-            "iMessage",
-            "Cross-platform iMessage bubbles with grouped tail corners and delivery footers.",
-            "12",
-            imessage(),
-        ),
-        section(
-            11,
-            "Android Messages",
-            "Cross-platform Material 3 bubbles with grouped inner corners and tonal surfaces.",
-            "12",
-            android_messages(),
-        ),
-    ];
-    foundation_ui_runtime::html! {
-        <Stack id="message-gallery" class="example-block" spacing="40">{sections}</Stack>
+use super::Site;
+
+#[derive(Debug, Default)]
+pub(super) struct Gallery {
+    failed_retried: bool,
+}
+
+impl Gallery {
+    pub(super) fn render<const SERVER: bool>(&self) -> Html {
+        let sections = vec![
+            section(
+                1,
+                "Alignment",
+                "The message owns alignment for all of its named slots.",
+                "20",
+                alignment(),
+            ),
+            section(
+                2,
+                "Avatar",
+                "Use sender avatars, initials, or an empty slot to preserve alignment.",
+                "20",
+                avatar(),
+            ),
+            section(
+                3,
+                "Header and footer",
+                "Compose sender metadata, timestamps, and delivery status explicitly.",
+                "20",
+                header_and_footer(),
+            ),
+            section(
+                4,
+                "Actions",
+                "Keep copy, feedback, and retry actions keyboard-accessible.",
+                "20",
+                actions::<SERVER>(self.failed_retried),
+            ),
+            section(
+                5,
+                "Attachment",
+                "Mix image previews, file attachments, and text within one message.",
+                "20",
+                attachment(),
+            ),
+            section(
+                6,
+                "Multiple bubbles",
+                "A message can hold multiple surfaces, reactions, and long-form text.",
+                "20",
+                multiple_bubbles(),
+            ),
+            section(
+                7,
+                "Group",
+                "Group consecutive messages while keeping each row composable.",
+                "0",
+                group(),
+            ),
+            section(
+                8,
+                "Custom style",
+                "Every structural part accepts GPUI style refinements.",
+                "0",
+                custom_style(),
+            ),
+            section(
+                9,
+                "Ghost surface",
+                "Typed ghost bubbles automatically remove metadata insets.",
+                "0",
+                ghost_surface(),
+            ),
+            section(
+                10,
+                "iMessage",
+                "Cross-platform iMessage bubbles with grouped tail corners and delivery footers.",
+                "12",
+                imessage(),
+            ),
+            section(
+                11,
+                "Android Messages",
+                "Cross-platform Material 3 bubbles with grouped inner corners and tonal surfaces.",
+                "12",
+                android_messages(),
+            ),
+        ];
+        foundation_ui_runtime::html! {
+            <Stack id="message-gallery" class="example-block" spacing="40">{sections}</Stack>
+        }
+    }
+}
+
+struct LocalRetry;
+struct ServerRetry;
+
+#[foundation_ui_runtime::view_defaults(name = "retry_explorer_message_action")]
+impl RenderPlatform for LocalRetry {
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
+    async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        apply_retry::<false, _>(ctx, "", &event)
+    }
+}
+
+impl RenderPlatform for ServerRetry {
+    type State = String;
+    type Input = String;
+    const NAME: &'static str = "retry_explorer_message_action";
+
+    fn origin() -> Option<Origin> {
+        Some(Origin::Server)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named update immediately"
+    )]
+    async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        apply_retry::<true, _>(ctx, &event.state, &event)
+    }
+}
+
+fn apply_retry<const SERVER: bool, T>(
+    ctx: &Context,
+    token: &str,
+    event: &Interaction<T>,
+) -> ActionResult {
+    with_state::<SERVER, _>(ctx, token, |document: &mut Document, _| {
+        let site = Site::for_panel(document, "Message")?;
+        if !matches!(event.event_name.as_str(), "tap" | "click")
+            || !site.owns(document, "msg-action-retry", event)
+            || event.input_value != "retry"
+        {
+            return Err(input_error("Activate the message retry action"));
+        }
+        document.panel_state.messages.message_gallery.failed_retried = true;
+        site.replace::<SERVER>(ctx, document, "Message")
+    })?
+}
+
+fn retry_action<const SERVER: bool>() -> String {
+    if SERVER {
+        typed_action_reference::<ServerRetry, String>()
+    } else {
+        typed_action_reference::<LocalRetry, String>()
+    }
+}
+
+pub(super) fn register<const SERVER: bool>(
+    actions: &mut ActionRegistry,
+) -> Result<(), RegistrationError> {
+    if SERVER {
+        actions.register(ServerRetry)
+    } else {
+        actions.register(LocalRetry)
     }
 }
 
@@ -113,7 +196,12 @@ fn section(
     }
 }
 
-fn avatar_initials(id: &'static str, person: &'static str, initials: &'static str, tone: &'static str) -> Html {
+fn avatar_initials(
+    id: &'static str,
+    person: &'static str,
+    initials: &'static str,
+    tone: &'static str,
+) -> Html {
     Avatar::new(id, person)
         .with_initials(initials)
         .with_size(AvatarSize::Small)
@@ -153,7 +241,12 @@ fn footer_text(id: &'static str, label: &'static str, class: &'static str) -> Ht
 fn alignment() -> Vec<Html> {
     let incoming = Message::new("msg-align-alice", "Alice")
         .with_alignment(BubbleAlignment::Incoming)
-        .with_avatar(avatar_initials("msg-align-alice-avatar", "Alice", "AL", "msg-avatar-al"))
+        .with_avatar(avatar_initials(
+            "msg-align-alice-avatar",
+            "Alice",
+            "AL",
+            "msg-avatar-al",
+        ))
         .with_header(header_pair(
             "msg-align-alice-header",
             "msg-align-alice-sender",
@@ -178,7 +271,12 @@ fn alignment() -> Vec<Html> {
 
     let outgoing = Message::new("msg-align-you", "You")
         .with_alignment(BubbleAlignment::Outgoing)
-        .with_avatar(avatar_initials("msg-align-you-avatar", "You", "YO", "msg-avatar-yo"))
+        .with_avatar(avatar_initials(
+            "msg-align-you-avatar",
+            "You",
+            "YO",
+            "msg-avatar-yo",
+        ))
         .with_header(header_pair(
             "msg-align-you-header",
             "msg-align-you-sender",
@@ -314,7 +412,12 @@ fn header_and_footer() -> Vec<Html> {
     vec![support, you]
 }
 
-fn action_icon_button(id: &'static str, tip_id: &'static str, label: &'static str, asset: &'static str) -> Html {
+fn action_icon_button(
+    id: &'static str,
+    tip_id: &'static str,
+    label: &'static str,
+    asset: &'static str,
+) -> Html {
     let icon = Button::icon_asset(
         format!("{id}-icon"),
         format!("/explorer-media/{asset}.svg"),
@@ -329,14 +432,29 @@ fn action_icon_button(id: &'static str, tip_id: &'static str, label: &'static st
         .render(Some(control))
 }
 
-fn actions() -> Vec<Html> {
+fn actions<const SERVER: bool>(failed_retried: bool) -> Vec<Html> {
     let bar = Bubble::reaction_bar(
         "msg-actions-bar",
         "8",
         [
-            action_icon_button("msg-action-copy", "msg-action-copy-tip", "Copy message", "copy"),
-            action_icon_button("msg-action-like", "msg-action-like-tip", "Like message", "heart"),
-            action_icon_button("msg-action-save", "msg-action-save-tip", "Save message", "star"),
+            action_icon_button(
+                "msg-action-copy",
+                "msg-action-copy-tip",
+                "Copy message",
+                "copy",
+            ),
+            action_icon_button(
+                "msg-action-like",
+                "msg-action-like-tip",
+                "Like message",
+                "heart",
+            ),
+            action_icon_button(
+                "msg-action-save",
+                "msg-action-save-tip",
+                "Save message",
+                "star",
+            ),
         ],
     );
     let actions_row = foundation_ui_runtime::html! {
@@ -356,12 +474,33 @@ fn actions() -> Vec<Html> {
         .with_action(actions_row)
         .render();
 
-    let retry = Button::passive("msg-action-retry", "Retry")
-        .with_utility_classes("msg-retry-btn")
-        .render(true);
+    let retry = (!failed_retried).then(|| {
+        let mut button = Button::new("msg-action-retry", "Retry", retry_action::<SERVER>())
+            .with_value("retry")
+            .with_utility_classes("msg-retry-btn");
+        if SERVER {
+            button = button.with_action_state();
+        }
+        button.render(true)
+    });
+    let (status_class, status_text, bubble_class, bubble_text) = if failed_retried {
+        (
+            "msg-meta-muted",
+            "Delivered",
+            "bubble-surface bubble-dark",
+            "The response was sent.",
+        )
+    } else {
+        (
+            "msg-meta-danger",
+            "Failed to send",
+            "bubble-surface bubble-error",
+            "The response could not be sent.",
+        )
+    };
     let failed_footer = foundation_ui_runtime::html! {
         <Stack id="msg-actions-failed-footer" axis="horizontal" align="center" spacing="8" class="msg-meta-inset">
-            <Text id="msg-failed-status" class="msg-meta-danger">{"Failed to send"}</Text>
+            <Text id="msg-failed-status" class={status_class}>{status_text}</Text>
             {retry}
         </Stack>
     };
@@ -369,8 +508,8 @@ fn actions() -> Vec<Html> {
         .with_alignment(BubbleAlignment::Outgoing)
         .without_header()
         .with_bubble(
-            Bubble::new("msg-actions-failed-bubble", "The response could not be sent.")
-                .class("bubble-surface bubble-error")
+            Bubble::new("msg-actions-failed-bubble", bubble_text)
+                .class(bubble_class)
                 .with_alignment(BubbleAlignment::Outgoing)
                 .render(),
         )
@@ -390,19 +529,23 @@ fn attachment() -> Vec<Html> {
         .with_bubble_gap("8")
         .with_bubble(preview)
         .with_bubble(
-            Bubble::new("msg-att-question-bubble", "Can you use this image on the cover?")
-                .class("bubble-surface bubble-dark")
-                .with_alignment(BubbleAlignment::Outgoing)
-                .render(),
+            Bubble::new(
+                "msg-att-question-bubble",
+                "Can you use this image on the cover?",
+            )
+            .class("bubble-surface bubble-dark")
+            .with_alignment(BubbleAlignment::Outgoing)
+            .render(),
         )
         .render();
 
     let mut file_icon = Icon::new("msg-att-file-icon", "")
         .with_utility_classes("icon-tint att-ink")
         .render("/explorer-media/file-text.svg");
-    file_icon
-        .attributes
-        .extend([("width".into(), "20".into()), ("height".into(), "20".into())]);
+    file_icon.attributes.extend([
+        ("width".into(), "20".into()),
+        ("height".into(), "20".into()),
+    ]);
     let open = Button::passive("msg-att-open", "Open")
         .with_utility_classes("msg-open-btn")
         .render(true);
@@ -418,7 +561,12 @@ fn attachment() -> Vec<Html> {
     };
     let reply = Message::new("msg-att-reply", "Alice")
         .with_alignment(BubbleAlignment::Incoming)
-        .with_avatar(avatar_initials("msg-att-alice-avatar", "Alice", "AL", "msg-avatar-al"))
+        .with_avatar(avatar_initials(
+            "msg-att-alice-avatar",
+            "Alice",
+            "AL",
+            "msg-avatar-al",
+        ))
         .without_header()
         .with_bubble_gap("8")
         .with_bubble(
@@ -454,7 +602,12 @@ fn multiple_bubbles() -> Vec<Html> {
 
     let message = Message::new("msg-multi", "Assistant")
         .with_alignment(BubbleAlignment::Incoming)
-        .with_avatar(avatar_initials("msg-multi-avatar", "Assistant", "AS", "msg-avatar-as"))
+        .with_avatar(avatar_initials(
+            "msg-multi-avatar",
+            "Assistant",
+            "AS",
+            "msg-avatar-as",
+        ))
         .with_header(header_pair(
             "msg-multi-header",
             "msg-multi-sender",
@@ -523,7 +676,11 @@ fn custom_style() -> Vec<Html> {
             <Text id="msg-custom-header" class="msg-meta-strong">{"System"}</Text>
         })
         .with_bubble(body)
-        .with_footer(footer_text("msg-custom-footer", "Just now", "msg-meta-muted"))
+        .with_footer(footer_text(
+            "msg-custom-footer",
+            "Just now",
+            "msg-meta-muted",
+        ))
         .render();
     vec![custom]
 }
@@ -569,11 +726,14 @@ fn imessage() -> Vec<Html> {
             None,
         ))
         .with_bubble(
-            Bubble::new("msg-imsg-in-1-bubble", "Are we still on for the design review?")
-                .with_alignment(BubbleAlignment::Incoming)
-                .with_style(MessageStyle::IMessage)
-                .with_group_position(BubbleGroupPosition::First)
-                .render(),
+            Bubble::new(
+                "msg-imsg-in-1-bubble",
+                "Are we still on for the design review?",
+            )
+            .with_alignment(BubbleAlignment::Incoming)
+            .with_style(MessageStyle::IMessage)
+            .with_group_position(BubbleGroupPosition::First)
+            .render(),
         )
         .render();
 
@@ -583,11 +743,14 @@ fn imessage() -> Vec<Html> {
         .with_empty_avatar("msg-imsg-in-2-spacer", "msg-avatar-spacer")
         .without_header()
         .with_bubble(
-            Bubble::new("msg-imsg-in-2-bubble", "I updated the light and dark tokens.")
-                .with_alignment(BubbleAlignment::Incoming)
-                .with_style(MessageStyle::IMessage)
-                .with_group_position(BubbleGroupPosition::Middle)
-                .render(),
+            Bubble::new(
+                "msg-imsg-in-2-bubble",
+                "I updated the light and dark tokens.",
+            )
+            .with_alignment(BubbleAlignment::Incoming)
+            .with_style(MessageStyle::IMessage)
+            .with_group_position(BubbleGroupPosition::Middle)
+            .render(),
         )
         .render();
 
@@ -602,11 +765,14 @@ fn imessage() -> Vec<Html> {
         ))
         .without_header()
         .with_bubble(
-            Bubble::new("msg-imsg-in-3-bubble", "Let me know once you see the build.")
-                .with_alignment(BubbleAlignment::Incoming)
-                .with_style(MessageStyle::IMessage)
-                .with_group_position(BubbleGroupPosition::Last)
-                .render(),
+            Bubble::new(
+                "msg-imsg-in-3-bubble",
+                "Let me know once you see the build.",
+            )
+            .with_alignment(BubbleAlignment::Incoming)
+            .with_style(MessageStyle::IMessage)
+            .with_group_position(BubbleGroupPosition::Last)
+            .render(),
         )
         .render();
 
@@ -667,11 +833,14 @@ fn android_messages() -> Vec<Html> {
             Some("·"),
         ))
         .with_bubble(
-            Bubble::new("msg-m3-in-1-bubble", "Android build passed all parity checks.")
-                .with_alignment(BubbleAlignment::Incoming)
-                .with_style(MessageStyle::AndroidMessages)
-                .with_group_position(BubbleGroupPosition::First)
-                .render(),
+            Bubble::new(
+                "msg-m3-in-1-bubble",
+                "Android build passed all parity checks.",
+            )
+            .with_alignment(BubbleAlignment::Incoming)
+            .with_style(MessageStyle::AndroidMessages)
+            .with_group_position(BubbleGroupPosition::First)
+            .render(),
         )
         .render();
 
@@ -681,11 +850,14 @@ fn android_messages() -> Vec<Html> {
         .with_empty_avatar("msg-m3-in-2-spacer", "msg-avatar-spacer")
         .without_header()
         .with_bubble(
-            Bubble::new("msg-m3-in-2-bubble", "Grouped bubbles keep 4px inner corners.")
-                .with_alignment(BubbleAlignment::Incoming)
-                .with_style(MessageStyle::AndroidMessages)
-                .with_group_position(BubbleGroupPosition::Middle)
-                .render(),
+            Bubble::new(
+                "msg-m3-in-2-bubble",
+                "Grouped bubbles keep 4px inner corners.",
+            )
+            .with_alignment(BubbleAlignment::Incoming)
+            .with_style(MessageStyle::AndroidMessages)
+            .with_group_position(BubbleGroupPosition::Middle)
+            .render(),
         )
         .render();
 
@@ -719,11 +891,14 @@ fn android_messages() -> Vec<Html> {
         .with_style(MessageStyle::AndroidMessages)
         .without_header()
         .with_bubble(
-            Bubble::new("msg-m3-out-1-bubble", "Confirmed on desktop, web, iOS, and Android.")
-                .with_alignment(BubbleAlignment::Outgoing)
-                .with_style(MessageStyle::AndroidMessages)
-                .with_group_position(BubbleGroupPosition::Single)
-                .render(),
+            Bubble::new(
+                "msg-m3-out-1-bubble",
+                "Confirmed on desktop, web, iOS, and Android.",
+            )
+            .with_alignment(BubbleAlignment::Outgoing)
+            .with_style(MessageStyle::AndroidMessages)
+            .with_group_position(BubbleGroupPosition::Single)
+            .render(),
         )
         .with_footer(footer_text(
             "msg-m3-out-footer",

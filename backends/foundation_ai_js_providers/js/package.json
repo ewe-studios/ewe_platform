@@ -1,0 +1,23 @@
+{
+  "name": "@ewe/foundation-ai-js-providers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Host-agnostic TypeScript provider adapters using official Anthropic, OpenAI, and Google Gemini SDKs.",
+  "main": "dist/providers.bundle.mjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test:miniflare": "node test/miniflare.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "@google/genai": "latest",
+    "openai": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

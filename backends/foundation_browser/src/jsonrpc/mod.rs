@@ -15,4 +15,5 @@
 
 mod engine;
 
+pub(crate) use engine::SessionEventSub;
 pub use engine::{EventSub, RpcEngine, RpcEngineConfig, WireProtocol};

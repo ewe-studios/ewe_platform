@@ -1,0 +1,87 @@
+[package]
+name = "foundation_ai_js_providers"
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Isolated JavaScript provider runtime for native hosts and edge workers"
+keywords = ["foundation_ai", "javascript", "sandbox", "providers"]
+
+[features]
+default = ["native-deno"]
+native-deno = [
+  "dep:deno_core",
+  "dep:deno_web",
+  "dep:deno_webidl",
+  "dep:deno_fetch",
+  "dep:deno_net",
+  "dep:deno_permissions",
+  "dep:deno_error",
+  "dep:sys_traits",
+  "dep:rustls",
+  "dep:tokio",
+  "dep:tokio-rustls",
+  "dep:webpki-roots",
+]
+
+[dependencies]
+async-trait = { workspace = true }
+base64 = { workspace = true }
+derive_more = { workspace = true }
+foundation_ai = { workspace = true }
+foundation_auth = { path = "../foundation_auth", version = "0.0.20", default-features = false }
+foundation_compact = { workspace = true, features = ["std"] }
+foundation_context = { workspace = true }
+foundation_core = { workspace = true }
+futures-lite = { workspace = true }
+idna = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+zeroize = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+deno_core = { workspace = true, optional = true }
+deno_web = { workspace = true, optional = true }
+deno_webidl = { workspace = true, optional = true }
+deno_fetch = { workspace = true, optional = true }
+deno_net = { workspace = true, optional = true }
+deno_permissions = { workspace = true, optional = true }
+deno_error = { workspace = true, optional = true }
+sys_traits = { workspace = true, optional = true }
+rustls = { workspace = true, features = ["aws_lc_rs"], optional = true }
+tokio = { workspace = true, features = ["rt", "time", "net", "io-util", "sync"], optional = true }
+tokio-rustls = { version = "0.26", default-features = false, features = ["tls12"], optional = true }
+webpki-roots = { version = "1", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true }
+js-sys = { workspace = true }
+web-sys = { workspace = true, features = [
+  "AbortController",
+  "AbortSignal",
+  "Headers",
+  "Request",
+  "RequestInit",
+  "Response",
+  "Window",
+  "WorkerGlobalScope",
+  "console",
+] }
+
+[dev-dependencies]
+ewe_specs = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+proptest = { workspace = true }
+
+[[example]]
+name = "chatgpt_and_gemini_live"
+required-features = ["native-deno"]
+
+[lints]
+workspace = true

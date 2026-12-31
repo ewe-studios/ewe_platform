@@ -4,6 +4,8 @@
 //! capture metadata, clip normalization, and PNG header dimension decoding
 //! used by browser backends.
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 use crate::error::{BrowserError, Result};
@@ -35,6 +37,10 @@ pub struct ScreenshotLimits {
     pub max_tile_count: u32,
     /// Maximum allowed byte length of an encoded PNG payload. Default: 33554432 (32 MiB).
     pub max_png_bytes: usize,
+    /// Maximum retries when layout or frame revision shifts during capture. Default: 2.
+    pub max_stability_retries: u32,
+    /// Wait interval between torn-screenshot stability retries. Default: 50 ms.
+    pub stability_retry_delay: Duration,
 }
 
 impl Default for ScreenshotLimits {
@@ -44,6 +50,8 @@ impl Default for ScreenshotLimits {
             max_height: 12_000,
             max_tile_count: 240,
             max_png_bytes: 32 * 1024 * 1024,
+            max_stability_retries: 2,
+            stability_retry_delay: Duration::from_millis(50),
         }
     }
 }
@@ -80,6 +88,20 @@ impl ScreenshotLimits {
     #[must_use]
     pub const fn with_max_png_bytes(mut self, max_png_bytes: usize) -> Self {
         self.max_png_bytes = max_png_bytes;
+        self
+    }
+
+    /// Set the maximum retries when layout shifts during screenshot capture.
+    #[must_use]
+    pub const fn with_max_stability_retries(mut self, retries: u32) -> Self {
+        self.max_stability_retries = retries;
+        self
+    }
+
+    /// Set the wait interval between screenshot stability retries.
+    #[must_use]
+    pub const fn with_stability_retry_delay(mut self, delay: Duration) -> Self {
+        self.stability_retry_delay = delay;
         self
     }
 
@@ -291,4 +313,74 @@ pub fn decode_png_dimensions(png_bytes: &[u8]) -> Result<(u32, u32)> {
     }
 
     Ok((width, height))
+}
+
+/// Lightweight layout and frame-revision snapshot taken before and after capture.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LayoutSnapshot {
+    /// Horizontal viewport scroll offset in CSS pixels.
+    pub scroll_x: f64,
+    /// Vertical viewport scroll offset in CSS pixels.
+    pub scroll_y: f64,
+    /// Document scroll width in CSS pixels.
+    pub doc_width: f64,
+    /// Document scroll height in CSS pixels.
+    pub doc_height: f64,
+    /// Viewport width in CSS pixels.
+    pub viewport_width: f64,
+    /// Viewport height in CSS pixels.
+    pub viewport_height: f64,
+    /// Reactive or layout revision counter observed in the page.
+    pub frame_revision: u64,
+}
+
+/// Bracket a screenshot capture with before and after layout snapshots.
+///
+/// Retries up to `limits.max_stability_retries` when layout or frame revision
+/// shifts during capture. Returns [`BrowserError::UnstableScreenshot`] if the
+/// page never stabilizes.
+///
+/// # Errors
+/// Returns any layout-read or capture error, or [`BrowserError::UnstableScreenshot`].
+pub fn capture_with_stability_bracket<T, FRead, FCap, FWait>(
+    limits: &ScreenshotLimits,
+    mut read_layout: FRead,
+    mut capture: FCap,
+    mut wait: FWait,
+) -> Result<T>
+where
+    FRead: FnMut() -> Result<LayoutSnapshot>,
+    FCap: FnMut() -> Result<T>,
+    FWait: FnMut(Duration),
+{
+    let total_attempts = limits.max_stability_retries.saturating_add(1);
+    let mut last_reason = String::new();
+    for attempt in 1..=total_attempts {
+        let before = read_layout()?;
+        let captured = capture()?;
+        let after = read_layout()?;
+        if before == after {
+            return Ok(captured);
+        }
+        last_reason = format!(
+            "before(scroll=({:.1},{:.1}), doc=({:.1}x{:.1}), rev={}) != after(scroll=({:.1},{:.1}), doc=({:.1}x{:.1}), rev={})",
+            before.scroll_x,
+            before.scroll_y,
+            before.doc_width,
+            before.doc_height,
+            before.frame_revision,
+            after.scroll_x,
+            after.scroll_y,
+            after.doc_width,
+            after.doc_height,
+            after.frame_revision,
+        );
+        if attempt < total_attempts && !limits.stability_retry_delay.is_zero() {
+            wait(limits.stability_retry_delay);
+        }
+    }
+    Err(BrowserError::UnstableScreenshot {
+        attempts: total_attempts,
+        reason: last_reason,
+    })
 }
