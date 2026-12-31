@@ -67,9 +67,11 @@ pub use overlays::{Panel, ProgressRing, SheetTitle, ShimmerVariant};
 
 pub mod fields;
 pub use fields::{
-    ColorCardLabels, ColorChannels, ColorPalette, ColorPicker, ColorPickerChannelLabels,
-    ColorPickerPanel, ColorPickerPanelConfig, ColorPickerPopup, ColorPickerSize, ColorPickerTab,
-    ColorSelect, ColorSelectOptions, ColorSwatch, ColorSwatchRow,
+    hsv_to_rgba, parse_channel_value, parse_wheel_color, render_color_wheel, render_sheet_swatches,
+    rgb_to_hsl, rgb_to_hsv, ColorCardLabels, ColorChannels, ColorPalette, ColorPicker,
+    ColorPickerChannelLabels, ColorPickerPanel, ColorPickerPanelConfig, ColorPickerPopup,
+    ColorPickerSheet, ColorPickerSize, ColorPickerTab, ColorSelect, ColorSelectOptions,
+    ColorSwatch, ColorSwatchRow, SheetReadoutMode, RECENT_SHEET_COLORS,
 };
 
 mod slider;
