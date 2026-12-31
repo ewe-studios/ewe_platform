@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 113,
+  "revision": 115,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -668,9 +668,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Run cargo run --bin ewe_platform -- gen_model_descriptors to refresh backends/foundation_ai/src/models/providers/ and verify compilation.",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [
         {
@@ -791,10 +791,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 59,
-    "last_event": 30,
-    "reviewed_through": 30,
-    "remaining_work": "ready",
+    "sequence": 60,
+    "last_event": 31,
+    "reviewed_through": 31,
+    "remaining_work": "none",
     "events": []
   },
   "main_agent": {
@@ -804,7 +804,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 34,
+    "revision": 35,
     "resume_required": true,
     "pending": false,
     "history": [],
