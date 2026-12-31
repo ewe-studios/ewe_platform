@@ -3,11 +3,12 @@
 //! Run this example with:
 //!
 //! ```sh
-//! cargo run -p foundation_durables --features h3,testing --example promise_server_hooks_and_auth
+//! cargo run -p foundation_durables --features h3 --example promise_server_hooks_and_auth
 //! ```
 //!
 //! This example shows:
 //! - Starting `PromiseServer` with `ScopeAuthorizer` enforcing `Allow`, opaque `Deny`, and `RequireApproval`.
+//! - Running `#[valtron::durable_task]` handlers via `DurableWorker` and `DurableTaskClient` with `client.create(...)`.
 //! - Recording `AuthorizationDenied` guard audit entries without leaking target existence.
 //! - Attaching `QuarantineAlertBridge` and `StreamEventHook` subscribers for `AuditStream`,
 //!   `QuarantineStream`, `ApprovalRequestsStream`, and `PrefixStream("orders.*")`.
@@ -16,7 +17,6 @@
 //! - Streaming records via `PromiseServerHandle::stream_quarantines`, `stream_promises`, and
 //!   `stream_audit_logs`, followed by clean `HookRuntimeHandle::shutdown()`.
 
-use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
@@ -28,24 +28,424 @@ use foundation_auth::{
 };
 use foundation_compact::crypto::{Ed25519ActorSigner, Ed25519SignatureVerifier};
 use foundation_compact::time::unix_millis;
-use foundation_context::{Clock, Ctx};
+use foundation_context::Ctx;
 use foundation_core::durable::promises::shared::{
-    ApprovalDecision, AuditStreamFilter, CanonicalSigningPayload, CreatePromiseRequest,
-    CreateTaskRequest, LockTaskRequest, MemoryPromiseStore, PromiseConfig, PromiseDocument,
-    PromisePayload, PromiseStoreError, PromiseStreamFilter, QuarantineAlertSink,
-    QuarantineListQuery, QuarantinePolicy, SettleTaskRequest, SignedRequest, TaskStatus,
+    ActionRegistry, AncestrySnapshot, ApprovalDecision, ApprovalRequest, AuditEventPage,
+    AuditEventQuery, AuditStreamFilter, CancelPromiseRequest, ClearQuarantineRequest, ClientConfig,
+    ClientError, ConsumeApprovalRequest, CreateOutcome, CreatePromiseRequest,
+    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeadLetterPage,
+    DeadLetterQuery, DeleteScheduleRequest, DurableTaskClient, DurableWorker, ExecutionTarget,
+    GuardAuditEntry, GuardAuditStatus, LockTaskRequest, MemoryPromiseStore, NameLimits,
+    NamedAction, OperationalMetrics, OperationalMetricsQuery, PauseScheduleRequest, Promise,
+    PromiseConfig, PromiseFuture, PromiseId, PromisePayload, PromiseStore, PromiseStoreError,
+    PromiseStreamFilter, PromiseTransport, QuarantineAlertSink, QuarantineListQuery,
+    QuarantinePage, QuarantinePolicy, QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest,
+    ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery, SchedulePage,
+    SettlePromiseRequest, SettleTaskRequest, SignedRequest, TaskContext, TaskFailure,
+    TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest, UpdateDocumentRequest,
+    WorkerConfig,
 };
 use foundation_core::durable::streams::shared::{StreamName, StreamOffset};
-use foundation_core::valtron::{valtron, SimulatedClock};
+use foundation_core::valtron::{self, valtron};
 use foundation_durables::promises::{
     HookConfig, HookError, HookSubscription, PromiseServer, PromiseServerConfig,
     PromiseServerError, QuarantineAlertBridge, ServerEvent, ServerHookContext, StreamEventHook,
 };
 use futures::StreamExt;
-use serde_json::json;
+use serde_json::{json, Value as JsonValue};
 
-const DEFAULT_DEADLINE_MS: u64 = 60_000;
-const DEFAULT_LEASE_MS: i64 = 10_000;
+/// Maps a [`PromiseServerError`] into [`PromiseStoreError`] for [`PromiseTransport`].
+fn map_server_err(err: PromiseServerError) -> PromiseStoreError {
+    match err {
+        PromiseServerError::Store(store_err) => store_err,
+        other => PromiseStoreError::Storage(other.to_string()),
+    }
+}
+
+/// In-process [`PromiseTransport`] forwarding durable client and worker calls through [`PromiseServer`].
+struct AuthorizedServerTransport {
+    server: Arc<PromiseServer<MemoryPromiseStore>>,
+    store: Arc<MemoryPromiseStore>,
+    caller: Option<AuthPrincipal>,
+    audience: Audience,
+    approval_id: Mutex<Option<String>>,
+}
+
+impl AuthorizedServerTransport {
+    fn new(
+        server: Arc<PromiseServer<MemoryPromiseStore>>,
+        store: Arc<MemoryPromiseStore>,
+        caller: Option<AuthPrincipal>,
+        audience: Audience,
+    ) -> Self {
+        Self {
+            server,
+            store,
+            caller,
+            audience,
+            approval_id: Mutex::new(None),
+        }
+    }
+
+    fn set_approval_id(&self, approval_id: Option<String>) {
+        *self
+            .approval_id
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = approval_id;
+    }
+
+    fn current_approval_id(&self) -> Option<String> {
+        self.approval_id
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
+impl PromiseTransport for AuthorizedServerTransport {
+    fn name_limits(&self) -> NameLimits {
+        self.store.name_limits()
+    }
+
+    fn create_promise(
+        &self,
+        req: SignedRequest<CreatePromiseRequest>,
+    ) -> PromiseFuture<'_, CreateOutcome> {
+        Box::pin(async move {
+            let approval_id = self.current_approval_id();
+            let result = if let Some(caller) = self.caller.as_ref() {
+                self.server
+                    .create_promise_authorized(
+                        Some(caller),
+                        self.audience,
+                        approval_id.as_deref(),
+                        req,
+                    )
+                    .await
+            } else {
+                self.server.create_promise(req).await
+            };
+            result.map_err(map_server_err)
+        })
+    }
+
+    fn create_task(
+        &self,
+        req: SignedRequest<CreateTaskRequest>,
+    ) -> PromiseFuture<'_, CreateOutcome> {
+        Box::pin(async move {
+            let approval_id = self.current_approval_id();
+            let result = if let Some(caller) = self.caller.as_ref() {
+                self.server
+                    .create_task_authorized(
+                        Some(caller),
+                        self.audience,
+                        approval_id.as_deref(),
+                        req,
+                    )
+                    .await
+            } else {
+                self.server.create_task(req).await
+            };
+            result.map_err(map_server_err)
+        })
+    }
+
+    fn get_by_name<'a>(&'a self, unique_name: &'a str) -> PromiseFuture<'a, Option<Promise>> {
+        self.store.get_by_name(unique_name)
+    }
+
+    fn get_by_id(&self, id: PromiseId) -> PromiseFuture<'_, Option<Promise>> {
+        self.store.get_by_id(id)
+    }
+
+    fn lock_task(&self, req: SignedRequest<LockTaskRequest>) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { self.server.lock_task(req).await.map_err(map_server_err) })
+    }
+
+    fn renew_lease(&self, req: SignedRequest<RenewLeaseRequest>) -> PromiseFuture<'_, Promise> {
+        self.store.renew_lease(req)
+    }
+
+    fn release_lock(&self, req: SignedRequest<ReleaseLockRequest>) -> PromiseFuture<'_, Promise> {
+        self.store.release_lock(req)
+    }
+
+    fn expire_lease(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
+        self.store.expire_lease(id)
+    }
+
+    fn settle_promise(
+        &self,
+        req: SignedRequest<SettlePromiseRequest>,
+    ) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move {
+            self.server
+                .settle_promise(req)
+                .await
+                .map_err(map_server_err)
+        })
+    }
+
+    fn settle_task(&self, req: SignedRequest<SettleTaskRequest>) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { self.server.settle_task(req).await.map_err(map_server_err) })
+    }
+
+    fn cancel(&self, req: SignedRequest<CancelPromiseRequest>) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move { self.server.cancel(req).await.map_err(map_server_err) })
+    }
+
+    fn expire_deadline(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
+        self.store.expire_deadline(id)
+    }
+
+    fn update_document(
+        &self,
+        req: SignedRequest<UpdateDocumentRequest>,
+    ) -> PromiseFuture<'_, Promise> {
+        Box::pin(async move {
+            self.server
+                .update_document(req)
+                .await
+                .map_err(map_server_err)
+        })
+    }
+
+    fn wait_settled(&self, id: PromiseId) -> PromiseFuture<'_, Promise> {
+        self.store.wait_settled(id)
+    }
+
+    fn list_audit_events(&self, query: AuditEventQuery) -> PromiseFuture<'_, AuditEventPage> {
+        self.store.list_audit_events(query)
+    }
+
+    fn poll_pending_task(
+        &self,
+        capabilities: &[(String, String)],
+    ) -> PromiseFuture<'_, Option<Promise>> {
+        self.store.poll_pending_task(capabilities)
+    }
+
+    fn create_schedule(
+        &self,
+        req: SignedRequest<CreateScheduleRequest>,
+    ) -> PromiseFuture<'_, CreateScheduleOutcome> {
+        self.store.create_schedule(req)
+    }
+
+    fn get_schedule_by_id(&self, id: ScheduleId) -> PromiseFuture<'_, Option<Schedule>> {
+        self.store.get_schedule_by_id(id)
+    }
+
+    fn get_schedule_by_name<'a>(
+        &'a self,
+        unique_name: &'a str,
+    ) -> PromiseFuture<'a, Option<Schedule>> {
+        self.store.get_schedule_by_name(unique_name)
+    }
+
+    fn pause_schedule(
+        &self,
+        req: SignedRequest<PauseScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        self.store.pause_schedule(req)
+    }
+
+    fn resume_schedule(
+        &self,
+        req: SignedRequest<ResumeScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        self.store.resume_schedule(req)
+    }
+
+    fn delete_schedule(
+        &self,
+        req: SignedRequest<DeleteScheduleRequest>,
+    ) -> PromiseFuture<'_, Schedule> {
+        self.store.delete_schedule(req)
+    }
+
+    fn list_schedules(&self, query: ScheduleListQuery) -> PromiseFuture<'_, SchedulePage> {
+        self.store.list_schedules(query)
+    }
+
+    fn tick_schedules(&self) -> PromiseFuture<'_, TickSchedulesReport> {
+        self.store.tick_schedules()
+    }
+
+    fn get_quarantine<'a>(
+        &'a self,
+        action_name: &'a str,
+        version: &'a str,
+        scope_key: &'a str,
+    ) -> PromiseFuture<'a, Option<QuarantineRecord>> {
+        self.store.get_quarantine(action_name, version, scope_key)
+    }
+
+    fn list_quarantines(&self, query: QuarantineListQuery) -> PromiseFuture<'_, QuarantinePage> {
+        self.store.list_quarantines(query)
+    }
+
+    fn clear_quarantine(
+        &self,
+        req: SignedRequest<ClearQuarantineRequest>,
+    ) -> PromiseFuture<'_, Option<QuarantineRecord>> {
+        self.store.clear_quarantine(req)
+    }
+
+    fn get_ancestry_latest<'a>(
+        &'a self,
+        ancestry_group_id: &'a str,
+        exclude_promise_id: Option<PromiseId>,
+    ) -> PromiseFuture<'a, AncestrySnapshot> {
+        self.store
+            .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
+    }
+
+    fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, TriggerOutcome> {
+        self.store.trigger_promise(req)
+    }
+
+    fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, OperationalMetrics> {
+        self.store.get_operational_metrics(query)
+    }
+
+    fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage> {
+        self.store.list_dead_letters(query)
+    }
+
+    fn poll_pending_task_scoped<'a>(
+        &'a self,
+        capabilities: &'a [(String, String)],
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        self.store
+            .poll_pending_task_scoped(capabilities, worker_scope)
+    }
+
+    fn get_by_id_scoped<'a>(
+        &'a self,
+        id: PromiseId,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        self.store.get_by_id_scoped(id, worker_scope)
+    }
+
+    fn get_by_name_scoped<'a>(
+        &'a self,
+        unique_name: &'a str,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        self.store.get_by_name_scoped(unique_name, worker_scope)
+    }
+
+    fn lock_task_scoped<'a>(
+        &'a self,
+        req: SignedRequest<LockTaskRequest>,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Promise> {
+        Box::pin(async move {
+            self.server
+                .lock_task_scoped(req, worker_scope)
+                .await
+                .map_err(map_server_err)
+        })
+    }
+
+    fn create_approval_request(&self, req: ApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        self.store.create_approval_request(req)
+    }
+
+    fn delete_pending_approval_request<'a>(
+        &'a self,
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, bool> {
+        self.store.delete_pending_approval_request(approval_id)
+    }
+
+    fn get_approval_request<'a>(
+        &'a self,
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, Option<ApprovalRequest>> {
+        self.store.get_approval_request(approval_id)
+    }
+
+    fn decide_approval<'a>(
+        &'a self,
+        approval_id: &'a str,
+        decider_subject: &'a str,
+        decision: ApprovalDecision,
+        now_ms: u64,
+    ) -> PromiseFuture<'a, ApprovalRequest> {
+        self.store
+            .decide_approval(approval_id, decider_subject, decision, now_ms)
+    }
+
+    fn consume_approval(&self, req: ConsumeApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        self.store.consume_approval(req)
+    }
+
+    fn record_guard_audit(&self, entry: GuardAuditEntry) -> PromiseFuture<'_, GuardAuditEntry> {
+        self.store.record_guard_audit(entry)
+    }
+
+    fn update_guard_audit_outcome<'a>(
+        &'a self,
+        audit_id: &'a str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+        details: JsonValue,
+    ) -> PromiseFuture<'a, GuardAuditEntry> {
+        self.store
+            .update_guard_audit_outcome(audit_id, status, reason, updated_at_ms, details)
+    }
+
+    fn list_guard_audit_entries(&self) -> PromiseFuture<'_, Vec<GuardAuditEntry>> {
+        self.store.list_guard_audit_entries()
+    }
+}
+
+/// Root order task that creates a dot-delimited child promise matching `PrefixStream("orders.*")`.
+#[valtron::durable_task(name = "orders_root", version = "1.0.0")]
+async fn orders_root(
+    ctx: TaskContext,
+    _payload: PromisePayload,
+) -> Result<PromisePayload, PromisePayload> {
+    let child = ctx
+        .create(
+            NamedAction::new("orders.create", "1.0.0"),
+            PromisePayload::json(json!({ "order": 101 })),
+        )
+        .with_execution(ExecutionTarget::Remote)
+        .with_child_id("101")
+        .with_scope("org.eu.orders")
+        .detached()
+        .schedule()
+        .await
+        .map_err(|err| PromisePayload::text(format!("child schedule failed: {err}")))?;
+    Ok(PromisePayload::json(json!({
+        "child": child.id().to_string(),
+    })))
+}
+
+/// Charge task that fails permanently so `QuarantineAlertBridge` emits a quarantine alert.
+#[allow(clippy::unused_async)]
+#[valtron::durable_task(name = "orders_charge", version = "1.0.0")]
+async fn orders_charge(
+    _ctx: TaskContext,
+    _payload: PromisePayload,
+) -> Result<PromisePayload, TaskFailure> {
+    Err(TaskFailure::Permanent(PromisePayload::text(
+        "permanent gateway rejection",
+    )))
+}
 
 /// Stream hook that counts delivered events and stores its resume offset.
 struct CountingStreamHook {
@@ -197,48 +597,14 @@ impl StreamEventHook for AutoApproverHook {
     }
 }
 
-fn sign<P: CanonicalSigningPayload>(
-    signer: &Ed25519ActorSigner,
-    payload: P,
-) -> Result<SignedRequest<P>, String> {
-    SignedRequest::sign(signer, payload).map_err(|err| format!("sign failed: {err:?}"))
-}
-
-fn create_promise_req(
-    unique_name: &str,
-    action_name: &str,
-    scope: Option<&str>,
-    now_ms: u64,
-) -> CreatePromiseRequest {
-    CreatePromiseRequest {
-        unique_name: unique_name.to_owned(),
-        root_scope: unique_name.to_owned(),
-        parent: None,
-        parent_fence: None,
-        detached: false,
-        action_name: action_name.to_owned(),
-        version: Some(String::from("1.0.0")),
-        data: PromisePayload::json(json!({ "name": unique_name })),
-        metadata: BTreeMap::new(),
-        start_at: None,
-        deadline: Some(now_ms + DEFAULT_DEADLINE_MS),
-        document: PromiseDocument::None,
-        quarantine_policy: None,
-        ancestry_group_id: None,
-        awaiting_trigger: false,
-        scope: scope.map(ToOwned::to_owned),
-    }
-}
-
 #[allow(clippy::too_many_lines)]
 async fn run() -> Result<(), String> {
-    // 1. Create a simulated clock, signers, and a quarantine alert bridge.
-    let clock = Arc::new(SimulatedClock::new(Duration::from_hours(500_000)));
-    let ctx = Ctx::fixed(Arc::clone(&clock) as Arc<dyn Clock>);
-    let now_ms = u64::try_from(unix_millis(clock.wall_now())).unwrap_or(0);
+    // 1. Create the real host context, signers, and quarantine alert bridge.
+    let ctx = Ctx::host();
+    let now_ms = u64::try_from(unix_millis(ctx.clock().wall_now())).unwrap_or(0);
 
-    let requester = Ed25519ActorSigner::from_name("agent-requester");
-    let worker = Ed25519ActorSigner::from_name("worker-1");
+    let requester = Arc::new(Ed25519ActorSigner::from_name("agent-requester"));
+    let worker_signer = Arc::new(Ed25519ActorSigner::from_name("worker-1"));
     let verifier = Arc::new(Ed25519SignatureVerifier::new());
 
     let hook_config = HookConfig::default();
@@ -252,6 +618,16 @@ async fn run() -> Result<(), String> {
     // 2. Configure ScopeAuthorizer with Allow, opaque Deny (default), and RequireApproval.
     let authorizer = Arc::new(
         ScopeAuthorizer::default()
+            .with_rule(CapabilityRule::new(
+                "orders_root",
+                vec![ActionKind::Write],
+                AuthDecision::Allow,
+            ))
+            .with_rule(CapabilityRule::new(
+                "orders_charge",
+                vec![ActionKind::Write],
+                AuthDecision::Allow,
+            ))
             .with_rule(
                 CapabilityRule::new(
                     "orders.create",
@@ -301,14 +677,19 @@ async fn run() -> Result<(), String> {
     let approval_hook = Arc::new(AutoApproverHook::new(human_approver));
 
     let server = Arc::new(
-        PromiseServer::new(store, ctx.fork(), verifier, PromiseServerConfig::default())
-            .with_authorizer(authorizer)
-            .with_hook_config(hook_config)
-            .with_quarantine_alert_bridge(Arc::clone(&bridge))
-            .with_stream_hook(Arc::clone(&audit_hook) as Arc<dyn StreamEventHook>)
-            .with_stream_hook(Arc::clone(&quarantine_hook) as Arc<dyn StreamEventHook>)
-            .with_stream_hook(Arc::clone(&orders_hook) as Arc<dyn StreamEventHook>)
-            .with_stream_hook(Arc::clone(&approval_hook) as Arc<dyn StreamEventHook>),
+        PromiseServer::new(
+            Arc::clone(&store),
+            ctx.fork(),
+            verifier,
+            PromiseServerConfig::default(),
+        )
+        .with_authorizer(authorizer)
+        .with_hook_config(hook_config)
+        .with_quarantine_alert_bridge(Arc::clone(&bridge))
+        .with_stream_hook(Arc::clone(&audit_hook) as Arc<dyn StreamEventHook>)
+        .with_stream_hook(Arc::clone(&quarantine_hook) as Arc<dyn StreamEventHook>)
+        .with_stream_hook(Arc::clone(&orders_hook) as Arc<dyn StreamEventHook>)
+        .with_stream_hook(Arc::clone(&approval_hook) as Arc<dyn StreamEventHook>),
     );
     approval_hook.bind_server(&server);
     let hook_handle = server
@@ -316,82 +697,65 @@ async fn run() -> Result<(), String> {
         .await
         .map_err(|err| format!("attach_hooks failed: {err:?}"))?;
 
+    // 4. Start a DurableWorker and DurableTaskClient routed through PromiseServer.
     let agent = AuthPrincipal::new(PrincipalKind::Agent, "agent-billing");
-
-    // 4. Exercise Allow on an order root task and a dot-delimited child promise matching "orders.*".
-    let orders_root_created = server
-        .create_task(sign(
-            &requester,
-            CreateTaskRequest {
-                unique_name: String::from("orders"),
-                root_scope: String::from("orders"),
-                parent: None,
-                parent_fence: None,
-                detached: false,
-                action_name: String::from("orders_root"),
-                version: String::from("1.0.0"),
-                data: PromisePayload::json(json!({ "root": "orders" })),
-                metadata: BTreeMap::new(),
-                start_at: None,
-                deadline: Some(now_ms + DEFAULT_DEADLINE_MS),
-                document: PromiseDocument::None,
-                retry_policy: None,
-                quarantine_policy: None,
-                ancestry_group_id: None,
-                awaiting_trigger: false,
-                scope: None,
-            },
-        )?)
-        .await
-        .map_err(|err| format!("create orders root failed: {err:?}"))?;
-    let orders_root = server
-        .lock_task(sign(
-            &worker,
-            LockTaskRequest {
-                promise_id: orders_root_created.id(),
-                lease_duration_ms: DEFAULT_LEASE_MS,
-            },
-        )?)
-        .await
-        .map_err(|err| format!("lock orders root failed: {err:?}"))?;
-    let orders_root_fence = orders_root
-        .task
-        .as_ref()
-        .ok_or_else(|| String::from("missing orders root task metadata"))?
-        .fence;
-
-    let mut order_child_req =
-        create_promise_req("orders.101", "orders.create", Some("org.eu.orders"), now_ms);
-    order_child_req.root_scope = String::from("orders");
-    order_child_req.parent = Some(orders_root.id);
-    order_child_req.parent_fence = Some(orders_root_fence);
-    order_child_req.detached = true;
-
-    let order_outcome = server
-        .create_promise_authorized(
-            Some(&agent),
-            Audience::Agent,
-            None,
-            sign(&worker, order_child_req)?,
-        )
-        .await
-        .map_err(|err| format!("allowed create failed: {err:?}"))?;
-    println!(
-        "[1/6] Allowed promise created: {}",
-        order_outcome.into_promise().unique_name
+    let authorized_transport = Arc::new(AuthorizedServerTransport::new(
+        Arc::clone(&server),
+        Arc::clone(&store),
+        Some(agent),
+        Audience::Agent,
+    ));
+    let client = DurableTaskClient::new(
+        Arc::clone(&authorized_transport),
+        requester,
+        ctx.fork(),
+        ClientConfig::default(),
     );
 
-    // 5. Exercise opaque Deny and verify AuthorizationDenied probing audit.
-    let deny_err = server
-        .create_promise_authorized(
-            Some(&agent),
-            Audience::Agent,
-            None,
-            sign(
-                &requester,
-                create_promise_req("secret-delete", "admin.purge", Some("org.us"), now_ms),
-            )?,
+    let mut registry = ActionRegistry::new();
+    registry
+        .register::<orders_root>()
+        .map_err(|err| format!("register orders_root failed: {err:?}"))?;
+    registry
+        .register::<orders_charge>()
+        .map_err(|err| format!("register orders_charge failed: {err:?}"))?;
+
+    let worker_transport: Arc<dyn PromiseTransport> = authorized_transport.clone();
+    let worker = DurableWorker::builder(worker_transport, worker_signer, ctx.fork(), registry)
+        .with_config(WorkerConfig::default())
+        .build()
+        .start()
+        .map_err(|err| format!("start worker failed: {err:?}"))?;
+
+    // 5. Exercise Allow on orders_root and its detached dot-delimited child "orders.101".
+    let order_settled = client
+        .create(
+            orders_root::new(),
+            PromisePayload::json(json!({ "root": "orders" })),
         )
+        .with_execution(ExecutionTarget::Remote)
+        .with_root_id("orders")
+        .schedule()
+        .await
+        .map_err(|err| format!("schedule orders_root failed: {err:?}"))?
+        .wait()
+        .await
+        .map_err(|err| format!("wait orders_root failed: {err:?}"))?;
+    println!(
+        "[1/6] Allowed root '{}' settled with result {:?}",
+        order_settled.unique_name, order_settled.result
+    );
+
+    // 6. Exercise opaque Deny and verify AuthorizationDenied probing audit.
+    let deny_err = client
+        .create(
+            NamedAction::new("admin.purge", "1.0.0"),
+            PromisePayload::json(json!({ "target": "secret-delete" })),
+        )
+        .with_execution(ExecutionTarget::Remote)
+        .with_root_id("secret-delete")
+        .with_scope("org.us")
+        .schedule()
         .await
         .err()
         .ok_or_else(|| String::from("expected opaque deny"))?;
@@ -400,34 +764,28 @@ async fn run() -> Result<(), String> {
         .await
         .map_err(|err| format!("list guard audits: {err:?}"))?;
     println!(
-        "[2/6] Opaque deny returned {:?}; guard_audit_entries={}",
-        deny_err,
+        "[2/6] Opaque deny returned {}; guard_audit_entries={}",
+        deny_err.current_context(),
         guard_audits.len()
     );
 
-    // 6. Trigger RequireApproval, wait for AutoApproverHook, then verify single-use consumption.
-    let approval_err = server
-        .create_promise_authorized(
-            Some(&agent),
-            Audience::Agent,
-            None,
-            sign(
-                &requester,
-                create_promise_req(
-                    "refund-eu-55",
-                    "payments.refund",
-                    Some("org.eu.payments"),
-                    now_ms,
-                ),
-            )?,
+    // 7. Trigger RequireApproval, wait for AutoApproverHook, then verify single-use consumption.
+    let approval_err = client
+        .create(
+            NamedAction::new("payments.refund", "1.0.0"),
+            PromisePayload::json(json!({ "name": "refund-eu-55" })),
         )
+        .with_execution(ExecutionTarget::Remote)
+        .with_root_id("refund-eu-55")
+        .with_scope("org.eu.payments")
+        .schedule()
         .await
         .err()
         .ok_or_else(|| String::from("expected ApprovalRequired"))?;
 
-    let approval_id = match approval_err {
-        PromiseServerError::Store(PromiseStoreError::ApprovalRequired { approval_id, .. }) => {
-            approval_id
+    let approval_id = match approval_err.current_context() {
+        ClientError::Store(PromiseStoreError::ApprovalRequired { approval_id, .. }) => {
+            approval_id.clone()
         }
         other => return Err(format!("expected ApprovalRequired, got {other:?}")),
     };
@@ -442,109 +800,60 @@ async fn run() -> Result<(), String> {
         return Err(String::from("auto-approver hook did not approve request"));
     }
 
-    let approved_outcome = server
-        .create_promise_authorized(
-            Some(&agent),
-            Audience::Agent,
-            Some(&approval_id),
-            sign(
-                &requester,
-                create_promise_req(
-                    "refund-eu-55",
-                    "payments.refund",
-                    Some("org.eu.payments"),
-                    now_ms,
-                ),
-            )?,
+    authorized_transport.set_approval_id(Some(approval_id.clone()));
+    let approved_handle = client
+        .create(
+            NamedAction::new("payments.refund", "1.0.0"),
+            PromisePayload::json(json!({ "name": "refund-eu-55" })),
         )
+        .with_execution(ExecutionTarget::Remote)
+        .with_root_id("refund-eu-55")
+        .with_scope("org.eu.payments")
+        .schedule()
         .await
         .map_err(|err| format!("resubmit with approval failed: {err:?}"))?;
     println!(
-        "[3/6] Approval '{}' consumed; created promise '{}'",
+        "[3/6] Approval '{}' consumed; created promise id '{}'",
         approval_id,
-        approved_outcome.into_promise().unique_name
+        approved_handle.id()
     );
 
-    let replay_err = server
-        .create_promise_authorized(
-            Some(&agent),
-            Audience::Agent,
-            Some(&approval_id),
-            sign(
-                &requester,
-                create_promise_req(
-                    "refund-eu-56",
-                    "payments.refund",
-                    Some("org.eu.payments"),
-                    now_ms,
-                ),
-            )?,
+    let replay_err = client
+        .create(
+            NamedAction::new("payments.refund", "1.0.0"),
+            PromisePayload::json(json!({ "name": "refund-eu-56" })),
         )
+        .with_execution(ExecutionTarget::Remote)
+        .with_root_id("refund-eu-56")
+        .with_scope("org.eu.payments")
+        .schedule()
         .await
         .err()
         .ok_or_else(|| String::from("expected single-use approval replay error"))?;
-    println!("[3/6] Replay of consumed approval rejected: {replay_err:?}");
+    authorized_transport.set_approval_id(None);
+    println!(
+        "[3/6] Replay of consumed approval rejected: {}",
+        replay_err.current_context()
+    );
 
-    // 7. Fail a task permanently so QuarantineAlertBridge emits an alert to QuarantineStream.
-    let failing_task = server
-        .create_task(sign(
-            &requester,
-            CreateTaskRequest {
-                unique_name: String::from("orders-fail-1"),
-                root_scope: String::from("orders-fail-1"),
-                parent: None,
-                parent_fence: None,
-                detached: false,
-                action_name: String::from("orders_charge"),
-                version: String::from("1.0.0"),
-                data: PromisePayload::json(json!({ "order": 1 })),
-                metadata: BTreeMap::new(),
-                start_at: None,
-                deadline: Some(now_ms + DEFAULT_DEADLINE_MS),
-                document: PromiseDocument::None,
-                retry_policy: None,
-                quarantine_policy: Some(QuarantinePolicy {
-                    failure_threshold: 1,
-                    probe_every_n: 2,
-                    recovery_successes: 1,
-                    window_ms: None,
-                }),
-                ancestry_group_id: None,
-                awaiting_trigger: false,
-                scope: None,
-            },
-        )?)
+    // 8. Run a permanently failing durable task so QuarantineAlertBridge emits to QuarantineStream.
+    let failing_handle = client
+        .create(
+            orders_charge::new(),
+            PromisePayload::json(json!({ "order": 1 })),
+        )
+        .with_execution(ExecutionTarget::Remote)
+        .with_root_id("orders-fail-1")
+        .with_quarantine_policy(QuarantinePolicy {
+            failure_threshold: 1,
+            probe_every_n: 2,
+            recovery_successes: 1,
+            window_ms: None,
+        })
+        .schedule()
         .await
-        .map_err(|err| format!("create failing task: {err:?}"))?;
-    let locked = server
-        .lock_task(sign(
-            &worker,
-            LockTaskRequest {
-                promise_id: failing_task.id(),
-                lease_duration_ms: DEFAULT_LEASE_MS,
-            },
-        )?)
-        .await
-        .map_err(|err| format!("lock failing task: {err:?}"))?;
-    let fence = locked
-        .task
-        .as_ref()
-        .ok_or_else(|| String::from("missing task metadata"))?
-        .fence;
-    let _ = server
-        .settle_task(sign(
-            &worker,
-            SettleTaskRequest {
-                promise_id: locked.id,
-                fence,
-                version: String::from("1.0.0"),
-                status: TaskStatus::Failed,
-                result: Some(PromisePayload::text("permanent gateway rejection")),
-                retryable: false,
-            },
-        )?)
-        .await
-        .map_err(|err| format!("settle failing task: {err:?}"))?;
+        .map_err(|err| format!("schedule orders_charge failed: {err:?}"))?;
+    let _ = failing_handle.wait().await;
 
     for _ in 0..50 {
         if quarantine_hook.count() > 0 && audit_hook.count() > 0 && orders_hook.count() > 0 {
@@ -560,7 +869,7 @@ async fn run() -> Result<(), String> {
         approval_hook.approved_ids().len()
     );
 
-    // 8. Stream quarantines, promises, and audit logs through PromiseServerHandle.
+    // 9. Stream quarantines, promises, and audit logs through PromiseServerHandle.
     let handle = server.handle();
     let mut quarantine_count = 0_usize;
     let mut q_stream = handle.stream_quarantines(QuarantineListQuery::default());
@@ -586,7 +895,8 @@ async fn run() -> Result<(), String> {
         "[5/6] PromiseServerHandle streams: quarantines={quarantine_count} promises={promise_count} audits={audit_count}"
     );
 
-    // 9. Shut down all hook drivers cleanly.
+    // 10. Stop the worker and shut down all hook drivers cleanly.
+    worker.stop();
     hook_handle.shutdown();
     println!(
         "[6/6] HookRuntimeHandle shutdown complete (stopped={})",

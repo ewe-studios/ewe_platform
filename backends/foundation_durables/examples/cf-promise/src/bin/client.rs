@@ -18,9 +18,8 @@ use clap::{Parser, Subcommand};
 use foundation_compact::crypto::{Blake3Hasher, Ed25519ActorSigner};
 use foundation_core::durable::promises::shared::{
     AuditEventQuery, CasDigest, CasDocumentRef, ClientError, CreateScheduleRequest,
-    DeadLetterQuery, DurableTaskClient, HolidayCalendar, HolidayPolicy, MisfirePolicy,
-    OperationalMetricsQuery, OverlapPolicy, PromiseDocument, PromisePayload, TriggerPromiseRequest,
-    TriggerTarget,
+    DeadLetterQuery, DurableTaskClient, ExecutionTarget, HolidayCalendar, HolidayPolicy,
+    NamedAction, OperationalMetricsQuery, PromiseDocument, PromisePayload, TriggerPromiseRequest,
 };
 use foundation_core::valtron::valtron;
 use foundation_durables::promises::{
@@ -109,7 +108,11 @@ type Client = DurableTaskClient<RemotePromiseTransport>;
 
 async fn run_order(client: &Client, order_id: &str) -> Result<(), ErrorTrace<ClientError>> {
     let settled = client
-        .create_remote("process_order", "1.0.0", PromisePayload::text(order_id))
+        .create(
+            NamedAction::new("process_order", "1.0.0"),
+            PromisePayload::text(order_id),
+        )
+        .with_execution(ExecutionTarget::Remote)
         .with_root_id(order_id)
         .schedule()
         .await?
@@ -153,25 +156,18 @@ async fn run_schedule(
     timezone: String,
     ancestry_group: String,
 ) -> Result<(), ErrorTrace<ClientError>> {
-    let outcome = client
-        .create_schedule(CreateScheduleRequest {
-            unique_name: name,
-            cron,
-            timezone,
-            action_name: String::from("validate_inventory"),
-            version: String::from("1.0.0"),
-            data: PromisePayload::text("scheduled-order"),
-            metadata: BTreeMap::new(),
-            promise_timeout_ms: 60_000,
-            overlap_policy: OverlapPolicy::Skip,
-            misfire_policy: MisfirePolicy::FireOnce,
-            retry_policy: None,
-            quarantine_policy: None,
-            ancestry_group_id: Some(ancestry_group),
-            calendar: Some(HolidayCalendar::us_federal()),
-            holiday_policy: HolidayPolicy::Skip,
-        })
-        .await?;
+    let req = CreateScheduleRequest::builder(
+        name,
+        cron,
+        NamedAction::new("validate_inventory", "1.0.0"),
+        PromisePayload::text("scheduled-order"),
+    )
+    .with_timezone(timezone)
+    .with_ancestry_group_id(ancestry_group)
+    .with_calendar(HolidayCalendar::us_federal())
+    .with_holiday_policy(HolidayPolicy::Skip)
+    .build();
+    let outcome = client.create_schedule(req).await?;
     let schedule = outcome.into_schedule();
     println!(
         "schedule: id={} unique_name={} cron='{}' timezone={} holiday_policy={:?} next_run_at={:?}",
@@ -194,11 +190,11 @@ async fn run_ancestry(
     let second_root = format!("{prefix}-2");
 
     let first = client
-        .create_remote(
-            "validate_inventory",
-            "1.0.0",
+        .create(
+            NamedAction::new("validate_inventory", "1.0.0"),
             PromisePayload::text(&first_root),
         )
+        .with_execution(ExecutionTarget::Remote)
         .with_root_id(&first_root)
         .with_ancestry_group_id(group_id)
         .schedule()
@@ -207,11 +203,11 @@ async fn run_ancestry(
         .await?;
 
     let second = client
-        .create_remote(
-            "validate_inventory",
-            "1.0.0",
+        .create(
+            NamedAction::new("validate_inventory", "1.0.0"),
             PromisePayload::text(&second_root),
         )
+        .with_execution(ExecutionTarget::Remote)
         .with_root_id(&second_root)
         .with_ancestry_group_id(group_id)
         .schedule()
@@ -244,20 +240,21 @@ async fn run_trigger(
     idempotency_key: String,
 ) -> Result<(), ErrorTrace<ClientError>> {
     let handle = client
-        .create_remote("validate_inventory", "1.0.0", PromisePayload::text(root_id))
+        .create(
+            NamedAction::new("validate_inventory", "1.0.0"),
+            PromisePayload::text(root_id),
+        )
+        .with_execution(ExecutionTarget::Remote)
         .with_root_id(root_id)
         .await_external_trigger()
         .schedule()
         .await?;
     println!("awaiting_trigger: promise_id={}", handle.id());
 
-    let trigger_outcome = client
-        .trigger_promise(TriggerPromiseRequest {
-            target: TriggerTarget::ById(handle.id()),
-            trigger_payload: Some(PromisePayload::text(trigger_payload)),
-            idempotency_key: Some(idempotency_key),
-        })
-        .await?;
+    let trigger_req = TriggerPromiseRequest::by_id(handle.id())
+        .with_payload(PromisePayload::text(trigger_payload))
+        .with_idempotency_key(idempotency_key);
+    let trigger_outcome = client.trigger_promise(trigger_req).await?;
     let settled = handle.wait().await?;
     println!(
         "triggered: outcome={:?} unique_name={} status={:?} result={:?}",
@@ -268,13 +265,10 @@ async fn run_trigger(
 
 async fn run_metrics(client: &Client, limit: usize) -> Result<(), ErrorTrace<ClientError>> {
     let metrics = client
-        .get_operational_metrics(OperationalMetricsQuery::default())
+        .get_operational_metrics(OperationalMetricsQuery::all())
         .await?;
     let dlq = client
-        .list_dead_letters(DeadLetterQuery {
-            limit,
-            ..DeadLetterQuery::default()
-        })
+        .list_dead_letters(DeadLetterQuery::new().with_limit(limit))
         .await?;
 
     println!(
@@ -317,7 +311,11 @@ async fn run_cas(
     };
 
     let settled = client
-        .create_remote("validate_inventory", "1.0.0", PromisePayload::text(root_id))
+        .create(
+            NamedAction::new("validate_inventory", "1.0.0"),
+            PromisePayload::text(root_id),
+        )
+        .with_execution(ExecutionTarget::Remote)
         .with_root_id(root_id)
         .with_document(PromiseDocument::Cas(cas_ref))
         .schedule()

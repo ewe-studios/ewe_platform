@@ -85,6 +85,26 @@ impl ActionDescriptor for NamedAction {
     }
 }
 
+impl ActionDescriptor for (&str, &str) {
+    fn action_name(&self) -> &str {
+        self.0
+    }
+
+    fn version(&self) -> &str {
+        self.1
+    }
+}
+
+impl ActionDescriptor for (String, String) {
+    fn action_name(&self) -> &str {
+        &self.0
+    }
+
+    fn version(&self) -> &str {
+        &self.1
+    }
+}
+
 /// Consistent point-in-time snapshot of an [`ActionRoutingTable`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoutingRulesSnapshot {

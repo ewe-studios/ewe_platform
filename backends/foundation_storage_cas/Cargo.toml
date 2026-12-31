@@ -20,6 +20,13 @@ serde_json = { workspace = true }
 ewe_specs = { workspace = true }
 foundation_core = { workspace = true, features = ["multi"] }
 
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+foundation_nativeapis = { workspace = true, default-features = false, features = ["cas"] }
+tempfile = { workspace = true }
+
+[[example]]
+name = "cas_local_store"
+
 [[test]]
 name = "cas"
 path = "tests/cas/main.rs"
