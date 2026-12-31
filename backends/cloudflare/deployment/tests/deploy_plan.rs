@@ -1659,3 +1659,83 @@ fn tracked_image_resumes_the_digest_read_without_repeating_the_push() {
     );
     fs::remove_dir_all(directory).unwrap();
 }
+
+/// Plan validation checks `Binding::SendEmail` rules.
+#[test]
+fn deploy_plan_validates_send_email_bindings() {
+    let mut valid_plan = DeploymentPlan::sandbox_worker();
+    valid_plan.bindings.extend([
+        Binding::SendEmail {
+            name: "SEND_EMAIL".to_string(),
+            destination_address: None,
+            allowed_destination_addresses: Vec::new(),
+        },
+        Binding::SendEmail {
+            name: "ALERT_EMAIL".to_string(),
+            destination_address: Some("alerts@example.com".to_string()),
+            allowed_destination_addresses: Vec::new(),
+        },
+        Binding::SendEmail {
+            name: "TEAM_EMAIL".to_string(),
+            destination_address: None,
+            allowed_destination_addresses: vec![
+                "alice@example.com".to_string(),
+                "bob@example.com".to_string(),
+            ],
+        },
+    ]);
+    validate(&valid_plan).expect("valid send_email bindings pass validation");
+
+    let cases = [
+        (
+            Binding::SendEmail {
+                name: "   ".to_string(),
+                destination_address: None,
+                allowed_destination_addresses: Vec::new(),
+            },
+            "empty",
+        ),
+        (
+            Binding::SendEmail {
+                name: "BOTH_EMAIL".to_string(),
+                destination_address: Some("one@example.com".to_string()),
+                allowed_destination_addresses: vec!["two@example.com".to_string()],
+            },
+            "cannot set both",
+        ),
+        (
+            Binding::SendEmail {
+                name: "EMPTY_DEST".to_string(),
+                destination_address: Some("  ".to_string()),
+                allowed_destination_addresses: Vec::new(),
+            },
+            "empty destination_address",
+        ),
+        (
+            Binding::SendEmail {
+                name: "EMPTY_LIST_ITEM".to_string(),
+                destination_address: None,
+                allowed_destination_addresses: vec![
+                    "ok@example.com".to_string(),
+                    "   ".to_string(),
+                ],
+            },
+            "empty entry",
+        ),
+    ];
+
+    for (binding, expected_reason) in cases {
+        let mut invalid_plan = DeploymentPlan::sandbox_worker();
+        invalid_plan.bindings.push(binding);
+        match validate(&invalid_plan) {
+            Err(DeployError::InvalidPlan { field, reason }) => {
+                assert_eq!(field, "bindings");
+                assert!(
+                    reason.contains(expected_reason),
+                    "expected `{expected_reason}` in `{reason}`"
+                );
+            }
+            other => panic!("expected InvalidPlan, got {other:?}"),
+        }
+    }
+}

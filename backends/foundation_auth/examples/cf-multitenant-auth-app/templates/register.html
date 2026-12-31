@@ -179,6 +179,11 @@
       padding-right: 40px;
     }
 
+    .text-input.mono-input {
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
     .text-input.otp-input {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
@@ -373,6 +378,42 @@
       display: flex;
       gap: 8px;
       align-items: center;
+    }
+
+    .invite-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      border-radius: 8px;
+      background: var(--surface-showcase);
+      border: 1px solid var(--border-subtle);
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .invite-pill strong {
+      color: var(--ink-primary);
+      font-weight: 600;
+    }
+
+    .invite-change-btn {
+      flex-shrink: 0;
+      border: none;
+      background: transparent;
+      padding: 2px 4px;
+      color: var(--ink-primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .invite-change-btn:hover {
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
 
     .switch-link {
@@ -572,8 +613,8 @@
               <path d="M9.5 12l1.8 1.8L15 10"/>
             </svg>
           </div>
-          <h1>Create your account</h1>
-          <p>Select a method to register your Foundation Auth identity.</p>
+          <h1 id="register-heading">Invitation required</h1>
+          <p id="register-subtitle">New accounts on this platform require an administrator invitation.</p>
         </div>
 
         <div id="auth-notice" class="inline-notice" role="status" aria-live="polite" hidden>
@@ -582,6 +623,32 @@
             <path d="M9 12l2 2 4-4"/>
           </svg>
           <span id="auth-notice-text"></span>
+        </div>
+
+        <div id="auth-error" class="inline-error" role="alert" aria-live="polite" data-testid="auth-error" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 7v6" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="16.5" r="1.1" fill="#FFFFFF"/>
+          </svg>
+          <span id="auth-error-text"></span>
+        </div>
+
+        <section id="invite-gate" data-testid="invite-gate">
+          <form id="form-invite-verify" novalidate data-testid="form-invite-verify">
+            <div class="field">
+              <label for="invite-token-input">Invitation token</label>
+              <input id="invite-token-input" name="invitation_token" type="text" class="text-input mono-input" autocomplete="off" placeholder="Paste invitation token from your email" data-testid="invite-token-input">
+            </div>
+            <p class="helper-copy">Ask your platform or tenant administrator for an invitation to create an account.</p>
+            <button id="btn-invite-continue" type="submit" class="btn-primary" data-testid="btn-invite-continue">Continue with invitation</button>
+          </form>
+        </section>
+
+        <div id="register-flow" data-testid="register-flow" hidden>
+        <div id="invited-context-pill" class="invite-pill" data-testid="invited-context-pill">
+          <span id="invited-context-text">Invitation verified</span>
+          <button id="btn-change-invite" type="button" class="invite-change-btn" data-testid="btn-change-invite">Change token</button>
         </div>
 
         <div class="field">
@@ -620,15 +687,6 @@
             </svg>
             <span>Email magic code</span>
           </button>
-        </div>
-
-        <div id="auth-error" class="inline-error" role="alert" aria-live="polite" data-testid="auth-error" hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <path d="M12 7v6" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="12" cy="16.5" r="1.1" fill="#FFFFFF"/>
-          </svg>
-          <span id="auth-error-text"></span>
         </div>
 
         <!-- Panel 1: Password registration -->
@@ -717,6 +775,7 @@
             <button type="submit" class="btn-primary" data-testid="btn-otp-verify">Verify &amp; create account</button>
           </form>
         </section>
+        </div>
 
         <p class="switch-link">
           Already have an account? <a href="/login" data-testid="link-login">Sign in</a>
@@ -850,6 +909,68 @@
 
       const $ = (id) => document.getElementById(id);
       const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      let activeInvitationToken = '';
+
+      function lockToInvitationGate() {
+        activeInvitationToken = '';
+        $('register-heading').textContent = 'Invitation required';
+        $('register-subtitle').textContent = 'New accounts on this platform require an administrator invitation.';
+        $('invite-gate').hidden = false;
+        $('register-flow').hidden = true;
+        $('auth-email').readOnly = false;
+      }
+
+      function unlockRegistrationWithInvite(token, details) {
+        activeInvitationToken = token;
+        $('register-heading').textContent = 'Create your account';
+        $('register-subtitle').textContent = 'Select a method to register your invited Foundation Auth identity.';
+        $('invite-gate').hidden = true;
+        $('register-flow').hidden = false;
+        if (details && details.email) {
+          $('auth-email').value = details.email;
+          $('auth-email').readOnly = true;
+        }
+        const tenantLabel = details && details.tenant_id ? details.tenant_id : 'platform';
+        const roleLabel = details && details.role ? details.role.replace(/_/g, ' ') : 'member';
+        $('invited-context-text').textContent = 'Invited to ' + tenantLabel + ' (' + roleLabel + ')';
+      }
+
+      async function verifyInvitationToken(token) {
+        clearError();
+        clearNotice();
+        const trimmed = (token || '').trim();
+        if (!trimmed) {
+          showError('Enter your invitation token to continue.');
+          $('invite-token-input').focus();
+          return false;
+        }
+        const btn = $('btn-invite-continue');
+        btn.disabled = true;
+        try {
+          const r = await api('GET', '/api/demo/invitations/verify?token=' + encodeURIComponent(trimmed));
+          if (r.ok && r.data.valid) {
+            unlockRegistrationWithInvite(trimmed, r.data);
+            return true;
+          }
+          lockToInvitationGate();
+          showError(r.data.error_description || 'Invitation token is invalid or expired.');
+          return false;
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      $('form-invite-verify').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await verifyInvitationToken($('invite-token-input').value);
+      });
+
+      $('btn-change-invite').addEventListener('click', () => {
+        clearError();
+        clearNotice();
+        lockToInvitationGate();
+        $('invite-token-input').focus();
+      });
 
       function showError(message) {
         $('auth-error-text').textContent = message;
@@ -969,6 +1090,7 @@
         try {
           const payload = { email, password };
           if (username) payload.preferred_username = username;
+          if (activeInvitationToken) payload.invitation_token = activeInvitationToken;
           const reg = await api('POST', '/auth/v1/users/register', payload);
           if (!reg.ok) {
             showError(reg.data.error_description || 'Could not create account.');
@@ -1000,7 +1122,11 @@
         const btn = $('btn-register-passkey');
         btn.disabled = true;
         try {
-          const start = await api('POST', '/api/demo/passkey-register/start', { email, name });
+          const start = await api('POST', '/api/demo/passkey-register/start', {
+            email,
+            name,
+            invitation_token: activeInvitationToken || undefined,
+          });
           if (!start.ok) {
             showError(start.data.error_description || 'Could not start passkey registration.');
             return;
@@ -1043,7 +1169,10 @@
         const btn = $('btn-magic-send');
         btn.disabled = true;
         try {
-          const ensure = await api('POST', '/api/demo/email-register', { email });
+          const ensure = await api('POST', '/api/demo/email-register', {
+            email,
+            invitation_token: activeInvitationToken || undefined,
+          });
           if (!ensure.ok) {
             showError(ensure.data.error_description || 'Could not register email.');
             return;
@@ -1089,7 +1218,10 @@
         const btn = $('btn-otp-send');
         btn.disabled = true;
         try {
-          const ensure = await api('POST', '/api/demo/email-register', { email });
+          const ensure = await api('POST', '/api/demo/email-register', {
+            email,
+            invitation_token: activeInvitationToken || undefined,
+          });
           if (!ensure.ok) {
             showError(ensure.data.error_description || 'Could not register email.');
             return;
@@ -1126,12 +1258,20 @@
       });
 
       const params = new URLSearchParams(window.location.search);
+      const urlInvite = params.get('invite') || params.get('invitation_token');
       const urlMagicToken = params.get('magic_token') || params.get('token');
-      if (urlMagicToken) {
+      if (urlInvite) {
+        $('invite-token-input').value = urlInvite;
+        verifyInvitationToken(urlInvite);
+      } else if (urlMagicToken) {
+        $('invite-gate').hidden = true;
+        $('register-flow').hidden = false;
         switchMethod('magic');
         $('form-register-magic-verify').hidden = false;
         $('magic-token-input').value = urlMagicToken;
         verifyMagicToken(urlMagicToken);
+      } else {
+        lockToInvitationGate();
       }
     })();
   </script>

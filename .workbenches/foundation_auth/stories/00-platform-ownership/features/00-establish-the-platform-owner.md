@@ -2,11 +2,16 @@
 
 ## Context
 
-The platform is one login service instance. Its sole owner is the SuperAdmin.
-The deployer sets up the platform. The deployer uses a supported sign-in method and holds a startup-only setup secret.
-The configured owner address is the mailbox that receives the setup token. The deployer submits the token as proof of mailbox control.
-The main database holds the SuperAdmin record and its link to the generated main user identifier.
-A tenant is a separate group of users and access rules. The administration app gives the SuperAdmin access before any tenant exists.
+The platform is one login service instance.
+Its sole owner is the SuperAdmin.
+The deployer sets up the platform using a supported sign-in method, `PLATFORM_SETUP_SECRET`, and `PLATFORM_OWNER_EMAIL`.
+Deployment injects both secrets through `foundation_secrets` vault pointers or encrypted environment variables.
+Neither secret lives in `wrangler.toml`, hardcoded Rust defaults, or the main database.
+The configured owner address receives the setup token.
+The deployer submits the token to prove mailbox control.
+The main database holds the sole SuperAdmin record and links it to the generated main user identifier.
+While no SuperAdmin exists, web entry routes redirect to `/setup`.
+Once ownership closes, `/setup` closes permanently and the central platform app admits new members only through invitation or explicit addition.
 
 [Ownership decisions](../../../discovery/02-ownership-and-tenancy.md#establish-the-platform-owner)
 
@@ -52,7 +57,7 @@ Feature: Establish the platform owner
       Given Lee is the owner of the platform
       And Jo is signed in
       When Jo starts setup with the correct secret
-      Then the platform rejects setup and preserves Lee's sole ownership
+      Then the platform rejects setup and preserves sole ownership for Lee
 
   Rule: An unknown ownership state cannot open setup
 
@@ -76,62 +81,137 @@ Feature: Establish the platform owner
       Given the platform is ready and I am signed in and hold the token for my eligible setup
       When I complete first-time setup
       Then stored ownership contains neither the setup secret, its hash, or a separate used flag
+
+  Rule: Unclaimed instances gate all web entry routes to setup
+
+    Scenario: Web entry routes redirect to setup before ownership closes
+      Given the platform is ready and has no owner
+      When a visitor requests /, /login, /register, or /dashboard
+      Then the web app redirects every request to /setup
+      And the web app renders neither the login page nor the registration page
+
+    Scenario: Setup route redirects authenticated visitors to dashboard after ownership closes
+      Given Lee is the owner of the platform
+      And Lee holds an active session
+      When Lee requests /setup
+      Then the web app redirects permanently from /setup to /dashboard
+
+    Scenario: Setup route redirects unauthenticated visitors to login after ownership closes
+      Given Lee is the owner of the platform
+      When an unauthenticated visitor requests /setup
+      Then the web app redirects permanently from /setup to /login
+
+  Rule: Deployment secret and target owner email must exist and match
+
+    Scenario: Missing setup secret fails closed
+      Given the platform is ready with no owner and no configured PLATFORM_SETUP_SECRET
+      And Lee is signed in with the configured owner email
+      When Lee starts setup
+      Then the platform rejects setup with forbidden or unavailable status
+
+    Scenario: Missing owner email fails closed
+      Given the platform is ready with no owner and no configured PLATFORM_OWNER_EMAIL
+      And Lee is signed in
+      When Lee calls start_setup or establish_owner
+      Then the platform rejects both operations with forbidden status
+
+    Scenario: Mismatched signed-in email fails start and claim
+      Given the platform is ready with no owner and PLATFORM_OWNER_EMAIL targets Lee
+      And Jo is signed in with a different email address
+      When Jo calls start_setup or establish_owner
+      Then the platform rejects both operations with forbidden status
+
+  Rule: Captured email inspection stays restricted to the authenticated SuperAdmin
+
+    Scenario: Captured email inbox rejects unauthenticated and non-SuperAdmin callers
+      Given Lee is the owner of the platform and Jo is a regular member
+      When an unauthenticated caller or Jo requests /api/demo/outbox
+      Then /api/demo/outbox returns HTTP 401 unauthenticated and HTTP 403 for Jo
+
+    Scenario: Captured email inbox serves only the authenticated SuperAdmin
+      Given Lee is the authenticated SuperAdmin
+      When Lee requests /api/demo/outbox
+      Then /api/demo/outbox returns HTTP 200 with captured messages
+      And /setup, /login, and /register display zero captured email inbox controls
+
+  Rule: Central platform admission after setup requires invitation or explicit addition
+
+    Scenario: Central platform denies self-admission after setup closes
+      Given Lee is the owner of the platform
+      And Jo holds no central invitation or explicit grant
+      When Jo requests central administration access
+      Then the central platform denies access
 ```
 
 ## Verbs (actions)
 
 | Verb | Kind | Trigger | Effect |
 | --- | --- | --- | --- |
-| `start_setup` | Behaviour | A signed-in person supplies the setup secret. | Check ownership and the secret. Start mailbox proof and send the token to the configured owner address. |
-| `establish_owner` | Behaviour | The person submits the setup token. | Verify mailbox proof. Grant owner authority to the signed-in main user and close setup in one transaction. |
-| `read_ownership` | Entity observation | A caller checks ownership. | Report the owner and whether first-time setup is open. |
+| `start_setup` | Behaviour | A signed-in user matching `PLATFORM_OWNER_EMAIL` supplies `PLATFORM_SETUP_SECRET`. | Confirm open ownership, secret, and owner email match. Send a verification token to `PLATFORM_OWNER_EMAIL`. |
+| `establish_owner` | Behaviour | The signed-in user matching `PLATFORM_OWNER_EMAIL` submits the setup token. | Verify mailbox proof. Write the sole SuperAdmin record and close setup in one transaction. |
+| `read_ownership` | Entity observation | A caller checks ownership. | Report the owner, tenant count, and whether first-time setup is open. |
+| `gate_web_entry` | Boundary | A browser requests `/`, `/setup`, `/login`, `/register`, or `/dashboard`. | Redirect all unclaimed routes to `/setup`. After claim, redirect `/setup` to `/dashboard` or `/login`. |
+| `read_captured_outbox` | Boundary | A caller requests `/api/demo/outbox`. | Return Hypertext Transfer Protocol (HTTP) `401` unauthenticated, `403` for non-SuperAdmin users, and `200` only for the SuperAdmin. |
 
 ## Scope
 
 | Entity or value | Meaning | Writer or source |
 | --- | --- | --- |
-| SuperAdmin record | The record that identifies the sole owner of the instance. | Ownership writes the record. |
-| Setup state | The first-time setup state that follows from the available main database and its owner record. | Ownership determines the state from the record. |
-| Setup token | The proof value sent to the configured owner address for the setup attempt. | Ownership issues and checks the token. |
-| Setup secret and owner address | Startup input that identifies the allowed secret and mailbox for setup. | The deployer configures both values. |
+| SuperAdmin record | The Structured Query Language (SQL) record that identifies the sole owner. | Ownership writes the record. |
+| Setup state | The setup status derived from primary storage and the SuperAdmin record. | Ownership derives the state. |
+| Setup token | The proof value sent to `PLATFORM_OWNER_EMAIL` for the setup attempt. | Ownership issues and consumes the token. |
+| Setup secret and owner email | Startup inputs `PLATFORM_SETUP_SECRET` and `PLATFORM_OWNER_EMAIL`. | Injected via `foundation_secrets` vault pointers or encrypted deployment variables. |
+| Web setup gate | Entry routing for `/`, `/setup`, `/login`, `/register`, and `/dashboard`. | Web host enforces the gate before rendering any page. |
+| Captured email inbox | Inspection endpoint `/api/demo/outbox` for SuperAdmin email diagnostics. | Web host enforces SuperAdmin session authorization. |
+| Deployment manifest | `Sandboxfile`, `Sandboxfile.wrangler`, and `secrets.toml` vault pointers. | Deployed exclusively through `ewe_sandbox`. |
 
-Sign-in owns the main user and their sign-in state. Mail delivery sends the proof message on request.
-The administration app uses the established platform authority. Tenant management owns tenant creation and tenant access.
-Main membership owns admission by invitation or explicit addition after setup.
+Sign-in owns the main user and session state.
+Mail delivery sends proof messages through `foundation_email::EmailSender`.
+The administration app uses the established platform authority.
+Tenant management owns tenant creation and tenant access.
+After setup closes, central membership owns admission by invitation or explicit addition.
 
 ```mermaid
 stateDiagram-v2
-    state "Open setup" as Open
-    state "Closed setup" as Closed
-    state "Unconfirmed ownership" as Unknown
+    state "Open setup (/setup gate active)" as Open
+    state "Closed setup (/setup redirects away)" as Closed
+    state "Unconfirmed ownership (fail closed)" as Unknown
     Open --> Open: Start mailbox verification
     Open --> Closed: Establish the sole owner
-    Closed --> Closed: Reject new setup
-    Unknown --> Unknown: Reject setup
+    Closed --> Closed: Reject new setup and redirect /setup
+    Unknown --> Unknown: Reject setup with 503
 ```
 
-The state diagram shows how proof establishes ownership and when the platform rejects setup.
+The state diagram shows how proof establishes sole ownership and when the platform rejects setup.
 
 ## Laws
 
 | Law | Kind | Statement | Behaviour |
 | --- | --- | --- | --- |
-| L1 | Ordering | Sign in and supply the correct secret while setup is open to start proof at the configured mailbox. | B1 |
-| L2 | Atomicity and linkage | Valid mailbox proof links the sole SuperAdmin record to the signed-in main user and closes setup in one transaction. | B2 |
-| L3 | Atomicity | An incorrect secret fails before setup can grant authority or change the open ownership state. | B3 |
+| L1 | Ordering | Sign in and supply the correct secret while setup is open to start proof at `PLATFORM_OWNER_EMAIL`. | B1 |
+| L2 | Atomicity and linkage | Valid mailbox proof links the sole SuperAdmin record to the signed-in user and closes setup in one transaction. | B2 |
+| L3 | Atomicity | An incorrect secret fails before setup grants authority or changes open ownership state. | B3 |
 | L4 | Ordering | Owner authority requires completed mailbox proof. Incomplete proof leaves setup open. | B4 |
-| L5 | Freeze | Once the main database has a SuperAdmin record, first-time setup stays closed for that database. | B5 |
-| L6 | Ordering | The platform must confirm the main database has no owner before it opens setup. | B6 |
-| L7 | Bound | At most one competing claim can create the owner record. | B7 |
+| L5 | Freeze | Once the main database holds a SuperAdmin record, first-time setup stays closed for that database. | B5 |
+| L6 | Ordering | The platform confirms the main database has no owner before it opens setup. | B6 |
+| L7 | Bound | At most one competing claim creates the owner record. | B7 |
 | L8 | Bound | The main database stores zero copies of the setup secret, its hash, or a separate used flag. | B8 |
+| L9 | Bound | While no SuperAdmin exists, `/`, `/login`, `/register`, and `/dashboard` redirect to `/setup`. | B9 |
+| L10 | Freeze | After ownership closes, `/setup` redirects permanently to `/dashboard` when signed in or `/login` when signed out. | B10 |
+| L11 | Bound | Missing `PLATFORM_SETUP_SECRET` or `PLATFORM_OWNER_EMAIL` fails closed, and mismatched signed-in emails fail in `start_setup` and `establish_owner`. | B11 |
+| L12 | Bound | Neither secret appears in `wrangler.toml`, hardcoded Rust defaults, or the main database. Only vault pointers live in config. | B11, B13 |
+| L13 | Bound | `/api/demo/outbox` returns HTTP `401` unauthenticated, `403` for non-SuperAdmin users, and `200` only for the SuperAdmin. | B12 |
+| L14 | Bound | Cloudflare Worker deployments use `ewe_sandbox`, and post-setup central admission requires invitation or explicit addition. | B13, B14 |
 
 ### Verb order and repeats
 
 | Verb | Order and repeat |
 | --- | --- |
-| `start_setup` | A successful start enables mailbox proof. A start after ownership exists fails. A start grants no owner authority. |
-| `establish_owner` | Mailbox proof enables the claim. Claims compete for the one owner record. A claim after the winning claim cannot establish a second owner. |
-| `read_ownership` | A read changes no data. A read before the successful claim shows open setup. A read after the claim shows closed setup. |
+| `start_setup` | A valid start sends mailbox proof. A start after ownership closes fails. Missing or mismatched config fails closed. |
+| `establish_owner` | Valid mailbox proof and matching owner email enable the claim. Competing claims elect one winner. |
+| `read_ownership` | A read changes zero rows. A read reports open setup before claim and closed setup after claim. |
+| `gate_web_entry` | Every web entry redirects to `/setup` before claim and redirects `/setup` away after claim. |
+| `read_captured_outbox` | Every call checks session and SuperAdmin status before reading captured messages. |
 
 First-time setup has no operation that undoes ownership.
 
@@ -144,156 +224,61 @@ First-time setup has no operation that undoes ownership.
 | I3 | An available main database without an owner record allows first-time setup. An owner record closes setup. | L2, L3, L4, L5 |
 | I4 | Missing ownership confirmation cannot open setup or grant owner authority. | L6 |
 | I5 | The database holds neither the startup secret, its hash, nor a separate used flag. | L8 |
+| I6 | Unclaimed web instances serve only `/setup` and hide login and registration pages. | L9, L10 |
+| I7 | Missing `PLATFORM_SETUP_SECRET` or `PLATFORM_OWNER_EMAIL` fails closed, and mismatched emails fail start and claim. | L11 |
+| I8 | Secrets arrive only through `foundation_secrets` vault pointers or encrypted deployment variables, never `wrangler.toml` or defaults. | L12 |
+| I9 | `/api/demo/outbox` serves only the authenticated SuperAdmin and never renders on `/setup`, `/login`, or `/register`. | L13 |
+| I10 | Deployments run via `ewe_sandbox`, and post-setup central admission requires invitation or explicit addition. | L14 |
 
 ## Verification
 
 **Deterministic checks.**
 
-We run these commands locally before we push:
+Run these commands locally before pushing changes:
 
 ```bash
-cargo check -p <crate> --profile uat
-cargo clippy -p <crate> --profile uat --no-deps -- -D warnings
-cargo test -p <crate> --profile uat
-cargo hack check -p <crate> --profile uat --feature-powerset
-cargo hack test -p <crate> --profile uat --feature-powerset
+cargo check -p foundation_auth --profile uat
+cargo clippy -p foundation_auth --profile uat --no-deps -- -D warnings
+cargo test -p foundation_auth --profile uat --test multitenancy_specs --features server-test
+cargo hack check -p foundation_auth --profile uat --feature-powerset
 ```
 
-`cargo hack` runs every feature combination. A combination can expose a bug that one build hides.
-
-We run the crate's CI command:
+Run the crate Continuous Integration (CI) command:
 
 ```bash
-make ci-package PACKAGE=<crate>
+make ci-package PACKAGE=foundation_auth
 ```
 
-CI runs `cargo hack` through `foundation_ci`. CI must not catch a bug we can catch locally.
+Run the executable specification tests and web gate checks listed in the [technical plan](../plans/technicals/00-establish-the-platform-owner/core.md).
+We assessed Lean and Bend and add zero formal proofs.
+The executable specification and HTTP gate checks test every state transition.
 
-We run the executable specification tests in the Implementation section with each protocol driver.
-We assessed Lean and Bend. We do not add a formal proof. The laws are ownership state rules. The executable specification checks every state transition.
-
-**Agentic checks.** An agent runs the scenarios against the page. It checks the verification message, the administration access, and the rejection when setup is closed.
+**Agentic checks.**
+An agent runs the web gate, verification email, SuperAdmin administration, and `/api/demo/outbox` authorization checks against the live page.
 
 ## Code layout
 
 | Item | Where |
 | --- | --- |
-| `OwnershipService`, `UserId`, `Token`, `SetupStarted`, `OwnershipEstablished`, `SetupError`, `SetupState`, `Ownership` | `src/` |
-| Production ownership implementation | `src/` |
-| `Actor` (the example's names) | `tests/` |
-| `OwnershipProtocol`, `AcmeOwnershipProtocolDriver` | `tests/protocol_drivers/` |
-| `OwnershipSpec`, `UnknownOwnershipSpec`, `#[scenario]` methods, DSLs | `tests/` |
-| Test alias values | `tests/` |
-| `MailSender`, `SetupMail` | `src/` |
-| `MailStub` | `tests/stubs/` |
-| `service_rejects_an_incorrect_secret` | `tests/` |
+| `OwnershipService`, `SqlOwnershipService`, `SetupError`, `SetupState`, `Ownership` | `backends/foundation_auth/src/ownership.rs` |
+| HTTP ownership handlers (`platform_ownership_start`, `platform_ownership_claim`) | `backends/foundation_auth/src/server/handlers/multitenancy.rs` |
+| `SqlOwnershipProtocolDriver` | `backends/foundation_auth/tests/multitenancy/protocol_drivers.rs` |
+| `OwnershipSpec`, `#[scenario]` methods, Domain-Specific Language (DSL) | `backends/foundation_auth/tests/multitenancy/story_00_ownership.rs` |
+| HTTP fail-closed route tests | `backends/foundation_auth/tests/multitenancy/http_routes.rs` |
+| `EmailStub`, `UnavailableQueryStore` | `backends/foundation_auth/tests/multitenancy/stubs.rs` |
+| Welcome `/setup` web gate and SuperAdmin-only `/api/demo/outbox` | `backends/foundation_auth/examples/cf-multitenant-auth-app/src/lib.rs` |
+| Sandbox deployment and secret-free vault manifest | `backends/foundation_auth/examples/cf-multitenant-auth-app/Sandboxfile`, `Sandboxfile.wrangler`, `secrets.toml` |
 
-`src/` holds production code. It has no `#[scenario]`, no `#[specification]`,
-no protocol trait, no protocol driver, no DSL, no test actor names, and no test values.
-`tests/` holds the executable specification. It uses the service trait from `src/`,
-and it maps an `Actor` to a production `UserId`.
-
-The service uses `UserId`. The example uses `Actor::Lee` and `Actor::Jo` to name
-the people. The test maps each name to a `UserId`.
-
-The protocol driver creates the owner address and the secrets through an `Alias`.
-The alias is unique in the run, so the same test passes twice and in parallel.
-The email system is outside the feature. It has the `MailSender` port in `src/`
-and the `MailStub` in `tests/stubs/`.
-Run the scenarios against the real system. Stub only the email system outside its boundary.
+`src/` holds production code with zero `#[scenario]` attributes, zero protocol drivers, and zero test actor names.
+`tests/` holds the executable specification and maps test actors to production `UserId` values.
+Run all scenarios against the real SQL-backed service.
+Stub only external boundaries such as mail delivery.
 
 ## Implementation
 
-The implementation must meet these expectations:
+See the [technical plan](../plans/technicals/00-establish-the-platform-owner/core.md) for the full production module map, executable specification table, and verification commands.
+The implementation meets three expectations:
 
-1. Every scenario is in this feature's specification. Confirm it.
-2. Every scenario passes.
-3. Every scenario tests the verbs.
-
-The executable specification is not written yet.
-It will use protocol drivers that call the system under test.
-
-`OwnershipService` is the production interface. It uses `UserId`, not the test names.
-The executable specification will define a protocol seam and a driver for each protocol.
-Each driver calls the production service and observes the result.
-
-### `src/ownership.rs`
-
-```rust
-use derive_more::{Display, Error};
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UserId(String);
-
-impl UserId {
-    pub fn new(id: &str) -> Self {
-        Self(id.to_owned())
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Token(String);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SetupStarted {
-    pub recipient: String,
-    pub token: Token,
-}
-
-/// The message that the setup sends to the owner address.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SetupMail {
-    pub recipient: String,
-    pub token: Token,
-}
-
-/// The port for the email system, which is outside the system under test.
-pub trait MailSender {
-    fn send(&mut self, mail: SetupMail);
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OwnershipEstablished {
-    pub owner: UserId,
-}
-
-#[derive(Debug, Display, Error, PartialEq, Eq)]
-pub enum SetupError {
-    #[display("the setup secret is incorrect")]
-    IncorrectSecret,
-    #[display("the setup token is invalid")]
-    TokenInvalid,
-    #[display("first-time setup is closed")]
-    OwnershipClosed,
-    #[display("the ownership state cannot be confirmed")]
-    OwnershipUnknown,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SetupState {
-    Open,
-    Closed,
-    Unknown,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Ownership {
-    pub state: SetupState,
-    pub owner: Option<UserId>,
-    pub tenant_count: usize,
-}
-
-/// The production interface. It uses the production user identifier.
-pub trait OwnershipService {
-    fn start_setup(&mut self, actor: UserId, secret: &str) -> Result<SetupStarted, SetupError>;
-    fn establish_owner(
-        &mut self,
-        actor: UserId,
-        token: &Token,
-    ) -> Result<OwnershipEstablished, SetupError>;
-    fn read_ownership(&self) -> Ownership;
-}
-```
-
-
-Each driver translates a step and observes the result. It does not implement the service.
+1. Map every Gherkin scenario to an executable test.
+2. Pass every scenario against the real production service and HTTP routes.
+3. Verify every verb, error boundary, web redirect, and deployment rule.

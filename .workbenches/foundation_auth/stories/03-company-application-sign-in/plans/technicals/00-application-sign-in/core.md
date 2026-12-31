@@ -20,6 +20,8 @@ Cross-tenant and central administration access boundaries stay in `company_accou
 | Persistence and policy | Store tenant sessions and report permissions in Structured Query Language (SQL) via `foundation_db::QueryStore` and `foundation_cedar`. | `SqlAppSignInService<QS>` in `backends/foundation_auth/src/application_sign_in.rs` |
 | Simulated clock | Read session expiry timestamps from `foundation_context::Ctx` (`SimulatedClock` in tests) and `AppSessionConfig`. | `AppSessionConfig` and `SqlAppSignInProtocolDriver` |
 | Subject linkage | Match linked Google accounts by stable provider subject identifier so email changes keep the same tenant account. | `IdentityProviderStub` and `AppSignInMethod::Google` |
+| Deployment and secrets | Deploy Cloudflare Workers through `ewe_sandbox` (`Sandboxfile`, `Sandboxfile.wrangler`) using `foundation_secrets` vault pointers, `Binding::SendEmail` mail delivery, and SuperAdmin-only `/api/demo/outbox` inspection. | `cf-multitenant-auth-app/Sandboxfile`, `secrets.toml`, `cloudflare_binding.rs` |
+| Release gate tracking | Track independent tenant-app OpenID Connect (OIDC) verification, Durable Object (DO) restart persistence, authorization code replay rejection, and live social providers under [05-runtime-acceptance.md](../../../../../discovery/05-runtime-acceptance.md). | Release gate `UNVERIFIED` until live checks pass |
 | Error handling | Define typed error variants with `derive_more::{Display, Error}`. | `AppSignInError` |
 
 ## Code layout

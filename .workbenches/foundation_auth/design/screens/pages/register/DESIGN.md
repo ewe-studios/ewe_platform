@@ -9,6 +9,10 @@ This specification applies [DESIGN.md](../../../core/DESIGN.md) to the dedicated
 ## Purpose and Boundary
 
 `/register` creates new user accounts in `foundation_auth` and stays strictly separate from `/login`.
+Before SuperAdmin ownership is established, `GET /register` returns a Hypertext Transfer Protocol (HTTP) `302` redirect to `/setup`.
+After SuperAdmin ownership is established, `/register` enforces invitation-only admission and blocks public self-signup.
+Opening `GET /register` without a valid `?invite=<token>` displays an `"Invitation required"` gate with an invitation token input and a link back to `/login`.
+Opening `GET /register?invite=<token>` or submitting a valid pending invitation token unlocks all four registration methods bound to the invited email address.
 Existing users navigate to `/login` through the footer link.
 `/register` never renders a captured email inbox drawer and never calls `/api/demo/outbox`.
 

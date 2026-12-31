@@ -242,16 +242,18 @@ pub async fn platform_ownership_start<KV: KeyValueStore + Clone>(
     let user = storage::find_user_by_id(storage.query_store.as_ref(), &caller.subject)
         .await?
         .ok_or_else(|| IdpError::Unauthorized("Account not found".into()))?;
-    let owner_email = if let Some(configured) = config.platform_owner_email.as_deref() {
-        if !user.email.eq_ignore_ascii_case(configured) {
-            return Err(IdpError::Forbidden(
-                "Signed-in user does not match configured owner email".into(),
-            ));
-        }
-        configured.to_string()
-    } else {
-        user.email.clone()
-    };
+    let configured = config
+        .platform_owner_email
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| IdpError::Forbidden("Platform owner email is not configured".into()))?;
+    if !user.email.eq_ignore_ascii_case(configured) {
+        return Err(IdpError::Forbidden(
+            "Signed-in user does not match configured owner email".into(),
+        ));
+    }
+    let owner_email = configured.to_string();
 
     let body: StartOwnershipRequest = parse_json_body(req)?;
     let ownership_cfg = OwnershipConfig::default()
@@ -299,10 +301,18 @@ pub async fn platform_ownership_claim<KV: KeyValueStore + Clone>(
     let user = storage::find_user_by_id(storage.query_store.as_ref(), &caller.subject)
         .await?
         .ok_or_else(|| IdpError::Unauthorized("Account not found".into()))?;
-    let owner_email = config
+    let configured = config
         .platform_owner_email
-        .clone()
-        .unwrap_or_else(|| user.email.clone());
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| IdpError::Forbidden("Platform owner email is not configured".into()))?;
+    if !user.email.eq_ignore_ascii_case(configured) {
+        return Err(IdpError::Forbidden(
+            "Signed-in user does not match configured owner email".into(),
+        ));
+    }
+    let owner_email = configured.to_string();
 
     let body: ClaimOwnershipRequest = parse_json_body(req)?;
     let ownership_cfg = OwnershipConfig::default()

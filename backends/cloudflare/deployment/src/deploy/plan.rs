@@ -137,6 +137,17 @@ pub enum Binding {
         /// The value.
         value: String,
     },
+    /// A Cloudflare Email Sending (`[[send_email]]`) binding.
+    SendEmail {
+        /// The binding name, for example `SEND_EMAIL`.
+        name: String,
+        /// An optional single allowed destination email address.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        destination_address: Option<String>,
+        /// An optional list of allowed destination email addresses.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        allowed_destination_addresses: Vec<String>,
+    },
 }
 
 impl Binding {
@@ -150,7 +161,8 @@ impl Binding {
             | Self::R2 { name, .. }
             | Self::Ai { name }
             | Self::Service { name, .. }
-            | Self::PlainText { name, .. } => name,
+            | Self::PlainText { name, .. }
+            | Self::SendEmail { name, .. } => name,
         }
     }
 
@@ -462,6 +474,7 @@ pub fn validate(plan: &DeploymentPlan) -> Result<(), DeployError> {
         ));
     }
     for (index, binding) in plan.bindings.iter().enumerate() {
+        validate_binding(binding)?;
         if plan.bindings[..index]
             .iter()
             .any(|other| other.name() == binding.name())
@@ -572,6 +585,49 @@ pub fn validate_plans(plans: &[DeploymentPlan]) -> Result<(), DeployError> {
                     ),
                 ));
             }
+        }
+    }
+    Ok(())
+}
+
+/// Validates binding-specific rules.
+fn validate_binding(binding: &Binding) -> Result<(), DeployError> {
+    if let Binding::SendEmail {
+        name,
+        destination_address,
+        allowed_destination_addresses,
+    } = binding
+    {
+        if name.trim().is_empty() {
+            return Err(invalid("bindings", "the send_email binding name is empty"));
+        }
+        if destination_address.is_some() && !allowed_destination_addresses.is_empty() {
+            return Err(invalid(
+                "bindings",
+                &format!(
+                    "the send_email binding {name} cannot set both destination_address and allowed_destination_addresses"
+                ),
+            ));
+        }
+        if destination_address
+            .as_deref()
+            .is_some_and(|address| address.trim().is_empty())
+        {
+            return Err(invalid(
+                "bindings",
+                &format!("the send_email binding {name} has an empty destination_address"),
+            ));
+        }
+        if allowed_destination_addresses
+            .iter()
+            .any(|address| address.trim().is_empty())
+        {
+            return Err(invalid(
+                "bindings",
+                &format!(
+                    "the send_email binding {name} has an empty entry in allowed_destination_addresses"
+                ),
+            ));
         }
     }
     Ok(())

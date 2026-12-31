@@ -1,6 +1,7 @@
 // End-to-end service acceptance tests for cf-multitenant-auth-app on Miniflare + D1.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,6 +12,7 @@ const RP_ID = 'localhost';
 const STRONG_PASS = 'ValidPass123!';
 const NEW_PASS = 'UpdatedPass456!';
 const SETUP_SECRET = 'demo-deployer-secret';
+const OWNER_EMAIL = 'owner@platform.test';
 
 // ===========================================================================
 // RFC 4648 Base32 + RFC 6238 TOTP helper (SHA-1, 6 digits, 30-second step)
@@ -217,6 +219,7 @@ async function runTests() {
     d1Databases: { DB: 'test-multitenant-db' },
     bindings: {
       PLATFORM_SETUP_SECRET: SETUP_SECRET,
+      PLATFORM_OWNER_EMAIL: OWNER_EMAIL,
       EMAIL_FROM: 'auth@ewetumo.com',
     },
     compatibilityDate: '2026-05-12',
@@ -291,6 +294,8 @@ async function runTests() {
     assert.equal(health.json.database, 'd1');
     assert.equal(health.json.email_binding_configured, false);
     assert.equal(health.json.email_from, 'auth@ewetumo.com');
+    assert.equal(health.json.setup_secret_configured, true);
+    assert.equal(health.json.owner_email_configured, true);
     assert.ok(health.json.migrations_applied >= 31, `expected >= 31 migrations, got ${health.json.migrations_applied}`);
 
     const discovery = await reqJson('GET', '/.well-known/openid-configuration');
@@ -313,7 +318,23 @@ async function runTests() {
 
     const unauthUsers = await reqJson('GET', '/api/demo/users');
     assert.equal(unauthUsers.status, 401);
-    pass('1. Health check, OIDC discovery, JWKS, and unauthenticated 401 guards');
+    // Before SuperAdmin exists, /, /login, /register, and /dashboard must all 302 to /setup.
+    for (const gatedPath of ['/', '/login', '/register', '/dashboard']) {
+      const gated = await reqJson('GET', gatedPath);
+      assert.equal(gated.status, 302, `${gatedPath} must redirect to /setup before SuperAdmin exists`);
+      assert.equal(gated.res.headers.get('location'), '/setup');
+    }
+
+    const setupBefore = await reqJson('GET', '/setup');
+    assert.equal(setupBefore.status, 200);
+    assert.ok((setupBefore.res.headers.get('content-type') || '').includes('text/html'));
+    assert.ok(setupBefore.json.raw.includes('Welcome, SuperAdmin'));
+    assert.ok(!setupBefore.json.raw.includes(SETUP_SECRET), '/setup must never leak bootstrap secret');
+    assert.ok(!setupBefore.json.raw.includes('Captured Email Inbox'), '/setup must not include Captured Email Inbox');
+    assert.ok(!setupBefore.json.raw.includes('/api/demo/outbox'), '/setup must not call /api/demo/outbox');
+    assert.ok(!setupBefore.json.raw.includes('href="/login"'), '/setup must not link to /login');
+    assert.ok(!setupBefore.json.raw.includes('href="/register"'), '/setup must not link to /register');
+    pass('1. Health check, OIDC discovery, JWKS, 401 guards, and pre-SuperAdmin /setup gate');
 
     // -----------------------------------------------------------------------
     // 2. Password registration, login, /api/demo/me, logout, password reset
@@ -347,6 +368,13 @@ async function runTests() {
     const aliceOutbox = await reqJson('GET', '/api/demo/outbox', undefined, loginAlice.cookie);
     assert.equal(aliceOutbox.status, 403);
     assert.equal(aliceOutbox.json.error, 'forbidden');
+
+    // Even when a user is signed in before SuperAdmin exists, /, /login, /register, /dashboard still gate to /setup.
+    for (const gatedPath of ['/', '/login', '/register', '/dashboard']) {
+      const gatedAuth = await reqJson('GET', gatedPath, undefined, loginAlice.cookie);
+      assert.equal(gatedAuth.status, 302, `signed-in ${gatedPath} must still gate to /setup before SuperAdmin exists`);
+      assert.equal(gatedAuth.res.headers.get('location'), '/setup');
+    }
 
     const logoutAlice = await reqJson('POST', '/auth/v1/oidc/logout', {}, loginAlice.cookie);
     assert.equal(logoutAlice.status, 200);
@@ -526,7 +554,18 @@ async function runTests() {
     assert.equal(ownInitial.json.state, 'open');
     assert.equal(ownInitial.json.owner, null);
 
-    const ownerEmail = 'owner@platform.test';
+    const ownerEmail = OWNER_EMAIL;
+
+    // A signed-in user whose email does not match PLATFORM_OWNER_EMAIL is rejected even with the right secret.
+    const wrongOwnerStart = await reqJson(
+      'POST',
+      '/auth/v1/platform/ownership/start',
+      { secret: SETUP_SECRET },
+      mfaFinish.cookie,
+    );
+    assert.equal(wrongOwnerStart.status, 403);
+    assert.ok(String(wrongOwnerStart.json.error_description || '').includes('does not match configured owner email'));
+
     const regOwner = await reqJson('POST', '/auth/v1/users/register', {
       email: ownerEmail,
       password: STRONG_PASS,
@@ -595,13 +634,22 @@ async function runTests() {
     assert.equal(meOwner.json.is_super_admin, true);
     assert.equal(meOwner.json.role, 'super_admin');
 
+    // Once SuperAdmin ownership is claimed, /setup permanently closes (302 -> /dashboard or /login).
+    const setupClosedSignedIn = await reqJson('GET', '/setup', undefined, ownerCookie);
+    assert.equal(setupClosedSignedIn.status, 302);
+    assert.equal(setupClosedSignedIn.res.headers.get('location'), '/dashboard');
+
+    const setupClosedSignedOut = await reqJson('GET', '/setup');
+    assert.equal(setupClosedSignedOut.status, 302);
+    assert.equal(setupClosedSignedOut.res.headers.get('location'), '/login');
+
     // Once SuperAdmin ownership is claimed, /api/demo/outbox returns HTTP 200.
     const superAdminOutbox = await reqJson('GET', '/api/demo/outbox', undefined, ownerCookie);
     assert.equal(superAdminOutbox.status, 200);
     assert.ok(Array.isArray(superAdminOutbox.json.emails) && superAdminOutbox.json.emails.length >= 4);
     assert.equal(superAdminOutbox.json.emails[0].delivery_status, 'captured');
     assert.equal(superAdminOutbox.json.emails[0].delivery_error, null);
-    pass('7. Story 00 Platform Ownership setup, claim, closed gate, and SuperAdmin outbox access');
+    pass('7. Story 00 Platform Ownership setup, claim, closed /setup gate, and SuperAdmin outbox access');
 
     // -----------------------------------------------------------------------
     // 8. Story 02 Multi-Tenancy: create tenants, appoint & transfer TenantOwner,
@@ -629,20 +677,30 @@ async function runTests() {
     assert.equal(listTenants.status, 200);
     assert.equal(listTenants.json.tenants.length, 2);
 
-    // Register Sam and Pat for TenantOwner appointment + atomic transfer.
-    const regSam = await reqJson('POST', '/auth/v1/users/register', {
-      email: 'sam@acme.test',
-      password: STRONG_PASS,
-      preferred_username: 'sam',
-    });
+    // SuperAdmin explicitly adds Sam and Pat for TenantOwner appointment + atomic transfer.
+    const regSam = await reqJson(
+      'POST',
+      '/auth/v1/users/register',
+      {
+        email: 'sam@acme.test',
+        password: STRONG_PASS,
+        preferred_username: 'sam',
+      },
+      ownerCookie,
+    );
     assert.equal(regSam.status, 200);
     const samId = regSam.json.id;
 
-    const regPat = await reqJson('POST', '/auth/v1/users/register', {
-      email: 'pat@acme.test',
-      password: STRONG_PASS,
-      preferred_username: 'pat',
-    });
+    const regPat = await reqJson(
+      'POST',
+      '/auth/v1/users/register',
+      {
+        email: 'pat@acme.test',
+        password: STRONG_PASS,
+        preferred_username: 'pat',
+      },
+      ownerCookie,
+    );
     assert.equal(regPat.status, 200);
     const patId = regPat.json.id;
 
@@ -873,15 +931,93 @@ async function runTests() {
     const registerPage = await reqJson('GET', '/register');
     assert.equal(registerPage.status, 200);
     assert.ok((registerPage.res.headers.get('content-type') || '').includes('text/html'));
+    assert.ok(registerPage.json.raw.includes('Invitation required'), '/register must show Invitation required gate');
     assert.ok(!registerPage.json.raw.includes('Captured Email Inbox'), '/register must not include Captured Email Inbox');
     assert.ok(!registerPage.json.raw.includes('/api/demo/outbox'), '/register must not call /api/demo/outbox');
 
-    // Passkey-first registration for a brand-new user (no password required).
+    // After SuperAdmin ownership is established, uninvited public self-signup is rejected with 403 invitation_required.
+    for (const [uninvitedPath, uninvitedBody] of [
+      ['/auth/v1/users/register', { email: 'stranger@example.com', password: STRONG_PASS }],
+      ['/auth/v1/register', { email: 'stranger2@example.com', password: STRONG_PASS }],
+      ['/api/demo/passkey-register/start', { email: 'stranger-pk@example.com', name: 'Key' }],
+      ['/api/demo/email-register', { email: 'stranger-mail@example.com' }],
+    ]) {
+      const rejected = await reqJson('POST', uninvitedPath, uninvitedBody);
+      assert.equal(rejected.status, 403, `Uninvited ${uninvitedPath} must return 403`);
+      assert.equal(rejected.json.error, 'invitation_required');
+    }
+
+    const badInviteVerify = await reqJson('GET', '/api/demo/invitations/verify?token=not-a-valid-token');
+    assert.equal(badInviteVerify.status, 403);
+    assert.equal(badInviteVerify.json.error, 'invitation_required');
+
+    // Create an active tenant `gamma`, appoint owner as TenantOwner, and issue pending invitations.
+    const createGamma = await reqJson(
+      'POST',
+      '/auth/v1/tenants',
+      { id: 'gamma', subdomain: 'gamma', name: 'Gamma Invited' },
+      ownerCookie,
+    );
+    assert.equal(createGamma.status, 200);
+
+    const appointGammaOwner = await reqJson(
+      'POST',
+      '/auth/v1/tenants/gamma/owner',
+      { account_id: ownerId },
+      ownerCookie,
+    );
+    assert.equal(appointGammaOwner.status, 200);
+
+    async function inviteAndExtractToken(recipientEmail) {
+      const inv = await reqJson(
+        'POST',
+        '/auth/v1/tenants/gamma/invitations',
+        { email: recipientEmail, role: 'ordinary_member' },
+        ownerCookie,
+      );
+      assert.equal(inv.status, 200);
+      const mail = await latestEmailForSuperAdmin(ownerCookie, recipientEmail, 'Invitation to join gamma');
+      const match = mail.text_body.match(/Mailbox proof:\s*([A-Za-z0-9_-]+)/i);
+      assert.ok(match, `invitation proof missing for ${recipientEmail}`);
+      return match[1];
+    }
+
+    // Invited password registration with a valid invitation_token succeeds and activates membership.
+    const invitedPwEmail = 'invited-pw@example.com';
+    const invitedPwToken = await inviteAndExtractToken(invitedPwEmail);
+    const verifyInvRes = await reqJson(
+      'GET',
+      `/api/demo/invitations/verify?token=${encodeURIComponent(invitedPwToken)}`,
+    );
+    assert.equal(verifyInvRes.status, 200);
+    assert.equal(verifyInvRes.json.valid, true);
+    assert.equal(verifyInvRes.json.email, invitedPwEmail);
+    assert.equal(verifyInvRes.json.tenant_id, 'gamma');
+
+    const invitedPwReg = await reqJson('POST', '/auth/v1/users/register', {
+      email: invitedPwEmail,
+      password: STRONG_PASS,
+      invitation_token: invitedPwToken,
+    });
+    assert.equal(invitedPwReg.status, 200);
+
+    // Reusing the already-consumed invitation token fails with 403 invitation_required.
+    const replayInvite = await reqJson('POST', '/auth/v1/users/register', {
+      email: invitedPwEmail,
+      password: STRONG_PASS,
+      invitation_token: invitedPwToken,
+    });
+    assert.equal(replayInvite.status, 403);
+    assert.equal(replayInvite.json.error, 'invitation_required');
+
+    // Invited passkey-first registration for a brand-new user (no password required).
     const pkFirstEmail = 'pkfirst@example.com';
+    const pkFirstInviteToken = await inviteAndExtractToken(pkFirstEmail);
     const pkFirstAuth = createEs256Authenticator();
     const pkFirstStart = await reqJson('POST', '/api/demo/passkey-register/start', {
       email: pkFirstEmail,
       name: 'MacBook Touch ID',
+      invitation_token: pkFirstInviteToken,
     });
     assert.equal(pkFirstStart.status, 200);
     assert.ok(pkFirstStart.json.session);
@@ -908,6 +1044,7 @@ async function runTests() {
     const dashAuth = await reqJson('GET', '/dashboard', undefined, pkFirstFin.cookie);
     assert.equal(dashAuth.status, 200);
     assert.ok((dashAuth.res.headers.get('content-type') || '').includes('text/html'));
+    assert.ok(!dashAuth.json.raw.includes(SETUP_SECRET), '/dashboard must never leak bootstrap secret');
 
     const mePkFirst = await reqJson('GET', '/api/demo/me', undefined, pkFirstFin.cookie);
     assert.equal(mePkFirst.status, 200);
@@ -980,9 +1117,13 @@ async function runTests() {
     });
     assert.equal(pwLoginAfterSet.status, 202);
 
-    // Email-first registration with Magic Link and 6-digit OTP.
+    // Invited email-first registration with Magic Link and 6-digit OTP.
     const mlRegEmail = 'magic-new@example.com';
-    const ensureMl = await reqJson('POST', '/api/demo/email-register', { email: mlRegEmail });
+    const mlInviteToken = await inviteAndExtractToken(mlRegEmail);
+    const ensureMl = await reqJson('POST', '/api/demo/email-register', {
+      email: mlRegEmail,
+      invitation_token: mlInviteToken,
+    });
     assert.equal(ensureMl.status, 200);
     const reqMlNew = await reqJson('POST', '/auth/v1/magic-link/request', { email: mlRegEmail });
     assert.equal(reqMlNew.status, 202);
@@ -993,7 +1134,11 @@ async function runTests() {
     assert.ok(verMlNew.cookie.includes('session_token='));
 
     const otpRegEmail = 'otp-new@example.com';
-    const ensureOtp = await reqJson('POST', '/api/demo/email-register', { email: otpRegEmail });
+    const otpInviteToken = await inviteAndExtractToken(otpRegEmail);
+    const ensureOtp = await reqJson('POST', '/api/demo/email-register', {
+      email: otpRegEmail,
+      invitation_token: otpInviteToken,
+    });
     assert.equal(ensureOtp.status, 200);
     const reqOtpNew = await reqJson('POST', '/auth/v1/email-otp/request', { email: otpRegEmail });
     assert.equal(reqOtpNew.status, 202);
@@ -1011,7 +1156,7 @@ async function runTests() {
     assert.equal(invList.status, 200);
     assert.ok(Array.isArray(invList.json.invitations) && invList.json.invitations.length >= 1);
 
-    pass('11. Separated routes, passkey-first & email-first registration, password/set, and invitations list');
+    pass('11. Invitation-only registration gate, invited 4-method onboarding, password/set, and invitations list');
 
     // -----------------------------------------------------------------------
     // 12. Per-request Cloudflare SEND_EMAIL binding forwarding & address format
@@ -1061,6 +1206,7 @@ async function runTests() {
       d1Databases: { DB: 'test-multitenant-email-db' },
       bindings: {
         PLATFORM_SETUP_SECRET: SETUP_SECRET,
+        PLATFORM_OWNER_EMAIL: OWNER_EMAIL,
         EMAIL_FROM: 'auth@ewetumo.com',
       },
       compatibilityDate: '2026-05-12',
@@ -1138,7 +1284,318 @@ async function runTests() {
     }
     pass('12. Per-request Cloudflare SEND_EMAIL forwards plain string addresses and records sent/failed status');
 
-    console.log(`\nALL SERVICE ACCEPTANCE TESTS PASSED (${passed}/12 groups)`);
+    // -----------------------------------------------------------------------
+    // 13. Fail-closed PLATFORM_SETUP_SECRET & PLATFORM_OWNER_EMAIL:
+    //     pointer vars in wrangler.toml, 503 when unbound, SECRETS_VAULT pull
+    // -----------------------------------------------------------------------
+    const wranglerText = fs.readFileSync(path.join(__dirname, 'wrangler.toml'), 'utf8');
+    assert.ok(
+      !/^\s*PLATFORM_SETUP_SECRET\s*=/m.test(wranglerText),
+      'wrangler.toml must never define PLATFORM_SETUP_SECRET',
+    );
+    assert.ok(
+      !/^\s*PLATFORM_OWNER_EMAIL\s*=/m.test(wranglerText),
+      'wrangler.toml must never define PLATFORM_OWNER_EMAIL',
+    );
+    assert.ok(
+      !wranglerText.includes(SETUP_SECRET),
+      'wrangler.toml must never contain any hardcoded setup secret value',
+    );
+    for (const pointerLine of [
+      'SECRETS_ENVIRONMENT = "prod"',
+      'SECRETS_VAULT_NAME = "auth-prod"',
+      'SECRETS_SETUP_SECRET_KEY = "bootstrap/PLATFORM_SETUP_SECRET"',
+      'SECRETS_OWNER_EMAIL_KEY = "bootstrap/PLATFORM_OWNER_EMAIL"',
+    ]) {
+      assert.ok(wranglerText.includes(pointerLine), `wrangler.toml missing non-secret pointer: ${pointerLine}`);
+    }
+
+    const secretsManifest = fs.readFileSync(path.join(__dirname, 'secrets.toml'), 'utf8');
+    for (const marker of [
+      '[dev]',
+      'vault = "auth-dev"',
+      '[prod]',
+      'vault = "auth-prod"',
+      'PLATFORM_SETUP_SECRET = "bootstrap/PLATFORM_SETUP_SECRET"',
+      'PLATFORM_OWNER_EMAIL = "bootstrap/PLATFORM_OWNER_EMAIL"',
+      'SESSION_SIGNING_SECRET = "auth/SESSION_SIGNING_SECRET"',
+      'TOTP_ENCRYPTION_KEY = "auth/TOTP_ENCRYPTION_KEY"',
+    ]) {
+      assert.ok(secretsManifest.includes(marker), `secrets.toml missing marker: ${marker}`);
+    }
+    assert.ok(!secretsManifest.includes(SETUP_SECRET), 'secrets.toml must stay secret-free');
+
+    const sandboxfileText = fs.readFileSync(path.join(__dirname, 'Sandboxfile'), 'utf8');
+    assert.ok(sandboxfileText.includes('FROM ewe/Cloudflare:0.5.0'), 'Sandboxfile must use ewe/Cloudflare:0.5.0');
+    const sandboxfileWranglerText = fs.readFileSync(path.join(__dirname, 'Sandboxfile.wrangler'), 'utf8');
+    assert.ok(
+      sandboxfileWranglerText.includes('FROM Cloudflare/wrangler:4.170.0'),
+      'Sandboxfile.wrangler must use Cloudflare/wrangler:4.170.0',
+    );
+
+    // 13a. Missing PLATFORM_SETUP_SECRET fails closed with HTTP 503 (never accepts demo-deployer-secret).
+    const unboundSecretOptions = {
+      modulesRoot: path.join(__dirname, 'build'),
+      modules: [
+        { type: 'ESModule', path: path.join(__dirname, 'build/index.js') },
+        { type: 'CompiledWasm', path: path.join(__dirname, 'build/index_bg.wasm') },
+      ],
+      d1Databases: { DB: 'test-multitenant-no-secret-db' },
+      bindings: {
+        EMAIL_FROM: 'auth@ewetumo.com',
+        PLATFORM_OWNER_EMAIL: 'unbound-owner@demo.test',
+      },
+      compatibilityDate: '2026-05-12',
+    };
+    const mfUnboundSecret = new Miniflare(
+      typeof convertV4MiniflareOptions === 'function'
+        ? convertV4MiniflareOptions(unboundSecretOptions)
+        : unboundSecretOptions,
+    );
+    try {
+      const hRes = await mfUnboundSecret.dispatchFetch(`${BASE_URL}/api/demo/health`);
+      assert.equal(hRes.status, 200);
+      const hJson = await hRes.json();
+      assert.equal(hJson.setup_secret_configured, false);
+      assert.equal(hJson.owner_email_configured, true);
+
+      const regRes = await mfUnboundSecret.dispatchFetch(`${BASE_URL}/auth/v1/users/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL },
+        body: JSON.stringify({ email: 'unbound-owner@demo.test', password: STRONG_PASS }),
+      });
+      assert.equal(regRes.status, 200);
+
+      const loginRes = await mfUnboundSecret.dispatchFetch(`${BASE_URL}/auth/v1/oidc/authorize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL },
+        body: JSON.stringify({ email: 'unbound-owner@demo.test', password: STRONG_PASS }),
+      });
+      assert.equal(loginRes.status, 202);
+      const unboundCookie = extractCookieHeader(loginRes);
+
+      const startUnbound = await mfUnboundSecret.dispatchFetch(
+        `${BASE_URL}/auth/v1/platform/ownership/start`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Origin: BASE_URL,
+            Cookie: unboundCookie,
+          },
+          body: JSON.stringify({ secret: SETUP_SECRET }),
+        },
+      );
+      assert.equal(startUnbound.status, 503);
+      const startUnboundJson = await startUnbound.json();
+      assert.equal(startUnboundJson.error, 'service_unavailable');
+      assert.ok(
+        String(startUnboundJson.error_description || '').includes('PLATFORM_SETUP_SECRET is not configured'),
+      );
+
+      const ownCheck = await mfUnboundSecret.dispatchFetch(`${BASE_URL}/auth/v1/platform/ownership`);
+      const ownJson = await ownCheck.json();
+      assert.equal(ownJson.state, 'open');
+      assert.equal(ownJson.owner, null);
+    } finally {
+      await mfUnboundSecret.dispose();
+    }
+
+    // 13b. Missing PLATFORM_OWNER_EMAIL fails closed with HTTP 503 even when PLATFORM_SETUP_SECRET is set.
+    const unboundEmailOptions = {
+      modulesRoot: path.join(__dirname, 'build'),
+      modules: [
+        { type: 'ESModule', path: path.join(__dirname, 'build/index.js') },
+        { type: 'CompiledWasm', path: path.join(__dirname, 'build/index_bg.wasm') },
+      ],
+      d1Databases: { DB: 'test-multitenant-no-owner-email-db' },
+      bindings: {
+        EMAIL_FROM: 'auth@ewetumo.com',
+        PLATFORM_SETUP_SECRET: SETUP_SECRET,
+      },
+      compatibilityDate: '2026-05-12',
+    };
+    const mfUnboundEmail = new Miniflare(
+      typeof convertV4MiniflareOptions === 'function'
+        ? convertV4MiniflareOptions(unboundEmailOptions)
+        : unboundEmailOptions,
+    );
+    try {
+      const hRes = await mfUnboundEmail.dispatchFetch(`${BASE_URL}/api/demo/health`);
+      assert.equal(hRes.status, 200);
+      const hJson = await hRes.json();
+      assert.equal(hJson.setup_secret_configured, true);
+      assert.equal(hJson.owner_email_configured, false);
+
+      const regRes = await mfUnboundEmail.dispatchFetch(`${BASE_URL}/auth/v1/users/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL },
+        body: JSON.stringify({ email: 'no-owner-cfg@demo.test', password: STRONG_PASS }),
+      });
+      assert.equal(regRes.status, 200);
+      const loginRes = await mfUnboundEmail.dispatchFetch(`${BASE_URL}/auth/v1/oidc/authorize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL },
+        body: JSON.stringify({ email: 'no-owner-cfg@demo.test', password: STRONG_PASS }),
+      });
+      assert.equal(loginRes.status, 202);
+      const cookie = extractCookieHeader(loginRes);
+
+      const startNoOwnerEmail = await mfUnboundEmail.dispatchFetch(
+        `${BASE_URL}/auth/v1/platform/ownership/start`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: BASE_URL, Cookie: cookie },
+          body: JSON.stringify({ secret: SETUP_SECRET }),
+        },
+      );
+      assert.equal(startNoOwnerEmail.status, 503);
+      const startJson = await startNoOwnerEmail.json();
+      assert.equal(startJson.error, 'service_unavailable');
+      assert.ok(String(startJson.error_description || '').includes('PLATFORM_OWNER_EMAIL is not configured'));
+    } finally {
+      await mfUnboundEmail.dispose();
+    }
+
+    // 13c. Optional SECRETS_VAULT Service Binding resolves BOTH PLATFORM_SETUP_SECRET and PLATFORM_OWNER_EMAIL.
+    const VAULT_SECRET = 'vault-pulled-bootstrap-secret-999';
+    const VAULT_OWNER_EMAIL = 'vault-owner@demo.test';
+    const VAULT_TOKEN = 'vault-service-bearer-token';
+    const vaultMockWorkerScript = `
+      export default {
+        async fetch(request) {
+          const url = new URL(request.url);
+          const auth = request.headers.get('Authorization') || '';
+          if (auth !== 'Bearer ${VAULT_TOKEN}') {
+            return new Response(JSON.stringify({ error: 'unauthorized' }), {
+              status: 401,
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          if (request.method === 'POST' && url.pathname === '/internal/vaults/auth-prod/secrets/pull') {
+            const payload = await request.json();
+            const toml = String(payload.manifest_toml || '');
+            if (
+              payload.env === 'prod' &&
+              toml.includes('bootstrap/PLATFORM_SETUP_SECRET') &&
+              toml.includes('bootstrap/PLATFORM_OWNER_EMAIL')
+            ) {
+              return new Response(JSON.stringify({
+                env: {
+                  PLATFORM_SETUP_SECRET: '${VAULT_SECRET}',
+                  PLATFORM_OWNER_EMAIL: '${VAULT_OWNER_EMAIL}',
+                },
+              }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+              });
+            }
+          }
+          return new Response(JSON.stringify({ error: 'not_found' }), {
+            status: 404,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        },
+      };
+    `;
+    const vaultBoundOptions = {
+      workers: [
+        {
+          name: 'auth-app',
+          modulesRoot: path.join(__dirname, 'build'),
+          modules: [
+            { type: 'ESModule', path: path.join(__dirname, 'build/index.js') },
+            { type: 'CompiledWasm', path: path.join(__dirname, 'build/index_bg.wasm') },
+          ],
+          d1Databases: { DB: 'test-multitenant-vault-db' },
+          bindings: {
+            EMAIL_FROM: 'auth@ewetumo.com',
+            SECRETS_ENVIRONMENT: 'prod',
+            SECRETS_VAULT_NAME: 'auth-prod',
+            SECRETS_SETUP_SECRET_KEY: 'bootstrap/PLATFORM_SETUP_SECRET',
+            SECRETS_OWNER_EMAIL_KEY: 'bootstrap/PLATFORM_OWNER_EMAIL',
+            SECRETS_VAULT_TOKEN: VAULT_TOKEN,
+          },
+          serviceBindings: {
+            SECRETS_VAULT: 'mock-secrets-vault',
+          },
+          compatibilityDate: '2026-05-12',
+        },
+        {
+          name: 'mock-secrets-vault',
+          modules: true,
+          script: vaultMockWorkerScript,
+          compatibilityDate: '2026-05-12',
+        },
+      ],
+    };
+    const mfVault = new Miniflare(
+      typeof convertV4MiniflareOptions === 'function'
+        ? convertV4MiniflareOptions(vaultBoundOptions)
+        : vaultBoundOptions,
+    );
+    try {
+      const vhRes = await mfVault.dispatchFetch(`${BASE_URL}/api/demo/health`);
+      assert.equal(vhRes.status, 200);
+      const vhJson = await vhRes.json();
+      assert.equal(vhJson.setup_secret_configured, true);
+      assert.equal(vhJson.owner_email_configured, true);
+
+      // Register both an intruder and the vault-configured owner.
+      for (const email of ['intruder@demo.test', VAULT_OWNER_EMAIL]) {
+        const reg = await mfVault.dispatchFetch(`${BASE_URL}/auth/v1/users/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: BASE_URL },
+          body: JSON.stringify({ email, password: STRONG_PASS }),
+        });
+        assert.equal(reg.status, 200);
+      }
+
+      const intrLogin = await mfVault.dispatchFetch(`${BASE_URL}/auth/v1/oidc/authorize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL },
+        body: JSON.stringify({ email: 'intruder@demo.test', password: STRONG_PASS }),
+      });
+      const intrCookie = extractCookieHeader(intrLogin);
+
+      // Intruder with the right vault secret still fails with 403 because email != PLATFORM_OWNER_EMAIL.
+      const intrStart = await mfVault.dispatchFetch(`${BASE_URL}/auth/v1/platform/ownership/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL, Cookie: intrCookie },
+        body: JSON.stringify({ secret: VAULT_SECRET }),
+      });
+      assert.equal(intrStart.status, 403);
+
+      const vLogin = await mfVault.dispatchFetch(`${BASE_URL}/auth/v1/oidc/authorize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL },
+        body: JSON.stringify({ email: VAULT_OWNER_EMAIL, password: STRONG_PASS }),
+      });
+      assert.equal(vLogin.status, 202);
+      const vCookie = extractCookieHeader(vLogin);
+
+      const vWrong = await mfVault.dispatchFetch(`${BASE_URL}/auth/v1/platform/ownership/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL, Cookie: vCookie },
+        body: JSON.stringify({ secret: SETUP_SECRET }),
+      });
+      assert.equal(vWrong.status, 403);
+
+      const vOk = await mfVault.dispatchFetch(`${BASE_URL}/auth/v1/platform/ownership/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL, Cookie: vCookie },
+        body: JSON.stringify({ secret: VAULT_SECRET }),
+      });
+      assert.equal(vOk.status, 200);
+      const vOkJson = await vOk.json();
+      assert.equal(vOkJson.status, 'verification_sent');
+      assert.equal(vOkJson.recipient, VAULT_OWNER_EMAIL);
+    } finally {
+      await mfVault.dispose();
+    }
+    pass('13. Fail-closed PLATFORM_SETUP_SECRET & PLATFORM_OWNER_EMAIL, pointer vars, Sandboxfiles, and SECRETS_VAULT pull');
+
+    console.log(`\nALL SERVICE ACCEPTANCE TESTS PASSED (${passed}/13 groups)`);
   } finally {
     await mf.dispose();
   }

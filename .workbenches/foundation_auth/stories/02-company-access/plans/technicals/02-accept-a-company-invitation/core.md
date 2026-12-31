@@ -18,7 +18,9 @@ Invitation creation and role changes stay in `manage_company_members` and `compa
 | --- | --- | --- |
 | Asynchronous runtime | Use `Valtron` for asynchronous tests (`#[valtron::test]`) and async-first service traits. | `InvitationService` and `InvitationAcceptanceSpec` in `story_02_company_access.rs` |
 | Persistence | Store invitation state, account activation state, and linked sign-in methods via `foundation_db::QueryStore`. | `SqlInvitationService<QS>` in `backends/foundation_auth/src/accept_company_invitation.rs` |
-| Identity provider port | Verify OpenID Connect (OIDC) authorization codes through `IdentityProvider` (`IdentityProviderStub` in tests). | `IdentityProvider`, `NoopIdentityProvider`, `GoogleIdentity` |
+| Identity provider port | Verify OpenID Connect (OIDC) authorization codes through `IdentityProvider` (`IdentityProviderStub` in tests; live Google, Facebook, and X adapters stay open under release acceptance). | `IdentityProvider`, `NoopIdentityProvider`, `GoogleIdentity` |
+| Mail delivery and outbox guard | Deliver invitation proofs via `foundation_email::CloudflareBindingEmailSender` (`[[send_email]]` with `Binding::SendEmail` in `foundation_sandbox`). Restrict `/api/demo/outbox` to the authenticated `SuperAdmin` (Hypertext Transfer Protocol (HTTP) `401` / `403` / `200`). | `cloudflare_binding.rs`, `handle_demo_outbox` |
+| Deployment and secrets | Deploy Cloudflare Workers via `ewe_sandbox` (`Sandboxfile`, `Sandboxfile.wrangler`) with `foundation_secrets` vault pointers and zero secrets in `wrangler.toml`. | `cf-multitenant-auth-app/Sandboxfile`, `secrets.toml`, `wrangler.toml` |
 | Two-step activation | Require `MailboxProof` before `accept_invitation` and keep `AccountState::Inactive` until `complete_sign_in_setup` finishes. | `request_acceptance`, `accept_invitation`, `complete_sign_in_setup` |
 | Suspension and boundaries | Deny tenant application access when suspended or cross-tenant while keeping membership and `TenantOwner` records intact. | `request_access` and `suspend_tenant` |
 

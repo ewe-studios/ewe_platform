@@ -9,6 +9,8 @@ This specification applies [DESIGN.md](../../../core/DESIGN.md) to the `/dashboa
 ## Purpose and Boundary
 
 `/dashboard` serves authenticated platform owners and tenant administrators managing ownership, tenants, members, invitations, captured email, audit records, and security posture.
+Before SuperAdmin ownership is established, `GET /dashboard` returns a Hypertext Transfer Protocol (HTTP) `302` redirect to `/setup`.
+Once SuperAdmin ownership exists, unauthenticated requests to `GET /dashboard` redirect to `/login`.
 
 ## Shell Architecture
 
@@ -59,7 +61,7 @@ This specification applies [DESIGN.md](../../../core/DESIGN.md) to the `/dashboa
 
 ### Workspace Views
 
-- **Platform Ownership:** Displays SuperAdmin email, claim status, and an inline setup-token verification panel when unclaimed.
+- **Platform Ownership:** Displays the established SuperAdmin owner identifier, owner email badge for the SuperAdmin session, closed setup status, and tenant count. Never prints or pre-fills any bootstrap secret value in Hypertext Markup Language (HTML).
 - **Tenants:** Lists tenant names, identifiers, owner emails, member counts, status pills, and inline tenant creation or ownership transfer panels.
 - **Members & Roles:** Lists members, assigned roles, tenant scope, passkey/Multi-Factor Authentication (MFA) badges, and inline role assignment controls.
 - **Invitations:** Lists pending, accepted, and revoked email invitations with inline invite creation and revocation actions.

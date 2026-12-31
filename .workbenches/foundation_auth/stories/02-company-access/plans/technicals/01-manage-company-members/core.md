@@ -18,7 +18,9 @@ Invitation acceptance and account activation stay in `accept_company_invitation`
 | --- | --- | --- |
 | Asynchronous runtime | Use `Valtron` for asynchronous tests (`#[valtron::test]`) and async-first service traits. | `MemberManagementService` and `MemberManagementSpec` in `story_02_company_access.rs` |
 | Persistence | Persist invitations and read linked methods via `foundation_db::QueryStore`. | `SqlMemberManagementService<QS>` in `backends/foundation_auth/src/manage_company_members.rs` |
-| Mail delivery boundary | Send invitation messages through `foundation_email::EmailSender` (`EmailStub` in tests). | `InvitationMail`, `InvitationConfig`, and `EmailStub` |
+| Mail delivery boundary | Send invitation messages through `foundation_email::EmailSender` (`EmailStub` in tests, `CloudflareBindingEmailSender` with `Binding::SendEmail` support in `foundation_deployment_cloudflare` and `foundation_sandbox`). | `InvitationMail`, `InvitationConfig`, `CloudflareBindingEmailSender`, `EmailStub` |
+| SuperAdmin-only email inbox | Restrict `/api/demo/outbox` to the authenticated `SuperAdmin` (Hypertext Transfer Protocol (HTTP) `401` unauthenticated, `403` non-SuperAdmin, `200` `SuperAdmin`) and hide it on public pages. | `handle_demo_outbox` in `cf-multitenant-auth-app/src/lib.rs` |
+| Deployment and secrets | Deploy Cloudflare Workers through `ewe_sandbox` (`Sandboxfile`, `Sandboxfile.wrangler`) using `foundation_secrets` vault pointers (`SECRETS_ENVIRONMENT`, `SECRETS_VAULT_NAME`, `SECRETS_SETUP_SECRET_KEY`, `SECRETS_OWNER_EMAIL_KEY`). | `cf-multitenant-auth-app/Sandboxfile`, `secrets.toml`, `wrangler.toml` |
 | Authorization rules | Allow `TenantOwner` to invite `Member` or `Admin`, allow `Admin` to invite `Member`, and isolate tenants. | `SqlMemberManagementService::invite_member` and `view_linked_methods` |
 | Error handling | Define typed error variants with `derive_more::{Display, Error}`. | `MemberError` |
 

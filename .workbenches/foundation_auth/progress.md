@@ -4,12 +4,12 @@ Updated: 2026-12-31
 
 ## Active unit
 
-Waves 1 through 6 are complete and verified locally.
-Wave 7 live Cloudflare Edge checks and the `foundation-secrets` shared-manifest fix are complete.
+Waves 1 through 7 are complete and verified.
+Wave 8 closes Story 00 specification gaps, updates Story 02 and Story 03 technical plans, and audits release readiness.
 
 ## Current step
 
-Wave 7 verification is recorded ahead of owner review and story close checks.
+Story 00 specification updates, Story 02 and Story 03 plan updates, Learning `L11`, and the remaining gaps audit are recorded.
 
 ## Done
 
@@ -46,10 +46,16 @@ Wave 7 verification is recorded ahead of owner review and story close checks.
   - Verified `cf-multitenant-auth-app.trinoxf.workers.dev` on `/` via live HTTP and browser checks. Recorded `7/7` initial Application Programming Interface (API) requests at HTTP 200, zero console or network errors, `D1 OK (31 migrations)`, hidden `SuperAdmin` badge while signed out, `platform/ownership` at `OPEN`, HTTP 200 on `/api/demo/outbox` and `/api/demo/audit`, and HTTP 401 on unauthenticated `/auth/v1/tenants`.
   - Ran the `foundation-secrets` CLI live smoke test across `vault create`, `import-env --emit-manifest`, `vault copy`, `vault list`, `vault list-secrets`, `vault get`, `export --format wrangler-bulk`, `run` output redaction, and `vault audit`.
   - Fixed `import-env --emit-manifest` for vaults with `environment = "shared"` in both TOML and YAML emitters, and verified `SecretManifest::parse` and `manifest check` pass without errors.
+- Wave 8 (Story 00 gap closure, Story 02 and Story 03 plan sync, and Learning `L11`):
+  - Updated Story 00 (`STORY.md`, `features/00-establish-the-platform-owner.md`, and `core.md`) with the mandatory `/setup` web gate and fail-closed owner checks.
+  - Added `foundation_secrets` vault pointers, SuperAdmin-only `/api/demo/outbox` (`401` / `403` / `200`), `Binding::SendEmail` delivery, `ewe_sandbox` deployment, and central admission rules.
+  - Updated Story `02-company-access` and Story `03-company-application-sign-in` technical plans (`core.md`) with `ewe_sandbox`, vault pointers, `Binding::SendEmail`, and outbox rules.
+  - Recorded Learning `L11` in `learnings.md` with the Story 00 drift root causes and permanent fail-closed rules.
 
 ## Next
 
-- Deploy `backends/foundation_secrets/worker/` to Cloudflare Edge with `ewe_sandbox` when ready, obtain owner review on live demos and Pull Request (PR) `#3064`, and run `letsagent story close` checks.
+- Close the remaining `GOAL.md`, `RELEASE.md`, and `03-scenario-parity` gaps before running `letsagent story verify` and `letsagent story close`.
+- Deploy `backends/foundation_secrets/worker/` and `backends/foundation_auth/examples/cf-multitenant-auth-app/` to Cloudflare Edge through `ewe_sandbox`.
 
 ## Blockers
 

@@ -681,3 +681,319 @@ fn project_snapshot_rejects_incomplete_ewe_cloudflare_configuration() {
         }
     });
 }
+
+#[test]
+#[cfg(feature = "workload-client")]
+fn project_snapshot_forwards_send_email_bindings_from_wrangler_toml() {
+    use foundation_deployment_cloudflare::deploy::{validate, Binding};
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::sync::Arc;
+
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        let staging = root.path().join("staging");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(&staging).unwrap();
+
+        let version = FoundationCloudflareDeployer::VERSION;
+        std::fs::write(
+            project.join("Sandboxfile"),
+            format!("FROM ewe/Cloudflare:{version}\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            project.join("wrangler.toml"),
+            r#"name = "cf-login-app"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+
+[[send_email]]
+name = "SEND_EMAIL"
+
+[[send_email]]
+name = "ALERT_EMAIL"
+destination_address = "alerts@example.com"
+
+[[send_email]]
+name = "TEAM_EMAIL"
+allowed_destination_addresses = ["alice@example.com", "bob@example.com"]
+"#,
+        )
+        .unwrap();
+
+        let ctx = Ctx::host();
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+        let target = WorkerPublicationTarget {
+            project: "a".repeat(64).parse().unwrap(),
+            name: "cf-login-app".parse().unwrap(),
+            tool: WorkerBase::Ewe(version.into()),
+        };
+
+        let prepared = build_project_worker(
+            &ctx,
+            Arc::new(FakeWorkerBuild),
+            &project,
+            &staging,
+            target,
+            SandboxLimits::default(),
+        )
+        .await
+        .expect("build_project_worker succeeds with wrangler.toml send_email bindings");
+
+        let expected_bindings = vec![
+            Binding::SendEmail {
+                name: "SEND_EMAIL".into(),
+                destination_address: None,
+                allowed_destination_addresses: Vec::new(),
+            },
+            Binding::SendEmail {
+                name: "ALERT_EMAIL".into(),
+                destination_address: Some("alerts@example.com".into()),
+                allowed_destination_addresses: Vec::new(),
+            },
+            Binding::SendEmail {
+                name: "TEAM_EMAIL".into(),
+                destination_address: None,
+                allowed_destination_addresses: vec![
+                    "alice@example.com".into(),
+                    "bob@example.com".into(),
+                ],
+            },
+        ];
+        assert_eq!(prepared.modules.bindings(), expected_bindings.as_slice());
+
+        let plan = DeploymentPlan {
+            worker: WorkerDeployment {
+                name: "cf-login-app".into(),
+                main: prepared.manifest.main_module.clone().into(),
+                compatibility_date: "2026-05-12".into(),
+                cpu_ms: None,
+            },
+            bindings: prepared.modules.bindings().to_vec(),
+            migrations: prepared.modules.migrations().to_vec(),
+            containers: Vec::new(),
+            routes: Vec::new(),
+            secrets: Vec::new(),
+        };
+        validate(&plan).expect("forwarded send_email DeploymentPlan passes validation");
+    });
+}
+
+#[test]
+#[cfg(feature = "workload-client")]
+fn project_snapshot_forwards_send_email_bindings_from_inline_sandboxfile() {
+    use foundation_deployment_cloudflare::deploy::{validate, Binding};
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::sync::Arc;
+
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let version = FoundationCloudflareDeployer::VERSION;
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        let staging = root.path().join("staging");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(
+            project.join("Sandboxfile"),
+            format!(
+                "FROM ewe/Cloudflare:{version}\n\
+COMPATIBILITY_DATE 2026-05-12\n\
+MAIN build/worker/shim.mjs\n\
+BIND SEND_EMAIL SEND_EMAIL\n\
+BIND SEND_EMAIL ALERT_EMAIL alerts@example.com\n\
+BIND SEND_EMAIL TEAM_EMAIL alice@example.com bob@example.com\n"
+            ),
+        )
+        .unwrap();
+
+        let ctx = Ctx::host();
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+        let target = WorkerPublicationTarget {
+            project: "a".repeat(64).parse().unwrap(),
+            name: "cf-login-inline".parse().unwrap(),
+            tool: WorkerBase::Ewe(version.into()),
+        };
+        let prepared = build_project_worker(
+            &ctx,
+            Arc::new(FakeWorkerBuild),
+            &project,
+            &staging,
+            target,
+            SandboxLimits::default(),
+        )
+        .await
+        .expect("inline BIND SEND_EMAIL build succeeds");
+        assert_eq!(
+            prepared.modules.bindings(),
+            &[
+                Binding::SendEmail {
+                    name: "SEND_EMAIL".into(),
+                    destination_address: None,
+                    allowed_destination_addresses: Vec::new(),
+                },
+                Binding::SendEmail {
+                    name: "ALERT_EMAIL".into(),
+                    destination_address: Some("alerts@example.com".into()),
+                    allowed_destination_addresses: Vec::new(),
+                },
+                Binding::SendEmail {
+                    name: "TEAM_EMAIL".into(),
+                    destination_address: None,
+                    allowed_destination_addresses: vec![
+                        "alice@example.com".into(),
+                        "bob@example.com".into(),
+                    ],
+                },
+            ]
+        );
+        let plan = DeploymentPlan {
+            worker: WorkerDeployment {
+                name: "cf-login-inline".into(),
+                main: prepared.manifest.main_module.clone().into(),
+                compatibility_date: "2026-05-12".into(),
+                cpu_ms: None,
+            },
+            bindings: prepared.modules.bindings().to_vec(),
+            migrations: prepared.modules.migrations().to_vec(),
+            containers: Vec::new(),
+            routes: Vec::new(),
+            secrets: Vec::new(),
+        };
+        validate(&plan).expect("inline send_email DeploymentPlan passes validation");
+    });
+}
+
+#[test]
+#[cfg(feature = "workload-client")]
+fn project_snapshot_forwards_send_email_bindings_from_config_file() {
+    use foundation_deployment_cloudflare::deploy::Binding;
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::sync::Arc;
+
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let version = FoundationCloudflareDeployer::VERSION;
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        let staging = root.path().join("staging");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(
+            project.join("Sandboxfile"),
+            format!("FROM ewe/Cloudflare:{version}\nCONFIG cloudflare.toml\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            project.join("cloudflare.toml"),
+            r#"main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+
+[[bindings]]
+send_email = { name = "SEND_EMAIL" }
+
+[[send_email]]
+name = "ALERT_EMAIL"
+destination_address = "alerts@example.com"
+"#,
+        )
+        .unwrap();
+
+        let ctx = Ctx::host();
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+        let target = WorkerPublicationTarget {
+            project: "a".repeat(64).parse().unwrap(),
+            name: "cf-login-config".parse().unwrap(),
+            tool: WorkerBase::Ewe(version.into()),
+        };
+        let prepared = build_project_worker(
+            &ctx,
+            Arc::new(FakeWorkerBuild),
+            &project,
+            &staging,
+            target,
+            SandboxLimits::default(),
+        )
+        .await
+        .expect("CONFIG cloudflare.toml send_email build succeeds");
+        assert_eq!(
+            prepared.modules.bindings(),
+            &[
+                Binding::SendEmail {
+                    name: "SEND_EMAIL".into(),
+                    destination_address: None,
+                    allowed_destination_addresses: Vec::new(),
+                },
+                Binding::SendEmail {
+                    name: "ALERT_EMAIL".into(),
+                    destination_address: Some("alerts@example.com".into()),
+                    allowed_destination_addresses: Vec::new(),
+                },
+            ]
+        );
+    });
+}
+
+#[test]
+#[cfg(feature = "workload-client")]
+fn project_snapshot_rejects_conflicting_send_email_destinations() {
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::sync::Arc;
+
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let version = FoundationCloudflareDeployer::VERSION;
+        let root = tempfile::tempdir().unwrap();
+        let project = root.path().join("project");
+        let staging = root.path().join("staging");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(
+            project.join("Sandboxfile"),
+            format!("FROM ewe/Cloudflare:{version}\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            project.join("wrangler.toml"),
+            r#"name = "cf-bad-email"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-05-12"
+
+[[send_email]]
+name = "BAD_EMAIL"
+destination_address = "one@example.com"
+allowed_destination_addresses = ["two@example.com"]
+"#,
+        )
+        .unwrap();
+
+        let ctx = Ctx::host();
+        ctx.store(NativeFs::for_host(root.path()).unwrap());
+        let target = WorkerPublicationTarget {
+            project: "a".repeat(64).parse().unwrap(),
+            name: "cf-bad-email".parse().unwrap(),
+            tool: WorkerBase::Ewe(version.into()),
+        };
+        let error = build_project_worker(
+            &ctx,
+            Arc::new(FakeWorkerBuild),
+            &project,
+            &staging,
+            target,
+            SandboxLimits::default(),
+        )
+        .await
+        .err()
+        .expect("invalid send_email config must be rejected");
+        assert!(
+            error.to_string().contains("cannot set both"),
+            "unexpected error: {error}"
+        );
+    });
+}

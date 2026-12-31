@@ -9,6 +9,7 @@ This specification applies [DESIGN.md](../../../core/DESIGN.md) to the dedicated
 ## Purpose and Boundary
 
 `/login` authenticates existing users into `foundation_auth` and handles no account registration forms.
+Before SuperAdmin ownership is established, `GET /login` returns a Hypertext Transfer Protocol (HTTP) `302` redirect to `/setup`.
 New users navigate to `/register` through the footer link.
 `/login` never renders a captured email inbox drawer and never calls `/api/demo/outbox`.
 

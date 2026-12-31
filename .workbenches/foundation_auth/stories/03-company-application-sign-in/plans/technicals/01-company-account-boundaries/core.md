@@ -20,6 +20,8 @@ Single-tenant reporting sign-in and report permissions stay in `application_sign
 | Persistence | Query tenant memberships, provider links, and central instance access via `foundation_db::QueryStore`. | `SqlAppAccessService<QS>` in `backends/foundation_auth/src/company_account_boundaries.rs` |
 | No email auto-link | Require an existing linked provider subject instead of matching an unlinked method by email address. | `SqlAppAccessService::sign_in` |
 | App boundary guard | Restrict `App::Tenant(id)` and `App::CentralAdministration` entries to accounts authorized for that exact target. | `SqlAppAccessService::enter_app` |
+| Deployment and outbox guard | Deploy Cloudflare Workers via `ewe_sandbox` (`Sandboxfile`, `Sandboxfile.wrangler`) with `foundation_secrets` vault pointers, `Binding::SendEmail` support, and SuperAdmin-only `/api/demo/outbox` access (Hypertext Transfer Protocol (HTTP) `401` / `403` / `200`). | `cf-multitenant-auth-app/Sandboxfile`, `secrets.toml`, `handle_demo_outbox` |
+| Separate application apps | Keep the user sign-in app (`cf-login-app`) separate from the central administration app (`cf-multitenant-auth-app`); independent tenant-app OpenID Connect (OIDC) verification remains open under release acceptance. | `examples/cf-login-app`, `examples/cf-multitenant-auth-app` |
 | Error handling | Define typed error variants with `derive_more::{Display, Error}`. | `BoundaryError` |
 
 ## Code layout

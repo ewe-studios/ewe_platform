@@ -3,8 +3,11 @@ main = "build/index.js"
 compatibility_date = "2026-05-12"
 
 [vars]
-PLATFORM_SETUP_SECRET = "demo-deployer-secret"
 EMAIL_FROM = "auth@ewetumo.com"
+SECRETS_ENVIRONMENT = "prod"
+SECRETS_VAULT_NAME = "auth-prod"
+SECRETS_SETUP_SECRET_KEY = "bootstrap/PLATFORM_SETUP_SECRET"
+SECRETS_OWNER_EMAIL_KEY = "bootstrap/PLATFORM_OWNER_EMAIL"
 
 [[d1_databases]]
 binding = "DB"

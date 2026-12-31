@@ -1277,3 +1277,92 @@ fn first_worker_upload_4xx_clears_pending_worker_in_resume() {
     assert!(requests[0].starts_with("GET /accounts/account/workers/scripts"));
     assert!(requests[1].starts_with("PUT /accounts/account/workers/scripts/ewe-sandbox "));
 }
+
+/// The version upload serializes `Binding::SendEmail` into Workers metadata JSON.
+#[test]
+fn upload_version_serializes_send_email_bindings() {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let directory = std::env::temp_dir().join(format!(
+        "ewe-send-email-api-{}-{}",
+        std::process::id(),
+        COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    ));
+    std::fs::create_dir_all(&directory).expect("create the test directory");
+    let main = directory.join("index.js");
+    std::fs::write(&main, b"export default {}").expect("write the test module");
+    let (address, server) = mock_server(vec![(200, envelope(r#"{"id":"v1","resources":{}}"#))]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "account",
+        "email-worker",
+        format!("http://{address}"),
+        Secret::new("token"),
+    );
+    let worker = WorkerDeployment {
+        name: "email-worker".to_string(),
+        main,
+        compatibility_date: "2026-05-12".to_string(),
+        cpu_ms: None,
+    };
+    let bindings = vec![
+        Binding::SendEmail {
+            name: "SEND_EMAIL".to_string(),
+            destination_address: None,
+            allowed_destination_addresses: Vec::new(),
+        },
+        Binding::SendEmail {
+            name: "ALERT_EMAIL".to_string(),
+            destination_address: Some("alerts@example.com".to_string()),
+            allowed_destination_addresses: Vec::new(),
+        },
+        Binding::SendEmail {
+            name: "TEAM_EMAIL".to_string(),
+            destination_address: None,
+            allowed_destination_addresses: vec![
+                "alice@example.com".to_string(),
+                "bob@example.com".to_string(),
+            ],
+        },
+    ];
+    let _pool = initialize_pool(30, Some(3));
+    let version = block_on_future(async move {
+        let ctx = Ctx::fixed(std::sync::Arc::new(SimulatedClock::new(
+            std::time::Duration::ZERO,
+        )));
+        api.with_upload_context(ctx)
+            .upload_version(&worker, &bindings, &[])
+            .await
+    })
+    .expect("upload succeeds");
+    std::fs::remove_dir_all(directory).expect("remove the test directory");
+    assert_eq!(version, "v1");
+
+    let requests = server.join().expect("join the API test server");
+    let header = "name=\"metadata\"\r\nContent-Type: application/json\r\n\r\n";
+    let start = requests[0].find(header).expect("find metadata part") + header.len();
+    let end = requests[0][start..]
+        .find("\r\n")
+        .expect("find end of metadata JSON")
+        + start;
+    let metadata: serde_json::Value =
+        serde_json::from_str(&requests[0][start..end]).expect("parse metadata JSON");
+    assert_eq!(
+        metadata["bindings"],
+        serde_json::json!([
+            {
+                "type": "send_email",
+                "name": "SEND_EMAIL"
+            },
+            {
+                "type": "send_email",
+                "name": "ALERT_EMAIL",
+                "destination_address": "alerts@example.com"
+            },
+            {
+                "type": "send_email",
+                "name": "TEAM_EMAIL",
+                "allowed_destination_addresses": ["alice@example.com", "bob@example.com"]
+            }
+        ])
+    );
+}

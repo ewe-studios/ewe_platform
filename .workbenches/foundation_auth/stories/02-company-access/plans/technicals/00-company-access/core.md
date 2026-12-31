@@ -20,6 +20,8 @@ Invitation workflows stay in `manage_company_members` and `accept_company_invita
 | Persistence and policy | Persist tenant roles in Structured Query Language (SQL) via `foundation_db::QueryStore` and enforce policies with `foundation_cedar`. | `SqlTenantRoleService<QS>` in `backends/foundation_auth/src/company_access.rs` |
 | Atomic transfer | Replace every owner and administration policy of the former `TenantOwner` in one atomic operation. | `SqlTenantRoleService::transfer_tenant_owner` |
 | Tenant isolation | Scope every role and policy check to the target `TenantId`. | `TenantId`, `AccountId`, `Role`, `TenantPolicy` |
+| Deployment and secrets | Deploy Cloudflare Workers through `ewe_sandbox` (`Sandboxfile`, `Sandboxfile.wrangler`) using `foundation_secrets` vault pointers (`secrets.toml`). Never store secrets in `wrangler.toml`. | `cf-multitenant-auth-app/Sandboxfile`, `secrets.toml`, `wrangler.toml` |
+| Email inspection guard | Restrict `/api/demo/outbox` to an authenticated `SuperAdmin` with Hypertext Transfer Protocol (HTTP) `401` unauthenticated, `403` non-SuperAdmin, and `200` `SuperAdmin`. | `handle_demo_outbox` in `cf-multitenant-auth-app/src/lib.rs` |
 | Error handling | Define typed error variants with `derive_more::{Display, Error}`. | `RoleError` |
 
 ## Code layout

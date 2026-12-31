@@ -47,13 +47,18 @@ use url::Url;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 
+const SETUP_HTML: &str = include_str!("../templates/setup.html");
 const LOGIN_HTML: &str = include_str!("../templates/login.html");
 const REGISTER_HTML: &str = include_str!("../templates/register.html");
 const DASHBOARD_HTML: &str = include_str!("../templates/dashboard.html");
-const DEFAULT_SETUP_SECRET: &str = "demo-deployer-secret";
 const DEFAULT_EMAIL_FROM: &str = "auth@ewetumo.com";
 const DEFAULT_SESSION_SECRET: &str = "cf-multitenant-demo-session-signing-key-2026";
 const DEFAULT_TOTP_SECRET: &str = "cf-multitenant-demo-totp-encryption-key-2026";
+const DEFAULT_SECRETS_ENVIRONMENT: &str = "prod";
+const DEFAULT_SETUP_SECRET_KEY: &str = "bootstrap/PLATFORM_SETUP_SECRET";
+const DEFAULT_OWNER_EMAIL_KEY: &str = "bootstrap/PLATFORM_OWNER_EMAIL";
+const MISSING_SETUP_SECRET_MSG: &str = "PLATFORM_SETUP_SECRET is not configured. Inject it via foundation-secrets or wrangler secret put.";
+const MISSING_OWNER_EMAIL_MSG: &str = "PLATFORM_OWNER_EMAIL is not configured. Inject it via foundation-secrets or wrangler secret put.";
 
 // ===========================================================================
 // D1-backed KeyValueStore over DB_CORE's `kv_store` table
@@ -350,6 +355,8 @@ struct LazyApp {
     ctx: Ctx,
     issuer_url: String,
     email_from: String,
+    setup_secret_configured: bool,
+    owner_email_configured: bool,
     migrations_applied: usize,
 }
 
@@ -369,6 +376,134 @@ fn env_string(env: &worker::Env, name: &str) -> Option<String> {
         .or_else(|| env.var(name).ok().map(|v| v.to_string()))
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
+}
+
+#[derive(Default)]
+struct BootstrapVaultSecrets {
+    setup_secret: Option<String>,
+    owner_email: Option<String>,
+}
+
+fn parse_vault_secret_key(raw: &str) -> Option<(&str, &str)> {
+    let (scope, name) = raw.split_once('/')?;
+    let (scope, name) = (scope.trim(), name.trim());
+    if scope.is_empty() || name.is_empty() || name.contains('/') {
+        return None;
+    }
+    Some((scope, name))
+}
+
+async fn pull_bootstrap_secrets_from_vault(env: &worker::Env) -> BootstrapVaultSecrets {
+    let Ok(fetcher) = env.service("SECRETS_VAULT") else {
+        return BootstrapVaultSecrets::default();
+    };
+    let Some(vault_name) = env_string(env, "SECRETS_VAULT_NAME") else {
+        return BootstrapVaultSecrets::default();
+    };
+    let Some(vault_token) = env_string(env, "SECRETS_VAULT_TOKEN") else {
+        return BootstrapVaultSecrets::default();
+    };
+    let vault_env = env_string(env, "SECRETS_ENVIRONMENT")
+        .or_else(|| env_string(env, "SECRETS_VAULT_ENV"))
+        .unwrap_or_else(|| DEFAULT_SECRETS_ENVIRONMENT.to_string());
+    let setup_key_raw = env_string(env, "SECRETS_SETUP_SECRET_KEY")
+        .unwrap_or_else(|| DEFAULT_SETUP_SECRET_KEY.to_string());
+    let owner_key_raw = env_string(env, "SECRETS_OWNER_EMAIL_KEY")
+        .unwrap_or_else(|| DEFAULT_OWNER_EMAIL_KEY.to_string());
+
+    let Some((setup_scope, setup_name)) = parse_vault_secret_key(&setup_key_raw) else {
+        log::warn!("SECRETS_SETUP_SECRET_KEY must use '<scope>/<name>' format");
+        return BootstrapVaultSecrets::default();
+    };
+    let Some((owner_scope, owner_name)) = parse_vault_secret_key(&owner_key_raw) else {
+        log::warn!("SECRETS_OWNER_EMAIL_KEY must use '<scope>/<name>' format");
+        return BootstrapVaultSecrets::default();
+    };
+
+    let manifest_toml = format!(
+        "[{vault_env}]\nvault = \"{vault_name}\"\nPLATFORM_SETUP_SECRET = \"{setup_scope}/{setup_name}\"\nPLATFORM_OWNER_EMAIL = \"{owner_scope}/{owner_name}\"\n"
+    );
+    let payload = serde_json::json!({
+        "manifest_toml": manifest_toml,
+        "env": vault_env,
+    })
+    .to_string();
+
+    let headers = worker::Headers::new();
+    let _ = headers.set("Content-Type", "application/json");
+    let _ = headers.set("Authorization", &format!("Bearer {vault_token}"));
+
+    let mut init = worker::RequestInit::new();
+    init.with_method(worker::Method::Post);
+    init.with_headers(headers);
+    init.with_body(Some(JsValue::from_str(&payload)));
+
+    let url = format!("https://internal/internal/vaults/{vault_name}/secrets/pull");
+    let request = match worker::Request::new_with_init(&url, &init) {
+        Ok(req) => req,
+        Err(err) => {
+            log::warn!("Failed to build SECRETS_VAULT pull request: {err:?}");
+            return BootstrapVaultSecrets::default();
+        }
+    };
+
+    let http_response = match fetcher.fetch_request(request).await {
+        Ok(resp) => resp,
+        Err(err) => {
+            log::warn!("SECRETS_VAULT pull request failed: {err:?}");
+            return BootstrapVaultSecrets::default();
+        }
+    };
+    let mut response: worker::Response = match http_response.try_into() {
+        Ok(resp) => resp,
+        Err(err) => {
+            log::warn!("SECRETS_VAULT response conversion failed: {err:?}");
+            return BootstrapVaultSecrets::default();
+        }
+    };
+
+    if response.status_code() != 200 {
+        log::warn!(
+            "SECRETS_VAULT pull returned non-200 status {}",
+            response.status_code()
+        );
+        return BootstrapVaultSecrets::default();
+    }
+
+    let body_text = match response.text().await {
+        Ok(text) => text,
+        Err(err) => {
+            log::warn!("Failed to read SECRETS_VAULT response body: {err:?}");
+            return BootstrapVaultSecrets::default();
+        }
+    };
+
+    let parsed: serde_json::Value = match serde_json::from_str(&body_text) {
+        Ok(val) => val,
+        Err(err) => {
+            log::warn!("Failed to parse SECRETS_VAULT response JSON: {err}");
+            return BootstrapVaultSecrets::default();
+        }
+    };
+
+    let env_map = parsed.get("env");
+    let setup_secret = env_map
+        .and_then(|map| map.get("PLATFORM_SETUP_SECRET"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+    let owner_email = env_map
+        .and_then(|map| map.get("PLATFORM_OWNER_EMAIL"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned);
+
+    BootstrapVaultSecrets {
+        setup_secret,
+        owner_email,
+    }
 }
 
 fn normalize_issuer_origin(req_url: &Url) -> String {
@@ -452,12 +587,20 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
     let request_origin = req_url.origin().ascii_serialization();
     let issuer_url =
         env_string(env, "ISSUER_URL").unwrap_or_else(|| normalize_issuer_origin(req_url));
-    let setup_secret = env_string(env, "PLATFORM_SETUP_SECRET")
-        .unwrap_or_else(|| DEFAULT_SETUP_SECRET.to_string());
+    let vault_secrets = pull_bootstrap_secrets_from_vault(env).await;
+    let setup_secret = vault_secrets
+        .setup_secret
+        .or_else(|| env_string(env, "PLATFORM_SETUP_SECRET"));
+    let owner_email = vault_secrets
+        .owner_email
+        .or_else(|| env_string(env, "PLATFORM_OWNER_EMAIL"));
+    let setup_secret_configured = setup_secret.is_some();
+    let owner_email_configured = owner_email.is_some();
     let email_from =
         env_string(env, "EMAIL_FROM").unwrap_or_else(|| DEFAULT_EMAIL_FROM.to_string());
-    let session_secret =
-        env_string(env, "SESSION_SECRET").unwrap_or_else(|| DEFAULT_SESSION_SECRET.to_string());
+    let session_secret = env_string(env, "SESSION_SIGNING_SECRET")
+        .or_else(|| env_string(env, "SESSION_SECRET"))
+        .unwrap_or_else(|| DEFAULT_SESSION_SECRET.to_string());
     let totp_secret =
         env_string(env, "TOTP_ENCRYPTION_KEY").unwrap_or_else(|| DEFAULT_TOTP_SECRET.to_string());
 
@@ -475,13 +618,15 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         .with_session_key(session_key.to_vec())
         .with_totp_keys(TotpKeyRing::new("k1", totp_key))
         .with_secure_cookies(secure_cookies)
-        .with_platform_setup_secret(setup_secret)
         .with_email_from(email_from.clone())
         .with_strict_csrf_headers(false)
         .with_allowed_origins(allowed_origins.clone());
 
-    if let Some(owner_email) = env_string(env, "PLATFORM_OWNER_EMAIL") {
-        config = config.with_platform_owner_email(owner_email);
+    if let Some(secret) = setup_secret {
+        config = config.with_platform_setup_secret(secret);
+    }
+    if let Some(configured_owner_email) = owner_email {
+        config = config.with_platform_owner_email(configured_owner_email);
     }
 
     let webauthn_idp_config = IdpConfig::new(issuer_url.clone(), &ctx)
@@ -531,6 +676,8 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         ctx,
         issuer_url,
         email_from,
+        setup_secret_configured,
+        owner_email_configured,
         migrations_applied,
     });
 
@@ -553,6 +700,23 @@ async fn count_applied_migrations(storage: &D1WasmStorage) -> Result<usize, Stri
             Ok(usize::try_from(count).unwrap_or(MIGRATIONS.len()))
         }
         _ => Ok(MIGRATIONS.len()),
+    }
+}
+
+async fn platform_has_owner(storage: &D1WasmStorage) -> Result<bool, String> {
+    let mut stream = storage
+        .query("SELECT COUNT(*) AS cnt FROM super_admin", &[])
+        .await
+        .map_err(|e| format!("super_admin lookup failed: {e}"))?;
+    match stream.next().await {
+        Some(Ok(row)) => {
+            let count: i64 = row
+                .get_by_name("cnt")
+                .map_err(|e| format!("super_admin count read failed: {e}"))?;
+            Ok(count > 0)
+        }
+        Some(Err(e)) => Err(format!("super_admin row read failed: {e}")),
+        None => Ok(false),
     }
 }
 
@@ -771,6 +935,8 @@ fn handle_demo_health(app: &LazyApp, email_binding_configured: bool) -> web_sys:
             "database": "d1",
             "email_binding_configured": email_binding_configured,
             "email_from": app.email_from,
+            "setup_secret_configured": app.setup_secret_configured,
+            "owner_email_configured": app.owner_email_configured,
         }),
         200,
     )
@@ -1175,11 +1341,331 @@ struct PasskeyRegisterStartBody {
     email: String,
     #[serde(default)]
     name: Option<String>,
+    #[serde(default)]
+    invitation_token: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 struct EmailRegisterBody {
     email: String,
+    #[serde(default)]
+    invitation_token: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct ValidPendingInvitation {
+    id: String,
+    tenant_id: String,
+    recipient_email: String,
+    target_role: String,
+}
+
+fn hex_sha256(input: &str) -> String {
+    let digest = Sha256::digest(input.as_bytes());
+    let mut out = String::with_capacity(64);
+    for byte in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}
+
+async fn lookup_pending_invitation(
+    app: &LazyApp,
+    raw_token: &str,
+) -> Result<Option<ValidPendingInvitation>, String> {
+    let trimmed = raw_token.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let token_hash = hex_sha256(trimmed);
+    let now = now_millis(&app.ctx);
+    let mut stream = app
+        .storage
+        .query(
+            "SELECT id, tenant_id, recipient_email, target_role \
+             FROM tenant_invitations \
+             WHERE proof_token_hash = ? AND state = 'pending' AND expires_at > ? \
+             LIMIT 1",
+            &[DataValue::Text(token_hash), DataValue::Integer(now)],
+        )
+        .await
+        .map_err(|e| format!("invitation lookup failed: {e}"))?;
+    match stream.next().await {
+        Some(Ok(row)) => Ok(Some(ValidPendingInvitation {
+            id: row.get_by_name("id").unwrap_or_default(),
+            tenant_id: row.get_by_name("tenant_id").unwrap_or_default(),
+            recipient_email: row.get_by_name("recipient_email").unwrap_or_default(),
+            target_role: row.get_by_name("target_role").unwrap_or_default(),
+        })),
+        Some(Err(e)) => Err(format!("invitation row read failed: {e}")),
+        None => Ok(None),
+    }
+}
+
+async fn consume_pending_invitation(
+    app: &LazyApp,
+    inv: &ValidPendingInvitation,
+    user_id: &str,
+) -> Result<(), String> {
+    let now = now_millis(&app.ctx);
+    app.storage
+        .execute(
+            "UPDATE tenant_invitations \
+             SET state = 'accepted', account_id = ?, accepted_at = ? \
+             WHERE id = ? AND state = 'pending'",
+            &[
+                DataValue::Text(user_id.to_string()),
+                DataValue::Integer(now),
+                DataValue::Text(inv.id.clone()),
+            ],
+        )
+        .await
+        .map_err(|e| format!("failed to accept invitation: {e}"))?;
+
+    app.storage
+        .execute(
+            "INSERT INTO tenant_memberships (tenant_id, account_id, email, role, state, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, 'active', ?, ?) \
+             ON CONFLICT(tenant_id, account_id) DO UPDATE SET state = 'active', updated_at = excluded.updated_at",
+            &[
+                DataValue::Text(inv.tenant_id.clone()),
+                DataValue::Text(user_id.to_string()),
+                DataValue::Text(inv.recipient_email.clone()),
+                DataValue::Text(inv.target_role.clone()),
+                DataValue::Integer(now),
+                DataValue::Integer(now),
+            ],
+        )
+        .await
+        .map_err(|e| format!("failed to activate tenant membership: {e}"))?;
+
+    Ok(())
+}
+
+async fn is_super_admin_caller(app: &LazyApp, req: &web_sys::Request) -> bool {
+    let Some((user_id, _, _)) = current_session_user(app, req).await else {
+        return false;
+    };
+    is_super_admin(app.storage.as_ref(), &user_id)
+        .await
+        .unwrap_or(false)
+}
+
+async fn authorize_registration_admission(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    email: &str,
+    body_token: Option<&str>,
+) -> Result<Option<ValidPendingInvitation>, web_sys::Response> {
+    let has_owner = match platform_has_owner(app.storage.as_ref()).await {
+        Ok(flag) => flag,
+        Err(err) => {
+            log::error!("Ownership check failed during registration: {err}");
+            return Err(json_response(
+                &serde_json::json!({
+                    "error": "service_unavailable",
+                    "error_description": "Cannot confirm platform ownership state.",
+                }),
+                503,
+            ));
+        }
+    };
+
+    if !has_owner {
+        return Ok(None);
+    }
+
+    if is_super_admin_caller(app, req).await {
+        return Ok(None);
+    }
+
+    let header_token = req
+        .headers()
+        .get("X-Invitation-Token")
+        .ok()
+        .flatten()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty());
+    let raw_token = body_token
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(ToOwned::to_owned)
+        .or(header_token);
+
+    let Some(token) = raw_token else {
+        return Err(json_response(
+            &serde_json::json!({
+                "error": "invitation_required",
+                "error_description": "An invitation token is required to create a new account on this platform.",
+            }),
+            403,
+        ));
+    };
+
+    let inv = match lookup_pending_invitation(app, &token).await {
+        Ok(Some(found)) => found,
+        Ok(None) => {
+            return Err(json_response(
+                &serde_json::json!({
+                    "error": "invitation_required",
+                    "error_description": "Invitation token is invalid or expired.",
+                }),
+                403,
+            ));
+        }
+        Err(err) => {
+            return Err(json_response(
+                &serde_json::json!({
+                    "error": "server_error",
+                    "error_description": err,
+                }),
+                500,
+            ));
+        }
+    };
+
+    if !inv.recipient_email.eq_ignore_ascii_case(email) {
+        return Err(json_response(
+            &serde_json::json!({
+                "error": "invitation_required",
+                "error_description": "Invitation token does not match the supplied email address.",
+            }),
+            403,
+        ));
+    }
+
+    Ok(Some(inv))
+}
+
+async fn handle_demo_invitation_verify(app: &LazyApp, req_url: &Url) -> web_sys::Response {
+    let raw_token = req_url
+        .query_pairs()
+        .find(|(k, _)| k == "token" || k == "invite")
+        .map(|(_, v)| v.into_owned())
+        .unwrap_or_default();
+
+    match lookup_pending_invitation(app, &raw_token).await {
+        Ok(Some(inv)) => json_response(
+            &serde_json::json!({
+                "valid": true,
+                "invitation_id": inv.id,
+                "tenant_id": inv.tenant_id,
+                "email": inv.recipient_email,
+                "role": inv.target_role,
+            }),
+            200,
+        ),
+        Ok(None) => json_response(
+            &serde_json::json!({
+                "valid": false,
+                "error": "invitation_required",
+                "error_description": "Invitation token is invalid or expired.",
+            }),
+            403,
+        ),
+        Err(err) => json_response(
+            &serde_json::json!({
+                "error": "server_error",
+                "error_description": err,
+            }),
+            500,
+        ),
+    }
+}
+
+async fn handle_gated_user_register(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    req_url: &Url,
+) -> web_sys::Response {
+    let max_bytes = app.core.config().max_request_body_bytes;
+    let body_text = read_body_text(req).await;
+    if body_text.len() > max_bytes {
+        return idp_error_to_response(IdpError::PayloadTooLarge(max_bytes));
+    }
+
+    let parsed_body: serde_json::Value = match serde_json::from_str(&body_text) {
+        Ok(val) => val,
+        Err(err) => {
+            return json_response(
+                &serde_json::json!({
+                    "error": "bad_request",
+                    "error_description": format!("Invalid JSON: {err}"),
+                }),
+                400,
+            );
+        }
+    };
+
+    let email = parsed_body
+        .get("email")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .unwrap_or("");
+    let body_token = parsed_body
+        .get("invitation_token")
+        .and_then(serde_json::Value::as_str);
+
+    let pending_inv = match authorize_registration_admission(app, req, email, body_token).await {
+        Ok(inv) => inv,
+        Err(resp) => return resp,
+    };
+
+    let entries = js_sys::Array::from(&req.headers().entries());
+    let mut headers: BTreeMap<SimpleHeader, Vec<String>> = BTreeMap::new();
+    for entry in entries.iter() {
+        let pair = js_sys::Array::from(&entry);
+        if let (Some(key), Some(val)) = (pair.get(0).as_string(), pair.get(1).as_string()) {
+            headers
+                .entry(SimpleHeader::from(key))
+                .or_default()
+                .push(val);
+        }
+    }
+
+    let target_path = "/auth/v1/users/register";
+    let path_and_query = match req_url.query() {
+        Some(q) if !q.is_empty() => format!("{target_path}?{q}"),
+        _ => target_path.to_string(),
+    };
+    let request_uri = match Uri::parse(&path_and_query) {
+        Ok(uri) => uri,
+        Err(e) => return idp_error_to_response(IdpError::BadRequest(format!("Invalid URI: {e}"))),
+    };
+
+    let simple_req = SimpleIncomingRequest {
+        proto: Proto::HTTP11,
+        request_uri,
+        request_url: SimpleUrl::url_with_query(&path_and_query),
+        body: Some(SendSafeBody::Bytes(body_text.into_bytes())),
+        body_readiness: None,
+        headers,
+        method: SimpleMethod::POST,
+        extensions: None,
+        connection: Arc::new(ConnectionContext::default()),
+    };
+
+    match app.core.dispatch(&app.ctx, &simple_req).await {
+        Ok(HandlerResponse {
+            status,
+            body,
+            headers,
+        }) => {
+            if status == 200 {
+                if let (Some(inv), Some(new_user_id)) = (
+                    pending_inv.as_ref(),
+                    body.get("id").and_then(serde_json::Value::as_str),
+                ) {
+                    if let Err(err) = consume_pending_invitation(app, inv, new_user_id).await {
+                        log::warn!("Failed to consume invitation after password register: {err}");
+                    }
+                }
+            }
+            json_response_with_headers(&body, status, &headers)
+        }
+        Err(err) => idp_error_to_response(err),
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -1259,6 +1745,7 @@ async fn handle_demo_passkey_register_start(
     }
 
     let caller = current_session_user_record(app, req).await;
+    let mut pending_inv: Option<ValidPendingInvitation> = None;
     let user_id = match storage::find_user_by_email(app.storage.as_ref(), &email).await {
         Ok(Some(existing)) => {
             let is_same_caller = caller
@@ -1276,9 +1763,33 @@ async fn handle_demo_passkey_register_start(
                     409,
                 );
             }
+            if !is_same_caller {
+                pending_inv = match authorize_registration_admission(
+                    app,
+                    req,
+                    &email,
+                    payload.invitation_token.as_deref(),
+                )
+                .await
+                {
+                    Ok(inv) => inv,
+                    Err(resp) => return resp,
+                };
+            }
             existing.id
         }
         Ok(None) => {
+            pending_inv = match authorize_registration_admission(
+                app,
+                req,
+                &email,
+                payload.invitation_token.as_deref(),
+            )
+            .await
+            {
+                Ok(inv) => inv,
+                Err(resp) => return resp,
+            };
             let user = match new_passwordless_user(&app.ctx, &email) {
                 Ok(u) => u,
                 Err(e) => {
@@ -1309,6 +1820,12 @@ async fn handle_demo_passkey_register_start(
             );
         }
     };
+
+    if let Some(inv) = pending_inv.as_ref() {
+        if let Err(err) = consume_pending_invitation(app, inv, &user_id).await {
+            log::warn!("Failed to consume invitation after passkey register start: {err}");
+        }
+    }
 
     let options = match app.webauthn_service.register_start(&user_id, &email).await {
         Ok(opts) => opts,
@@ -1433,6 +1950,18 @@ async fn handle_demo_email_register(app: &LazyApp, req: &web_sys::Request) -> we
         );
     }
 
+    let pending_inv = match authorize_registration_admission(
+        app,
+        req,
+        &email,
+        payload.invitation_token.as_deref(),
+    )
+    .await
+    {
+        Ok(inv) => inv,
+        Err(resp) => return resp,
+    };
+
     let user_id = match storage::find_user_by_email(app.storage.as_ref(), &email).await {
         Ok(Some(existing)) => {
             let existing_passkeys = count_user_passkeys(app.storage.as_ref(), &existing.id)
@@ -1480,6 +2009,12 @@ async fn handle_demo_email_register(app: &LazyApp, req: &web_sys::Request) -> we
             );
         }
     };
+
+    if let Some(inv) = pending_inv.as_ref() {
+        if let Err(err) = consume_pending_invitation(app, inv, &user_id).await {
+            log::warn!("Failed to consume invitation after email register: {err}");
+        }
+    }
 
     json_response(
         &serde_json::json!({
@@ -1762,25 +2297,56 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
     let path = req_url.path();
     let method = req.method();
 
-    if method == "GET" && path == "/" {
-        return if current_session_user(&app, &req).await.is_some() {
-            redirect_response("/dashboard")
-        } else {
-            redirect_response("/login")
+    if method == "GET" && matches!(path, "/" | "/setup" | "/login" | "/register" | "/dashboard") {
+        let has_owner = match platform_has_owner(app.storage.as_ref()).await {
+            Ok(flag) => flag,
+            Err(err) => {
+                log::error!("Ownership state check failed: {err}");
+                return json_response(
+                    &serde_json::json!({
+                        "error": "service_unavailable",
+                        "error_description": "Cannot confirm platform ownership state.",
+                    }),
+                    503,
+                );
+            }
         };
-    }
-    if method == "GET" && path == "/login" {
-        return html_response(LOGIN_HTML, 200);
-    }
-    if method == "GET" && path == "/register" {
-        return html_response(REGISTER_HTML, 200);
-    }
-    if method == "GET" && path == "/dashboard" {
-        return if current_session_user(&app, &req).await.is_some() {
-            html_response(DASHBOARD_HTML, 200)
-        } else {
-            redirect_response("/login")
-        };
+
+        if !has_owner {
+            return if path == "/setup" {
+                html_response(SETUP_HTML, 200)
+            } else {
+                redirect_response("/setup")
+            };
+        }
+
+        if path == "/setup" {
+            return if current_session_user(&app, &req).await.is_some() {
+                redirect_response("/dashboard")
+            } else {
+                redirect_response("/login")
+            };
+        }
+        if path == "/" {
+            return if current_session_user(&app, &req).await.is_some() {
+                redirect_response("/dashboard")
+            } else {
+                redirect_response("/login")
+            };
+        }
+        if path == "/login" {
+            return html_response(LOGIN_HTML, 200);
+        }
+        if path == "/register" {
+            return html_response(REGISTER_HTML, 200);
+        }
+        if path == "/dashboard" {
+            return if current_session_user(&app, &req).await.is_some() {
+                html_response(DASHBOARD_HTML, 200)
+            } else {
+                redirect_response("/login")
+            };
+        }
     }
     if method == "GET" && path == "/api/demo/health" {
         return handle_demo_health(&app, email_binding_configured);
@@ -1800,6 +2366,9 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
     if method == "GET" && path == "/api/demo/passkeys" {
         return handle_demo_passkeys(&app, &req).await;
     }
+    if method == "GET" && path == "/api/demo/invitations/verify" {
+        return handle_demo_invitation_verify(&app, &req_url).await;
+    }
     if method == "POST" && path == "/api/demo/passkey-register/start" {
         return handle_demo_passkey_register_start(&app, &req).await;
     }
@@ -1818,6 +2387,46 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
     if method == "POST" && path.starts_with("/api/demo/tenants/") && path.ends_with("/grant-report")
     {
         return handle_demo_grant_report(&app, &req, path).await;
+    }
+
+    if method == "POST"
+        && matches!(
+            path,
+            "/auth/v1/platform/ownership/start" | "/auth/v1/platform/ownership/claim"
+        )
+        && (!app.setup_secret_configured || !app.owner_email_configured)
+    {
+        let has_owner = match platform_has_owner(app.storage.as_ref()).await {
+            Ok(flag) => flag,
+            Err(err) => {
+                log::error!("Ownership state check failed: {err}");
+                return json_response(
+                    &serde_json::json!({
+                        "error": "service_unavailable",
+                        "error_description": "Cannot confirm platform ownership state.",
+                    }),
+                    503,
+                );
+            }
+        };
+        if !has_owner {
+            let reason = if !app.setup_secret_configured {
+                MISSING_SETUP_SECRET_MSG
+            } else {
+                MISSING_OWNER_EMAIL_MSG
+            };
+            return json_response(
+                &serde_json::json!({
+                    "error": "service_unavailable",
+                    "error_description": reason,
+                }),
+                503,
+            );
+        }
+    }
+
+    if method == "POST" && matches!(path, "/auth/v1/users/register" | "/auth/v1/register") {
+        return handle_gated_user_register(&app, &req, &req_url).await;
     }
 
     if is_idp_path(path) {

@@ -369,6 +369,27 @@ fn render_wrangler_toml(plan: &DeploymentPlan, build_command: Option<&str>) -> S
             Binding::PlainText { name, value } => {
                 vars.push((name.clone(), value.clone()));
             }
+            Binding::SendEmail {
+                name,
+                destination_address,
+                allowed_destination_addresses,
+            } => {
+                let _ = write!(toml, "\n[[send_email]]\nname = {}\n", toml_string(name));
+                if let Some(address) = destination_address {
+                    let _ = writeln!(toml, "destination_address = {}", toml_string(address));
+                }
+                if !allowed_destination_addresses.is_empty() {
+                    let addresses: Vec<String> = allowed_destination_addresses
+                        .iter()
+                        .map(|address| toml_string(address))
+                        .collect();
+                    let _ = writeln!(
+                        toml,
+                        "allowed_destination_addresses = [{}]",
+                        addresses.join(", ")
+                    );
+                }
+            }
         }
     }
     if !vars.is_empty() {

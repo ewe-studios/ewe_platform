@@ -1438,11 +1438,12 @@
             </div>
             <div class="btn-row" style="margin-top:14px">
               <span id="ownership-owner-label" class="pill neutral mono">Owner: none</span>
+              <span id="ownership-owner-email-pill" class="pill active" hidden>SuperAdmin</span>
               <span id="ownership-tenant-count" class="pill neutral tabular">Tenants: 0</span>
             </div>
           </div>
 
-          <div class="grid-2">
+          <div id="ownership-setup-grid" class="grid-2">
             <div class="card">
               <h2 class="card-title">Step 1: Verify Deployer Secret</h2>
               <p class="card-desc">Start mailbox verification with the configured setup secret to email a proof token.</p>
@@ -1453,7 +1454,7 @@
                 </div>
                 <div class="field">
                   <label for="ownership-secret">Platform setup secret</label>
-                  <input id="ownership-secret" type="password" class="input" required placeholder="demo-deployer-secret">
+                  <input id="ownership-secret" type="password" class="input" required autocomplete="off" placeholder="Enter your PLATFORM_SETUP_SECRET">
                 </div>
                 <button type="submit" class="btn-teal" data-testid="btn-ownership-start">Start ownership verification</button>
               </form>
@@ -2155,10 +2156,19 @@
         $('ownership-state-badge').textContent = (state.ownership.state || 'open').toUpperCase();
         $('ownership-state-badge').className = 'pill ' + (isClosed ? 'active' : 'pending');
         $('ownership-owner-label').textContent = 'Owner: ' + (state.ownership.owner || 'none');
+        const ownerEmailPill = $('ownership-owner-email-pill');
+        if (isClosed && state.me && state.me.is_super_admin && state.me.email) {
+          ownerEmailPill.textContent = 'SuperAdmin: ' + state.me.email;
+          ownerEmailPill.hidden = false;
+        } else {
+          ownerEmailPill.hidden = true;
+        }
         $('ownership-tenant-count').textContent = 'Tenants: ' + (state.ownership.tenant_count ?? 0);
         $('ownership-summary-copy').textContent = isClosed
-          ? 'Platform setup is closed and bound to the single SuperAdmin owner.'
-          : 'Platform setup is open. Verify the deployer secret to claim SuperAdmin ownership.';
+          ? 'Platform setup is permanently closed and bound to the single SuperAdmin owner.'
+          : 'Platform setup is open. Complete first-time setup with the deployer secret to claim SuperAdmin ownership.';
+        const setupGrid = $('ownership-setup-grid');
+        if (setupGrid) setupGrid.hidden = isClosed;
       }
 
       function renderUsers() {

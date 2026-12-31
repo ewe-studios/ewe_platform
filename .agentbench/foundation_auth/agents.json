@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 229,
+  "revision": 245,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -1662,6 +1662,122 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "impl-superadmin-welcome-setup": {
+      "name": "impl-superadmin-welcome-setup",
+      "record": "workers/impl-superadmin-welcome-setup.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement mandatory Welcome SuperAdmin /setup bootstrap workflow when no SuperAdmin exists, blocking /login and /register until ownership is claimed, update tests and design specs, and deploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "6ce0e7e0-de68-4cfd-b55c-6fa688d144b1",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "update-stories-and-plans": {
+      "name": "update-stories-and-plans",
+      "record": "workers/update-stories-and-plans.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Update Story 00 and technical plans for mandatory /setup gate, deployment-time PLATFORM_OWNER_EMAIL and PLATFORM_SETUP_SECRET fail-closed rules, audit Stories 02-03 gaps, and record learning L11",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "72a7d948-0901-4bc7-aa5f-aa7c2394cd2f",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "impl-cloudflare-send-email-binding": {
+      "name": "impl-cloudflare-send-email-binding",
+      "record": "workers/impl-cloudflare-send-email-binding.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add Binding::SendEmail support to foundation_deployment_cloudflare and foundation_sandbox so ewe_sandbox deploy supports [[send_email]] Workers cleanly",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "1fa6d977-dddd-48df-aab9-9731324cf6b9",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-wave8": {
+      "name": "verify-wave8",
+      "record": "workers/verify-wave8.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fresh verification of Wave 8 across foundation_auth, foundation_deployment_cloudflare, foundation_sandbox, cf-multitenant-auth-app, workbench docs check, and CI plan",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "d770af75-9abc-49c7-9a59-aff7fc4c17f0",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -1676,9 +1792,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 115,
-    "last_event": 57,
-    "reviewed_through": 57,
+    "sequence": 123,
+    "last_event": 61,
+    "reviewed_through": 61,
     "remaining_work": "none",
     "events": []
   },
@@ -1689,7 +1805,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 55,
+    "revision": 59,
     "resume_required": true,
     "pending": false,
     "history": [],
