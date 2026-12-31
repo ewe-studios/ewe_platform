@@ -17,12 +17,12 @@ mod text_input;
 pub use text_input::{TextInput, TextInputSize};
 
 mod tab;
-pub use tab::{SegmentedControl, Tab, TabBar};
+pub use tab::{SegmentedControl, Tab, TabBar, TabBarState};
 
 mod dialog;
 mod picture;
 
-pub use dialog::Dialog;
+pub use dialog::{Dialog, DialogEntrance, DialogOptions};
 pub use picture::Picture;
 
 pub mod charts;
@@ -89,5 +89,7 @@ pub use speech::{
 
 pub mod settings;
 pub use settings::{
-    SettingsGroup, SettingsItem, SettingsItemLayout, SettingsPage, SettingsSidebar,
+    matches_settings_query, ResettableSetting, SettingsGroup, SettingsGroupSize,
+    SettingsGroupVariant, SettingsItem, SettingsItemLayout, SettingsNavigationState, SettingsPage,
+    SettingsSidebar,
 };

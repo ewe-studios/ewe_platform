@@ -13,6 +13,7 @@ mod checkbox;
 mod clipboard;
 mod color_picker;
 mod combobox;
+mod component_extractions;
 mod date_picker;
 mod dialog;
 mod diff;

@@ -3,17 +3,17 @@
 use std::borrow::Cow;
 
 use crate::components::{
-    Button, CancelButton, Dialog, SheetTitle, TextInput,
     collections::Scrollbar,
     menus::{Menu, MenuCheckSide, MenuCommand, MenuEntry, MenuIcons, MenuPopupPlacement},
     messages::SELECTABLE_DOCUMENT_CLASS,
     overlays::{Notification, Tooltip, TooltipPlacement},
     visuals::Icon,
+    Button, CancelButton, Dialog, DialogEntrance, DialogOptions, SheetTitle, TextInput,
 };
 use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{RenderPlatform, template_types::Html, typed_action_reference},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use super::Site;
@@ -63,37 +63,10 @@ const ENTRANCE_NONE: &str = "dialog-entrance-none";
 const RUN_ACTION: &str = "dialog-run-action";
 const HEADER_CLOSE: &str = "dialog-header-close";
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Entrance {
-    #[default]
-    SlideDown,
-    Fade,
-    FadeSlide,
-    None,
-}
-
-#[allow(clippy::struct_excessive_bools)]
-#[derive(Debug)]
+#[derive(Debug, Default)]
 struct Options {
     open: bool,
-    overlay: bool,
-    overlay_closable: bool,
-    close_button: bool,
-    keyboard: bool,
-    entrance: Entrance,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Self {
-            open: false,
-            overlay: true,
-            overlay_closable: true,
-            close_button: true,
-            keyboard: true,
-            entrance: Entrance::SlideDown,
-        }
-    }
+    dialog: DialogOptions,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -687,26 +660,17 @@ fn modal<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html
         let heading = SheetTitle::new("dialog-title", label.clone())
             .with_utility_classes(title_class)
             .render();
-        if state.options.close_button {
+        if state.options.dialog.close_button {
             Dialog::header("kit-dialog-header", [heading, header_close::<SERVER>()])
         } else {
             heading
         }
     });
     let body = body::<SERVER>(example, state, ctx);
-    let footer = modal_footer::<SERVER>(example, state.options.keyboard, ctx);
+    let footer = modal_footer::<SERVER>(example, state.options.dialog.keyboard, ctx);
     let mut sections = vec![body, footer];
     if state.other {
         sections.push(other_dialog::<SERVER>(ctx));
-    }
-    let mut modal_classes = Vec::new();
-    if !state.options.overlay {
-        modal_classes.push("sheet-no-overlay");
-    }
-    if state.options.overlay_closable {
-        modal_classes.push("sheet-overlay-closable");
-    } else {
-        modal_classes.push("sheet-overlay-locked");
     }
     let dialog = match example {
         Example::Padding => Dialog::new(MODAL, label).with_padding_class("explorer-dialog-padded"),
@@ -721,7 +685,7 @@ fn modal<const SERVER: bool>(example: Example, state: &State, ctx: &Ctx) -> Html
         }
         _ => Dialog::new(MODAL, label).with_style_class("kit-dialog-modal"),
     }
-    .with_utility_classes(modal_classes.join(" "));
+    .with_options(state.options.dialog);
     dialog.render_sections(
         "dialog-content",
         "explorer-share-body",
@@ -781,15 +745,20 @@ fn render_toolbar<const SERVER: bool>(options: &Options) -> Html {
         styled_button::<SERVER>(OPTIONS, "Options".into(), "kit-alert-trigger center-face");
     let menu = options.open.then(|| {
         let entries = vec![
-            options_entry::<SERVER>(OPT_OVERLAY, "Overlay", options.overlay, false),
+            options_entry::<SERVER>(OPT_OVERLAY, "Overlay", options.dialog.overlay, false),
             options_entry::<SERVER>(
                 OPT_CLOSABLE,
                 "Close on overlay click",
-                options.overlay_closable,
+                options.dialog.overlay_closable,
                 false,
             ),
-            options_entry::<SERVER>(OPT_CLOSE_BTN, "Close button", options.close_button, false),
-            options_entry::<SERVER>(OPT_KEYBOARD, "Keyboard", options.keyboard, false),
+            options_entry::<SERVER>(
+                OPT_CLOSE_BTN,
+                "Close button",
+                options.dialog.close_button,
+                false,
+            ),
+            options_entry::<SERVER>(OPT_KEYBOARD, "Keyboard", options.dialog.keyboard, false),
             MenuEntry::Separator,
             MenuEntry::Label {
                 id: "dialog-entrance-label".into(),
@@ -798,25 +767,25 @@ fn render_toolbar<const SERVER: bool>(options: &Options) -> Html {
             options_entry::<SERVER>(
                 ENTRANCE_SLIDE,
                 "Slide down",
-                options.entrance == Entrance::SlideDown,
+                options.dialog.entrance == DialogEntrance::SlideDown,
                 true,
             ),
             options_entry::<SERVER>(
                 ENTRANCE_FADE,
                 "Fade",
-                options.entrance == Entrance::Fade,
+                options.dialog.entrance == DialogEntrance::Fade,
                 true,
             ),
             options_entry::<SERVER>(
                 ENTRANCE_FADE_SLIDE,
                 "Fade and slide",
-                options.entrance == Entrance::FadeSlide,
+                options.dialog.entrance == DialogEntrance::FadeSlide,
                 true,
             ),
             options_entry::<SERVER>(
                 ENTRANCE_NONE,
                 "No animation",
-                options.entrance == Entrance::None,
+                options.dialog.entrance == DialogEntrance::None,
                 true,
             ),
         ];
@@ -1046,14 +1015,16 @@ fn change<const SERVER: bool, T>(
         {
             let options = &mut document.panel_state.dialog.options;
             match opt {
-                OPT_OVERLAY => options.overlay = !options.overlay,
-                OPT_CLOSABLE => options.overlay_closable = !options.overlay_closable,
-                OPT_CLOSE_BTN => options.close_button = !options.close_button,
-                OPT_KEYBOARD => options.keyboard = !options.keyboard,
-                ENTRANCE_SLIDE => options.entrance = Entrance::SlideDown,
-                ENTRANCE_FADE => options.entrance = Entrance::Fade,
-                ENTRANCE_FADE_SLIDE => options.entrance = Entrance::FadeSlide,
-                ENTRANCE_NONE => options.entrance = Entrance::None,
+                OPT_OVERLAY => options.dialog.overlay = !options.dialog.overlay,
+                OPT_CLOSABLE => {
+                    options.dialog.overlay_closable = !options.dialog.overlay_closable;
+                }
+                OPT_CLOSE_BTN => options.dialog.close_button = !options.dialog.close_button,
+                OPT_KEYBOARD => options.dialog.keyboard = !options.dialog.keyboard,
+                ENTRANCE_SLIDE => options.dialog.entrance = DialogEntrance::SlideDown,
+                ENTRANCE_FADE => options.dialog.entrance = DialogEntrance::Fade,
+                ENTRANCE_FADE_SLIDE => options.dialog.entrance = DialogEntrance::FadeSlide,
+                ENTRANCE_NONE => options.dialog.entrance = DialogEntrance::None,
                 _ => {}
             }
             options.open = false;

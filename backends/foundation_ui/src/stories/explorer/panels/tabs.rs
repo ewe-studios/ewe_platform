@@ -5,18 +5,18 @@ use std::borrow::Cow;
 use foundation_context::Ctx;
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError},
-    view::{RenderPlatform, template_types::Html, typed_action_reference},
+    view::{template_types::Html, typed_action_reference, RenderPlatform},
 };
 
 use super::Site;
 use crate::{
     components::{
-        Button, Tab,
         menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
         navigation::{NavigationTab, Separator, SeparatorAxis, Tabs},
         visuals::{DrawingCommand, DrawingMark, Icon},
+        Button, Tab, TabBarState,
     },
-    shared::tabs::{TAB_SCROLL_CLASS, TabSize, TabStyle},
+    shared::tabs::{TabSize, TabStyle, TAB_SCROLL_CLASS},
     stories::explorer::document::{input_error, with_state},
 };
 
@@ -67,18 +67,18 @@ pub(super) fn title(ctx: &Ctx) -> Cow<'static, str> {
 
 fn tab<const SERVER: bool>(id: impl Into<Cow<'static, str>>, label: Cow<'static, str>) -> Tab {
     let tab = Tab::new(id, label, action::<SERVER>());
-    if SERVER { tab.with_action_state() } else { tab }
+    if SERVER {
+        tab.with_action_state()
+    } else {
+        tab
+    }
 }
 
 #[derive(Clone, Debug)]
 struct Row {
     name: &'static str,
     style: TabStyle,
-    keys: Vec<String>,
-    selected: Option<String>,
-    next: usize,
-    more: bool,
-    context: Option<String>,
+    state: TabBarState,
 }
 
 impl Row {
@@ -86,11 +86,7 @@ impl Row {
         Self {
             name,
             style,
-            keys: keys.iter().map(|key| (*key).to_owned()).collect(),
-            selected: keys.first().map(|key| (*key).to_owned()),
-            next: keys.len(),
-            more: false,
-            context: None,
+            state: TabBarState::new(keys.iter().copied()),
         }
     }
 
@@ -122,104 +118,15 @@ impl Row {
         }
     }
 
-    fn move_tab(&mut self, command: &str, key: &str, owns: impl Fn(&str) -> bool) -> bool {
-        let Some(from) = self
-            .keys
-            .iter()
-            .position(|item| item == key && self.enabled(item))
-        else {
-            return false;
-        };
-        let Some(target) = self
-            .keys
-            .iter()
-            .position(|item| owns(&self.id(item)) && self.enabled(item))
-        else {
-            return false;
-        };
-        let to = match command {
-            "before" | "after" if from != target => {
-                target + usize::from(command == "after") - usize::from(from < target)
-            }
-            "previous" if from == target && from > 0 => from - 1,
-            "next" if from == target && from + 1 < self.keys.len() => from + 1,
-            "context" if from == target => {
-                self.context = Some(key.to_owned());
-                return true;
-            }
-            _ => return false,
-        };
-        let moved = self.keys.remove(from);
-        self.keys.insert(to, moved);
-        self.context = None;
-        true
-    }
-
-    fn edit(&mut self, value: &str) -> bool {
-        let active = self
-            .keys
-            .iter()
-            .position(|key| Some(key) == self.selected.as_ref())
-            .unwrap_or_default();
-        match value {
-            "add" => {
-                let key = self.next.to_string();
-                self.next += 1;
-                self.keys.push(key);
-                self.selected = self.keys.last().cloned();
-                self.context = None;
-                return true;
-            }
-            "remove" if self.keys.len() > 1 => {
-                self.keys.pop();
-            }
-            "menu" if self.context.is_some() => self.context = None,
-            _ => {
-                let Some(index) = self
-                    .keys
-                    .iter()
-                    .position(|key| Some(key) == self.context.as_ref())
-                else {
-                    return false;
-                };
-                match value {
-                    "close" if self.keys.len() > 1 => {
-                        self.keys.remove(index);
-                    }
-                    "close-others" if self.keys.len() > 1 => {
-                        self.keys = vec![self.keys[index].clone()];
-                    }
-                    "close-right" if index + 1 < self.keys.len() => self.keys.truncate(index + 1),
-                    _ => return false,
-                }
-            }
-        }
-        self.selected = self.keys.get(active).or_else(|| self.keys.last()).cloned();
-        self.context = None;
-        true
-    }
-
     fn apply(&mut self, value: &str, owns: impl Fn(&str) -> bool) -> bool {
-        if let Some((command, key)) = value.split_once(':') {
-            return self.name == "dynamic" && self.move_tab(command, key, owns);
-        }
-        if self.enabled(value)
-            && self.keys.iter().any(|key| key == value)
-            && (owns(&self.id(value)) || (self.more && owns(&self.id(&format!("menu-{value}")))))
-        {
-            self.selected = Some(value.to_owned());
-            self.more = false;
-            self.context = None;
-            return true;
-        }
-        if !owns(&self.id(value)) {
-            return false;
-        }
-        if value == "more" {
-            self.more = !self.more;
-            return true;
-        }
-        self.name == "dynamic" && self.edit(value)
+        let name = self.name;
+        self.state.apply(
+            value,
+            name == "dynamic",
+            |key| owns(&format!("tabs-{name}-{key}")),
+            |key| owns(&format!("tabs-{name}-menu-{key}")),
+            |key| key != "profile" || !matches!(name, "standard" | "pill" | "outline"),
+        )
     }
 
     fn choice<const SERVER: bool>(&self, key: &str, state: &State, ctx: &Ctx) -> Tab {
@@ -265,7 +172,7 @@ impl Row {
     }
 
     fn tools<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
-        let can_remove = self.keys.len() > 1;
+        let can_remove = self.state.keys().len() > 1;
         let add = button::<SERVER>(
             self.id("add"),
             "add",
@@ -293,25 +200,23 @@ impl Row {
     }
 
     fn menu<const SERVER: bool>(&self, ctx: &Ctx) -> Option<Html> {
-        let index = self
-            .keys
-            .iter()
-            .position(|key| Some(key) == self.context.as_ref())?;
+        let keys = self.state.keys();
+        let index = self.state.context_index()?;
         let commands = [
             (
                 "close",
                 foundation_i18n::text!(ctx, "Close"),
-                self.keys.len() > 1,
+                keys.len() > 1,
             ),
             (
                 "close-others",
                 foundation_i18n::text!(ctx, "Close Others"),
-                self.keys.len() > 1,
+                keys.len() > 1,
             ),
             (
                 "close-right",
                 foundation_i18n::text!(ctx, "Close to the Right"),
-                index + 1 < self.keys.len(),
+                index + 1 < keys.len(),
             ),
         ];
         let entries = commands
@@ -327,7 +232,7 @@ impl Row {
                 })
             })
             .collect();
-        let title = self.label(&self.keys[index], ctx);
+        let title = self.label(&keys[index], ctx);
         let trigger = button::<SERVER>(self.id("menu"), "menu", title.clone())
             .with_utility_classes("kit-tabs-tool-btn selected-face");
         Some(
@@ -339,11 +244,12 @@ impl Row {
     }
 
     fn strip<const SERVER: bool>(&self, state: &State, ctx: &Ctx) -> Html {
-        let selected = self.selected.as_deref().unwrap_or_default();
+        let selected = self.state.selected().unwrap_or_default();
         let name = self.id("strip");
         if !matches!(self.name, "dynamic" | "fill") && state.show_more {
             let choices = self
-                .keys
+                .state
+                .keys()
                 .iter()
                 .map(|key| {
                     NavigationTab::new(key.clone(), self.choice::<SERVER>(key, state, ctx))
@@ -356,12 +262,13 @@ impl Row {
             return Tabs::new(name, selected.to_owned()).render_with_menu(
                 &choices,
                 2,
-                (&more, self.more),
+                (&more, self.state.is_more_open()),
                 &self.id("menu-"),
             );
         }
         let choices = self
-            .keys
+            .state
+            .keys()
             .iter()
             .map(|key| {
                 let enabled = self.enabled(key);
@@ -910,7 +817,7 @@ fn select<const SERVER: bool, T>(
                 }
                 state.open_menu = None;
                 for row in &mut state.rows {
-                    row.more = false;
+                    row.state.close_more();
                 }
                 return site.replace::<SERVER>(ctx, document, "Tabs");
             }
@@ -919,14 +826,14 @@ fn select<const SERVER: bool, T>(
                     let mut row = document.panel_state.tabs.rows[index].clone();
                     if row.apply(value, |name| site.owns(document, name, event)) {
                         if row.name != "dynamic" && value != "more" {
-                            let Some(position) = row.keys.iter().position(|key| key == value)
+                            let Some(position) =
+                                row.state.keys().iter().position(|key| key == value)
                             else {
                                 return Err(input_error("Select a visible tab"));
                             };
                             for peer in &mut document.panel_state.tabs.rows {
                                 if peer.name != "dynamic" {
-                                    peer.selected = peer.keys.get(position).cloned();
-                                    peer.more = false;
+                                    peer.state.select_at(position);
                                 }
                             }
                         }

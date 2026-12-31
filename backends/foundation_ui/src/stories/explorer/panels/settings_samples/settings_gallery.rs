@@ -6,10 +6,12 @@ use crate::stories::explorer::document::Appearance;
 use crate::{
     components::{
         collections::Empty,
+        matches_settings_query,
         navigation::{Separator, SeparatorAxis},
         pickers::{Select, SelectActions, SelectDismissButton, SelectOption, SelectState},
         visuals::Icon,
-        Button, Checkbox, NumberInput, SettingsGroup, SettingsItem, SettingsPage, SettingsSidebar,
+        Button, Checkbox, NumberInput, ResettableSetting, SettingsGroup, SettingsGroupSize,
+        SettingsGroupVariant, SettingsItem, SettingsNavigationState, SettingsPage, SettingsSidebar,
         Switch, SwitchColor, SwitchSize, TextInput,
     },
     shared::ui_base::{CheckState, SwitchState},
@@ -65,22 +67,6 @@ impl PageKind {
             Self::About => "About",
         }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-enum GroupVariant {
-    Normal,
-    #[default]
-    Outline,
-    Fill,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-enum GroupSize {
-    #[default]
-    Medium,
-    Small,
-    XSmall,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -171,7 +157,7 @@ impl ItemId {
                 "official website and documentation for the gpui component.",
             ],
         };
-        haystack.iter().any(|text| text.contains(needle))
+        matches_settings_query(haystack, needle)
     }
 }
 
@@ -235,23 +221,18 @@ fn select_control<const SERVER: bool>(
 /// Hold state for the Kit `Settings` gallery panel.
 #[derive(Debug)]
 pub(super) struct Gallery {
-    page: PageKind,
+    nav: SettingsNavigationState<PageKind>,
     flags: u8,
-    active_group: Option<&'static str>,
-    query: String,
     group_variant: SelectState,
     group_size: SelectState,
     font_family: SelectState,
-    font_size: u64,
-    line_height: u64,
-    density: Density,
-    cli_path: String,
+    font_size: ResettableSetting<u64>,
+    line_height: ResettableSetting<u64>,
+    density: ResettableSetting<Density>,
+    cli_path: ResettableSetting<String>,
     revealed: Option<RevealRow>,
-    focus_target: Option<&'static str>,
 }
 
-const FLAG_GENERAL_EXPANDED: u8 = 1 << 0;
-const FLAG_ABOUT_EXPANDED: u8 = 1 << 1;
 const FLAG_AUTO_SWITCH_THEME: u8 = 1 << 2;
 const FLAG_RESETTABLE: u8 = 1 << 3;
 const FLAG_LOCKED: u8 = 1 << 4;
@@ -261,22 +242,16 @@ const FLAG_UPDATES_AUTO_UPDATE: u8 = 1 << 6;
 impl Default for Gallery {
     fn default() -> Self {
         Self {
-            page: PageKind::General,
-            flags: FLAG_GENERAL_EXPANDED
-                | FLAG_RESETTABLE
-                | FLAG_ENABLE_NOTIFICATIONS
-                | FLAG_UPDATES_AUTO_UPDATE,
-            active_group: None,
-            query: String::new(),
+            nav: SettingsNavigationState::new(PageKind::General).with_expanded(PageKind::General),
+            flags: FLAG_RESETTABLE | FLAG_ENABLE_NOTIFICATIONS | FLAG_UPDATES_AUTO_UPDATE,
             group_variant: SelectState::with_selected("outline"),
             group_size: SelectState::with_selected("medium"),
             font_family: SelectState::with_selected("arial"),
-            font_size: DEFAULT_FONT_SIZE,
-            line_height: DEFAULT_LINE_HEIGHT,
-            density: Density::Comfortable,
-            cli_path: DEFAULT_CLI_PATH.to_owned(),
+            font_size: ResettableSetting::new(DEFAULT_FONT_SIZE),
+            line_height: ResettableSetting::new(DEFAULT_LINE_HEIGHT),
+            density: ResettableSetting::new(Density::Comfortable),
+            cli_path: ResettableSetting::new(DEFAULT_CLI_PATH.to_owned()),
             revealed: None,
-            focus_target: None,
         }
     }
 }
@@ -294,19 +269,19 @@ impl Gallery {
         }
     }
 
-    fn variant(&self) -> GroupVariant {
+    fn variant(&self) -> SettingsGroupVariant {
         match self.group_variant.selected() {
-            Some("normal") => GroupVariant::Normal,
-            Some("fill") => GroupVariant::Fill,
-            _ => GroupVariant::Outline,
+            Some("normal") => SettingsGroupVariant::Normal,
+            Some("fill") => SettingsGroupVariant::Fill,
+            _ => SettingsGroupVariant::Outline,
         }
     }
 
-    fn size(&self) -> GroupSize {
+    fn size(&self) -> SettingsGroupSize {
         match self.group_size.selected() {
-            Some("small") => GroupSize::Small,
-            Some("xsmall") => GroupSize::XSmall,
-            _ => GroupSize::Medium,
+            Some("small") => SettingsGroupSize::Small,
+            Some("xsmall") => SettingsGroupSize::XSmall,
+            _ => SettingsGroupSize::Medium,
         }
     }
 
@@ -318,11 +293,11 @@ impl Gallery {
 
     fn clear_reveal(&mut self) {
         self.revealed = None;
-        self.focus_target = None;
+        self.nav.clear_focus_target();
     }
 
     fn needle(&self) -> String {
-        self.query.trim().to_ascii_lowercase()
+        self.nav.normalized_query()
     }
 
     fn page_has_matches(page: PageKind, needle: &str) -> bool {
@@ -353,14 +328,10 @@ impl Gallery {
     }
 
     fn displayed_page(&self) -> PageKind {
-        let needle = self.needle();
-        if needle.is_empty() || Self::page_has_matches(self.page, &needle) {
-            return self.page;
-        }
-        [PageKind::General, PageKind::SoftwareUpdate, PageKind::About]
-            .into_iter()
-            .find(|&candidate| Self::page_has_matches(candidate, &needle))
-            .unwrap_or(self.page)
+        self.nav.displayed_page(
+            &[PageKind::General, PageKind::SoftwareUpdate, PageKind::About],
+            Self::page_has_matches,
+        )
     }
 
     fn is_page_dirty(&self, page: PageKind, document: &Document) -> bool {
@@ -368,14 +339,14 @@ impl Gallery {
             PageKind::General => {
                 matches!(document.appearance, Appearance::Inverted)
                     || self.has(FLAG_AUTO_SWITCH_THEME)
-                    || self.variant() != GroupVariant::Outline
-                    || self.size() != GroupSize::Medium
+                    || self.variant() != SettingsGroupVariant::Outline
+                    || self.size() != SettingsGroupSize::Medium
                     || self.font_family.selected() != Some("arial")
-                    || self.font_size != DEFAULT_FONT_SIZE
-                    || self.line_height != DEFAULT_LINE_HEIGHT
+                    || self.font_size.is_modified()
+                    || self.line_height.is_modified()
                     || self.has(FLAG_LOCKED)
-                    || self.density != Density::Comfortable
-                    || self.cli_path != DEFAULT_CLI_PATH
+                    || self.density.is_modified()
+                    || self.cli_path.is_modified()
             }
             PageKind::SoftwareUpdate => {
                 !self.has(FLAG_ENABLE_NOTIFICATIONS) || !self.has(FLAG_UPDATES_AUTO_UPDATE)
@@ -392,11 +363,11 @@ impl Gallery {
                 self.group_variant = SelectState::with_selected("outline");
                 self.group_size = SelectState::with_selected("medium");
                 self.font_family = SelectState::with_selected("arial");
-                self.font_size = DEFAULT_FONT_SIZE;
-                self.line_height = DEFAULT_LINE_HEIGHT;
+                self.font_size.reset();
+                self.line_height.reset();
                 self.set(FLAG_LOCKED, false);
-                self.density = Density::Comfortable;
-                DEFAULT_CLI_PATH.clone_into(&mut self.cli_path);
+                self.density.reset();
+                self.cli_path.reset();
             }
             PageKind::SoftwareUpdate => {
                 self.set(FLAG_ENABLE_NOTIFICATIONS, true);
@@ -404,20 +375,6 @@ impl Gallery {
             }
             PageKind::About => {}
         }
-    }
-
-    fn group_classes(&self) -> String {
-        let surface = match self.variant() {
-            GroupVariant::Normal => "settings-group-normal",
-            GroupVariant::Outline => "settings-group-outline",
-            GroupVariant::Fill => "settings-group-fill",
-        };
-        let pad = match self.size() {
-            GroupSize::Medium => "settings-group-size-medium",
-            GroupSize::Small => "settings-group-size-small",
-            GroupSize::XSmall => "settings-group-size-xsmall",
-        };
-        format!("{surface} {pad}")
     }
 
     fn group(
@@ -430,7 +387,9 @@ impl Gallery {
         let mut group = SettingsGroup::new(id, title)
             .with_utility_classes("settings-group-section")
             .with_title_classes("settings-row-heading")
-            .with_box_classes(format!("{} settings-group-box-gap", self.group_classes()));
+            .with_variant(self.variant())
+            .with_size(self.size())
+            .with_box_classes("settings-group-box-gap");
         if let Some(footer) = footer {
             group = group.with_footer(footer);
         }
@@ -439,7 +398,7 @@ impl Gallery {
 
     fn toolbar<const SERVER: bool>(&self, displayed: PageKind) -> Html {
         let focus_class = |id: &str| {
-            if self.focus_target == Some(id) {
+            if self.nav.focus_target() == Some(id) {
                 "settings-toolbar-btn focus-on-update"
             } else {
                 "settings-toolbar-btn"
@@ -490,7 +449,7 @@ impl Gallery {
         if SERVER {
             search = search.with_action_state();
         }
-        let search = search.render(self.query.clone());
+        let search = search.render(self.nav.query().to_owned());
 
         let mut nav_items = self.nav_general_items::<SERVER>(displayed, needle);
         let show_updates = Self::page_has_matches(PageKind::SoftwareUpdate, needle);
@@ -552,12 +511,12 @@ impl Gallery {
             "Preferences",
             "settings-nav-group",
         )];
-        let chevron = if self.has(FLAG_GENERAL_EXPANDED) {
+        let chevron = if self.nav.is_expanded(PageKind::General) {
             "chevron-down"
         } else {
             "chevron-right"
         };
-        let general_selected = displayed == PageKind::General && self.active_group.is_none();
+        let general_selected = displayed == PageKind::General && self.nav.active_group().is_none();
         let general_icon = icon_el(
             "settings-nav-general-icon",
             "settings-2",
@@ -587,7 +546,7 @@ impl Gallery {
             .with_selected(general_selected)
             .render_with_content(general_face, true),
         );
-        if self.has(FLAG_GENERAL_EXPANDED) || !needle.is_empty() {
+        if self.nav.is_expanded(PageKind::General) || !needle.is_empty() {
             let children: [(&str, &str, &[ItemId]); 3] = [
                 (
                     "appearance",
@@ -620,7 +579,8 @@ impl Gallery {
             let mut sub_items = Vec::new();
             for (id, label, group_items) in children {
                 if group_items.iter().any(|item| item.matches(needle)) {
-                    let selected = displayed == PageKind::General && self.active_group == Some(id);
+                    let selected =
+                        displayed == PageKind::General && self.nav.active_group() == Some(id);
                     sub_items.push(Self::rail_sub_item::<SERVER>(
                         &format!("settings-nav-general-{id}"),
                         label,
@@ -665,12 +625,12 @@ impl Gallery {
     }
 
     fn nav_about_items<const SERVER: bool>(&self, displayed: PageKind, needle: &str) -> Vec<Html> {
-        let chevron = if self.has(FLAG_ABOUT_EXPANDED) {
+        let chevron = if self.nav.is_expanded(PageKind::About) {
             "chevron-down"
         } else {
             "chevron-right"
         };
-        let about_selected = displayed == PageKind::About && self.active_group.is_none();
+        let about_selected = displayed == PageKind::About && self.nav.active_group().is_none();
         let about_icon = icon_el(
             "settings-nav-about-icon",
             "info",
@@ -698,8 +658,9 @@ impl Gallery {
         )
         .with_selected(about_selected)
         .render_with_content(about_face, true)];
-        if self.has(FLAG_ABOUT_EXPANDED) || !needle.is_empty() {
-            let links_selected = displayed == PageKind::About && self.active_group == Some("links");
+        if self.nav.is_expanded(PageKind::About) || !needle.is_empty() {
+            let links_selected =
+                displayed == PageKind::About && self.nav.active_group() == Some("links");
             let links_item =
                 Self::rail_sub_item::<SERVER>("settings-nav-about-links", "Links", links_selected);
             items.push(foundation_ui_runtime::html! {
@@ -721,16 +682,11 @@ impl Gallery {
         highlighted: bool,
         dimmed: bool,
     ) -> Html {
-        let mut classes = String::from("settings-row-stack");
-        if highlighted {
-            classes.push_str(" kit-combo-highlight");
-        }
-        if dimmed {
-            classes.push_str(" kit-carousel-dim");
-        }
         SettingsItem::new(row_id, title)
             .with_description(description)
-            .with_utility_classes(classes)
+            .with_utility_classes("settings-row-stack")
+            .with_highlighted(highlighted)
+            .with_dimmed(dimmed)
             .with_copy_classes("settings-row-copy")
             .with_title_classes("settings-row-label")
             .with_description_classes("settings-row-description")
@@ -795,11 +751,7 @@ impl Gallery {
         needle: &str,
     ) -> Vec<Html> {
         let mut groups = Vec::new();
-        let active = if needle.is_empty() {
-            self.active_group
-        } else {
-            None
-        };
+        let active = self.nav.effective_group();
         if matches!(active, None | Some("appearance")) {
             if let Some(group) = self.render_appearance_group::<SERVER>(document, needle) {
                 groups.push(group);
@@ -920,7 +872,7 @@ impl Gallery {
                 Self::number_field::<SERVER>(
                     "settings-font-size",
                     "Font Size",
-                    self.font_size,
+                    *self.font_size.value(),
                     MIN_FONT_SIZE,
                     MAX_FONT_SIZE,
                     !locked,
@@ -937,7 +889,7 @@ impl Gallery {
                 Self::number_field::<SERVER>(
                     "settings-line-height",
                     "Line Height",
-                    self.line_height,
+                    *self.line_height.value(),
                     MIN_LINE_HEIGHT,
                     MAX_LINE_HEIGHT,
                     !locked,
@@ -1041,12 +993,13 @@ impl Gallery {
     }
 
     fn render_density_row<const SERVER: bool>(&self, locked: bool) -> Html {
-        let comfortable_cls = if self.density == Density::Comfortable {
+        let density = *self.density.value();
+        let comfortable_cls = if density == Density::Comfortable {
             "settings-density-active selected-face"
         } else {
             "settings-density-idle"
         };
-        let compact_cls = if self.density == Density::Compact {
+        let compact_cls = if density == Density::Compact {
             "settings-density-active selected-face"
         } else {
             "settings-density-idle"
@@ -1056,24 +1009,23 @@ impl Gallery {
             "Comfortable",
             comfortable_cls,
         )
-        .with_selected(self.density == Density::Comfortable)
+        .with_selected(density == Density::Comfortable)
         .render(!locked);
         let compact = cmd_button::<SERVER>("settings-density-compact", "Compact", compact_cls)
-            .with_selected(self.density == Density::Compact)
+            .with_selected(density == Density::Compact)
             .render(!locked);
-        let reset_btn =
-            (self.has(FLAG_RESETTABLE) && self.density != Density::Comfortable).then(|| {
-                cmd_button::<SERVER>("settings-density-reset", "Reset Density", "kit-menu-button")
-                    .render_with_content(
-                        icon_el(
-                            "settings-density-reset-icon",
-                            "undo-2",
-                            14,
-                            "icon-tint kit-combo-icon",
-                        ),
-                        !locked,
-                    )
-            });
+        let reset_btn = self.density.can_reset(self.has(FLAG_RESETTABLE)).then(|| {
+            cmd_button::<SERVER>("settings-density-reset", "Reset Density", "kit-menu-button")
+                .render_with_content(
+                    icon_el(
+                        "settings-density-reset-icon",
+                        "undo-2",
+                        14,
+                        "icon-tint kit-combo-icon",
+                    ),
+                    !locked,
+                )
+        });
         let controls = foundation_ui_runtime::html! {
             <Stack axis="horizontal" align="center" spacing="4">
                 {comfortable}{compact}{reset_btn}
@@ -1096,12 +1048,7 @@ impl Gallery {
         if SERVER {
             input = input.with_action_state();
         }
-        let field = input.render_enabled(self.cli_path.clone(), !locked);
-        let row_classes = if locked {
-            "co-wide kit-carousel-dim"
-        } else {
-            "co-wide"
-        };
+        let field = input.render_enabled(self.cli_path.value().clone(), !locked);
         SettingsItem::new("settings-row-cli-path", "CLI Path")
             .with_title_id("settings-cli-path-label")
             .with_description(
@@ -1109,7 +1056,8 @@ impl Gallery {
             )
             .with_description_id("settings-cli-path-description")
             .with_vertical_layout()
-            .with_utility_classes(row_classes)
+            .with_utility_classes("co-wide")
+            .with_dimmed(locked)
             .with_title_classes("kit-combo-label")
             .with_description_classes("kit-combo-description")
             .render(field)
@@ -1157,7 +1105,7 @@ impl Gallery {
     fn render_about_groups<const SERVER: bool>(&self, needle: &str) -> Vec<Html> {
         let action = change_action::<SERVER>();
         let mut groups = Vec::new();
-        if needle.is_empty() && self.active_group != Some("links") {
+        if needle.is_empty() && self.nav.active_group() != Some("links") {
             let logo = icon_el(
                 "settings-about-logo",
                 "gallery-vertical-end",
@@ -1291,7 +1239,7 @@ impl Gallery {
             groups.push(Empty::new("settings-no-results", "No results found").render());
         }
 
-        let scroll_classes = if self.revealed.is_some() || self.active_group.is_some() {
+        let scroll_classes = if self.revealed.is_some() || self.nav.active_group().is_some() {
             "explorer-results follow-selected-row reveal-tab-focus"
         } else {
             "explorer-results reveal-tab-focus"
@@ -1439,9 +1387,9 @@ fn number_match<const SERVER: bool, T>(
             }
             gallery.clear_reveal();
             if is_font_size {
-                gallery.font_size = value;
+                gallery.font_size.set(value);
             } else {
-                gallery.line_height = value;
+                gallery.line_height.set(value);
             }
             return Some(site.replace::<SERVER>(ctx, document, "Settings"));
         }
@@ -1462,8 +1410,7 @@ fn text_or_toggle_match<const SERVER: bool, T>(
         let gallery = &mut document.panel_state.settings_samples.settings_gallery;
         gallery.close_selects();
         gallery.clear_reveal();
-        gallery.active_group = None;
-        input.clone_into(&mut gallery.query);
+        gallery.nav.set_query(input);
         let refresh = site.refresh::<SERVER>(
             ctx,
             document,
@@ -1493,7 +1440,7 @@ fn text_or_toggle_match<const SERVER: bool, T>(
             return Some(Err(input_error("Unlock settings first")));
         }
         gallery.clear_reveal();
-        input.clone_into(&mut gallery.cli_path);
+        gallery.cli_path.set(input.to_owned());
         let refresh = site.refresh::<SERVER>(ctx, document, "Settings", &["settings-cli-path"]);
         if refresh.is_err() {
             return Some(refresh);
@@ -1638,70 +1585,59 @@ fn apply_button<const SERVER: bool>(
     gallery.close_selects();
     match target {
         "open-general-font" => {
-            gallery.page = PageKind::General;
-            gallery.set(FLAG_GENERAL_EXPANDED, true);
-            gallery.active_group = Some("font");
-            gallery.query.clear();
+            gallery.nav.select_group(PageKind::General, "font");
+            gallery.nav.clear_query();
             gallery.revealed = None;
-            gallery.focus_target = Some("settings-open-general-font");
+            gallery
+                .nav
+                .set_focus_target(Some("settings-open-general-font"));
         }
         "reveal-line-height" => {
-            gallery.page = PageKind::General;
-            gallery.set(FLAG_GENERAL_EXPANDED, true);
-            gallery.active_group = Some("font");
-            gallery.query.clear();
+            gallery.nav.select_group(PageKind::General, "font");
+            gallery.nav.clear_query();
             gallery.revealed = Some(RevealRow::LineHeight);
-            gallery.focus_target = Some("settings-reveal-line-height");
+            gallery
+                .nav
+                .set_focus_target(Some("settings-reveal-line-height"));
         }
         "reveal-auto-update" => {
-            gallery.page = PageKind::SoftwareUpdate;
-            gallery.active_group = None;
-            gallery.query.clear();
+            gallery.nav.select_page(PageKind::SoftwareUpdate, false);
+            gallery.nav.clear_query();
             gallery.revealed = Some(RevealRow::AutoUpdate);
-            gallery.focus_target = Some("settings-reveal-auto-update");
+            gallery
+                .nav
+                .set_focus_target(Some("settings-reveal-auto-update"));
         }
         "search-update" => {
-            "update".clone_into(&mut gallery.query);
+            gallery.nav.set_query("update");
             gallery.revealed = None;
-            gallery.active_group = None;
-            gallery.focus_target = Some("settings-search-update");
+            gallery.nav.set_focus_target(Some("settings-search-update"));
         }
         "nav-general" => {
-            let toggle = gallery.page == PageKind::General && gallery.active_group.is_none();
-            let expanded = !toggle || !gallery.has(FLAG_GENERAL_EXPANDED);
-            gallery.page = PageKind::General;
-            gallery.set(FLAG_GENERAL_EXPANDED, expanded);
-            gallery.active_group = None;
+            gallery.nav.select_page(PageKind::General, true);
             gallery.clear_reveal();
         }
         "nav-general-appearance" => gallery.select_general_group("appearance"),
         "nav-general-font" => gallery.select_general_group("font"),
         "nav-general-other" => gallery.select_general_group("other"),
         "nav-software-update" => {
-            gallery.page = PageKind::SoftwareUpdate;
-            gallery.active_group = None;
+            gallery.nav.select_page(PageKind::SoftwareUpdate, false);
             gallery.clear_reveal();
         }
         "nav-about" => {
-            let toggle = gallery.page == PageKind::About && gallery.active_group.is_none();
-            let expanded = !toggle || !gallery.has(FLAG_ABOUT_EXPANDED);
-            gallery.page = PageKind::About;
-            gallery.set(FLAG_ABOUT_EXPANDED, expanded);
-            gallery.active_group = None;
+            gallery.nav.select_page(PageKind::About, true);
             gallery.clear_reveal();
         }
         "nav-about-links" => {
-            gallery.page = PageKind::About;
-            gallery.set(FLAG_ABOUT_EXPANDED, true);
-            gallery.active_group = Some("links");
+            gallery.nav.select_group(PageKind::About, "links");
             gallery.clear_reveal();
         }
         "density-comfortable" | "density-reset" => {
-            gallery.density = Density::Comfortable;
+            gallery.density.reset();
             gallery.clear_reveal();
         }
         "density-compact" => {
-            gallery.density = Density::Compact;
+            gallery.density.set(Density::Compact);
             gallery.clear_reveal();
         }
         _ => {}
@@ -1711,11 +1647,8 @@ fn apply_button<const SERVER: bool>(
 
 impl Gallery {
     fn select_general_group(&mut self, group: &'static str) {
-        self.page = PageKind::General;
-        self.set(FLAG_GENERAL_EXPANDED, true);
-        self.active_group = Some(group);
-        self.revealed = None;
-        self.focus_target = None;
+        self.nav.select_group(PageKind::General, group);
+        self.clear_reveal();
     }
 }
 
