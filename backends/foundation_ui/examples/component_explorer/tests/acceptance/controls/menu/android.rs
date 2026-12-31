@@ -161,11 +161,11 @@ impl LiveMenuPanel for AndroidMenu {
                     .unwrap_or_else(|error| panic!("Verify Android {id} == {expected:?}: {error}"));
             }
             Check::ResultEquals(expected) => {
-                self.ensure_visible("menu-gallery-result");
+                self.ensure_visible("menu-result");
                 self.driver
-                    .wait_for_text("menu-gallery-result", expected)
+                    .wait_for_text("menu-result", expected)
                     .unwrap_or_else(|error| {
-                        panic!("Verify Android menu-gallery-result == {expected:?}: {error}")
+                        panic!("Verify Android menu-result == {expected:?}: {error}")
                     });
             }
             Check::IsDark(expected) => {

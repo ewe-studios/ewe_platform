@@ -104,6 +104,14 @@ impl Button {
         self
     }
 
+    pub(super) fn prepend_class(mut self, class: &'static str) -> Self {
+        self.utility_classes = Some(match self.utility_classes {
+            Some(classes) if !classes.is_empty() => format!("{class} {classes}").into(),
+            _ => class.into(),
+        });
+        self
+    }
+
     /// Expose a persistent selected state on hosts that support pressed buttons.
     #[must_use]
     pub fn with_selected(mut self, selected: bool) -> Self {
