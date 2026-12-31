@@ -5,8 +5,8 @@ use std::{
     time::Duration,
 };
 
-use foundation_ui::stories::explorer::ListSeed;
 use foundation_ui::components::collections::ListCompany;
+use foundation_ui::stories::explorer::ListSeed;
 use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 use gpui::{point, Modifiers, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase};
 
@@ -130,9 +130,9 @@ fn build_seed(fixture: ListFixture) -> Option<ListSeed> {
             lazy_batches: Vec::new(),
             refresh_updates: None,
         }),
-        ListFixture::LazyThreshold
-        | ListFixture::LazyGroupFilter
-        | ListFixture::LazyCap => build_lazy_seed(fixture),
+        ListFixture::LazyThreshold | ListFixture::LazyGroupFilter | ListFixture::LazyCap => {
+            build_lazy_seed(fixture)
+        }
     }
 }
 
@@ -245,8 +245,22 @@ fn five_company_records() -> Vec<ListCompany> {
             240.26,
             30.28,
         ),
-        ListCompany::from_percent("c6", 1, "Staffing and Recruiting", "Veum Group", 66.80, 31.78),
-        ListCompany::from_percent("c7", 6, "Fine Art", "Littel and Harris Group", 451.83, -49.87),
+        ListCompany::from_percent(
+            "c6",
+            1,
+            "Staffing and Recruiting",
+            "Veum Group",
+            66.80,
+            31.78,
+        ),
+        ListCompany::from_percent(
+            "c7",
+            6,
+            "Fine Art",
+            "Littel and Harris Group",
+            451.83,
+            -49.87,
+        ),
     ]
 }
 

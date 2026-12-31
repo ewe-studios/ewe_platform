@@ -228,24 +228,7 @@ impl LiveInputPanel for IosInput<'_> {
                     .await
                     .unwrap_or_else(|error| panic!("Expected {description}: {error}"));
             }
-            Check::FieldValue(id, expected) => {
-                let _ = self.scroll_to_element(id).await;
-                let description = format!("iOS #{id} value == {expected:?}");
-                self.driver
-                    .wait_for_element(id, &description, |state| {
-                        if !state.exists {
-                            return false;
-                        }
-                        if expected.is_empty() {
-                            return state.value.as_deref().is_none_or(|val| {
-                                val.is_empty() || placeholder_for(id) == Some(val)
-                            });
-                        }
-                        state.value.as_deref() == Some(expected) || state.label == expected
-                    })
-                    .await
-                    .unwrap_or_else(|error| panic!("Expected {description}: {error}"));
-            }
+            Check::FieldValue(id, expected) => self.verify_field_value(id, expected).await,
             Check::FieldEnabled(id, expected) => {
                 let _ = self.scroll_to_element(id).await;
                 let description = format!("iOS {id} enabled == {expected}");
@@ -279,6 +262,28 @@ impl LiveInputPanel for IosInput<'_> {
                     .unwrap_or_else(|error| panic!("Expected {description}: {error}"));
             }
         }
+    }
+}
+
+impl IosInput<'_> {
+    async fn verify_field_value(&mut self, id: &str, expected: &str) {
+        let _ = self.scroll_to_element(id).await;
+        let description = format!("iOS #{id} value == {expected:?}");
+        self.driver
+            .wait_for_element(id, &description, |state| {
+                if !state.exists {
+                    return false;
+                }
+                if expected.is_empty() {
+                    return state
+                        .value
+                        .as_deref()
+                        .is_none_or(|val| val.is_empty() || placeholder_for(id) == Some(val));
+                }
+                state.value.as_deref() == Some(expected) || state.label == expected
+            })
+            .await
+            .unwrap_or_else(|error| panic!("Expected {description}: {error}"));
     }
 }
 

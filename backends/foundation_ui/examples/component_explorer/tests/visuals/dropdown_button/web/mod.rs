@@ -110,6 +110,119 @@ fn dropdown_button_web_inherited_styling_section() {
     });
 }
 
+fn assert_toolbar_disabled_and_loading_options(
+    page: &WebVisualPage<'_>,
+    config: VisualCaptureConfig,
+    large_basic_light: &[u8],
+) {
+    page.set_theme("light");
+    open_menu(page, "dropdown-options", "dropdown-options-menu");
+    assert_element_light_and_dark(
+        page,
+        config,
+        "#dropdown-options-menu",
+        "toolbar-options-menu",
+    );
+
+    page.set_theme("light");
+    page.click_id("dropdown-option-disabled");
+    page.wait_for_condition(
+        "dropdown disabled state applied",
+        "!document.getElementById('dropdown-options-menu') && Boolean(document.querySelector('#dropdown-export-frame .button-demo-disabled'))",
+    );
+    page.settle_reactive();
+
+    let (disabled_basic_light, _) = assert_element_light_and_dark(
+        page,
+        config,
+        "#dropdown-export-frame",
+        "basic-split-disabled",
+    );
+    assert_ne!(
+        large_basic_light,
+        disabled_basic_light.as_slice(),
+        "Enabling Disabled must change the Basic split frame"
+    );
+
+    page.set_theme("light");
+    open_menu(page, "dropdown-options", "dropdown-options-menu");
+    page.click_id("dropdown-option-disabled");
+    page.wait_for_condition(
+        "dropdown disabled state cleared",
+        "!document.getElementById('dropdown-options-menu') && !document.querySelector('#dropdown-export-frame .button-demo-disabled')",
+    );
+    page.settle_reactive();
+
+    open_menu(page, "dropdown-options", "dropdown-options-menu");
+    page.click_id("dropdown-option-loading");
+    page.wait_for_condition(
+        "dropdown loading spinner applied",
+        "!document.getElementById('dropdown-options-menu') && Boolean(document.getElementById('dropdown-save-loader'))",
+    );
+    page.settle_reactive();
+
+    assert_element_light_and_dark_with_thresholds(
+        page,
+        config,
+        "#dropdown-save-frame",
+        "inner-button-options-loading",
+        VisualThresholds::default()
+            .with_min_ssim(0.96)
+            .with_max_diff_pct(2.0),
+    );
+
+    page.set_theme("light");
+    open_menu(page, "dropdown-options", "dropdown-options-menu");
+    page.click_id("dropdown-option-loading");
+    page.wait_for_condition(
+        "dropdown loading state cleared",
+        "!document.getElementById('dropdown-options-menu') && !document.getElementById('dropdown-save-loader')",
+    );
+    page.settle_reactive();
+}
+
+fn assert_toolbar_selected_and_compact_options(page: &WebVisualPage<'_>, large_basic_light: &[u8]) {
+    open_menu(page, "dropdown-options", "dropdown-options-menu");
+    page.click_id("dropdown-option-selected");
+    page.wait_for_condition(
+        "dropdown selected state applied",
+        "!document.getElementById('dropdown-options-menu') && Boolean(document.querySelector('#dropdown-export-frame .button-demo-selected'))",
+    );
+    page.settle_reactive();
+    let selected_basic_light = page
+        .capture_element("#dropdown-export-frame")
+        .expect("Capture Selected Basic split frame in Light theme");
+    assert_ne!(
+        large_basic_light,
+        selected_basic_light.as_slice(),
+        "Enabling Selected must change the Basic split frame"
+    );
+
+    open_menu(page, "dropdown-options", "dropdown-options-menu");
+    page.click_id("dropdown-option-selected");
+    page.wait_for_condition(
+        "dropdown selected state cleared",
+        "!document.getElementById('dropdown-options-menu') && !document.querySelector('#dropdown-export-frame .button-demo-selected')",
+    );
+    page.settle_reactive();
+
+    open_menu(page, "dropdown-options", "dropdown-options-menu");
+    page.click_id("dropdown-option-compact");
+    page.wait_for_condition(
+        "dropdown compact state applied",
+        "!document.getElementById('dropdown-options-menu') && Boolean(document.querySelector('#dropdown-export-frame .button-compact'))",
+    );
+    page.settle_reactive();
+    let compact_basic_light = page
+        .capture_element("#dropdown-export-frame")
+        .expect("Capture Compact Basic split frame in Light theme");
+    assert_ne!(
+        large_basic_light,
+        compact_basic_light.as_slice(),
+        "Enabling Compact must change the Basic split frame"
+    );
+}
+
 #[test]
 #[allow(clippy::too_many_lines)]
 fn dropdown_button_web_toolbar_size_and_options_menus() {
@@ -146,107 +259,8 @@ fn dropdown_button_web_toolbar_size_and_options_menus() {
             "Switching size to Large must change the Basic split frame"
         );
 
-        page.set_theme("light");
-        open_menu(page, "dropdown-options", "dropdown-options-menu");
-        assert_element_light_and_dark(
-            page,
-            config,
-            "#dropdown-options-menu",
-            "toolbar-options-menu",
-        );
-
-        page.set_theme("light");
-        page.click_id("dropdown-option-disabled");
-        page.wait_for_condition(
-            "dropdown disabled state applied",
-            "!document.getElementById('dropdown-options-menu') && Boolean(document.querySelector('#dropdown-export-frame .button-demo-disabled'))",
-        );
-        page.settle_reactive();
-
-        let (disabled_basic_light, _) = assert_element_light_and_dark(
-            page,
-            config,
-            "#dropdown-export-frame",
-            "basic-split-disabled",
-        );
-        assert_ne!(
-            large_basic_light, disabled_basic_light,
-            "Enabling Disabled must change the Basic split frame"
-        );
-
-        page.set_theme("light");
-        open_menu(page, "dropdown-options", "dropdown-options-menu");
-        page.click_id("dropdown-option-disabled");
-        page.wait_for_condition(
-            "dropdown disabled state cleared",
-            "!document.getElementById('dropdown-options-menu') && !document.querySelector('#dropdown-export-frame .button-demo-disabled')",
-        );
-        page.settle_reactive();
-
-        open_menu(page, "dropdown-options", "dropdown-options-menu");
-        page.click_id("dropdown-option-loading");
-        page.wait_for_condition(
-            "dropdown loading spinner applied",
-            "!document.getElementById('dropdown-options-menu') && Boolean(document.getElementById('dropdown-save-loader'))",
-        );
-        page.settle_reactive();
-
-        assert_element_light_and_dark_with_thresholds(
-            page,
-            config,
-            "#dropdown-save-frame",
-            "inner-button-options-loading",
-            VisualThresholds::default()
-                .with_min_ssim(0.96)
-                .with_max_diff_pct(2.0),
-        );
-
-        page.set_theme("light");
-        open_menu(page, "dropdown-options", "dropdown-options-menu");
-        page.click_id("dropdown-option-loading");
-        page.wait_for_condition(
-            "dropdown loading state cleared",
-            "!document.getElementById('dropdown-options-menu') && !document.getElementById('dropdown-save-loader')",
-        );
-        page.settle_reactive();
-
-        open_menu(page, "dropdown-options", "dropdown-options-menu");
-        page.click_id("dropdown-option-selected");
-        page.wait_for_condition(
-            "dropdown selected state applied",
-            "!document.getElementById('dropdown-options-menu') && Boolean(document.querySelector('#dropdown-export-frame .button-demo-selected'))",
-        );
-        page.settle_reactive();
-        let selected_basic_light = page
-            .capture_element("#dropdown-export-frame")
-            .expect("Capture Selected Basic split frame in Light theme");
-        assert_ne!(
-            large_basic_light, selected_basic_light,
-            "Enabling Selected must change the Basic split frame"
-        );
-
-        open_menu(page, "dropdown-options", "dropdown-options-menu");
-        page.click_id("dropdown-option-selected");
-        page.wait_for_condition(
-            "dropdown selected state cleared",
-            "!document.getElementById('dropdown-options-menu') && !document.querySelector('#dropdown-export-frame .button-demo-selected')",
-        );
-        page.settle_reactive();
-
-        open_menu(page, "dropdown-options", "dropdown-options-menu");
-        page.click_id("dropdown-option-compact");
-        page.wait_for_condition(
-            "dropdown compact state applied",
-            "!document.getElementById('dropdown-options-menu') && Boolean(document.querySelector('#dropdown-export-frame .button-compact'))",
-        );
-        page.settle_reactive();
-        let compact_basic_light = page
-            .capture_element("#dropdown-export-frame")
-            .expect("Capture Compact Basic split frame in Light theme");
-        assert_ne!(
-            large_basic_light, compact_basic_light,
-            "Enabling Compact must change the Basic split frame"
-        );
+        assert_toolbar_disabled_and_loading_options(page, config, &large_basic_light);
+        assert_toolbar_selected_and_compact_options(page, &large_basic_light);
     });
 }
 

@@ -63,7 +63,11 @@ impl<'a, P: TextareaPanel> TextareaSpec<'a, P> {
 
         s.act(Input::FocusField("textarea-auto-grow")).await;
         s.act(Input::TypeText(" appended words")).await;
-        let grow = s.panel.draft("textarea-auto-grow").await.unwrap_or_default();
+        let grow = s
+            .panel
+            .draft("textarea-auto-grow")
+            .await
+            .unwrap_or_default();
         assert!(grow.contains("appended words"));
 
         s.act(Input::FocusField("textarea-auto-grow-no-wrap")).await;
@@ -81,7 +85,11 @@ impl<'a, P: TextareaPanel> TextareaSpec<'a, P> {
     pub(super) async fn spell_check_suggestion(&mut self) {
         let mut s = TextareaSteps::new(self.panel);
         s.open().await;
-        let initial = s.panel.draft("textarea-spell-check").await.unwrap_or_default();
+        let initial = s
+            .panel
+            .draft("textarea-spell-check")
+            .await
+            .unwrap_or_default();
         assert!(initial.starts_with("Teh words this spell checker"));
         s.expect_present("textarea-spell-menu", false).await;
 
@@ -91,7 +99,11 @@ impl<'a, P: TextareaPanel> TextareaSpec<'a, P> {
         s.act(Input::ClickButton("textarea-spell-suggestion-0"))
             .await;
         s.expect_present("textarea-spell-menu", false).await;
-        let fixed = s.panel.draft("textarea-spell-check").await.unwrap_or_default();
+        let fixed = s
+            .panel
+            .draft("textarea-spell-check")
+            .await
+            .unwrap_or_default();
         assert!(fixed.starts_with("the words this spell checker"));
     }
 
@@ -130,19 +142,31 @@ impl<'a, P: TextareaPanel> TextareaSpec<'a, P> {
         let mut s = TextareaSteps::new(self.panel);
         s.open().await;
         assert_eq!(
-            s.panel.image_source("textarea-tokens-cmd-icon").await.as_deref(),
+            s.panel
+                .image_source("textarea-tokens-cmd-icon")
+                .await
+                .as_deref(),
             Some("/explorer-media/square-terminal.svg")
         );
         assert_eq!(
-            s.panel.image_source("textarea-tokens-img-icon").await.as_deref(),
+            s.panel
+                .image_source("textarea-tokens-img-icon")
+                .await
+                .as_deref(),
             Some("/explorer-media/image.svg")
         );
         assert_eq!(
-            s.panel.image_source("textarea-tokens-skill-icon").await.as_deref(),
+            s.panel
+                .image_source("textarea-tokens-skill-icon")
+                .await
+                .as_deref(),
             Some("/explorer-media/sparkles.svg")
         );
         assert_eq!(
-            s.panel.image_source("textarea-tokens-mention-icon").await.as_deref(),
+            s.panel
+                .image_source("textarea-tokens-mention-icon")
+                .await
+                .as_deref(),
             Some("/explorer-media/at-sign.svg")
         );
         s.expect_enabled("textarea-tokens-restore", false).await;
@@ -151,11 +175,19 @@ impl<'a, P: TextareaPanel> TextareaSpec<'a, P> {
         s.expect_enabled("textarea-tokens-restore", true).await;
 
         s.act(Input::InsertToken(TokenKindOption::Command)).await;
-        let refs = s.panel.text("textarea-tokens-refs").await.unwrap_or_default();
+        let refs = s
+            .panel
+            .text("textarea-tokens-refs")
+            .await
+            .unwrap_or_default();
         assert_eq!(refs.matches("command:commit-pr").count(), 2);
 
         s.act(Input::ClickButton("textarea-tokens-restore")).await;
-        let restored = s.panel.text("textarea-tokens-refs").await.unwrap_or_default();
+        let restored = s
+            .panel
+            .text("textarea-tokens-refs")
+            .await
+            .unwrap_or_default();
         assert_eq!(restored.matches("command:commit-pr").count(), 1);
 
         s.act(Input::TapTokenChip(0)).await;
@@ -215,11 +247,15 @@ impl<'a, P: TextareaPanel> TextareaSpec<'a, P> {
             .await;
         s.expect_text("textarea-notes-heading", "Textarea").await;
         s.expect_text("textarea-no-wrap-heading", "No Wrap").await;
-        s.expect_text("textarea-auto-grow-heading", "Auto Grow").await;
+        s.expect_text("textarea-auto-grow-heading", "Auto Grow")
+            .await;
         s.expect_text("textarea-spell-check-heading", "Spell Check")
             .await;
-        s.expect_text("textarea-auto-grow-no-wrap-heading", "Auto Grow with No Wrap")
-            .await;
+        s.expect_text(
+            "textarea-auto-grow-no-wrap-heading",
+            "Auto Grow with No Wrap",
+        )
+        .await;
         s.expect_text("textarea-chat-heading", "Submit on Enter (Chat)")
             .await;
         s.expect_text("textarea-composer-heading", "Paste Images (Composer)")

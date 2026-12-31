@@ -1669,10 +1669,10 @@ fn submit<const SERVER: bool, T>(
         if site.owns(document, "input-single-tokens", event) {
             let state = &mut document.panel_state.input;
             if !state.single_tokens.readonly && !state.single_tokens.disabled {
-                let had_refs = !state.single_tokens.references().is_empty();
+                let before_refs = !state.single_tokens.references().is_empty();
                 state.single_tokens.text = value;
-                let has_refs = !state.single_tokens.references().is_empty();
-                if had_refs != has_refs || !has_refs {
+                let after_refs = !state.single_tokens.references().is_empty();
+                if before_refs != after_refs || !after_refs {
                     return site.replace::<SERVER>(ctx, document, "Input");
                 }
                 return site.refresh::<SERVER>(

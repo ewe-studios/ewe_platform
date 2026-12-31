@@ -67,7 +67,7 @@ impl CopyControl {
 #[allow(clippy::enum_variant_names)]
 pub(super) enum Input {
     SeedClipboard(&'static str),
-    EditInput(&'static str),
+    EditField(&'static str),
     TapCopy(CopyControl),
     PressEnterCopy(CopyControl),
     AdvanceMs(u64),

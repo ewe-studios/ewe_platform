@@ -133,10 +133,6 @@ impl VirtualListPanel for DesktopVirtualList {
     }
 
     fn vertical_offset(&mut self, name: &str) -> impl Future<Output = f32> {
-        ready(
-            self.app
-                .vertical_scroll_offset(name)
-                .map_or(0.0, f32::from),
-        )
+        ready(self.app.vertical_scroll_offset(name).map_or(0.0, f32::from))
     }
 }

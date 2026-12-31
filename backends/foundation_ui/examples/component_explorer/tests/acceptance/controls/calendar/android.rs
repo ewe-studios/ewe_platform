@@ -347,70 +347,14 @@ impl CalendarPanel for AndroidCalendar {
                     "A calendar to select a date or date range."
                 );
             }
-            Check::SectionText => {
-                assert_eq!(self.text_of("panel-title"), "Calendar");
-                for (example, title, description) in [
-                    (Example::Single, "Single month", "Single-date selection."),
-                    (
-                        Example::Multiple,
-                        "Multiple months",
-                        "Three months shown together.",
-                    ),
-                    (
-                        Example::Disabled,
-                        "Disabled dates",
-                        "Recurring unavailable weekdays.",
-                    ),
-                ] {
-                    let prefix = example_prefix(example);
-                    assert_eq!(self.text_of(&format!("{prefix}-heading")), title);
-                    assert_eq!(self.text_of(&format!("{prefix}-description")), description);
-                }
-            }
-            Check::SectionOrder => {
-                let mut bottom = self.ensure_visible("panel-description").bottom;
-                for example in [Example::Single, Example::Multiple, Example::Disabled] {
-                    let prefix = example_prefix(example);
-                    let h = self.ensure_visible(&format!("{prefix}-heading"));
-                    let c = self.ensure_visible(&format!("{prefix}-description"));
-                    let frame = self.ensure_visible(&format!("{prefix}-frame"));
-                    assert!(bottom < h.top && h.bottom <= c.top && c.bottom < frame.top);
-                    bottom = frame.bottom;
-                }
-            }
+            Check::SectionText => self.verify_section_text(),
+            Check::SectionOrder => self.verify_section_order(),
             Check::GridGeometry(example) => self.verify_grid_geometry(example),
-            Check::NoExtraControls => {
-                for extra in [
-                    "calendar-travel-heading",
-                    "calendar-reset",
-                    "calendar-reset-single",
-                    "calendar-reset-multiple",
-                    "calendar-reset-disabled",
-                    "calendar-example-single",
-                ] {
-                    assert!(
-                        !self.driver.is_visible(extra).unwrap_or(false),
-                        "{extra} must not exist"
-                    );
-                }
-            }
+            Check::NoExtraControls => self.verify_no_extra_controls(),
             Check::Navigation => self.verify_navigation(),
             Check::Months(example, labels) => self.verify_months(example, labels),
             Check::Selection(example, year, month, count, selected) => {
-                for day in 1..=count {
-                    let id = item_name(Item::Day(example, year, month, day));
-                    let node = self
-                        .driver
-                        .node(&id)
-                        .ok()
-                        .flatten()
-                        .unwrap_or_else(|| panic!("Missing day node {id}"));
-                    assert_eq!(
-                        node.selected || node.checked,
-                        selected == Some(day),
-                        "{id} selected state"
-                    );
-                }
+                self.verify_selection(example, year, month, count, selected);
             }
             Check::Week(days) => {
                 for item in days {
@@ -444,6 +388,81 @@ impl CalendarPanel for AndroidCalendar {
             }
         }
         ready(())
+    }
+}
+
+impl AndroidCalendar {
+    fn verify_section_text(&self) {
+        assert_eq!(self.text_of("panel-title"), "Calendar");
+        for (example, title, description) in [
+            (Example::Single, "Single month", "Single-date selection."),
+            (
+                Example::Multiple,
+                "Multiple months",
+                "Three months shown together.",
+            ),
+            (
+                Example::Disabled,
+                "Disabled dates",
+                "Recurring unavailable weekdays.",
+            ),
+        ] {
+            let prefix = example_prefix(example);
+            assert_eq!(self.text_of(&format!("{prefix}-heading")), title);
+            assert_eq!(self.text_of(&format!("{prefix}-description")), description);
+        }
+    }
+
+    fn verify_section_order(&self) {
+        let mut bottom = self.ensure_visible("panel-description").bottom;
+        for example in [Example::Single, Example::Multiple, Example::Disabled] {
+            let prefix = example_prefix(example);
+            let h = self.ensure_visible(&format!("{prefix}-heading"));
+            let c = self.ensure_visible(&format!("{prefix}-description"));
+            let frame = self.ensure_visible(&format!("{prefix}-frame"));
+            assert!(bottom < h.top && h.bottom <= c.top && c.bottom < frame.top);
+            bottom = frame.bottom;
+        }
+    }
+
+    fn verify_no_extra_controls(&self) {
+        for extra in [
+            "calendar-travel-heading",
+            "calendar-reset",
+            "calendar-reset-single",
+            "calendar-reset-multiple",
+            "calendar-reset-disabled",
+            "calendar-example-single",
+        ] {
+            assert!(
+                !self.driver.is_visible(extra).unwrap_or(false),
+                "{extra} must not exist"
+            );
+        }
+    }
+
+    fn verify_selection(
+        &self,
+        example: Example,
+        year: u16,
+        month: u8,
+        count: u8,
+        selected: Option<u8>,
+    ) {
+        for day in 1..=count {
+            let id = item_name(Item::Day(example, year, month, day));
+            let node = self
+                .driver
+                .node(&id)
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| panic!("Missing day node {id}"));
+            assert_eq!(
+                node.selected || node.checked,
+                selected == Some(day),
+                "{id} selected state"
+            );
+        }
     }
 }
 

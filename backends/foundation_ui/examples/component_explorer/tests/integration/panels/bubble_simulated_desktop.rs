@@ -5,7 +5,7 @@ use crate::bubble::protocol::{
 };
 use crate::simulated_bubble::{open, preview};
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
-use foundation_ui_native::desktop::{HeadlessDesktop, px};
+use foundation_ui_native::desktop::{px, HeadlessDesktop};
 
 fn expanded(host: &mut HeadlessDesktop) {
     assert_eq!(

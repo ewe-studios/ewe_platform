@@ -307,6 +307,161 @@ fn reset_sample(driver: &AndroidUiDriver, package: &str) {
     let _ = driver.wait_for_id_absent(Some(package), "alert-dialog-result");
 }
 
+fn capture_alert_dialog_modal_variants(
+    driver: &AndroidUiDriver,
+    package: &str,
+    theme: VisualThemeVariant,
+    mode: VisualRenderMode,
+    default_trigger_crop: &[u8],
+) {
+    for (trigger_id, slug, close_id) in MODAL_VARIANTS {
+        driver
+            .scroll_to_id(Some(package), trigger_id)
+            .unwrap_or_else(|error| panic!("Scroll to {trigger_id}: {error}"));
+        driver
+            .tap_id(Some(package), trigger_id)
+            .unwrap_or_else(|error| panic!("Tap {trigger_id}: {error}"));
+        driver
+            .wait_for_id(Some(package), "alert-dialog-modal")
+            .expect("Wait for alert-dialog-modal");
+        let modal_crop = match_element_by_bounds(
+            driver,
+            package,
+            "alert-dialog-modal",
+            slug,
+            theme,
+            mode,
+            false,
+        );
+        if trigger_id == "alert-dialog-draft" {
+            assert_ne!(
+                default_trigger_crop,
+                modal_crop.as_slice(),
+                "Default AlertDialog trigger and open modal crops must differ"
+            );
+        }
+        driver
+            .tap_id(Some(package), close_id)
+            .unwrap_or_else(|error| panic!("Tap {close_id}: {error}"));
+        driver
+            .wait_for_id_absent(Some(package), "alert-dialog-modal")
+            .expect("Wait for alert-dialog-modal to close");
+    }
+}
+
+fn capture_alert_dialog_draft_toasts(
+    driver: &AndroidUiDriver,
+    package: &str,
+    theme: VisualThemeVariant,
+    mode: VisualRenderMode,
+) {
+    driver
+        .scroll_to_id(Some(package), "alert-dialog-draft")
+        .expect("Scroll to alert-dialog-draft");
+    driver
+        .tap_id(Some(package), "alert-dialog-draft")
+        .expect("Open Default draft dialog");
+    driver
+        .tap_id(Some(package), "alert-dialog-cancel")
+        .expect("Cancel draft dialog");
+    driver
+        .wait_for_text(Some(package), "Continuing to edit")
+        .expect("Wait for Continuing to edit toast");
+    match_element_by_bounds(
+        driver,
+        package,
+        "ewe-notification-card",
+        "toast-draft-cancel-light",
+        theme,
+        mode,
+        false,
+    );
+    reset_sample(driver, package);
+
+    driver
+        .scroll_to_id(Some(package), "alert-dialog-draft")
+        .expect("Scroll to alert-dialog-draft");
+    driver
+        .tap_id(Some(package), "alert-dialog-draft")
+        .expect("Open Default draft dialog for Discard");
+    driver
+        .tap_id(Some(package), "alert-dialog-confirm")
+        .expect("Confirm Discard draft");
+    driver
+        .wait_for_text(Some(package), "Draft discarded")
+        .expect("Wait for Draft discarded toast");
+    match_element_by_bounds(
+        driver,
+        package,
+        "ewe-notification-card",
+        "toast-draft-discard-light",
+        theme,
+        mode,
+        false,
+    );
+    reset_sample(driver, package);
+}
+
+fn capture_alert_dialog_sync_toasts(
+    driver: &AndroidUiDriver,
+    package: &str,
+    theme: VisualThemeVariant,
+    mode: VisualRenderMode,
+) {
+    driver
+        .scroll_to_id(Some(package), "alert-dialog-sync")
+        .expect("Scroll to alert-dialog-sync");
+    driver
+        .tap_id(Some(package), "alert-dialog-sync")
+        .expect("Open Close During Sync dialog");
+    driver
+        .wait_for_id(Some(package), "alert-dialog-modal")
+        .expect("Wait for sync alert-dialog-modal");
+    match_element_by_bounds(
+        driver,
+        package,
+        "alert-dialog-modal",
+        "modal-prevent-close-light",
+        theme,
+        mode,
+        false,
+    );
+    driver
+        .tap_id(Some(package), "alert-dialog-cancel")
+        .expect("Tap Wait inside sync dialog");
+    driver
+        .wait_for_text(Some(package), "Waiting...")
+        .expect("Wait for Waiting... toast");
+    match_element_by_bounds(
+        driver,
+        package,
+        "ewe-notification-card",
+        "toast-sync-wait-light",
+        theme,
+        mode,
+        false,
+    );
+    driver
+        .tap_id(Some(package), "alert-dialog-confirm")
+        .expect("Tap Close inside sync dialog");
+    driver
+        .wait_for_id_absent(Some(package), "alert-dialog-modal")
+        .expect("Wait for sync dialog to close");
+    driver
+        .wait_for_text(Some(package), "Sync cancelled")
+        .expect("Wait for Sync cancelled toast");
+    match_element_by_bounds(
+        driver,
+        package,
+        "ewe-notification-card",
+        "toast-sync-closed-light",
+        theme,
+        mode,
+        false,
+    );
+    reset_sample(driver, package);
+}
+
 #[test]
 #[allow(clippy::too_many_lines)]
 fn alert_dialog_android_capture_sections() {
@@ -366,139 +521,15 @@ fn alert_dialog_android_capture_sections() {
                 }
             }
 
-            for (trigger_id, slug, close_id) in MODAL_VARIANTS {
-                driver
-                    .scroll_to_id(Some(package), trigger_id)
-                    .unwrap_or_else(|error| panic!("Scroll to {trigger_id}: {error}"));
-                driver
-                    .tap_id(Some(package), trigger_id)
-                    .unwrap_or_else(|error| panic!("Tap {trigger_id}: {error}"));
-                driver
-                    .wait_for_id(Some(package), "alert-dialog-modal")
-                    .expect("Wait for alert-dialog-modal");
-                let modal_crop = match_element_by_bounds(
-                    &driver,
-                    package,
-                    "alert-dialog-modal",
-                    slug,
-                    theme,
-                    mode,
-                    false,
-                );
-                if trigger_id == "alert-dialog-draft" {
-                    assert_ne!(
-                        default_trigger_crop, modal_crop,
-                        "Default AlertDialog trigger and open modal crops must differ"
-                    );
-                }
-                driver
-                    .tap_id(Some(package), close_id)
-                    .unwrap_or_else(|error| panic!("Tap {close_id}: {error}"));
-                driver
-                    .wait_for_id_absent(Some(package), "alert-dialog-modal")
-                    .expect("Wait for alert-dialog-modal to close");
-            }
-
-            // Capture Draft Cancel and Discard feedback notifications.
-            driver
-                .scroll_to_id(Some(package), "alert-dialog-draft")
-                .expect("Scroll to alert-dialog-draft");
-            driver
-                .tap_id(Some(package), "alert-dialog-draft")
-                .expect("Open Default draft dialog");
-            driver
-                .tap_id(Some(package), "alert-dialog-cancel")
-                .expect("Cancel draft dialog");
-            driver
-                .wait_for_text(Some(package), "Continuing to edit")
-                .expect("Wait for Continuing to edit toast");
-            match_element_by_bounds(
+            capture_alert_dialog_modal_variants(
                 &driver,
                 package,
-                "ewe-notification-card",
-                "toast-draft-cancel-light",
                 theme,
                 mode,
-                false,
+                &default_trigger_crop,
             );
-            reset_sample(&driver, package);
-
-            driver
-                .scroll_to_id(Some(package), "alert-dialog-draft")
-                .expect("Scroll to alert-dialog-draft");
-            driver
-                .tap_id(Some(package), "alert-dialog-draft")
-                .expect("Open Default draft dialog for Discard");
-            driver
-                .tap_id(Some(package), "alert-dialog-confirm")
-                .expect("Confirm Discard draft");
-            driver
-                .wait_for_text(Some(package), "Draft discarded")
-                .expect("Wait for Draft discarded toast");
-            match_element_by_bounds(
-                &driver,
-                package,
-                "ewe-notification-card",
-                "toast-draft-discard-light",
-                theme,
-                mode,
-                false,
-            );
-            reset_sample(&driver, package);
-
-            // Capture Prevent close modal and Wait / Close notifications.
-            driver
-                .scroll_to_id(Some(package), "alert-dialog-sync")
-                .expect("Scroll to alert-dialog-sync");
-            driver
-                .tap_id(Some(package), "alert-dialog-sync")
-                .expect("Open Close During Sync dialog");
-            driver
-                .wait_for_id(Some(package), "alert-dialog-modal")
-                .expect("Wait for sync alert-dialog-modal");
-            match_element_by_bounds(
-                &driver,
-                package,
-                "alert-dialog-modal",
-                "modal-prevent-close-light",
-                theme,
-                mode,
-                false,
-            );
-            driver
-                .tap_id(Some(package), "alert-dialog-cancel")
-                .expect("Tap Wait inside sync dialog");
-            driver
-                .wait_for_text(Some(package), "Waiting...")
-                .expect("Wait for Waiting... toast");
-            match_element_by_bounds(
-                &driver,
-                package,
-                "ewe-notification-card",
-                "toast-sync-wait-light",
-                theme,
-                mode,
-                false,
-            );
-            driver
-                .tap_id(Some(package), "alert-dialog-confirm")
-                .expect("Tap Close inside sync dialog");
-            driver
-                .wait_for_id_absent(Some(package), "alert-dialog-modal")
-                .expect("Wait for sync dialog to close");
-            driver
-                .wait_for_text(Some(package), "Sync cancelled")
-                .expect("Wait for Sync cancelled toast");
-            match_element_by_bounds(
-                &driver,
-                package,
-                "ewe-notification-card",
-                "toast-sync-closed-light",
-                theme,
-                mode,
-                false,
-            );
-            reset_sample(&driver, package);
+            capture_alert_dialog_draft_toasts(&driver, package, theme, mode);
+            capture_alert_dialog_sync_toasts(&driver, package, theme, mode);
         }
 
         let _ = driver.force_stop(package);

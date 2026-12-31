@@ -14,52 +14,58 @@ pub(super) enum Scenario {
     ThemeToggle,
 }
 
+async fn run_initial_render_and_size_variants<D: LiveColorPickerPanel>(
+    spec: &mut LiveColorPickerSpec<'_, D>,
+) {
+    spec.verify_all(&[
+        Check::Text("panel-title", "ColorPicker"),
+        Check::Text("color-picker-theme-heading", "Theme Color"),
+        Check::Text("color-picker-accent-value", "#6366F1"),
+        Check::Text("color-picker-first-value", "#6366F1"),
+        Check::Text("color-picker-size", "Size: Medium"),
+        Check::Absent("color-picker-popup"),
+    ])
+    .await;
+    spec.run_steps(&[
+        Step {
+            input: Input::Tap("color-picker-size"),
+            checks: &[
+                Check::Visible("color-picker-popup"),
+                Check::Visible("color-picker-size-xs"),
+            ],
+        },
+        Step {
+            input: Input::Tap("color-picker-size-xs"),
+            checks: &[
+                Check::Absent("color-picker-popup"),
+                Check::Text("color-picker-size", "Size: XSmall"),
+            ],
+        },
+        Step {
+            input: Input::Tap("color-picker-size"),
+            checks: &[
+                Check::Visible("color-picker-popup"),
+                Check::Visible("color-picker-size-lg"),
+            ],
+        },
+        Step {
+            input: Input::Tap("color-picker-size-lg"),
+            checks: &[
+                Check::Absent("color-picker-popup"),
+                Check::Text("color-picker-size", "Size: Large"),
+            ],
+        },
+    ])
+    .await;
+}
+
 /// Execute one shared `ColorPicker` scenario against any live host driver.
 #[allow(clippy::too_many_lines)]
 pub(super) async fn run_scenario<D: LiveColorPickerPanel>(driver: &mut D, scenario: Scenario) {
     let mut spec = LiveColorPickerSpec::new(driver);
     match scenario {
         Scenario::InitialRenderAndSizeVariants => {
-            spec.verify_all(&[
-                Check::Text("panel-title", "ColorPicker"),
-                Check::Text("color-picker-theme-heading", "Theme Color"),
-                Check::Text("color-picker-accent-value", "#6366F1"),
-                Check::Text("color-picker-first-value", "#6366F1"),
-                Check::Text("color-picker-size", "Size: Medium"),
-                Check::Absent("color-picker-popup"),
-            ])
-            .await;
-            spec.run_steps(&[
-                Step {
-                    input: Input::Tap("color-picker-size"),
-                    checks: &[
-                        Check::Visible("color-picker-popup"),
-                        Check::Visible("color-picker-size-xs"),
-                    ],
-                },
-                Step {
-                    input: Input::Tap("color-picker-size-xs"),
-                    checks: &[
-                        Check::Absent("color-picker-popup"),
-                        Check::Text("color-picker-size", "Size: XSmall"),
-                    ],
-                },
-                Step {
-                    input: Input::Tap("color-picker-size"),
-                    checks: &[
-                        Check::Visible("color-picker-popup"),
-                        Check::Visible("color-picker-size-lg"),
-                    ],
-                },
-                Step {
-                    input: Input::Tap("color-picker-size-lg"),
-                    checks: &[
-                        Check::Absent("color-picker-popup"),
-                        Check::Text("color-picker-size", "Size: Large"),
-                    ],
-                },
-            ])
-            .await;
+            run_initial_render_and_size_variants(&mut spec).await;
         }
         Scenario::ThemeAccentSwatchSelection => {
             spec.run_steps(&[

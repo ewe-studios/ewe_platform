@@ -84,7 +84,7 @@ impl AndroidClipboard {
 impl LiveClipboardPanel for AndroidClipboard {
     fn act(&mut self, input: Input) -> impl Future<Output = ()> {
         match input {
-            Input::EditInput(text) => {
+            Input::EditField(text) => {
                 self.ensure_visible("clipboard-input");
                 if text.is_empty() {
                     self.driver
@@ -190,7 +190,7 @@ fn run_android_copy_flow(mode: VisualRenderMode) {
             .await;
         panel.verify(Check::ClipboardText("masked :false")).await;
 
-        panel.act(Input::EditInput("Résumé 42")).await;
+        panel.act(Input::EditField("Résumé 42")).await;
         panel.act(Input::TapCopy(CopyControl::Suffix)).await;
         panel
             .verify(Check::ConfirmationText("Copied value: Résumé 42"))

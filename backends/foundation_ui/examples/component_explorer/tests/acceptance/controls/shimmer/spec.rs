@@ -43,9 +43,18 @@ impl<'a, P: ShimmerPanel> ShimmerSpec<'a, P> {
         let b2 = s.bounds("shimmer-duration-2").await;
 
         s.act(Input::AdvanceMs(400)).await;
-        let q1 = s.sweep("shimmer-duration-0").await.expect("Quick sweep 400ms");
-        let d2 = s.sweep("shimmer-duration-1").await.expect("Default sweep 400ms");
-        let r4 = s.sweep("shimmer-duration-2").await.expect("Relaxed sweep 400ms");
+        let q1 = s
+            .sweep("shimmer-duration-0")
+            .await
+            .expect("Quick sweep 400ms");
+        let d2 = s
+            .sweep("shimmer-duration-1")
+            .await
+            .expect("Default sweep 400ms");
+        let r4 = s
+            .sweep("shimmer-duration-2")
+            .await
+            .expect("Relaxed sweep 400ms");
         assert!(q1.bounds.left > q0.bounds.left);
 
         let frac_q = (q1.bounds.left - b0.left) / b0.width;
@@ -64,8 +73,7 @@ impl<'a, P: ShimmerPanel> ShimmerSpec<'a, P> {
         let wide = s.sweep("shimmer-spread-2").await.expect("Wide sweep");
         let fixed = s.sweep("shimmer-spread-3").await.expect("Fixed sweep");
         assert!(
-            narrow.bounds.width < default.bounds.width
-                && default.bounds.width < wide.bounds.width
+            narrow.bounds.width < default.bounds.width && default.bounds.width < wide.bounds.width
         );
         assert!((fixed.bounds.width - 96.0).abs() <= 2.0);
     }
@@ -95,9 +103,15 @@ impl<'a, P: ShimmerPanel> ShimmerSpec<'a, P> {
         s.act(Input::SetReducedMotion(false)).await;
         assert!(s.sweep("shimmer-play-once-label").await.is_none());
         s.act(Input::Replay).await;
-        let s0 = s.sweep("shimmer-play-once-label").await.expect("Replay starts sweep");
+        let s0 = s
+            .sweep("shimmer-play-once-label")
+            .await
+            .expect("Replay starts sweep");
         s.act(Input::AdvanceMs(400)).await;
-        let s1 = s.sweep("shimmer-play-once-label").await.expect("Replay advances");
+        let s1 = s
+            .sweep("shimmer-play-once-label")
+            .await
+            .expect("Replay advances");
         assert!(s1.bounds.left > s0.bounds.left);
     }
 

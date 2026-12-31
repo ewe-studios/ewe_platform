@@ -137,50 +137,22 @@ fn is_neutral(px: image::Rgba<u8>) -> bool {
     max_c.saturating_sub(min_c) <= 22
 }
 
-/// Verify that a Radar chart canvas renders crisp neutral net lines (outer hexagon
-/// ring and radial spokes) with clear contrast against the chart card background.
 #[allow(
-    clippy::too_many_lines,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss
 )]
-fn assert_radar_net_lines_visible(png: &[u8], name: &str, mode: &str, outer_radius_ratio: f64) {
-    let img = ImageReader::new(Cursor::new(png))
-        .with_guessed_format()
-        .unwrap_or_else(|e| panic!("Guess PNG format for {name} ({mode}): {e}"))
-        .decode()
-        .unwrap_or_else(|e| panic!("Decode PNG for {name} ({mode}): {e}"))
-        .to_rgba8();
+fn scan_radar_ring_edges(
+    img: &image::RgbaImage,
+    bg_luma: f64,
+    dark: bool,
+    outer_radius_ratio: f64,
+    min_contrast: f64,
+) -> (usize, f64, f64) {
     let (w, h) = img.dimensions();
-    assert!(
-        w >= 100 && h >= 100,
-        "{name} ({mode}) canvas too small: {w}x{h}"
-    );
-
-    // Sample the card background from the top-left corner of the plot canvas.
-    let bg = *img.get_pixel(2, 2);
-    let bg_luma = luma(bg);
-    let dark = mode == "dark";
-    if dark {
-        assert!(
-            bg_luma < 70.0,
-            "{name} ({mode}) expected dark card background, got luma {bg_luma:.1} ({bg:?})"
-        );
-    } else {
-        assert!(
-            bg_luma > 190.0,
-            "{name} ({mode}) expected light card background, got luma {bg_luma:.1} ({bg:?})"
-        );
-    }
-
     let cx = f64::from(w) / 2.0;
     let cy = f64::from(h) / 2.0;
     let side = f64::from(w.min(h));
-    let min_contrast = if dark { 30.0 } else { 25.0 };
-
-    // 1. Scan along the 6 hexagon apothem rays (30, 90, 150, 210, 270, 330 deg),
-    // which pass through the midpoints of the concentric polygon rings with no text overlays.
     let min_r = (side * 0.18).round() as i32;
     let max_r = (side * (outer_radius_ratio + 0.04)).round() as i32;
     let mut visible_ring_edges = 0usize;
@@ -225,16 +197,25 @@ fn assert_radar_net_lines_visible(png: &[u8], name: &str, mode: &str, outer_radi
             detected_apothem_count += 1;
         }
     }
-    assert!(
-        visible_ring_edges >= 4,
-        "{name} ({mode}): outer Radar net ring is not visibly drawn against background (luma={bg_luma:.1}): \
-         only {visible_ring_edges}/6 outer ring edges reached contrast >= {min_contrast:.1} \
-         (best neutral contrast = {best_ring_contrast:.1})"
-    );
+    let outer_r = if detected_apothem_count > 0 {
+        (detected_apothem_sum / detected_apothem_count as f64) / (std::f64::consts::FRAC_PI_6).cos()
+    } else {
+        0.0
+    };
+    (visible_ring_edges, best_ring_contrast, outer_r)
+}
 
-    // 2. Check outer segments of the 6 radial spokes near the detected outer polygon radius.
-    let outer_r = (detected_apothem_sum / detected_apothem_count as f64)
-        / (std::f64::consts::FRAC_PI_6).cos();
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn scan_radar_spokes(
+    img: &image::RgbaImage,
+    bg_luma: f64,
+    dark: bool,
+    outer_r: f64,
+    min_contrast: f64,
+) -> (usize, f64) {
+    let (w, h) = img.dimensions();
+    let cx = f64::from(w) / 2.0;
+    let cy = f64::from(h) / 2.0;
     let mut visible_spokes = 0usize;
     let mut best_spoke_contrast = 0.0_f64;
     for i in 0..6 {
@@ -272,6 +253,56 @@ fn assert_radar_net_lines_visible(png: &[u8], name: &str, mode: &str, outer_radi
             visible_spokes += 1;
         }
     }
+    (visible_spokes, best_spoke_contrast)
+}
+
+/// Verify that a Radar chart canvas renders crisp neutral net lines (outer hexagon
+/// ring and radial spokes) with clear contrast against the chart card background.
+fn assert_radar_net_lines_visible(png: &[u8], name: &str, mode: &str, outer_radius_ratio: f64) {
+    let img = ImageReader::new(Cursor::new(png))
+        .with_guessed_format()
+        .unwrap_or_else(|e| panic!("Guess PNG format for {name} ({mode}): {e}"))
+        .decode()
+        .unwrap_or_else(|e| panic!("Decode PNG for {name} ({mode}): {e}"))
+        .to_rgba8();
+    let (w, h) = img.dimensions();
+    assert!(
+        w >= 100 && h >= 100,
+        "{name} ({mode}) canvas too small: {w}x{h}"
+    );
+
+    // Sample the card background from the top-left corner of the plot canvas.
+    let bg = *img.get_pixel(2, 2);
+    let bg_luma = luma(bg);
+    let dark = mode == "dark";
+    if dark {
+        assert!(
+            bg_luma < 70.0,
+            "{name} ({mode}) expected dark card background, got luma {bg_luma:.1} ({bg:?})"
+        );
+    } else {
+        assert!(
+            bg_luma > 190.0,
+            "{name} ({mode}) expected light card background, got luma {bg_luma:.1} ({bg:?})"
+        );
+    }
+
+    let min_contrast = if dark { 30.0 } else { 25.0 };
+
+    // 1. Scan along the 6 hexagon apothem rays (30, 90, 150, 210, 270, 330 deg),
+    // which pass through the midpoints of the concentric polygon rings with no text overlays.
+    let (visible_ring_edges, best_ring_contrast, outer_r) =
+        scan_radar_ring_edges(&img, bg_luma, dark, outer_radius_ratio, min_contrast);
+    assert!(
+        visible_ring_edges >= 4,
+        "{name} ({mode}): outer Radar net ring is not visibly drawn against background (luma={bg_luma:.1}): \
+         only {visible_ring_edges}/6 outer ring edges reached contrast >= {min_contrast:.1} \
+         (best neutral contrast = {best_ring_contrast:.1})"
+    );
+
+    // 2. Check outer segments of the 6 radial spokes near the detected outer polygon radius.
+    let (visible_spokes, best_spoke_contrast) =
+        scan_radar_spokes(&img, bg_luma, dark, outer_r, min_contrast);
     assert!(
         visible_spokes >= 2,
         "{name} ({mode}): Radar radial spokes are not visibly drawn against background (luma={bg_luma:.1}): \

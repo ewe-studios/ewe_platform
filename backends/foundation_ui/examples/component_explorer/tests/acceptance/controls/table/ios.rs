@@ -236,6 +236,7 @@ impl LiveTablePanel for IosTable<'_> {
         let _ = self.scroll_to_element(id, false).await;
         let state = self.driver.read_element(id).await.ok()?;
         let frame = state.frame?;
+        #[allow(clippy::cast_possible_truncation)]
         Some(Rect {
             left: frame.x as f32,
             top: frame.y as f32,

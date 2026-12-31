@@ -3,7 +3,7 @@
 use std::future::Future;
 
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
-use foundation_ui_native::inspect::visual::{AndroidUiNode, VisualRenderMode};
+use foundation_ui_native::inspect::visual::VisualRenderMode;
 
 use super::{
     dsl::{ComboboxSpec, Step},
@@ -163,43 +163,13 @@ impl ComboboxPanel for AndroidCombobox {
                     .wait_for_text(id, expected)
                     .unwrap_or_else(|error| panic!("Verify {id} == {expected:?}: {error}"));
             }
-            Check::RowDisabled(picker, index) => {
-                let row_id = format!("{}-row-{index}", picker.prefix());
-                let _ = self.driver.scroll_to(&row_id);
-                self.driver
-                    .wait_for(&format!("{row_id} disabled"), |hierarchy| {
-                        hierarchy
-                            .by_id(&row_id)
-                            .is_some_and(AndroidUiNode::is_disabled)
-                            .then_some(())
-                    })
-                    .unwrap_or_else(|error| panic!("Verify {row_id} disabled: {error}"));
-            }
-            Check::RowEnabled(picker, index) => {
-                let row_id = format!("{}-row-{index}", picker.prefix());
-                let _ = self.driver.scroll_to(&row_id);
-                self.driver
-                    .wait_for(&format!("{row_id} enabled"), |hierarchy| {
-                        hierarchy
-                            .by_id(&row_id)
-                            .is_some_and(|node| !node.is_disabled())
-                            .then_some(())
-                    })
-                    .unwrap_or_else(|error| panic!("Verify {row_id} enabled: {error}"));
-            }
+            Check::RowDisabled(picker, index) => self.verify_row_disabled(picker, index, true),
+            Check::RowEnabled(picker, index) => self.verify_row_disabled(picker, index, false),
             Check::RowChecked(picker, index, expected) => {
                 let row_id = format!("{}-row-{index}", picker.prefix());
                 let _ = self.driver.scroll_to(&row_id);
                 let mark_id = format!("{}-row-{index}-mark", picker.prefix());
-                if expected {
-                    self.driver
-                        .wait_for_id(&mark_id)
-                        .unwrap_or_else(|error| panic!("Verify {mark_id} present: {error}"));
-                } else {
-                    self.driver
-                        .wait_for_id_absent(&mark_id)
-                        .unwrap_or_else(|error| panic!("Verify {mark_id} absent: {error}"));
-                }
+                self.verify_id_presence(&mark_id, expected);
             }
             Check::RowBadge(picker, index, expected) => {
                 let row_id = format!("{}-row-{index}", picker.prefix());
@@ -213,24 +183,12 @@ impl ComboboxPanel for AndroidCombobox {
                                 panic!("Verify {badge_id} == {text:?}: {error}")
                             });
                     }
-                    None => {
-                        self.driver
-                            .wait_for_id_absent(&badge_id)
-                            .unwrap_or_else(|error| panic!("Verify {badge_id} absent: {error}"));
-                    }
+                    None => self.verify_id_presence(&badge_id, false),
                 }
             }
             Check::ElementPresent(picker, suffix, present) => {
                 let id = format!("{}-{suffix}", picker.prefix());
-                if present {
-                    self.driver
-                        .wait_for_id(&id)
-                        .unwrap_or_else(|error| panic!("Verify {id} present: {error}"));
-                } else {
-                    self.driver
-                        .wait_for_id_absent(&id)
-                        .unwrap_or_else(|error| panic!("Verify {id} absent: {error}"));
-                }
+                self.verify_id_presence(&id, present);
             }
             Check::ElementText(picker, suffix, expected) => {
                 let id = format!("{}-{suffix}", picker.prefix());
@@ -240,6 +198,34 @@ impl ComboboxPanel for AndroidCombobox {
             }
         }
         std::future::ready(())
+    }
+}
+
+impl AndroidCombobox {
+    fn verify_id_presence(&self, id: &str, present: bool) {
+        if present {
+            self.driver
+                .wait_for_id(id)
+                .unwrap_or_else(|error| panic!("Verify {id} present: {error}"));
+        } else {
+            self.driver
+                .wait_for_id_absent(id)
+                .unwrap_or_else(|error| panic!("Verify {id} absent: {error}"));
+        }
+    }
+
+    fn verify_row_disabled(&self, picker: Picker, index: usize, disabled: bool) {
+        let row_id = format!("{}-row-{index}", picker.prefix());
+        let _ = self.driver.scroll_to(&row_id);
+        let label = if disabled { "disabled" } else { "enabled" };
+        self.driver
+            .wait_for(&format!("{row_id} {label}"), |hierarchy| {
+                hierarchy
+                    .by_id(&row_id)
+                    .is_some_and(|node| node.is_disabled() == disabled)
+                    .then_some(())
+            })
+            .unwrap_or_else(|error| panic!("Verify {row_id} {label}: {error}"));
     }
 }
 

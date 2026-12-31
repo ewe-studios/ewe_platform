@@ -118,15 +118,16 @@ fn run_web(address: &str) -> Result<(), CliError> {
     {
         let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
         let status = std::process::Command::new("cargo")
-            .args([
-                "run",
-                "--locked",
-                "--features",
-                "server",
-                "--manifest-path",
-            ])
+            .args(["run", "--locked", "--features", "server", "--manifest-path"])
             .arg(manifest)
-            .args(["--bin", "component_explorer", "--", "--web", "--address", address])
+            .args([
+                "--bin",
+                "component_explorer",
+                "--",
+                "--web",
+                "--address",
+                address,
+            ])
             .status()?;
         if !status.success() {
             return Err(format!("Web server exited with status {status}").into());
@@ -215,15 +216,8 @@ fn run_mobile(
                         .android
                         .as_ref()
                         .map_or("", |android| android.launch_component.as_str());
-                    project::launch(
-                        &task_ctx,
-                        target,
-                        &device_id,
-                        app_id,
-                        component,
-                        &artifact,
-                    )
-                    .await?;
+                    project::launch(&task_ctx, target, &device_id, app_id, component, &artifact)
+                        .await?;
                     println!("Launched {} on {device_id}", target.directory());
                 } else {
                     println!(

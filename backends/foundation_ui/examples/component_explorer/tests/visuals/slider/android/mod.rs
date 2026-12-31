@@ -240,6 +240,72 @@ fn tap_and_wait_absent(driver: &AndroidUiDriver, package: &str, trigger_id: &str
         .unwrap_or_else(|error| panic!("Wait for {absent_id} closed: {error}"));
 }
 
+fn capture_slider_theme_sections(
+    driver: &AndroidUiDriver,
+    package: &str,
+    theme: VisualThemeVariant,
+    mode: VisualRenderMode,
+) {
+    let default_crop = match_element_by_bounds(
+        driver,
+        package,
+        "slider-default-frame",
+        "default-light",
+        theme,
+        mode,
+    );
+
+    for (element_id, slug) in &SLIDER_SECTIONS[1..] {
+        match_element_by_bounds(driver, package, element_id, slug, theme, mode);
+    }
+
+    // Capture options menu and disabled state, then restore enabled state.
+    scroll_to_top(driver, package);
+    tap_and_wait_present(driver, package, "slider-options", "slider-options-choices");
+    match_element_by_bounds(
+        driver,
+        package,
+        "slider-options-choices",
+        "options-menu-light",
+        theme,
+        mode,
+    );
+    tap_and_wait_absent(driver, package, "slider-disabled", "slider-options-choices");
+
+    let disabled_default = match_element_by_bounds(
+        driver,
+        package,
+        "slider-default-frame",
+        "disabled-default-light",
+        theme,
+        mode,
+    );
+    assert_ne!(
+        default_crop, disabled_default,
+        "Disabling Slider tracks must change the Default frame visually"
+    );
+    match_element_by_bounds(
+        driver,
+        package,
+        "slider-range-frame",
+        "disabled-range-light",
+        theme,
+        mode,
+    );
+    match_element_by_bounds(
+        driver,
+        package,
+        "slider-picker-frame",
+        "disabled-vertical-light",
+        theme,
+        mode,
+    );
+
+    scroll_to_top(driver, package);
+    tap_and_wait_present(driver, package, "slider-options", "slider-options-choices");
+    tap_and_wait_absent(driver, package, "slider-disabled", "slider-options-choices");
+}
+
 #[test]
 #[allow(clippy::too_many_lines)]
 fn slider_android_capture_sections() {
@@ -292,75 +358,7 @@ fn slider_android_capture_sections() {
                 scroll_to_top(&driver, package);
             }
             select_theme_variant(&driver, package, theme);
-
-            let default_crop = match_element_by_bounds(
-                &driver,
-                package,
-                "slider-default-frame",
-                "default-light",
-                theme,
-                mode,
-            );
-
-            for (element_id, slug) in &SLIDER_SECTIONS[1..] {
-                match_element_by_bounds(&driver, package, element_id, slug, theme, mode);
-            }
-
-            // Capture options menu and disabled state, then restore enabled state.
-            scroll_to_top(&driver, package);
-            tap_and_wait_present(&driver, package, "slider-options", "slider-options-choices");
-            match_element_by_bounds(
-                &driver,
-                package,
-                "slider-options-choices",
-                "options-menu-light",
-                theme,
-                mode,
-            );
-            tap_and_wait_absent(
-                &driver,
-                package,
-                "slider-disabled",
-                "slider-options-choices",
-            );
-
-            let disabled_default = match_element_by_bounds(
-                &driver,
-                package,
-                "slider-default-frame",
-                "disabled-default-light",
-                theme,
-                mode,
-            );
-            assert_ne!(
-                default_crop, disabled_default,
-                "Disabling Slider tracks must change the Default frame visually"
-            );
-            match_element_by_bounds(
-                &driver,
-                package,
-                "slider-range-frame",
-                "disabled-range-light",
-                theme,
-                mode,
-            );
-            match_element_by_bounds(
-                &driver,
-                package,
-                "slider-picker-frame",
-                "disabled-vertical-light",
-                theme,
-                mode,
-            );
-
-            scroll_to_top(&driver, package);
-            tap_and_wait_present(&driver, package, "slider-options", "slider-options-choices");
-            tap_and_wait_absent(
-                &driver,
-                package,
-                "slider-disabled",
-                "slider-options-choices",
-            );
+            capture_slider_theme_sections(&driver, package, theme, mode);
         }
 
         let _ = driver.force_stop(package);

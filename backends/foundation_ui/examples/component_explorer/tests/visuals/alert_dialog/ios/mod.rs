@@ -402,6 +402,163 @@ mod macos_live {
             .await;
     }
 
+    async fn capture_alert_dialog_modals(
+        bridge: &mut IosAcceptanceBridge,
+        theme: VisualThemeVariant,
+        mode: VisualRenderMode,
+    ) {
+        let mut default_trigger_crop = Vec::new();
+        for (frame_id, slug) in TRIGGER_SECTIONS {
+            let crop = match_element_by_bounds(bridge, frame_id, slug, theme, mode).await;
+            if frame_id == "alert-dialog-draft-frame" {
+                default_trigger_crop = crop;
+            }
+        }
+
+        for (trigger_id, slug, close_id) in MODAL_VARIANTS {
+            scroll_into_view(bridge, trigger_id).await;
+            bridge
+                .tap(trigger_id)
+                .await
+                .unwrap_or_else(|error| panic!("Tap {trigger_id}: {error}"));
+            let modal_crop =
+                match_element_by_bounds(bridge, "alert-dialog-modal", slug, theme, mode).await;
+            if trigger_id == "alert-dialog-draft" {
+                assert_ne!(
+                    default_trigger_crop, modal_crop,
+                    "Default AlertDialog trigger and open modal crops must differ"
+                );
+            }
+            bridge
+                .tap(close_id)
+                .await
+                .unwrap_or_else(|error| panic!("Tap {close_id}: {error}"));
+            bridge
+                .wait_for_element("alert-dialog-modal", "alert dialog closed", |s| !s.exists)
+                .await
+                .expect("Wait for alert-dialog-modal to close");
+        }
+    }
+
+    async fn capture_draft_feedback_toasts(
+        bridge: &mut IosAcceptanceBridge,
+        theme: VisualThemeVariant,
+        mode: VisualRenderMode,
+    ) {
+        // Capture Draft Cancel and Discard feedback notifications.
+        scroll_into_view(bridge, "alert-dialog-draft").await;
+        bridge
+            .tap("alert-dialog-draft")
+            .await
+            .expect("Open Default draft dialog");
+        bridge
+            .tap("alert-dialog-cancel")
+            .await
+            .expect("Cancel draft dialog");
+        bridge
+            .wait_for_element("alert-dialog-result", "Continuing to edit", |s| {
+                s.exists && s.label == "Continuing to edit"
+            })
+            .await
+            .expect("Wait for Continuing to edit toast");
+        match_element_by_bounds(
+            bridge,
+            "ewe-notification-card",
+            "toast-draft-cancel-light",
+            theme,
+            mode,
+        )
+        .await;
+        reset_sample(bridge).await;
+
+        scroll_into_view(bridge, "alert-dialog-draft").await;
+        bridge
+            .tap("alert-dialog-draft")
+            .await
+            .expect("Open Default draft dialog for Discard");
+        bridge
+            .tap("alert-dialog-confirm")
+            .await
+            .expect("Discard draft dialog");
+        bridge
+            .wait_for_element("alert-dialog-result", "Draft discarded", |s| {
+                s.exists && s.label == "Draft discarded"
+            })
+            .await
+            .expect("Wait for Draft discarded toast");
+        match_element_by_bounds(
+            bridge,
+            "ewe-notification-card",
+            "toast-draft-discard-light",
+            theme,
+            mode,
+        )
+        .await;
+        reset_sample(bridge).await;
+    }
+
+    async fn capture_sync_feedback_toasts(
+        bridge: &mut IosAcceptanceBridge,
+        theme: VisualThemeVariant,
+        mode: VisualRenderMode,
+    ) {
+        // Capture Prevent close modal and Wait / Close notifications.
+        scroll_into_view(bridge, "alert-dialog-sync").await;
+        bridge
+            .tap("alert-dialog-sync")
+            .await
+            .expect("Open Close During Sync dialog");
+        match_element_by_bounds(
+            bridge,
+            "alert-dialog-modal",
+            "modal-prevent-close-light",
+            theme,
+            mode,
+        )
+        .await;
+        bridge
+            .tap("alert-dialog-cancel")
+            .await
+            .expect("Tap Wait inside sync dialog");
+        bridge
+            .wait_for_element("alert-dialog-result", "Waiting...", |s| {
+                s.exists && s.label == "Waiting..."
+            })
+            .await
+            .expect("Wait for Waiting... toast");
+        match_element_by_bounds(
+            bridge,
+            "ewe-notification-card",
+            "toast-sync-wait-light",
+            theme,
+            mode,
+        )
+        .await;
+        bridge
+            .tap("alert-dialog-confirm")
+            .await
+            .expect("Tap Close inside sync dialog");
+        bridge
+            .wait_for_element("alert-dialog-modal", "sync dialog closed", |s| !s.exists)
+            .await
+            .expect("Wait for sync dialog to close");
+        bridge
+            .wait_for_element("alert-dialog-result", "Sync cancelled", |s| {
+                s.exists && s.label == "Sync cancelled"
+            })
+            .await
+            .expect("Wait for Sync cancelled toast");
+        match_element_by_bounds(
+            bridge,
+            "ewe-notification-card",
+            "toast-sync-closed-light",
+            theme,
+            mode,
+        )
+        .await;
+        reset_sample(bridge).await;
+    }
+
     #[test]
     #[allow(clippy::too_many_lines)]
     fn alert_dialog_ios_capture_sections() {
@@ -423,154 +580,9 @@ mod macos_live {
 
                 for theme in IOS_THEME_VARIANTS {
                     select_theme_variant(&mut bridge, theme).await;
-
-                    let mut default_trigger_crop = Vec::new();
-                    for (frame_id, slug) in TRIGGER_SECTIONS {
-                        let crop =
-                            match_element_by_bounds(&mut bridge, frame_id, slug, theme, mode).await;
-                        if frame_id == "alert-dialog-draft-frame" {
-                            default_trigger_crop = crop;
-                        }
-                    }
-
-                    for (trigger_id, slug, close_id) in MODAL_VARIANTS {
-                        scroll_into_view(&mut bridge, trigger_id).await;
-                        bridge
-                            .tap(trigger_id)
-                            .await
-                            .unwrap_or_else(|error| panic!("Tap {trigger_id}: {error}"));
-                        let modal_crop = match_element_by_bounds(
-                            &mut bridge,
-                            "alert-dialog-modal",
-                            slug,
-                            theme,
-                            mode,
-                        )
-                        .await;
-                        if trigger_id == "alert-dialog-draft" {
-                            assert_ne!(
-                                default_trigger_crop, modal_crop,
-                                "Default AlertDialog trigger and open modal crops must differ"
-                            );
-                        }
-                        bridge
-                            .tap(close_id)
-                            .await
-                            .unwrap_or_else(|error| panic!("Tap {close_id}: {error}"));
-                        bridge
-                            .wait_for_element("alert-dialog-modal", "alert dialog closed", |s| {
-                                !s.exists
-                            })
-                            .await
-                            .expect("Wait for alert-dialog-modal to close");
-                    }
-
-                    // Capture Draft Cancel and Discard feedback notifications.
-                    scroll_into_view(&mut bridge, "alert-dialog-draft").await;
-                    bridge
-                        .tap("alert-dialog-draft")
-                        .await
-                        .expect("Open Default draft dialog");
-                    bridge
-                        .tap("alert-dialog-cancel")
-                        .await
-                        .expect("Cancel draft dialog");
-                    bridge
-                        .wait_for_element("alert-dialog-result", "Continuing to edit", |s| {
-                            s.exists && s.label == "Continuing to edit"
-                        })
-                        .await
-                        .expect("Wait for Continuing to edit toast");
-                    match_element_by_bounds(
-                        &mut bridge,
-                        "ewe-notification-card",
-                        "toast-draft-cancel-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-                    reset_sample(&mut bridge).await;
-
-                    scroll_into_view(&mut bridge, "alert-dialog-draft").await;
-                    bridge
-                        .tap("alert-dialog-draft")
-                        .await
-                        .expect("Open Default draft dialog for Discard");
-                    bridge
-                        .tap("alert-dialog-confirm")
-                        .await
-                        .expect("Discard draft dialog");
-                    bridge
-                        .wait_for_element("alert-dialog-result", "Draft discarded", |s| {
-                            s.exists && s.label == "Draft discarded"
-                        })
-                        .await
-                        .expect("Wait for Draft discarded toast");
-                    match_element_by_bounds(
-                        &mut bridge,
-                        "ewe-notification-card",
-                        "toast-draft-discard-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-                    reset_sample(&mut bridge).await;
-
-                    // Capture Prevent close modal and Wait / Close notifications.
-                    scroll_into_view(&mut bridge, "alert-dialog-sync").await;
-                    bridge
-                        .tap("alert-dialog-sync")
-                        .await
-                        .expect("Open Close During Sync dialog");
-                    match_element_by_bounds(
-                        &mut bridge,
-                        "alert-dialog-modal",
-                        "modal-prevent-close-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-                    bridge
-                        .tap("alert-dialog-cancel")
-                        .await
-                        .expect("Tap Wait inside sync dialog");
-                    bridge
-                        .wait_for_element("alert-dialog-result", "Waiting...", |s| {
-                            s.exists && s.label == "Waiting..."
-                        })
-                        .await
-                        .expect("Wait for Waiting... toast");
-                    match_element_by_bounds(
-                        &mut bridge,
-                        "ewe-notification-card",
-                        "toast-sync-wait-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-                    bridge
-                        .tap("alert-dialog-confirm")
-                        .await
-                        .expect("Tap Close inside sync dialog");
-                    bridge
-                        .wait_for_element("alert-dialog-modal", "sync dialog closed", |s| !s.exists)
-                        .await
-                        .expect("Wait for sync dialog to close");
-                    bridge
-                        .wait_for_element("alert-dialog-result", "Sync cancelled", |s| {
-                            s.exists && s.label == "Sync cancelled"
-                        })
-                        .await
-                        .expect("Wait for Sync cancelled toast");
-                    match_element_by_bounds(
-                        &mut bridge,
-                        "ewe-notification-card",
-                        "toast-sync-closed-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-                    reset_sample(&mut bridge).await;
+                    capture_alert_dialog_modals(&mut bridge, theme, mode).await;
+                    capture_draft_feedback_toasts(&mut bridge, theme, mode).await;
+                    capture_sync_feedback_toasts(&mut bridge, theme, mode).await;
                 }
 
                 bridge

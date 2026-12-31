@@ -105,6 +105,49 @@ impl AndroidRadio {
             None
         }
     }
+    fn activate_choice(&self, choice: Choice) -> bool {
+        let id = choice_name(choice);
+        if !self.ensure_visible(id) {
+            return false;
+        }
+        let enabled = self
+            .driver
+            .node(id)
+            .ok()
+            .flatten()
+            .is_some_and(|node| !node.is_disabled());
+        if enabled && self.driver.tap(id).is_ok() {
+            let _ = self.driver.wait_for_settled();
+            self.driver
+                .wait_for(&format!("{id} checked"), |tree| {
+                    tree.by_id(id)
+                        .is_some_and(|node| node.checked)
+                        .then_some(())
+                })
+                .is_ok()
+        } else {
+            false
+        }
+    }
+
+    fn activate_size(&self, size: Size) -> bool {
+        let id = size_name(size);
+        let menu_open = if self.driver.is_visible(id).unwrap_or(false) {
+            true
+        } else if self.ensure_visible("radio-size") && self.driver.tap("radio-size").is_ok() {
+            self.driver.wait_for_id(id).is_ok()
+        } else {
+            false
+        };
+        if menu_open && self.ensure_visible(id) && self.driver.tap(id).is_ok() {
+            let _ = self.driver.wait_for_settled();
+            self.driver
+                .wait_for_text("radio-size", size_label(size))
+                .is_ok()
+        } else {
+            false
+        }
+    }
 }
 
 impl RadioPanel for AndroidRadio {
@@ -161,52 +204,8 @@ impl RadioPanel for AndroidRadio {
                     false
                 }
             }
-            Control::Choice(choice) => {
-                let id = choice_name(choice);
-                if self.ensure_visible(id) {
-                    let enabled = self
-                        .driver
-                        .node(id)
-                        .ok()
-                        .flatten()
-                        .is_some_and(|node| !node.is_disabled());
-                    if enabled && self.driver.tap(id).is_ok() {
-                        let _ = self.driver.wait_for_settled();
-                        self.driver
-                            .wait_for(&format!("{id} checked"), |tree| {
-                                tree.by_id(id)
-                                    .is_some_and(|node| node.checked)
-                                    .then_some(())
-                            })
-                            .is_ok()
-                    } else {
-                        false
-                    }
-                } else {
-                    false
-                }
-            }
-            Control::Size(size) => {
-                let id = size_name(size);
-                let menu_open = if self.driver.is_visible(id).unwrap_or(false) {
-                    true
-                } else if self.ensure_visible("radio-size") && self.driver.tap("radio-size").is_ok()
-                {
-                    self.driver.wait_for_id(id).is_ok()
-                } else {
-                    false
-                };
-                if !menu_open {
-                    false
-                } else if self.ensure_visible(id) && self.driver.tap(id).is_ok() {
-                    let _ = self.driver.wait_for_settled();
-                    self.driver
-                        .wait_for_text("radio-size", size_label(size))
-                        .is_ok()
-                } else {
-                    false
-                }
-            }
+            Control::Choice(choice) => self.activate_choice(choice),
+            Control::Size(size) => self.activate_size(size),
             Control::Back => {
                 let tapped = self.driver.tap("mobile-detail-back").is_ok()
                     || self.driver.tap("panel-back").is_ok();

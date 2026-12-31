@@ -195,68 +195,10 @@ impl LiveInputPanel for AndroidInput {
                     .wait_for_text(id, expected)
                     .unwrap_or_else(|error| panic!("Verify Android {id} == {expected:?}: {error}"));
             }
-            Check::TextContains(id, expected) => {
-                self.ensure_visible(id);
-                self.driver
-                    .wait_for(
-                        &format!("Android {id} contains {expected:?}"),
-                        |hierarchy| {
-                            let node = hierarchy.by_id(id)?;
-                            node.effective_text().contains(expected).then_some(())
-                        },
-                    )
-                    .unwrap_or_else(|error| {
-                        panic!("Verify Android {id} contains {expected:?}: {error}")
-                    });
-            }
-            Check::FieldValue(id, expected) => {
-                self.ensure_visible(id);
-                self.driver
-                    .wait_for(
-                        &format!("Android {id} value == {expected:?}"),
-                        |hierarchy| {
-                            let node = hierarchy.by_id(id)?;
-                            let actual = node.effective_text();
-                            if expected.is_empty() {
-                                return (actual.is_empty() || placeholder_for(id) == Some(actual))
-                                    .then_some(());
-                            }
-                            (actual == expected).then_some(())
-                        },
-                    )
-                    .unwrap_or_else(|error| {
-                        panic!("Verify Android {id} value {expected:?}: {error}")
-                    });
-            }
-            Check::FieldEnabled(id, expected) => {
-                self.ensure_visible(id);
-                self.driver
-                    .wait_for(
-                        &format!("Android {id} enabled == {expected}"),
-                        |hierarchy| {
-                            let node = hierarchy.by_id(id)?;
-                            (node.enabled == expected).then_some(())
-                        },
-                    )
-                    .unwrap_or_else(|error| {
-                        panic!("Verify Android {id} enabled={expected}: {error}")
-                    });
-            }
-            Check::FieldPlaceholder(id, expected) => {
-                self.ensure_visible(id);
-                self.driver
-                    .wait_for(
-                        &format!("Android {id} placeholder == {expected:?}"),
-                        |hierarchy| {
-                            let node = hierarchy.by_id(id)?;
-                            (node.effective_text() == expected || node.content_desc == expected)
-                                .then_some(())
-                        },
-                    )
-                    .unwrap_or_else(|error| {
-                        panic!("Verify Android {id} placeholder {expected:?}: {error}")
-                    });
-            }
+            Check::TextContains(id, expected) => self.verify_text_contains(id, expected),
+            Check::FieldValue(id, expected) => self.verify_field_value(id, expected),
+            Check::FieldEnabled(id, expected) => self.verify_field_enabled(id, expected),
+            Check::FieldPlaceholder(id, expected) => self.verify_field_placeholder(id, expected),
             Check::IsDark(expected) => {
                 self.ensure_visible("mobile-theme-toggle");
                 self.driver
@@ -269,6 +211,68 @@ impl LiveInputPanel for AndroidInput {
             }
         }
         ready(())
+    }
+}
+
+impl AndroidInput {
+    fn verify_text_contains(&self, id: &str, expected: &str) {
+        self.ensure_visible(id);
+        self.driver
+            .wait_for(
+                &format!("Android {id} contains {expected:?}"),
+                |hierarchy| {
+                    let node = hierarchy.by_id(id)?;
+                    node.effective_text().contains(expected).then_some(())
+                },
+            )
+            .unwrap_or_else(|error| panic!("Verify Android {id} contains {expected:?}: {error}"));
+    }
+
+    fn verify_field_value(&self, id: &str, expected: &str) {
+        self.ensure_visible(id);
+        self.driver
+            .wait_for(
+                &format!("Android {id} value == {expected:?}"),
+                |hierarchy| {
+                    let node = hierarchy.by_id(id)?;
+                    let actual = node.effective_text();
+                    if expected.is_empty() {
+                        return (actual.is_empty() || placeholder_for(id) == Some(actual))
+                            .then_some(());
+                    }
+                    (actual == expected).then_some(())
+                },
+            )
+            .unwrap_or_else(|error| panic!("Verify Android {id} value {expected:?}: {error}"));
+    }
+
+    fn verify_field_enabled(&self, id: &str, expected: bool) {
+        self.ensure_visible(id);
+        self.driver
+            .wait_for(
+                &format!("Android {id} enabled == {expected}"),
+                |hierarchy| {
+                    let node = hierarchy.by_id(id)?;
+                    (node.enabled == expected).then_some(())
+                },
+            )
+            .unwrap_or_else(|error| panic!("Verify Android {id} enabled={expected}: {error}"));
+    }
+
+    fn verify_field_placeholder(&self, id: &str, expected: &str) {
+        self.ensure_visible(id);
+        self.driver
+            .wait_for(
+                &format!("Android {id} placeholder == {expected:?}"),
+                |hierarchy| {
+                    let node = hierarchy.by_id(id)?;
+                    (node.effective_text() == expected || node.content_desc == expected)
+                        .then_some(())
+                },
+            )
+            .unwrap_or_else(|error| {
+                panic!("Verify Android {id} placeholder {expected:?}: {error}")
+            });
     }
 }
 

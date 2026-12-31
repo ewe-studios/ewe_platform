@@ -162,9 +162,9 @@ impl Panel for IosAccordion<'_> {
         let _ = self.driver.wait_settled().await;
     }
 
-    fn focused(&mut self) -> impl std::future::Future<Output = Option<String>> {
+    fn focused(&mut self) -> impl Future<Output = Option<String>> {
         // IosElementState does not report keyboard focus; never synthesize local focus state.
-        std::future::ready(None)
+        ready(None)
     }
 
     async fn text(&mut self, name: &str) -> Option<String> {

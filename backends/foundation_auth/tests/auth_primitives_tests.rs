@@ -372,8 +372,24 @@ async fn static_token_constant_time() {
         start.elapsed().as_secs_f64()
     };
 
-    let first_time = measure(&first);
-    let last_time = measure(&last);
+    // Interleave multiple samples and compare medians so one scheduler pause on a
+    // busy CI runner does not skew the constant-time ratio.
+    let samples = 21usize;
+    let mut first_samples = Vec::with_capacity(samples);
+    let mut last_samples = Vec::with_capacity(samples);
+    for round in 0..samples {
+        if round % 2 == 0 {
+            first_samples.push(measure(&first));
+            last_samples.push(measure(&last));
+        } else {
+            last_samples.push(measure(&last));
+            first_samples.push(measure(&first));
+        }
+    }
+    first_samples.sort_by(f64::total_cmp);
+    last_samples.sort_by(f64::total_cmp);
+    let first_time = first_samples[samples / 2];
+    let last_time = last_samples[samples / 2];
 
     assert!(!expected.ct_eq(&first));
     assert!(!expected.ct_eq(&last));
@@ -382,7 +398,7 @@ async fn static_token_constant_time() {
     assert!(
         (0.25..4.0).contains(&ratio),
         "constant-time comparison must not depend on the differing byte: \
-         first-byte {first_time:.9}s, last-byte {last_time:.9}s, ratio {ratio:.3}"
+         first-byte median {first_time:.9}s, last-byte median {last_time:.9}s, ratio {ratio:.3}"
     );
 }
 

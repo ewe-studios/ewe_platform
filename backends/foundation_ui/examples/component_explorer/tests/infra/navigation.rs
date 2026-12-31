@@ -1,6 +1,6 @@
 //! Check the native catalog navigation used by the component specifications.
 
-use super::{DesktopDriver, Example, valtron};
+use super::{valtron, DesktopDriver, Example};
 
 #[valtron::test]
 async fn desktop_local_opens_catalog_details() {

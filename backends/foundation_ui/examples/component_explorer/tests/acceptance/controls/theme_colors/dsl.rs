@@ -40,7 +40,10 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSteps<'a, P> {
     }
 
     pub(super) async fn search(&mut self, query: &'static str) {
-        assert!(self.panel.act(Input::Search(query)).await, "Search `{query}`");
+        assert!(
+            self.panel.act(Input::Search(query)).await,
+            "Search `{query}`"
+        );
     }
 
     pub(super) async fn clear_search(&mut self) {

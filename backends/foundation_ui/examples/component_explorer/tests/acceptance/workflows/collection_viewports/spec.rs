@@ -131,9 +131,7 @@ impl<'a, D: CollectionPanel> CollectionSpec<'a, D> {
     pub(super) async fn the_shortcut_opens_the_selected_project_brief_menu(&mut self) {
         self.given_the_project_brief_is_selected_and_focused().await;
         self.collection.when(OpenFileMenuShortcut).await;
-        self.collection
-            .then(&[Text(FileMenuTitle, "Open")])
-            .await;
+        self.collection.then(&[Text(FileMenuTitle, "Open")]).await;
     }
 
     pub(super) async fn collapsing_documents_after_closing_the_menu_hides_the_project_brief(

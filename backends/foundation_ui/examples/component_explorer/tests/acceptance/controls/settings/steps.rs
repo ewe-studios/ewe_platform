@@ -153,7 +153,8 @@ impl<D: SettingsDriver> Steps<D> {
 
     pub(super) fn when_choose_variant(&mut self, value: &str) {
         self.driver.click("settings-group-variant-trigger");
-        self.driver.click(&format!("settings-group-variant-{value}"));
+        self.driver
+            .click(&format!("settings-group-variant-{value}"));
         self.snapshot();
     }
 
@@ -201,12 +202,7 @@ impl<D: SettingsDriver> Steps<D> {
     // ---- Then steps ----
 
     pub(super) fn then_initial_layout_and_navigation_match_kit(&self) {
-        let labels: Vec<&str> = self
-            .now
-            .nav_items
-            .iter()
-            .map(|(_, t)| t.as_str())
-            .collect();
+        let labels: Vec<&str> = self.now.nav_items.iter().map(|(_, t)| t.as_str()).collect();
         assert_eq!(
             labels,
             [
@@ -284,12 +280,7 @@ impl<D: SettingsDriver> Steps<D> {
     }
 
     pub(super) fn then_only_updates_matches_with_switches_on(&self) {
-        let labels: Vec<&str> = self
-            .now
-            .nav_items
-            .iter()
-            .map(|(_, t)| t.as_str())
-            .collect();
+        let labels: Vec<&str> = self.now.nav_items.iter().map(|(_, t)| t.as_str()).collect();
         assert_eq!(labels, ["Application", "Software Update"]);
         assert_eq!(self.now.search_value, "update");
         assert!(self.now.group_updates.present);
@@ -299,12 +290,7 @@ impl<D: SettingsDriver> Steps<D> {
     }
 
     pub(super) fn then_full_navigation_returns_and_density_preserved(&self) {
-        let labels: Vec<&str> = self
-            .now
-            .nav_items
-            .iter()
-            .map(|(_, t)| t.as_str())
-            .collect();
+        let labels: Vec<&str> = self.now.nav_items.iter().map(|(_, t)| t.as_str()).collect();
         assert!(labels.contains(&"General"));
         assert!(labels.contains(&"Software Update"));
         assert!(labels.contains(&"About"));
@@ -363,8 +349,14 @@ impl<D: SettingsDriver> Steps<D> {
     }
 
     pub(super) fn then_auto_update_toggles_and_reset_restores_both(&self) {
-        assert_eq!(self.variant_snapshot.updates_auto_update.checked, Some(false));
-        assert_eq!(self.variant_snapshot.enable_notifications.checked, Some(true));
+        assert_eq!(
+            self.variant_snapshot.updates_auto_update.checked,
+            Some(false)
+        );
+        assert_eq!(
+            self.variant_snapshot.enable_notifications.checked,
+            Some(true)
+        );
         assert_eq!(self.now.updates_auto_update.checked, Some(true));
         assert_eq!(self.now.enable_notifications.checked, Some(true));
     }

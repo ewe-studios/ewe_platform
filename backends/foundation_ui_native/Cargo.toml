@@ -100,6 +100,10 @@ ash.workspace = true
 libc.workspace = true
 ndk = { version = "0.9", default-features = false, features = ["rwh_06", "nativewindow"] }
 
+# Disable blake3 C NEON intrinsics on aarch64 Android so no aarch64-linux-android-clang is needed.
+[target.'cfg(all(target_arch = "aarch64", target_os = "android"))'.dependencies]
+blake3 = { version = "1.8.5", default-features = false, features = ["no_neon"] }
+
 [target.'cfg(target_vendor = "apple")'.dependencies]
 objc2.workspace = true
 objc2-metal = { workspace = true, features = ["MTLCommandQueue", "MTLDevice", "MTLTexture"] }

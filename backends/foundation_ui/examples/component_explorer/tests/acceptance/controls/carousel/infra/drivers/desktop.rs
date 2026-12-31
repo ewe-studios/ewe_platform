@@ -495,7 +495,44 @@ impl Desktop {
         }
     }
 
-    #[allow(clippy::too_many_lines)]
+    fn perform_wheel(&mut self, s: Section, action: Navigation) -> Effect {
+        use Navigation as N;
+        let vertical = s == Section::Vertical;
+        let (dx, dy) = match action {
+            N::WheelNext => {
+                if vertical {
+                    (0., -1.)
+                } else {
+                    (-1., 0.)
+                }
+            }
+            N::WheelPrevious => {
+                if vertical {
+                    (0., 1.)
+                } else {
+                    (1., 0.)
+                }
+            }
+            N::WheelCrossAxis => {
+                if vertical {
+                    (-1., 0.)
+                } else {
+                    (0., -1.)
+                }
+            }
+            N::WheelDiagonalCrossAxis => {
+                if vertical {
+                    (-1., -0.2)
+                } else {
+                    (-0.2, -1.)
+                }
+            }
+            _ => unreachable!("perform_wheel only handles wheel navigation actions"),
+        };
+        Effect::Wheel {
+            default_prevented: self.wheel_lines(s, dx, dy),
+        }
+    }
     fn perform(&mut self, s: Section, action: Navigation) -> Effect {
         use Navigation as N;
         self.visit(Track(s));
@@ -552,45 +589,8 @@ impl Desktop {
             N::DragRight(percent) => return self.drag(s, -f32::from(percent) / 100.),
             N::DiagonalDrag => self.drag_diagonally(s),
             N::WheelPair => self.wheel_pair(s),
-            N::WheelNext => {
-                let (dx, dy) = if s == Section::Vertical {
-                    (0., -1.)
-                } else {
-                    (-1., 0.)
-                };
-                return Effect::Wheel {
-                    default_prevented: self.wheel_lines(s, dx, dy),
-                };
-            }
-            N::WheelPrevious => {
-                let (dx, dy) = if s == Section::Vertical {
-                    (0., 1.)
-                } else {
-                    (1., 0.)
-                };
-                return Effect::Wheel {
-                    default_prevented: self.wheel_lines(s, dx, dy),
-                };
-            }
-            N::WheelCrossAxis => {
-                let (dx, dy) = if s == Section::Vertical {
-                    (-1., 0.)
-                } else {
-                    (0., -1.)
-                };
-                return Effect::Wheel {
-                    default_prevented: self.wheel_lines(s, dx, dy),
-                };
-            }
-            N::WheelDiagonalCrossAxis => {
-                let (dx, dy) = if s == Section::Vertical {
-                    (-1., -0.2)
-                } else {
-                    (-0.2, -1.)
-                };
-                return Effect::Wheel {
-                    default_prevented: self.wheel_lines(s, dx, dy),
-                };
+            N::WheelNext | N::WheelPrevious | N::WheelCrossAxis | N::WheelDiagonalCrossAxis => {
+                return self.perform_wheel(s, action);
             }
             N::SwipeDown => {
                 let top = self.area(Track(s)).y;

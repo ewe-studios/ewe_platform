@@ -2,6 +2,112 @@
 
 use super::{dsl::ListSteps, protocol::ListPanel};
 
+const EXPECTED_COMPANY_ROWS: &[(usize, usize, &str, &str, &str, &str)] = &[
+    (
+        1,
+        1,
+        "Staffing and Recruiting",
+        "Feeney and Hartmann Group",
+        "951.77",
+        "-11.12%",
+    ),
+    (
+        2,
+        1,
+        "Staffing and Recruiting",
+        "Veum Group",
+        "66.80",
+        "31.78%",
+    ),
+    (
+        5,
+        4,
+        "Commercial Real Estate",
+        "Brekke and Witting Group",
+        "743.29",
+        "-16.81%",
+    ),
+    (
+        6,
+        5,
+        "Program Development",
+        "Rippin and Yost and Sons",
+        "240.26",
+        "30.28%",
+    ),
+    (
+        7,
+        6,
+        "Fine Art",
+        "Littel and Harris Group",
+        "451.83",
+        "-49.87%",
+    ),
+    (8, 7, "Printing", "Ortiz Inc", "325.11", "-66.98%"),
+    (9, 7, "Printing", "Hand and Rippin LLC", "724.78", "-94.14%"),
+    (10, 7, "Printing", "Stiedemann LLC", "548.54", "-71.94%"),
+    (
+        11,
+        8,
+        "Education Management",
+        "Marks and Morar Inc",
+        "696.07",
+        "11.70%",
+    ),
+    (
+        12,
+        8,
+        "Education Management",
+        "Considine and Gleason and Sons",
+        "361.33",
+        "-13.51%",
+    ),
+    (
+        13,
+        9,
+        "Higher Education",
+        "Ryan and Mante and Sons",
+        "309.06",
+        "-20.46%",
+    ),
+    (
+        14,
+        10,
+        "Writing and Editing",
+        "McDermott and Hessel Inc",
+        "452.60",
+        "15.42%",
+    ),
+    (
+        15,
+        10,
+        "Writing and Editing",
+        "Veum Group",
+        "40.19",
+        "29.78%",
+    ),
+    (
+        16,
+        10,
+        "Writing and Editing",
+        "D'Amore and Gerlach and Sons",
+        "855.77",
+        "17.33%",
+    ),
+    (17, 11, "Chemicals", "Lockman LLC", "799.58", "20.85%"),
+];
+
+const EXPECTED_SECTION_COUNTS: &[(usize, usize)] = &[
+    (1, 2),
+    (4, 1),
+    (5, 1),
+    (6, 1),
+    (7, 3),
+    (8, 2),
+    (9, 1),
+    (10, 3),
+];
+
 pub(super) struct ListSpec<'a, P> {
     steps: ListSteps<'a, P>,
 }
@@ -34,24 +140,7 @@ impl<'a, P: ListPanel> ListSpec<'a, P> {
             .await;
         assert!(!self.steps.has_node("list-search-clear").await);
 
-        let expected = [
-            (1, 1, "Staffing and Recruiting", "Feeney and Hartmann Group", "951.77", "-11.12%"),
-            (2, 1, "Staffing and Recruiting", "Veum Group", "66.80", "31.78%"),
-            (5, 4, "Commercial Real Estate", "Brekke and Witting Group", "743.29", "-16.81%"),
-            (6, 5, "Program Development", "Rippin and Yost and Sons", "240.26", "30.28%"),
-            (7, 6, "Fine Art", "Littel and Harris Group", "451.83", "-49.87%"),
-            (8, 7, "Printing", "Ortiz Inc", "325.11", "-66.98%"),
-            (9, 7, "Printing", "Hand and Rippin LLC", "724.78", "-94.14%"),
-            (10, 7, "Printing", "Stiedemann LLC", "548.54", "-71.94%"),
-            (11, 8, "Education Management", "Marks and Morar Inc", "696.07", "11.70%"),
-            (12, 8, "Education Management", "Considine and Gleason and Sons", "361.33", "-13.51%"),
-            (13, 9, "Higher Education", "Ryan and Mante and Sons", "309.06", "-20.46%"),
-            (14, 10, "Writing and Editing", "McDermott and Hessel Inc", "452.60", "15.42%"),
-            (15, 10, "Writing and Editing", "Veum Group", "40.19", "29.78%"),
-            (16, 10, "Writing and Editing", "D'Amore and Gerlach and Sons", "855.77", "17.33%"),
-            (17, 11, "Chemicals", "Lockman LLC", "799.58", "20.85%"),
-        ];
-        for (idx, sec, industry, name, price, change) in expected {
+        for &(idx, sec, industry, name, price, change) in EXPECTED_COMPANY_ROWS {
             let row_id = format!("list-row-company-{idx}");
             assert_eq!(self.steps.selected(&row_id).await, Some(false));
             self.steps
@@ -63,7 +152,9 @@ impl<'a, P: ListPanel> ListSpec<'a, P> {
                     &format!("{industry}  (section: {sec})"),
                 )
                 .await;
-            self.steps.expect_text(&format!("{row_id}-name"), name).await;
+            self.steps
+                .expect_text(&format!("{row_id}-name"), name)
+                .await;
             self.steps
                 .expect_text(&format!("{row_id}-price"), price)
                 .await;
@@ -72,10 +163,14 @@ impl<'a, P: ListPanel> ListSpec<'a, P> {
                 .await;
         }
         for hidden in [0, 2, 3] {
-            assert!(!self.steps.has_node(&format!("list-section-{hidden}-header")).await);
+            assert!(
+                !self
+                    .steps
+                    .has_node(&format!("list-section-{hidden}-header"))
+                    .await
+            );
         }
-        let counts = [(1, 2), (4, 1), (5, 1), (6, 1), (7, 3), (8, 2), (9, 1), (10, 3)];
-        for (sec, count) in counts {
+        for &(sec, count) in EXPECTED_SECTION_COUNTS {
             self.steps
                 .expect_text(
                     &format!("list-section-{sec}-footer"),
@@ -84,11 +179,17 @@ impl<'a, P: ListPanel> ListSpec<'a, P> {
                 .await;
         }
         assert_eq!(
-            self.steps.text_color("list-row-company-1-change").await.as_deref(),
+            self.steps
+                .text_color("list-row-company-1-change")
+                .await
+                .as_deref(),
             Some("#dc2626")
         );
         assert_eq!(
-            self.steps.text_color("list-row-company-2-change").await.as_deref(),
+            self.steps
+                .text_color("list-row-company-2-change")
+                .await
+                .as_deref(),
             Some("#16a34a")
         );
     }
@@ -106,14 +207,17 @@ impl<'a, P: ListPanel> ListSpec<'a, P> {
             .expect_text("list-row-c6-name", "Veum Group")
             .await;
         self.steps.expect_text("list-row-c6-price", "66.80").await;
-        self.steps
-            .expect_text("list-row-c6-change", "31.78%")
-            .await;
+        self.steps.expect_text("list-row-c6-change", "31.78%").await;
         self.steps
             .expect_text("list-section-1-footer", "Total 2 items in section.")
             .await;
         for hidden in [0, 2, 3] {
-            assert!(!self.steps.has_node(&format!("list-section-{hidden}-header")).await);
+            assert!(
+                !self
+                    .steps
+                    .has_node(&format!("list-section-{hidden}-header"))
+                    .await
+            );
         }
     }
 
@@ -124,7 +228,10 @@ impl<'a, P: ListPanel> ListSpec<'a, P> {
             .expect_text("list-row-zero-change", "0.00%")
             .await;
         assert_eq!(
-            self.steps.text_color("list-row-zero-change").await.as_deref(),
+            self.steps
+                .text_color("list-row-zero-change")
+                .await
+                .as_deref(),
             Some("#171717")
         );
     }
@@ -136,7 +243,11 @@ impl<'a, P: ListPanel> ListSpec<'a, P> {
         let g1 = self.steps.bounds("list-goto-selected").await;
         let g2 = self.steps.bounds("list-goto-section-5-row-1").await;
         let g3 = self.steps.bounds("list-goto-bottom").await;
-        assert!(g0.bottom() <= g1.top + 1.0 && g1.bottom() <= g2.top + 1.0 && g2.bottom() <= g3.top + 1.0);
+        assert!(
+            g0.bottom() <= g1.top + 1.0
+                && g1.bottom() <= g2.top + 1.0
+                && g2.bottom() <= g3.top + 1.0
+        );
         self.steps
             .expect_text("list-goto-section-5-row-1", "Section 5, Row 1")
             .await;
@@ -155,11 +266,11 @@ impl<'a, P: ListPanel> ListSpec<'a, P> {
         self.steps
             .expect_text("list-section-1-footer", "Total 1 items in section.")
             .await;
-        self.steps.expect_text("list-row-c6-name", "Veum Group").await;
-        self.steps.expect_text("list-row-c6-price", "66.80").await;
         self.steps
-            .expect_text("list-row-c6-change", "31.78%")
+            .expect_text("list-row-c6-name", "Veum Group")
             .await;
+        self.steps.expect_text("list-row-c6-price", "66.80").await;
+        self.steps.expect_text("list-row-c6-change", "31.78%").await;
         assert_eq!(self.steps.selected("list-row-c6").await, Some(true));
         assert!(!self.steps.has_node("list-row-c1").await);
 
@@ -306,24 +417,16 @@ impl<'a, P: ListPanel> ListSpec<'a, P> {
         self.steps.press("down").await;
         self.steps.click("list-options").await;
         self.steps.click("list-opt-loading").await;
-        self.steps
-            .expect_text("list-row-c1-price", "951.77")
-            .await;
+        self.steps.expect_text("list-row-c1-price", "951.77").await;
 
         self.steps.wait_one_second().await;
-        self.steps
-            .expect_text("list-row-c1-price", "960.00")
-            .await;
-        self.steps
-            .expect_text("list-row-c1-change", "-5.50%")
-            .await;
+        self.steps.expect_text("list-row-c1-price", "960.00").await;
+        self.steps.expect_text("list-row-c1-change", "-5.50%").await;
         self.steps
             .expect_text("list-row-c1-name", "Feeney and Hartmann Group")
             .await;
         self.steps.wait_one_second().await;
-        self.steps
-            .expect_text("list-row-c1-price", "960.00")
-            .await;
+        self.steps.expect_text("list-row-c1-price", "960.00").await;
     }
 
     pub(super) async fn lazy_load_threshold(&mut self) {
@@ -395,9 +498,13 @@ impl<'a, P: ListPanel> ListSpec<'a, P> {
         self.steps.click("list-options").await;
         self.steps.click("list-opt-draggable").await;
 
-        self.steps.hover_drag_above("list-row-c6", "list-row-c1").await;
+        self.steps
+            .hover_drag_above("list-row-c6", "list-row-c1")
+            .await;
         assert!(self.steps.has_blue_insertion_line("list-row-c1").await);
-        self.steps.hover_drag_below("list-row-c6", "list-row-c1").await;
+        self.steps
+            .hover_drag_below("list-row-c6", "list-row-c1")
+            .await;
         assert!(!self.steps.has_blue_insertion_line("list-row-c1").await);
         self.steps.cancel_drag().await;
 

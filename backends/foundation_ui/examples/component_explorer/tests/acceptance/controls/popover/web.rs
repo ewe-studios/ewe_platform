@@ -209,123 +209,133 @@ impl LivePopoverPanel for WebPopover<'_> {
             }
             Check::ElementVisible(id) => self.verify_visible(id),
             Check::ElementPresent(id, expected) => self.verify_present(id, expected),
-            Check::TextEquals(id, expected) => {
-                self.scroll_into_view(id);
-                if id == "popover-arrow" {
-                    let expected_json = serde_json::to_string(expected).unwrap();
-                    block_on_future_scoped(self.page.wait_for_observation(
-                        &format!("#popover-arrow label == {expected:?}"),
-                        TIMEOUT,
-                        POLL,
-                        || {
-                            self.page
-                                .eval(&format!(
-                                    "(() => {{ \
-                                        const el = document.getElementById('popover-arrow'); \
-                                        if (!el) return false; \
-                                        const label = el.parentElement?.querySelector('.ewe-checkbox-label')?.textContent \
-                                            || el.getAttribute('aria-label') \
-                                            || el.textContent \
-                                            || ''; \
-                                        return label.trim() === {expected_json}; \
-                                    }})()"
-                                ))
-                                .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                        },
-                    ))
-                    .unwrap_or_else(|error| {
-                        panic!("Expected #popover-arrow label == {expected:?}: {error}")
-                    });
-                } else {
-                    read(self.page, id, expected);
-                }
-            }
-            Check::TextContains(id, expected) => {
-                self.scroll_into_view(id);
-                let expected_json = serde_json::to_string(expected).unwrap();
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} contains {expected:?}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&format!(
-                                "(document.getElementById('{id}')?.textContent || '').includes({expected_json})"
-                            ))
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} to contain {expected:?}: {error}"));
-            }
-            Check::InputValue(id, expected) => {
-                self.scroll_into_view(id);
-                let expected_json = serde_json::to_string(expected).unwrap();
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} value == {expected:?}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&format!(
-                                "document.getElementById('{id}')?.value === {expected_json}"
-                            ))
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} value == {expected:?}: {error}"));
-            }
-            Check::ArrowChecked(expected) => {
-                self.scroll_into_view("popover-arrow");
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#popover-arrow checked == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&format!(
-                                "(() => {{ \
-                                    const el = document.getElementById('popover-arrow'); \
-                                    if (!el) return false; \
-                                    const checked = typeof el.checked === 'boolean' \
-                                        ? el.checked \
-                                        : el.getAttribute('aria-checked') === 'true'; \
-                                    return checked === {expected}; \
-                                }})()"
-                            ))
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| {
-                    panic!("Expected #popover-arrow checked == {expected}: {error}")
-                });
-            }
+            Check::TextEquals(id, expected) => self.verify_text_equals(id, expected),
+            Check::TextContains(id, expected) => self.verify_text_contains(id, expected),
+            Check::InputValue(id, expected) => self.verify_input_value(id, expected),
+            Check::ArrowChecked(expected) => self.verify_arrow_checked(expected),
             Check::ResultEquals(expected) => {
                 self.scroll_into_view("popover-result");
                 read(self.page, "popover-result", expected);
             }
-            Check::IsDark(expected) => {
-                let script = format!(
-                    "(() => {{ \
-                        const htmlTheme = document.documentElement.dataset.theme; \
-                        const baseDark = htmlTheme === 'dark' || document.documentElement.classList.contains('dark'); \
-                        const opposite = document.getElementById('component-catalog')?.classList.contains('gallery-opposite') ?? false; \
-                        return (baseDark !== opposite) === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("theme dark == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected theme dark={expected}: {error}"));
-            }
+            Check::IsDark(expected) => self.verify_is_dark(expected),
         }
         ready(())
+    }
+}
+
+impl WebPopover<'_> {
+    fn verify_text_equals(&self, id: &str, expected: &str) {
+        self.scroll_into_view(id);
+        if id == "popover-arrow" {
+            let expected_json = serde_json::to_string(expected).unwrap();
+            block_on_future_scoped(self.page.wait_for_observation(
+                &format!("#popover-arrow label == {expected:?}"),
+                TIMEOUT,
+                POLL,
+                || {
+                    self.page
+                        .eval(&format!(
+                            "(() => {{ \
+                                const el = document.getElementById('popover-arrow'); \
+                                if (!el) return false; \
+                                const label = el.parentElement?.querySelector('.ewe-checkbox-label')?.textContent \
+                                    || el.getAttribute('aria-label') \
+                                    || el.textContent \
+                                    || ''; \
+                                return label.trim() === {expected_json}; \
+                            }})()"
+                        ))
+                        .map(|value| (value.as_bool() == Some(true)).then_some(()))
+                },
+            ))
+            .unwrap_or_else(|error| {
+                panic!("Expected #popover-arrow label == {expected:?}: {error}")
+            });
+        } else {
+            read(self.page, id, expected);
+        }
+    }
+
+    fn verify_text_contains(&self, id: &str, expected: &str) {
+        self.scroll_into_view(id);
+        let expected_json = serde_json::to_string(expected).unwrap();
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} contains {expected:?}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&format!(
+                        "(document.getElementById('{id}')?.textContent || '').includes({expected_json})"
+                    ))
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} to contain {expected:?}: {error}"));
+    }
+
+    fn verify_input_value(&self, id: &str, expected: &str) {
+        self.scroll_into_view(id);
+        let expected_json = serde_json::to_string(expected).unwrap();
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} value == {expected:?}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&format!(
+                        "document.getElementById('{id}')?.value === {expected_json}"
+                    ))
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} value == {expected:?}: {error}"));
+    }
+
+    fn verify_arrow_checked(&self, expected: bool) {
+        self.scroll_into_view("popover-arrow");
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#popover-arrow checked == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&format!(
+                        "(() => {{ \
+                            const el = document.getElementById('popover-arrow'); \
+                            if (!el) return false; \
+                            const checked = typeof el.checked === 'boolean' \
+                                ? el.checked \
+                                : el.getAttribute('aria-checked') === 'true'; \
+                            return checked === {expected}; \
+                        }})()"
+                    ))
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #popover-arrow checked == {expected}: {error}"));
+    }
+
+    fn verify_is_dark(&self, expected: bool) {
+        let script = format!(
+            "(() => {{ \
+                const htmlTheme = document.documentElement.dataset.theme; \
+                const baseDark = htmlTheme === 'dark' || document.documentElement.classList.contains('dark'); \
+                const opposite = document.getElementById('component-catalog')?.classList.contains('gallery-opposite') ?? false; \
+                return (baseDark !== opposite) === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("theme dark == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected theme dark={expected}: {error}"));
     }
 }
 

@@ -176,51 +176,7 @@ impl LiveCheckboxPanel for AndroidCheckbox {
                     .wait_for_text(id, expected)
                     .unwrap_or_else(|error| panic!("Verify Android {id} == {expected:?}: {error}"));
             }
-            Check::CheckboxState(id, expected) => {
-                self.ensure_visible(id);
-                self.driver
-                    .wait_for(
-                        &format!("Android {id} state == {expected:?}"),
-                        |hierarchy| {
-                            let node = hierarchy.by_id(id)?;
-                            if !node.checkable {
-                                return None;
-                            }
-                            let matched = match expected {
-                                TriState::Checked => node.checked,
-                                TriState::Unchecked => {
-                                    if id == "checkbox-all" {
-                                        let children_clear =
-                                            ["checkbox-readme", "checkbox-cargo", "checkbox-main"]
-                                                .into_iter()
-                                                .filter_map(|child| hierarchy.by_id(child))
-                                                .all(|child| !child.checked);
-                                        !node.checked && children_clear
-                                    } else {
-                                        !node.checked
-                                    }
-                                }
-                                TriState::Indeterminate => {
-                                    let child_states: Vec<bool> =
-                                        ["checkbox-readme", "checkbox-cargo", "checkbox-main"]
-                                            .into_iter()
-                                            .filter_map(|child| {
-                                                hierarchy.by_id(child).map(|n| n.checked)
-                                            })
-                                            .collect();
-                                    let group_mixed = child_states.len() == 3
-                                        && child_states.iter().any(|&c| c)
-                                        && child_states.iter().any(|&c| !c);
-                                    !node.checked && (child_states.len() < 3 || group_mixed)
-                                }
-                            };
-                            matched.then_some(())
-                        },
-                    )
-                    .unwrap_or_else(|error| {
-                        panic!("Verify Android {id} state {expected:?}: {error}")
-                    });
-            }
+            Check::CheckboxState(id, expected) => self.verify_checkbox_state(id, expected),
             Check::CheckboxEnabled(id, expected) => {
                 self.ensure_visible(id);
                 self.driver
@@ -247,6 +203,50 @@ impl LiveCheckboxPanel for AndroidCheckbox {
             }
         }
         ready(())
+    }
+}
+
+impl AndroidCheckbox {
+    fn verify_checkbox_state(&self, id: &str, expected: TriState) {
+        self.ensure_visible(id);
+        self.driver
+            .wait_for(
+                &format!("Android {id} state == {expected:?}"),
+                |hierarchy| {
+                    let node = hierarchy.by_id(id)?;
+                    if !node.checkable {
+                        return None;
+                    }
+                    let matched = match expected {
+                        TriState::Checked => node.checked,
+                        TriState::Unchecked => {
+                            if id == "checkbox-all" {
+                                let children_clear =
+                                    ["checkbox-readme", "checkbox-cargo", "checkbox-main"]
+                                        .into_iter()
+                                        .filter_map(|child| hierarchy.by_id(child))
+                                        .all(|child| !child.checked);
+                                !node.checked && children_clear
+                            } else {
+                                !node.checked
+                            }
+                        }
+                        TriState::Indeterminate => {
+                            let child_states: Vec<bool> =
+                                ["checkbox-readme", "checkbox-cargo", "checkbox-main"]
+                                    .into_iter()
+                                    .filter_map(|child| hierarchy.by_id(child).map(|n| n.checked))
+                                    .collect();
+                            let group_mixed = child_states.len() == 3
+                                && child_states.iter().any(|&c| c)
+                                && child_states.iter().any(|&c| !c);
+                            !node.checked && (child_states.len() < 3 || group_mixed)
+                        }
+                    };
+                    matched.then_some(())
+                },
+            )
+            .unwrap_or_else(|error| panic!("Verify Android {id} state {expected:?}: {error}"));
     }
 }
 

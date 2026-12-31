@@ -1,7 +1,7 @@
 //! Capture text, final paint and layout from the same frame.
 use super::{Desktop, HeadlessDesktop};
 use crate::color_picker::protocol::{BoxReading, Field, Page, Popup, Section, Swatch};
-use gpui::{Quad, px};
+use gpui::{px, Quad};
 use num_traits::ToPrimitive;
 struct Paint<'a> {
     host: &'a mut HeadlessDesktop,

@@ -34,7 +34,11 @@ impl<'a, D: MessageScrollerPanel> MessageScroller<'a, D> {
     }
 
     pub(super) async fn then_draft(&mut self, name: &str, expected: &str) {
-        assert_eq!(self.0.draft(name).await.as_deref(), Some(expected), "{name}");
+        assert_eq!(
+            self.0.draft(name).await.as_deref(),
+            Some(expected),
+            "{name}"
+        );
     }
 
     pub(super) async fn then_bounds(&mut self, name: &str) -> Rect {

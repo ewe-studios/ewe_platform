@@ -62,7 +62,11 @@ impl IconPanel for DesktopIcon {
         ready(self.app.named_text_color(name))
     }
 
-    fn mark_points(&mut self, plot: &str, mark: &str) -> impl Future<Output = Option<Vec<[f32; 2]>>> {
+    fn mark_points(
+        &mut self,
+        plot: &str,
+        mark: &str,
+    ) -> impl Future<Output = Option<Vec<[f32; 2]>>> {
         ready(self.app.plot_mark_points(plot, mark).map(|pts| {
             pts.into_iter()
                 .map(|p| [f32::from(p.x), f32::from(p.y)])

@@ -183,23 +183,22 @@ impl FormPanel for IosForm<'_> {
 
     async fn bounds(&mut self, name: &str) -> Option<Rect> {
         let description = format!("iOS element #{name} bounds");
-        let state = match self
+        let state = if let Ok(state) = self
             .driver
             .wait_for_element(name, &description, |state| {
                 state.exists && state.frame.is_some()
             })
             .await
         {
-            Ok(state) => state,
-            Err(_) => {
-                let _ = self.scroll_to_element(name).await;
-                self.driver
-                    .wait_for_element(name, &description, |state| {
-                        state.exists && state.frame.is_some()
-                    })
-                    .await
-                    .ok()?
-            }
+            state
+        } else {
+            let _ = self.scroll_to_element(name).await;
+            self.driver
+                .wait_for_element(name, &description, |state| {
+                    state.exists && state.frame.is_some()
+                })
+                .await
+                .ok()?
         };
         let frame = state.frame?;
         #[allow(

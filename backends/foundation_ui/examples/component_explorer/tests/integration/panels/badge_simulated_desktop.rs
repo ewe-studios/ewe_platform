@@ -2,7 +2,7 @@
 
 use crate::simulated_badge::{accessible_names, open, preview};
 use foundation_core::valtron::valtron_test;
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 fn expose_once(app: &HeadlessDesktop, expected: &[&str]) {
     let names = accessible_names(app);

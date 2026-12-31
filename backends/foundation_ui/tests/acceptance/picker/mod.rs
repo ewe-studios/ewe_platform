@@ -81,20 +81,55 @@ fn native_picker_kinds_emit_semantic_classes_values_and_disabled_state() {
 
 #[cfg(feature = "web")]
 mod web_pickers {
-    use foundation_signals::Context;
+    use std::{cell::RefCell, rc::Rc};
+
     use foundation_ui::web::pickers::{
         autocomplete, combobox, select, PickItem, SelectConfig, BEHAVIOURS,
     };
-    use foundation_wasm_ui::SharedInstructionReceiver;
+    use foundation_ui_wire::{OperationT, WebOperationT as Web};
+    use foundation_wasm_ui::App;
 
     use super::{attr, find_by_attr, has_class};
+
+    fn wire_name<'a>(
+        id: u16,
+        custom: Option<&'a str>,
+        names: &'static [&'static str],
+    ) -> Option<&'a str> {
+        if id == 0 {
+            custom
+        } else {
+            names.get(usize::from(id) - 1).copied()
+        }
+    }
+
+    fn all_ops(sent: &Rc<RefCell<Vec<Vec<OperationT>>>>) -> Vec<OperationT> {
+        sent.borrow().iter().flatten().cloned().collect()
+    }
+
+    fn has_attr(ops: &[OperationT], attr_name: &str, expected: &str) -> bool {
+        ops.iter().any(|op| {
+            matches!(
+                op,
+                OperationT {
+                    web: Web::WebSetAttribute(ref row),
+                    ..
+                } if wire_name(
+                    row.attr_id,
+                    row.custom_attr.as_deref(),
+                    foundation_ui_traits::ATTR_NAMES,
+                ) == Some(attr_name)
+                    && row.value.as_deref() == Some(expected)
+            )
+        })
+    }
 
     #[test]
     fn web_select_combobox_and_autocomplete_render_options_and_disabled_items() {
         assert_eq!(BEHAVIOURS.len(), 5);
 
-        let ctx = Context::new();
-        let rcv = SharedInstructionReceiver::new();
+        let (app, sent) = App::mock();
+        let (ctx, rcv) = app.context();
         let (open, set_open) = ctx.signal(true);
         let (value, set_value) = ctx.signal::<Option<String>>(Some("macos".to_owned()));
         let mut disabled_item = PickItem::with_label("bsd".to_owned(), "FreeBSD");
@@ -118,12 +153,13 @@ mod web_pickers {
             set_value,
             items.clone(),
         );
+        app.stabilize().unwrap();
+        let ops = all_ops(&sent);
         assert!(has_class(&select_view, "select-root"));
         let listbox = find_by_attr(&select_view, "role", "listbox").expect("select listbox");
         assert_eq!(attr(listbox, "data-open"), Some(""));
-        let disabled_opt =
-            find_by_attr(&select_view, "aria-disabled", "true").expect("disabled option");
-        assert_eq!(attr(disabled_opt, "data-label"), Some("FreeBSD"));
+        assert!(has_attr(&ops, "aria-disabled", "true"));
+        assert!(has_attr(&ops, "data-label", "FreeBSD"));
 
         let (combo_open, set_combo_open) = ctx.signal(true);
         let (combo_value, set_combo_value) = ctx.signal::<Option<String>>(None);

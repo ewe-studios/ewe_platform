@@ -180,9 +180,9 @@ impl WebTable<'_> {
             .as_array()
             .unwrap_or_else(|| panic!("Expected RGB array for #{id} {property}, got {value}"));
         [
-            u8::try_from(arr[0].as_u64().unwrap()).unwrap(),
-            u8::try_from(arr[1].as_u64().unwrap()).unwrap(),
-            u8::try_from(arr[2].as_u64().unwrap()).unwrap(),
+            u8::try_from(arr[0].as_u64().unwrap()).expect("RGB red fits in u8"),
+            u8::try_from(arr[1].as_u64().unwrap()).expect("RGB green fits in u8"),
+            u8::try_from(arr[2].as_u64().unwrap()).expect("RGB blue fits in u8"),
         ]
     }
 

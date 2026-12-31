@@ -329,17 +329,22 @@ impl AndroidExplorerDriver {
     ///
     /// # Errors
     /// Returns an error when the device is unavailable, the package is missing, or launch fails.
-    #[allow(clippy::too_many_lines)]
-    pub(crate) fn launch_with_config(
+    fn acquire_driver_and_server(
         mode: VisualRenderMode,
-        config: AndroidExplorerConfig,
-    ) -> Result<Self, String> {
-        let device_lock = ANDROID_DEVICE_LOCK
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let package = config.package_for(mode).to_string();
+        package: &str,
+        config: &AndroidExplorerConfig,
+    ) -> Result<(AndroidUiDriver, Option<Loopback>, Option<String>, bool), String> {
+        let start_server_for_mode = || -> Result<(Option<Loopback>, Option<String>), String> {
+            match mode {
+                VisualRenderMode::OnDevice => Ok((None, None)),
+                VisualRenderMode::ServerRendered => {
+                    let (srv, ep) = start_explorer_server(config)?;
+                    Ok((Some(srv), Some(ep)))
+                }
+            }
+        };
 
-        let (ui, server, endpoint, reused_same_package) = if config.reuse_session {
+        if config.reuse_session {
             if let Some(mut pooled) = take_pooled_session() {
                 let compatible_ui =
                     pooled.ui.config() == &config.ui && pooled.ui.is_session_healthy();
@@ -350,63 +355,42 @@ impl AndroidExplorerDriver {
                         && pooled.server_actions == config.server_actions
                         && (mode == VisualRenderMode::OnDevice || pooled.server.is_some());
                     if same_server {
-                        (
+                        return Ok((
                             pooled.ui,
                             pooled.server.take(),
                             pooled.endpoint.take(),
                             true,
-                        )
-                    } else {
-                        // Package or server configuration changed: stop previous app and server,
-                        // but keep the healthy persistent adb shell and animation override.
-                        let _ = pooled.ui.force_stop(&pooled.package);
-                        let _ = pooled.server.take();
-                        let (srv, ep) = match mode {
-                            VisualRenderMode::OnDevice => (None, None),
-                            VisualRenderMode::ServerRendered => {
-                                let (s, e) = start_explorer_server(&config)?;
-                                (Some(s), Some(e))
-                            }
-                        };
-                        (pooled.ui, srv, ep, false)
+                        ));
                     }
-                } else {
-                    pooled.shutdown();
-                    let fresh_ui = AndroidUiDriver::new(config.ui.clone());
-                    let (srv, ep) = match mode {
-                        VisualRenderMode::OnDevice => (None, None),
-                        VisualRenderMode::ServerRendered => {
-                            let (s, e) = start_explorer_server(&config)?;
-                            (Some(s), Some(e))
-                        }
-                    };
-                    (fresh_ui, srv, ep, false)
+                    // Package or server configuration changed: stop previous app and server,
+                    // but keep the healthy persistent adb shell and animation override.
+                    let _ = pooled.ui.force_stop(&pooled.package);
+                    let _ = pooled.server.take();
+                    let (srv, ep) = start_server_for_mode()?;
+                    return Ok((pooled.ui, srv, ep, false));
                 }
-            } else {
-                let fresh_ui = AndroidUiDriver::new(config.ui.clone());
-                let (srv, ep) = match mode {
-                    VisualRenderMode::OnDevice => (None, None),
-                    VisualRenderMode::ServerRendered => {
-                        let (s, e) = start_explorer_server(&config)?;
-                        (Some(s), Some(e))
-                    }
-                };
-                (fresh_ui, srv, ep, false)
-            }
-        } else {
-            if let Some(pooled) = take_pooled_session() {
                 pooled.shutdown();
             }
-            let fresh_ui = AndroidUiDriver::new(config.ui.clone());
-            let (srv, ep) = match mode {
-                VisualRenderMode::OnDevice => (None, None),
-                VisualRenderMode::ServerRendered => {
-                    let (s, e) = start_explorer_server(&config)?;
-                    (Some(s), Some(e))
-                }
-            };
-            (fresh_ui, srv, ep, false)
-        };
+        } else if let Some(pooled) = take_pooled_session() {
+            pooled.shutdown();
+        }
+
+        let fresh_ui = AndroidUiDriver::new(config.ui.clone());
+        let (srv, ep) = start_server_for_mode()?;
+        Ok((fresh_ui, srv, ep, false))
+    }
+
+    pub(crate) fn launch_with_config(
+        mode: VisualRenderMode,
+        config: AndroidExplorerConfig,
+    ) -> Result<Self, String> {
+        let device_lock = ANDROID_DEVICE_LOCK
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let package = config.package_for(mode).to_string();
+
+        let (ui, server, endpoint, reused_same_package) =
+            Self::acquire_driver_and_server(mode, &package, &config)?;
 
         ensure_package_verified(&ui, config.ui.serial.as_deref(), &package, mode)?;
         let _ = ui.disable_system_animations();
@@ -513,24 +497,7 @@ impl AndroidExplorerDriver {
     ///
     /// # Errors
     /// Returns an error when the search field, component card, or panel title does not appear.
-    #[allow(clippy::too_many_lines)]
-    pub(crate) fn open_component(&mut self, name: &str) -> Result<(), String> {
-        let initial = self.current_hierarchy()?;
-        if let Some(back_node) = initial
-            .by_id("mobile-detail-back")
-            .filter(|node| self.ui().is_node_in_viewport(node, &initial))
-        {
-            let already_target = initial
-                .by_id("panel-title")
-                .is_some_and(|node| node.effective_text() == name);
-            if already_target {
-                return Ok(());
-            }
-            let (bx, by) = back_node.bounds.center();
-            self.ui().tap_point(bx, by)?;
-            self.invalidate_cache();
-        }
-
+    fn submit_catalog_search(&self, name: &str) -> Result<(), String> {
         let find_search = |hierarchy: &AndroidUiHierarchy| {
             hierarchy
                 .by_id("mobile-catalog-search")
@@ -573,12 +540,13 @@ impl AndroidExplorerDriver {
             );
             self.invalidate_cache();
             self.ui().shell(&[&compound])?;
-            // Advance action_epoch via press_key/input_text? Compound bypassed bump; invalidate cache
-            // and let dump_hierarchy refresh cleanly.
             self.invalidate_cache();
         }
         thread::sleep(self.config.search_settle);
+        Ok(())
+    }
 
+    fn locate_catalog_card(&self, name: &str) -> Result<AndroidUiNode, String> {
         let mobile_item_exact = format!("mobile-item-{name}");
         let mobile_item_slug = format!("mobile-item-{}", name.to_lowercase().replace(' ', "-"));
         let mut kebab = String::new();
@@ -652,10 +620,31 @@ impl AndroidExplorerDriver {
             }
         }
 
-        let card = match card {
-            Some(found) => found,
-            None => self.wait_for(&format!("catalog card {name:?}"), find_card)?,
-        };
+        match card {
+            Some(found) => Ok(found),
+            None => self.wait_for(&format!("catalog card {name:?}"), find_card),
+        }
+    }
+
+    pub(crate) fn open_component(&mut self, name: &str) -> Result<(), String> {
+        let initial = self.current_hierarchy()?;
+        if let Some(back_node) = initial
+            .by_id("mobile-detail-back")
+            .filter(|node| self.ui().is_node_in_viewport(node, &initial))
+        {
+            let already_target = initial
+                .by_id("panel-title")
+                .is_some_and(|node| node.effective_text() == name);
+            if already_target {
+                return Ok(());
+            }
+            let (bx, by) = back_node.bounds.center();
+            self.ui().tap_point(bx, by)?;
+            self.invalidate_cache();
+        }
+
+        self.submit_catalog_search(name)?;
+        let card = self.locate_catalog_card(name)?;
         let (cx, cy) = card.bounds.center();
         self.ui().tap_point(cx, cy)?;
         self.invalidate_cache();

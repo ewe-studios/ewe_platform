@@ -176,43 +176,13 @@ impl LivePopoverPanel for AndroidPopover {
                         .unwrap_or_else(|error| panic!("Expected Android {id} absent: {error}"));
                 }
             }
-            Check::TextEquals(id, expected) => {
+            Check::TextEquals(id, expected) | Check::InputValue(id, expected) => {
                 self.ensure_visible(id);
                 self.driver
                     .wait_for_text(id, expected)
                     .unwrap_or_else(|error| panic!("Verify Android {id} == {expected:?}: {error}"));
             }
-            Check::TextContains(id, expected) => {
-                self.ensure_visible(id);
-                self.driver
-                    .wait_for(
-                        &format!("Android {id} contains {expected:?}"),
-                        |hierarchy| {
-                            if hierarchy
-                                .by_id(id)
-                                .is_some_and(|node| node.effective_text().contains(expected))
-                            {
-                                return Some(());
-                            }
-                            hierarchy
-                                .nodes
-                                .iter()
-                                .any(|node| node.effective_text().contains(expected))
-                                .then_some(())
-                        },
-                    )
-                    .unwrap_or_else(|error| {
-                        panic!("Verify Android {id} contains {expected:?}: {error}")
-                    });
-            }
-            Check::InputValue(id, expected) => {
-                self.ensure_visible(id);
-                self.driver
-                    .wait_for_text(id, expected)
-                    .unwrap_or_else(|error| {
-                        panic!("Verify Android {id} input value == {expected:?}: {error}")
-                    });
-            }
+            Check::TextContains(id, expected) => self.verify_text_contains(id, expected),
             Check::ArrowChecked(expected) => {
                 self.ensure_visible("popover-arrow");
                 self.driver
@@ -247,6 +217,30 @@ impl LivePopoverPanel for AndroidPopover {
             }
         }
         ready(())
+    }
+}
+
+impl AndroidPopover {
+    fn verify_text_contains(&self, id: &str, expected: &str) {
+        self.ensure_visible(id);
+        self.driver
+            .wait_for(
+                &format!("Android {id} contains {expected:?}"),
+                |hierarchy| {
+                    if hierarchy
+                        .by_id(id)
+                        .is_some_and(|node| node.effective_text().contains(expected))
+                    {
+                        return Some(());
+                    }
+                    hierarchy
+                        .nodes
+                        .iter()
+                        .any(|node| node.effective_text().contains(expected))
+                        .then_some(())
+                },
+            )
+            .unwrap_or_else(|error| panic!("Verify Android {id} contains {expected:?}: {error}"));
     }
 }
 

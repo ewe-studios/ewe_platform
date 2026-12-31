@@ -36,9 +36,7 @@ impl DockPanel for DesktopDock {
                     let start = src.center();
                     let end = match target {
                         DropTarget::Center => dst.center(),
-                        DropTarget::RightEdge => {
-                            gpui::point(dst.right() - px(8.0), dst.center().y)
-                        }
+                        DropTarget::RightEdge => gpui::point(dst.right() - px(8.0), dst.center().y),
                     };
                     let nudge = gpui::point(start.x + px(12.0), start.y + px(4.0));
                     self.app.pointer_press(start);
