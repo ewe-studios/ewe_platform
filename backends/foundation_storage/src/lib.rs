@@ -7,6 +7,8 @@
 use core::future::Future;
 use foundation_vfs::AsyncVfsFileSystem;
 
+pub mod cas;
+
 /// A repository and virtual filesystem for the same verified deployment.
 ///
 /// Keep the pair intact. Never substitute a global store if either handle fails.

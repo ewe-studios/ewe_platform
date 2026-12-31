@@ -22,7 +22,9 @@ use std::sync::Arc;
 
 use foundation_ai::agentic::DurableDocumentStore;
 use foundation_context::Ctx;
-use foundation_core::durable::{DurableStream, DurableStreamVfs, DurableStreams, MemoryVfs};
+use foundation_core::durable::streams::{
+    DurableStream, DurableStreamVfs, DurableStreams, MemoryVfs,
+};
 use foundation_db::traits::{Document, DocumentStore};
 use futures_lite::future::block_on;
 use serde_json::{json, Value};

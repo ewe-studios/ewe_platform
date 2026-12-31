@@ -4,11 +4,11 @@
 #[test]
 fn given_the_durable_core_when_read_then_it_names_no_valtron_or_http_type() {
     let sources = [
-        include_str!("../../src/durable/shared/mod.rs"),
-        include_str!("../../src/durable/shared/service.rs"),
-        include_str!("../../src/durable/shared/memory.rs"),
-        include_str!("../../src/durable/shared/cache.rs"),
-        include_str!("../../src/durable/shared/wire.rs"),
+        include_str!("../../src/durable/streams/shared/mod.rs"),
+        include_str!("../../src/durable/streams/shared/service.rs"),
+        include_str!("../../src/durable/streams/shared/memory.rs"),
+        include_str!("../../src/durable/streams/shared/cache.rs"),
+        include_str!("../../src/durable/streams/shared/wire.rs"),
     ];
     for source in sources {
         let lower = source.to_ascii_lowercase();
@@ -39,7 +39,7 @@ fn core_reader_and_producer_tests_use_no_valtron_wrapper() {
         ("producer.rs", include_str!("producer.rs")),
     ] {
         for banned in [
-            "durable::valtron",
+            "durable::streams::valtron",
             "DurableStreamReader",
             "DurableStreamWriter",
             "producer_task",

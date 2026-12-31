@@ -25,7 +25,7 @@ foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # pulled in by llamacpp/candle features via the native target gate below
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", features = ["to_structured"] }
 foundation_jsonschema = { path = "../foundation_jsonschema", version = "0.0.5" }
-foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["serde"] }
+foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["serde", "crypto-blake3", "crypto-ed25519"] }
 foundation_arrow = { path = "../foundation_arrow", version = "0.0.6" }
 # DocumentStore / KeyValueStore traits + StorageResult for the agentic memory
 # stores (F07). default-features=false → just the core traits + in-memory backends
@@ -133,6 +133,11 @@ path = "tests/agentic_tests.rs"
 # inside mod.rs, which meant a run without `testing` reported "188 passed" while
 # silently skipping 44 — a suite that looks green while omitting the half that
 # drives real turns.
+required-features = ["testing"]
+
+[[test]]
+name = "agentic_v2"
+path = "tests/agentic_v2/main.rs"
 required-features = ["testing"]
 
 [[test]]
@@ -271,6 +276,11 @@ path = "examples/manual_claude_router.rs"
 [[example]]
 name = "manual_openrouter"
 path = "examples/manual_openrouter.rs"
+
+[[example]]
+name = "agentic_v2_durable"
+path = "examples/agentic_v2_durable.rs"
+required-features = ["multi"]
 
 [lints]
 workspace = true

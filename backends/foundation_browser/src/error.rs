@@ -92,6 +92,37 @@ pub enum BrowserError {
         actual: String,
     },
 
+    /// A click target is hidden or covered by another element at the click point.
+    #[display("element `{selector}` at ({x:.1}, {y:.1}) is obstructed by `{obstructed_by}`")]
+    Obstructed {
+        /// The target locator selector.
+        selector: String,
+        /// The click X coordinate in CSS pixels.
+        x: f64,
+        /// The click Y coordinate in CSS pixels.
+        y: f64,
+        /// A concise descriptor of the obstructing element or visibility failure.
+        obstructed_by: String,
+    },
+
+    /// The page layout shifted during screenshot capture across all allowed retries.
+    #[display("screenshot layout shifted across {attempts} attempt(s): {reason}")]
+    UnstableScreenshot {
+        /// Number of capture attempts made.
+        attempts: u32,
+        /// Description of the layout or revision drift.
+        reason: String,
+    },
+
+    /// All slots in the single-occupancy browser pool are busy until the acquire timeout.
+    #[display("browser pool exhausted ({max_browsers} active browser(s)) after {after_ms}ms")]
+    PoolExhausted {
+        /// Configured maximum pooled browsers.
+        max_browsers: usize,
+        /// Elapsed wait time in milliseconds.
+        after_ms: u64,
+    },
+
     /// An I/O error (process spawn, file write, …).
     #[display("io error: {_0}")]
     Io(std::io::Error),

@@ -90,6 +90,8 @@ impl Drop for ProfileLease {
 /// A launched browser process and its protocol endpoint.
 pub struct BrowserProcess {
     child: Child,
+    #[cfg(unix)]
+    watcher: Option<Child>,
     _profile: ProfileLease,
     ws_url: String,
 }
@@ -134,14 +136,25 @@ impl BrowserProcess {
 
         tracing::debug!(?binary, ?args, "launching chromium");
         let child = spawn(binary, &args, None)?;
+        #[cfg(unix)]
+        let watcher = spawn_parent_death_watcher(child.id(), profile_dir);
 
         let ws_url = match discover_ws_url(profile_dir, Duration::from_secs(20), &config.wait, ctx)
         {
             Ok(url) => url,
-            Err(e) => return Err(reap(child, e)),
+            Err(e) => {
+                #[cfg(unix)]
+                if let Some(mut w) = watcher {
+                    let _ = w.kill();
+                    let _ = w.wait();
+                }
+                return Err(reap(child, e));
+            }
         };
         Ok(Self {
             child,
+            #[cfg(unix)]
+            watcher,
             _profile: profile,
             ws_url,
         })
@@ -185,6 +198,8 @@ impl BrowserProcess {
         let ws_url = format!("ws://127.0.0.1:{port}/session");
         Ok(Self {
             child,
+            #[cfg(unix)]
+            watcher: None,
             _profile: profile,
             ws_url,
         })
@@ -226,23 +241,34 @@ impl BrowserProcess {
 
 impl Drop for BrowserProcess {
     fn drop(&mut self) {
-        if matches!(self.child.try_wait(), Ok(Some(_))) {
-            return;
+        if !matches!(self.child.try_wait(), Ok(Some(_))) {
+            #[cfg(unix)]
+            kill_process_group(self.child.id());
+            if let Err(error) = self.child.kill() {
+                tracing::debug!(%error, "Browser process stopped before kill");
+            }
+            if let Err(error) = self.child.wait() {
+                tracing::warn!(%error, "Could not reap the browser process");
+            }
         }
-        if let Err(error) = self.child.kill() {
-            tracing::warn!(%error, "Could not stop the browser process");
-        }
-        if let Err(error) = self.child.wait() {
-            tracing::warn!(%error, "Could not reap the browser process");
+        #[cfg(unix)]
+        if let Some(mut watcher) = self.watcher.take() {
+            let _ = watcher.kill();
+            let _ = watcher.wait();
         }
     }
 }
 
-/// Spawn the browser with stdio silenced.
+/// Spawn the browser with stdio silenced and isolated in its own process group on Unix.
 fn spawn(binary: &Path, args: &[String], home: Option<&Path>) -> Result<Child> {
     let mut command = Command::new(binary);
     if let Some(home) = home {
         command.env("HOME", home);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        command.process_group(0);
     }
     command
         .args(args)
@@ -250,6 +276,53 @@ fn spawn(binary: &Path, args: &[String], home: Option<&Path>) -> Result<Child> {
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| BrowserError::Launch(format!("spawn {}: {e}", binary.display())))
+}
+
+/// Kill the entire Unix process group (`-pgid`) so renderer and GPU children never leak.
+#[cfg(unix)]
+fn kill_process_group(child_pid: u32) {
+    extern "C" {
+        fn kill(pid: i32, sig: i32) -> std::ffi::c_int;
+    }
+    if let Ok(pgid) = i32::try_from(child_pid) {
+        if pgid > 0 {
+            // SAFETY: Passing negative `pgid` sends SIGKILL (9) to the child's own process group
+            // created with `process_group(0)`.
+            unsafe {
+                let _ = kill(-pgid, 9);
+            }
+        }
+    }
+}
+
+/// Spawn a lightweight out-of-group Unix watcher that terminates the browser process group
+/// and removes its temporary profile directory if the parent test binary dies unexpectedly.
+#[cfg(unix)]
+fn spawn_parent_death_watcher(child_pid: u32, profile_dir: &Path) -> Option<Child> {
+    use std::os::unix::process::CommandExt as _;
+
+    let parent_pid = std::process::id();
+    let script = "parent=$1; child=$2; dir=$3; \
+        while kill -0 \"$child\" 2>/dev/null; do \
+            if ! kill -0 \"$parent\" 2>/dev/null; then \
+                kill -9 -\"$child\" 2>/dev/null || kill -9 \"$child\" 2>/dev/null; \
+                rm -rf \"$dir\"; \
+                exit 0; \
+            fi; \
+            sleep 0.5; \
+        done";
+    let mut cmd = Command::new("/bin/sh");
+    cmd.process_group(0)
+        .arg("-c")
+        .arg(script)
+        .arg("ewe-browser-watcher")
+        .arg(parent_pid.to_string())
+        .arg(child_pid.to_string())
+        .arg(profile_dir.as_os_str())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    cmd.spawn().ok()
 }
 
 /// Stop the process after a failed launch and return the original error.

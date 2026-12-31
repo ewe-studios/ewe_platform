@@ -1,7 +1,7 @@
 //! Tests for the core protocol types.
 
 use core::time::Duration;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     BadRequestKind, Chunk, ContentType, Expiry, ProducerId, ReadFrom, ReadLimit, ReadPage,
     ReadRequest, ResumeCursor, StoreError, StreamName, StreamOffset, StreamSeq,
 };

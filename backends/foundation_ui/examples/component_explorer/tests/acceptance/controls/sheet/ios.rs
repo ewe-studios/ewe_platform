@@ -29,13 +29,71 @@ impl SheetPanel for IosSheet<'_> {
     async fn act(&mut self, input: Input) -> bool {
         match input {
             Input::OpenSheetPanel => self.driver.open_panel("Sheet").await.is_ok(),
-            Input::OpenOptions => self.tap_id("sheet-options").await,
+            Input::OpenOptions => {
+                if self.driver.tap("sheet-options").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element(
+                        "sheet-option-overlay-closable",
+                        "sheet options menu appears",
+                        |s| s.exists,
+                    )
+                    .await;
+                true
+            }
             Input::ToggleOverlayClosable => self.tap_id("sheet-option-overlay-closable").await,
-            Input::OpenLeft => self.tap_id("sheet-open-left").await,
-            Input::OpenTop => self.tap_id("sheet-open-top").await,
-            Input::OpenRight => self.tap_id("sheet-open-right").await,
-            Input::OpenBottom => self.tap_id("sheet-open-bottom").await,
-            Input::OpenScrollable => self.tap_id("sheet-open-scrollable").await,
+            Input::OpenLeft => {
+                if self.driver.tap("sheet-open-left").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-panel", "left sheet opens", |s| s.exists)
+                    .await;
+                true
+            }
+            Input::OpenTop => {
+                if self.driver.tap("sheet-open-top").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-panel", "top sheet opens", |s| s.exists)
+                    .await;
+                true
+            }
+            Input::OpenRight => {
+                if self.driver.tap("sheet-open-right").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-panel", "right sheet opens", |s| s.exists)
+                    .await;
+                true
+            }
+            Input::OpenBottom => {
+                if self.driver.tap("sheet-open-bottom").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-panel", "bottom sheet opens", |s| s.exists)
+                    .await;
+                true
+            }
+            Input::OpenScrollable => {
+                if self.driver.tap("sheet-open-scrollable").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-panel", "scrollable sheet opens", |s| s.exists)
+                    .await;
+                true
+            }
             Input::TypeName(text) => {
                 let ok = self
                     .driver
@@ -53,22 +111,91 @@ impl SheetPanel for IosSheet<'_> {
                     .await
                     .is_ok();
                 let _ = self.driver.press_key("enter").await;
-                let _ = self.driver.wait_settled().await;
+                let _ = self
+                    .driver
+                    .wait_for_elements(
+                        &["sheet-food-row-0", "sheet-food-empty"],
+                        "food list updates after search",
+                        |states| {
+                            let first_hidden = states.first().is_some_and(|s| !s.exists);
+                            let empty_shown = states.get(1).is_some_and(|s| s.exists);
+                            first_hidden || empty_shown
+                        },
+                    )
+                    .await;
                 ok
             }
-            Input::SelectSushi => self.tap_id("sheet-food-row-43").await,
+            Input::SelectSushi => {
+                if self.driver.tap("sheet-food-row-43").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element(
+                        "sheet-food-check-43",
+                        "selected food checkmark appears",
+                        |s| s.exists,
+                    )
+                    .await;
+                true
+            }
             Input::LikeSushi => self.tap_id("sheet-food-like-43").await,
-            Input::TestNotification => self.tap_id("sheet-test-notification").await,
-            Input::OpenConfirmDialog => self.tap_id("sheet-open-confirm-dialog").await,
-            Input::ConfirmOk => self.tap_id("sheet-confirm-ok").await,
-            Input::ConfirmSheet => self.tap_id("sheet-confirm").await,
-            Input::CancelSheet => self.tap_id("sheet-cancel").await,
+            Input::TestNotification => {
+                if self.driver.tap("sheet-test-notification").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-notice-1", "sheet notice 1 appears", |s| s.exists)
+                    .await;
+                true
+            }
+            Input::OpenConfirmDialog => {
+                if self.driver.tap("sheet-open-confirm-dialog").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-confirm-ok", "confirm dialog appears", |s| s.exists)
+                    .await;
+                true
+            }
+            Input::ConfirmOk => {
+                if self.driver.tap("sheet-confirm-ok").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-notice-3", "confirm ok notice appears", |s| s.exists)
+                    .await;
+                true
+            }
+            Input::ConfirmSheet => {
+                if self.driver.tap("sheet-confirm").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-panel", "sheet closes after confirm", |s| !s.exists)
+                    .await;
+                true
+            }
+            Input::CancelSheet => {
+                if self.driver.tap("sheet-cancel").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-panel", "sheet closes after cancel", |s| !s.exists)
+                    .await;
+                true
+            }
             Input::PressEscape => {
                 let ok = self.driver.press_key("escape").await.is_ok();
                 let _ = self.driver.wait_settled().await;
                 ok
             }
-            Input::ClickBackdrop => self.tap_id("sheet-backdrop").await,
+            Input::ClickBackdrop => self.tap_id("ewe-modal-backdrop").await,
             Input::ScrollToBottomLine => {
                 let ok = self.driver.scroll("up", Some("sheet-body")).await.is_ok();
                 let _ = self.driver.wait_settled().await;
@@ -84,16 +211,28 @@ impl SheetPanel for IosSheet<'_> {
                 let _ = self.driver.wait_settled().await;
                 ok
             }
-            Input::TestAction => self.tap_id("sheet-test-action").await,
+            Input::TestAction => {
+                if self.driver.tap("sheet-test-action").await.is_err() {
+                    return false;
+                }
+                let _ = self
+                    .driver
+                    .wait_for_element("sheet-notice-1", "test action notice appears", |s| s.exists)
+                    .await;
+                true
+            }
         }
     }
 
     async fn text(&mut self, name: &str) -> Option<String> {
-        self.driver.read_element(name).await.ok().map(|state| {
+        self.driver.read_element(name).await.ok().and_then(|state| {
+            if !state.exists {
+                return None;
+            }
             if state.label.is_empty() {
-                state.value.unwrap_or_default()
+                Some(state.value.unwrap_or_default())
             } else {
-                state.label
+                Some(state.label)
             }
         })
     }
@@ -144,6 +283,7 @@ impl SheetPanel for IosSheet<'_> {
             .read_element(name)
             .await
             .ok()
+            .filter(|state| state.exists)
             .map(|state| state.selected)
     }
 
@@ -152,6 +292,7 @@ impl SheetPanel for IosSheet<'_> {
             .read_element(name)
             .await
             .ok()
+            .filter(|state| state.exists)
             .and_then(|state| state.value)
     }
 

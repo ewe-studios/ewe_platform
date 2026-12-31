@@ -113,6 +113,33 @@ fn blake3_hash_xof_is_deterministic_and_matches_32_byte_digest() {
     assert_ne!(first_16, other_16);
 }
 
+#[cfg(feature = "crypto-blake3")]
+#[test]
+fn blake3_stream_hasher_matches_one_shot_hasher_across_inputs() {
+    use foundation_compact::crypto::{Blake3Hasher, Blake3StreamHasher};
+
+    let empty = Blake3StreamHasher::new();
+    assert_eq!(empty.finalize(), Blake3Hasher::hash_bytes(b""));
+    assert_eq!(
+        Blake3StreamHasher::default().finalize(),
+        Blake3Hasher::hash_bytes(b"")
+    );
+
+    let single_payload = b"single-chunk-blake3-payload";
+    let mut single = Blake3StreamHasher::new();
+    single.update(single_payload);
+    assert_eq!(single.finalize(), Blake3Hasher::hash_bytes(single_payload));
+    // Calling finalize twice does not mutate internal state.
+    assert_eq!(single.finalize(), Blake3Hasher::hash_bytes(single_payload));
+
+    let multi_payload: Vec<u8> = (0..10_000_u32).map(|i| (i % 251) as u8).collect();
+    let mut multi = Blake3StreamHasher::new();
+    for chunk in multi_payload.chunks(137) {
+        multi.update(chunk);
+    }
+    assert_eq!(multi.finalize(), Blake3Hasher::hash_bytes(&multi_payload));
+}
+
 #[cfg(feature = "crypto-sha2")]
 #[test]
 fn sha256_hasher_matches_standard_vectors() {

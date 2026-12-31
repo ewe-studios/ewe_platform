@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use durable_streams::{Client, CloseOptions, CreateOptions, LiveMode, Offset};
-use foundation_core::durable::{DurableStream, MemoryVfs};
+use foundation_core::durable::streams::{DurableStream, MemoryVfs};
 use foundation_core::valtron::initialize_pool;
 use foundation_http::native::durable::DurableHandler;
 use foundation_http::native::serve::Serve;

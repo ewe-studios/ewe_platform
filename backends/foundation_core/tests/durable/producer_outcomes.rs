@@ -22,11 +22,11 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context as TaskContext, Poll, Waker};
 use std::time::Duration;
 
-use foundation_core::durable::client::{
+use foundation_core::durable::streams::client::{
     AppendResult, ClientConfig, ClientError, ClientFuture, ClientRequest, ClientResponse,
     ClientTransport, DurableClient, Producer,
 };
-use foundation_core::durable::StreamName;
+use foundation_core::durable::streams::StreamName;
 use proptest::prelude::*;
 use proptest::test_runner::RngSeed;
 

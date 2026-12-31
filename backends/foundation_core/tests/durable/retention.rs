@@ -1,7 +1,7 @@
 //! BDD scenarios for retention trim.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CreateSpec, DurableStream, DurableStreamVfs, DurableStreams, MemoryVfs,
     ReadFrom, ReadLimit, ReadRequest, StoreError, StreamName, StreamOffset, VfsOffset,
 };

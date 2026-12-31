@@ -1,7 +1,7 @@
 //! A Cloudflare D1 executor for the Durable Streams SQL virtual file system
 //! (VFS).
 //!
-//! The VFS engine lives in `foundation_core::durable::sql`. This file only maps
+//! The VFS engine lives in `foundation_core::durable::streams::sql`. This file only maps
 //! its three executor calls to D1: `prepare` and `bind` for a statement,
 //! `raw` for a query and `batch` for an atomic transaction.
 //!
@@ -10,7 +10,9 @@
 //! text; the typed SQLite column converts it back to an integer.
 
 use foundation_compact::SendWrapper;
-use foundation_core::durable::sql::{SqlError, SqlExecutor, SqlFuture, SqlRow, SqlStatement};
+use foundation_core::durable::streams::sql::{
+    SqlError, SqlExecutor, SqlFuture, SqlRow, SqlStatement,
+};
 use js_sys::{Array, Reflect};
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;

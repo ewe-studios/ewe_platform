@@ -1,7 +1,7 @@
 //! BDD scenarios for the core reader state rules.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CloseRequest, ContentType, CreateSpec, DurableStream, DurableStreamVfs,
     DurableStreams, MemoryVfs, ReadFrom, ReadLimit, ReadRequest, StreamName, StreamOffset, VfsMeta,
     WriterState,
@@ -14,7 +14,7 @@ fn streams() -> DurableStreams<DurableStream> {
     DurableStreams::new(DurableStream::new(Arc::new(MemoryVfs::new()), &Ctx::host()))
 }
 
-fn bytes(page: &foundation_core::durable::ReadPage) -> Vec<u8> {
+fn bytes(page: &foundation_core::durable::streams::ReadPage) -> Vec<u8> {
     page.chunks
         .iter()
         .flat_map(|chunk| chunk.as_bytes().iter().copied())
@@ -183,7 +183,10 @@ fn now_catchup_empty() {
             .await
             .expect("read");
 
-        assert_eq!(page.chunks, [] as [foundation_core::durable::Chunk; 0]);
+        assert_eq!(
+            page.chunks,
+            [] as [foundation_core::durable::streams::Chunk; 0]
+        );
         assert_eq!(page.cursor.next, offset(4));
         assert!(page.cursor.up_to_date);
         assert!(!page.cursor.closed);
@@ -218,7 +221,10 @@ fn now_closed_returns_immediately() {
             .await
             .expect("read");
 
-        assert_eq!(page.chunks, [] as [foundation_core::durable::Chunk; 0]);
+        assert_eq!(
+            page.chunks,
+            [] as [foundation_core::durable::streams::Chunk; 0]
+        );
         assert_eq!(page.cursor.next, offset(4));
         assert!(page.cursor.up_to_date);
         assert!(page.cursor.closed);

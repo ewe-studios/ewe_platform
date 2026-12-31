@@ -242,8 +242,42 @@ struct LengthPrefixedFrames {
       guard length > 0, length <= limit else { throw ChannelError.frameTooLarge }
       lastLength = length
       bytes = Data()
+      bytes.reserveCapacity(length)
     }
     return nil
+  }
+  mutating func append(_ chunk: Data, onFrame: (Data) throws -> Void) throws {
+    var index = chunk.startIndex
+    while index < chunk.endIndex {
+      if let length = lastLength {
+        let needed = length - bytes.count
+        let available = chunk.distance(from: index, to: chunk.endIndex)
+        let take = min(needed, available)
+        let nextIndex = chunk.index(index, offsetBy: take)
+        bytes.append(chunk[index..<nextIndex])
+        index = nextIndex
+        if bytes.count == length {
+          let result = bytes
+          bytes = Data()
+          lastLength = nil
+          try onFrame(result)
+        }
+      } else {
+        let needed = 4 - bytes.count
+        let available = chunk.distance(from: index, to: chunk.endIndex)
+        let take = min(needed, available)
+        let nextIndex = chunk.index(index, offsetBy: take)
+        bytes.append(chunk[index..<nextIndex])
+        index = nextIndex
+        if bytes.count == 4 {
+          let length = bytes.enumerated().reduce(0) { $0 | (Int($1.element) << ($1.offset * 8)) }
+          guard length > 0, length <= limit else { throw ChannelError.frameTooLarge }
+          lastLength = length
+          bytes = Data()
+          bytes.reserveCapacity(length)
+        }
+      }
+    }
   }
   func finish() throws {
     if lastLength != nil || !bytes.isEmpty { throw ChannelError.invalidFrame }

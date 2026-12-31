@@ -15,7 +15,9 @@ use foundation_ai::types::{
     MessageRole, Messages, ProviderRouter, SessionId, SessionRecord, TextContent, UserModelContent,
 };
 use foundation_context::{Ctx, MonotonicClock};
-use foundation_core::durable::{DurableStream, DurableStreamVfs, DurableStreams, MemoryVfs};
+use foundation_core::durable::streams::{
+    DurableStream, DurableStreamVfs, DurableStreams, MemoryVfs,
+};
 use futures_lite::future::block_on;
 
 // ---------------------------------------------------------------------------

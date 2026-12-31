@@ -102,3 +102,12 @@ pub use native::vfs::search::{native_vfs_searcher, CliSearcher, SearchConfig};
 
 #[cfg(feature = "vfs-fjall")]
 pub use shared::vfs::{DurabilityWriteConfig, FjallDocumentStore};
+
+#[cfg(all(not(target_family = "wasm"), feature = "cas"))]
+pub use native::cas::NativeFsCasBackend;
+
+#[cfg(all(feature = "vfs-object", feature = "cas"))]
+pub use shared::cas::ObjectStoreCasBackend;
+
+#[cfg(all(target_family = "wasm", feature = "vfs-object-wasm", feature = "cas"))]
+pub use wasm::cas::R2CasBackend;

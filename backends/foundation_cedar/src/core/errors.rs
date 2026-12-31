@@ -9,6 +9,7 @@ pub enum CedarError {
     RequestBuild(String),
     Authorization(String),
     Storage(String),
+    LimitExceeded(String),
 }
 
 impl fmt::Display for CedarError {
@@ -21,6 +22,7 @@ impl fmt::Display for CedarError {
             Self::RequestBuild(s) => write!(f, "Request build error: {s}"),
             Self::Authorization(s) => write!(f, "Authorization error: {s}"),
             Self::Storage(s) => write!(f, "Storage error: {s}"),
+            Self::LimitExceeded(s) => write!(f, "Policy limit exceeded: {s}"),
         }
     }
 }

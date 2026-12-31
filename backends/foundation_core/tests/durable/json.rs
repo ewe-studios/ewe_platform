@@ -1,7 +1,7 @@
 //! BDD scenarios for JSON mode.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, BadRequestKind, Chunk, ContentType, CreateSpec, DurableStream, DurableStreams,
     MemoryVfs, ReadFrom, ReadLimit, ReadRequest, StoreError, StreamName,
 };
@@ -173,7 +173,7 @@ fn given_a_json_stream_when_the_append_is_invalid_then_it_is_refused() {
 #[test]
 fn given_an_offset_inside_a_json_message_when_a_read_runs_then_it_is_a_bad_request() {
     foundation_core::valtron::block_on_future_scoped(async {
-        use foundation_core::durable::{
+        use foundation_core::durable::streams::{
             AppendRequest, Chunk, ContentType, CreateSpec, DurableStream, DurableStreams,
             MemoryVfs, ReadFrom, ReadLimit, ReadRequest, StoreError, StreamName, StreamOffset,
         };
@@ -204,7 +204,7 @@ fn given_an_offset_inside_a_json_message_when_a_read_runs_then_it_is_a_bad_reque
             .expect_err("mid-message offset");
         assert!(matches!(
             error,
-            StoreError::BadRequest(foundation_core::durable::BadRequestKind::Json)
+            StoreError::BadRequest(foundation_core::durable::streams::BadRequestKind::Json)
         ));
     });
 }

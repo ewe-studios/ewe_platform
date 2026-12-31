@@ -5,7 +5,7 @@
 
 use crate::support::{fixture, r2_fixture, stream, Fixture};
 use core::time::Duration;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     ContentType, DurableStreamVfs, Expiry, ForkInfo, ProducerEpochState, ProducerId, StreamSeq,
     VfsError, VfsFuture, VfsMeta, VfsOffset, WriterState,
 };

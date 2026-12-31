@@ -250,7 +250,9 @@ fn input_web_interactive_password_reveal() {
             "(() => { \
                 const host = document.getElementById('input-state-password'); \
                 const el = host && (host.tagName === 'INPUT' ? host : host.querySelector('input')); \
-                return Boolean(el) && el.type === 'text'; \
+                if (!el) return false; \
+                const security = (getComputedStyle(el).webkitTextSecurity || '').trim(); \
+                return !el.classList.contains('masked-input') && el.type === 'text' && security !== 'disc'; \
             })()",
         );
         page.settle_reactive();

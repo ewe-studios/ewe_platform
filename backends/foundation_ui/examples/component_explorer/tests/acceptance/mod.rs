@@ -68,11 +68,20 @@ mod focus_fixture;
 #[path = "controls/form/live.rs"]
 mod form;
 #[cfg(feature = "server")]
+#[path = "controls/input/live.rs"]
+mod input;
+#[cfg(feature = "server")]
 #[path = "controls/menu/live.rs"]
 mod menu;
 #[cfg(feature = "server")]
 #[path = "controls/notification/live.rs"]
 mod notification;
+#[cfg(feature = "server")]
+#[path = "controls/picker/live.rs"]
+mod picker;
+#[cfg(feature = "server")]
+#[path = "controls/popover/live.rs"]
+mod popover;
 #[cfg(feature = "server")]
 mod order;
 #[cfg(feature = "server")]
@@ -87,6 +96,9 @@ mod settings;
 #[path = "controls/sheet/live.rs"]
 mod sheet;
 #[cfg(feature = "server")]
+#[path = "controls/shell/live.rs"]
+mod shell;
+#[cfg(feature = "server")]
 #[path = "controls/slider/live.rs"]
 mod slider;
 #[cfg(feature = "android-acceptance")]
@@ -97,8 +109,17 @@ pub(crate) mod support;
 #[path = "controls/switch/live.rs"]
 mod switch;
 #[cfg(feature = "server")]
+#[path = "controls/table/live.rs"]
+mod table;
+#[cfg(feature = "server")]
 #[path = "controls/tabs/live.rs"]
 mod tabs;
+#[cfg(feature = "server")]
+#[path = "controls/tooltip/live.rs"]
+mod tooltip;
+#[cfg(feature = "server")]
+#[path = "controls/tree/live.rs"]
+mod tree;
 #[cfg(feature = "server")]
 mod workspace;
 

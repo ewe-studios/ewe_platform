@@ -6,7 +6,7 @@
 //! final `end` frame.
 //!
 //! The transport owns no protocol state. It maps each operation to
-//! [`DurableService`](foundation_core::durable::DurableService). The core keeps
+//! [`DurableService`](foundation_core::durable::streams::DurableService). The core keeps
 //! no WebSocket type.
 //!
 //! # Message schema
@@ -36,7 +36,7 @@
 use std::fmt;
 
 use base64::Engine as _;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendKind, AppendOutcome, CreateOutcome, DeleteOutcome, ReadPage, StoreError, StreamHead,
     StreamOffset,
 };
@@ -446,16 +446,18 @@ pub fn encode(bytes: &[u8]) -> String {
 /// # Errors
 ///
 /// Returns [`StoreError::BadRequest`] with
-/// [`BadRequestKind::Body`](foundation_core::durable::BadRequestKind::Body)
+/// [`BadRequestKind::Body`](foundation_core::durable::streams::BadRequestKind::Body)
 /// when the text is malformed.
 pub fn decode(text: &str) -> Result<Vec<u8>, StoreError> {
     base64::engine::general_purpose::STANDARD
         .decode(text)
-        .map_err(|_| StoreError::BadRequest(foundation_core::durable::BadRequestKind::Body))
+        .map_err(|_| {
+            StoreError::BadRequest(foundation_core::durable::streams::BadRequestKind::Body)
+        })
 }
 
 /// The wire text of an offset.
 #[must_use]
 pub fn offset_text(offset: &StreamOffset) -> String {
-    foundation_core::durable::wire::offset_text(offset)
+    foundation_core::durable::streams::wire::offset_text(offset)
 }

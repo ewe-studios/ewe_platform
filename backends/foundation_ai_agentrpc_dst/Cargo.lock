@@ -1525,6 +1525,7 @@ dependencies = [
  "foundation_arrow",
  "foundation_auth",
  "foundation_compact",
+ "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_db",
@@ -1630,6 +1631,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_email",
  "foundation_infracore",
  "foundation_nativeapis",
  "foundation_netio",
@@ -1653,6 +1655,7 @@ dependencies = [
  "time",
  "tracing",
  "urlencoding",
+ "uuid",
  "x509-parser",
  "zeroize",
 ]
@@ -1726,6 +1729,7 @@ dependencies = [
  "serde_json",
  "socket2",
  "tracing",
+ "web-sys",
  "zstd",
 ]
 
@@ -1773,6 +1777,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "futures-core",
  "futures-lite",
  "js-sys",
@@ -1802,6 +1807,7 @@ dependencies = [
  "foundation_core",
  "foundation_macros",
  "foundation_netio",
+ "foundation_storage",
  "foundation_vfs",
  "futures-core",
  "futures-lite",
@@ -1811,6 +1817,23 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.2",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
+name = "foundation_email"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_netio",
+ "serde",
+ "serde_json",
  "tracing",
  "zeroize",
 ]
@@ -1858,6 +1881,7 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "hmac 0.13.0",
+ "serde",
  "sha2 0.11.2",
 ]
 
@@ -1995,6 +2019,15 @@ dependencies = [
  "libc",
  "tracing",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_vfs",
+ "futures-core",
+ "serde",
 ]
 
 [[package]]
@@ -4842,6 +4875,7 @@ version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 dependencies = [
+ "getrandom 0.4.3",
  "js-sys",
  "wasm-bindgen",
 ]

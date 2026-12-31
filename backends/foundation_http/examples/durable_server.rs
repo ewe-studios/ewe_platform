@@ -16,7 +16,9 @@ fn main() {
 
 #[cfg(unix)]
 fn main() {
-    use foundation_core::durable::{DurableLimits, DurableStream, DurableStreamVfs, MemoryVfs};
+    use foundation_core::durable::streams::{
+        DurableLimits, DurableStream, DurableStreamVfs, MemoryVfs,
+    };
     use foundation_core::valtron::initialize_pool;
     use foundation_event_stream::native::{NetioWebhookSender, SubscriptionHandler};
     use foundation_event_stream::shared::{

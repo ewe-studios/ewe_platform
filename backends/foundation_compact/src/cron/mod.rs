@@ -5,13 +5,19 @@
 
 extern crate alloc;
 
+mod calendar;
+
+pub use calendar::{
+    CalendarDate, DateRange, HolidayCalendar, HolidayPolicy, HolidayRule, ObservedRule, Weekday,
+};
+
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::fmt;
-use jiff::civil::{Date, DateTime, Time, Weekday};
+use jiff::civil::{Date, DateTime, Time, Weekday as JiffWeekday};
 use jiff::tz::{AmbiguousOffset, Offset, TimeZone};
-use jiff::Timestamp;
+use jiff::{Span, Timestamp};
 
 /// Maximum number of calendar years to scan forward before concluding no match exists.
 ///
@@ -46,6 +52,11 @@ pub enum CronError {
     },
     /// No future date matches the cron expression within the search horizon.
     NoMatchingTime,
+    /// Calendar date, date range, holiday rule, or holiday calendar is invalid.
+    InvalidCalendar {
+        /// Explanation of the calendar validation error.
+        reason: String,
+    },
 }
 
 impl fmt::Display for CronError {
@@ -60,6 +71,7 @@ impl fmt::Display for CronError {
                 write!(f, "cron timestamp out of range: {reason}")
             }
             Self::NoMatchingTime => write!(f, "cron expression has no matching future time"),
+            Self::InvalidCalendar { reason } => write!(f, "invalid holiday calendar: {reason}"),
         }
     }
 }
@@ -574,6 +586,164 @@ impl CronSchedule {
         }
         Ok(results)
     }
+
+    /// Computes the earliest strictly future fire timestamp (`> after_ms`) in UTC unix milliseconds
+    /// that satisfies `calendar` under `policy`, bounded by `max_search_days`.
+    ///
+    /// Returns `Ok(None)` when no valid working-day fire time exists within `max_search_days`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CronError`] when `calendar`, `tz`, or `after_ms` is invalid.
+    pub fn next_fire_time_with_calendar(
+        &self,
+        after_ms: u64,
+        tz: &CronTimezone,
+        calendar: &HolidayCalendar,
+        policy: HolidayPolicy,
+        max_search_days: u32,
+    ) -> Result<Option<u64>, CronError> {
+        calendar.validate()?;
+        let jiff_tz = tz.to_jiff_tz()?;
+        let (threshold, mut candidate_min) = compute_start_cursor(after_ms, &jiff_tz)?;
+
+        if max_search_days == 0 {
+            return Ok(None);
+        }
+
+        let start_date = candidate_min.date();
+        let horizon_date = add_days_clamped(start_date, max_search_days);
+
+        while candidate_min.date() <= horizon_date {
+            let matched = match self.expression.next_civil_at_or_after(candidate_min) {
+                Ok(dt) => dt,
+                Err(CronError::NoMatchingTime) => return Ok(None),
+                Err(err) => return Err(err),
+            };
+            if matched.date() > horizon_date {
+                return Ok(None);
+            }
+
+            let matched_cal = CalendarDate::from_jiff(matched.date());
+            if calendar.is_working_day(matched_cal)? {
+                if let Some(ms) = resolve_civil_in_tz(matched, &jiff_tz, threshold)? {
+                    return Ok(Some(ms));
+                }
+                let Ok(next_cursor) = add_one_second_civil(matched) else {
+                    return Ok(None);
+                };
+                candidate_min = next_cursor;
+                continue;
+            }
+
+            match policy {
+                HolidayPolicy::Skip => {
+                    let Some(next_day) = next_day_midnight(matched.date()) else {
+                        return Ok(None);
+                    };
+                    candidate_min = next_day;
+                }
+                HolidayPolicy::ShiftNextBusinessDay => {
+                    let Some(working_date) =
+                        find_next_working_day(matched.date(), horizon_date, calendar)?
+                    else {
+                        return Ok(None);
+                    };
+                    let shifted = DateTime::from_parts(working_date, matched.time());
+                    if let Some(ms) = resolve_civil_in_tz(shifted, &jiff_tz, threshold)? {
+                        return Ok(Some(ms));
+                    }
+                    let Ok(next_cursor) = add_one_second_civil(matched) else {
+                        return Ok(None);
+                    };
+                    candidate_min = next_cursor;
+                }
+                HolidayPolicy::ShiftPreviousBusinessDay => {
+                    let Some(working_date) = find_previous_working_day(
+                        matched.date(),
+                        start_date,
+                        max_search_days,
+                        calendar,
+                    )?
+                    else {
+                        let Some(next_day) = next_day_midnight(matched.date()) else {
+                            return Ok(None);
+                        };
+                        candidate_min = next_day;
+                        continue;
+                    };
+                    let shifted = DateTime::from_parts(working_date, matched.time());
+                    if let Some(ms) = resolve_civil_in_tz(shifted, &jiff_tz, threshold)? {
+                        return Ok(Some(ms));
+                    }
+                    let Ok(next_cursor) = add_one_second_civil(matched) else {
+                        return Ok(None);
+                    };
+                    candidate_min = next_cursor;
+                }
+            }
+        }
+
+        Ok(None)
+    }
+
+    /// Convenience wrapper around [`Self::next_fire_time_with_calendar`] using `self.timezone()`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CronError`] when `calendar`, `self.timezone()`, or `after_ms` is invalid.
+    pub fn next_after_ms_with_calendar(
+        &self,
+        after_ms: u64,
+        calendar: &HolidayCalendar,
+        policy: HolidayPolicy,
+        max_search_days: u32,
+    ) -> Result<Option<u64>, CronError> {
+        self.next_fire_time_with_calendar(
+            after_ms,
+            &self.timezone,
+            calendar,
+            policy,
+            max_search_days,
+        )
+    }
+
+    /// Collects matching fire timestamps in `(from_exclusive_ms, to_inclusive_ms]`
+    /// under `calendar` and `policy`, bounded by `max_search_days` and `max_count`.
+    ///
+    /// Shifted fire times that collide are deduplicated because each step advances strictly
+    /// past the previous emitted timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CronError`] when `calendar`, timezone, or timestamp conversion fails.
+    pub fn fire_times_between_with_calendar(
+        &self,
+        from_exclusive_ms: u64,
+        to_inclusive_ms: u64,
+        calendar: &HolidayCalendar,
+        policy: HolidayPolicy,
+        max_search_days: u32,
+        max_count: usize,
+    ) -> Result<Vec<u64>, CronError> {
+        calendar.validate()?;
+        if max_count == 0 || from_exclusive_ms >= to_inclusive_ms {
+            return Ok(Vec::new());
+        }
+
+        let mut results = Vec::new();
+        let mut cursor = from_exclusive_ms;
+        while results.len() < max_count {
+            match self.next_after_ms_with_calendar(cursor, calendar, policy, max_search_days)? {
+                Some(next_ms) if next_ms <= to_inclusive_ms => {
+                    results.push(next_ms);
+                    cursor = next_ms;
+                }
+                Some(_) | None => break,
+            }
+        }
+        Ok(results)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -730,15 +900,15 @@ fn parse_atom(
     })
 }
 
-const fn weekday_to_cron_index(weekday: Weekday) -> u8 {
+const fn weekday_to_cron_index(weekday: JiffWeekday) -> u8 {
     match weekday {
-        Weekday::Sunday => 0,
-        Weekday::Monday => 1,
-        Weekday::Tuesday => 2,
-        Weekday::Wednesday => 3,
-        Weekday::Thursday => 4,
-        Weekday::Friday => 5,
-        Weekday::Saturday => 6,
+        JiffWeekday::Sunday => 0,
+        JiffWeekday::Monday => 1,
+        JiffWeekday::Tuesday => 2,
+        JiffWeekday::Wednesday => 3,
+        JiffWeekday::Thursday => 4,
+        JiffWeekday::Friday => 5,
+        JiffWeekday::Saturday => 6,
     }
 }
 
@@ -746,7 +916,7 @@ const fn is_leap_year(year: i16) -> bool {
     (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
 }
 
-const fn days_in_month(year: i16, month: i8) -> i8 {
+pub(crate) const fn days_in_month(year: i16, month: i8) -> i8 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
@@ -754,6 +924,132 @@ const fn days_in_month(year: i16, month: i8) -> i8 {
         2 => 28,
         _ => 0,
     }
+}
+
+/// Maximum number of days between `0001-01-01` and `9999-12-31`.
+const MAX_GREGORIAN_DAY_SPAN: u32 = 3_652_059;
+
+fn compute_start_cursor(after_ms: u64, tz: &TimeZone) -> Result<(Timestamp, DateTime), CronError> {
+    let after_i64 = i64::try_from(after_ms).map_err(|_| CronError::TimestampOutOfRange {
+        reason: String::from("after_ms exceeds i64::MAX"),
+    })?;
+    let threshold =
+        Timestamp::from_millisecond(after_i64).map_err(|_| CronError::TimestampOutOfRange {
+            reason: format!("after_ms {after_ms} is outside jiff Timestamp range"),
+        })?;
+
+    // Advance to the next whole second strictly after `after_ms`.
+    let next_whole_sec_ms = (after_ms / 1000)
+        .checked_add(1)
+        .and_then(|s| s.checked_mul(1000))
+        .ok_or_else(|| CronError::TimestampOutOfRange {
+            reason: String::from("next whole second overflowed u64"),
+        })?;
+    let start_i64 =
+        i64::try_from(next_whole_sec_ms).map_err(|_| CronError::TimestampOutOfRange {
+            reason: String::from("next whole second exceeds i64::MAX"),
+        })?;
+    let start_ts =
+        Timestamp::from_millisecond(start_i64).map_err(|_| CronError::TimestampOutOfRange {
+            reason: format!("timestamp {next_whole_sec_ms} is outside jiff Timestamp range"),
+        })?;
+
+    let raw_start = tz.to_datetime(start_ts);
+    let candidate_min = DateTime::new(
+        raw_start.year(),
+        raw_start.month(),
+        raw_start.day(),
+        raw_start.hour(),
+        raw_start.minute(),
+        raw_start.second(),
+        0,
+    )
+    .map_err(|_| CronError::TimestampOutOfRange {
+        reason: String::from("failed to normalize starting civil datetime"),
+    })?;
+
+    Ok((threshold, candidate_min))
+}
+
+fn add_days_clamped(date: Date, days: u32) -> Date {
+    let clamped = i64::from(days.min(MAX_GREGORIAN_DAY_SPAN));
+    date.checked_add(Span::new().days(clamped))
+        .unwrap_or_else(|_| Date::constant(9999, 12, 31))
+}
+
+fn next_day_midnight(date: Date) -> Option<DateTime> {
+    let next_date = date.tomorrow().ok().filter(|d| d.year() <= 9999)?;
+    let midnight = Time::constant(0, 0, 0, 0);
+    Some(DateTime::from_parts(next_date, midnight))
+}
+
+fn resolve_civil_in_tz(
+    dt: DateTime,
+    tz: &TimeZone,
+    threshold: Timestamp,
+) -> Result<Option<u64>, CronError> {
+    let ambiguous = tz.to_ambiguous_timestamp(dt);
+    let resolved_ts = match ambiguous.offset() {
+        AmbiguousOffset::Unambiguous { offset } => offset.to_timestamp(dt).ok(),
+        // Spring-forward gap: non-existent local wall time -> skip.
+        AmbiguousOffset::Gap { .. } => None,
+        // Fall-back overlap: select earliest UTC instant so repeated hour fires once.
+        AmbiguousOffset::Fold { before, .. } => before.to_timestamp(dt).ok(),
+    };
+
+    if let Some(ts) = resolved_ts {
+        if ts > threshold {
+            let ms =
+                u64::try_from(ts.as_millisecond()).map_err(|_| CronError::TimestampOutOfRange {
+                    reason: String::from("resolved timestamp is negative"),
+                })?;
+            return Ok(Some(ms));
+        }
+    }
+    Ok(None)
+}
+
+fn find_next_working_day(
+    after_date: Date,
+    horizon_date: Date,
+    calendar: &HolidayCalendar,
+) -> Result<Option<Date>, CronError> {
+    let Ok(mut cur) = after_date.tomorrow() else {
+        return Ok(None);
+    };
+    while cur <= horizon_date {
+        if calendar.is_working_day(CalendarDate::from_jiff(cur))? {
+            return Ok(Some(cur));
+        }
+        let Ok(next) = cur.tomorrow() else {
+            break;
+        };
+        cur = next;
+    }
+    Ok(None)
+}
+
+fn find_previous_working_day(
+    before_date: Date,
+    min_date: Date,
+    max_steps: u32,
+    calendar: &HolidayCalendar,
+) -> Result<Option<Date>, CronError> {
+    let Ok(mut cur) = before_date.yesterday() else {
+        return Ok(None);
+    };
+    let mut steps: u32 = 0;
+    while cur >= min_date && steps < max_steps {
+        if calendar.is_working_day(CalendarDate::from_jiff(cur))? {
+            return Ok(Some(cur));
+        }
+        steps += 1;
+        let Ok(prev) = cur.yesterday() else {
+            break;
+        };
+        cur = prev;
+    }
+    Ok(None)
 }
 
 fn add_one_second_civil(dt: DateTime) -> Result<DateTime, CronError> {

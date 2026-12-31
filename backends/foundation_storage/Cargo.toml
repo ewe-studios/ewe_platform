@@ -10,6 +10,8 @@ description = "Pair a deployment repository and virtual filesystem for one verif
 
 [dependencies]
 foundation_vfs = { workspace = true }
+futures-core = { workspace = true }
+serde = { workspace = true }
 
 [dev-dependencies]
 foundation_context = { workspace = true }

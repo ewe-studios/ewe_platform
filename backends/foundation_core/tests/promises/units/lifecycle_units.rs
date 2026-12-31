@@ -40,6 +40,8 @@ fn sign_create_promise(
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign create_promise")
@@ -69,6 +71,8 @@ fn sign_create_task(
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign create_task")
@@ -184,6 +188,10 @@ fn promise_store_error_display_and_std_error_formatting() {
         document_version: 0,
         quarantine_policy: None,
         ancestry_group_id: None,
+        awaiting_trigger: false,
+        trigger_payload: None,
+        triggered_at: None,
+        scope: None,
     };
 
     let cases: Vec<(PromiseStoreError, &str)> = vec![
@@ -351,6 +359,8 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -378,6 +388,8 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -404,6 +416,8 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -432,6 +446,8 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
             document: PromiseDocument::None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
         },
     )
     .expect("sign");
@@ -509,6 +525,8 @@ async fn config_limits_enforce_size_caps_and_lease_duration_cap() {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign"),
@@ -638,6 +656,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign"),
@@ -686,6 +706,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign"),
@@ -733,6 +755,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     document: PromiseDocument::None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign"),
@@ -865,6 +889,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign"),
@@ -907,6 +933,8 @@ async fn multi_level_lineage_unblocking_and_three_level_cancel_cascade() {
                     retry_policy: None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign"),
@@ -1221,6 +1249,8 @@ async fn release_lock_on_blocked_task_clears_lock_increments_fence_and_stays_blo
                     document: PromiseDocument::None,
                     quarantine_policy: None,
                     ancestry_group_id: None,
+                    awaiting_trigger: false,
+                    scope: None,
                 },
             )
             .expect("sign"),
@@ -1378,6 +1408,8 @@ async fn dst_seeded_multi_actor_workflow_replays_byte_for_byte_identically() {
                                         retry_policy: None,
                                         quarantine_policy: None,
                                         ancestry_group_id: None,
+                                        awaiting_trigger: false,
+                                        scope: None,
                                     },
                                 )
                                 .expect("sign"),
@@ -2058,6 +2090,8 @@ mod property_oracle {
                                     document: PromiseDocument::None,
                                     quarantine_policy: None,
                                     ancestry_group_id: None,
+                                    awaiting_trigger: false,
+                                    scope: None,
                                 },
                             )
                             .expect("sign");
@@ -2101,6 +2135,8 @@ mod property_oracle {
                                     retry_policy: None,
                                     quarantine_policy: None,
                                     ancestry_group_id: None,
+                                    awaiting_trigger: false,
+                                    scope: None,
                                 },
                             )
                             .expect("sign");
@@ -2150,6 +2186,8 @@ mod property_oracle {
                                     retry_policy: None,
                                     quarantine_policy: None,
                                     ancestry_group_id: None,
+                                    awaiting_trigger: false,
+                                    scope: None,
                                 },
                             )
                             .expect("sign");
@@ -2201,6 +2239,8 @@ mod property_oracle {
                                         retry_policy: None,
                                         quarantine_policy: None,
                                         ancestry_group_id: None,
+                                        awaiting_trigger: false,
+                                        scope: None,
                                     },
                                 )
                                 .expect("sign");
@@ -2225,6 +2265,8 @@ mod property_oracle {
                                         document: PromiseDocument::None,
                                         quarantine_policy: None,
                                         ancestry_group_id: None,
+                                        awaiting_trigger: false,
+                                        scope: None,
                                     },
                                 )
                                 .expect("sign");

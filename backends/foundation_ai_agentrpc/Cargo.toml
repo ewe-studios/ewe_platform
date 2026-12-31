@@ -125,6 +125,9 @@ foundation_auth = { path = "../foundation_auth", version = "0.0.20", default-fea
 
 [features]
 default = ["candle", "multi"]
+# Thin additive v2 RPC facade over `foundation_ai::agentic_v2` with zero
+# `foundation_sandbox` or `agent-storage` dependency.
+v2 = ["dep:foundation_ai", "dep:foundation_db"]
 # The remote model catalog over the `foundation_ai` providers, with no host,
 # no local backend and no thread pool. A Worker demo builds the catalog in
 # process and runs an `AgentSession` turn against it.
@@ -401,3 +404,8 @@ required-features = ["multi"]
 name = "agent_storage_tests"
 path = "tests/agent_storage_tests.rs"
 required-features = ["multi", "agent-storage"]
+
+[[test]]
+name = "v2_service_tests"
+path = "tests/v2_service_tests.rs"
+required-features = ["v2"]

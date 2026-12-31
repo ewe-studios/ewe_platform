@@ -2,9 +2,9 @@
 //!
 //! An acknowledged cursor is wire text. `-1` means before the first offset, so the next read
 //! starts at the beginning. Every other value is a core offset in the fixed-width hexadecimal
-//! form that [`foundation_core::durable::wire`] produces.
+//! form that [`foundation_core::durable::streams::wire`] produces.
 
-use foundation_core::durable::{wire, StreamOffset, VfsOffset};
+use foundation_core::durable::streams::{wire, StreamOffset, VfsOffset};
 use std::cmp::Ordering;
 
 /// The offset before the first byte.

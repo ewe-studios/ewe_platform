@@ -5,8 +5,8 @@
 
 use core::time::Duration;
 use foundation_context::Ctx;
-use foundation_core::durable::vfs_testkit::{run_all, SCENARIOS};
-use foundation_core::durable::{DurableStream, MemoryVfs};
+use foundation_core::durable::streams::vfs_testkit::{run_all, SCENARIOS};
+use foundation_core::durable::streams::{DurableStream, MemoryVfs};
 use foundation_core::valtron::{block_on_future_scoped, SimulatedClock};
 use std::sync::Arc;
 

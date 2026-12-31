@@ -164,6 +164,11 @@ foundation_reactor = { path = "../foundation_reactor", version = "0.0.8", option
 # `fork`, `execve`, `mount`, `signalfd`, `openat2` and the other system calls.
 libc = { version = "0.2", optional = true }
 
+# Cross-compiling the static musl slave uses rust-lld without a C cross-compiler.
+# Disable blake3 C NEON intrinsics on aarch64 musl so no aarch64-linux-musl-gcc is needed.
+[target.'cfg(all(target_arch = "aarch64", target_env = "musl"))'.dependencies]
+blake3 = { version = "1.8.5", default-features = false, features = ["no_neon"] }
+
 [features]
 address-reporter = ["dep:toml", "dep:url"]
 address-reporter-cloudflare = ["address-reporter", "dep:foundation_cloudflare_zones"]

@@ -8,6 +8,9 @@
 
 pub mod shared;
 
+pub mod authorization;
+pub use authorization as authz;
+
 pub mod server_credential;
 
 /// Lowercase hexadecimal SHA-256 fingerprints (spec 81).
@@ -139,6 +142,14 @@ pub use shared::webauthn;
 pub use server_credential::{
     bearer_header, AuthError, AuthFuture, AuthInfo, AuthMethod, CallCredentials, ClientAuth,
     Principal, Secret, StaticToken,
+};
+
+// Lightweight authorization boundary (Story 16).
+pub use authorization::{
+    is_scope_equal_or_narrower, is_valid_scope, validate_approval_decision,
+    validate_request_identity_and_audience, ActionKind, AllowAllAuthorizer, Audience, AuthDecision,
+    AuthPrincipal, AuthRequest, Authorizer, AuthzFuture, CapabilityRule, PrincipalKind,
+    ScopeAuthorizer, DEFAULT_MAX_SCOPE_BYTES,
 };
 
 // Mutual TLS (spec 87): the certificate authority, the trust store, the rustls

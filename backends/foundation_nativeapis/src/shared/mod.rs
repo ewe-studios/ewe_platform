@@ -15,6 +15,10 @@ pub mod watcher;
 #[cfg(feature = "vfs")]
 pub mod vfs;
 
+/// Cross-platform Content-Addressable Storage (CAS) adapters.
+#[cfg(feature = "cas")]
+pub mod cas;
+
 /// Shareable IPC types — message traits, errors, labels, selectors, versioning.
 #[cfg(feature = "ipc")]
 pub mod ipc;

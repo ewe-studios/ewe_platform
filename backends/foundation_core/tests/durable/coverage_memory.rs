@@ -3,7 +3,7 @@
 //! The test calls each trait method and the main error branches. The
 //! fork-chain depth limit needs a chain deeper than 64, so it has no test.
 
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     ContentType, DurableStreamVfs, ForkInfo, MemoryVfs, StreamName, VfsError, VfsMeta, VfsOffset,
     WriterState,
 };

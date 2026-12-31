@@ -52,7 +52,6 @@ impl AndroidAlertDialog {
                 | Target::Cross
                 | Target::CrossIcon
                 | Target::Notification
-                | Target::Result
         ) {
             let _ = self.driver.scroll_to(id);
         }

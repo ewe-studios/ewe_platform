@@ -2,7 +2,9 @@ use std::sync::Mutex;
 
 use foundation_ai_agentrpc::core::registry::worker_index::migrate_index;
 use foundation_ai_agentrpc::AgentRpcError;
-use foundation_core::durable::sql::{SqlExecutor, SqlFuture, SqlRow, SqlStatement, SqlValue};
+use foundation_core::durable::streams::sql::{
+    SqlExecutor, SqlFuture, SqlRow, SqlStatement, SqlValue,
+};
 use foundation_core::valtron::valtron_test;
 
 #[derive(Default)]

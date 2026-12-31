@@ -9,6 +9,7 @@
 extern crate lazy_regex;
 
 pub mod agentic;
+pub mod agentic_v2;
 pub mod backends;
 pub mod costing;
 pub mod errors;

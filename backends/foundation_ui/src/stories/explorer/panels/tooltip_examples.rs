@@ -3,10 +3,8 @@ use super::{control, sample_actions, Html, Site, Tooltip};
 use crate::stories::explorer::document::{input_error, with_state};
 use crate::{
     components::{
-        messages::Clipboard,
-        overlays::TooltipPlacement,
-        visuals::Icon,
-        Checkbox, CheckboxSize, Radio, RadioSize, Switch, SwitchColor, SwitchSize, Toggle,
+        messages::Clipboard, overlays::TooltipPlacement, visuals::Icon, Checkbox, CheckboxSize,
+        Radio, RadioSize, Switch, SwitchColor, SwitchSize, Toggle,
     },
     shared::ui_base::{CheckState, SwitchState},
 };
@@ -246,6 +244,7 @@ pub(super) fn render<const SERVER: bool>(state: &Examples) -> Html {
     let (check, choice, switch) = selection(state, &action);
     let toggle = |id: &'static str, label| {
         Toggle::new(id, label, action.clone())
+            .with_text(label)
             .with_utility_classes("kit-tooltip-toggle center-face")
             .render(state.selected.contains(id), true)
     };

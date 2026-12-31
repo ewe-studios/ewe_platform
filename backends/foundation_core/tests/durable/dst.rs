@@ -10,7 +10,7 @@
 use core::time::Duration;
 use foundation_compact::rng::Rng;
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CreateSpec, DurableStream, DurableStreams, Expiry, ForkSpec, MemoryVfs,
     Producer, ProducerId, ReadFrom, ReadLimit, ReadRequest, StreamName,
 };

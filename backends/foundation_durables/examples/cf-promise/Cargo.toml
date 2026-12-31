@@ -1,0 +1,45 @@
+[package]
+name = "cf-promise"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Authoritative durable promise coordinator and multi-worker pool on Cloudflare Workers and Durable Objects"
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "client"
+path = "src/bin/client.rs"
+
+# `examples/*` are excluded from the root workspace, so this crate is its own
+# workspace root and cannot inherit workspace settings.
+[workspace]
+
+[dependencies]
+foundation_compact = { path = "../../../foundation_compact", features = ["crypto-blake3", "crypto-ed25519", "serde"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+clap = { version = "4.6", features = ["derive", "env"] }
+foundation_durables = { path = "../..", default-features = false, features = ["multi"] }
+foundation_core = { path = "../../../foundation_core", default-features = false, features = ["std", "valtron"] }
+foundation_errstacks = { path = "../../../foundation_errstacks" }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+foundation_durables = { path = "../..", default-features = false, features = ["worker"] }
+foundation_core = { path = "../../../foundation_core", default-features = false, features = ["std", "valtron", "js-wasmbindgen"] }
+foundation_macros = { path = "../../../foundation_macros" }
+foundation_context = { path = "../../../foundation_context" }
+worker = "0.8.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Request", "Response"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+console_error_panic_hook = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
