@@ -128,6 +128,9 @@ mod skeleton;
 #[path = "controls/slider/live.rs"]
 mod slider;
 #[cfg(feature = "server")]
+#[path = "controls/spinner/live.rs"]
+mod spinner;
+#[cfg(feature = "server")]
 mod stories;
 #[cfg(feature = "server")]
 pub(crate) mod support;
