@@ -55,6 +55,7 @@
       margin: 0;
       padding: 0;
       min-height: 100vh;
+      overflow-x: clip;
       background: var(--canvas-workspace);
       color: var(--ink-primary);
       font-family: var(--font-sans);
@@ -187,6 +188,38 @@
       color: var(--ink-primary);
     }
 
+    .sidebar-user {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .sidebar-user-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .sidebar-user-email {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sidebar-user-role {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .sidebar-foot {
       padding: 14px 16px;
       border-top: 1px solid var(--border-subtle);
@@ -218,7 +251,8 @@
 
     /* Top Bar */
     .topbar {
-      height: 64px;
+      min-height: 64px;
+      height: auto;
       padding: 0 24px;
       background: var(--surface-pure);
       border-bottom: 1px solid var(--border-subtle);
@@ -226,6 +260,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
+      flex-wrap: nowrap;
       position: sticky;
       top: 0;
       z-index: 20;
@@ -236,6 +271,7 @@
       align-items: center;
       gap: 12px;
       flex: 1;
+      min-width: 0;
       max-width: 380px;
     }
 
@@ -243,6 +279,7 @@
       display: none;
       width: 36px;
       height: 36px;
+      flex-shrink: 0;
       border: 1px solid var(--border-control);
       border-radius: 8px;
       background: var(--surface-pure);
@@ -292,13 +329,20 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      min-width: 0;
+      flex-shrink: 1;
+    }
+
+    #health-badge {
+      flex-shrink: 0;
     }
 
     .bell-btn {
       position: relative;
       width: 36px;
       height: 36px;
+      flex-shrink: 0;
       border: 1px solid var(--border-control);
       border-radius: 8px;
       background: var(--surface-pure);
@@ -314,14 +358,22 @@
       color: var(--ink-primary);
     }
 
-    .bell-dot {
+    .bell-badge {
       position: absolute;
-      top: 7px;
-      right: 7px;
-      width: 7px;
-      height: 7px;
+      top: -5px;
+      right: -5px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
       border-radius: 9999px;
       background: var(--accent-teal);
+      color: var(--surface-pure);
+      font-size: 10.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-variant-numeric: tabular-nums;
     }
 
     .user-chip {
@@ -332,11 +384,16 @@
       border: 1px solid var(--border-subtle);
       border-radius: 9999px;
       background: var(--surface-pure);
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      flex-shrink: 1;
     }
 
     .avatar-circle {
       width: 28px;
       height: 28px;
+      flex-shrink: 0;
       border-radius: 9999px;
       background: var(--ink-cta);
       color: var(--surface-pure);
@@ -348,14 +405,29 @@
       letter-spacing: 0.02em;
     }
 
+    .avatar-circle.kpi-loading {
+      background: var(--border-control);
+    }
+
     .user-email {
       font-size: 13px;
       font-weight: 500;
       color: var(--ink-primary);
       max-width: 190px;
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    #btn-sign-out {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .kpi-loading {
+      color: var(--ink-secondary);
+      opacity: 0.45;
     }
 
     /* Pills & Badges */
@@ -939,9 +1011,60 @@
       }
     }
 
+    @media (max-width: 768px) {
+      .topbar {
+        padding: 0 16px;
+        gap: 8px;
+      }
+      .topbar-left {
+        flex: 0 0 auto;
+      }
+      .topbar-left .search-box {
+        display: none;
+      }
+      #health-badge {
+        display: none;
+      }
+      .topbar-right {
+        gap: 8px;
+      }
+      .user-chip {
+        min-width: 0;
+        max-width: 175px;
+        overflow: hidden;
+      }
+      .user-email {
+        max-width: none;
+      }
+    }
+
     @media (max-width: 600px) {
       .kpi-grid {
         grid-template-columns: 1fr;
+      }
+      .toolbar-controls {
+        width: 100%;
+      }
+      .toolbar-controls .search-box {
+        width: 100% !important;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .user-chip {
+        padding: 3px;
+        max-width: none;
+      }
+      .user-chip .user-email,
+      .user-chip #superadmin-badge {
+        display: none;
+      }
+      .chart-bars,
+      .bar-labels {
+        gap: 6px;
+      }
+      .bar-labels {
+        font-size: 11px;
       }
     }
   </style>
@@ -1050,6 +1173,14 @@
         </button>
       </nav>
 
+      <div class="sidebar-user">
+        <span id="sidebar-user-avatar" class="avatar-circle kpi-loading" aria-hidden="true"></span>
+        <div class="sidebar-user-meta">
+          <span id="sidebar-user-email" class="sidebar-user-email">—</span>
+          <span id="sidebar-user-role" class="sidebar-user-role">—</span>
+        </div>
+      </div>
+
       <div class="sidebar-foot">
         <a href="/login">Switch account</a>
         <a href="/register">New user</a>
@@ -1075,18 +1206,18 @@
         </div>
 
         <div class="topbar-right">
-          <span id="health-badge" class="pill active" data-testid="health-badge">D1 OK</span>
+          <span id="health-badge" class="pill neutral kpi-loading" data-testid="health-badge">—</span>
           <button id="btn-bell-inbox" type="button" class="bell-btn" aria-label="Open Email Inbox" title="Captured Email Inbox" data-testid="btn-bell-inbox" hidden>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/>
               <path d="M13.7 21a2 2 0 0 1-3.4 0"/>
             </svg>
-            <span id="bell-dot" class="bell-dot" hidden></span>
+            <span id="bell-count" class="bell-badge" data-testid="bell-count" hidden>0</span>
           </button>
 
-          <div class="user-chip">
-            <span id="user-avatar" class="avatar-circle" aria-hidden="true">FA</span>
-            <span id="identity-badge" class="user-email" data-testid="identity-badge">Loading...</span>
+          <div id="user-chip" class="user-chip" title="">
+            <span id="user-avatar" class="avatar-circle kpi-loading" aria-hidden="true"></span>
+            <span id="identity-badge" class="user-email kpi-loading" data-testid="identity-badge">—</span>
             <span id="superadmin-badge" class="pill teal" data-testid="superadmin-badge" hidden>SuperAdmin</span>
           </div>
 
@@ -1118,8 +1249,8 @@
                 <span class="kpi-label">Platform Status</span>
               </div>
               <div class="kpi-bottom">
-                <span id="kpi-platform-value" class="kpi-value">Open</span>
-                <span id="kpi-platform-pill" class="pill pending">Unclaimed</span>
+                <span id="kpi-platform-value" class="kpi-value kpi-loading">—</span>
+                <span id="kpi-platform-pill" class="pill neutral kpi-loading">—</span>
               </div>
             </div>
 
@@ -1134,8 +1265,8 @@
                 <span class="kpi-label">Tenants</span>
               </div>
               <div class="kpi-bottom">
-                <span id="kpi-tenants-value" class="kpi-value">0</span>
-                <span id="kpi-tenants-pill" class="pill neutral">0 active</span>
+                <span id="kpi-tenants-value" class="kpi-value kpi-loading">—</span>
+                <span id="kpi-tenants-pill" class="pill neutral kpi-loading">—</span>
               </div>
             </div>
 
@@ -1150,8 +1281,8 @@
                 <span class="kpi-label">Active Users</span>
               </div>
               <div class="kpi-bottom">
-                <span id="kpi-users-value" class="kpi-value">0</span>
-                <span id="kpi-users-pill" class="pill neutral">Directory</span>
+                <span id="kpi-users-value" class="kpi-value kpi-loading">—</span>
+                <span id="kpi-users-pill" class="pill neutral kpi-loading">—</span>
               </div>
             </div>
 
@@ -1166,8 +1297,8 @@
                 <span class="kpi-label">Audit Events</span>
               </div>
               <div class="kpi-bottom">
-                <span id="kpi-audit-value" class="kpi-value">0</span>
-                <span id="kpi-inbox-pill" class="pill active" data-testid="kpi-inbox-pill" hidden>0 emails</span>
+                <span id="kpi-audit-value" class="kpi-value kpi-loading">—</span>
+                <span id="kpi-audit-pill" class="pill neutral kpi-loading" data-testid="kpi-audit-pill">—</span>
               </div>
             </div>
           </div>
@@ -1812,7 +1943,8 @@
 
       const state = {
         activeSection: 'overview',
-        me: { authenticated: false, is_super_admin: false, has_password: false },
+        health: { ok: false, migrations_applied: 0 },
+        me: { authenticated: false, is_super_admin: false, has_password: false, memberships: [] },
         ownership: { state: 'open', owner: null, tenant_count: 0 },
         tenants: [],
         users: [],
@@ -1895,14 +2027,14 @@
         $('nav-inbox').hidden = !visible;
         $('sidebar-inbox-count').hidden = !visible;
         $('btn-bell-inbox').hidden = !visible;
-        $('kpi-inbox-pill').hidden = !visible;
         $('btn-ownership-open-inbox').hidden = !visible;
         $('global-search').placeholder = visible
           ? 'Search tenants, inbox, or audit log...'
           : 'Search tenants or audit log...';
         if (!visible) {
           state.outbox = [];
-          $('bell-dot').hidden = true;
+          $('bell-count').hidden = true;
+          $('bell-count').textContent = '0';
           $('sidebar-inbox-count').textContent = '0';
           $('outbox-count-pill').textContent = '0 messages';
           if (state.activeSection === 'inbox') {
@@ -1953,12 +2085,11 @@
         window.location.assign('/login');
       });
 
-      // Data fetchers & renderers
-      async function refreshHealth() {
-        const r = await api('GET', '/api/demo/health');
+      // Pure renderers (invoked atomically in one frame after Promise.all hydration)
+      function renderHealth() {
         const badge = $('health-badge');
-        if (r.ok) {
-          badge.textContent = 'D1 OK (' + r.data.migrations_applied + ' migrations)';
+        if (state.health.ok) {
+          badge.textContent = 'D1 OK (' + state.health.migrations_applied + ' migrations)';
           badge.className = 'pill active';
         } else {
           badge.textContent = 'D1 Error';
@@ -1966,19 +2097,30 @@
         }
       }
 
-      async function refreshMe() {
-        const r = await api('GET', '/api/demo/me');
-        if (!r.ok) return;
-        state.me = r.data;
-        if (!state.me.authenticated) {
-          window.location.assign('/login');
-          return;
-        }
-        $('user-avatar').textContent = initialsFor(state.me.email);
-        $('identity-badge').textContent = state.me.email || '';
+      function renderMe() {
+        const email = state.me.email || '';
+        const initials = initialsFor(email);
+        const roleLabel = state.me.is_super_admin ? 'SuperAdmin' : (state.me.role || 'User');
+
+        const avatar = $('user-avatar');
+        avatar.textContent = initials;
+        avatar.className = 'avatar-circle';
+
+        const identity = $('identity-badge');
+        identity.textContent = email;
+        identity.className = 'user-email';
+
+        $('user-chip').title = email;
         $('superadmin-badge').hidden = state.me.is_super_admin !== true;
-        $('ownership-owner-email').value = state.me.email || '';
-        $('kpi-users-pill').textContent = state.me.is_super_admin ? 'SuperAdmin' : (state.me.role || 'User');
+
+        const sidebarAvatar = $('sidebar-user-avatar');
+        sidebarAvatar.textContent = initials;
+        sidebarAvatar.className = 'avatar-circle';
+        $('sidebar-user-email').textContent = email || '—';
+        $('sidebar-user-email').title = email;
+        $('sidebar-user-role').textContent = roleLabel;
+
+        $('ownership-owner-email').value = email;
         syncSuperAdminInboxUi();
 
         // Security password card mode
@@ -1991,30 +2133,34 @@
         $('btn-password-set').textContent = hasPw ? 'Update password' : 'Set password';
       }
 
-      async function refreshOwnership() {
-        const r = await api('GET', '/auth/v1/platform/ownership');
-        if (!r.ok) return;
-        state.ownership = r.data;
-        const isClosed = r.data.state === 'closed';
-        const stateText = isClosed ? 'Claimed' : 'Open';
+      function renderOwnership() {
+        const isClosed = state.ownership.state === 'closed';
 
-        $('kpi-platform-value').textContent = stateText;
-        $('kpi-platform-pill').textContent = isClosed ? 'SuperAdmin active' : 'Setup open';
-        $('kpi-platform-pill').className = 'pill ' + (isClosed ? 'teal' : 'pending');
+        const kpiVal = $('kpi-platform-value');
+        kpiVal.textContent = isClosed ? 'Claimed' : 'Open';
+        kpiVal.className = 'kpi-value';
 
-        $('ownership-state-badge').textContent = (r.data.state || 'open').toUpperCase();
-        $('ownership-state-badge').className = 'pill ' + (isClosed ? 'teal' : 'pending');
-        $('ownership-owner-label').textContent = 'Owner: ' + (r.data.owner || 'none');
-        $('ownership-tenant-count').textContent = 'Tenants: ' + (r.data.tenant_count ?? 0);
+        const kpiPill = $('kpi-platform-pill');
+        kpiPill.textContent = isClosed ? 'Claimed' : 'Setup open';
+        kpiPill.className = 'pill ' + (isClosed ? 'active' : 'pending');
+
+        $('ownership-state-badge').textContent = (state.ownership.state || 'open').toUpperCase();
+        $('ownership-state-badge').className = 'pill ' + (isClosed ? 'active' : 'pending');
+        $('ownership-owner-label').textContent = 'Owner: ' + (state.ownership.owner || 'none');
+        $('ownership-tenant-count').textContent = 'Tenants: ' + (state.ownership.tenant_count ?? 0);
         $('ownership-summary-copy').textContent = isClosed
           ? 'Platform setup is closed and bound to the single SuperAdmin owner.'
           : 'Platform setup is open. Verify the deployer secret to claim SuperAdmin ownership.';
       }
 
-      async function refreshUsers() {
-        const r = await api('GET', '/api/demo/users');
-        state.users = (r.ok && Array.isArray(r.data.users)) ? r.data.users : [];
-        $('kpi-users-value').textContent = String(state.users.length);
+      function renderUsers() {
+        const kpiVal = $('kpi-users-value');
+        kpiVal.textContent = String(state.users.length);
+        kpiVal.className = 'kpi-value';
+
+        const kpiPill = $('kpi-users-pill');
+        kpiPill.textContent = 'Registered';
+        kpiPill.className = 'pill neutral';
 
         const chips = $('users-chips');
         chips.textContent = '';
@@ -2067,6 +2213,30 @@
           tr.appendChild(tdAct);
           tbody.appendChild(tr);
         });
+      }
+
+      async function refreshMe() {
+        const r = await api('GET', '/api/demo/me');
+        if (!r.ok) return;
+        state.me = r.data;
+        if (!state.me.authenticated) {
+          window.location.assign('/login');
+          return;
+        }
+        renderMe();
+      }
+
+      async function refreshOwnership() {
+        const r = await api('GET', '/auth/v1/platform/ownership');
+        if (!r.ok) return;
+        state.ownership = r.data;
+        renderOwnership();
+      }
+
+      async function refreshUsers() {
+        const r = await api('GET', '/api/demo/users');
+        state.users = (r.ok && Array.isArray(r.data.users)) ? r.data.users : [];
+        renderUsers();
       }
 
       function selectTenant(tenantId) {
@@ -2181,21 +2351,35 @@
         renderTenantRows($('tenants-table-body'), state.tenants);
       }
 
-      async function refreshTenants() {
-        if (!state.me.is_super_admin) {
-          state.tenants = [];
-          $('kpi-tenants-value').textContent = String(state.ownership.tenant_count ?? 0);
-          $('kpi-tenants-pill').textContent = 'SuperAdmin view';
+      function renderTenants() {
+        const kpiVal = $('kpi-tenants-value');
+        const kpiPill = $('kpi-tenants-pill');
+        if (!isSuperAdmin()) {
+          const memberships = Array.isArray(state.me.memberships) ? state.me.memberships : [];
+          kpiVal.textContent = String(memberships.length);
+          kpiVal.className = 'kpi-value';
+          kpiPill.textContent = memberships.length + ' joined';
+          kpiPill.className = 'pill ' + (memberships.length > 0 ? 'active' : 'neutral');
           applyTenantFilters();
+          return;
+        }
+        const activeCount = state.tenants.filter((t) => t.status === 'active').length;
+        kpiVal.textContent = String(state.tenants.length);
+        kpiVal.className = 'kpi-value';
+        kpiPill.textContent = activeCount + ' active';
+        kpiPill.className = 'pill ' + (activeCount > 0 ? 'active' : 'neutral');
+        applyTenantFilters();
+      }
+
+      async function refreshTenants() {
+        if (!isSuperAdmin()) {
+          state.tenants = [];
+          renderTenants();
           return;
         }
         const r = await api('GET', '/auth/v1/tenants');
         state.tenants = (r.ok && Array.isArray(r.data.tenants)) ? r.data.tenants : [];
-        const activeCount = state.tenants.filter((t) => t.status === 'active').length;
-        $('kpi-tenants-value').textContent = String(state.tenants.length);
-        $('kpi-tenants-pill').textContent = activeCount + ' active';
-        $('kpi-tenants-pill').className = 'pill ' + (activeCount > 0 ? 'active' : 'neutral');
-        applyTenantFilters();
+        renderTenants();
       }
 
       function renderOutbox() {
@@ -2213,8 +2397,8 @@
         const count = state.outbox.length;
         $('sidebar-inbox-count').textContent = String(count);
         $('outbox-count-pill').textContent = count === 1 ? '1 message' : count + ' messages';
-        $('kpi-inbox-pill').textContent = count === 1 ? '1 email' : count + ' emails';
-        $('bell-dot').hidden = count === 0;
+        $('bell-count').textContent = String(count);
+        $('bell-count').hidden = count === 0;
 
         const tbody = $('outbox-list');
         tbody.textContent = '';
@@ -2367,7 +2551,12 @@
             || (l.resource_id || '').toLowerCase().includes(q);
         });
 
-        $('kpi-audit-value').textContent = String(state.audit.length);
+        const auditVal = $('kpi-audit-value');
+        auditVal.textContent = String(state.audit.length);
+        auditVal.className = 'kpi-value';
+        const auditPill = $('kpi-audit-pill');
+        auditPill.textContent = 'Recorded';
+        auditPill.className = 'pill neutral';
         $('audit-count-pill').textContent = state.audit.length === 1 ? '1 record' : state.audit.length + ' records';
         renderActivityChart(state.audit);
 
@@ -2423,9 +2612,7 @@
         renderAudit();
       }
 
-      async function refreshPasskeys() {
-        const r = await api('GET', '/api/demo/passkeys');
-        state.passkeys = (r.ok && Array.isArray(r.data.passkeys)) ? r.data.passkeys : [];
+      function renderPasskeys() {
         const tbody = $('passkeys-table-body');
         tbody.textContent = '';
 
@@ -2481,6 +2668,12 @@
           tr.appendChild(tdAct);
           tbody.appendChild(tr);
         });
+      }
+
+      async function refreshPasskeys() {
+        const r = await api('GET', '/api/demo/passkeys');
+        state.passkeys = (r.ok && Array.isArray(r.data.passkeys)) ? r.data.passkeys : [];
+        renderPasskeys();
       }
 
       async function loadMembers(tid) {
@@ -2610,20 +2803,59 @@
         });
       }
 
-      async function refreshAll() {
-        await refreshMe();
-        const tasks = [
-          refreshHealth(),
-          refreshOwnership(),
-          refreshUsers(),
-          refreshAudit(),
-          refreshPasskeys(),
-        ];
+      function renderDashboard() {
+        renderHealth();
+        renderMe();
+        renderOwnership();
+        renderTenants();
+        renderUsers();
+        renderAudit();
+        renderPasskeys();
         if (isSuperAdmin()) {
-          tasks.push(refreshOutbox());
+          renderOutbox();
         }
-        await Promise.all(tasks);
-        await refreshTenants();
+      }
+
+      async function refreshAll() {
+        const [meRes, healthRes, ownershipRes, usersRes, auditRes, passkeysRes] = await Promise.all([
+          api('GET', '/api/demo/me'),
+          api('GET', '/api/demo/health'),
+          api('GET', '/auth/v1/platform/ownership'),
+          api('GET', '/api/demo/users'),
+          api('GET', '/api/demo/audit'),
+          api('GET', '/api/demo/passkeys'),
+        ]);
+
+        if (meRes.ok) {
+          state.me = meRes.data;
+          if (!state.me.authenticated) {
+            window.location.assign('/login');
+            return;
+          }
+        }
+        state.health = healthRes.ok
+          ? { ok: true, migrations_applied: healthRes.data.migrations_applied }
+          : { ok: false, migrations_applied: 0 };
+        if (ownershipRes.ok) {
+          state.ownership = ownershipRes.data;
+        }
+        state.users = (usersRes.ok && Array.isArray(usersRes.data.users)) ? usersRes.data.users : [];
+        state.audit = (auditRes.ok && Array.isArray(auditRes.data.logs)) ? auditRes.data.logs : [];
+        state.passkeys = (passkeysRes.ok && Array.isArray(passkeysRes.data.passkeys)) ? passkeysRes.data.passkeys : [];
+
+        if (isSuperAdmin()) {
+          const [tenantsRes, outboxRes] = await Promise.all([
+            api('GET', '/auth/v1/tenants'),
+            api('GET', '/api/demo/outbox'),
+          ]);
+          state.tenants = (tenantsRes.ok && Array.isArray(tenantsRes.data.tenants)) ? tenantsRes.data.tenants : [];
+          state.outbox = (outboxRes.ok && Array.isArray(outboxRes.data.emails)) ? outboxRes.data.emails : [];
+        } else {
+          state.tenants = [];
+          state.outbox = [];
+        }
+
+        renderDashboard();
       }
 
       // Search & Filter listeners

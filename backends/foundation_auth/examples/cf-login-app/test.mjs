@@ -366,6 +366,13 @@ async function runTests() {
     assert.ok(pwDashHtml.includes('Captured Emails'));
     assert.ok(pwDashHtml.includes('D1 Connected'));
     assert.ok(pwDashHtml.includes('Sign Out'));
+    const topbarRightBlock = pwDashHtml.match(/\.topbar-right\s*\{[^}]*\}/);
+    assert.ok(topbarRightBlock && topbarRightBlock[0].includes('flex-wrap: nowrap;'));
+    assert.ok(pwDashHtml.includes('min-height: 64px;') && pwDashHtml.includes('height: auto;'));
+    assert.ok(pwDashHtml.includes('@media (max-width: 768px)') && pwDashHtml.includes('@media (max-width: 480px)'));
+    assert.ok(pwDashHtml.includes('await Promise.all([') && pwDashHtml.includes('renderDashboard();'));
+    assert.ok(!pwDashHtml.includes('Loading passkeys...'));
+    assert.ok(!pwDashHtml.includes('Loading captured emails...'));
 
     const pwNoteSave = await postJson('/api/note', { note: 'hello from password' }, pwCookie);
     assert.equal(pwNoteSave.status, 200);

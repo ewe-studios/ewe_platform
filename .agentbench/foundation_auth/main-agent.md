@@ -215,3 +215,11 @@ Reviewed both live browser verifications for cf-multitenant-auth-app and cf-logi
 ## 52 · active
 
 Reviewed lock-outbox-superadmin. Committing and pushing verified SuperAdmin inbox lockdown.
+
+## 53 · active
+
+Reviewed fix-mobile-header-and-kpi-flicker. Launching live mobile (390x844) and desktop browser verification.
+
+## 54 · active
+
+Reviewed verify-mobile-and-desktop-live. Committing and pushing verified mobile header and atomic KPI fixes.

@@ -57,6 +57,7 @@
 
         html, body {
             min-height: 100%;
+            overflow-x: clip;
             font-family: var(--font-sans);
             background: var(--canvas-workspace);
             color: var(--ink-primary);
@@ -179,6 +180,29 @@
             color: var(--badge-active-fg);
         }
 
+        .sidebar-user {
+            margin-top: auto;
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .sidebar-user-email {
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--ink-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .sidebar-backdrop {
+            display: none;
+        }
+
         /* Main Column */
         .main-col {
             min-width: 0;
@@ -187,7 +211,8 @@
         }
 
         .topbar {
-            height: 64px;
+            min-height: 64px;
+            height: auto;
             background: var(--surface-pure);
             border-bottom: 1px solid var(--border-subtle);
             padding: 0 24px;
@@ -195,6 +220,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 16px;
+            flex-wrap: nowrap;
             position: sticky;
             top: 0;
             z-index: 10;
@@ -205,6 +231,7 @@
             align-items: center;
             gap: 12px;
             flex: 1;
+            min-width: 0;
             max-width: 360px;
         }
 
@@ -213,6 +240,7 @@
             appearance: none;
             width: 36px;
             height: 36px;
+            flex-shrink: 0;
             border: 1px solid var(--border-control);
             border-radius: 8px;
             background: var(--surface-pure);
@@ -262,6 +290,9 @@
             display: flex;
             align-items: center;
             gap: 10px;
+            flex-wrap: nowrap;
+            min-width: 0;
+            flex-shrink: 1;
         }
 
         .d1-chip {
@@ -276,6 +307,7 @@
             font-size: 0.78rem;
             font-weight: 600;
             white-space: nowrap;
+            flex-shrink: 0;
         }
 
         .icon-btn {
@@ -283,6 +315,7 @@
             appearance: none;
             width: 36px;
             height: 36px;
+            flex-shrink: 0;
             border: 1px solid var(--border-subtle);
             border-radius: 8px;
             background: var(--surface-pure);
@@ -326,6 +359,10 @@
             align-items: center;
             gap: 8px;
             padding-left: 6px;
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
+            flex-shrink: 1;
         }
 
         .user-avatar {
@@ -348,6 +385,7 @@
             font-weight: 500;
             color: var(--ink-primary);
             max-width: 200px;
+            min-width: 0;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -367,7 +405,13 @@
             font-weight: 500;
             text-decoration: none;
             white-space: nowrap;
+            flex-shrink: 0;
             transition: background-color 0.14s ease, color 0.14s ease;
+        }
+
+        .kpi-loading {
+            color: var(--ink-secondary);
+            opacity: 0.45;
         }
 
         .signout-btn:hover {
@@ -847,11 +891,46 @@
             .sidebar.open {
                 transform: translateX(0);
             }
+            .sidebar-backdrop.open {
+                display: block;
+                position: fixed;
+                inset: 0;
+                background: rgba(15, 23, 42, 0.28);
+                z-index: 25;
+            }
             .menu-toggle {
                 display: inline-flex;
             }
-            .user-email, .d1-chip {
+            .d1-chip {
                 display: none;
+            }
+            .topbar {
+                padding: 0 16px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .topbar {
+                padding: 0 16px;
+                gap: 8px;
+            }
+            .topbar-left {
+                flex: 0 0 auto;
+            }
+            .topbar-left .search-wrap {
+                display: none;
+            }
+            .topbar-right {
+                gap: 8px;
+            }
+            .user-chip {
+                padding-left: 0;
+                min-width: 0;
+                max-width: 175px;
+                overflow: hidden;
+            }
+            .user-email {
+                max-width: none;
             }
         }
 
@@ -862,10 +941,27 @@
             .workspace {
                 padding: 16px;
             }
+            .toolbar-actions {
+                width: 100%;
+            }
+            .toolbar-actions .search-wrap,
+            .toolbar-search {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .user-chip {
+                max-width: none;
+            }
+            .user-chip .user-email {
+                display: none;
+            }
         }
     </style>
 </head>
 <body>
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
     <div class="app-shell" id="dashboard-root" data-user-email="{{ user }}" data-has-password="{% if has_password %}true{% else %}false{% endif %}">
         <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
             <div class="sidebar-brand">
@@ -901,7 +997,7 @@
                         </svg>
                         <span>Passkeys</span>
                     </span>
-                    <span id="nav-passkey-count" class="nav-pill">0</span>
+                    <span id="nav-passkey-count" class="nav-pill">—</span>
                 </button>
 
                 <button type="button" class="nav-item" data-view="password">
@@ -922,9 +1018,14 @@
                         </svg>
                         <span>Email Inbox</span>
                     </span>
-                    <span id="nav-inbox-count" class="nav-pill">0</span>
+                    <span id="nav-inbox-count" class="nav-pill">—</span>
                 </button>
             </nav>
+
+            <div class="sidebar-user">
+                <div class="user-avatar" aria-hidden="true">{{ user_initials }}</div>
+                <span class="sidebar-user-email" title="{{ user }}">{{ user }}</span>
+            </div>
         </aside>
 
         <div class="main-col">
@@ -963,7 +1064,7 @@
                         <span id="bell-count" class="bell-badge" hidden>0</span>
                     </button>
 
-                    <div class="user-chip">
+                    <div class="user-chip" title="{{ user }}">
                         <div class="user-avatar" id="user-avatar">{{ user_initials }}</div>
                         <span class="user-email">{{ user }}</span>
                     </div>
@@ -1012,7 +1113,7 @@
                             <span class="kpi-label">Registered Passkeys</span>
                         </div>
                         <div class="kpi-bottom">
-                            <span class="kpi-value" id="kpi-passkey-count">0</span>
+                            <span class="kpi-value kpi-loading" id="kpi-passkey-count">—</span>
                             <span class="pill neutral">WebAuthn</span>
                         </div>
                     </div>
@@ -1048,7 +1149,7 @@
                             <span class="kpi-label">Captured Emails</span>
                         </div>
                         <div class="kpi-bottom">
-                            <span class="kpi-value" id="kpi-email-count">0</span>
+                            <span class="kpi-value kpi-loading" id="kpi-email-count">—</span>
                             <span class="pill neutral">Demo Outbox</span>
                         </div>
                     </div>
@@ -1101,7 +1202,7 @@
                             </thead>
                             <tbody id="passkey-tbody">
                                 <tr>
-                                    <td colspan="6" class="empty-cell">Loading passkeys...</td>
+                                    <td colspan="6" class="empty-cell">—</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1198,7 +1299,7 @@
                             </thead>
                             <tbody id="inbox-tbody">
                                 <tr>
-                                    <td colspan="5" class="empty-cell">Loading captured emails...</td>
+                                    <td colspan="5" class="empty-cell">—</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1212,6 +1313,7 @@
         const root = document.getElementById('dashboard-root');
         const userEmail = root.dataset.userEmail;
         const sidebar = document.getElementById('sidebar');
+        const sidebarBackdrop = document.getElementById('sidebar-backdrop');
         const navItems = Array.from(document.querySelectorAll('.nav-item'));
         const workspaceHeading = document.getElementById('workspace-heading');
 
@@ -1244,6 +1346,7 @@
             sectionPassword.hidden = view !== 'overview' && view !== 'password';
             sectionInbox.hidden = view !== 'overview' && view !== 'inbox';
             sidebar.classList.remove('open');
+            sidebarBackdrop.classList.remove('open');
         }
 
         navItems.forEach((btn) => {
@@ -1252,6 +1355,11 @@
 
         document.getElementById('menu-toggle').addEventListener('click', () => {
             sidebar.classList.toggle('open');
+            sidebarBackdrop.classList.toggle('open');
+        });
+        sidebarBackdrop.addEventListener('click', () => {
+            sidebar.classList.remove('open');
+            sidebarBackdrop.classList.remove('open');
         });
 
         document.getElementById('topbar-inbox-btn').addEventListener('click', () => {
@@ -1282,7 +1390,9 @@
             const filter = (document.getElementById('passkey-filter').value || document.getElementById('global-search').value || '').trim().toLowerCase();
             const items = allPasskeys.filter((pk) => !filter || (pk.name || '').toLowerCase().includes(filter));
 
-            document.getElementById('kpi-passkey-count').textContent = String(allPasskeys.length);
+            const kpiCount = document.getElementById('kpi-passkey-count');
+            kpiCount.textContent = String(allPasskeys.length);
+            kpiCount.className = 'kpi-value';
             const navPill = document.getElementById('nav-passkey-count');
             navPill.textContent = String(allPasskeys.length);
             navPill.className = allPasskeys.length ? 'nav-pill has-items' : 'nav-pill';
@@ -1488,7 +1598,9 @@
                     (item.token_or_code || '').toLowerCase().includes(filter);
             });
 
-            document.getElementById('kpi-email-count').textContent = String(allEmails.length);
+            const kpiCount = document.getElementById('kpi-email-count');
+            kpiCount.textContent = String(allEmails.length);
+            kpiCount.className = 'kpi-value';
             const navPill = document.getElementById('nav-inbox-count');
             navPill.textContent = String(allEmails.length);
             navPill.className = allEmails.length ? 'nav-pill has-items' : 'nav-pill';
@@ -1576,6 +1688,36 @@
             }
         }
 
+        function renderDashboard() {
+            renderPasskeyRows();
+            renderInboxRows();
+        }
+
+        async function hydrateDashboard() {
+            const [passkeyResult, inboxResult] = await Promise.all([
+                fetch('/api/passkeys')
+                    .then(async (res) => ({ ok: res.ok, data: await res.json() }))
+                    .catch((err) => ({ ok: false, error: err.message })),
+                fetch('/api/demo/outbox')
+                    .then(async (res) => ({ ok: res.ok, data: await res.json() }))
+                    .catch(() => ({ ok: false })),
+            ]);
+
+            if (passkeyResult.ok) {
+                allPasskeys = passkeyResult.data.passkeys || [];
+            } else if (passkeyResult.data && passkeyResult.data.error) {
+                setPasskeyFeedback(passkeyResult.data.error, false);
+            } else if (passkeyResult.error) {
+                setPasskeyFeedback('Failed to load passkeys: ' + passkeyResult.error, false);
+            }
+
+            if (inboxResult.ok) {
+                allEmails = inboxResult.data.emails || [];
+            }
+
+            renderDashboard();
+        }
+
         document.getElementById('passkey-filter').addEventListener('input', renderPasskeyRows);
         document.getElementById('inbox-filter').addEventListener('input', renderInboxRows);
         document.getElementById('global-search').addEventListener('input', () => {
@@ -1584,8 +1726,7 @@
         });
         document.getElementById('refresh-inbox-btn').addEventListener('click', loadInbox);
 
-        loadPasskeys();
-        loadInbox();
+        hydrateDashboard();
     </script>
 </body>
 </html>

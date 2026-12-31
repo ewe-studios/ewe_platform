@@ -200,9 +200,9 @@ async function runUiTests() {
       'data-testid="nav-invitations"',
       'data-testid="nav-inbox" hidden',
       'data-testid="btn-bell-inbox" hidden',
-      'data-testid="kpi-inbox-pill" hidden',
+      'data-testid="bell-count" hidden',
+      'data-testid="kpi-audit-pill"',
       'data-testid="section-inbox" hidden',
-      "count === 1 ? '1 email' : count + ' emails'",
       'data-testid="nav-audit"',
       'data-testid="nav-security"',
       'data-testid="kpi-platform"',
@@ -232,7 +232,44 @@ async function runUiTests() {
     ]) {
       assert.ok(dashRes.text.includes(marker), `Missing /dashboard marker: ${marker}`);
     }
-    pass('4. Authenticated /dashboard renders light-mode shell with all 8 sidebar sections, KPIs, and forms');
+    // Verify mobile topbar non-wrapping layout, atomic Promise.all hydration, and zero conflicting KPI labels.
+    assert.ok(
+      dashRes.text.includes('min-height: 64px;') && dashRes.text.includes('height: auto;'),
+      '/dashboard .topbar must allow auto height with 64px min-height',
+    );
+    const topbarRightBlock = dashRes.text.match(/\.topbar-right\s*\{[^}]*\}/);
+    assert.ok(topbarRightBlock && topbarRightBlock[0].includes('flex-wrap: nowrap;'), '/dashboard .topbar-right must not wrap');
+    assert.ok(
+      topbarRightBlock && !topbarRightBlock[0].includes('flex-wrap: wrap;'),
+      '/dashboard .topbar-right must never set flex-wrap: wrap',
+    );
+    assert.ok(
+      dashRes.text.includes('#btn-sign-out') && dashRes.text.includes('flex-shrink: 0;'),
+      '/dashboard Sign out button must never shrink or wrap',
+    );
+    assert.ok(
+      dashRes.text.includes('@media (max-width: 768px)') && dashRes.text.includes('@media (max-width: 480px)'),
+      '/dashboard must include mobile responsive topbar breakpoints',
+    );
+    assert.ok(
+      dashRes.text.includes('await Promise.all([') && dashRes.text.includes('renderDashboard();'),
+      '/dashboard must hydrate atomically with Promise.all and one renderDashboard() call',
+    );
+    assert.ok(
+      dashRes.text.includes("kpiPill.textContent = 'Registered';") && dashRes.text.includes("auditPill.textContent = 'Recorded';"),
+      '/dashboard KPI cards must use stable single-purpose badges',
+    );
+    for (const stale of [
+      '>Unclaimed<',
+      '>0 active<',
+      '>Directory<',
+      '>Loading...<',
+      'kpi-inbox-pill',
+      "$('kpi-users-pill').textContent = state.me.is_super_admin",
+    ]) {
+      assert.ok(!dashRes.text.includes(stale), `/dashboard must not contain stale or conflicting placeholder: ${stale}`);
+    }
+    pass('4. Authenticated /dashboard renders light-mode shell with all 8 sidebar sections, atomic KPIs, and non-wrapping mobile topbar');
 
     // 5. Verify dashboard boot endpoints, SuperAdmin-only outbox authorization, and D1 regex extraction
     const [

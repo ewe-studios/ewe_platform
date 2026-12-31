@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 217,
+  "revision": 225,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -1575,6 +1575,64 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "fix-mobile-header-and-kpi-flicker": {
+      "name": "fix-mobile-header-and-kpi-flicker",
+      "record": "workers/fix-mobile-header-and-kpi-flicker.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix mobile header overflow (Sign out hanging off topbar) and eliminate staggered multi-state KPI card flicker on login/reload in cf-multitenant-auth-app and cf-login-app, test on Miniflare, and redeploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "dd0f54de-15b7-4aa9-b346-1131970ae7be",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-mobile-and-desktop-live": {
+      "name": "verify-mobile-and-desktop-live",
+      "record": "workers/verify-mobile-and-desktop-live.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Verify mobile (390x844) header layout, reload KPI consistency, and desktop rendering on live cf-multitenant-auth-app",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "2638b956-6ebb-45a7-99ba-378363ee4f8a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -1589,9 +1647,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 109,
-    "last_event": 54,
-    "reviewed_through": 54,
+    "sequence": 113,
+    "last_event": 56,
+    "reviewed_through": 56,
     "remaining_work": "none",
     "events": []
   },
@@ -1602,7 +1660,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 52,
+    "revision": 54,
     "resume_required": true,
     "pending": false,
     "history": [],

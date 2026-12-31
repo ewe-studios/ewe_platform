@@ -40,6 +40,7 @@
       margin: 0;
       padding: 0;
       min-height: 100vh;
+      overflow-x: clip;
       background: var(--surface-pure);
       color: var(--ink-primary);
       font-family: var(--font-sans);
@@ -534,6 +535,26 @@
       }
       .auth-left {
         padding: 28px 20px 20px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .auth-left {
+        padding: 24px 16px 20px;
+      }
+      .method-tab {
+        padding: 0 8px;
+        gap: 5px;
+        font-size: 12.5px;
+        min-width: 0;
+      }
+      .method-tab span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .auth-footer {
+        white-space: normal;
+        text-align: center;
       }
     }
   </style>

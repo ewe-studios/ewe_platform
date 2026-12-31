@@ -45,7 +45,8 @@
         }
 
         html, body {
-            height: 100%;
+            min-height: 100%;
+            overflow-x: clip;
             font-family: var(--font-sans);
             background: var(--surface-pure);
             color: var(--ink-primary);
@@ -681,6 +682,21 @@
             }
             .showcase-outer {
                 display: none;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .auth-pane {
+                padding: 24px 16px;
+            }
+            .method-grid {
+                gap: 6px;
+            }
+            .method-btn {
+                padding: 8px 9px;
+                gap: 6px;
+                font-size: 0.78rem;
+                min-width: 0;
             }
         }
     </style>
