@@ -175,3 +175,24 @@ Feature 01 fully verified across Mac, Kiri Linux, WebAssembly, clippy, and rustf
 ## 42 · active
 
 Drafted Story 1 Feature 02 (02-intent-scoped-naming.md) and launched mandatory fresh adversarial reviewer feature02-adversary while owner reviews.
+
+## 43 · active
+
+Reviewed feature02-adversary report. Resolving C1, C2, and H1-H5 with owner one by one.
+
+## 44 · completed
+
+Owner requests closure after PR #3070 merged and follow-up PR #3073 opened
+Workers: 12
+- spec-adversary (completed): Run a fresh adversarial review of Story 1 STORY.md and Feature 01 (01-promise-and-task-lifecycle.md) for blindspots, missing logic, loopholes, race conditions, and law contradictions.
+- ewe-skills-updater (completed): Pull origin/master in .agents (ewe-skills), create a branch, add the mandatory fresh adversarial feature review step to letsbegin skills, commit with no AI attribution, and push.
+- core-researcher (completed): Inspect backends/foundation_core (Durable Streams layout, feature gates, error/clock/entropy/context patterns) and root Cargo.toml workspace dependencies to inform Story 1 Feature 01 technical design.
+- compact-researcher (completed): Inspect backends/foundation_compact (Cargo.toml, src/lib.rs, uuid, ids, hash, rng, and ci/packages.toml) to see how custom-seeded UUID and hashing (sha2, blake3) fit cleanly.
+- auth-researcher (completed): Inspect backends/foundation_auth, foundation_agentrpc, and foundation_sandbox signer/verifier traits and crate dependency direction relative to foundation_core.
+- compact-impl (completed): Implement Step 1 prerequisite in backends/foundation_compact: crypto-blake3, crypto-sha2, ByteHasher, ActorSigner, SignatureVerifier, UuidV8, and tests/crypto_hashing_uuid_tests.rs; verify with cargo test and clippy on Mac.
+- spec-writer (completed): Implement Step 2: wire foundation_core durable::promises API types/traits, infra test fixtures/signers, and all 43 Feature 01 acceptance scenarios in tests/acceptance/promise_lifecycle.rs.
+- core-impl (completed): Implement Step 3: complete MemoryPromiseStore and DurablePromises in backends/foundation_core/src/durable/promises/ to pass all 44 frozen acceptance scenarios in tests/acceptance/promise_lifecycle.rs without modifying any acceptance test or plan file.
+- test-suite-writer (completed): Implement Step 4: add unit tests, proptest reference model oracle, DST tests (tests/units/promise_lifecycle_units.rs), and architecture guard + Valtron wrapper tests (tests/integration/promise_architecture.rs).
+- fresh-verifier (completed): Run Step 5 fresh verification for Story 1 Feature 01: rustfmt check, determinism (2x parallel runs), clippy, Mac tests, WebAssembly checks for foundation_compact and foundation_core, and Kiri Linux check if available.
+- fmt-fixer (completed): Run cargo fmt on foundation_compact and foundation_core (our 10 changed files), re-verify cargo fmt --check and 56/56 tests on Mac.
+- feature02-adversary (completed): Run mandatory fresh adversarial review of Feature 02 (02-intent-scoped-naming.md) against GOAL.md, STORY.md, and Feature 01 for blindspots, loopholes, contradictions, and edge cases.
