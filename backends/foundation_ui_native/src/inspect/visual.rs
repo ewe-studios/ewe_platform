@@ -7,10 +7,11 @@ mod occlusion;
 mod scroll_progress;
 
 pub use acceptance::{
-    assert_motion_matches, assert_still_matches, crop_png, should_keep_scans,
-    should_update_references, MotionVisualSpec, StillVisualSpec, VisualCaptureConfig, VisualCrop,
-    VisualPlatform, VisualRenderMode, VisualThemeVariant, VisualThresholds, KEEP_SCANS_ENV,
-    KEEP_STILLS_FLAG, UPDATE_REFERENCES_ENV,
+    assert_motion_matches, assert_still_matches, crop_png, is_owner_approved_refresh,
+    should_keep_scans, should_update_references, validate_reference_update_policy,
+    MotionVisualSpec, StillVisualSpec, VisualCaptureConfig, VisualCrop, VisualPlatform,
+    VisualRenderMode, VisualThemeVariant, VisualThresholds, KEEP_SCANS_ENV, KEEP_STILLS_FLAG,
+    OWNER_APPROVED_REFRESH_ENV, UPDATE_REFERENCES_ENV,
 };
 pub use android_ui::{
     encode_adb_input_text, parse_android_crash_summary, parse_android_dropbox,
@@ -228,10 +229,39 @@ pub fn compare_png_match_stats(
     ))
 }
 
+/// Configurable geometry limits for visual screenshot comparisons.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct VisualCompareConfig {
+    /// Maximum allowed relative height divergence `|aligned_h - ref_h| / ref_h`
+    /// after width alignment.
+    ///
+    /// Defaults to `0.15` (15%) based on standard cross-engine font metrics
+    /// variance while rejecting collapsed or severely clipped renders.
+    pub max_height_mismatch_ratio: f64,
+}
+
+impl Default for VisualCompareConfig {
+    fn default() -> Self {
+        Self {
+            max_height_mismatch_ratio: 0.15,
+        }
+    }
+}
+
+impl VisualCompareConfig {
+    /// Override the maximum allowed relative height divergence after width alignment.
+    #[must_use]
+    pub const fn with_max_height_mismatch_ratio(mut self, ratio: f64) -> Self {
+        self.max_height_mismatch_ratio = ratio;
+        self
+    }
+}
+
 /// Compare an actual screenshot against a golden reference image and return pixel diagnostics.
 ///
 /// # Errors
-/// Returns an error if either image cannot be opened or decoded.
+/// Returns an error if either image cannot be opened or decoded, or if image heights
+/// diverge beyond the default [`VisualCompareConfig`] tolerance.
 pub fn compare_png_with_reference(
     reference_path: &Path,
     actual_path: &Path,
@@ -242,22 +272,44 @@ pub fn compare_png_with_reference(
 /// Compare optionally cropped regions of a golden reference and an actual screenshot.
 ///
 /// # Errors
-/// Returns an error if either image cannot be opened, decoded, or cropped to a non-empty region.
+/// Returns an error if either image cannot be opened, decoded, or cropped to a non-empty region,
+/// or if image heights diverge beyond the default [`VisualCompareConfig`] tolerance.
 pub fn compare_png_regions(
     reference_path: &Path,
     reference_crop: Option<VisualCropRect>,
     actual_path: &Path,
     actual_crop: Option<VisualCropRect>,
 ) -> Result<VisualComparison, VisualCompareError> {
+    compare_png_regions_with_config(
+        reference_path,
+        reference_crop,
+        actual_path,
+        actual_crop,
+        VisualCompareConfig::default(),
+    )
+}
+
+/// Compare optionally cropped regions using explicit [`VisualCompareConfig`] limits.
+///
+/// # Errors
+/// Returns an error if either image cannot be opened, decoded, or cropped to a non-empty region,
+/// or if image heights diverge beyond `config.max_height_mismatch_ratio`.
+pub fn compare_png_regions_with_config(
+    reference_path: &Path,
+    reference_crop: Option<VisualCropRect>,
+    actual_path: &Path,
+    actual_crop: Option<VisualCropRect>,
+    config: VisualCompareConfig,
+) -> Result<VisualComparison, VisualCompareError> {
     let reference = load_and_crop(reference_path, reference_crop, "reference")?;
     let actual = load_and_crop(actual_path, actual_crop, "actual")?;
-    compute_visual_comparison(&reference, &actual)
+    compute_visual_comparison(&reference, &actual, config)
 }
 
 /// Write a 3-panel comparison (`Reference | Actual | Diff Heatmap`) and return pixel metrics.
 ///
 /// # Errors
-/// Returns an error if reading either image, cropping, or writing the output PNG fails.
+/// Returns an error if reading either image, cropping, height validation, or writing the PNG fails.
 pub fn save_comparison_triptych_png(
     reference_path: &Path,
     reference_crop: Option<VisualCropRect>,
@@ -265,9 +317,31 @@ pub fn save_comparison_triptych_png(
     actual_crop: Option<VisualCropRect>,
     output_path: &Path,
 ) -> Result<VisualComparison, VisualCompareError> {
+    save_comparison_triptych_png_with_config(
+        reference_path,
+        reference_crop,
+        actual_path,
+        actual_crop,
+        output_path,
+        VisualCompareConfig::default(),
+    )
+}
+
+/// Write a 3-panel comparison using explicit [`VisualCompareConfig`] limits.
+///
+/// # Errors
+/// Returns an error if reading either image, cropping, height validation, or writing the PNG fails.
+pub fn save_comparison_triptych_png_with_config(
+    reference_path: &Path,
+    reference_crop: Option<VisualCropRect>,
+    actual_path: &Path,
+    actual_crop: Option<VisualCropRect>,
+    output_path: &Path,
+    config: VisualCompareConfig,
+) -> Result<VisualComparison, VisualCompareError> {
     let reference = load_and_crop(reference_path, reference_crop, "reference")?;
     let actual = load_and_crop(actual_path, actual_crop, "actual")?;
-    let report = compute_visual_comparison(&reference, &actual)?;
+    let report = compute_visual_comparison(&reference, &actual, config)?;
 
     let ref_w = reference.width();
     let ref_h = reference.height();
@@ -742,6 +816,7 @@ fn draw_vertical_divider(canvas: &mut RgbaImage, x: u32, height: u32) {
 fn compute_visual_comparison(
     reference: &RgbaImage,
     actual: &RgbaImage,
+    config: VisualCompareConfig,
 ) -> Result<VisualComparison, VisualCompareError> {
     let non_blank = actual
         .pixels()
@@ -754,8 +829,25 @@ fn compute_visual_comparison(
     let act_h = actual.height();
 
     let aligned = align_to_width(actual, ref_w)?;
+    let aligned_h = aligned.height();
+    if ref_h == 0 || aligned_h == 0 {
+        return Err(VisualCompareError::new(format!(
+            "Visual image has empty height: reference is {ref_w}x{ref_h}, actual is {act_w}x{act_h}"
+        )));
+    }
+    let height_diff = ref_h.abs_diff(aligned_h);
+    let height_mismatch_ratio = f64::from(height_diff) / f64::from(ref_h);
+    if height_mismatch_ratio > config.max_height_mismatch_ratio {
+        return Err(VisualCompareError::new(format!(
+            "Visual height mismatch: reference is {ref_w}x{ref_h}, actual is {act_w}x{act_h} \
+             (aligned {ref_w}x{aligned_h}), height mismatch ratio {height_mismatch_ratio:.3} \
+             exceeds max {:.3}",
+            config.max_height_mismatch_ratio
+        )));
+    }
+
     let common_w = ref_w;
-    let common_h = ref_h.min(aligned.height());
+    let common_h = ref_h.min(aligned_h);
 
     let mut total_channel_diff: u64 = 0;
     let mut total_delta_e: f64 = 0.0;

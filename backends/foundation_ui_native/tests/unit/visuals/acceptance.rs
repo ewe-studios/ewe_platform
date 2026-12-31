@@ -205,3 +205,59 @@ fn visual_render_mode_separates_on_device_and_server_artifacts() {
         .scan_dir()
         .ends_with("tests/visuals/carousel/ios/.scans/ios-on-device-next-slide"));
 }
+
+#[test]
+fn rule_21_provenance_guard_blocks_self_capture_on_web_android_and_ios() {
+    use foundation_ui_native::inspect::visual::validate_reference_update_policy;
+
+    for platform in [
+        VisualPlatform::Web,
+        VisualPlatform::Android,
+        VisualPlatform::Ios,
+    ] {
+        let err = validate_reference_update_policy(platform, "button", "light", false, false)
+            .expect_err("Self-capture without owner approval must fail Rule 21");
+        assert!(err.contains("Rule 21 violation"));
+        assert!(err.contains("EWE_VISUAL_OWNER_APPROVED_REFRESH"));
+
+        validate_reference_update_policy(platform, "button", "light", false, true)
+            .expect("Explicit owner-approved refresh must be allowed");
+    }
+
+    validate_reference_update_policy(VisualPlatform::DesktopGpui, "button", "light", false, false)
+        .expect("Desktop GPUI reference updates remain allowed");
+
+    let override_err =
+        validate_reference_update_policy(VisualPlatform::Web, "button", "light", true, true)
+            .expect_err("Overridden golden path must never be overwritten");
+    assert!(override_err.contains("overridden golden"));
+}
+
+#[test]
+fn against_desktop_gpui_golden_resolves_desktop_reference_and_compares() {
+    let temp = tempdir().expect("Create temporary visuals root");
+    let golden_path = temp
+        .path()
+        .join("button")
+        .join("desktop_gpui")
+        .join("references")
+        .join("light.png");
+    fs::create_dir_all(golden_path.parent().expect("Golden parent"))
+        .expect("Create desktop_gpui references dir");
+
+    let golden = encode_test_png(64, 64, |x, y| {
+        if (x + y) % 2 == 0 {
+            [30, 80, 180, 255]
+        } else {
+            [220, 225, 235, 255]
+        }
+    });
+    fs::write(&golden_path, &golden).expect("Write Desktop GPUI golden");
+
+    let spec = StillVisualSpec::new(temp.path(), "button", "desktop-parity", VisualPlatform::Web)
+        .against_desktop_gpui_golden(temp.path(), "light");
+    assert_eq!(spec.reference_path(), golden_path);
+
+    let comparison = assert_still_matches(&spec, &golden);
+    assert!(comparison.ssim > 0.999);
+}

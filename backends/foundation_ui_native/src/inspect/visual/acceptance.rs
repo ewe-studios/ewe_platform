@@ -14,13 +14,18 @@ use std::{
 use image::{ImageDecoder as _, ImageFormat, ImageReader};
 
 use super::{
-    compare_png_regions, convert_display_p3_to_srgb, convert_icc_rgb_to_srgb,
-    is_display_p3_icc_profile, save_comparison_triptych_png, save_motion_strip_with_reference_png,
-    VisualComparison, VisualCropRect,
+    compare_png_regions, compare_png_regions_with_config, convert_display_p3_to_srgb,
+    convert_icc_rgb_to_srgb, is_display_p3_icc_profile, save_comparison_triptych_png,
+    save_comparison_triptych_png_with_config, save_motion_strip_with_reference_png,
+    VisualCompareConfig, VisualComparison, VisualCropRect,
 };
 
 /// Environment variable that writes approved reference images instead of failing.
 pub const UPDATE_REFERENCES_ENV: &str = "EWE_VISUAL_UPDATE_REFERENCES";
+
+/// Explicit owner opt-in required alongside `EWE_VISUAL_UPDATE_REFERENCES=1` to
+/// refresh existing Web, Android, or iOS baselines during an approved theme change.
+pub const OWNER_APPROVED_REFRESH_ENV: &str = "EWE_VISUAL_OWNER_APPROVED_REFRESH";
 
 /// Environment variable that keeps `.scans/` files after a passing run.
 pub const KEEP_SCANS_ENV: &str = "EWE_VISUAL_KEEP_SCANS";
@@ -214,18 +219,23 @@ pub struct VisualThresholds {
     pub max_diff_pct: f64,
     /// Minimum differing pixel percentage between frames when motion is expected.
     pub min_motion_delta_pct: f64,
+    /// Maximum allowed relative height divergence `|aligned_h - ref_h| / ref_h`
+    /// after width alignment.
+    pub max_height_mismatch_ratio: f64,
 }
 
 impl Default for VisualThresholds {
     /// Build default visual thresholds tuned for deterministic screenshot regression.
     ///
-    /// Defaults follow standard screenshot regression tolerances (0.985 SSIM and
-    /// 1.5% differing pixels for anti-aliasing and font hinting variance).
+    /// Defaults follow standard screenshot regression tolerances (0.985 SSIM,
+    /// 1.5% differing pixels for anti-aliasing and font hinting variance, and
+    /// 15% maximum relative height divergence).
     fn default() -> Self {
         Self {
             min_ssim: 0.985,
             max_diff_pct: 1.5,
             min_motion_delta_pct: 0.5,
+            max_height_mismatch_ratio: VisualCompareConfig::default().max_height_mismatch_ratio,
         }
     }
 }
@@ -250,6 +260,21 @@ impl VisualThresholds {
     pub const fn with_min_motion_delta_pct(mut self, min_motion_delta_pct: f64) -> Self {
         self.min_motion_delta_pct = min_motion_delta_pct;
         self
+    }
+
+    /// Set the maximum allowed relative height divergence after width alignment.
+    #[must_use]
+    pub const fn with_max_height_mismatch_ratio(mut self, ratio: f64) -> Self {
+        self.max_height_mismatch_ratio = ratio;
+        self
+    }
+
+    /// Build a [`VisualCompareConfig`] from these thresholds.
+    #[must_use]
+    pub const fn compare_config(self) -> VisualCompareConfig {
+        VisualCompareConfig {
+            max_height_mismatch_ratio: self.max_height_mismatch_ratio,
+        }
     }
 }
 
@@ -337,6 +362,8 @@ pub struct StillVisualSpec {
     pub actual_crop: Option<VisualCrop>,
     /// Optional device-pixel crop applied to the reference image.
     pub reference_crop: Option<VisualCrop>,
+    /// Optional explicit golden reference PNG path override.
+    pub reference_override: Option<PathBuf>,
 }
 
 impl StillVisualSpec {
@@ -360,6 +387,7 @@ impl StillVisualSpec {
             thresholds: VisualThresholds::default(),
             actual_crop: None,
             reference_crop: None,
+            reference_override: None,
         }
     }
 
@@ -406,6 +434,46 @@ impl StillVisualSpec {
         self
     }
 
+    /// Override the reference Portable Network Graphics (PNG) path explicitly.
+    #[must_use]
+    pub fn with_reference_path(mut self, path: impl Into<PathBuf>) -> Self {
+        self.reference_override = Some(path.into());
+        self
+    }
+
+    /// Point this specification at the component's audited Desktop GPUI golden image
+    /// under `<visuals_root>/<component>/desktop_gpui/references/<golden_name>.png`.
+    ///
+    /// Falls back to `<visuals_root>/<component>/desktop-gpui/references/<golden_name>.png`
+    /// when only the hyphenated folder exists.
+    #[must_use]
+    pub fn against_desktop_gpui_golden(
+        mut self,
+        visuals_root: impl AsRef<Path>,
+        golden_name: &str,
+    ) -> Self {
+        let component_root = visuals_root.as_ref().join(&self.component);
+        let underscore = component_root
+            .join("desktop_gpui")
+            .join("references")
+            .join(format!("{golden_name}.png"));
+        let path = if underscore.is_file() {
+            underscore
+        } else {
+            let hyphen = component_root
+                .join(VisualPlatform::DesktopGpui.slug())
+                .join("references")
+                .join(format!("{golden_name}.png"));
+            if hyphen.is_file() {
+                hyphen
+            } else {
+                underscore
+            }
+        };
+        self.reference_override = Some(path);
+        self
+    }
+
     /// Return the artifact base name, prefixed with theme variant and render mode when set.
     #[must_use]
     pub fn artifact_name(&self) -> String {
@@ -427,8 +495,10 @@ impl StillVisualSpec {
     /// Return the reference PNG path for this still case.
     #[must_use]
     pub fn reference_path(&self) -> PathBuf {
-        self.references_dir()
-            .join(format!("{}.png", self.artifact_name()))
+        self.reference_override.clone().unwrap_or_else(|| {
+            self.references_dir()
+                .join(format!("{}.png", self.artifact_name()))
+        })
     }
 
     /// Return the scan output directory for this still case.
@@ -575,6 +645,64 @@ pub fn should_update_references() -> bool {
     env_flag_enabled(UPDATE_REFERENCES_ENV)
 }
 
+/// Return true when `EWE_VISUAL_OWNER_APPROVED_REFRESH` authorizes an audited theme refresh.
+#[must_use]
+pub fn is_owner_approved_refresh() -> bool {
+    env_flag_enabled(OWNER_APPROVED_REFRESH_ENV)
+}
+
+/// Validate whether Rule 21 permits updating a golden reference for `platform`.
+///
+/// # Errors
+/// Returns an error message when updating a Web, Android, or iOS reference without
+/// explicit owner approval, or when attempting to overwrite an overridden golden path.
+pub fn validate_reference_update_policy(
+    platform: VisualPlatform,
+    component: &str,
+    artifact_name: &str,
+    has_reference_override: bool,
+    owner_approved_refresh: bool,
+) -> Result<(), String> {
+    if has_reference_override {
+        return Err(format!(
+            "Rule 21 violation: {UPDATE_REFERENCES_ENV}=1 cannot overwrite an overridden golden \
+             reference for {component}/{}/{artifact_name}.",
+            platform.slug()
+        ));
+    }
+    let restricted = matches!(
+        platform,
+        VisualPlatform::Web | VisualPlatform::Android | VisualPlatform::Ios
+    );
+    if restricted && !owner_approved_refresh {
+        return Err(format!(
+            "Rule 21 violation: {UPDATE_REFERENCES_ENV}=1 is forbidden on {} ({component}/{artifact_name}). \
+             Never self-capture Web, Android, or iOS output as its own golden reference. \
+             Compare against audited Desktop GPUI, Material Design 3, or Apple HIG references, \
+             or set {OWNER_APPROVED_REFRESH_ENV}=1 for an explicit owner-approved theme refresh.",
+            platform.slug()
+        ));
+    }
+    Ok(())
+}
+
+fn ensure_reference_update_allowed(
+    platform: VisualPlatform,
+    component: &str,
+    artifact_name: &str,
+    has_reference_override: bool,
+) {
+    if let Err(reason) = validate_reference_update_policy(
+        platform,
+        component,
+        artifact_name,
+        has_reference_override,
+        is_owner_approved_refresh(),
+    ) {
+        panic!("{reason}");
+    }
+}
+
 /// Return true when `.scans/` files must remain on disk after a passing run.
 #[must_use]
 pub fn should_keep_scans() -> bool {
@@ -622,6 +750,12 @@ pub fn assert_still_matches(spec: &StillVisualSpec, png_bytes: &[u8]) -> VisualC
     let act_crop = spec.actual_crop.map(VisualCrop::to_rect);
 
     if should_update_references() {
+        ensure_reference_update_allowed(
+            spec.platform,
+            &spec.component,
+            &spec.artifact_name(),
+            spec.reference_override.is_some(),
+        );
         return update_still_reference(
             spec,
             png_bytes,
@@ -637,7 +771,7 @@ pub fn assert_still_matches(spec: &StillVisualSpec, png_bytes: &[u8]) -> VisualC
     assert!(
         reference_path.is_file(),
         "Missing visual reference for {}/{}/{} at {}. Saved actual scan to {}. \
-         Re-run with {UPDATE_REFERENCES_ENV}=1 to generate approved references.",
+         Provide an audited golden reference from Desktop GPUI, Material Design 3, or Apple HIG.",
         spec.component,
         spec.platform.slug(),
         spec.artifact_name(),
@@ -645,28 +779,68 @@ pub fn assert_still_matches(spec: &StillVisualSpec, png_bytes: &[u8]) -> VisualC
         actual_path.display()
     );
 
-    let comparison = compare_png_regions(&reference_path, ref_crop, &actual_path, act_crop)
-        .unwrap_or_else(|error| {
-            panic!(
-                "Compare visual still {}/{}/{}: {error}. Actual saved at {}.",
-                spec.component,
-                spec.platform.slug(),
-                spec.artifact_name(),
-                actual_path.display()
-            )
-        });
+    let compare_config = spec.thresholds.compare_config();
+    let comparison = compare_png_regions_with_config(
+        &reference_path,
+        ref_crop,
+        &actual_path,
+        act_crop,
+        compare_config,
+    )
+    .unwrap_or_else(|error| {
+        panic!(
+            "Compare visual still {}/{}/{}: {error}. Actual saved at {}.",
+            spec.component,
+            spec.platform.slug(),
+            spec.artifact_name(),
+            actual_path.display()
+        )
+    });
 
     let passed = comparison.non_blank
         && comparison.ssim >= spec.thresholds.min_ssim
         && comparison.differing_pixel_percent <= spec.thresholds.max_diff_pct;
 
+    finalize_still_scan(
+        spec,
+        &reference_path,
+        &scan_dir,
+        &actual_path,
+        &diff_path,
+        ref_crop,
+        act_crop,
+        compare_config,
+        comparison,
+        passed,
+    );
+
+    comparison
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Internal scan finalizer passes paths, crops, config, and comparison metrics"
+)]
+fn finalize_still_scan(
+    spec: &StillVisualSpec,
+    reference_path: &Path,
+    scan_dir: &Path,
+    actual_path: &Path,
+    diff_path: &Path,
+    ref_crop: Option<VisualCropRect>,
+    act_crop: Option<VisualCropRect>,
+    compare_config: VisualCompareConfig,
+    comparison: VisualComparison,
+    passed: bool,
+) {
     if !passed {
-        save_comparison_triptych_png(
-            &reference_path,
+        save_comparison_triptych_png_with_config(
+            reference_path,
             ref_crop,
-            &actual_path,
+            actual_path,
             act_crop,
-            &diff_path,
+            diff_path,
+            compare_config,
         )
         .unwrap_or_else(|error| panic!("Write diff triptych {}: {error}", diff_path.display()));
         panic!(
@@ -687,12 +861,13 @@ pub fn assert_still_matches(spec: &StillVisualSpec, png_bytes: &[u8]) -> VisualC
     }
 
     if should_keep_scans() {
-        save_comparison_triptych_png(
-            &reference_path,
+        save_comparison_triptych_png_with_config(
+            reference_path,
             ref_crop,
-            &actual_path,
+            actual_path,
             act_crop,
-            &diff_path,
+            diff_path,
+            compare_config,
         )
         .unwrap_or_else(|error| {
             panic!(
@@ -701,10 +876,8 @@ pub fn assert_still_matches(spec: &StillVisualSpec, png_bytes: &[u8]) -> VisualC
             )
         });
     } else {
-        cleanup_scan_dir(&scan_dir, &spec.scans_dir());
+        cleanup_scan_dir(scan_dir, &spec.scans_dir());
     }
-
-    comparison
 }
 
 fn update_still_reference(
@@ -772,6 +945,12 @@ pub fn assert_motion_matches(spec: &MotionVisualSpec, frames: &[Vec<u8>]) -> Vec
     let scan_dir = spec.scan_dir();
 
     if should_update_references() {
+        ensure_reference_update_allowed(
+            spec.platform,
+            &spec.component,
+            &spec.artifact_name(),
+            false,
+        );
         return update_motion_references(spec, &reference_dir, &scan_dir, frames);
     }
 
@@ -876,15 +1055,22 @@ fn compare_motion_frame(
     let ref_crop = spec.reference_crop.map(VisualCrop::to_rect);
     let act_crop = spec.actual_crop.map(VisualCrop::to_rect);
 
-    let comparison = compare_png_regions(&reference_path, ref_crop, actual_path, act_crop)
-        .unwrap_or_else(|error| {
-            panic!(
-                "Compare motion frame {index:02} for {}/{}/{}: {error}",
-                spec.component,
-                spec.platform.slug(),
-                spec.artifact_name()
-            )
-        });
+    let compare_config = spec.thresholds.compare_config();
+    let comparison = compare_png_regions_with_config(
+        &reference_path,
+        ref_crop,
+        actual_path,
+        act_crop,
+        compare_config,
+    )
+    .unwrap_or_else(|error| {
+        panic!(
+            "Compare motion frame {index:02} for {}/{}/{}: {error}",
+            spec.component,
+            spec.platform.slug(),
+            spec.artifact_name()
+        )
+    });
 
     let passed = comparison.non_blank
         && comparison.ssim >= spec.thresholds.min_ssim
@@ -892,12 +1078,13 @@ fn compare_motion_frame(
 
     if !passed {
         let frame_diff_path = scan_dir.join(format!("frame-{index:02}-diff.png"));
-        save_comparison_triptych_png(
+        save_comparison_triptych_png_with_config(
             &reference_path,
             ref_crop,
             actual_path,
             act_crop,
             &frame_diff_path,
+            compare_config,
         )
         .unwrap_or_else(|error| {
             panic!(
@@ -1019,7 +1206,14 @@ fn check_motion_progression(
     let mut max_delta_pct = 0.0_f64;
     let mut lowest_ssim = 1.0_f64;
     for pair in frame_paths.windows(2) {
-        let step = compare_png_regions(&pair[0], crop, &pair[1], crop).unwrap_or_else(|error| {
+        let step = compare_png_regions_with_config(
+            &pair[0],
+            crop,
+            &pair[1],
+            crop,
+            thresholds.compare_config(),
+        )
+        .unwrap_or_else(|error| {
             panic!(
                 "Compare adjacent motion frames {} and {}: {error}",
                 pair[0].display(),

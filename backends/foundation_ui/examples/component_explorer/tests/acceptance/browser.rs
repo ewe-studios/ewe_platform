@@ -79,6 +79,111 @@ pub(crate) fn click(page: &Page<'_>, name: &str) {
     control.click().unwrap();
 }
 
+/// Assert that `selector` matches a rendered, visible, non-occluded control in the live DOM.
+#[allow(dead_code)]
+pub(crate) fn assert_rendered_control(page: &Page<'_>, selector: &str) {
+    let quoted = serde_json::to_string(selector)
+        .unwrap_or_else(|error| panic!("Encode selector {selector}: {error}"));
+    let script = format!(
+        "(() => {{ \
+            const el = document.querySelector({quoted}); \
+            if (!el) return {{ ok: false, reason: 'element not found' }}; \
+            el.scrollIntoView({{ block: 'center', inline: 'center' }}); \
+            const style = getComputedStyle(el); \
+            if (style.display === 'none') return {{ ok: false, reason: 'display is none' }}; \
+            if (style.visibility !== 'visible') return {{ ok: false, reason: 'visibility is ' + style.visibility }}; \
+            const opacity = parseFloat(style.opacity || '1'); \
+            if (!(opacity > 0)) return {{ ok: false, reason: 'opacity is ' + style.opacity }}; \
+            const rect = el.getBoundingClientRect(); \
+            if (!(rect.width > 0 && rect.height > 0)) {{ \
+                return {{ ok: false, reason: 'empty bounds ' + rect.width + 'x' + rect.height }}; \
+            }} \
+            const cx = rect.left + rect.width / 2; \
+            const cy = rect.top + rect.height / 2; \
+            const hit = document.elementFromPoint(cx, cy); \
+            if (!hit) {{ \
+                return {{ ok: false, reason: 'elementFromPoint returned null at (' + Math.round(cx) + ',' + Math.round(cy) + ')' }}; \
+            }} \
+            if (hit !== el && !el.contains(hit)) {{ \
+                const hitDesc = hit.tagName.toLowerCase() \
+                    + (hit.id ? '#' + hit.id : '') \
+                    + (hit.className && typeof hit.className === 'string' ? '.' + hit.className.trim().split(/\\s+/).join('.') : ''); \
+                return {{ ok: false, reason: 'occluded at center by ' + hitDesc }}; \
+            }} \
+            return {{ ok: true }}; \
+        }})()"
+    );
+    let result = page
+        .eval(&script)
+        .unwrap_or_else(|error| panic!("Check rendered control {selector}: {error}"));
+    let ok = result
+        .get("ok")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    if !ok {
+        let reason = result
+            .get("reason")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("unknown render failure");
+        panic!("Control {selector} failed rendered visibility check: {reason}");
+    }
+}
+
+/// Navigate directly to `/components/<slug>` and assert that the target panel renders cleanly.
+#[allow(dead_code)]
+pub(crate) fn open_component_route(page: &Page<'_>, address: &str, slug: &str, panel_key: &str) {
+    let trimmed = slug.trim_start_matches('/');
+    let url = format!("{address}/components/{trimmed}");
+    page.goto(&url)
+        .unwrap_or_else(|error| panic!("Navigate to component route {url}: {error}"));
+    wait_until_ready(page);
+    read(page, "panel-title", panel_key);
+    assert_rendered_control(page, "#panel-title");
+}
+
+/// Assert that the active page logged zero uncaught exceptions or console errors.
+pub(crate) fn assert_no_browser_errors(page: &Page<'_>, context: &str) {
+    let script_errors = page.script_errors().expect("Read browser script errors");
+    assert!(
+        script_errors.is_empty(),
+        "Unexpected page script errors during {context}: {script_errors:?}"
+    );
+    let cdp_console_errors = page.console_errors().expect("Read browser console errors");
+    assert!(
+        cdp_console_errors.is_empty(),
+        "Unexpected browser console errors during {context}: {cdp_console_errors:?}"
+    );
+    let console_errors = page
+        .eval("window.__eweConsoleErrors || []")
+        .expect("Read captured console.error calls");
+    let entries = console_errors
+        .as_array()
+        .expect("Captured console errors must be a JSON array");
+    assert!(
+        entries.is_empty(),
+        "Unexpected console.error calls during {context}: {entries:?}"
+    );
+}
+
+fn install_console_error_hook(page: &Page<'_>) {
+    page.add_init_script(
+        r"
+        window.__eweConsoleErrors = [];
+        const originalError = console.error.bind(console);
+        console.error = (...args) => {
+            window.__eweConsoleErrors.push(args.map((item) => {
+                if (item && typeof item === 'object') {
+                    try { return JSON.stringify(item); } catch (_) { return String(item); }
+                }
+                return String(item);
+            }).join(' '));
+            originalError(...args);
+        };
+        ",
+    )
+    .expect("Install console error hook");
+}
+
 fn open_stories(page: &Page<'_>) {
     let section = page.locator("#story-section");
     if !section.is_visible().unwrap() {
@@ -136,7 +241,9 @@ pub(super) fn with_browser(
         .test_profile(profile);
     let browser = BrowserDriver::launch(config).unwrap();
     let page = browser.new_page().unwrap();
+    install_console_error_hook(&page);
     check(&browser, &page, address);
+    assert_no_browser_errors(&page, address);
     drop(page);
     browser.close().expect("Close the isolated browser");
 }
