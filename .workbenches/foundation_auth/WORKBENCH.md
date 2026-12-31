@@ -10,8 +10,9 @@ stack: [rust]
 ## Purpose
 
 See [GOAL.md](GOAL.md).
-This workbench holds the moved `98-foundation-auth-platform` specification.
-It guides external authentication and secrets research for `foundation_auth` and a future `foundation_secrets` crate.
+This workbench owns both `foundation_auth` and `foundation_secrets`, plus authentication email delivery in `foundation_email`.
+Both crates share secret vault pointers, `SecretBag` loading, Cloudflare Workers boundaries, and `ewe_sandbox` deployment workflows.
+It holds the moved `98-foundation-auth-platform` specification and guides both crates through Release 01 closure.
 
 ## Order
 
@@ -72,8 +73,10 @@ Resolve paths from the `.agents/ewe-skills/skills/` directory.
 
 ## Current focus
 
-Story `00-platform-ownership`, `02-company-access`, and `03-company-application-sign-in` implementation and technical plans are linked to `multitenancy_specs`.
-Tasks `01-map-the-feature-matrix` and `02-external-auth-and-secrets-research` are complete.
+Pull Request (PR) `#3064` merges Waves 1 through 4 into `master`.
+PR `#3090` carries Waves 5 through 9 (`foundation_secrets`, isolated vaults, Worker, Command-Line Interface (CLI), Welcome SuperAdmin gate, `Binding::SendEmail`, and social adapters) into `master`.
+Next waves unify `foundation_auth` and `foundation_secrets` in the three-Worker hybrid runtime, `SecretBag`, `ewe_sandbox` manifest auto-discovery, and Release 01 story closure.
+See [progress.md](progress.md) for the complete handover plan, locked decisions, open questions, and ordered remaining waves.
 
 ## Notes
 

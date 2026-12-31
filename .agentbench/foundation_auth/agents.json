@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 257,
+  "revision": 261,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -1865,6 +1865,35 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "sync-master-and-open-pr": {
+      "name": "sync-master-and-open-pr",
+      "record": "workers/sync-master-and-open-pr.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Merge origin/master into foundation_auth preserving all master CI fixes and Waves 5-9 changes, verify affected crates and CI plan, and report readiness for PR",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "ac320d33-8ef4-47ac-9863-3449a796a5ea",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -1879,9 +1908,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 129,
-    "last_event": 64,
-    "reviewed_through": 64,
+    "sequence": 131,
+    "last_event": 65,
+    "reviewed_through": 65,
     "remaining_work": "none",
     "events": []
   },
@@ -1892,7 +1921,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 62,
+    "revision": 63,
     "resume_required": true,
     "pending": false,
     "history": [],
