@@ -294,7 +294,9 @@ mod popover_examples {
             let state = &document.panel_state.overlays.popover;
             let active = state.active(site);
             match event.event_name.as_str() {
-                "change" | "submit" if active == Some("popover-edit") && owns("popover-input") => {
+                "input" | "change" | "submit"
+                    if active == Some("popover-edit") && owns("popover-input") =>
+                {
                     document
                         .panel_state
                         .overlays
@@ -303,7 +305,9 @@ mod popover_examples {
                         .clone_from(&event.input_value);
                     return Ok(());
                 }
-                "change" | "submit" if active == Some("popover-list") && owns("popover-search") => {
+                "input" | "change" | "submit"
+                    if active == Some("popover-list") && owns("popover-search") =>
+                {
                     if event.event_name == "submit" {
                         document.panel_state.overlays.popover.close(site);
                     } else {

@@ -1,4 +1,4 @@
-//! Desktop GPUI visual acceptance tests for the Component Explorer shell.
+//! Desktop Graphical Processing Unit Interface (GPUI) visual tests for `Shell`.
 //!
 //! Co-located golden reference captures live in
 //! `tests/visuals/shell/desktop_gpui/references/`.
@@ -11,7 +11,7 @@ use foundation_ui_native::inspect::visual::{
 
 use crate::harness::visuals_root;
 
-const DESKTOP_SHELL_SECTIONS: [(&str, VisualCrop); 7] = [
+const DESKTOP_SHELL_SECTIONS: [(&str, VisualCrop); 11] = [
     ("header-light", VisualCrop::new(0, 0, 1280, 64)),
     ("header-dark", VisualCrop::new(0, 0, 1280, 64)),
     ("home-catalog-light", VisualCrop::new(0, 64, 1280, 800)),
@@ -19,6 +19,13 @@ const DESKTOP_SHELL_SECTIONS: [(&str, VisualCrop); 7] = [
     ("search-datepicker-light", VisualCrop::new(0, 64, 1280, 420)),
     ("detail-datepicker-light", VisualCrop::new(0, 0, 1280, 864)),
     ("detail-datepicker-dark", VisualCrop::new(0, 0, 1280, 864)),
+    ("boards-row-light", VisualCrop::new(270, 160, 860, 460)),
+    ("freq-section-light", VisualCrop::new(270, 640, 860, 220)),
+    ("motion-section-light", VisualCrop::new(270, 880, 860, 280)),
+    (
+        "boundary-section-light",
+        VisualCrop::new(270, 1180, 860, 200),
+    ),
 ];
 
 fn build_desktop_gpui_shell_specs() -> Vec<(StillVisualSpec, VisualCrop)> {

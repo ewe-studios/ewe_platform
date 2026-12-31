@@ -103,6 +103,9 @@ function finishRequest(builder, request, stream, sequence) {
 }
 
 function isCheckedControlChange(element, type) {
+  if (type === "change" && element?.tagName === "BUTTON" && element.classList?.contains("ewe-toggle-button")) {
+    return true;
+  }
   return type === "change" && element?.tagName === "INPUT" &&
     element.type === "checkbox" &&
     (element.classList?.contains("ewe-toggle") || element.classList?.contains("ewe-checkbox"));

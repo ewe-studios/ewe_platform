@@ -547,6 +547,82 @@ struct EwePercentMaxWidthLayout: Layout {
   }
 }
 
+/// Horizontal or vertical separator line with optional dashed style and centered label.
+@MainActor struct EweSeparatorView<Label: View>: View {
+  let vertical: Bool
+  let dashed: Bool
+  let color: Color
+  let hasLabel: Bool
+  @ViewBuilder let label: () -> Label
+
+  @ViewBuilder
+  private func rule() -> some View {
+    if dashed {
+      EweSeparatorLineShape(vertical: vertical)
+        .stroke(color, style: StrokeStyle(lineWidth: 1, dash: [4, 2]))
+        .frame(
+          minWidth: vertical ? 1 : 0,
+          maxWidth: vertical ? 1 : .infinity,
+          minHeight: vertical ? 0 : 1,
+          maxHeight: vertical ? .infinity : 1
+        )
+    } else {
+      Rectangle()
+        .fill(color)
+        .frame(
+          minWidth: vertical ? 1 : 0,
+          maxWidth: vertical ? 1 : .infinity,
+          minHeight: vertical ? 0 : 1,
+          maxHeight: vertical ? .infinity : 1
+        )
+    }
+  }
+
+  var body: some View {
+    if vertical {
+      VStack(spacing: 0) {
+        rule()
+        if hasLabel {
+          label()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .fixedSize()
+          rule()
+        }
+      }
+      .frame(minHeight: 12)
+    } else {
+      HStack(spacing: 0) {
+        rule()
+        if hasLabel {
+          label()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .fixedSize()
+          rule()
+        }
+      }
+      .frame(maxWidth: .infinity)
+    }
+  }
+}
+
+private struct EweSeparatorLineShape: Shape {
+  let vertical: Bool
+
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    if vertical {
+      path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+      path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+    } else {
+      path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+      path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+    }
+    return path
+  }
+}
+
 /// Circular progress ring rendered with SwiftUI Circle().trim.
 @MainActor struct EweProgressRing: View {
   let percent: Double

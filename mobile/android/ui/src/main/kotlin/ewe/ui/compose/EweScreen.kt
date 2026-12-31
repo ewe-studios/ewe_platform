@@ -410,7 +410,7 @@ private fun RenderContent(
         "menu-entries" in classes ||
             "accordion-menu" in classes ||
             "button-demo-menu" in classes ||
-            "kit-menu-popup" in classes
+            ("kit-menu-popup" in classes && "diff-frame-surface" !in classes)
         )
     val isComboboxPopup = record.kind == NodeKind.STACK && !insideMenuPopup && "kit-combo-popup" in classes
     val isFloatingPopup = record.kind == NodeKind.STACK && !insideMenuPopup && !isComboboxPopup && (
@@ -482,25 +482,42 @@ private fun RenderContent(
                     mod.sizeProp(heightProp, false)
                 }
             }
-        val isMaterialCalendarExpand = isMaterial && LocalInsidePickerDialog.current && (
-            ("kit-dp-cal" in classes && "kit-dp-cal-2" !in classes) ||
-                ("kit-calendar-grids" in classes && "kit-dp-grids-2" !in classes) ||
-                ("kit-calendar-nav" in classes && "kit-dp-nav-2" !in classes) ||
+        val isMaterialCalendarExpand = isMaterial && (
+            ("kit-calendar" in classes && "kit-calendar-wide" !in classes) ||
+                ("kit-dp-cal" in classes && "kit-dp-cal-2" !in classes) ||
+                ("kit-calendar-grids" in classes && "kit-dp-grids-2" !in classes && (!narrow || "kit-calendar-wide" !in classes)) ||
+                ("kit-calendar-nav" in classes && "kit-dp-nav-2" !in classes && (!narrow || "kit-calendar-wide-nav" !in classes)) ||
                 "kit-calendar-month" in classes ||
                 "calendar-day-grid" in classes ||
                 "calendar-day-row" in classes ||
-                "kit-dp-cal-col" in classes ||
-                "kit-dp-popup-body" in classes ||
-                "kit-dp-popup-row" in classes ||
-                "kit-dp-presets" in classes
+                "kit-calendar-picker" in classes ||
+                "calendar-picker-months" in classes ||
+                "calendar-picker-years" in classes ||
+                (LocalInsidePickerDialog.current && (
+                    "kit-dp-cal-col" in classes ||
+                        "kit-dp-popup-body" in classes ||
+                        "kit-dp-popup-row" in classes ||
+                        "kit-dp-presets" in classes
+                    ))
+            )
+        val isCalendarSingleLineTitle = "kit-calendar-title" in classes || "kit-calendar-title-slot" in classes
+        val isNarrowWideCalendar = narrow && (
+            "kit-calendar-wide" in classes ||
+                "kit-calendar-scroll" in classes ||
+                "kit-calendar-wide-nav" in classes ||
+                "kit-calendar-picker" in classes ||
+                "calendar-picker-months" in classes ||
+                "calendar-picker-years" in classes
             )
         val isMaterialCalendarDaySize = isMaterial && "calendar-month-day" in classes
-        val isMaterialCalendarOutsideSize = isMaterial && LocalInsidePickerDialog.current &&
+        val isMaterialCalendarOutsideSize = isMaterial &&
             ("kit-calendar-weekday" in classes || "calendar-adjacent" in classes || "calendar-outside" in classes)
-        if (isMaterialCalendarExpand) {
+        if (isMaterialCalendarExpand || isNarrowWideCalendar) {
             m = m.fillMaxWidth()
         } else if (isMaterialCalendarDaySize) {
             m = m.requiredSize(40.dp)
+        } else if (isCalendarSingleLineTitle) {
+            m = m.wrapContentWidth(unbounded = false)
         } else if (record.props[PropId.WIDTH] == null && !("picker-tile" in classes) && !isMaterialCalendarOutsideSize) {
             when {
                 appearance.fillWidth -> m = m.fillMaxWidth()
@@ -534,6 +551,10 @@ private fun RenderContent(
                             "kit-combo-search-bar" in classes ||
                             "kit-combo-search" in classes ||
                             "kit-combo-row" in classes
+                        val isFlexibleEditorBar = narrow && (
+                            "editor-tabs" in classes ||
+                                "editor-toolbar" in classes
+                            )
                         m = if (isListRow) {
                             m.heightIn(min = maxOf(h.dp, 36.dp))
                         } else if (isFlexibleCombo) {
@@ -543,7 +564,7 @@ private fun RenderContent(
                                 h.dp
                             }
                             m.heightIn(min = minH)
-                        } else if (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack)) {
+                        } else if (isFlexibleEditorBar || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack))) {
                             m.heightIn(min = h.dp)
                         } else {
                             m.height(h.dp)
@@ -643,6 +664,15 @@ private fun RenderContent(
         "kit-empty-outline-panel" in classes ||
         "kit-empty-constrained-panel" in classes ||
         "form-name-group" in classes
+    val parentClasses = parent?.props?.get(PropId.UTILITY_CLASSES)?.label?.split(' ').orEmpty()
+    val isCalendarPickerOption = "kit-calendar-trigger" in classes &&
+        "calendar-month-day" !in classes &&
+        ("calendar-picker-months" in parentClasses || "calendar-picker-years" in parentClasses)
+    val isCalendarTriggerSelected = "kit-calendar-trigger" in classes &&
+        "kit-calendar-arrow" !in classes &&
+        "calendar-month-day" !in classes &&
+        "selected-face" in classes &&
+        record.flag(PropId.CHECKED)
     val isMaterialCalendarDay = isMaterial && "calendar-month-day" in classes
     val isMaterialCalendarSelected = isMaterialCalendarDay &&
         ("calendar-selected" in classes || record.flag(PropId.CHECKED))
@@ -652,6 +682,7 @@ private fun RenderContent(
     val isMaterialCalendarToday = isMaterialCalendarDay &&
         !isMaterialCalendarSelected &&
         "calendar-today" in classes
+    val isMaterialCalendarCard = isMaterial && "kit-calendar" in classes && "kit-dp-cal" !in classes
     val isMaterialDatePreset = isMaterial && "kit-dp-preset" in classes
     val isMaterialTimeSegments = isMaterial && record.kind == NodeKind.STACK && "time-segments" in classes
     val isMaterialTimeSegment = isMaterial && "time-segment" in classes
@@ -661,6 +692,9 @@ private fun RenderContent(
     val joinedShape = joinedButtonShape(classes, appearance.radius ?: 6f, isMaterial)
     val shape = when {
         isMaterialCalendarDay -> CircleShape
+        isCalendarTriggerSelected -> RoundedCornerShape(if (isMaterial) 20.dp else 6.dp)
+        isCalendarPickerOption -> RoundedCornerShape(if (isMaterial) 20.dp else 6.dp)
+        isMaterialCalendarCard -> RoundedCornerShape(16.dp)
         isMaterialTimeSegment -> RoundedCornerShape(8.dp)
         isMaterialDatePreset -> RoundedCornerShape(20.dp)
         insideMenuPopup && styledButton -> RoundedCornerShape(if (isMaterial) 12.dp else 6.dp)
@@ -678,6 +712,13 @@ private fun RenderContent(
         isMaterialCalendarSelected -> MaterialTheme.colorScheme.primary
         isMaterialCalendarInRange -> MaterialTheme.colorScheme.secondaryContainer
         isMaterialCalendarDay -> Color.Transparent
+        isCalendarTriggerSelected -> when {
+            isMaterial && isCalendarPickerOption -> MaterialTheme.colorScheme.primary
+            isMaterial -> MaterialTheme.colorScheme.secondaryContainer
+            isCalendarPickerOption -> if (dark) Color(0xFFFAFAFA) else Color(0xFF171717)
+            else -> if (dark) Color(0xFF222222) else Color(0xFFF5F5F5)
+        }
+        isMaterialCalendarCard -> if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow
         isMaterialTimeSegments -> Color.Transparent
         isMaterialTimePeriod -> MaterialTheme.colorScheme.tertiaryContainer
         isMaterialTimeHour -> MaterialTheme.colorScheme.primaryContainer
@@ -720,7 +761,11 @@ private fun RenderContent(
     }
     val resolvedBorderSpec: BorderSpec? = when {
         isMaterialCalendarToday -> BorderSpec(
-            color = MaterialTheme.colorScheme.primary,
+            color = if (!enabled || "calendar-disabled" in classes) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.38f)
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
             top = 1f,
             bottom = 1f,
             left = 1f,
@@ -754,6 +799,15 @@ private fun RenderContent(
             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         isMaterialCalendarToday -> MaterialTheme.colorScheme.primary
         isMaterialCalendarDay -> MaterialTheme.colorScheme.onSurface
+        isCalendarTriggerSelected -> when {
+            isMaterial && isCalendarPickerOption -> MaterialTheme.colorScheme.onPrimary
+            isMaterial -> MaterialTheme.colorScheme.onSecondaryContainer
+            isCalendarPickerOption -> if (dark) Color(0xFF171717) else Color(0xFFFAFAFA)
+            else -> if (dark) Color(0xFFFAFAFA) else Color(0xFF171717)
+        }
+        isMaterial && "kit-calendar-trigger" in classes ->
+            if (!enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            else MaterialTheme.colorScheme.onSurface
         isMaterialTimePeriod -> MaterialTheme.colorScheme.onTertiaryContainer
         isMaterialTimeHour -> MaterialTheme.colorScheme.onPrimaryContainer
         isMaterialTimeSegment -> MaterialTheme.colorScheme.onSurface
@@ -897,6 +951,7 @@ private fun RenderContent(
                         val align = record.props[PropId.ALIGN]?.label
                         val nodes = record.children.mapNotNull(store::record)
                         val isProgressRing = record.kind == NodeKind.STACK && "progress-ring" in classes
+                        val isSeparator = record.kind == NodeKind.STACK && "separator" in classes
                         val isHighlightedInline = record.kind == NodeKind.STACK && "label-highlighted" in classes &&
                             nodes.isNotEmpty() && nodes.all { it.kind == NodeKind.TEXT }
                         val isBadgeStack = record.kind == NodeKind.STACK && "badge" in classes && nodes.size >= 2 &&
@@ -1037,6 +1092,17 @@ private fun RenderContent(
                             }
                         } else if (isProgressRing) {
                             ProgressRingView(record, appearance, m, children)
+                        } else if (isSeparator) {
+                            SeparatorView(
+                                record = record,
+                                classes = classes,
+                                appearance = appearance,
+                                isMaterial = isMaterial,
+                                dark = dark,
+                                modifier = m,
+                                hasLabel = record.children.isNotEmpty(),
+                                children = children,
+                            )
                         } else if (isHighlightedInline) {
                             val defaultColor = appearance.foreground ?: LocalContentColor.current
                             val annotated = buildAnnotatedString {
@@ -1215,6 +1281,12 @@ private fun RenderContent(
                             resolvedTriggerBorder?.let { spec ->
                                 boxModifier = boxModifier.eweBorder(spec, triggerShape)
                             }
+                            val isMenuCheckbox = "menu-checkbox" in combinedTriggerClasses ||
+                                "kit-menu-checkable" in combinedTriggerClasses ||
+                                triggerAppearance.menuCheckedSymbol != null
+                            val isCheckedFlag = buttonTrigger.flag(PropId.CHECKED)
+                            val hasCheckedProp = buttonTrigger.props.containsKey(PropId.CHECKED)
+                            val triggerRole = if (isMenuCheckbox) Role.Checkbox else Role.Button
                             if (triggerName != null) {
                                 boxModifier = boxModifier.testTag(triggerName).semantics { testTagsAsResourceId = true }
                             }
@@ -1224,13 +1296,17 @@ private fun RenderContent(
                             val triggerClipShape = if (isTriggerDismiss) CircleShape else triggerShape
                             boxModifier = boxModifier
                                 .clip(triggerClipShape)
+                                .clickable(enabled = triggerEnabled, role = triggerRole, onClick = onTriggerTap)
                                 .semantics(mergeDescendants = true) {
                                     if (triggerLabel.isNotBlank()) contentDescription = triggerLabel
-                                    role = Role.Button
+                                    role = triggerRole
                                     if (!triggerEnabled) disabled()
-                                    if (buttonTrigger.flag(PropId.CHECKED)) selected = true
+                                    if (isMenuCheckbox) {
+                                        toggleableState = if (isCheckedFlag) ToggleableState.On else ToggleableState.Off
+                                    } else if (hasCheckedProp) {
+                                        selected = isCheckedFlag
+                                    }
                                 }
-                                .clickable(enabled = triggerEnabled, role = Role.Button, onClick = onTriggerTap)
                             if (triggerAppearance.paddingInsets.isNonZero) {
                                 val padValues = if (!triggerHasFaceText) {
                                     PaddingValues(4.dp)
@@ -1257,13 +1333,18 @@ private fun RenderContent(
                                 triggerAppearance.alignItems == "center" ||
                                 (triggerAppearance.width != null && triggerAppearance.height != null) ||
                                 isFixedIconTrigger
-                            val triggerContentColor = when {
+                            val baseTriggerColor = when {
                                 !isMaterial -> triggerAppearance.foreground ?: LocalContentColor.current
                                 isTriggerPrimary -> MaterialTheme.colorScheme.onPrimary
                                 isTriggerSecondary -> MaterialTheme.colorScheme.onSecondaryContainer
                                 keepTriggerPalette -> triggerAppearance.foreground ?: LocalContentColor.current
                                 isTriggerDanger && triggerAppearance.border == null -> MaterialTheme.colorScheme.onErrorContainer
                                 else -> triggerAppearance.foreground ?: LocalContentColor.current
+                            }
+                            val triggerContentColor = if (!triggerEnabled && "kit-calendar-arrow" in combinedTriggerClasses) {
+                                baseTriggerColor.copy(alpha = 0.38f)
+                            } else {
+                                baseTriggerColor
                             }
                             Box(
                                 boxModifier,
@@ -1794,7 +1875,6 @@ private fun RenderContent(
                                             child.props[PropId.UTILITY_CLASSES]?.label?.contains("picker-tile") == true
                                         }
                                         val isMaterialCalendarSevenColRow = isMaterial &&
-                                            LocalInsidePickerDialog.current &&
                                             orderedFlow.size == 7 && (
                                                 "calendar-day-row" in classes ||
                                                     orderedFlow.any { child ->
@@ -1807,9 +1887,9 @@ private fun RenderContent(
                                                     }
                                                 )
                                         val isMaterialCalendarNavRow = isMaterial &&
-                                            LocalInsidePickerDialog.current &&
                                             "kit-calendar-nav" in classes &&
-                                            "kit-dp-nav-2" !in classes
+                                            "kit-dp-nav-2" !in classes &&
+                                            (!narrow || "kit-calendar-wide-nav" !in classes)
                                         val effectiveRowArrangement = when {
                                             isMaterialCalendarNavRow -> Arrangement.SpaceBetween
                                             isMaterialCalendarSevenColRow -> Arrangement.spacedBy(0.dp)
@@ -1895,57 +1975,166 @@ private fun RenderContent(
                                     } else {
                                         flowNodes
                                     }
-                                    Column(
-                                        flowMod,
-                                        verticalArrangement = effectiveVerticalArrangement,
-                                        horizontalAlignment =
-                                            when {
-                                                isCarouselControlsY || (isMaterial && "kit-dp-cal-col" in classes) -> Alignment.CenterHorizontally
-                                                crossAlign?.lowercase() == "center" -> Alignment.CenterHorizontally
-                                                crossAlign?.lowercase() == "end" -> Alignment.End
-                                                else -> Alignment.Start
-                                            },
-                                    ) {
-                                        NamedForm(record) {
-                                            var idx = 0
-                                            while (idx < orderedVerticalFlow.size) {
-                                                val childRecord = orderedVerticalFlow[idx]
-                                                val childIdName = childRecord.props[PropId.ID]?.label.orEmpty()
-                                                val nextRecord = orderedVerticalFlow.getOrNull(idx + 1)
-                                                val nextIdName = nextRecord?.props?.get(PropId.ID)?.label.orEmpty()
-                                                if (childIdName.endsWith("-row-featured") && nextIdName.endsWith("-row-last") && nextRecord != null) {
-                                                    val combinedTiles = childRecord.children.mapNotNull(store::record) +
-                                                        nextRecord.children.mapNotNull(store::record)
-                                                    Row(
-                                                        Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
+                                    val narrowWideNav = if (narrow && "kit-calendar-wide" in classes) {
+                                        orderedVerticalFlow.firstOrNull {
+                                            "kit-calendar-wide-nav" in it.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+                                        }
+                                    } else null
+                                    val narrowWideGrids = if (narrow && "kit-calendar-wide" in classes) {
+                                        orderedVerticalFlow.firstOrNull {
+                                            "kit-calendar-grids" in it.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+                                        }
+                                    } else null
+                                    if (narrowWideNav != null && narrowWideGrids != null) {
+                                        val navChildren = narrowWideNav.children.mapNotNull(store::record)
+                                        val prevNode = navChildren.firstOrNull()
+                                        val nextNode = navChildren.lastOrNull()?.takeIf { it.id != prevNode?.id }
+                                        val selectorsNode = navChildren.getOrNull(1)
+                                        val titleHolder = selectorsNode?.children?.mapNotNull(store::record)?.firstOrNull()
+                                        val titleSlots = titleHolder?.children?.mapNotNull(store::record).orEmpty()
+                                        val monthNodes = narrowWideGrids.children.mapNotNull(store::record)
+                                        Column(
+                                            flowMod.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            NamedForm(record) {
+                                                Row(
+                                                    Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    if (prevNode != null) {
+                                                        key(prevNode.renderIdentity) {
+                                                            RenderNode(store, bridge, prevNode.id, style)
+                                                        }
+                                                    }
+                                                    Box(
+                                                        Modifier.weight(1f),
+                                                        contentAlignment = Alignment.Center,
                                                     ) {
-                                                        combinedTiles.forEach { tile ->
-                                                            key(tile.renderIdentity) {
-                                                                RenderNode(
-                                                                    store,
-                                                                    bridge,
-                                                                    tile.id,
-                                                                    style,
-                                                                    Modifier.weight(1f).aspectRatio(1f),
-                                                                )
+                                                        titleSlots.firstOrNull()?.let { slot ->
+                                                            key(slot.renderIdentity) {
+                                                                RenderNode(store, bridge, slot.id, style)
                                                             }
                                                         }
                                                     }
-                                                    idx += 2
+                                                    if (nextNode != null) {
+                                                        key(nextNode.renderIdentity) {
+                                                            RenderNode(store, bridge, nextNode.id, style)
+                                                        }
+                                                    }
+                                                }
+                                                monthNodes.forEachIndexed { monthIdx, monthNode ->
+                                                    if (monthIdx > 0) {
+                                                        Spacer(Modifier.height(6.dp))
+                                                        titleSlots.getOrNull(monthIdx)?.let { slot ->
+                                                            Box(
+                                                                Modifier.fillMaxWidth(),
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                key(slot.renderIdentity) {
+                                                                    RenderNode(store, bridge, slot.id, style)
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    val monthMod = if (isMaterial) Modifier.fillMaxWidth() else Modifier
+                                                    key(monthNode.renderIdentity) {
+                                                        RenderNode(store, bridge, monthNode.id, style, monthMod)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        val gridCols = appearance.gridColumns?.takeIf { it > 1 }
+                                        val isVerticalAlertFooter = "alert-dialog-footer" in classes
+                                        val columnMod = if (isVerticalAlertFooter) flowMod.fillMaxWidth() else flowMod
+                                        Column(
+                                            columnMod,
+                                            verticalArrangement = effectiveVerticalArrangement,
+                                            horizontalAlignment =
+                                                when {
+                                                    isCarouselControlsY || (isMaterial && "kit-dp-cal-col" in classes) -> Alignment.CenterHorizontally
+                                                    crossAlign?.lowercase() == "center" -> Alignment.CenterHorizontally
+                                                    crossAlign?.lowercase() == "end" -> Alignment.End
+                                                    else -> Alignment.Start
+                                                },
+                                        ) {
+                                            NamedForm(record) {
+                                                if (gridCols != null) {
+                                                    val rowGap = gap.coerceAtLeast(4.dp)
+                                                    orderedVerticalFlow.chunked(gridCols).forEach { rowItems ->
+                                                        Row(
+                                                            Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.spacedBy(rowGap),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                        ) {
+                                                            rowItems.forEach { cell ->
+                                                                Box(
+                                                                    Modifier.weight(1f),
+                                                                    contentAlignment = Alignment.Center,
+                                                                ) {
+                                                                    key(cell.renderIdentity) {
+                                                                        RenderNode(store, bridge, cell.id, style, Modifier.fillMaxWidth())
+                                                                    }
+                                                                }
+                                                            }
+                                                            repeat(gridCols - rowItems.size) {
+                                                                Spacer(Modifier.weight(1f))
+                                                            }
+                                                        }
+                                                    }
                                                 } else {
-                                                    val childAlignSelf = NodeAppearance(childRecord, style, dark, narrow).alignSelf
-                                                    val childMod = when (childAlignSelf?.lowercase()) {
-                                                        "start" -> Modifier.align(Alignment.Start)
-                                                        "center" -> Modifier.align(Alignment.CenterHorizontally)
-                                                        "end" -> Modifier.align(Alignment.End)
-                                                        else -> Modifier
+                                                    var idx = 0
+                                                    while (idx < orderedVerticalFlow.size) {
+                                                        val childRecord = orderedVerticalFlow[idx]
+                                                        val childIdName = childRecord.props[PropId.ID]?.label.orEmpty()
+                                                        val nextRecord = orderedVerticalFlow.getOrNull(idx + 1)
+                                                        val nextIdName = nextRecord?.props?.get(PropId.ID)?.label.orEmpty()
+                                                        if (childIdName.endsWith("-row-featured") && nextIdName.endsWith("-row-last") && nextRecord != null) {
+                                                            val combinedTiles = childRecord.children.mapNotNull(store::record) +
+                                                                nextRecord.children.mapNotNull(store::record)
+                                                            Row(
+                                                                Modifier.fillMaxWidth(),
+                                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                            ) {
+                                                                combinedTiles.forEach { tile ->
+                                                                    key(tile.renderIdentity) {
+                                                                        RenderNode(
+                                                                            store,
+                                                                            bridge,
+                                                                            tile.id,
+                                                                            style,
+                                                                            Modifier.weight(1f).aspectRatio(1f),
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }
+                                                            idx += 2
+                                                        } else {
+                                                            val childAlignSelf = NodeAppearance(childRecord, style, dark, narrow).alignSelf
+                                                            var childMod: Modifier = when (childAlignSelf?.lowercase()) {
+                                                                "start" -> Modifier.align(Alignment.Start)
+                                                                "center" -> Modifier.align(Alignment.CenterHorizontally)
+                                                                "end" -> Modifier.align(Alignment.End)
+                                                                else -> Modifier
+                                                            }
+                                                            if (isVerticalAlertFooter) {
+                                                                childMod = childMod.fillMaxWidth()
+                                                            } else if (!LocalInsideVerticalScroll.current &&
+                                                                childRecord.kind == NodeKind.SCROLL &&
+                                                                idx < orderedVerticalFlow.lastIndex
+                                                            ) {
+                                                                childMod = childMod.weight(1f, fill = false)
+                                                            }
+                                                            key(childRecord.renderIdentity) {
+                                                                RenderNode(store, bridge, childRecord.id, style, childMod)
+                                                            }
+                                                            idx += 1
+                                                        }
                                                     }
-                                                    key(childRecord.renderIdentity) {
-                                                        RenderNode(store, bridge, childRecord.id, style, childMod)
-                                                    }
-                                                    idx += 1
                                                 }
                                             }
                                         }
@@ -2043,6 +2232,7 @@ private fun RenderContent(
                                 enabled,
                                 singleLine = true,
                                 overrideColor = resolvedButtonForeground,
+                                overrideFontSize = if (!isMaterial && isCalendarPickerOption && "calendar-picker-months" in parentClasses) 12f else null,
                             )
                         }
                         CompositionLocalProvider(
@@ -2052,10 +2242,20 @@ private fun RenderContent(
                         }
                     }
                     val isTextLinkButton = "breadcrumb-route" in classes || "external-link" in classes
-                    val buttonModifier = if (record.flag(PropId.CHECKED)) {
-                        m.semantics { selected = true }
-                    } else {
-                        m
+                    val isMenuCheckbox = "menu-checkbox" in classes ||
+                        "kit-menu-checkable" in classes ||
+                        appearance.menuCheckedSymbol != null
+                    val isCheckedFlag = record.flag(PropId.CHECKED)
+                    val hasCheckedProp = record.props.containsKey(PropId.CHECKED)
+                    val buttonRole = if (isMenuCheckbox) Role.Checkbox else Role.Button
+                    val buttonModifier = m.semantics {
+                        if (!enabled) disabled()
+                        if (isMenuCheckbox) {
+                            role = Role.Checkbox
+                            toggleableState = if (isCheckedFlag) ToggleableState.On else ToggleableState.Off
+                        } else if (hasCheckedProp) {
+                            selected = isCheckedFlag
+                        }
                     }
                     if (parent?.kind == NodeKind.SEGMENTED_CONTROL) {
                         FilterChip(
@@ -2088,6 +2288,7 @@ private fun RenderContent(
                             "picker-option" in classes
                         val buttonPadding = when {
                             isCalendarDay -> PaddingValues(0.dp)
+                            isCalendarPickerOption -> PaddingValues(horizontal = 2.dp, vertical = 6.dp)
                             isMaterialTimeSegment -> PaddingValues(horizontal = 12.dp, vertical = 2.dp)
                             isBubblePill -> PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                             isMenuItemButton && isMaterial -> PaddingValues(horizontal = 12.dp, vertical = 10.dp)
@@ -2121,6 +2322,7 @@ private fun RenderContent(
                         val showMenuCheck = appearance.menuCheckedSymbol != null && record.flag(PropId.CHECKED)
                         val minButtonHeight = when {
                             isCalendarDay -> 0.dp
+                            isCalendarPickerOption -> 36.dp
                             isMaterialTimeSegment -> 48.dp
                             isBubblePill -> 26.dp
                             isMenuItemButton && isMaterial -> 44.dp
@@ -2149,7 +2351,7 @@ private fun RenderContent(
                             buttonModifier
                                 .defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
                                 .clip(buttonClipShape)
-                                .clickable(enabled = enabled, role = Role.Button, onClick = onTap)
+                                .clickable(enabled = enabled, role = buttonRole, onClick = onTap)
                                 .padding(effectivePadding),
                             contentAlignment = buttonAlign,
                         ) {
@@ -2413,8 +2615,10 @@ private fun RenderContent(
                     InsetList(record.children, m, spacing, scroll) { RenderNode(store, bridge, it, style) }
                 NodeKind.SCROLL -> {
                     val isBothScroll = "scrollbar-both" in classes
-                    val isHorizontalScroll = appearance.scrollHorizontal ||
-                        record.props[PropId.AXIS]?.label == "Horizontal"
+                    val isHorizontalScroll = !(narrow && "kit-calendar-scroll" in classes) && (
+                        appearance.scrollHorizontal ||
+                            record.props[PropId.AXIS]?.label == "Horizontal"
+                        )
                     val hasExplicitHeight = record.props[PropId.HEIGHT] != null ||
                         appearance.height != null ||
                         "diff-frame" in classes ||
@@ -2644,6 +2848,7 @@ internal fun StyledLabel(
     enabled: Boolean,
     singleLine: Boolean = false,
     overrideColor: Color? = null,
+    overrideFontSize: Float? = null,
 ) {
     val language = LocalRenderLanguage.current
     val text = appearance.buttonSymbol ?: record.text.orEmpty()
@@ -2656,7 +2861,7 @@ internal fun StyledLabel(
         spokenText,
         color = if (enabled) overrideColor ?: appearance.foreground ?: Color.Unspecified else Color.Unspecified,
         style = appearance.font ?: LocalTextStyle.current,
-        fontSize = appearance.fontSize?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+        fontSize = (overrideFontSize ?: appearance.fontSize)?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
         fontWeight = appearance.fontWeight,
         fontFamily = appearance.fontFamily,
         letterSpacing = appearance.letterSpacing?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
@@ -3390,6 +3595,94 @@ private fun DrawingCanvas(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SeparatorView(
+    record: NodeRecord,
+    classes: List<String>,
+    appearance: NodeAppearance,
+    isMaterial: Boolean,
+    dark: Boolean,
+    modifier: Modifier,
+    hasLabel: Boolean,
+    children: @Composable () -> Unit,
+) {
+    val vertical = "separator-vertical" in classes ||
+        record.props[PropId.AXIS]?.label?.equals("vertical", ignoreCase = true) == true
+    val dashed = "separator-dashed" in classes
+    val lineColor = when {
+        isMaterial -> {
+            val custom = appearance.border?.takeIf { !it.isNeutral() }
+            custom ?: MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+        }
+        else -> appearance.border ?: if (dark) Color(0xFF5A5A66) else Color(0xFF9EA2B0)
+    }
+    if (vertical) {
+        Column(
+            modifier = modifier.defaultMinSize(minHeight = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SeparatorRule(vertical = true, dashed = dashed, color = lineColor, modifier = Modifier.weight(1f))
+            if (hasLabel) {
+                Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    children()
+                }
+                SeparatorRule(vertical = true, dashed = dashed, color = lineColor, modifier = Modifier.weight(1f))
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SeparatorRule(vertical = false, dashed = dashed, color = lineColor, modifier = Modifier.weight(1f))
+            if (hasLabel) {
+                Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    children()
+                }
+                SeparatorRule(vertical = false, dashed = dashed, color = lineColor, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeparatorRule(
+    vertical: Boolean,
+    dashed: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (!dashed) {
+        val sized = if (vertical) modifier.width(1.dp) else modifier.height(1.dp)
+        Box(sized.background(color))
+        return
+    }
+    val sized = if (vertical) modifier.width(1.dp) else modifier.height(1.dp)
+    Canvas(sized) {
+        val strokePx = 1.dp.toPx()
+        val effect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 2.dp.toPx()), 0f)
+        if (vertical) {
+            val cx = size.width / 2f
+            drawLine(
+                color = color,
+                start = Offset(cx, 0f),
+                end = Offset(cx, size.height),
+                strokeWidth = strokePx,
+                pathEffect = effect,
+            )
+        } else {
+            val cy = size.height / 2f
+            drawLine(
+                color = color,
+                start = Offset(0f, cy),
+                end = Offset(size.width, cy),
+                strokeWidth = strokePx,
+                pathEffect = effect,
+            )
         }
     }
 }

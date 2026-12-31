@@ -264,6 +264,36 @@ import SwiftUI
               .accessibilityValue("\(Int(percent.rounded()))%"))
           break
         }
+        if n.kind == .stack, classTokens.contains("separator") {
+          let vertical =
+            classTokens.contains("separator-vertical")
+            || n.props[.axis]?.description.lowercased() == "vertical"
+          let dashed = classTokens.contains("separator-dashed")
+          let dark = colorScheme == .dark
+          let lineColor: Color = {
+            if designStyle == .appleIOS {
+              #if os(iOS)
+                return Color(uiColor: .label).opacity(dark ? 0.30 : 0.28)
+              #else
+                return Color.primary.opacity(dark ? 0.30 : 0.28)
+              #endif
+            }
+            return resolved.borderColor
+              ?? EweTheme.color(dark ? "#5A5A66" : "#9EA2B0")
+              ?? Color.secondary.opacity(0.5)
+          }()
+          content = AnyView(
+            EweSeparatorView(
+              vertical: vertical,
+              dashed: dashed,
+              color: lineColor,
+              hasLabel: !childRecords.isEmpty
+            ) {
+              screen.children(n)
+            }
+          )
+          break
+        }
         if n.kind == .stack, classTokens.contains("spinner-ring"), childRecords.isEmpty {
           let strokeColor = resolved.color ?? Color.accentColor
           content = AnyView(
@@ -1308,29 +1338,48 @@ import SwiftUI
           Color.clear.frame(width: 0, height: 0).accessibilityElement(children: .ignore)
             .accessibilityLabel("Unsupported content"))
       }
-      let identified: AnyView
-      switch n.kind {
-      case .list, .stack, .overlay, .scroll, .bottomSheet, .toolbar, .select, .combobox, .command,
-        .rangeSlider:
-        identified = AnyView(content.accessibilityElement(children: .contain))
-      default: identified = content
-      }
-      let styled = identified.modifier(
+      let styledBase = content.modifier(
         EweNodeStyle(
           theme: screen.theme, node: n, sizeNode: !isGrowSpacer && !isCarouselViewport,
           applyPadding: n.kind != .button))
         .disabled(n.props[.enabled] == .bool(false))
+      let identified: AnyView
+      switch n.kind {
+      case .list, .stack, .overlay, .scroll, .bottomSheet, .toolbar, .select, .combobox, .command,
+        .rangeSlider:
+        identified = AnyView(styledBase.accessibilityElement(children: .contain))
+      default:
+        identified = AnyView(styledBase)
+      }
+      let styled = identified
         .accessibilityIdentifier(n.props[.id]?.description ?? "ewe-node-\(n.id)")
       let accessible: AnyView
       if case .text(let label) = n.props[.a11yLabel] {
+        let preservesVisibleText: String? = {
+          guard let visibleText = n.text, !visibleText.isEmpty, visibleText != label else {
+            return nil
+          }
+          switch n.kind {
+          case .button, .text:
+            return visibleText
+          default:
+            return nil
+          }
+        }()
+        let withVisibleValue: AnyView =
+          if let visibleText = preservesVisibleText {
+            AnyView(styled.accessibilityValue(visibleText))
+          } else {
+            AnyView(styled)
+          }
         #if os(iOS)
           if n.kind == .button {
-            accessible = AnyView(styled.modifier(CommandLabel(label: label)))
+            accessible = AnyView(withVisibleValue.modifier(CommandLabel(label: label)))
           } else {
-            accessible = AnyView(styled.accessibilityLabel(label))
+            accessible = AnyView(withVisibleValue.accessibilityLabel(label))
           }
         #else
-          accessible = AnyView(styled.accessibilityLabel(label))
+          accessible = AnyView(withVisibleValue.accessibilityLabel(label))
         #endif
       } else {
         accessible = AnyView(styled)

@@ -1406,7 +1406,7 @@ fn panel_detail<const SERVER: bool>(
             <Stack id="component-panel" class="explorer-detail" align="start">
                 <ToolbarButton id="panel-back" a11y_label="Components" value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>Components</ToolbarButton>
                 <Stack class="explorer-detail-heading" align="start">
-                    <Text class="explorer-detail-description">{description}</Text>
+                    <Text id="panel-description" class="explorer-detail-description">{description}</Text>
                 </Stack>
                 {content}
                 {related}
@@ -1421,7 +1421,7 @@ fn panel_detail<const SERVER: bool>(
             <Button id="panel-back" class="explorer-detail-back" value={state.action_value("panel-back")} on:tap={SelectPanel::<SERVER>}>Back to components</Button>
             <Stack class="explorer-detail-heading" align="start">
                 <SheetTitle id="panel-title" class="explorer-detail-title">{title}</SheetTitle>
-                <Text class="explorer-detail-description">{description}</Text>
+                <Text id="panel-description" class="explorer-detail-description">{description}</Text>
             </Stack>
             {content}
             {related}

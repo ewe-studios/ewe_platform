@@ -19,6 +19,26 @@ impl MessagePanel for DesktopMessage {
     fn act(&mut self, input: Input) -> impl Future<Output = bool> {
         let ok = match input {
             Input::OpenMessage => self.0.enter_named("Message"),
+            Input::Click(name) => {
+                if let Some(bounds) = self.0.named_bounds(name) {
+                    if let Some(view) = self.0.named_bounds("panel-detail-scroll") {
+                        if !view.contains(&bounds.center()) {
+                            self.0.scroll_to_offset(
+                                "panel-detail-scroll",
+                                view.center().y - bounds.center().y,
+                            );
+                        }
+                    }
+                    if let Some(updated) = self.0.named_bounds(name) {
+                        self.0.pointer_click(updated.center());
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            }
             Input::Focus(name) => {
                 if let Some(bounds) = self.0.named_bounds(name) {
                     if let Some(view) = self.0.named_bounds("panel-detail-scroll") {
