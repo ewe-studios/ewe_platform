@@ -90,7 +90,10 @@ impl Session {
             .server
             .dispatch_request(&self.panel.connection, signed_action(&reference, input))
             .await;
-        assert!(self.panel.view.receive(&reply), "Apply {event_name} on {id}");
+        assert!(
+            self.panel.view.receive(&reply),
+            "Apply {event_name} on {id}"
+        );
         self.frames.push(reply);
     }
 }
@@ -110,16 +113,27 @@ async fn signed_textarea_tracks_chat_attachments_and_tokens_per_session() {
     let second = Session::open("Textarea").await;
 
     first.tap("textarea-notes-insert").await;
-    assert_eq!(named(&first.panel.view, "textarea-notes-position")["text"], "0:8");
-    assert_eq!(named(&second.panel.view, "textarea-notes-position")["text"], "0:0");
+    assert_eq!(
+        named(&first.panel.view, "textarea-notes-position")["text"],
+        "0:8"
+    );
+    assert_eq!(
+        named(&second.panel.view, "textarea-notes-position")["text"],
+        "0:0"
+    );
 
-    first.send("textarea-chat", "submit", "  Line 1\nLine 2  ").await;
+    first
+        .send("textarea-chat", "submit", "  Line 1\nLine 2  ")
+        .await;
     assert_eq!(named(&first.panel.view, "textarea-chat-count")["text"], "1");
     assert_eq!(
         named(&first.panel.view, "textarea-chat-msg-0-text")["text"],
         "Line 1\nLine 2"
     );
-    assert_eq!(named(&second.panel.view, "textarea-chat-count")["text"], "0");
+    assert_eq!(
+        named(&second.panel.view, "textarea-chat-count")["text"],
+        "0"
+    );
 
     first.tap("textarea-tokens-save").await;
     first.tap("textarea-tokens-cmd").await;
@@ -154,12 +168,25 @@ async fn signed_input_group_isolates_search_validation_menus_and_composers() {
     let mut first = Session::open("InputGroup").await;
     let second = Session::open("InputGroup").await;
 
-    assert_eq!(named(&first.panel.view, "input-group-default-count")["text"], "12 results");
-    first.send("input-group-default-search", "change", "button").await;
-    assert_eq!(named(&first.panel.view, "input-group-default-count")["text"], "1 results");
-    assert_eq!(named(&second.panel.view, "input-group-default-count")["text"], "12 results");
+    assert_eq!(
+        named(&first.panel.view, "input-group-default-count")["text"],
+        "12 results"
+    );
+    first
+        .send("input-group-default-search", "change", "button")
+        .await;
+    assert_eq!(
+        named(&first.panel.view, "input-group-default-count")["text"],
+        "1 results"
+    );
+    assert_eq!(
+        named(&second.panel.view, "input-group-default-count")["text"],
+        "12 results"
+    );
 
-    first.send("input-group-validation-email", "change", "bad").await;
+    first
+        .send("input-group-validation-email", "change", "bad")
+        .await;
     assert_eq!(
         named(&first.panel.view, "input-group-validation-email-message")["text"],
         "Enter an email address such as you@example.com."
@@ -206,15 +233,29 @@ async fn signed_otp_input_keeps_entered_digits_mask_and_size_independent() {
     assert!(!has_node(&second.panel.view, "otp-input-completed"));
 
     first.tap("otp-input-options").await;
-    first.send("otp-input-option-masked", "change", "false").await;
-    assert_eq!(named(&first.panel.view, "otp-input-code-cell-1-digit")["text"], "0");
-    assert_eq!(named(&first.panel.view, "otp-input-custom-cell-1-digit")["text"], "6");
+    first
+        .send("otp-input-option-masked", "change", "false")
+        .await;
+    assert_eq!(
+        named(&first.panel.view, "otp-input-code-cell-1-digit")["text"],
+        "0"
+    );
+    assert_eq!(
+        named(&first.panel.view, "otp-input-custom-cell-1-digit")["text"],
+        "6"
+    );
     assert!(has_node(&second.panel.view, "otp-input-custom-cell-1-mask"));
 
     first.tap("otp-input-size").await;
     first.tap("otp-input-size-large").await;
-    assert_eq!(named(&first.panel.view, "otp-input-size")["text"], "Size: Large");
-    assert_eq!(named(&second.panel.view, "otp-input-size")["text"], "Size: Medium");
+    assert_eq!(
+        named(&first.panel.view, "otp-input-size")["text"],
+        "Size: Large"
+    );
+    assert_eq!(
+        named(&second.panel.view, "otp-input-size")["text"],
+        "Size: Medium"
+    );
 }
 
 #[valtron_test]
@@ -239,12 +280,27 @@ async fn signed_form_updates_layout_choices_color_and_drafts_per_session() {
     assert!(!has_node(&second.panel.view, "form-email-field-label-slot"));
 
     first.send("form-newsletter", "change", "true").await;
-    assert_eq!(named(&first.panel.view, "form-newsletter")["props"]["CHECKED"], "true");
-    assert_eq!(named(&first.panel.view, "form-future-events")["props"]["CHECKED"], "true");
-    assert_eq!(named(&second.panel.view, "form-newsletter")["props"]["CHECKED"], "false");
+    assert_eq!(
+        named(&first.panel.view, "form-newsletter")["props"]["CHECKED"],
+        "true"
+    );
+    assert_eq!(
+        named(&first.panel.view, "form-future-events")["props"]["CHECKED"],
+        "true"
+    );
+    assert_eq!(
+        named(&second.panel.view, "form-newsletter")["props"]["CHECKED"],
+        "false"
+    );
 
     first.tap("form-theme-color").await;
     first.tap("form-color-shade-ef4444").await;
-    assert_eq!(named(&first.panel.view, "form-theme-color-value")["text"], "#EF4444");
-    assert_eq!(named(&second.panel.view, "form-theme-color-value")["text"], "#6366F1");
+    assert_eq!(
+        named(&first.panel.view, "form-theme-color-value")["text"],
+        "#EF4444"
+    );
+    assert_eq!(
+        named(&second.panel.view, "form-theme-color-value")["text"],
+        "#6366F1"
+    );
 }

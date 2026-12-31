@@ -601,7 +601,9 @@ fn verify_publication(timing: PublicationTiming, unavailable_routes: usize) {
     };
     use foundation_sandbox::shared::worker_publication_client::WorkerPublisher;
 
-    let _pool = foundation_core::valtron::initialize_pool(153, Some(4));
+    // Use eight threads (four task workers) so client and server tasks do not
+    // starve on Windows when blocking response reads hold a worker thread.
+    let _pool = foundation_core::valtron::initialize_pool(153, Some(8));
     let ctx = Ctx::host();
     ctx.store(foundation_core::env::system(&ctx).unwrap());
     let root =

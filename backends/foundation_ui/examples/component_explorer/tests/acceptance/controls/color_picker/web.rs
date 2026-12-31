@@ -100,7 +100,7 @@ fn wait_for_input_value_changed(page: &Page<'_>, id: &str, previous: &str) -> St
                 "(() => {{ const el = document.getElementById('{id}'); return el ? el.value : null; }})()"
             ))?;
             if let Some(s) = val.as_str() {
-                latest = s.to_owned();
+                s.clone_into(&mut latest);
                 Ok((s != previous).then_some(()))
             } else {
                 Ok(None)

@@ -126,7 +126,10 @@ impl<'a, P: SeparatorPanel> SeparatorSpec<'a, P> {
         // Dashed horizontal rule has 4px dashes with 2px gaps.
         let dashed = self.steps.bounds("separator-h-dashed").await;
         let dashed_strokes = self.steps.painted_strokes_in(dashed).await;
-        assert!(dashed_strokes.len() > 20, "Dashed horizontal rule draws multiple dashes");
+        assert!(
+            dashed_strokes.len() > 20,
+            "Dashed horizontal rule draws multiple dashes"
+        );
         assert!(
             (dashed_strokes[0].width - 4.0).abs() <= 0.5,
             "Dash width 4px, got {}",

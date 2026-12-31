@@ -686,7 +686,9 @@ fn accept_headers(listener: &TcpListener, method: &str) -> BufReader<TcpStream> 
 
 // WHY: A successful round trip alone cannot distinguish streaming from whole-body buffering.
 // WHAT: Neither side releases the last byte until the other side receives the first bytes.
-#[valtron_test(timeout = 30_000)]
+// Use eight threads (four task workers) so chunked streaming does not starve
+// on 4-core Windows runners where blocking reads hold a worker thread.
+#[valtron_test(threads = 8, timeout = 30_000)]
 async fn provider_r2_moves_both_prefixes_before_their_tails() {
     use futures_util::task::AtomicWaker;
     use std::sync::atomic::AtomicBool;

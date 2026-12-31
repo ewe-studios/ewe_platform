@@ -55,7 +55,9 @@ impl HeadlessSession {
                 }
             })
             .expect("Start the headless desktop thread");
-        ready_rx.recv().expect("Wait for the headless desktop setup");
+        ready_rx
+            .recv()
+            .expect("Wait for the headless desktop setup");
         Self {
             tx: Some(tx),
             handle: Some(handle),

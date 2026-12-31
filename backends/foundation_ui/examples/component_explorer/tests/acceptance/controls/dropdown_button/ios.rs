@@ -86,14 +86,10 @@ impl IosDropdownButton<'_> {
                 }
             }
         }
-        self.driver
-            .read_element(id)
-            .await
-            .is_ok_and(|state| state.exists)
+        false
     }
 
     async fn wait_for_text(&mut self, id: &str, expected: &str) {
-        let _ = self.scroll_to_element(id).await;
         let description = format!("iOS #{id} text == {expected:?}");
         self.driver
             .wait_for_element(id, &description, |state| {
@@ -117,7 +113,6 @@ impl IosDropdownButton<'_> {
     async fn verify_menu_open(&mut self, group: Group, expected: &[&str]) {
         let key = group.key();
         let menu_id = format!("dropdown-{key}-menu");
-        let _ = self.scroll_to_element(&menu_id).await;
         let mut ids = Vec::with_capacity(expected.len() + 1);
         ids.push(menu_id);
         for index in 0..expected.len() {
@@ -145,7 +140,6 @@ impl IosDropdownButton<'_> {
         item_ids: &[&str],
         expected: &[(&str, bool)],
     ) {
-        let _ = self.scroll_to_element(menu_id).await;
         let mut ids = Vec::with_capacity(item_ids.len() + 1);
         ids.push(menu_id);
         ids.extend_from_slice(item_ids);

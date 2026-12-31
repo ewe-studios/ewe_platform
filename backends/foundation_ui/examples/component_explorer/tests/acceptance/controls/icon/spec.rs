@@ -38,7 +38,10 @@ impl<'a, P: IconPanel> IconSpec<'a, P> {
     pub(super) async fn reject_legacy_icon_controls(&mut self) {
         self.steps.open().await;
         for legacy in ["icon-replace", "icon-ready", "icon-reset"] {
-            assert!(!self.steps.has_node(legacy).await, "Legacy `{legacy}` absent");
+            assert!(
+                !self.steps.has_node(legacy).await,
+                "Legacy `{legacy}` absent"
+            );
         }
         self.steps
             .expect_text(
@@ -54,13 +57,19 @@ impl<'a, P: IconPanel> IconSpec<'a, P> {
         assert!((glyph.width - 16.0).abs() <= 1.0);
         assert!((glyph.height - 16.0).abs() <= 1.0);
 
-        let lens = self.steps.mark_points("icon-search-glyph", "search-lens").await;
+        let lens = self
+            .steps
+            .mark_points("icon-search-glyph", "search-lens")
+            .await;
         assert_eq!(lens.len(), 5, "Circular Bezier lens has four quadrant arcs");
         assert!(
             (lens[0][0] - lens[4][0]).abs() <= 0.1 && (lens[0][1] - lens[4][1]).abs() <= 0.1,
             "Circular Bezier lens closes back to its starting point"
         );
-        let handle = self.steps.mark_points("icon-search-glyph", "search-handle").await;
+        let handle = self
+            .steps
+            .mark_points("icon-search-glyph", "search-handle")
+            .await;
         assert_eq!(handle.len(), 2);
         assert!(handle[1][0] > handle[0][0] && handle[1][1] > handle[0][1]);
     }

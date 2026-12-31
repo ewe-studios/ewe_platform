@@ -71,7 +71,8 @@ impl<'a, P: SpeechPanel> SpeechSpec<'a, P> {
         for _ in 0..2 {
             s.act(Input::AdvanceMs(300)).await;
         }
-        s.expect_text("speech-custom-transcript", "Speech input").await;
+        s.expect_text("speech-custom-transcript", "Speech input")
+            .await;
         assert!(s.act(Input::Enter("speech-custom-mic")).await);
         assert_eq!(
             s.draft("speech-custom-input").await.as_deref(),

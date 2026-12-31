@@ -11,7 +11,7 @@ fn application_policy(root: &Path) -> Vec<String> {
     let policy: toml::Table = toml::from_str(&config).unwrap();
     let group = &policy["groups"]["examples"];
     let paths: Vec<String> = group["manifests"].clone().try_into().unwrap();
-    assert_eq!(paths.len(), 6);
+    assert_eq!(paths.len(), 8);
     assert_eq!(group["build-members"][0].as_str(), Some("answerme-agent"));
     for path in &paths {
         assert!(workspace.join(path).is_file(), "{path}");
@@ -104,7 +104,7 @@ fn each_manifest_selects_the_examples_group_instead_of_the_parent() {
 
 #[cfg(unix)]
 #[test]
-fn build_uses_the_six_manifests_and_the_native_member_only() {
+fn build_uses_all_example_manifests_and_the_native_member_only() {
     use std::{fs, os::unix::fs::PermissionsExt, process::Command};
 
     let dir = fixture();

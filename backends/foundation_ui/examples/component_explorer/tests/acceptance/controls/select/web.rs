@@ -176,6 +176,7 @@ impl LiveSelectPanel for WebSelect<'_> {
         ready(())
     }
 
+    #[allow(clippy::too_many_lines)]
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::Title(expected) => read(self.page, "panel-title", expected),
@@ -185,116 +186,126 @@ impl LiveSelectPanel for WebSelect<'_> {
             }
             Check::ElementVisible(id) => self.verify_visible(id),
             Check::ElementPresent(id, expected) => self.verify_present(id, expected),
-            Check::ElementEnabled(id, expected) => {
-                self.scroll_into_view(id);
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return false; \
-                        const enabled = !el.disabled \
-                            && el.getAttribute('aria-disabled') !== 'true'; \
-                        return enabled === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} enabled == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} enabled={expected}: {error}"));
-            }
-            Check::OptionSelected(id, expected) => {
-                self.scroll_into_view(id);
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return false; \
-                        const selected = el.tagName === 'INPUT' \
-                            ? Boolean(el.checked) \
-                            : (el.getAttribute('aria-checked') === 'true' \
-                                || el.getAttribute('aria-selected') === 'true' \
-                                || el.getAttribute('checked') === 'true' \
-                                || el.dataset.checked === 'true' \
-                                || el.hasAttribute('data-checked')); \
-                        return selected === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} selected == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} selected={expected}: {error}"));
-            }
+            Check::ElementEnabled(id, expected) => self.verify_element_enabled(id, expected),
+            Check::OptionSelected(id, expected) => self.verify_option_selected(id, expected),
             Check::TextEquals(id, expected) => {
                 self.scroll_into_view(id);
                 read(self.page, id, expected);
             }
-            Check::InputValueEquals(id, expected) => {
-                self.scroll_into_view(id);
-                let expected_json = serde_json::to_string(expected).unwrap();
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return false; \
-                        const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
-                            ? el : el.querySelector('input, textarea'); \
-                        return Boolean(target) && target.value === {expected_json}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} value == {expected:?}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| {
-                    let observed = self.page.eval(&format!(
-                        "(() => {{ \
-                            const el = document.getElementById('{id}'); \
-                            return el ? {{ tag: el.tagName, value: el.value, html: el.outerHTML }} : null; \
-                        }})()"
-                    ));
-                    panic!("Expected #{id} value {expected:?} (observed {observed:?}): {error}");
-                });
-            }
-            Check::IsDark(expected) => {
-                let script = format!(
-                    "(() => {{ \
-                        const htmlTheme = document.documentElement.dataset.theme; \
-                        const baseDark = htmlTheme === 'dark' || document.documentElement.classList.contains('dark'); \
-                        const opposite = document.getElementById('component-catalog')?.classList.contains('gallery-opposite') ?? false; \
-                        return (baseDark !== opposite) === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("theme dark == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected theme dark={expected}: {error}"));
-            }
+            Check::InputValueEquals(id, expected) => self.verify_input_value_equals(id, expected),
+            Check::IsDark(expected) => self.verify_is_dark(expected),
         }
         ready(())
+    }
+}
+
+impl WebSelect<'_> {
+    fn verify_element_enabled(&self, id: &str, expected: bool) {
+        self.scroll_into_view(id);
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return false; \
+                const enabled = !el.disabled \
+                    && el.getAttribute('aria-disabled') !== 'true'; \
+                return enabled === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} enabled == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} enabled={expected}: {error}"));
+    }
+
+    fn verify_option_selected(&self, id: &str, expected: bool) {
+        self.scroll_into_view(id);
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return false; \
+                const selected = el.tagName === 'INPUT' \
+                    ? Boolean(el.checked) \
+                    : (el.getAttribute('aria-checked') === 'true' \
+                        || el.getAttribute('aria-selected') === 'true' \
+                        || el.getAttribute('checked') === 'true' \
+                        || el.dataset.checked === 'true' \
+                        || el.hasAttribute('data-checked')); \
+                return selected === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} selected == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} selected={expected}: {error}"));
+    }
+
+    fn verify_input_value_equals(&self, id: &str, expected: &str) {
+        self.scroll_into_view(id);
+        let expected_json = serde_json::to_string(expected).unwrap();
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return false; \
+                const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
+                    ? el : el.querySelector('input, textarea'); \
+                return Boolean(target) && target.value === {expected_json}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} value == {expected:?}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| {
+            let observed = self.page.eval(&format!(
+                "(() => {{ \
+                    const el = document.getElementById('{id}'); \
+                    return el ? {{ tag: el.tagName, value: el.value, html: el.outerHTML }} : null; \
+                }})()"
+            ));
+            panic!("Expected #{id} value {expected:?} (observed {observed:?}): {error}");
+        });
+    }
+
+    fn verify_is_dark(&self, expected: bool) {
+        let script = format!(
+            "(() => {{ \
+                const htmlTheme = document.documentElement.dataset.theme; \
+                const baseDark = htmlTheme === 'dark' || document.documentElement.classList.contains('dark'); \
+                const opposite = document.getElementById('component-catalog')?.classList.contains('gallery-opposite') ?? false; \
+                return (baseDark !== opposite) === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("theme dark == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected theme dark={expected}: {error}"));
     }
 }
 

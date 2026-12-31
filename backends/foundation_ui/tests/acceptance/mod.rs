@@ -2,6 +2,9 @@
 mod accordion;
 mod alert;
 mod alert_dialog_notification;
+mod avatar;
+mod badge;
+mod breadcrumb;
 mod button;
 mod calendar;
 mod carousel;
@@ -15,6 +18,8 @@ mod dialog;
 mod diff;
 mod dropdown_button;
 mod editor;
+#[cfg(feature = "stories")]
+mod explorer_stories;
 mod form;
 mod input;
 mod menu;

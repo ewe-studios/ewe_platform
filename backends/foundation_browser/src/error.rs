@@ -68,6 +68,16 @@ pub enum BrowserError {
         after_ms: u64,
     },
 
+    /// The page renderer stopped responding to liveness probes beyond `page_silent_after`.
+    #[display("renderer hung during '{op}' (page silent for {silent_for_ms}ms)")]
+    #[from(ignore)]
+    HungRenderer {
+        /// The operation in flight when the renderer stopped responding.
+        op: String,
+        /// Configured silence threshold in milliseconds.
+        silent_for_ms: u64,
+    },
+
     /// The protocol connection ended, so the command can never be answered.
     #[display("connection lost: {reason}")]
     #[from(ignore)]

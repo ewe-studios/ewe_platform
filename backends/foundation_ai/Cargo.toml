@@ -24,6 +24,7 @@ foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # foundation_deployment_huggingface is native-only (uses reqwest/std networking)
 # pulled in by llamacpp/candle features via the native target gate below
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", features = ["to_structured"] }
+foundation_jsonrpc = { workspace = true }
 foundation_jsonschema = { path = "../foundation_jsonschema", version = "0.0.5" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["serde", "crypto-blake3", "crypto-ed25519"] }
 foundation_arrow = { path = "../foundation_arrow", version = "0.0.6" }

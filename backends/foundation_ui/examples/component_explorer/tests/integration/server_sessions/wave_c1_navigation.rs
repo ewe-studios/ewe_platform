@@ -85,7 +85,10 @@ impl Session {
             .server
             .dispatch_request(&self.panel.connection, signed_action(&reference, input))
             .await;
-        assert!(self.panel.view.receive(&reply), "Apply {event_name} on {id}");
+        assert!(
+            self.panel.view.receive(&reply),
+            "Apply {event_name} on {id}"
+        );
         self.frames.push(reply);
     }
 }
@@ -149,12 +152,10 @@ async fn signed_grid_layout_isolates_moves_resizes_and_reset_per_session() {
     first
         .send("grid-dash-canvas", "change", "move:orders:6:7")
         .await;
-    assert!(
-        named(&first.panel.view, "grid-dash-report")["text"]
-            .as_str()
-            .unwrap()
-            .contains("orders (6, 7) 3×2")
-    );
+    assert!(named(&first.panel.view, "grid-dash-report")["text"]
+        .as_str()
+        .unwrap()
+        .contains("orders (6, 7) 3×2"));
     assert_eq!(
         named(&second.panel.view, "grid-dash-report")["text"],
         "Rearrange a tile to see the saved layout."
@@ -163,12 +164,10 @@ async fn signed_grid_layout_isolates_moves_resizes_and_reset_per_session() {
     first
         .send("grid-dash-canvas", "change", "resize:revenue:5:4")
         .await;
-    assert!(
-        named(&first.panel.view, "grid-dash-report")["text"]
-            .as_str()
-            .unwrap()
-            .contains("revenue (0, 0) 5×4")
-    );
+    assert!(named(&first.panel.view, "grid-dash-report")["text"]
+        .as_str()
+        .unwrap()
+        .contains("revenue (0, 0) 5×4"));
 
     first.tap("grid-layout-reset-layout").await;
     assert_eq!(
@@ -220,7 +219,10 @@ async fn signed_group_box_keeps_identical_switches_and_sessions_independent() {
         "false"
     );
     assert_eq!(
-        named(&second.panel.view, "group-box-without-title-private-profile")["props"]["CHECKED"],
+        named(
+            &second.panel.view,
+            "group-box-without-title-private-profile"
+        )["props"]["CHECKED"],
         "true"
     );
     assert_eq!(

@@ -57,14 +57,22 @@ impl<'a, D: TablePanel> TableDsl<'a, D> {
         }
     }
 
-    pub(super) async fn then_row_fill(&mut self, section: TableSection, row: usize, expected: [u8; 3]) {
+    pub(super) async fn then_row_fill(
+        &mut self,
+        section: TableSection,
+        row: usize,
+        expected: [u8; 3],
+    ) {
         let actual = self
             .0
             .row_fill(section, row)
             .await
             .unwrap_or_else(|| panic!("Read fill for {section:?} row {row}"));
         for (a, e) in actual.into_iter().zip(expected) {
-            assert!(a.abs_diff(e) <= 2, "{section:?} row {row}: {actual:?} vs {expected:?}");
+            assert!(
+                a.abs_diff(e) <= 2,
+                "{section:?} row {row}: {actual:?} vs {expected:?}"
+            );
         }
     }
 
@@ -75,9 +83,18 @@ impl<'a, D: TablePanel> TableDsl<'a, D> {
             .await
             .unwrap_or_else(|| panic!("Read tag outline on row {row}"));
         match kind {
-            "green" => assert!(g > r && g > b, "Expected green outline on row {row}: {r},{g},{b}"),
-            "amber" => assert!(r > g && g > b, "Expected amber outline on row {row}: {r},{g},{b}"),
-            "red" => assert!(r > g && r > b, "Expected red outline on row {row}: {r},{g},{b}"),
+            "green" => assert!(
+                g > r && g > b,
+                "Expected green outline on row {row}: {r},{g},{b}"
+            ),
+            "amber" => assert!(
+                r > g && g > b,
+                "Expected amber outline on row {row}: {r},{g},{b}"
+            ),
+            "red" => assert!(
+                r > g && r > b,
+                "Expected red outline on row {row}: {r},{g},{b}"
+            ),
             _ => panic!("Unknown color kind {kind}"),
         }
     }

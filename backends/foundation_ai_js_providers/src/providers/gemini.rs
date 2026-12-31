@@ -51,6 +51,8 @@ pub struct GeminiJsConfig {
     credential: AuthCredential,
     /// Optional API base URL override.
     pub base_url: Option<String>,
+    /// Optional interaction environment identifier for Antigravity agent requests.
+    pub interaction_environment: Option<String>,
     /// Explicit local loopback HTTP opt-in for controlled tests.
     pub allow_loopback_http: bool,
     /// Maximum HTTP redirect hops allowed. Default: `5`.
@@ -67,6 +69,7 @@ impl std::fmt::Debug for GeminiJsConfig {
             .field("provider_id", &self.provider_id)
             .field("auth_mode", &self.auth_mode)
             .field("base_url", &self.base_url)
+            .field("interaction_environment", &self.interaction_environment)
             .field("allow_loopback_http", &self.allow_loopback_http)
             .field("max_redirect_hops", &self.max_redirect_hops)
             .finish_non_exhaustive()
@@ -81,6 +84,7 @@ impl Clone for GeminiJsConfig {
             auth_mode: self.auth_mode.clone(),
             credential,
             base_url: self.base_url.clone(),
+            interaction_environment: self.interaction_environment.clone(),
             allow_loopback_http: self.allow_loopback_http,
             max_redirect_hops: self.max_redirect_hops,
             limits: self.limits.clone(),
@@ -117,6 +121,7 @@ impl GeminiJsConfig {
             auth_mode,
             credential,
             base_url: None,
+            interaction_environment: None,
             allow_loopback_http: false,
             max_redirect_hops: PermissionProfile::default().max_redirect_hops,
             limits: None,
@@ -135,6 +140,13 @@ impl GeminiJsConfig {
     #[must_use]
     pub fn with_base_url(mut self, base_url: impl Into<String>) -> Self {
         self.base_url = Some(base_url.into());
+        self
+    }
+
+    /// Sets the interaction environment for Antigravity agent requests.
+    #[must_use]
+    pub fn with_interaction_environment(mut self, env: impl Into<String>) -> Self {
+        self.interaction_environment = Some(env.into());
         self
     }
 
@@ -334,7 +346,10 @@ impl ModelProvider for GeminiJsProvider {
             ctx: self.ctx.clone(),
             last_usage: Arc::new(Mutex::new(JsOfficialModelCore::zero_usage())),
         };
-        Ok(GeminiJsModel { core })
+        Ok(GeminiJsModel {
+            core,
+            interaction_environment: cfg.interaction_environment.clone(),
+        })
     }
 
     fn get_one(&self, model_id: ModelId) -> ModelProviderResult<ModelSpec> {
@@ -389,6 +404,7 @@ impl RoutableProvider for GeminiJsProvider {
 #[derive(Debug, Clone)]
 pub struct GeminiJsModel {
     core: JsOfficialModelCore,
+    interaction_environment: Option<String>,
 }
 
 impl GeminiJsModel {
@@ -402,7 +418,11 @@ impl GeminiJsModel {
         interaction: &ModelInteraction,
         params: Option<&ModelParams>,
     ) -> Result<JsExecutionStream, StructuredError> {
-        self.core.start_execution_stream(interaction, params)
+        self.core.start_execution_stream_with_env(
+            interaction,
+            params,
+            self.interaction_environment.as_deref(),
+        )
     }
 }
 
@@ -429,7 +449,11 @@ impl Model for GeminiJsModel {
         interaction: ModelInteraction,
         specs: Option<ModelParams>,
     ) -> GenerationResult<Vec<Messages>> {
-        self.core.generate_sync(&interaction, specs.as_ref())
+        self.core.generate_sync_with_env(
+            &interaction,
+            specs.as_ref(),
+            self.interaction_environment.as_deref(),
+        )
     }
 
     async fn generate_async(
@@ -437,7 +461,13 @@ impl Model for GeminiJsModel {
         interaction: ModelInteraction,
         specs: Option<ModelParams>,
     ) -> GenerationResult<Vec<Messages>> {
-        self.core.generate_async(&interaction, specs.as_ref()).await
+        self.core
+            .generate_async_with_env(
+                &interaction,
+                specs.as_ref(),
+                self.interaction_environment.as_deref(),
+            )
+            .await
     }
 
     fn stream(
@@ -445,6 +475,10 @@ impl Model for GeminiJsModel {
         interaction: ModelInteraction,
         specs: Option<ModelParams>,
     ) -> GenerationResult<ModelStreamBox> {
-        self.core.stream_model(&interaction, specs.as_ref())
+        self.core.stream_model_with_env(
+            &interaction,
+            specs.as_ref(),
+            self.interaction_environment.as_deref(),
+        )
     }
 }

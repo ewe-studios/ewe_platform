@@ -17,7 +17,13 @@ const EXPECTED_ROWS: [(&str, &str, &str, &str, &str); 7] = [
         "2024-03-01",
     ),
     ("INV005", "Paid", "PayPal", "$550.00", "2024-03-15"),
-    ("INV006", "Pending", "Bank Transfer", "$200.00", "2024-04-01"),
+    (
+        "INV006",
+        "Pending",
+        "Bank Transfer",
+        "$200.00",
+        "2024-04-01",
+    ),
     ("INV007", "Unpaid", "Credit Card", "$300.00", "2024-04-15"),
 ];
 
@@ -39,22 +45,41 @@ impl<'a, D: TablePanel> TableSpec<'a, D> {
         let brd = self.table.then_bounds("table-bordered-heading").await;
         assert!(def.bottom() < brd.top, "Default precedes Bordered");
 
-        self.table.then_text("table-default-header-invoice", "Invoice").await;
+        self.table
+            .then_text("table-default-header-invoice", "Invoice")
+            .await;
         self.table.then_text("table-header-shared", "Status").await;
-        self.table.then_text("table-default-header-amount", "Amount").await;
-        self.table.then_text("table-default-header-date", "Date").await;
+        self.table
+            .then_text("table-default-header-amount", "Amount")
+            .await;
+        self.table
+            .then_text("table-default-header-date", "Date")
+            .await;
 
         let status = self.table.then_bounds("table-header-shared").await;
         let method = self.table.then_bounds("table-default-row-1-method").await;
-        assert!(status.right() >= method.right() - 1.0, "Status spans method");
+        assert!(
+            status.right() >= method.right() - 1.0,
+            "Status spans method"
+        );
 
         for (i, (inv, st, meth, amt, dt)) in EXPECTED_ROWS.iter().enumerate() {
             let n = i + 1;
-            self.table.then_text(&format!("table-default-row-{n}-invoice"), inv).await;
-            self.table.then_text(&format!("table-default-row-{n}-tag"), st).await;
-            self.table.then_text(&format!("table-default-row-{n}-method"), meth).await;
-            self.table.then_text(&format!("table-default-row-{n}-amount"), amt).await;
-            self.table.then_text(&format!("table-default-row-{n}-date"), dt).await;
+            self.table
+                .then_text(&format!("table-default-row-{n}-invoice"), inv)
+                .await;
+            self.table
+                .then_text(&format!("table-default-row-{n}-tag"), st)
+                .await;
+            self.table
+                .then_text(&format!("table-default-row-{n}-method"), meth)
+                .await;
+            self.table
+                .then_text(&format!("table-default-row-{n}-amount"), amt)
+                .await;
+            self.table
+                .then_text(&format!("table-default-row-{n}-date"), dt)
+                .await;
         }
         self.table.then_absent("table-reset").await;
         self.table.then_absent("table-change-style").await;
@@ -72,13 +97,20 @@ impl<'a, D: TablePanel> TableSpec<'a, D> {
         assert!(r5.top >= r4.bottom() - 1.0, "INV005 follows INV004");
         let a4 = self.table.then_bounds("table-default-row-4-amount").await;
         let a3 = self.table.then_bounds("table-default-row-3-amount").await;
-        assert!((a4.right() - a3.right()).abs() <= 1.0, "Amount keeps right edge");
+        assert!(
+            (a4.right() - a3.right()).abs() <= 1.0,
+            "Amount keeps right edge"
+        );
     }
 
     pub(super) async fn total(&mut self) {
         self.table.given_table_is_open().await;
-        self.table.then_text("table-default-total-label", "Total").await;
-        self.table.then_text("table-default-total-amount", "$2,250.00").await;
+        self.table
+            .then_text("table-default-total-label", "Total")
+            .await;
+        self.table
+            .then_text("table-default-total-amount", "$2,250.00")
+            .await;
         self.table
             .then_text("table-default-caption", "A list of your recent invoices.")
             .await;
@@ -86,21 +118,40 @@ impl<'a, D: TablePanel> TableSpec<'a, D> {
         let sum = self.table.then_bounds("table-default-total-amount").await;
         let dt = self.table.then_bounds("table-default-row-1-date").await;
         assert!(lbl.right() <= sum.left + 1.0);
-        assert!((sum.right() - dt.right()).abs() <= 1.0, "Total aligns to right edge");
+        assert!(
+            (sum.right() - dt.right()).abs() <= 1.0,
+            "Total aligns to right edge"
+        );
     }
 
     pub(super) async fn bordered(&mut self) {
         self.table.given_table_is_open().await;
-        self.table.then_text("table-bordered-header-0", "Invoice").await;
-        self.table.then_text("table-bordered-header-1", "Method").await;
-        self.table.then_text("table-bordered-header-2", "Amount").await;
-        self.table.then_text("table-bordered-header-3", "Date").await;
+        self.table
+            .then_text("table-bordered-header-0", "Invoice")
+            .await;
+        self.table
+            .then_text("table-bordered-header-1", "Method")
+            .await;
+        self.table
+            .then_text("table-bordered-header-2", "Amount")
+            .await;
+        self.table
+            .then_text("table-bordered-header-3", "Date")
+            .await;
         for (i, (inv, _, meth, amt, dt)) in EXPECTED_ROWS[..6].iter().enumerate() {
             let n = i + 1;
-            self.table.then_text(&format!("table-bordered-row-{n}-invoice"), inv).await;
-            self.table.then_text(&format!("table-bordered-row-{n}-method"), meth).await;
-            self.table.then_text(&format!("table-bordered-row-{n}-amount"), amt).await;
-            self.table.then_text(&format!("table-bordered-row-{n}-date"), dt).await;
+            self.table
+                .then_text(&format!("table-bordered-row-{n}-invoice"), inv)
+                .await;
+            self.table
+                .then_text(&format!("table-bordered-row-{n}-method"), meth)
+                .await;
+            self.table
+                .then_text(&format!("table-bordered-row-{n}-amount"), amt)
+                .await;
+            self.table
+                .then_text(&format!("table-bordered-row-{n}-date"), dt)
+                .await;
         }
         self.table.then_absent("table-bordered-row-7-invoice").await;
         self.table.then_absent("table-bordered-row-1-tag").await;
@@ -129,17 +180,28 @@ impl<'a, D: TablePanel> TableSpec<'a, D> {
             let def_h = self.table.then_bounds("table-default-row-1").await.height;
             let brd_h = self.table.then_bounds("table-bordered-row-1").await.height;
             if taller {
-                assert!(def_h > prev_def && brd_h > prev_brd, "Expected taller for {choice:?}");
+                assert!(
+                    def_h > prev_def && brd_h > prev_brd,
+                    "Expected taller for {choice:?}"
+                );
             } else {
-                assert!(def_h < prev_def && brd_h < prev_brd, "Expected shorter for {choice:?}");
+                assert!(
+                    def_h < prev_def && brd_h < prev_brd,
+                    "Expected shorter for {choice:?}"
+                );
             }
             prev_def = def_h;
             prev_brd = brd_h;
-            self.table.then_text("table-default-total-amount", "$2,250.00").await;
+            self.table
+                .then_text("table-default-total-amount", "$2,250.00")
+                .await;
         }
         self.table.when_i_open_size_menu().await;
         self.table.then_only_size_checked(Size::Medium).await;
-        assert!((prev_def - initial_def).abs() <= 0.5, "Medium restores height");
+        assert!(
+            (prev_def - initial_def).abs() <= 0.5,
+            "Medium restores height"
+        );
     }
 
     pub(super) async fn description(&mut self) {
@@ -162,7 +224,9 @@ impl<'a, D: TablePanel> TableSpec<'a, D> {
             } else {
                 [255, 255, 255]
             };
-            self.table.then_row_fill(TableSection::Bordered, row, expected).await;
+            self.table
+                .then_row_fill(TableSection::Bordered, row, expected)
+                .await;
         }
         for row in 1..=7 {
             self.table
@@ -202,8 +266,14 @@ impl<'a, D: TablePanel> TableSpec<'a, D> {
         self.table.given_table_is_open().await;
         let def_inv = self.table.then_bounds("table-default-header-invoice").await;
         let brd_inv = self.table.then_bounds("table-bordered-header-0").await;
-        assert!((def_inv.width - 150.0).abs() <= 1.0, "Default invoice width 150");
-        assert!((brd_inv.width - 100.0).abs() <= 1.0, "Bordered invoice width 100");
+        assert!(
+            (def_inv.width - 150.0).abs() <= 1.0,
+            "Default invoice width 150"
+        );
+        assert!(
+            (brd_inv.width - 100.0).abs() <= 1.0,
+            "Bordered invoice width 100"
+        );
         let total = self.table.then_bounds("table-default-total-amount").await;
         let amount = self.table.then_bounds("table-default-header-amount").await;
         let date = self.table.then_bounds("table-default-header-date").await;
@@ -213,13 +283,24 @@ impl<'a, D: TablePanel> TableSpec<'a, D> {
 
     pub(super) async fn fixed_tags(&mut self) {
         self.table.given_table_is_open().await;
-        let tag_med = self.table.then_bounds("table-default-row-1-tag").await.height;
+        let tag_med = self
+            .table
+            .then_bounds("table-default-row-1-tag")
+            .await
+            .height;
         let row_med = self.table.then_bounds("table-default-row-1").await.height;
         self.table.when_i_open_size_menu().await;
         self.table.when_i_choose_size(Size::Large).await;
-        let tag_large = self.table.then_bounds("table-default-row-1-tag").await.height;
+        let tag_large = self
+            .table
+            .then_bounds("table-default-row-1-tag")
+            .await
+            .height;
         let row_large = self.table.then_bounds("table-default-row-1").await.height;
         assert!(row_large > row_med, "Table rows grow at Large");
-        assert!((tag_large - tag_med).abs() <= 0.5, "Tag keeps fixed extra-small height");
+        assert!(
+            (tag_large - tag_med).abs() <= 0.5,
+            "Tag keeps fixed extra-small height"
+        );
     }
 }

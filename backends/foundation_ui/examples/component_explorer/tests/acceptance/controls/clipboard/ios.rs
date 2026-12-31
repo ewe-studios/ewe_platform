@@ -114,7 +114,7 @@ impl IosClipboard<'_> {
 impl LiveClipboardPanel for IosClipboard<'_> {
     async fn act(&mut self, input: Input) {
         match input {
-            Input::EditInput(text) => {
+            Input::EditField(text) => {
                 assert!(
                     self.scroll_to_element("clipboard-input", true).await,
                     "Locate hittable iOS clipboard-input"
@@ -164,11 +164,12 @@ impl LiveClipboardPanel for IosClipboard<'_> {
                 let visible = self.scroll_to_element(id, false).await;
                 assert!(visible, "Expected iOS element {id} to be visible");
             }
-            Check::TextEquals(id, expected) => self.wait_for_text(id, expected).await,
+            Check::TextEquals(id, expected) | Check::InputValue(id, expected) => {
+                self.wait_for_text(id, expected).await;
+            }
             Check::ConfirmationText(expected) => {
                 self.wait_for_text("clipboard-confirmation", expected).await;
             }
-            Check::InputValue(id, expected) => self.wait_for_text(id, expected).await,
             Check::NoticeVisible(expected) => {
                 if expected {
                     let visible = self.scroll_to_element("clipboard-notice", false).await;
@@ -211,7 +212,7 @@ fn run_ios_copy_flow(mode: VisualRenderMode) {
             .await;
         panel.verify(Check::ClipboardText("masked :false")).await;
 
-        panel.act(Input::EditInput("Résumé 42")).await;
+        panel.act(Input::EditField("Résumé 42")).await;
         panel.act(Input::TapCopy(CopyControl::Suffix)).await;
         panel
             .verify(Check::ConfirmationText("Copied value: Résumé 42"))

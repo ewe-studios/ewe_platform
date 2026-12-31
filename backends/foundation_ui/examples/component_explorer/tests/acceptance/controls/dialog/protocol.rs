@@ -111,4 +111,9 @@ pub(crate) trait DialogPanel {
     async fn selected(&mut self, target: Target) -> Option<bool>;
     async fn clipboard(&mut self) -> Option<String>;
     async fn layout(&mut self, expected: Layout) -> bool;
+
+    /// Return whether this host exposes desktop keyboard focus tracking and focus restoration on buttons/containers.
+    fn supports_focus_restore(&self) -> bool {
+        true
+    }
 }

@@ -2114,7 +2114,7 @@ export class MountStreamComponent extends BaseElement {
           if (handle) { this._transport = { disconnect: () => handle.close() }; return; }
         }
         this._transport = transport;
-        if (!binding && this.isConnected === false && targetEl?.isConnected && !this._targetObserver) {
+        if (!binding && this.isConnected === false && targetEl?.isConnected && !this._targetObserver && typeof MutationObserver === "function") {
           // Legacy markup replaces its placeholder. Its replacement owns the connection.
           this._targetObserver = new MutationObserver(() => {
             if (!targetEl.isConnected) this.disconnectedCallback();

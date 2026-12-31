@@ -12,7 +12,7 @@ mod native_sdk_e2e {
     use std::io::{Read, Write};
     use std::net::{SocketAddr, TcpListener, TcpStream};
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
     use foundation_ai::types::{
@@ -30,6 +30,7 @@ mod native_sdk_e2e {
     struct LoopbackVendorServer {
         addr: SocketAddr,
         stop: Arc<AtomicBool>,
+        interaction_environments: Arc<Mutex<Vec<serde_json::Value>>>,
         handle: Option<std::thread::JoinHandle<()>>,
     }
 
@@ -39,6 +40,8 @@ mod native_sdk_e2e {
             let addr = listener.local_addr().expect("local addr");
             let stop = Arc::new(AtomicBool::new(false));
             let stop_flag = Arc::clone(&stop);
+            let interaction_environments = Arc::new(Mutex::new(Vec::new()));
+            let envs_ref = Arc::clone(&interaction_environments);
 
             let handle = std::thread::spawn(move || {
                 for incoming in listener.incoming() {
@@ -46,7 +49,8 @@ mod native_sdk_e2e {
                         break;
                     }
                     if let Ok(stream) = incoming {
-                        let _ = std::thread::spawn(move || handle_connection(stream));
+                        let envs = Arc::clone(&envs_ref);
+                        let _ = std::thread::spawn(move || handle_connection(stream, &envs));
                     }
                 }
             });
@@ -54,12 +58,20 @@ mod native_sdk_e2e {
             Self {
                 addr,
                 stop,
+                interaction_environments,
                 handle: Some(handle),
             }
         }
 
         fn base_url(&self) -> String {
             format!("http://127.0.0.1:{}", self.addr.port())
+        }
+
+        fn recorded_interaction_environments(&self) -> Vec<serde_json::Value> {
+            self.interaction_environments
+                .lock()
+                .expect("lock interaction environments")
+                .clone()
         }
     }
 
@@ -138,8 +150,11 @@ mod native_sdk_e2e {
         let _ = stream.shutdown(std::net::Shutdown::Write);
     }
 
-    fn handle_connection(mut stream: TcpStream) {
-        let Some((path, headers, _body)) = read_http_request(&mut stream) else {
+    fn handle_connection(
+        mut stream: TcpStream,
+        interaction_environments: &Mutex<Vec<serde_json::Value>>,
+    ) {
+        let Some((path, headers, body)) = read_http_request(&mut stream) else {
             return;
         };
 
@@ -219,8 +234,8 @@ mod native_sdk_e2e {
             return;
         }
 
-        if path.ends_with("/interactions") {
-            write_antigravity_interaction_sse(&mut stream);
+        if path == "/v1beta/interactions" {
+            write_antigravity_interaction_sse(&mut stream, &body, interaction_environments);
             return;
         }
 
@@ -253,7 +268,35 @@ mod native_sdk_e2e {
         write_chunked_sse(stream, &frames);
     }
 
-    fn write_antigravity_interaction_sse(stream: &mut TcpStream) {
+    fn write_antigravity_interaction_sse(
+        stream: &mut TcpStream,
+        body: &str,
+        interaction_environments: &Mutex<Vec<serde_json::Value>>,
+    ) {
+        let parsed: serde_json::Value =
+            serde_json::from_str(body).unwrap_or(serde_json::Value::Null);
+        let Some(env_val) = parsed.get("environment").cloned() else {
+            write_json(
+                stream,
+                400,
+                "",
+                r#"{"error":{"code":400,"message":"Missing required field 'environment'","status":"INVALID_ARGUMENT"}}"#,
+            );
+            return;
+        };
+        if env_val.is_null() {
+            write_json(
+                stream,
+                400,
+                "",
+                r#"{"error":{"code":400,"message":"Missing required field 'environment'","status":"INVALID_ARGUMENT"}}"#,
+            );
+            return;
+        }
+        interaction_environments
+            .lock()
+            .expect("lock interaction environments")
+            .push(env_val);
         let frames = vec![
             "data: {\"event_type\":\"interaction.created\",\"interaction\":{\"id\":\"inter_v8_1\",\"agent\":\"antigravity-preview-09-2026\",\"status\":\"in_progress\"}}\n\n".to_string(),
             "data: {\"event_type\":\"step.start\",\"index\":0,\"step\":{\"type\":\"model_output\",\"content\":[]}}\n\n".to_string(),
@@ -371,7 +414,7 @@ mod native_sdk_e2e {
         .expect("openai provider");
         let gemini = GeminiJsProvider::new(
             Arc::clone(&runtime),
-            ctx,
+            ctx.clone(),
             GeminiJsConfig::api_key("gem-valid-e2e-key").with_loopback_base_url(&base),
         )
         .expect("gemini provider");
@@ -443,6 +486,42 @@ mod native_sdk_e2e {
         );
         assert!(finished);
         assert_eq!(tokens, Some(33.0));
+        assert_eq!(
+            server.recorded_interaction_environments(),
+            vec![serde_json::json!({ "type": "remote" })]
+        );
+
+        // 5. Antigravity Interactions API with explicit interaction_environment override
+        let custom_ag_provider = GeminiJsProvider::new(
+            Arc::clone(&runtime),
+            ctx,
+            GeminiJsConfig::api_key("gem-valid-e2e-key")
+                .with_provider_id("gemini-custom-env")
+                .with_loopback_base_url(&base)
+                .with_interaction_environment("env-custom-01"),
+        )
+        .expect("custom gemini provider");
+        let custom_ag = custom_ag_provider
+            .get_model(ModelId::from("antigravity-preview-09-2026"))
+            .expect("custom antigravity model");
+        let custom_stream = custom_ag
+            .stream(weather_interaction(), None)
+            .expect("custom antigravity stream");
+        let (text, calls, finished, tokens) = drain_model_stream(custom_stream).await;
+        assert_eq!(text, "Hello from Antigravity");
+        assert_eq!(
+            calls,
+            vec![("lookup_weather".to_string(), "Kigali".to_string())]
+        );
+        assert!(finished);
+        assert_eq!(tokens, Some(33.0));
+        assert_eq!(
+            server.recorded_interaction_environments(),
+            vec![
+                serde_json::json!({ "type": "remote" }),
+                serde_json::json!("env-custom-01"),
+            ]
+        );
     }
 
     #[valtron_test]

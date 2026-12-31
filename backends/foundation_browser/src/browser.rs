@@ -119,6 +119,32 @@ pub struct BrowserScriptError {
     pub column: Option<u32>,
 }
 
+/// One console error (`Runtime.consoleAPICalled` error or uncaught exception) captured from a page.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct BrowserConsoleError {
+    /// Console severity level (for example `"error"` or `"exception"`).
+    pub level: String,
+    /// Rendered message text.
+    pub text: String,
+    /// Optional script source URL.
+    pub source_url: Option<String>,
+    /// Optional one-based source line number.
+    pub line: Option<u32>,
+}
+
+/// One JavaScript dialog (`alert`, `confirm`, `prompt`, `beforeunload`) auto-dismissed by the driver.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct BrowserDialogEvent {
+    /// Dialog kind (`alert`, `confirm`, `prompt`, or `beforeunload`).
+    pub dialog_type: String,
+    /// Message text displayed in the dialog.
+    pub message: String,
+    /// Page URL that opened the dialog.
+    pub url: String,
+    /// Optional default prompt value.
+    pub default_prompt: String,
+}
+
 /// One request sent by the observed page.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -504,6 +530,38 @@ impl Page<'_> {
         self.backend.script_errors()
     }
 
+    /// Return buffered JavaScript console errors (`console.error` and uncaught exceptions).
+    ///
+    /// # Errors
+    /// Returns a protocol error or an unsupported-operation error.
+    pub fn console_errors(&self) -> Result<Vec<BrowserConsoleError>> {
+        self.backend.console_errors()
+    }
+
+    /// Clear buffered JavaScript console errors for this page.
+    ///
+    /// # Errors
+    /// Returns a protocol error or an unsupported-operation error.
+    pub fn clear_console_errors(&self) -> Result<()> {
+        self.backend.clear_console_errors()
+    }
+
+    /// Return auto-dismissed JavaScript dialog events observed on this page.
+    ///
+    /// # Errors
+    /// Returns a protocol error or an unsupported-operation error.
+    pub fn dialogs(&self) -> Result<Vec<BrowserDialogEvent>> {
+        self.backend.dialogs()
+    }
+
+    /// Clear buffered JavaScript dialog events for this page.
+    ///
+    /// # Errors
+    /// Returns a protocol error or an unsupported-operation error.
+    pub fn clear_dialogs(&self) -> Result<()> {
+        self.backend.clear_dialogs()
+    }
+
     /// Run a fixture script before application scripts in each new document on this page.
     ///
     /// # Errors
@@ -780,6 +838,28 @@ impl Page<'_> {
     /// Returns a protocol or unsupported-operation error.
     pub fn grant_permissions(&self, origin: Option<&str>, permissions: &[&str]) -> Result<()> {
         self.backend.grant_permissions(origin, permissions)
+    }
+
+    /// Probe whether the page renderer responds within `page_silent_after`.
+    ///
+    /// # Errors
+    /// Returns [`BrowserError::HungRenderer`] when the page stays silent past the threshold.
+    pub fn check_renderer_alive(&self, op: &str) -> Result<()> {
+        self.backend.check_renderer_alive(op)
+    }
+
+    /// Query `Accessibility.getPartialAXTree` for `selector` after verifying that
+    /// the matched DOM node stayed mounted with the same identity across the call.
+    ///
+    /// # Errors
+    /// Returns [`BrowserError::SelectorNotFound`], [`BrowserError::Protocol`], or
+    /// [`BrowserError::Unsupported`].
+    pub fn observe_partial_ax_node(
+        &self,
+        selector: &str,
+        config: crate::accessibility::AxStabilityConfig,
+    ) -> Result<crate::accessibility::PartialAxNode> {
+        self.backend.observe_partial_ax_node(selector, config)
     }
 
     /// Read the bounding boxes of many selectors in ONE layout pass. Returns a

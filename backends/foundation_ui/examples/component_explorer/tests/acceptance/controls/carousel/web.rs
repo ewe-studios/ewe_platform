@@ -455,23 +455,19 @@ impl Gallery for WebCarousel<'_> {
         self.read_example(section)
     }
 
+    #[allow(clippy::too_many_lines)]
     fn navigate(&mut self, section: Section, action: Navigation) -> Visit {
         let id = section.id();
         let max_pos = section.count() - section.visible();
         let current = self.current_position(section);
         match action {
-            Navigation::TryNext => {
-                let btn = format!("{id}-next");
-                assert!(self.is_disabled(&btn), "{btn} should be disabled");
-                return Visit {
-                    example: self.read_example(section),
-                    effect: Effect::Attempt {
-                        keyboard_accepted: false,
-                    },
+            Navigation::TryNext | Navigation::TryPrevious => {
+                let suffix = if matches!(action, Navigation::TryNext) {
+                    "next"
+                } else {
+                    "previous"
                 };
-            }
-            Navigation::TryPrevious => {
-                let btn = format!("{id}-previous");
+                let btn = format!("{id}-{suffix}");
                 assert!(self.is_disabled(&btn), "{btn} should be disabled");
                 return Visit {
                     example: self.read_example(section),
@@ -515,96 +511,12 @@ impl Gallery for WebCarousel<'_> {
                 click(self.page, "controlled-last");
                 self.wait_for_position(section, max_pos);
             }
-            Navigation::WheelNext => {
-                let (dx, dy) = if section == Section::Vertical {
-                    (0, 120)
-                } else {
-                    (120, 0)
-                };
-                let prevented = self.dispatch_wheel(section, dx, dy);
-                if prevented {
-                    let expected = if section == Section::Looping && current == max_pos {
-                        0
-                    } else {
-                        (current + 1).min(max_pos)
-                    };
-                    self.wait_for_position(section, expected);
-                } else {
-                    std::thread::sleep(std::time::Duration::from_millis(60));
-                }
-                return Visit {
-                    example: self.read_example(section),
-                    effect: Effect::Wheel {
-                        default_prevented: prevented,
-                    },
-                };
-            }
-            Navigation::WheelPrevious => {
-                let (dx, dy) = if section == Section::Vertical {
-                    (0, -120)
-                } else {
-                    (-120, 0)
-                };
-                let prevented = self.dispatch_wheel(section, dx, dy);
-                if prevented {
-                    let expected = if section == Section::Looping && current == 0 {
-                        max_pos
-                    } else {
-                        current.saturating_sub(1)
-                    };
-                    self.wait_for_position(section, expected);
-                } else {
-                    std::thread::sleep(std::time::Duration::from_millis(60));
-                }
-                return Visit {
-                    example: self.read_example(section),
-                    effect: Effect::Wheel {
-                        default_prevented: prevented,
-                    },
-                };
-            }
-            Navigation::WheelCrossAxis => {
-                let (dx, dy) = if section == Section::Vertical {
-                    (120, 0)
-                } else {
-                    (0, 120)
-                };
-                let prevented = self.dispatch_wheel(section, dx, dy);
-                std::thread::sleep(std::time::Duration::from_millis(60));
-                return Visit {
-                    example: self.read_example(section),
-                    effect: Effect::Wheel {
-                        default_prevented: prevented,
-                    },
-                };
-            }
-            Navigation::WheelDiagonalCrossAxis => {
-                let (dx, dy) = if section == Section::Vertical {
-                    (120, 20)
-                } else {
-                    (20, 120)
-                };
-                let prevented = self.dispatch_wheel(section, dx, dy);
-                std::thread::sleep(std::time::Duration::from_millis(60));
-                return Visit {
-                    example: self.read_example(section),
-                    effect: Effect::Wheel {
-                        default_prevented: prevented,
-                    },
-                };
-            }
-            Navigation::WheelPair => {
-                let (dx, dy) = if section == Section::Vertical {
-                    (0, 120)
-                } else {
-                    (120, 0)
-                };
-                let _ = self.dispatch_wheel(section, dx, dy);
-                std::thread::sleep(std::time::Duration::from_millis(10));
-                let _ = self.dispatch_wheel(section, dx, dy);
-                let expected = (current + 1).min(max_pos);
-                self.wait_for_position(section, expected);
-                std::thread::sleep(std::time::Duration::from_millis(80));
+            Navigation::WheelNext
+            | Navigation::WheelPrevious
+            | Navigation::WheelCrossAxis
+            | Navigation::WheelDiagonalCrossAxis
+            | Navigation::WheelPair => {
+                return self.navigate_wheel(section, action, current, max_pos);
             }
             _ => panic!("Unsupported Web Carousel navigation action"),
         }
@@ -624,6 +536,89 @@ impl Gallery for WebCarousel<'_> {
 
     fn leave_size_options(&mut self) -> Selection {
         unimplemented!("Size switching is verified by desktop tests")
+    }
+}
+
+impl WebCarousel<'_> {
+    fn navigate_wheel(
+        &mut self,
+        section: Section,
+        action: Navigation,
+        current: u8,
+        max_pos: u8,
+    ) -> Visit {
+        match action {
+            Navigation::WheelNext | Navigation::WheelPrevious => {
+                let forward = matches!(action, Navigation::WheelNext);
+                let delta = if forward { 120 } else { -120 };
+                let (dx, dy) = if section == Section::Vertical {
+                    (0, delta)
+                } else {
+                    (delta, 0)
+                };
+                let prevented = self.dispatch_wheel(section, dx, dy);
+                if prevented {
+                    let expected = if forward {
+                        if section == Section::Looping && current == max_pos {
+                            0
+                        } else {
+                            (current + 1).min(max_pos)
+                        }
+                    } else if section == Section::Looping && current == 0 {
+                        max_pos
+                    } else {
+                        current.saturating_sub(1)
+                    };
+                    self.wait_for_position(section, expected);
+                } else {
+                    std::thread::sleep(std::time::Duration::from_millis(60));
+                }
+                Visit {
+                    example: self.read_example(section),
+                    effect: Effect::Wheel {
+                        default_prevented: prevented,
+                    },
+                }
+            }
+            Navigation::WheelCrossAxis | Navigation::WheelDiagonalCrossAxis => {
+                let minor = if matches!(action, Navigation::WheelDiagonalCrossAxis) {
+                    20
+                } else {
+                    0
+                };
+                let (dx, dy) = if section == Section::Vertical {
+                    (120, minor)
+                } else {
+                    (minor, 120)
+                };
+                let prevented = self.dispatch_wheel(section, dx, dy);
+                std::thread::sleep(std::time::Duration::from_millis(60));
+                Visit {
+                    example: self.read_example(section),
+                    effect: Effect::Wheel {
+                        default_prevented: prevented,
+                    },
+                }
+            }
+            Navigation::WheelPair => {
+                let (dx, dy) = if section == Section::Vertical {
+                    (0, 120)
+                } else {
+                    (120, 0)
+                };
+                let _ = self.dispatch_wheel(section, dx, dy);
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                let _ = self.dispatch_wheel(section, dx, dy);
+                let expected = (current + 1).min(max_pos);
+                self.wait_for_position(section, expected);
+                std::thread::sleep(std::time::Duration::from_millis(80));
+                Visit {
+                    example: self.read_example(section),
+                    effect: Effect::Navigation,
+                }
+            }
+            _ => unreachable!("navigate_wheel only handles wheel actions"),
+        }
     }
 }
 

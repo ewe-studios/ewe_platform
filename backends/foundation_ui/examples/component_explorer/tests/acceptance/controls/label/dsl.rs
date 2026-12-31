@@ -88,11 +88,7 @@ impl<'a, P: LabelPanel> LabelSteps<'a, P> {
     }
 
     pub(super) async fn expect_accessible_contains(&mut self, snippet: &str, present: bool) {
-        let tree = self
-            .panel
-            .accessibility_tree()
-            .await
-            .unwrap_or_default();
+        let tree = self.panel.accessibility_tree().await.unwrap_or_default();
         assert_eq!(
             tree.contains(snippet),
             present,

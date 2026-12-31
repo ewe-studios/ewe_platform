@@ -384,7 +384,73 @@ mod macos_live {
         assert_non_uniform_png(&bytes, "table-grouped-ios.png");
     }
 
+    async fn select_table_size(
+        bridge: &mut IosAcceptanceBridge,
+        option_id: &str,
+        capture_menu: bool,
+    ) {
+        scroll_to_top(bridge).await;
+        bridge
+            .tap("table-size")
+            .await
+            .expect("Open iOS table-size menu");
+        bridge
+            .wait_for_element("table-size-menu", "table-size-menu visible", |s| s.exists)
+            .await
+            .expect("Wait for iOS table-size-menu");
+        if capture_menu {
+            let _ = capture_element_by_bounds(bridge, "table-size-menu", "size-menu").await;
+        }
+        bridge
+            .tap(option_id)
+            .await
+            .unwrap_or_else(|error| panic!("Select iOS {option_id}: {error}"));
+        bridge
+            .wait_for_element("table-size-menu", "table-size-menu closed", |s| !s.exists)
+            .await
+            .expect("Wait for iOS table-size-menu to close");
+    }
+
+    async fn capture_table_theme_sections(
+        bridge: &mut IosAcceptanceBridge,
+        theme: VisualThemeVariant,
+    ) -> Vec<u8> {
+        set_dark_mode(bridge, false).await;
+
+        let _ = capture_element_by_bounds(bridge, SECTION_FRAMES[0].0, SECTION_FRAMES[0].1).await;
+        let frame_default =
+            capture_element_by_bounds(bridge, SECTION_FRAMES[1].0, SECTION_FRAMES[1].1).await;
+        let _ = capture_element_by_bounds(bridge, SECTION_FRAMES[2].0, SECTION_FRAMES[2].1).await;
+
+        scroll_to_top(bridge).await;
+        set_dark_mode(bridge, true).await;
+        let frame_default_dark =
+            capture_element_by_bounds(bridge, SECTION_FRAMES[1].0, "section-default-dark").await;
+        assert_ne!(
+            frame_default, frame_default_dark,
+            "Light and Dark Table frames must differ on iOS ({theme:?})"
+        );
+        scroll_to_top(bridge).await;
+        set_dark_mode(bridge, false).await;
+
+        // Capture size menu and compare XSmall vs Large density presets.
+        select_table_size(bridge, "table-size-xsmall", true).await;
+        let xsmall_default =
+            capture_element_by_bounds(bridge, "table-default-frame", "xsmall").await;
+
+        select_table_size(bridge, "table-size-large", false).await;
+        let large_default = capture_element_by_bounds(bridge, "table-default-frame", "large").await;
+        assert_ne!(
+            xsmall_default, large_default,
+            "XSmall and Large Table density presets must render distinctly ({theme:?})"
+        );
+
+        select_table_size(bridge, "table-size-medium", false).await;
+        frame_default
+    }
+
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn table_ios_capture_sections() {
         let visual_driver = IosVisualDriver::default();
         assert!(
@@ -408,121 +474,7 @@ mod macos_live {
                         scroll_to_top(&mut bridge).await;
                     }
                     select_theme_variant(&mut bridge, theme).await;
-                    set_dark_mode(&mut bridge, false).await;
-
-                    let _ = capture_element_by_bounds(
-                        &mut bridge,
-                        SECTION_FRAMES[0].0,
-                        SECTION_FRAMES[0].1,
-                    )
-                    .await;
-                    let frame_default = capture_element_by_bounds(
-                        &mut bridge,
-                        SECTION_FRAMES[1].0,
-                        SECTION_FRAMES[1].1,
-                    )
-                    .await;
-                    let _ = capture_element_by_bounds(
-                        &mut bridge,
-                        SECTION_FRAMES[2].0,
-                        SECTION_FRAMES[2].1,
-                    )
-                    .await;
-                    theme_captures.push(frame_default.clone());
-
-                    scroll_to_top(&mut bridge).await;
-                    set_dark_mode(&mut bridge, true).await;
-                    let frame_default_dark = capture_element_by_bounds(
-                        &mut bridge,
-                        SECTION_FRAMES[1].0,
-                        "section-default-dark",
-                    )
-                    .await;
-                    assert_ne!(
-                        frame_default, frame_default_dark,
-                        "Light and Dark Table frames must differ on iOS ({theme:?})"
-                    );
-                    scroll_to_top(&mut bridge).await;
-                    set_dark_mode(&mut bridge, false).await;
-
-                    // Capture size menu and compare XSmall vs Large density presets.
-                    scroll_to_top(&mut bridge).await;
-                    bridge
-                        .tap("table-size")
-                        .await
-                        .expect("Open iOS table-size menu");
-                    bridge
-                        .wait_for_element("table-size-menu", "table-size-menu visible", |s| {
-                            s.exists
-                        })
-                        .await
-                        .expect("Wait for iOS table-size-menu");
-                    let _ = capture_element_by_bounds(&mut bridge, "table-size-menu", "size-menu")
-                        .await;
-                    bridge
-                        .tap("table-size-xsmall")
-                        .await
-                        .expect("Select iOS table-size-xsmall");
-                    bridge
-                        .wait_for_element("table-size-menu", "table-size-menu closed", |s| {
-                            !s.exists
-                        })
-                        .await
-                        .expect("Wait for iOS table-size-menu to close");
-                    let xsmall_default =
-                        capture_element_by_bounds(&mut bridge, "table-default-frame", "xsmall")
-                            .await;
-
-                    scroll_to_top(&mut bridge).await;
-                    bridge
-                        .tap("table-size")
-                        .await
-                        .expect("Reopen iOS table-size menu");
-                    bridge
-                        .wait_for_element("table-size-menu", "table-size-menu visible", |s| {
-                            s.exists
-                        })
-                        .await
-                        .expect("Wait for iOS table-size-menu");
-                    bridge
-                        .tap("table-size-large")
-                        .await
-                        .expect("Select iOS table-size-large");
-                    bridge
-                        .wait_for_element("table-size-menu", "table-size-menu closed", |s| {
-                            !s.exists
-                        })
-                        .await
-                        .expect("Wait for iOS table-size-menu to close");
-                    let large_default =
-                        capture_element_by_bounds(&mut bridge, "table-default-frame", "large")
-                            .await;
-                    assert_ne!(
-                        xsmall_default, large_default,
-                        "XSmall and Large Table density presets must render distinctly ({theme:?})"
-                    );
-
-                    scroll_to_top(&mut bridge).await;
-                    bridge
-                        .tap("table-size")
-                        .await
-                        .expect("Open iOS table-size menu");
-                    bridge
-                        .wait_for_element("table-size-menu", "table-size-menu visible", |s| {
-                            s.exists
-                        })
-                        .await
-                        .expect("Wait for iOS table-size-menu");
-                    bridge
-                        .tap("table-size-medium")
-                        .await
-                        .expect("Restore iOS table-size-medium");
-                    bridge
-                        .wait_for_element("table-size-menu", "table-size-menu closed", |s| {
-                            !s.exists
-                        })
-                        .await
-                        .expect("Wait for iOS table-size-menu to close");
+                    theme_captures.push(capture_table_theme_sections(&mut bridge, theme).await);
                 }
 
                 if theme_captures.len() == 2 {

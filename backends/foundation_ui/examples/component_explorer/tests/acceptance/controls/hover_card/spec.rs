@@ -32,7 +32,10 @@ impl<'a, D: HoverCardPanel> HoverCardSpec<'a, D> {
         self.card.given(&[OpenHoverCard]).await;
         let mut prev_top = 0.0_f32;
         for index in 1..=5 {
-            let rect = self.card.then_bounds(&format!("hover-card-heading-{index}")).await;
+            let rect = self
+                .card
+                .then_bounds(&format!("hover-card-heading-{index}"))
+                .await;
             assert!(rect.top > prev_top);
             prev_top = rect.top;
         }
@@ -191,9 +194,27 @@ impl<'a, D: HoverCardPanel> HoverCardSpec<'a, D> {
         assert!(tl.bottom() < bl.top);
 
         let top_cases = [
-            ("hc-pos-top-left", "hc-pos-card-top-left", "hc-pos-text-top-left", "Positioned at Top Left", -1),
-            ("hc-pos-top-center", "hc-pos-card-top-center", "hc-pos-text-top-center", "Positioned at Top Center", 0),
-            ("hc-pos-top-right", "hc-pos-card-top-right", "hc-pos-text-top-right", "Positioned at Top Right", 1),
+            (
+                "hc-pos-top-left",
+                "hc-pos-card-top-left",
+                "hc-pos-text-top-left",
+                "Positioned at Top Left",
+                -1,
+            ),
+            (
+                "hc-pos-top-center",
+                "hc-pos-card-top-center",
+                "hc-pos-text-top-center",
+                "Positioned at Top Center",
+                0,
+            ),
+            (
+                "hc-pos-top-right",
+                "hc-pos-card-top-right",
+                "hc-pos-text-top-right",
+                "Positioned at Top Right",
+                1,
+            ),
         ];
         for (trig_id, card_id, text_id, label, align) in top_cases {
             self.card.when(Hover(trig_id)).await;
@@ -204,7 +225,10 @@ impl<'a, D: HoverCardPanel> HoverCardSpec<'a, D> {
             assert!(((card.top - trig.bottom()) - 4.0).abs() <= 2.0, "{card_id}");
             match align {
                 -1 => assert!((card.left - trig.left).abs() <= 2.0, "{card_id}"),
-                0 => assert!((card.center_x() - trig.center_x()).abs() <= 2.0, "{card_id}"),
+                0 => assert!(
+                    (card.center_x() - trig.center_x()).abs() <= 2.0,
+                    "{card_id}"
+                ),
                 _ => assert!((card.right() - trig.right()).abs() <= 2.0, "{card_id}"),
             }
             self.card.when(HoverAway).await;
@@ -212,9 +236,27 @@ impl<'a, D: HoverCardPanel> HoverCardSpec<'a, D> {
         }
 
         let bottom_cases = [
-            ("hc-pos-bottom-left", "hc-pos-card-bottom-left", "hc-pos-text-bottom-left", "Positioned at Bottom Left", -1),
-            ("hc-pos-bottom-center", "hc-pos-card-bottom-center", "hc-pos-text-bottom-center", "Positioned at Bottom Center", 0),
-            ("hc-pos-bottom-right", "hc-pos-card-bottom-right", "hc-pos-text-bottom-right", "Positioned at Bottom Right", 1),
+            (
+                "hc-pos-bottom-left",
+                "hc-pos-card-bottom-left",
+                "hc-pos-text-bottom-left",
+                "Positioned at Bottom Left",
+                -1,
+            ),
+            (
+                "hc-pos-bottom-center",
+                "hc-pos-card-bottom-center",
+                "hc-pos-text-bottom-center",
+                "Positioned at Bottom Center",
+                0,
+            ),
+            (
+                "hc-pos-bottom-right",
+                "hc-pos-card-bottom-right",
+                "hc-pos-text-bottom-right",
+                "Positioned at Bottom Right",
+                1,
+            ),
         ];
         for (trig_id, card_id, text_id, label, align) in bottom_cases {
             self.card.when(Hover(trig_id)).await;
@@ -225,7 +267,10 @@ impl<'a, D: HoverCardPanel> HoverCardSpec<'a, D> {
             assert!(((trig.top - card.bottom()) - 4.0).abs() <= 2.0, "{card_id}");
             match align {
                 -1 => assert!((card.left - trig.left).abs() <= 2.0, "{card_id}"),
-                0 => assert!((card.center_x() - trig.center_x()).abs() <= 2.0, "{card_id}"),
+                0 => assert!(
+                    (card.center_x() - trig.center_x()).abs() <= 2.0,
+                    "{card_id}"
+                ),
                 _ => assert!((card.right() - trig.right()).abs() <= 2.0, "{card_id}"),
             }
             self.card.when(HoverAway).await;

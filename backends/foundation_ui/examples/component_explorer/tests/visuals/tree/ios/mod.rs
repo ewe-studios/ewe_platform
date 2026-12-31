@@ -370,7 +370,76 @@ mod macos_live {
         assert_non_uniform_png(&bytes, "disclosure-tree.png");
     }
 
+    async fn capture_tree_theme_sections(
+        bridge: &mut IosAcceptanceBridge,
+        theme: VisualThemeVariant,
+    ) -> Vec<u8> {
+        set_dark_mode(bridge, false).await;
+
+        let frame_light =
+            capture_element_by_bounds(bridge, "tree-section-frame", "section-frame-light").await;
+
+        // Expand src and select tree.rs to capture the expanded state.
+        assert!(
+            scroll_into_view(bridge, "tree-select-src").await,
+            "Scroll tree-select-src into viewport"
+        );
+        bridge
+            .tap("tree-select-src")
+            .await
+            .expect("Expand src on iOS");
+        bridge
+            .wait_for_element("tree-select-tree-rs", "tree.rs visible", |s| s.exists)
+            .await
+            .expect("Wait for tree.rs on iOS");
+        assert!(
+            scroll_into_view(bridge, "tree-select-tree-rs").await,
+            "Scroll tree-select-tree-rs into viewport"
+        );
+        bridge
+            .tap("tree-select-tree-rs")
+            .await
+            .expect("Select tree.rs on iOS");
+        bridge
+            .wait_for_element("tree-index", "selection footer visible", |s| s.exists)
+            .await
+            .expect("Wait for selection footer on iOS");
+        let frame_expanded =
+            capture_element_by_bounds(bridge, "tree-section-frame", "section-frame-expanded").await;
+        assert_ne!(
+            frame_light, frame_expanded,
+            "Expanded Tree frame must differ from initial state on iOS ({theme:?})"
+        );
+
+        // Collapse src back to restore baseline for Dark capture.
+        assert!(
+            scroll_into_view(bridge, "tree-select-src").await,
+            "Scroll tree-select-src into viewport to collapse"
+        );
+        bridge
+            .tap("tree-select-src")
+            .await
+            .expect("Collapse src on iOS");
+        bridge
+            .wait_for_element("tree-select-tree-rs", "tree.rs hidden", |s| !s.exists)
+            .await
+            .expect("Wait for tree.rs hidden on iOS");
+
+        scroll_to_top(bridge).await;
+        set_dark_mode(bridge, true).await;
+        let frame_dark =
+            capture_element_by_bounds(bridge, "tree-section-frame", "section-frame-dark").await;
+        assert_ne!(
+            frame_light, frame_dark,
+            "Light and Dark Tree frames must differ on iOS ({theme:?})"
+        );
+        scroll_to_top(bridge).await;
+        set_dark_mode(bridge, false).await;
+        frame_light
+    }
+
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn tree_ios_capture_sections() {
         let visual_driver = IosVisualDriver::default();
         assert!(
@@ -394,80 +463,7 @@ mod macos_live {
                         scroll_to_top(&mut bridge).await;
                     }
                     select_theme_variant(&mut bridge, theme).await;
-                    set_dark_mode(&mut bridge, false).await;
-
-                    let frame_light = capture_element_by_bounds(
-                        &mut bridge,
-                        "tree-section-frame",
-                        "section-frame-light",
-                    )
-                    .await;
-                    theme_captures.push(frame_light.clone());
-
-                    // Expand src and select tree.rs to capture the expanded state.
-                    assert!(
-                        scroll_into_view(&mut bridge, "tree-select-src").await,
-                        "Scroll tree-select-src into viewport"
-                    );
-                    bridge
-                        .tap("tree-select-src")
-                        .await
-                        .expect("Expand src on iOS");
-                    bridge
-                        .wait_for_element("tree-select-tree-rs", "tree.rs visible", |s| s.exists)
-                        .await
-                        .expect("Wait for tree.rs on iOS");
-                    assert!(
-                        scroll_into_view(&mut bridge, "tree-select-tree-rs").await,
-                        "Scroll tree-select-tree-rs into viewport"
-                    );
-                    bridge
-                        .tap("tree-select-tree-rs")
-                        .await
-                        .expect("Select tree.rs on iOS");
-                    bridge
-                        .wait_for_element("tree-index", "selection footer visible", |s| s.exists)
-                        .await
-                        .expect("Wait for selection footer on iOS");
-                    let frame_expanded = capture_element_by_bounds(
-                        &mut bridge,
-                        "tree-section-frame",
-                        "section-frame-expanded",
-                    )
-                    .await;
-                    assert_ne!(
-                        frame_light, frame_expanded,
-                        "Expanded Tree frame must differ from initial state on iOS ({theme:?})"
-                    );
-
-                    // Collapse src back to restore baseline for Dark capture.
-                    assert!(
-                        scroll_into_view(&mut bridge, "tree-select-src").await,
-                        "Scroll tree-select-src into viewport to collapse"
-                    );
-                    bridge
-                        .tap("tree-select-src")
-                        .await
-                        .expect("Collapse src on iOS");
-                    bridge
-                        .wait_for_element("tree-select-tree-rs", "tree.rs hidden", |s| !s.exists)
-                        .await
-                        .expect("Wait for tree.rs hidden on iOS");
-
-                    scroll_to_top(&mut bridge).await;
-                    set_dark_mode(&mut bridge, true).await;
-                    let frame_dark = capture_element_by_bounds(
-                        &mut bridge,
-                        "tree-section-frame",
-                        "section-frame-dark",
-                    )
-                    .await;
-                    assert_ne!(
-                        frame_light, frame_dark,
-                        "Light and Dark Tree frames must differ on iOS ({theme:?})"
-                    );
-                    scroll_to_top(&mut bridge).await;
-                    set_dark_mode(&mut bridge, false).await;
+                    theme_captures.push(capture_tree_theme_sections(&mut bridge, theme).await);
                 }
 
                 if theme_captures.len() == 2 {

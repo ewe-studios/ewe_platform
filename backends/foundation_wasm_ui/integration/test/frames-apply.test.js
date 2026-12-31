@@ -253,7 +253,7 @@ test("placement requires one target and one matching direct child", () => {
   const parent=registry.get(10), branch=registry.get(11), nested=registry.get(12), anchor=registry.get(13);
   nested.matches = sel=>sel===".anchor";
   branch.matches=()=>false; anchor.matches=sel=>sel===".anchor";
-  doc.querySelectorAll=sel=>sel===".parent"?[parent]:[branch,anchor];
+  doc.querySelectorAll=sel=>sel===".parent"?[parent]:sel===".duplicate"?[branch,anchor]:[];
   const before = (sel,id)=>operation("Place",wire.PlacementKind.Before,query(sel),query(".anchor"),id,[add(id)]);
   apply(before(".duplicate",20),before(".parent",21));
   assert.equal(registry.get(20),undefined);
@@ -355,9 +355,13 @@ test("all vocabulary kinds and property types map to browser controls", () => {
     apply(operation("SetProp",40,wire.PropId[prop],wire.PropValue[kind],val));
     assert.equal(el.style[attr],expected);
   }
-  for(const [prop,attr] of [["SOURCE","src"],["PLACEHOLDER","placeholder"],["A11Y_LABEL","aria-label"]]) {
+  for(const [prop,attr,expected] of [
+    ["SOURCE","src","/explorer-media/label.svg"],
+    ["PLACEHOLDER","placeholder","label"],
+    ["A11Y_LABEL","aria-label","label"],
+  ]) {
     apply(operation("SetProp",40,wire.PropId[prop],wire.PropValue.Text,new wire.TextValueT("label")));
-    assert.equal(el.getAttribute(attr),"label");
+    assert.equal(el.getAttribute(attr),expected);
   }
   apply(operation("SetProp",40,wire.PropId.VALUE,wire.PropValue.Text,new wire.TextValueT("value")),
     operation("SetProp",40,wire.PropId.CHECKED,wire.PropValue.Bool,new wire.BoolValueT(true)),
@@ -732,7 +736,7 @@ test("a named form gives its submit button the one sibling field", async () => {
   assert.equal(sheetSubmitField(button), input);
 });
 
-test("portable drawings preserve fit, cubic curves and stroke width on resize", () => {
+test("portable drawings preserve fit, cubic curves and stroke width on resize", async () => {
   const {apply, registry, doc, reports} = setup();
   let resize, width = 80, disposed = false;
   doc.defaultView = {devicePixelRatio: 2, ResizeObserver: class {
@@ -752,14 +756,15 @@ test("portable drawings preserve fit, cubic curves and stroke width on resize", 
   const draw = fit => operation("SetProp", 42, wire.PropId.DRAWING, wire.PropValue.Drawing, new wire.DrawingValueT(fit, [path]));
   apply(draw(wire.DrawingFit.Contain));
   assert.deepEqual(reports, []);
-  resize();
+  await Promise.resolve();
   assert.deepEqual(calls.splice(0), [[40, 0], [80, 0, 120, 40, 120, 80], ["#123456ff", 10]]);
   width = 20;
   resize();
+  await Promise.resolve();
   assert.deepEqual(calls.splice(0), [[0, 20], [20, 20, 40, 40, 40, 60], ["#123456ff", 5]]);
   apply(draw(wire.DrawingFit.Stretch));
   assert.equal(disposed, true);
-  resize();
+  await Promise.resolve();
   assert.deepEqual(calls.splice(0), [[0, 0], [20, 0, 40, 40, 40, 80], ["#123456ff", 5]]);
   disposed = false;
   apply(operation("Remove", 42));

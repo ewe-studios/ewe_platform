@@ -8,7 +8,10 @@ async fn signed_diff_preserves_independent_sessions_and_options() {
     let mut first = Panel::open("Diff").await;
     let second = Panel::open("Diff").await;
 
-    assert_eq!(named(&first.view, "diff-example-name")["text"], "Pull request");
+    assert_eq!(
+        named(&first.view, "diff-example-name")["text"],
+        "Pull request"
+    );
     first.tap("diff-next").await;
     assert_eq!(
         named(&first.view, "diff-line-1")["props"]["UTILITY_CLASSES"],
@@ -23,11 +26,20 @@ async fn signed_diff_preserves_independent_sessions_and_options() {
     first.tap("diff-options").await;
     first.tap("diff-sub-example").await;
     first.tap("diff-ex-10").await;
-    assert_eq!(named(&first.view, "diff-example-name")["text"], "Source file");
-    assert_eq!(named(&first.view, "diff-previous")["props"]["ENABLED"], "false");
+    assert_eq!(
+        named(&first.view, "diff-example-name")["text"],
+        "Source file"
+    );
+    assert_eq!(
+        named(&first.view, "diff-previous")["props"]["ENABLED"],
+        "false"
+    );
     assert_eq!(named(&first.view, "diff-next")["props"]["ENABLED"], "false");
 
-    assert_eq!(named(&second.view, "diff-example-name")["text"], "Pull request");
+    assert_eq!(
+        named(&second.view, "diff-example-name")["text"],
+        "Pull request"
+    );
     assert_eq!(
         named(&second.view, "diff-review-0-status")["text"],
         "Review comment"

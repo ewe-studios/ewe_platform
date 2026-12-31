@@ -304,16 +304,67 @@ fn button_tooltips_attach_trigger_anchor_placement_and_delay() {
 
 #[cfg(feature = "web")]
 mod web_primitives {
-    use std::{cell::Cell, rc::Rc};
+    use std::{
+        cell::{Cell, RefCell},
+        rc::Rc,
+    };
 
     use foundation_ui::web::{button, button_with_click, ButtonConfig, ButtonSlots};
-    use foundation_wasm_ui::{App, Slot};
+    use foundation_ui_wire::{OperationT, WebOperationT as Web};
+    use foundation_wasm_ui::App;
 
-    use super::{attr, has_class};
+    fn wire_name<'a>(
+        id: u16,
+        custom: Option<&'a str>,
+        names: &'static [&'static str],
+    ) -> Option<&'a str> {
+        if id == 0 {
+            custom
+        } else {
+            names.get(usize::from(id) - 1).copied()
+        }
+    }
+
+    fn all_ops(sent: &Rc<RefCell<Vec<Vec<OperationT>>>>) -> Vec<OperationT> {
+        sent.borrow().iter().flatten().cloned().collect()
+    }
+
+    fn has_set_attr(ops: &[OperationT], attr_name: &str, expected: &str) -> bool {
+        ops.iter().any(|op| {
+            matches!(
+                op,
+                OperationT {
+                    web: Web::WebSetAttribute(ref row),
+                    ..
+                } if wire_name(
+                    row.attr_id,
+                    row.custom_attr.as_deref(),
+                    foundation_ui_traits::ATTR_NAMES,
+                ) == Some(attr_name)
+                    && row.value.as_deref() == Some(expected)
+            )
+        })
+    }
+
+    fn has_remove_attr(ops: &[OperationT], attr_name: &str) -> bool {
+        ops.iter().any(|op| {
+            matches!(
+                op,
+                OperationT {
+                    web: Web::WebRemoveAttribute(ref row),
+                    ..
+                } if wire_name(
+                    row.attr_id,
+                    row.custom_attr.as_deref(),
+                    foundation_ui_traits::ATTR_NAMES,
+                ) == Some(attr_name)
+            )
+        })
+    }
 
     #[test]
     fn web_button_and_click_callback_handle_disabled_loading_and_invocation() {
-        let (app, _sent) = App::mock();
+        let (app, sent) = App::mock();
         let (ctx, rcv) = app.context();
         let (loading, set_loading) = ctx.signal(false);
         let clicks = Rc::new(Cell::new(0_usize));
@@ -322,7 +373,7 @@ mod web_primitives {
             counter.set(counter.get() + 1);
         });
 
-        let focusable_disabled = button(
+        let _focusable_disabled = button(
             &ctx,
             &rcv,
             ButtonConfig {
@@ -332,18 +383,17 @@ mod web_primitives {
                 aria_label: Some("Locked save".into()),
                 aria_describedby: Some("save-tip".into()),
             },
-            ButtonSlots::single(Slot::text("Save")),
+            ButtonSlots::single(foundation_ui_traits::Html::text("Save")),
             Some(loading.clone()),
         );
-        assert_eq!(attr(&focusable_disabled, "disabled"), None);
-        assert_eq!(attr(&focusable_disabled, "aria-disabled"), Some("true"));
-        assert_eq!(
-            attr(&focusable_disabled, "aria-describedby"),
-            Some("save-tip")
-        );
-        assert!(has_class(&focusable_disabled, "btn-secondary"));
+        app.stabilize().unwrap();
+        let ops = all_ops(&sent);
+        assert!(has_remove_attr(&ops, "disabled"));
+        assert!(has_set_attr(&ops, "aria-disabled", "true"));
+        assert!(has_set_attr(&ops, "aria-describedby", "save-tip"));
+        assert!(has_set_attr(&ops, "class", "btn-secondary"));
 
-        let clickable = button_with_click(
+        let _clickable = button_with_click(
             &ctx,
             &rcv,
             ButtonConfig {
@@ -353,14 +403,19 @@ mod web_primitives {
                 aria_label: Some("Run action".into()),
                 aria_describedby: None,
             },
-            ButtonSlots::single(Slot::text("Run")),
+            ButtonSlots::single(foundation_ui_traits::Html::text("Run")),
             Some(loading),
             on_click.clone(),
         );
-        assert_eq!(attr(&clickable, "aria-label"), Some("Run action"));
-        assert_eq!(attr(&clickable, "data-loading"), None);
+        app.stabilize().unwrap();
+        let ops = all_ops(&sent);
+        assert!(has_set_attr(&ops, "aria-label", "Run action"));
+        assert!(has_remove_attr(&ops, "data-loading"));
 
-        on_click.call(foundation_signals::EventData::default());
+        app.signals().invoke_callback(
+            on_click.callback_id(),
+            foundation_signals::EventData::default(),
+        );
         assert_eq!(clicks.get(), 1);
 
         set_loading.set(true);

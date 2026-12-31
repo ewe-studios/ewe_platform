@@ -557,11 +557,11 @@ fn changed_release_tag_prevents_remote_writes() {
 fn untrusted_signer_and_remote_conflict_prevent_writes() {
     let f = Fixture::new();
     f.remote.0.lock().unwrap().signer = "untrusted".into();
-    assert!(f
-        .run()
-        .unwrap_err()
-        .to_string()
-        .contains("Unexpected signer"));
+    let err = f.run().unwrap_err().to_string();
+    assert!(
+        err.contains("Unexpected signer"),
+        "expected Unexpected signer, got: {err}"
+    );
     assert_eq!(f.remote.0.lock().unwrap().operations, Vec::<String>::new());
     let mut remote = f.remote.0.lock().unwrap();
     remote.signer = SIGNER.into();
@@ -569,19 +569,31 @@ fn untrusted_signer_and_remote_conflict_prevent_writes() {
         .assets
         .insert("native-ui.json".into(), "sha256:wrong".into());
     drop(remote);
-    assert!(f.run().unwrap_err().to_string().contains("Asset conflict"));
+    let err = f.run().unwrap_err().to_string();
+    assert!(
+        err.contains("Asset conflict"),
+        "expected Asset conflict, got: {err}"
+    );
     assert_eq!(f.remote.0.lock().unwrap().operations, Vec::<String>::new());
 }
 #[test]
 fn ambiguous_upload_requires_a_receipt_before_retry() {
     let f = Fixture::new();
     f.remote.0.lock().unwrap().ambiguous = true;
-    assert!(f.run().unwrap_err().to_string().contains("unresolved"));
+    let err = f.run().unwrap_err().to_string();
+    assert!(
+        err.contains("unresolved"),
+        "expected unresolved, got: {err}"
+    );
     assert!(f
         .candidate
         .join(".central-deployment-pending.json")
         .exists());
-    assert!(f.run().unwrap_err().to_string().contains("unresolved"));
+    let err = f.run().unwrap_err().to_string();
+    assert!(
+        err.contains("unresolved"),
+        "expected unresolved, got: {err}"
+    );
     assert_eq!(
         f.remote
             .0

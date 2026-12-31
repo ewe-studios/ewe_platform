@@ -277,7 +277,7 @@ fn slider_scales_range_selection_drag_and_hsla_variants() {
 mod web_slider {
     use std::{cell::RefCell, rc::Rc};
 
-    use foundation_ui::web::{slider, Orientation, SliderConfig};
+    use foundation_ui::web::{slider, toggle_group::Orientation, SliderConfig};
     use foundation_ui_wire::{OperationT, WebOperationT as Web};
     use foundation_wasm_ui::App;
 

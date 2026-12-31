@@ -28,7 +28,10 @@ impl<'a, D: NotificationPanel> NotificationSpec<'a, D> {
 
         let mut prev_top = 0.0_f32;
         for index in 1..=11 {
-            let rect = self.notice.then_bounds(&format!("notif-heading-{index}")).await;
+            let rect = self
+                .notice
+                .then_bounds(&format!("notif-heading-{index}"))
+                .await;
             assert!(rect.top > prev_top);
             prev_top = rect.top;
         }
@@ -58,24 +61,50 @@ impl<'a, D: NotificationPanel> NotificationSpec<'a, D> {
         self.notice
             .then_text("notif-default-1-message", "This is a notification.")
             .await;
-        self.notice.then_present("notif-default-1-title", false).await;
-        self.notice.then_present("notif-default-1-icon", false).await;
+        self.notice
+            .then_present("notif-default-1-title", false)
+            .await;
+        self.notice
+            .then_present("notif-default-1-icon", false)
+            .await;
         let card = self.notice.then_bounds("notif-default-1").await;
         assert!((card.width - 382.0).abs() <= 2.0);
         self.notice.when(AdvanceMs(5300)).await;
         self.notice.then_present("notif-default-1", false).await;
 
         let cases = [
-            ("notif-type-info", "notif-info-2", "You have been saved file successfully."),
-            ("notif-type-success", "notif-success-3", "We have received your payment successfully."),
-            ("notif-type-warning", "notif-warning-4", "The network is not stable, please check your connection."),
-            ("notif-type-error", "notif-error-5", "There have some error occurred. Please try again later."),
+            (
+                "notif-type-info",
+                "notif-info-2",
+                "You have been saved file successfully.",
+            ),
+            (
+                "notif-type-success",
+                "notif-success-3",
+                "We have received your payment successfully.",
+            ),
+            (
+                "notif-type-warning",
+                "notif-warning-4",
+                "The network is not stable, please check your connection.",
+            ),
+            (
+                "notif-type-error",
+                "notif-error-5",
+                "There have some error occurred. Please try again later.",
+            ),
         ];
         for (btn, card_id, msg) in cases {
             self.notice.when(Click(btn)).await;
-            self.notice.then_text(&format!("{card_id}-message"), msg).await;
-            self.notice.then_present(&format!("{card_id}-icon"), true).await;
-            self.notice.then_present(&format!("{card_id}-title"), false).await;
+            self.notice
+                .then_text(&format!("{card_id}-message"), msg)
+                .await;
+            self.notice
+                .then_present(&format!("{card_id}-icon"), true)
+                .await;
+            self.notice
+                .then_present(&format!("{card_id}-title"), false)
+                .await;
             self.notice.when(AdvanceMs(5300)).await;
             self.notice.then_present(card_id, false).await;
         }
@@ -112,8 +141,12 @@ impl<'a, D: NotificationPanel> NotificationSpec<'a, D> {
         for (btn, card_id, title, msg) in cases {
             self.notice.when(Click(btn)).await;
             self.notice.when(AdvanceMs(400)).await;
-            self.notice.then_text(&format!("{card_id}-title"), title).await;
-            self.notice.then_text(&format!("{card_id}-message"), msg).await;
+            self.notice
+                .then_text(&format!("{card_id}-title"), title)
+                .await;
+            self.notice
+                .then_text(&format!("{card_id}-message"), msg)
+                .await;
             let icon = self.notice.then_bounds(&format!("{card_id}-icon")).await;
             let heading = self.notice.then_bounds(&format!("{card_id}-title")).await;
             assert!((icon.top - heading.top).abs() <= 4.0);
@@ -138,7 +171,10 @@ impl<'a, D: NotificationPanel> NotificationSpec<'a, D> {
         self.notice.given(&[OpenNotification]).await;
         self.notice.when(Click("notif-unique")).await;
         self.notice
-            .then_text("notif-unique-card-message", "This is a unique notification.")
+            .then_text(
+                "notif-unique-card-message",
+                "This is a unique notification.",
+            )
             .await;
         self.notice.when(Click("notif-unique")).await;
         self.notice
@@ -209,7 +245,10 @@ impl<'a, D: NotificationPanel> NotificationSpec<'a, D> {
             .then_text("notif-action-1-title", "Uh oh! Something went wrong.")
             .await;
         self.notice
-            .then_text("notif-action-1-message", "There was a problem with your request.")
+            .then_text(
+                "notif-action-1-message",
+                "There was a problem with your request.",
+            )
             .await;
         self.notice.then_text("notif-inline-retry", "Retry").await;
         self.notice.when(Click("notif-inline-retry")).await;
@@ -221,7 +260,9 @@ impl<'a, D: NotificationPanel> NotificationSpec<'a, D> {
             .then_text("notif-lifecycle-card-title", "on_click vs on_close")
             .await;
         self.notice.when(Click("notif-lifecycle-card")).await;
-        self.notice.then_present("notif-lifecycle-card", false).await;
+        self.notice
+            .then_present("notif-lifecycle-card", false)
+            .await;
 
         self.notice.when(Click("notif-lifecycle")).await;
         self.notice.when(Hover("notif-lifecycle-card")).await;
@@ -229,7 +270,9 @@ impl<'a, D: NotificationPanel> NotificationSpec<'a, D> {
             .then_present("notif-lifecycle-card-close", true)
             .await;
         self.notice.when(Click("notif-lifecycle-card-close")).await;
-        self.notice.then_present("notif-lifecycle-card", false).await;
+        self.notice
+            .then_present("notif-lifecycle-card", false)
+            .await;
     }
 
     pub(super) async fn placement_system_custom_and_manual(&mut self) {
@@ -244,7 +287,10 @@ impl<'a, D: NotificationPanel> NotificationSpec<'a, D> {
                 "This notification is placed at BottomLeft",
             )
             .await;
-        let bl = self.notice.then_bounds("notif-stack-root-bottom-left").await;
+        let bl = self
+            .notice
+            .then_bounds("notif-stack-root-bottom-left")
+            .await;
         assert!((bl.left - 16.0).abs() <= 2.0);
         assert!(bl.top > 900.0);
         self.notice
@@ -278,7 +324,11 @@ impl<'a, D: NotificationPanel> NotificationSpec<'a, D> {
         let item1 = self.notice.then_bounds("notif-custom-item-1").await;
         let item2 = self.notice.then_bounds("notif-custom-item-2").await;
         let link = self.notice.then_bounds("notification-custom-link").await;
-        assert!(intro.bottom() <= item1.top && item1.bottom() <= item2.top && item2.bottom() <= link.top);
+        assert!(
+            intro.bottom() <= item1.top
+                && item1.bottom() <= item2.top
+                && item2.bottom() <= link.top
+        );
         self.notice.then_present("notif-custom-3-icon", false).await;
         self.notice.when(Click("notification-custom-link")).await;
         self.notice

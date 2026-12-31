@@ -15,13 +15,23 @@ impl<'a, P: StatusBarPanel> StatusBarSpec<'a, P> {
 
     pub(super) async fn open_status_bar(&mut self) {
         self.steps.open().await;
-        self.steps.expect_icon_suffix("status-bar-branch-icon", "github.svg").await;
-        self.steps.expect_text("status-bar-branch-label", "main").await;
-        self.steps.expect_icon_suffix("status-bar-ok-icon", "circle-check.svg").await;
+        self.steps
+            .expect_icon_suffix("status-bar-branch-icon", "github.svg")
+            .await;
+        self.steps
+            .expect_text("status-bar-branch-label", "main")
+            .await;
+        self.steps
+            .expect_icon_suffix("status-bar-ok-icon", "circle-check.svg")
+            .await;
         self.steps.expect_text("status-bar-ok-count", "0").await;
-        self.steps.expect_icon_suffix("status-bar-info-icon", "info.svg").await;
+        self.steps
+            .expect_icon_suffix("status-bar-info-icon", "info.svg")
+            .await;
         self.steps.expect_text("status-bar-info-count", "2").await;
-        self.steps.expect_text("status-bar-position", "Ln 12, Col 34").await;
+        self.steps
+            .expect_text("status-bar-position", "Ln 12, Col 34")
+            .await;
         self.steps.expect_text("status-bar-encoding", "UTF-8").await;
         self.steps.expect_text("status-bar-language", "Rust").await;
 
@@ -49,27 +59,45 @@ impl<'a, P: StatusBarPanel> StatusBarSpec<'a, P> {
     pub(super) async fn read_its_tooltip(&mut self) {
         self.steps.open().await;
         self.steps.hover("status-bar-branch").await;
-        self.steps.expect_text("status-bar-branch-tip", "Git branch").await;
-        self.steps.expect_text("status-bar-branch-label", "main").await;
+        self.steps
+            .expect_text("status-bar-branch-tip", "Git branch")
+            .await;
+        self.steps
+            .expect_text("status-bar-branch-label", "main")
+            .await;
         assert!(!self.steps.has_node("status-bar-notice-title").await);
 
         self.steps.hover("status-bar-position").await;
         self.steps
             .expect_text("status-bar-position-tip", "Go to Line/Column")
             .await;
-        self.steps.expect_text("status-bar-position", "Ln 12, Col 34").await;
+        self.steps
+            .expect_text("status-bar-position", "Ln 12, Col 34")
+            .await;
         assert!(!self.steps.has_node("status-bar-notice-title").await);
     }
 
     pub(super) async fn read_its_groups(&mut self) {
         self.steps.open().await;
-        self.steps.expect_icon_suffix("status-bar-connected-icon", "check.svg").await;
-        self.steps.expect_text("status-bar-connected-text", "Connected").await;
+        self.steps
+            .expect_icon_suffix("status-bar-connected-icon", "check.svg")
+            .await;
+        self.steps
+            .expect_text("status-bar-connected-text", "Connected")
+            .await;
         self.steps.expect_value("status-bar-sync-ring", "45").await;
-        self.steps.expect_text("status-bar-sync-label", "Syncing…").await;
-        self.steps.expect_text("status-bar-saved-text", "All changes saved").await;
-        self.steps.expect_icon_suffix("status-bar-bell-icon", "bell.svg").await;
-        self.steps.expect_text("status-bar-notifications-label", "3").await;
+        self.steps
+            .expect_text("status-bar-sync-label", "Syncing…")
+            .await;
+        self.steps
+            .expect_text("status-bar-saved-text", "All changes saved")
+            .await;
+        self.steps
+            .expect_icon_suffix("status-bar-bell-icon", "bell.svg")
+            .await;
+        self.steps
+            .expect_text("status-bar-notifications-label", "3")
+            .await;
         assert!(!self.steps.has_node("status-bar-notice-title").await);
 
         let check = self.steps.bounds("status-bar-connected-icon").await;
@@ -87,8 +115,16 @@ impl<'a, P: StatusBarPanel> StatusBarSpec<'a, P> {
         assert!(bell.right() <= count.left + 2.0);
 
         for (passive, check_id, expected) in [
-            ("status-bar-connected", "status-bar-connected-text", "Connected"),
-            ("status-bar-saved", "status-bar-saved-text", "All changes saved"),
+            (
+                "status-bar-connected",
+                "status-bar-connected-text",
+                "Connected",
+            ),
+            (
+                "status-bar-saved",
+                "status-bar-saved-text",
+                "All changes saved",
+            ),
             ("status-bar-syncing", "status-bar-sync-label", "Syncing…"),
             ("status-bar-info-metric", "status-bar-info-count", "2"),
             ("status-bar-ok-metric", "status-bar-ok-count", "0"),
@@ -107,7 +143,9 @@ impl<'a, P: StatusBarPanel> StatusBarSpec<'a, P> {
         self.steps
             .expect_text("status-bar-notifications-tip", "3 notifications")
             .await;
-        self.steps.expect_text("status-bar-notifications-label", "3").await;
+        self.steps
+            .expect_text("status-bar-notifications-label", "3")
+            .await;
         assert!(!self.steps.has_node("status-bar-notice-title").await);
     }
 
@@ -146,8 +184,12 @@ impl<'a, P: StatusBarPanel> StatusBarSpec<'a, P> {
 
         let r5_start = self.steps.bounds("status-bar-align-5-start").await;
         let r5_end = self.steps.bounds("status-bar-align-5-end").await;
-        self.steps.expect_text("status-bar-align-5-start", "Left").await;
-        self.steps.expect_text("status-bar-align-5-end", "Right").await;
+        self.steps
+            .expect_text("status-bar-align-5-start", "Left")
+            .await;
+        self.steps
+            .expect_text("status-bar-align-5-end", "Right")
+            .await;
         assert!(r5_start.right() < r5_end.left);
         assert!(!self.steps.has_node("status-bar-align-5-center").await);
     }
@@ -161,21 +203,27 @@ impl<'a, P: StatusBarPanel> StatusBarSpec<'a, P> {
                 "A horizontal bar with left/center/right regions, usually placed at the bottom.",
             )
             .await;
-        self.steps.expect_text("status-bar-editor-heading", "Editor").await;
+        self.steps
+            .expect_text("status-bar-editor-heading", "Editor")
+            .await;
         self.steps
             .expect_text(
                 "status-bar-editor-description",
                 "Places repository state on the left and document state on the right.",
             )
             .await;
-        self.steps.expect_text("status-bar-app-heading", "Application").await;
+        self.steps
+            .expect_text("status-bar-app-heading", "Application")
+            .await;
         self.steps
             .expect_text(
                 "status-bar-app-description",
                 "Combines connectivity, progress, save state, and notifications.",
             )
             .await;
-        self.steps.expect_text("status-bar-align-heading", "Alignment").await;
+        self.steps
+            .expect_text("status-bar-align-heading", "Alignment")
+            .await;
         self.steps
             .expect_text(
                 "status-bar-align-description",
@@ -203,8 +251,12 @@ impl<'a, P: StatusBarPanel> StatusBarSpec<'a, P> {
     pub(super) async fn inspect_syncing(&mut self) {
         self.steps.open().await;
         self.steps.expect_value("status-bar-sync-ring", "45").await;
-        self.steps.expect_text("status-bar-sync-label", "Syncing…").await;
-        self.steps.expect_text("status-bar-notifications-label", "3").await;
+        self.steps
+            .expect_text("status-bar-sync-label", "Syncing…")
+            .await;
+        self.steps
+            .expect_text("status-bar-notifications-label", "3")
+            .await;
         let ring = self.steps.bounds("status-bar-sync-ring").await;
         let label = self.steps.bounds("status-bar-sync-label").await;
         assert!((ring.width - 16.0).abs() <= 2.0);
@@ -248,7 +300,10 @@ impl<'a, P: StatusBarPanel> StatusBarSpec<'a, P> {
             .expect_text("status-bar-align-3-center", "Center → start (only right)")
             .await;
         self.steps
-            .expect_text("status-bar-align-4-center", "Center → centered (left + right)")
+            .expect_text(
+                "status-bar-align-4-center",
+                "Center → centered (left + right)",
+            )
             .await;
     }
 }

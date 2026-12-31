@@ -93,6 +93,9 @@ public enum ViewTargetError: Error { case invalidName, duplicateName, duplicateV
         report("DuplicateName", row, node.id); return
       }
       elementNames[node.id] = name
+      if let parent = node.parent.flatMap({ records[$0] }) {
+        propagateInferredIdentity(name, startingAt: parent)
+      }
     }
     node.props[prop] = value
   }

@@ -1,9 +1,9 @@
 //! Thin platform host wrapper around [`foundation_ui::stories::explorer`].
 
 pub use foundation_ui::stories::explorer::{
-    CalendarToday, EXPLORER_NATIVE_THEME, NATIVE_THEME_JSON, REFERENCE_PANELS, catalog, collection,
-    document, install, interrupt, language, media, message, order, panels, registry, settings,
-    visuals, workspace,
+    catalog, collection, document, install, interrupt, language, media, message, order, panels,
+    registry, settings, visuals, workspace, CalendarToday, EXPLORER_NATIVE_THEME,
+    NATIVE_THEME_JSON, REFERENCE_PANELS,
 };
 
 #[cfg(feature = "desktop")]

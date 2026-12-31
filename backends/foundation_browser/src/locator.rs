@@ -35,6 +35,247 @@ pub struct TrustedEventProof {
     pub target_descriptor: String,
 }
 
+/// Configuration for lazy-row [`Locator::reach`] scrolling and clipping checks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ReachConfig {
+    /// Maximum scroll-and-check attempts before failing. Default: 8.
+    pub max_attempts: u32,
+    /// Scroll step in CSS pixels when nudging a lazy container. Default: 320.0.
+    pub scroll_step_px: f64,
+    /// Pause between scroll attempts so virtualized rows can mount. Default: 50 ms.
+    pub settle_delay: Duration,
+}
+
+impl Default for ReachConfig {
+    fn default() -> Self {
+        Self {
+            max_attempts: 8,
+            scroll_step_px: 320.0,
+            settle_delay: Duration::from_millis(50),
+        }
+    }
+}
+
+impl ReachConfig {
+    /// Create a default lazy-row reach configuration.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the maximum number of scroll-and-check attempts (clamped to at least 1).
+    #[must_use]
+    pub fn with_max_attempts(mut self, attempts: u32) -> Self {
+        self.max_attempts = attempts.max(1);
+        self
+    }
+
+    /// Set the scroll step in CSS pixels used for lazy containers.
+    #[must_use]
+    pub fn with_scroll_step_px(mut self, px: f64) -> Self {
+        self.scroll_step_px = px.max(1.0);
+        self
+    }
+
+    /// Set the pause duration between scroll attempts.
+    #[must_use]
+    pub const fn with_settle_delay(mut self, delay: Duration) -> Self {
+        self.settle_delay = delay;
+        self
+    }
+}
+
+/// Ancestor with `overflow: hidden` or `clip` that blocks an off-screen target from scrolling into view.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct ClippingAncestor {
+    /// Concise descriptor of the clipping ancestor element.
+    pub selector: String,
+    /// Computed `overflow-x` value on the clipping ancestor.
+    pub overflow_x: String,
+    /// Computed `overflow-y` value on the clipping ancestor.
+    pub overflow_y: String,
+}
+
+/// Result of one [`Locator::reach`] probe step.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReachStepState {
+    /// The target element is mounted and intersects the viewport.
+    Visible,
+    /// The target or container scrolled; re-check on the next attempt.
+    Scrolled,
+    /// The target is not yet mounted in the DOM.
+    Missing,
+    /// A non-scrollable `overflow: hidden`/`clip` ancestor clips the target.
+    ClippedByAncestor(ClippingAncestor),
+}
+
+/// Outcome returned when [`Locator::reach`] brings a target into view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReachOutcome {
+    /// Number of attempts taken (1-based).
+    pub attempts: u32,
+}
+
+/// Build an in-page `requestAnimationFrame` script that waits until `selector` is visible.
+#[must_use]
+pub fn build_wait_for_visible_raf_script(selector: &str, timeout_ms: u64) -> String {
+    let sel = json!(selector);
+    format!(
+        r"(async () => {{
+            const deadline = performance.now() + {timeout_ms};
+            const isVis = (el) => {{
+                if (!el || !el.isConnected) return false;
+                const r = el.getBoundingClientRect();
+                const s = getComputedStyle(el);
+                if (typeof el.checkVisibility === 'function') {{
+                    return r.width > 0 && r.height > 0 && el.checkVisibility({{ checkOpacity: true, checkVisibilityCSS: true }});
+                }}
+                return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0';
+            }};
+            return await new Promise((resolve) => {{
+                const step = () => {{
+                    const el = document.querySelector({sel});
+                    if (isVis(el)) {{
+                        resolve({{ ok: true }});
+                        return;
+                    }}
+                    if (performance.now() >= deadline) {{
+                        resolve({{ ok: false, reason: el ? 'hidden' : 'no element' }});
+                        return;
+                    }}
+                    requestAnimationFrame(step);
+                }};
+                requestAnimationFrame(step);
+            }});
+        }})()"
+    )
+}
+
+/// Build an in-page `requestAnimationFrame` script that waits until `expected_count`
+/// matching elements for `selector` are visible.
+#[must_use]
+pub fn build_wait_for_visible_count_raf_script(
+    selector: &str,
+    expected_count: usize,
+    timeout_ms: u64,
+) -> String {
+    let sel = json!(selector);
+    format!(
+        r"(async () => {{
+            const deadline = performance.now() + {timeout_ms};
+            const isVis = (el) => {{
+                if (!el || !el.isConnected) return false;
+                const r = el.getBoundingClientRect();
+                const s = getComputedStyle(el);
+                if (typeof el.checkVisibility === 'function') {{
+                    return r.width > 0 && r.height > 0 && el.checkVisibility({{ checkOpacity: true, checkVisibilityCSS: true }});
+                }}
+                return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0';
+            }};
+            return await new Promise((resolve) => {{
+                const step = () => {{
+                    let visible = 0;
+                    for (const el of document.querySelectorAll({sel})) {{
+                        if (isVis(el)) visible += 1;
+                    }}
+                    if (visible === {expected_count}) {{
+                        resolve({{ ok: true, count: visible }});
+                        return;
+                    }}
+                    if (performance.now() >= deadline) {{
+                        resolve({{ ok: false, count: visible }});
+                        return;
+                    }}
+                    requestAnimationFrame(step);
+                }};
+                requestAnimationFrame(step);
+            }});
+        }})()"
+    )
+}
+
+/// Build an in-page script for one [`Locator::reach`] step with `overflow: hidden` clipping guard.
+#[must_use]
+pub fn build_reach_step_script(selector: &str, scroll_step_px: f64) -> String {
+    let sel = json!(selector);
+    format!(
+        r"(() => {{
+            const describe = (node) => {{
+                if (!node || !node.tagName) return 'none';
+                let out = node.tagName.toLowerCase();
+                if (node.id) out += '#' + node.id;
+                if (node.classList && node.classList.length > 0) {{
+                    out += '.' + Array.from(node.classList).slice(0, 3).join('.');
+                }}
+                return out;
+            }};
+            const el = document.querySelector({sel});
+            if (!el) {{
+                window.scrollBy({{ top: {scroll_step_px}, behavior: 'instant' }});
+                return {{ status: 'missing' }};
+            }}
+            const r = el.getBoundingClientRect();
+            let parent = el.parentElement;
+            while (parent && parent !== document.documentElement) {{
+                const ps = getComputedStyle(parent);
+                const pr = parent.getBoundingClientRect();
+                const clipX = ps.overflowX === 'hidden' || ps.overflowX === 'clip';
+                const clipY = ps.overflowY === 'hidden' || ps.overflowY === 'clip';
+                const outsideX = clipX && (r.right <= pr.left || r.left >= pr.right);
+                const outsideY = clipY && (r.bottom <= pr.top || r.top >= pr.bottom);
+                if (outsideX || outsideY) {{
+                    return {{
+                        status: 'clipped',
+                        ancestor: {{
+                            selector: describe(parent),
+                            overflow_x: ps.overflowX,
+                            overflow_y: ps.overflowY
+                        }}
+                    }};
+                }}
+                parent = parent.parentElement;
+            }}
+            const inView = r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0
+                && r.top < (window.innerHeight || 0) && r.left < (window.innerWidth || 0);
+            if (inView) {{
+                return {{ status: 'visible' }};
+            }}
+            el.scrollIntoView({{ block: 'center', inline: 'nearest', behavior: 'instant' }});
+            return {{ status: 'scrolled' }};
+        }})()"
+    )
+}
+
+/// Parse the JSON result returned by [`build_reach_step_script`].
+///
+/// # Errors
+/// Returns [`BrowserError::Protocol`] when the response shape is invalid.
+pub fn parse_reach_step_response(selector: &str, value: &Value) -> Result<ReachStepState> {
+    match value.get("status").and_then(Value::as_str) {
+        Some("visible") => Ok(ReachStepState::Visible),
+        Some("scrolled") => Ok(ReachStepState::Scrolled),
+        Some("missing") => Ok(ReachStepState::Missing),
+        Some("clipped") => {
+            let ancestor_val =
+                value
+                    .get("ancestor")
+                    .cloned()
+                    .ok_or_else(|| BrowserError::Protocol {
+                        code: 0,
+                        message: format!(
+                            "reach clipping response missing ancestor for `{selector}`"
+                        ),
+                    })?;
+            let ancestor: ClippingAncestor = serde_json::from_value(ancestor_val)?;
+            Ok(ReachStepState::ClippedByAncestor(ancestor))
+        }
+        _ => Err(BrowserError::Protocol {
+            code: 0,
+            message: format!("unexpected reach response for `{selector}`"),
+        }),
+    }
+}
+
 /// An element handle addressed by CSS selector (resolved lazily per operation).
 pub struct Locator<'p> {
     page: &'p Page<'p>,
@@ -376,6 +617,109 @@ impl<'p> Locator<'p> {
     pub fn press(&self, key: &str) -> Result<()> {
         self.focus()?;
         self.page.backend().press_key(key)
+    }
+
+    /// Wait inside the page using `requestAnimationFrame` until the element is visible.
+    ///
+    /// Executes the polling loop inside the browser so only one CDP round trip is used.
+    ///
+    /// # Errors
+    /// Returns [`BrowserError::Assertion`], [`BrowserError::HungRenderer`], or a protocol error.
+    pub fn wait_for_visible_raf(&self, timeout: Duration) -> Result<()> {
+        let timeout_ms = u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX);
+        let script = build_wait_for_visible_raf_script(&self.selector, timeout_ms);
+        let val = self.page.eval(&script)?;
+        if val.get("ok").and_then(Value::as_bool) == Some(true) {
+            return Ok(());
+        }
+        let actual = val
+            .get("reason")
+            .and_then(Value::as_str)
+            .unwrap_or("hidden")
+            .to_owned();
+        Err(BrowserError::Assertion {
+            selector: self.selector.clone(),
+            expected: "visible (requestAnimationFrame)".into(),
+            actual,
+        })
+    }
+
+    /// Wait inside the page using `requestAnimationFrame` until exactly `expected_count`
+    /// matching elements are visible.
+    ///
+    /// # Errors
+    /// Returns [`BrowserError::Assertion`], [`BrowserError::HungRenderer`], or a protocol error.
+    pub fn wait_for_visible_count_raf(
+        &self,
+        expected_count: usize,
+        timeout: Duration,
+    ) -> Result<()> {
+        let timeout_ms = u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX);
+        let script =
+            build_wait_for_visible_count_raf_script(&self.selector, expected_count, timeout_ms);
+        let val = self.page.eval(&script)?;
+        if val.get("ok").and_then(Value::as_bool) == Some(true) {
+            return Ok(());
+        }
+        let actual = val
+            .get("count")
+            .and_then(Value::as_u64)
+            .map_or_else(|| "unknown".to_owned(), |n| n.to_string());
+        Err(BrowserError::Assertion {
+            selector: self.selector.clone(),
+            expected: format!("visible count == {expected_count} (requestAnimationFrame)"),
+            actual,
+        })
+    }
+
+    /// Bring a lazy or off-screen element into the viewport with bounded scroll retries,
+    /// failing fast if an `overflow: hidden` or `clip` ancestor clips it.
+    ///
+    /// # Errors
+    /// Returns [`BrowserError::Obstructed`], [`BrowserError::SelectorNotFound`],
+    /// [`BrowserError::Assertion`], or a protocol error.
+    pub fn reach(&self, config: &ReachConfig) -> Result<ReachOutcome> {
+        let wait = WaitConfig::default();
+        let max_attempts = config.max_attempts.max(1);
+        let mut last_missing = false;
+
+        for attempt in 1..=max_attempts {
+            let script = build_reach_step_script(&self.selector, config.scroll_step_px);
+            let value = self.page.eval(&script)?;
+            match parse_reach_step_response(&self.selector, &value)? {
+                ReachStepState::Visible => return Ok(ReachOutcome { attempts: attempt }),
+                ReachStepState::ClippedByAncestor(ancestor) => {
+                    return Err(BrowserError::Obstructed {
+                        selector: self.selector.clone(),
+                        x: 0.0,
+                        y: 0.0,
+                        obstructed_by: format!(
+                            "overflow-clipped by {} (overflow-x: {}, overflow-y: {})",
+                            ancestor.selector, ancestor.overflow_x, ancestor.overflow_y
+                        ),
+                    });
+                }
+                ReachStepState::Scrolled => {
+                    last_missing = false;
+                }
+                ReachStepState::Missing => {
+                    last_missing = true;
+                }
+            }
+            if attempt < max_attempts && !config.settle_delay.is_zero() {
+                pause(self.ctx, config.settle_delay, &wait);
+            }
+        }
+
+        if last_missing {
+            Err(BrowserError::SelectorNotFound(self.selector.clone()))
+        } else {
+            Err(BrowserError::Assertion {
+                selector: self.selector.clone(),
+                expected: format!("element reachable within {max_attempts} scroll attempt(s)"),
+                actual: "still outside viewport".into(),
+            })
+        }
     }
 
     /// Start an assertion chain.

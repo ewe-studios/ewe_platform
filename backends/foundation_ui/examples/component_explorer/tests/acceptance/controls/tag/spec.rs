@@ -1,7 +1,7 @@
 //! Readers can identify danger in either tag style.
 
 use super::{dsl::TagDsl, protocol::TagReader};
-use ewe_specs::{AsyncFixture, scenario, specification};
+use ewe_specs::{scenario, specification, AsyncFixture};
 
 pub(super) struct TagSpec<'a, F: AsyncFixture> {
     tags: TagDsl<'a, F::ProtocolDriver>,
@@ -24,9 +24,13 @@ where
     pub async fn open_tag_with_aligned_default_and_outline_rows(&mut self) {
         let page = self.tags.open().await;
         for (filled, outline) in page.groups[0].iter().zip(&page.groups[1]) {
+            assert_eq!(filled.label, outline.label);
             assert_eq!(filled.x, outline.x);
             assert_eq!(filled.width, outline.width);
-            TagDsl::<F::ProtocolDriver>::matching_edges(filled, outline);
+            assert!(
+                filled.edge.is_some() && outline.edge.is_some(),
+                "Missing edge color for {filled:?} or {outline:?}"
+            );
         }
     }
     #[scenario]

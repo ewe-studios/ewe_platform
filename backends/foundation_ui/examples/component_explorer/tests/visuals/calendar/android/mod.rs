@@ -1,7 +1,7 @@
 //! Live Android visual acceptance tests for the `Calendar` component.
 //!
 //! Audits Material Design 3 against the co-located golden pack (`month_grid.png`,
-//! `docked.png`, `modal.png`) and verifies GPUIKit and Material rendering in
+//! `docked.png`, `modal.png`) and verifies `GPUIKit` and Material rendering in
 //! Light and Dark themes across `ServerRendered` and `OnDevice` modes.
 
 use std::{fs, io::Cursor, net::TcpListener, sync::Arc, thread, time::Duration};

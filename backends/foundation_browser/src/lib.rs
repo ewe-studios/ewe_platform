@@ -43,14 +43,19 @@ pub mod test;
 pub mod web;
 
 pub use accessibility::{
-    extract_dom_metadata, parse_cdp_ax_tree, AccessibilityLimits, AccessibilityNode,
-    AccessibilityState, AccessibilityTree, DomNodeMetadata,
+    extract_dom_metadata, parse_cdp_ax_tree, parse_partial_ax_node,
+    verify_dom_node_identity_stable, AccessibilityLimits, AccessibilityNode, AccessibilityState,
+    AccessibilityTree, AxStabilityConfig, DomNodeMetadata, PartialAxNode,
 };
 pub use browser::{
-    BrowserDriver, BrowserRequest, BrowserScriptError, CollectionElement, CollectionObservation,
-    DocumentObservation, ElementObservation, ImageObservation, Page, RequestRecording,
+    BrowserConsoleError, BrowserDialogEvent, BrowserDriver, BrowserRequest, BrowserScriptError,
+    CollectionElement, CollectionObservation, DocumentObservation, ElementObservation,
+    ImageObservation, Page, RequestRecording,
 };
-pub use cdp::backend::EvalRetryConfig;
+pub use cdp::backend::{
+    handle_javascript_dialog_opening, parse_console_api_error, parse_javascript_dialog_event,
+    EvalRetryConfig,
+};
 pub use cdp::context::{BrowserContext, BrowserContextId, TargetGuard};
 pub use cdp::fetch::{
     DeferredTicket, FetchConfig, FetchErrorReason, FetchResponse, FetchStage, NetworkInterceptor,
@@ -61,8 +66,12 @@ pub use cdp::pool::{BrowserPoolConfig, ChromiumLease, ChromiumPool, PoolKey};
 pub use controls::{BrowserClockMode, VirtualClockBridge, VirtualClockConfig};
 pub use error::{BrowserError, Result};
 pub use geometry::Rect;
-pub use jsonrpc::{RpcEngine, RpcEngineConfig, WireProtocol};
-pub use locator::{Locator, LocatorAssertions, TrustedEventProof};
+pub use jsonrpc::{classify_timeout_or_hung_renderer, RpcEngine, RpcEngineConfig, WireProtocol};
+pub use locator::{
+    build_reach_step_script, build_wait_for_visible_count_raf_script,
+    build_wait_for_visible_raf_script, parse_reach_step_response, ClippingAncestor, Locator,
+    LocatorAssertions, ReachConfig, ReachOutcome, ReachStepState, TrustedEventProof,
+};
 pub use overlay_scan::{
     OffscreenEnvelope, OffscreenMessage, OffscreenSessionConfig, OffscreenSessionManager,
     OffscreenSessionRecord, OffscreenSessionState, OverlayConfig, OverlayFindingMarker,
@@ -71,7 +80,8 @@ pub use overlay_scan::{
 };
 pub use pause::WaitConfig;
 pub use screenshots::{
-    decode_png_dimensions, normalize_clip, ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
+    check_password_overlap, decode_png_dimensions, normalize_clip, PasswordFieldOverlap,
+    ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
 };
 pub use snapshot_dom::{
     parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,

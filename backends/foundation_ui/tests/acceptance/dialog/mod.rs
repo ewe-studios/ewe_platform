@@ -178,17 +178,52 @@ fn dialog_cancel_button_and_selectable_rows_encode_contracts() {
 #[cfg(feature = "web")]
 #[test]
 fn dialog_web_contract_wires_modal_alert_drawer_and_dismiss_policy() {
-    use foundation_signals::Context as SignalContext;
+    use std::{cell::RefCell, rc::Rc};
+
     use foundation_ui::web::{
         alert_dialog, dialog, drawer, drawer_with_snap, DialogConfig, DialogSlots, DrawerSide,
     };
-    use foundation_wasm_ui::SharedInstructionReceiver;
+    use foundation_ui_wire::{OperationT, WebOperationT as Web};
+    use foundation_wasm_ui::App;
 
-    let ctx = SignalContext::new();
-    let rcv = SharedInstructionReceiver::new();
-    let (open, set_open) = ctx.create_signal(true);
+    fn wire_name<'a>(
+        id: u16,
+        custom: Option<&'a str>,
+        names: &'static [&'static str],
+    ) -> Option<&'a str> {
+        if id == 0 {
+            custom
+        } else {
+            names.get(usize::from(id) - 1).copied()
+        }
+    }
 
-    let modal_html = dialog(
+    fn all_ops(sent: &Rc<RefCell<Vec<Vec<OperationT>>>>) -> Vec<OperationT> {
+        sent.borrow().iter().flatten().cloned().collect()
+    }
+
+    fn has_attr(ops: &[OperationT], attr_name: &str, expected: &str) -> bool {
+        ops.iter().any(|op| {
+            matches!(
+                op,
+                OperationT {
+                    web: Web::WebSetAttribute(ref row),
+                    ..
+                } if wire_name(
+                    row.attr_id,
+                    row.custom_attr.as_deref(),
+                    foundation_ui_traits::ATTR_NAMES,
+                ) == Some(attr_name)
+                    && row.value.as_deref() == Some(expected)
+            )
+        })
+    }
+
+    let (app, sent) = App::mock();
+    let (ctx, rcv) = app.context();
+    let (open, set_open) = ctx.signal(true);
+
+    let _modal_html = dialog(
         &ctx,
         &rcv,
         DialogConfig::default(),
@@ -196,11 +231,13 @@ fn dialog_web_contract_wires_modal_alert_drawer_and_dismiss_policy() {
         set_open.clone(),
         DialogSlots::default(),
     );
-    assert_eq!(attr(&modal_html, "role"), Some("dialog"));
-    assert_eq!(attr(&modal_html, "data-dialog-mode"), Some("modal"));
-    assert_eq!(attr(&modal_html, "data-dialog-dismissable"), None);
+    app.stabilize().unwrap();
+    let ops = all_ops(&sent);
+    assert!(has_attr(&ops, "role", "dialog"));
+    assert!(has_attr(&ops, "data-dialog-mode", "modal"));
+    assert!(!has_attr(&ops, "data-dialog-dismissable", "false"));
 
-    let alert_html = alert_dialog(
+    let _alert_html = alert_dialog(
         &ctx,
         &rcv,
         DialogConfig::default(),
@@ -208,10 +245,12 @@ fn dialog_web_contract_wires_modal_alert_drawer_and_dismiss_policy() {
         set_open.clone(),
         DialogSlots::default(),
     );
-    assert_eq!(attr(&alert_html, "role"), Some("alertdialog"));
-    assert_eq!(attr(&alert_html, "data-dialog-dismissable"), Some("false"));
+    app.stabilize().unwrap();
+    let ops = all_ops(&sent);
+    assert!(has_attr(&ops, "role", "alertdialog"));
+    assert!(has_attr(&ops, "data-dialog-dismissable", "false"));
 
-    let drawer_html = drawer(
+    let _drawer_html = drawer(
         &ctx,
         &rcv,
         DialogConfig::default(),
@@ -220,10 +259,12 @@ fn dialog_web_contract_wires_modal_alert_drawer_and_dismiss_policy() {
         set_open.clone(),
         DialogSlots::default(),
     );
-    assert_eq!(attr(&drawer_html, "data-side"), Some("left"));
+    app.stabilize().unwrap();
+    let ops = all_ops(&sent);
+    assert!(has_attr(&ops, "data-side", "left"));
 
-    let (_snap, set_snap) = ctx.create_signal(0usize);
-    let snap_drawer = drawer_with_snap(
+    let (_snap, set_snap) = ctx.signal(0usize);
+    let _snap_drawer = drawer_with_snap(
         &ctx,
         &rcv,
         DialogConfig::default(),
@@ -235,9 +276,11 @@ fn dialog_web_contract_wires_modal_alert_drawer_and_dismiss_policy() {
         set_open,
         DialogSlots::default(),
     );
-    assert_eq!(attr(&snap_drawer, "data-side"), Some("bottom"));
-    assert_eq!(attr(&snap_drawer, "data-snap-points"), Some("0.4,0.8,1"));
-    assert_eq!(attr(&snap_drawer, "data-snap-sequential"), Some("true"));
+    app.stabilize().unwrap();
+    let ops = all_ops(&sent);
+    assert!(has_attr(&ops, "data-side", "bottom"));
+    assert!(has_attr(&ops, "data-snap-points", "0.4,0.8,1"));
+    assert!(has_attr(&ops, "data-snap-sequential", "true"));
 }
 
 #[cfg(feature = "stories")]

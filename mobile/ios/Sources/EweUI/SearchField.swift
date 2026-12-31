@@ -110,4 +110,69 @@
       }
     }
   }
+
+  /// Display a UIKit text field for embedded picker and combobox search bars.
+  @MainActor struct EweEmbeddedTextField: UIViewRepresentable {
+    let node: NodeRecord
+    let bridge: EventBridge
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextField {
+      let field = UITextField()
+      field.borderStyle = .none
+      field.backgroundColor = .clear
+      field.autocapitalizationType = .none
+      field.autocorrectionType = .no
+      field.returnKeyType = .search
+      field.font = .preferredFont(forTextStyle: .subheadline)
+      field.adjustsFontForContentSizeCategory = true
+      field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+      field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+      field.delegate = context.coordinator
+      field.addTarget(
+        context.coordinator,
+        action: #selector(Coordinator.editingChanged(_:)),
+        for: .editingChanged
+      )
+      return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+      let coordinator = context.coordinator
+      coordinator.field = self
+      field.placeholder = node.props[.placeholder]?.description
+      field.accessibilityLabel = node.props[.a11yLabel]?.description
+      field.isEnabled = node.isEnabled
+      if node.value.isEmpty && !(field.text ?? "").isEmpty {
+        coordinator.edits.pending = nil
+        _ = coordinator.edits.apply("", editing: false)
+        field.text = ""
+      } else if coordinator.edits.apply(node.value, editing: field.isFirstResponder),
+        field.text != node.value
+      {
+        field.text = node.value
+      }
+    }
+
+    @MainActor final class Coordinator: NSObject, UITextFieldDelegate {
+      var field: EweEmbeddedTextField
+      var edits = EweSearchField.Edits()
+      init(_ field: EweEmbeddedTextField) { self.field = field }
+
+      @objc func editingChanged(_ sender: UITextField) {
+        let text = sender.text ?? ""
+        edits.pending = text
+        field.bridge.send(.change, node: field.node.id, value: text)
+      }
+
+      func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        textField.resignFirstResponder()
+        if field.node.actions[.submit] != nil {
+          field.bridge.send(.submit, node: field.node.id, value: textField.text ?? "")
+        }
+        return true
+      }
+    }
+  }
 #endif

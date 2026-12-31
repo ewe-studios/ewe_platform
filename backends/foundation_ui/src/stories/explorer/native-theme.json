@@ -801,8 +801,8 @@
       "2"
     ],
     "plot-grid-color": [
-      "#EDEDED",
-      "#262626"
+      "#4755692E",
+      "#F4F4F72E"
     ],
     "bar-corners": [
       "top",
@@ -835,8 +835,8 @@
       "true"
     ],
     "plot-grid-color": [
-      "#EDEDED",
-      "#262626"
+      "#4755692E",
+      "#F4F4F72E"
     ],
     "bar-corners": [
       "all",
@@ -10736,12 +10736,12 @@
       "true"
     ],
     "plot-grid-color": [
-      "#EDEDED",
-      "#262626"
+      "#4755692E",
+      "#F4F4F72E"
     ],
     "plot-grid-axis-color": [
-      "#E5E5E5",
-      "#353535"
+      "#47556947",
+      "#F4F4F747"
     ]
   },
   "session-grid": {
@@ -10754,8 +10754,8 @@
       "true"
     ],
     "plot-grid-color": [
-      "#E5E5E5",
-      "#353535"
+      "#4755692E",
+      "#F4F4F72E"
     ]
   },
   "start-axis-grid": {
@@ -11006,8 +11006,8 @@
   },
   "spoke-guide": {
     "drawing-grid-color": [
-      "#E5E5E599",
-      "#26262699"
+      "#4755695C",
+      "#F4F4F75C"
     ]
   },
   "radar-alpha": {
@@ -11666,8 +11666,8 @@
       "true"
     ],
     "plot-grid-color": [
-      "#EDEDED",
-      "#222222"
+      "#4755692E",
+      "#F4F4F72E"
     ],
     "plot-grid-top": [
       "16",
@@ -11816,8 +11816,8 @@
       "true"
     ],
     "plot-grid-color": [
-      "#EDEDED",
-      "#222222"
+      "#4755692E",
+      "#F4F4F72E"
     ],
     "plot-grid-top": [
       "9",

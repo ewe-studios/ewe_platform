@@ -12,7 +12,16 @@ mod alert_dialog_live;
 #[cfg(feature = "android-acceptance")]
 mod android;
 #[cfg(feature = "server")]
+#[path = "controls/avatar/live.rs"]
+mod avatar;
+#[cfg(feature = "server")]
 mod browser;
+#[cfg(feature = "server")]
+#[path = "controls/badge/live.rs"]
+mod badge;
+#[cfg(feature = "server")]
+#[path = "controls/breadcrumb/live.rs"]
+mod breadcrumb;
 #[cfg(feature = "server")]
 #[path = "controls/button/live.rs"]
 mod button;
@@ -77,13 +86,13 @@ mod menu;
 #[path = "controls/notification/live.rs"]
 mod notification;
 #[cfg(feature = "server")]
+mod order;
+#[cfg(feature = "server")]
 #[path = "controls/picker/live.rs"]
 mod picker;
 #[cfg(feature = "server")]
 #[path = "controls/popover/live.rs"]
 mod popover;
-#[cfg(feature = "server")]
-mod order;
 #[cfg(feature = "server")]
 #[path = "controls/radio/live.rs"]
 mod radio;
@@ -98,11 +107,13 @@ mod sheet;
 #[cfg(feature = "server")]
 #[path = "controls/shell/live.rs"]
 mod shell;
+#[cfg(feature = "android-acceptance")]
+mod shell_scroll_android;
 #[cfg(feature = "server")]
 #[path = "controls/slider/live.rs"]
 mod slider;
-#[cfg(feature = "android-acceptance")]
-mod shell_scroll_android;
+#[cfg(feature = "server")]
+mod stories;
 #[cfg(feature = "server")]
 pub(crate) mod support;
 #[cfg(feature = "server")]

@@ -189,124 +189,125 @@ pub(super) async fn run_form_and_list<D: LivePopoverPanel>(driver: &mut D) {
     .await;
 }
 
+const CONTEXT_STYLE_BOUNDARY_AND_ASYNC_FLOW: &[Step] = &[
+    Step {
+        input: Input::DismissEscape,
+        checks: &[Check::ElementPresent("popover-form", false)],
+    },
+    // Primary tap leaves the context popover closed; secondary click opens it.
+    Step {
+        input: Input::Tap("popover-right"),
+        checks: &[Check::ElementPresent("popover-form", false)],
+    },
+    Step {
+        input: Input::SecondaryClick("popover-right"),
+        checks: &[
+            Check::ElementVisible("popover-form"),
+            Check::TextEquals(
+                "popover-greeting",
+                "Hello, this is a Popover on the Bottom Right.",
+            ),
+            Check::ElementVisible("popover-dismiss"),
+        ],
+    },
+    Step {
+        input: Input::Tap("popover-dismiss"),
+        checks: &[
+            Check::ElementPresent("popover-form", false),
+            Check::ResultEquals("You have clicked dismiss via DismissEvent."),
+        ],
+    },
+    // Custom style popover.
+    Step {
+        input: Input::Tap("popover-style"),
+        checks: &[
+            Check::ElementVisible("popover-form"),
+            Check::TextContains(
+                "popover-form",
+                "A styled Popover with custom background and text color.",
+            ),
+        ],
+    },
+    Step {
+        input: Input::DismissEscape,
+        checks: &[Check::ElementPresent("popover-form", false)],
+    },
+    // Boundary popovers: free and bounded panes.
+    Step {
+        input: Input::Tap("popover-free"),
+        checks: &[
+            Check::ElementVisible("popover-form"),
+            Check::TextContains(
+                "popover-form",
+                "Opens leftward from the trigger, wider than the room.",
+            ),
+        ],
+    },
+    Step {
+        input: Input::DismissEscape,
+        checks: &[Check::ElementPresent("popover-form", false)],
+    },
+    Step {
+        input: Input::Tap("popover-bounded"),
+        checks: &[
+            Check::ElementVisible("popover-form"),
+            Check::TextContains(
+                "popover-form",
+                "Opens leftward from the trigger, wider than the room.",
+            ),
+        ],
+    },
+    Step {
+        input: Input::DismissEscape,
+        checks: &[Check::ElementPresent("popover-form", false)],
+    },
+    // Async submenu: copy callback and delayed submenu load.
+    Step {
+        input: Input::Tap("popover-async"),
+        checks: &[
+            Check::ElementVisible("popover-async-menu"),
+            Check::ElementVisible("popover-copy"),
+            Check::ElementVisible("popover-submenu"),
+        ],
+    },
+    Step {
+        input: Input::Tap("popover-copy"),
+        checks: &[
+            Check::ElementPresent("popover-form", false),
+            Check::ResultEquals("You have clicked copy"),
+        ],
+    },
+    Step {
+        input: Input::Tap("popover-async"),
+        checks: &[Check::ElementVisible("popover-submenu")],
+    },
+    Step {
+        input: Input::Tap("popover-submenu"),
+        checks: &[
+            Check::ElementVisible("popover-loading"),
+            Check::TextEquals("popover-loading", "Loading..."),
+        ],
+    },
+    Step {
+        input: Input::WaitAsyncLoaded,
+        checks: &[
+            Check::ElementPresent("popover-loading", false),
+            Check::ElementVisible("popover-loaded-1"),
+            Check::ElementVisible("popover-loaded-2"),
+            Check::ElementVisible("popover-loaded-3"),
+        ],
+    },
+    Step {
+        input: Input::Tap("popover-loaded-2"),
+        checks: &[
+            Check::ElementPresent("popover-form", false),
+            Check::ResultEquals("You have clicked info: 2"),
+        ],
+    },
+];
 pub(super) async fn run_context_style_boundary_and_async<D: LivePopoverPanel>(driver: &mut D) {
     LivePopoverSpec::new(driver)
-        .run_steps(&[
-            Step {
-                input: Input::DismissEscape,
-                checks: &[Check::ElementPresent("popover-form", false)],
-            },
-            // Primary tap leaves the context popover closed; secondary click opens it.
-            Step {
-                input: Input::Tap("popover-right"),
-                checks: &[Check::ElementPresent("popover-form", false)],
-            },
-            Step {
-                input: Input::SecondaryClick("popover-right"),
-                checks: &[
-                    Check::ElementVisible("popover-form"),
-                    Check::TextEquals(
-                        "popover-greeting",
-                        "Hello, this is a Popover on the Bottom Right.",
-                    ),
-                    Check::ElementVisible("popover-dismiss"),
-                ],
-            },
-            Step {
-                input: Input::Tap("popover-dismiss"),
-                checks: &[
-                    Check::ElementPresent("popover-form", false),
-                    Check::ResultEquals("You have clicked dismiss via DismissEvent."),
-                ],
-            },
-            // Custom style popover.
-            Step {
-                input: Input::Tap("popover-style"),
-                checks: &[
-                    Check::ElementVisible("popover-form"),
-                    Check::TextContains(
-                        "popover-form",
-                        "A styled Popover with custom background and text color.",
-                    ),
-                ],
-            },
-            Step {
-                input: Input::DismissEscape,
-                checks: &[Check::ElementPresent("popover-form", false)],
-            },
-            // Boundary popovers: free and bounded panes.
-            Step {
-                input: Input::Tap("popover-free"),
-                checks: &[
-                    Check::ElementVisible("popover-form"),
-                    Check::TextContains(
-                        "popover-form",
-                        "Opens leftward from the trigger, wider than the room.",
-                    ),
-                ],
-            },
-            Step {
-                input: Input::DismissEscape,
-                checks: &[Check::ElementPresent("popover-form", false)],
-            },
-            Step {
-                input: Input::Tap("popover-bounded"),
-                checks: &[
-                    Check::ElementVisible("popover-form"),
-                    Check::TextContains(
-                        "popover-form",
-                        "Opens leftward from the trigger, wider than the room.",
-                    ),
-                ],
-            },
-            Step {
-                input: Input::DismissEscape,
-                checks: &[Check::ElementPresent("popover-form", false)],
-            },
-            // Async submenu: copy callback and delayed submenu load.
-            Step {
-                input: Input::Tap("popover-async"),
-                checks: &[
-                    Check::ElementVisible("popover-async-menu"),
-                    Check::ElementVisible("popover-copy"),
-                    Check::ElementVisible("popover-submenu"),
-                ],
-            },
-            Step {
-                input: Input::Tap("popover-copy"),
-                checks: &[
-                    Check::ElementPresent("popover-form", false),
-                    Check::ResultEquals("You have clicked copy"),
-                ],
-            },
-            Step {
-                input: Input::Tap("popover-async"),
-                checks: &[Check::ElementVisible("popover-submenu")],
-            },
-            Step {
-                input: Input::Tap("popover-submenu"),
-                checks: &[
-                    Check::ElementVisible("popover-loading"),
-                    Check::TextEquals("popover-loading", "Loading..."),
-                ],
-            },
-            Step {
-                input: Input::WaitAsyncLoaded,
-                checks: &[
-                    Check::ElementPresent("popover-loading", false),
-                    Check::ElementVisible("popover-loaded-1"),
-                    Check::ElementVisible("popover-loaded-2"),
-                    Check::ElementVisible("popover-loaded-3"),
-                ],
-            },
-            Step {
-                input: Input::Tap("popover-loaded-2"),
-                checks: &[
-                    Check::ElementPresent("popover-form", false),
-                    Check::ResultEquals("You have clicked info: 2"),
-                ],
-            },
-        ])
+        .run_steps(CONTEXT_STYLE_BOUNDARY_AND_ASYNC_FLOW)
         .await;
 }
 
@@ -376,7 +377,7 @@ pub(super) async fn run_scenario<D: LivePopoverPanel>(driver: &mut D, scenario: 
         Scenario::DefaultAndDismiss => run_default_and_dismiss(driver).await,
         Scenario::FormAndList => run_form_and_list(driver).await,
         Scenario::ContextStyleBoundaryAndAsync => {
-            run_context_style_boundary_and_async(driver).await
+            run_context_style_boundary_and_async(driver).await;
         }
         Scenario::AnchorsAndArrows => run_anchors_and_arrows(driver).await,
         Scenario::ThemeToggle => run_theme_toggle(driver).await,

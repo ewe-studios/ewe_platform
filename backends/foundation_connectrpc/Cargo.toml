@@ -17,6 +17,7 @@ foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # deadline compiles and runs on both.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", features = ["to_structured"] }
+foundation_jsonrpc = { workspace = true }
 foundation_macros = { workspace = true }
 tracing = "0.1"
 foundation_arrow = { path = "../foundation_arrow", version = "0.0.6", optional = true }

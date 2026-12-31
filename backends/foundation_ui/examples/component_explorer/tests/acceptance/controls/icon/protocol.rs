@@ -23,7 +23,11 @@ pub(super) trait IconPanel {
     fn text(&mut self, name: &str) -> impl Future<Output = Option<String>>;
     fn image_source(&mut self, name: &str) -> impl Future<Output = Option<String>>;
     fn color(&mut self, name: &str) -> impl Future<Output = Option<String>>;
-    fn mark_points(&mut self, plot: &str, mark: &str) -> impl Future<Output = Option<Vec<[f32; 2]>>>;
+    fn mark_points(
+        &mut self,
+        plot: &str,
+        mark: &str,
+    ) -> impl Future<Output = Option<Vec<[f32; 2]>>>;
     fn has_node(&mut self, name: &str) -> impl Future<Output = bool>;
     fn bounds(&mut self, name: &str) -> impl Future<Output = Option<Rect>>;
 }

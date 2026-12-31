@@ -315,7 +315,9 @@ fn tabs_navigation_overflow_menu_shell_and_state_transitions() {
 mod web_tabs {
     use std::{cell::RefCell, rc::Rc};
 
-    use foundation_ui::web::{tabs, Orientation, TabDef, TabsConfig, BEHAVIOURS};
+    use foundation_ui::web::{
+        tabs, tabs::BEHAVIOURS, toggle_group::Orientation, TabDef, TabsConfig,
+    };
     use foundation_ui_traits::Html;
     use foundation_ui_wire::{OperationT, WebOperationT as Web};
     use foundation_wasm_ui::App;

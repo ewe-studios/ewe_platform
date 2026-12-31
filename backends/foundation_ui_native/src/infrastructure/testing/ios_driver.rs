@@ -117,6 +117,12 @@ pub struct IosDriverConfig {
     pub xctestrun_max_bytes: usize,
     /// Record simulator video and retain it only when a test fails (default: `false`).
     pub record_video_on_failure: bool,
+    /// Duration in seconds passed to `sample <pid> <seconds>` when capturing stall diagnostics (default: `2`).
+    pub stall_sample_seconds: u32,
+    /// Maximum time allowed for `capture_stall_diagnostics` (default: 10 seconds).
+    pub stall_diagnostics_timeout: Duration,
+    /// Maximum bytes captured per command inside `capture_stall_diagnostics` (default: 64 KiB).
+    pub stall_diagnostics_max_bytes: usize,
 }
 
 impl Default for IosDriverConfig {
@@ -158,6 +164,9 @@ impl Default for IosDriverConfig {
             diagnostic_ips_max_bytes: 512 * 1024,
             xctestrun_max_bytes: 4 * 1024 * 1024,
             record_video_on_failure: false,
+            stall_sample_seconds: 2,
+            stall_diagnostics_timeout: Duration::from_secs(10),
+            stall_diagnostics_max_bytes: 64 * 1024,
         }
     }
 }
@@ -405,6 +414,27 @@ impl IosDriverConfig {
     #[must_use]
     pub const fn with_record_video_on_failure(mut self, enabled: bool) -> Self {
         self.record_video_on_failure = enabled;
+        self
+    }
+
+    /// Override the duration in seconds passed to `sample <pid> <seconds>`.
+    #[must_use]
+    pub const fn with_stall_sample_seconds(mut self, seconds: u32) -> Self {
+        self.stall_sample_seconds = seconds;
+        self
+    }
+
+    /// Override the timeout budget for `capture_stall_diagnostics`.
+    #[must_use]
+    pub const fn with_stall_diagnostics_timeout(mut self, timeout: Duration) -> Self {
+        self.stall_diagnostics_timeout = timeout;
+        self
+    }
+
+    /// Override the per-command byte cap for `capture_stall_diagnostics`.
+    #[must_use]
+    pub const fn with_stall_diagnostics_max_bytes(mut self, max_bytes: usize) -> Self {
+        self.stall_diagnostics_max_bytes = max_bytes;
         self
     }
 
@@ -1542,6 +1572,7 @@ impl IosAcceptanceBridge {
     ///
     /// # Errors
     /// Returns an error when the output directory or bundle files cannot be written.
+    #[allow(clippy::too_many_lines)]
     pub async fn capture_failure_diagnostics(
         &mut self,
         reason: &str,
@@ -2075,4 +2106,146 @@ fn capture_bounded_simulator_log(
         .lines()
         .map(ToOwned::to_owned)
         .collect()
+}
+
+/// One dropped synthetic touch detected in iOS simulator `backboardd` logs.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct DroppedTouchEvent {
+    /// Matched `backboardd` diagnostic pattern.
+    pub pattern: String,
+    /// Original log line containing the dropped-touch signal.
+    pub raw_line: String,
+}
+
+/// Detector for silent iOS simulator dropped taps reported by `backboardd`.
+pub struct BackboarddTouchWatch;
+
+impl BackboarddTouchWatch {
+    /// Inspect one `backboardd` log line for a cancelled or dropped synthetic touch.
+    #[must_use]
+    pub fn detect_dropped_touch(line: &str) -> Option<DroppedTouchEvent> {
+        let trimmed = line.trim();
+        if trimmed.contains("unknown senderID") {
+            return Some(DroppedTouchEvent {
+                pattern: "unknown senderID".to_owned(),
+                raw_line: trimmed.to_owned(),
+            });
+        }
+        if trimmed.contains("digitizer did disappear") && trimmed.contains("[pathIndex") {
+            return Some(DroppedTouchEvent {
+                pattern: "digitizer did disappear [pathIndex]".to_owned(),
+                raw_line: trimmed.to_owned(),
+            });
+        }
+        None
+    }
+
+    /// Scan a multi-line `backboardd` log slice and return all dropped-touch events.
+    #[must_use]
+    pub fn scan_log_slice(log: &str) -> Vec<DroppedTouchEvent> {
+        log.lines().filter_map(Self::detect_dropped_touch).collect()
+    }
+
+    /// Return `true` when any line in `log` indicates a dropped synthetic touch.
+    #[must_use]
+    pub fn has_dropped_touch(log: &str) -> bool {
+        log.lines()
+            .any(|line| Self::detect_dropped_touch(line).is_some())
+    }
+}
+
+/// Bounded stack sample and process-list snapshot captured before restarting a stalled runner.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct IosStallDiagnostics {
+    /// Process identifier sampled.
+    pub pid: u32,
+    /// Bounded output from `sample <pid> <seconds>`.
+    pub sample_output: String,
+    /// Bounded output from `ps -eo pid,ppid,stat,comm`.
+    pub process_list: String,
+}
+
+impl IosStallDiagnostics {
+    /// Format a concise summary of the captured stall diagnostics.
+    #[must_use]
+    pub fn format_summary(&self) -> String {
+        format!(
+            "iOS stall diagnostics (pid={}): sample_bytes={}, process_list_lines={}",
+            self.pid,
+            self.sample_output.len(),
+            self.process_list.lines().count()
+        )
+    }
+}
+
+/// Capture bounded `sample <pid> <seconds>` and `ps` output under `timeout` and `max_bytes`.
+#[must_use]
+pub fn capture_stall_diagnostics(
+    pid: u32,
+    sample_seconds: u32,
+    timeout: Duration,
+    max_bytes: usize,
+) -> IosStallDiagnostics {
+    let started = Instant::now();
+    let sample_args = [pid.to_string(), sample_seconds.max(1).to_string()];
+    let sample_output = run_bounded_command_text("sample", &sample_args, timeout, max_bytes);
+    let remaining = timeout.saturating_sub(started.elapsed());
+    let ps_args = ["-eo", "pid,ppid,stat,comm"];
+    let process_list = run_bounded_command_text("ps", &ps_args, remaining, max_bytes);
+    IosStallDiagnostics {
+        pid,
+        sample_output,
+        process_list,
+    }
+}
+
+fn run_bounded_command_text<S: AsRef<std::ffi::OsStr>>(
+    program: &str,
+    args: &[S],
+    timeout: Duration,
+    max_bytes: usize,
+) -> String {
+    if max_bytes == 0 || timeout.is_zero() {
+        return String::new();
+    }
+    let Ok(mut child) = std::process::Command::new(program)
+        .args(args)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return String::new();
+    };
+    let Some(stdout) = child.stdout.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return String::new();
+    };
+    let limit = u64::try_from(max_bytes).unwrap_or(u64::MAX);
+    let reader = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stdout.take(limit).read_to_end(&mut buf);
+        buf
+    });
+
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if started.elapsed() >= timeout => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break;
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+            Err(_) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break;
+            }
+        }
+    }
+
+    let bytes = reader.join().unwrap_or_default();
+    String::from_utf8_lossy(&bytes).into_owned()
 }

@@ -30,8 +30,7 @@ impl ThemeColorsPanel for DesktopThemeColors {
             Input::OpenThemeColors => self.app.enter_named("ThemeColors"),
             Input::Click(name) => self.app.enter_named(name),
             Input::ContextClick(target, fallback_trigger) => {
-                self.app.named_bounds(target).is_some()
-                    && self.app.invoke_named(fallback_trigger)
+                self.app.named_bounds(target).is_some() && self.app.invoke_named(fallback_trigger)
             }
             Input::Hover(name) => {
                 if let Some(bounds) = self.app.named_bounds(name) {

@@ -1,0 +1,18 @@
+[package]
+name = "foundation_jsonrpc"
+version = "0.0.1"
+description = "Pure-Rust JSON-RPC 2.0 protocol types, dialect decoding, and incremental stream framing."
+keywords = ["jsonrpc", "rpc", "foundation", "ewe_platform"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+derive_more = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

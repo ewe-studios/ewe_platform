@@ -180,9 +180,9 @@ impl WebTable<'_> {
             .as_array()
             .unwrap_or_else(|| panic!("Expected RGB array for #{id} {property}, got {value}"));
         [
-            arr[0].as_u64().unwrap() as u8,
-            arr[1].as_u64().unwrap() as u8,
-            arr[2].as_u64().unwrap() as u8,
+            u8::try_from(arr[0].as_u64().unwrap()).expect("RGB red fits in u8"),
+            u8::try_from(arr[1].as_u64().unwrap()).expect("RGB green fits in u8"),
+            u8::try_from(arr[2].as_u64().unwrap()).expect("RGB blue fits in u8"),
         ]
     }
 
@@ -326,6 +326,7 @@ impl LiveTablePanel for WebTable<'_> {
                 }})()"
             ))
             .ok();
+        #[allow(clippy::cast_possible_truncation)]
         let rect = value.and_then(|v| {
             Some(Rect {
                 left: v.get("left")?.as_f64()? as f32,

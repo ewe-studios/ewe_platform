@@ -31,7 +31,11 @@ const EXPECTED_GROUPS_AND_ENTRIES: &[ThemeGroupSpec<'_>] = &[
         "Secondary",
         "secondary",
         &[
-            ("secondary-active-background", "Active Background", "#d4d4d4"),
+            (
+                "secondary-active-background",
+                "Active Background",
+                "#d4d4d4",
+            ),
             ("secondary-background", "Background", "#e5e5e5"),
             ("secondary-foreground", "Foreground", "#171717"),
             ("secondary-hover-background", "Hover Background", "#e5e5e5"),
@@ -111,7 +115,11 @@ const EXPECTED_GROUPS_AND_ENTRIES: &[ThemeGroupSpec<'_>] = &[
             ("list-background", "Background", "#ffffff"),
             ("list-even-background", "Even Background", "#fafafa"),
             ("list-head-background", "Head Background", "#fafafa"),
-            ("list-highlight-foreground", "Highlight Foreground", "#2563eb"),
+            (
+                "list-highlight-foreground",
+                "Highlight Foreground",
+                "#2563eb",
+            ),
             ("list-hover-background", "Hover Background", "#f5f5f5"),
         ],
     ),
@@ -132,8 +140,16 @@ const EXPECTED_GROUPS_AND_ENTRIES: &[ThemeGroupSpec<'_>] = &[
             ("sidebar-background", "Background", "#fafafa"),
             ("sidebar-border", "Border", "#e5e5e5"),
             ("sidebar-foreground", "Foreground", "#171717"),
-            ("sidebar-primary-background", "Primary Background", "#171717"),
-            ("sidebar-primary-foreground", "Primary Foreground", "#fafafa"),
+            (
+                "sidebar-primary-background",
+                "Primary Background",
+                "#171717",
+            ),
+            (
+                "sidebar-primary-foreground",
+                "Primary Foreground",
+                "#fafafa",
+            ),
         ],
     ),
     (
@@ -177,7 +193,11 @@ const EXPECTED_GROUPS_AND_ENTRIES: &[ThemeGroupSpec<'_>] = &[
         "tab-bar",
         &[
             ("tab-bar-background", "Background", "#f5f5f5"),
-            ("tab-bar-segmented-background", "Segmented Background", "#f5f5f5"),
+            (
+                "tab-bar-segmented-background",
+                "Segmented Background",
+                "#f5f5f5",
+            ),
         ],
     ),
     (
@@ -221,7 +241,11 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
         assert!(self.steps.has_node("theme-colors-search").await);
         assert!(self.steps.has_node("theme-colors-samples").await);
         for slug in ["global", "primary", "secondary", "accent", "base"] {
-            assert!(self.steps.has_node(&format!("theme-colors-group-{slug}")).await);
+            assert!(
+                self.steps
+                    .has_node(&format!("theme-colors-group-{slug}"))
+                    .await
+            );
         }
         assert!(!self.steps.has_node("theme-colors-group-structure").await);
         self.steps
@@ -230,7 +254,12 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
         self.steps
             .expect_text("theme-colors-leaf-label-global-foreground", "Foreground")
             .await;
-        assert!(!self.steps.has_node("theme-colors-leaf-primary-background").await);
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-leaf-primary-background")
+                .await
+        );
     }
 
     pub(super) async fn choose_expand_all(&mut self) {
@@ -239,7 +268,11 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
             .context_menu("theme-colors-cat-global", "theme-colors-cat-ctx-global")
             .await;
         self.steps.click("theme-colors-ctx-expand").await;
-        assert!(self.steps.has_node("theme-colors-leaf-primary-background").await);
+        assert!(
+            self.steps
+                .has_node("theme-colors-leaf-primary-background")
+                .await
+        );
         self.steps
             .expect_text("theme-colors-hex-primary-background", "#171717")
             .await;
@@ -254,14 +287,28 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
             .context_menu("theme-colors-cat-global", "theme-colors-cat-ctx-global")
             .await;
         self.steps.click("theme-colors-ctx-expand").await;
-        assert!(self.steps.has_node("theme-colors-leaf-primary-background").await);
+        assert!(
+            self.steps
+                .has_node("theme-colors-leaf-primary-background")
+                .await
+        );
 
         self.steps
             .context_menu("theme-colors-cat-global", "theme-colors-cat-ctx-global")
             .await;
         self.steps.click("theme-colors-ctx-collapse").await;
-        assert!(!self.steps.has_node("theme-colors-leaf-global-background").await);
-        assert!(!self.steps.has_node("theme-colors-leaf-primary-background").await);
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-leaf-global-background")
+                .await
+        );
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-leaf-primary-background")
+                .await
+        );
         assert!(self.steps.has_node("theme-colors-cat-global").await);
         assert!(self.steps.has_node("theme-colors-cat-primary").await);
     }
@@ -277,9 +324,18 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
             "sidebar-primary-background",
             "sidebar-primary-foreground",
         ] {
-            assert!(self.steps.has_node(&format!("theme-colors-name-{slug}")).await);
+            assert!(
+                self.steps
+                    .has_node(&format!("theme-colors-name-{slug}"))
+                    .await
+            );
         }
-        assert!(!self.steps.has_node("theme-colors-name-sidebar-background").await);
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-name-sidebar-background")
+                .await
+        );
         assert!(!self.steps.has_node("theme-colors-group-global").await);
         assert!(!self.steps.has_node("theme-colors-group-accent").await);
     }
@@ -305,7 +361,12 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
         self.steps
             .expect_text("theme-colors-hex-tab-background", "#00000000")
             .await;
-        assert!(!self.steps.has_node("theme-colors-name-global-background").await);
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-name-global-background")
+                .await
+        );
         assert!(!self.steps.has_node("theme-colors-group-primary").await);
     }
 
@@ -315,7 +376,12 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
         self.steps
             .expect_text("theme-colors-hex-global-overlay", "#0000000d")
             .await;
-        assert!(!self.steps.has_node("theme-colors-name-tab-background").await);
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-name-tab-background")
+                .await
+        );
     }
 
     pub(super) async fn copy_the_swatch(&mut self) {
@@ -332,7 +398,11 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
         self.steps.click("theme-colors-options").await;
         self.steps.click("theme-colors-option-inherited").await;
         self.steps.search("switch").await;
-        assert!(self.steps.has_node("theme-colors-item-dot-switch-thumb").await);
+        assert!(
+            self.steps
+                .has_node("theme-colors-item-dot-switch-thumb")
+                .await
+        );
         self.steps
             .expect_text("theme-colors-name-switch-thumb", "Thumb")
             .await;
@@ -405,15 +475,29 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
         self.steps.open().await;
         self.steps.click("theme-colors-options").await;
         self.steps.click("theme-colors-option-expand").await;
-        assert!(self.steps.has_node("theme-colors-leaf-primary-background").await);
+        assert!(
+            self.steps
+                .has_node("theme-colors-leaf-primary-background")
+                .await
+        );
 
         self.steps.click("theme-colors-options").await;
         self.steps
             .expect_menu_checked("theme-colors-option-expand", true)
             .await;
         self.steps.click("theme-colors-option-expand").await;
-        assert!(!self.steps.has_node("theme-colors-leaf-global-background").await);
-        assert!(!self.steps.has_node("theme-colors-leaf-primary-background").await);
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-leaf-global-background")
+                .await
+        );
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-leaf-primary-background")
+                .await
+        );
 
         self.steps.click("theme-colors-options").await;
         self.steps
@@ -423,7 +507,9 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
 
     pub(super) async fn hover_over_swatch(&mut self) {
         self.steps.open().await;
-        self.steps.hover("theme-colors-item-global-background").await;
+        self.steps
+            .hover("theme-colors-item-global-background")
+            .await;
         self.steps
             .expect_icon_suffix("theme-colors-copy-icon-global-background", "copy.svg")
             .await;
@@ -431,7 +517,9 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
 
     pub(super) async fn activate_copy_icon(&mut self) {
         self.steps.open().await;
-        self.steps.click("theme-colors-copy-global-background").await;
+        self.steps
+            .click("theme-colors-copy-global-background")
+            .await;
         self.steps.expect_clipboard("#ffffff").await;
         self.steps
             .expect_icon_suffix("theme-colors-copy-icon-global-background", "check.svg")
@@ -453,8 +541,18 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
         self.steps
             .expect_text("theme-colors-hex-global-overlay", "#0000000d")
             .await;
-        assert!(!self.steps.has_node("theme-colors-name-tab-background").await);
-        assert!(!self.steps.has_node("theme-colors-name-global-background").await);
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-name-tab-background")
+                .await
+        );
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-name-global-background")
+                .await
+        );
     }
 
     pub(super) async fn choose_show_all_values_from_context_menu(&mut self) {
@@ -468,7 +566,12 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
             )
             .await;
         self.steps.click("theme-colors-ctx-filter-value").await;
-        assert!(!self.steps.has_node("theme-colors-name-global-background").await);
+        assert!(
+            !self
+                .steps
+                .has_node("theme-colors-name-global-background")
+                .await
+        );
 
         self.steps
             .context_menu(
@@ -485,7 +588,11 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
             "global-overlay",
             "global-ring",
         ] {
-            assert!(self.steps.has_node(&format!("theme-colors-name-{slug}")).await);
+            assert!(
+                self.steps
+                    .has_node(&format!("theme-colors-name-{slug}"))
+                    .await
+            );
         }
         assert!(!self.steps.has_node("theme-colors-group-primary").await);
     }
@@ -494,7 +601,10 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
         self.steps.open().await;
         let sidebar = self.steps.bounds("theme-colors-sidebar").await;
         let samples = self.steps.bounds("theme-colors-samples").await;
-        let item = self.steps.bounds("theme-colors-item-global-background").await;
+        let item = self
+            .steps
+            .bounds("theme-colors-item-global-background")
+            .await;
         assert!((sidebar.width - 300.0).abs() <= 2.0);
         assert!((samples.left - (sidebar.left + sidebar.width + 16.0)).abs() <= 2.0);
         assert!((item.width - 220.0).abs() <= 2.0);
@@ -519,8 +629,18 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
         self.steps.open().await;
         self.steps.search("zzzzzz").await;
         for (_, slug, _) in EXPECTED_GROUPS_AND_ENTRIES {
-            assert!(!self.steps.has_node(&format!("theme-colors-cat-{slug}")).await);
-            assert!(!self.steps.has_node(&format!("theme-colors-group-{slug}")).await);
+            assert!(
+                !self
+                    .steps
+                    .has_node(&format!("theme-colors-cat-{slug}"))
+                    .await
+            );
+            assert!(
+                !self
+                    .steps
+                    .has_node(&format!("theme-colors-group-{slug}"))
+                    .await
+            );
         }
         self.steps
             .expect_text("theme-colors-selector-label", "Default Light")
@@ -529,9 +649,7 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
 
     pub(super) async fn compare_all_samples_and_checkerboard(&mut self) {
         self.steps.open().await;
-        self.steps
-            .expect_value("theme-colors-search", "")
-            .await;
+        self.steps.expect_value("theme-colors-search", "").await;
         self.steps
             .expect_placeholder("theme-colors-search", "Search...")
             .await;
@@ -560,7 +678,10 @@ impl<'a, P: ThemeColorsPanel> ThemeColorsSpec<'a, P> {
             self.steps
                 .expect_text(&format!("theme-colors-group-{group_slug}"), group_name)
                 .await;
-            let group_bounds = self.steps.bounds(&format!("theme-colors-group-{group_slug}")).await;
+            let group_bounds = self
+                .steps
+                .bounds(&format!("theme-colors-group-{group_slug}"))
+                .await;
             assert!(
                 group_bounds.top > previous_group_top,
                 "Expected `{group_name}` below previous group"

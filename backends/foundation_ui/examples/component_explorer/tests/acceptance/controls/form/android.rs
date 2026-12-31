@@ -70,20 +70,32 @@ impl FormPanel for AndroidForm {
             }
             Input::AppendInto(id, suffix) => {
                 let _ = self.driver.scroll_to(id);
-                let existing = self.driver.text(id).ok().flatten().unwrap_or_default();
-                let combined = format!("{existing}{suffix}");
-                let typed = self.driver.type_text(id, &combined).is_ok();
+                let ok = self.driver.tap(id).is_ok()
+                    && self.driver.press_key("KEYCODE_MOVE_END").is_ok()
+                    && self.driver.ui().input_text(suffix).is_ok();
                 let _ = self.driver.wait_for_settled();
-                typed
+                ok
             }
-            Input::OpenBirthday => self.tap_id("form-birthday-open"),
+            Input::OpenBirthday => {
+                self.tap_id("form-birthday-open")
+                    && self.driver.wait_for_id("form-birthday-popup").is_ok()
+            }
             Input::SelectBirthdayDay(y, m, d) => {
                 self.tap_id(&format!("form-birthday-{y:04}-{m:02}-{d:02}"))
+                    && self
+                        .driver
+                        .wait_for_id_absent("form-birthday-popup")
+                        .is_ok()
             }
             Input::ToggleNewsletter => self.tap_id("form-newsletter"),
             Input::ToggleFutureEvents => self.tap_id("form-future-events"),
-            Input::OpenColor => self.tap_id("form-theme-color"),
-            Input::SelectColorSwatch(id) => self.tap_id(id),
+            Input::OpenColor => {
+                self.tap_id("form-theme-color")
+                    && self.driver.wait_for_id("form-color-popup").is_ok()
+            }
+            Input::SelectColorSwatch(id) => {
+                self.tap_id(id) && self.driver.wait_for_id_absent("form-color-popup").is_ok()
+            }
         };
         ready(ok)
     }

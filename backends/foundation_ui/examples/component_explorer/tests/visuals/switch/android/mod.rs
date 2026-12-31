@@ -227,7 +227,80 @@ fn tap_and_wait_absent(driver: &AndroidUiDriver, package: &str, trigger_id: &str
         .unwrap_or_else(|error| panic!("Wait for {absent_id} closed: {error}"));
 }
 
+fn capture_switch_theme_sections(
+    driver: &AndroidUiDriver,
+    package: &str,
+    theme: VisualThemeVariant,
+    mode: VisualRenderMode,
+) {
+    let default_crop = match_element_by_bounds(
+        driver,
+        package,
+        "switch-default-frame",
+        "default-light",
+        theme,
+        mode,
+    );
+
+    for (element_id, slug) in &SWITCH_SECTIONS[1..] {
+        match_element_by_bounds(driver, package, element_id, slug, theme, mode);
+    }
+
+    // Capture toggled state of the Default section and restore it.
+    driver
+        .scroll_to_id(Some(package), "switch-security")
+        .expect("Scroll to switch-security");
+    driver
+        .tap_id(Some(package), "switch-security")
+        .expect("Toggle switch-security on");
+    let _ = driver.wait_for_settled(Some(package));
+    let toggled_crop = match_element_by_bounds(
+        driver,
+        package,
+        "switch-default-frame",
+        "default-toggled-light",
+        theme,
+        mode,
+    );
+    assert_ne!(
+        default_crop, toggled_crop,
+        "Toggling Security alerts must change Default frame visually"
+    );
+    driver
+        .tap_id(Some(package), "switch-security")
+        .expect("Restore switch-security off");
+    let _ = driver.wait_for_settled(Some(package));
+
+    // Capture Large size variant and restore Medium.
+    tap_and_wait_present(driver, package, "switch-size", "switch-size-choices");
+    match_element_by_bounds(
+        driver,
+        package,
+        "switch-size-choices",
+        "size-menu-light",
+        theme,
+        mode,
+    );
+    tap_and_wait_absent(driver, package, "switch-size-large", "switch-size-choices");
+    let large_crop = match_element_by_bounds(
+        driver,
+        package,
+        "switch-default-frame",
+        "size-large-light",
+        theme,
+        mode,
+    );
+    assert_ne!(
+        default_crop, large_crop,
+        "Large switch size must differ visually from Medium"
+    );
+
+    tap_and_wait_present(driver, package, "switch-size", "switch-size-choices");
+    tap_and_wait_absent(driver, package, "switch-size-medium", "switch-size-choices");
+}
+
 #[test]
+#[allow(clippy::too_many_lines)]
 fn switch_android_capture_sections() {
     let driver = AndroidUiDriver::new(AndroidUiConfig::from_env());
     assert!(
@@ -278,76 +351,7 @@ fn switch_android_capture_sections() {
                 scroll_to_top(&driver, package);
             }
             select_theme_variant(&driver, package, theme);
-
-            let default_crop = match_element_by_bounds(
-                &driver,
-                package,
-                "switch-default-frame",
-                "default-light",
-                theme,
-                mode,
-            );
-
-            for (element_id, slug) in &SWITCH_SECTIONS[1..] {
-                match_element_by_bounds(&driver, package, element_id, slug, theme, mode);
-            }
-
-            // Capture toggled state of the Default section and restore it.
-            driver
-                .scroll_to_id(Some(package), "switch-security")
-                .expect("Scroll to switch-security");
-            driver
-                .tap_id(Some(package), "switch-security")
-                .expect("Toggle switch-security on");
-            let _ = driver.wait_for_settled(Some(package));
-            let toggled_crop = match_element_by_bounds(
-                &driver,
-                package,
-                "switch-default-frame",
-                "default-toggled-light",
-                theme,
-                mode,
-            );
-            assert_ne!(
-                default_crop, toggled_crop,
-                "Toggling Security alerts must change Default frame visually"
-            );
-            driver
-                .tap_id(Some(package), "switch-security")
-                .expect("Restore switch-security off");
-            let _ = driver.wait_for_settled(Some(package));
-
-            // Capture Large size variant and restore Medium.
-            tap_and_wait_present(&driver, package, "switch-size", "switch-size-choices");
-            match_element_by_bounds(
-                &driver,
-                package,
-                "switch-size-choices",
-                "size-menu-light",
-                theme,
-                mode,
-            );
-            tap_and_wait_absent(&driver, package, "switch-size-large", "switch-size-choices");
-            let large_crop = match_element_by_bounds(
-                &driver,
-                package,
-                "switch-default-frame",
-                "size-large-light",
-                theme,
-                mode,
-            );
-            assert_ne!(
-                default_crop, large_crop,
-                "Large switch size must differ visually from Medium"
-            );
-
-            tap_and_wait_present(&driver, package, "switch-size", "switch-size-choices");
-            tap_and_wait_absent(
-                &driver,
-                package,
-                "switch-size-medium",
-                "switch-size-choices",
-            );
+            capture_switch_theme_sections(&driver, package, theme, mode);
         }
 
         let _ = driver.force_stop(package);
