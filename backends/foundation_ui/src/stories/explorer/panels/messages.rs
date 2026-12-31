@@ -2,8 +2,8 @@
 
 use crate::{
     components::{
-        TextInput,
         messages::{Attachment, Bubble, Clipboard, Diff, DiffLine, Message, MessageScroller},
+        TextInput,
     },
     shared::attachment::AttachmentAttempt,
 };
@@ -14,18 +14,17 @@ use foundation_ui_runtime::{
         ActionError, ActionRegistry, ActionResult, Context, Interaction, Origin, RegistrationError,
     },
     view::{
-        RenderPlatform,
         template_types::{Html, HtmlText},
-        typed_action_reference,
+        typed_action_reference, RenderPlatform,
     },
 };
 use foundation_ui_wire::MountSurface;
 
-use crate::stories::explorer::document::{Document, input_error, with_state};
+use crate::stories::explorer::document::{input_error, with_state, Document};
 
 use super::{
-    Category, Panel, Site,
     sample_actions::{self, Family, Update},
+    Category, Panel, Site,
 };
 
 mod attachment_gallery;
@@ -62,6 +61,7 @@ pub(super) struct State {
     diff_gallery: diff_gallery::Gallery,
     editor_diff: editor_diff::State,
     editor: editor::State,
+    message_gallery: message_gallery::Gallery,
     message_retried: bool,
     message_draft: Option<String>,
     conversation: Option<MessageScroller>,
@@ -145,6 +145,7 @@ impl<const SERVER: bool> Family for Samples<SERVER> {
             ("Message", "reset") => {
                 state.message_retried = false;
                 state.message_draft = None;
+                state.message_gallery = message_gallery::Gallery::default();
             }
             ("MessageScroller", "start") => {
                 if state.conversation.is_none() {
@@ -178,6 +179,7 @@ pub(super) fn register<const SERVER: bool>(
     actions: &mut ActionRegistry,
 ) -> Result<(), RegistrationError> {
     sample_actions::register::<SERVER, Samples<SERVER>>(actions)?;
+    message_gallery::register::<SERVER>(actions)?;
     message_scroller_gallery::register::<SERVER>(actions)?;
     if SERVER {
         actions.register(ServerField)
@@ -260,7 +262,9 @@ fn field<const SERVER: bool, T>(
             state.copied = Some(event.input_value.clone());
             return site.refresh::<SERVER>(ctx, document, "Clipboard", &["clipboard-confirmation"]);
         }
-        if event.event_name != "change" || !site.owns(document, CLIPBOARD, event) {
+        if !matches!(event.event_name.as_str(), "change" | "input")
+            || !site.owns(document, CLIPBOARD, event)
+        {
             return Err(input_error("Edit the named message sample field"));
         }
         document.panel_state.messages.copy_source = Some(event.input_value.clone());
@@ -484,7 +488,7 @@ fn render<const SERVER: bool>(
         "Diff" => diff::<SERVER>(state, ctx),
         "EditorDiff" => editor_diff::view::<SERVER>(&state.editor_diff, ctx, site),
         "Editor" => editor::view::<SERVER>(&state.editor, ctx, site),
-        "Message" if gallery => return message_gallery::render(),
+        "Message" if gallery => return state.message_gallery.render::<SERVER>(),
         "Message" => message::<SERVER>(state, ctx),
         "MessageScroller" if gallery => return state.scroller_gallery.render::<SERVER>(ctx),
         "MessageScroller" => message_scroller::<SERVER>(state, ctx),

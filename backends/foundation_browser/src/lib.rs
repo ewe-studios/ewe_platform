@@ -50,11 +50,19 @@ pub use browser::{
     BrowserDriver, BrowserRequest, BrowserScriptError, CollectionElement, CollectionObservation,
     DocumentObservation, ElementObservation, ImageObservation, Page, RequestRecording,
 };
+pub use cdp::backend::EvalRetryConfig;
+pub use cdp::context::{BrowserContext, BrowserContextId, TargetGuard};
+pub use cdp::fetch::{
+    DeferredTicket, FetchConfig, FetchErrorReason, FetchResponse, FetchStage, NetworkInterceptor,
+    PausedRequest,
+};
 pub use cdp::launch::{resolve_browser, Browser, LaunchConfig};
+pub use cdp::pool::{BrowserPoolConfig, ChromiumLease, ChromiumPool, PoolKey};
+pub use controls::{BrowserClockMode, VirtualClockBridge, VirtualClockConfig};
 pub use error::{BrowserError, Result};
 pub use geometry::Rect;
 pub use jsonrpc::{RpcEngine, RpcEngineConfig, WireProtocol};
-pub use locator::{Locator, LocatorAssertions};
+pub use locator::{Locator, LocatorAssertions, TrustedEventProof};
 pub use overlay_scan::{
     OffscreenEnvelope, OffscreenMessage, OffscreenSessionConfig, OffscreenSessionManager,
     OffscreenSessionRecord, OffscreenSessionState, OverlayConfig, OverlayFindingMarker,

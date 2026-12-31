@@ -5,16 +5,25 @@ use foundation_http::SimpleIncomingRequest;
 
 use crate::shared::clock::now_millis;
 
+use super::multitenancy;
+use super::policy::{CallerIdentity, CredentialKind, RouteAccessPolicy};
+use super::provider_admin::{self, CreateProviderRequest, SetSecretRequest};
 use super::routes::{route_for, Route};
 use crate::shared::credential_store::KvCredentialStore;
+use foundation_email::{EmailAddress, EmailMessage, EmailSender};
 use foundation_netio::shared::http::SendSafeBody;
 use serde::{Deserialize, Serialize};
+use tracing::{debug, error, info, warn};
 
-use super::super::config::IdpConfig;
-use super::super::models::{DeviceCode, PendingLogin};
+use super::super::config::{normalize_origin, IdpConfig};
+use super::super::models::{DeviceCode, PendingLogin, User};
+use super::super::services::provisioning_service::ProvisioningService;
 use super::super::services::user_service;
 use super::super::services::{
-    MfaService, ProviderService, SessionService, TosAcceptError, TosService, WebAuthnService,
+    AuditOutcome, AuditRecord, AuditSink, EmailLoginError, EmailLoginService, MfaService,
+    NoopSecurityEventPublisher, PendingSignInStore, ProviderService, SecurityEventPublisher,
+    SecurityEventsService, SessionService, SqlAuditSink, TosAcceptError, TosService,
+    WebAuthnService,
 };
 use super::super::services::{
     PasskeyLoginFinishRequest, PasskeyLoginStartRequest, WebAuthnAuthFinishRequest,
@@ -29,7 +38,7 @@ use foundation_db::core::storage_provider::{DataValue, QueryStore, SqlRow};
 use foundation_db::{KeyValueStore, MemoryStorage};
 use futures_lite::StreamExt;
 
-use crate::shared::auth_session::{UpstreamAuthSession, UpstreamAuthSessionStore};
+use crate::shared::auth_session::UpstreamAuthSession;
 use crate::shared::jwks::JwksManager;
 use crate::shared::oauth_token::OAuthToken;
 use crate::shared::provider::{ProviderMapping, ProviderType, UpstreamProvider};
@@ -219,6 +228,11 @@ pub enum IdpError {
     TooManyRequests(i64),
     /// The request body is larger than `IdpConfig::max_request_body_bytes`.
     PayloadTooLarge(usize),
+    /// Required audit logging failed before executing a mutation.
+    AuditUnavailable(String),
+    /// An optional backing service (for example email delivery or provider
+    /// management) is unavailable or not configured.
+    ServiceUnavailable(String),
 }
 
 impl core::fmt::Display for IdpError {
@@ -233,11 +247,31 @@ impl core::fmt::Display for IdpError {
             Self::Locked(ts) => write!(f, "Account locked until {ts}"),
             Self::TooManyRequests(ts) => write!(f, "Too many requests, retry after {ts}"),
             Self::PayloadTooLarge(limit) => write!(f, "Request body larger than {limit} bytes"),
+            Self::AuditUnavailable(s) => write!(f, "Audit log unavailable: {s}"),
+            Self::ServiceUnavailable(s) => write!(f, "Service unavailable: {s}"),
         }
     }
 }
 
 impl std::error::Error for IdpError {}
+
+impl From<EmailLoginError> for IdpError {
+    fn from(err: EmailLoginError) -> Self {
+        match err {
+            EmailLoginError::InvalidInput(msg) => Self::BadRequest(msg),
+            EmailLoginError::EmailUnavailable(msg) => Self::ServiceUnavailable(msg),
+            EmailLoginError::InvalidOrExpired => {
+                Self::Unauthorized("Invalid or expired token or code".into())
+            }
+            EmailLoginError::MaxAttemptsExceeded(ts) => Self::TooManyRequests(ts),
+            EmailLoginError::AccountDisabled => {
+                Self::Unauthorized("Account is disabled or deleted".into())
+            }
+            EmailLoginError::AccountLocked(ts) => Self::Locked(ts),
+            EmailLoginError::Internal(msg) => Self::Internal(msg),
+        }
+    }
+}
 
 impl From<StorageOpError> for IdpError {
     fn from(e: StorageOpError) -> Self {
@@ -269,21 +303,35 @@ pub struct IdpHandlerCore<KV: KeyValueStore + Clone = MemoryStorage> {
     tos_service: Arc<TosService<KV>>,
     mfa_service: Arc<MfaService<KV>>,
     session_service: Arc<SessionService<KvCredentialStore<KV>>>,
-    /// In-memory upstream auth session store (F011). When present, social login
-    /// routes are enabled.
-    session_store: Option<Arc<crate::shared::auth_session::memory::MemoryAuthSessionStore>>,
+    /// Shared KV-backed store for pending upstream social sign-in flows.
+    pending_sign_in_store: PendingSignInStore<KV>,
+    /// Whether social login routes are enabled for this server.
+    social_login_enabled: bool,
+    /// Fail-closed audit sink invoked before mutating handlers execute.
+    audit_sink: Arc<dyn AuditSink>,
+    /// Signs and publishes RFC 8417 Security Event Tokens.
+    security_events: Arc<SecurityEventsService>,
     /// The path prefix the OIDC routes are registered under. The upstream
     /// callback URL uses it, so it must match the registered routes.
     route_prefix: String,
     /// Decrypts an upstream client secret at the token exchange. A provider
     /// with a secret needs it; a public client works without it.
     provider_service: Option<Arc<ProviderService<dyn QueryStore>>>,
+    /// Optional transactional email sender for magic links, email one-time
+    /// passwords (OTPs), and password reset delivery.
+    email_sender: Option<Arc<dyn EmailSender>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PasswordResetRecord {
+    user_id: String,
+    expires_at: i64,
 }
 
 impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// The context this core reads its time and resources from.
     #[must_use]
-    pub(crate) fn ctx(&self) -> Ctx {
+    pub fn ctx(&self) -> Ctx {
         self.ctx.clone()
     }
 
@@ -324,6 +372,16 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             )
             .expect("IdpConfig::session_key must be at least 32 bytes"),
         );
+        let pending_sign_in_store = PendingSignInStore::new(storage.cache.clone());
+        let audit_sink: Arc<dyn AuditSink> = Arc::new(SqlAuditSink::new(
+            Arc::clone(&storage.query_store),
+            ctx.clone(),
+        ));
+        let security_events = Arc::new(SecurityEventsService::new(
+            Arc::clone(&config),
+            Arc::new(NoopSecurityEventPublisher),
+            ctx.clone(),
+        ));
         Self {
             config,
             storage,
@@ -334,10 +392,42 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             tos_service,
             mfa_service,
             session_service,
-            session_store: None,
+            pending_sign_in_store,
+            social_login_enabled: false,
+            audit_sink,
+            security_events,
             route_prefix: crate::server::idp_server::DEFAULT_ROUTE_PREFIX.to_string(),
             provider_service: None,
+            email_sender: None,
         }
+    }
+
+    /// Replace the audit sink used by the fail-closed audit door.
+    #[must_use]
+    pub fn with_audit_sink(mut self, sink: Arc<dyn AuditSink>) -> Self {
+        self.audit_sink = sink;
+        self
+    }
+
+    /// Replace the publisher used to emit RFC 8417 Security Event Tokens.
+    #[must_use]
+    pub fn with_security_event_publisher(
+        mut self,
+        publisher: Arc<dyn SecurityEventPublisher>,
+    ) -> Self {
+        self.security_events = Arc::new(SecurityEventsService::new(
+            Arc::clone(&self.config),
+            publisher,
+            self.ctx.clone(),
+        ));
+        self
+    }
+
+    /// Enable or disable social login routes backed by [`PendingSignInStore`].
+    #[must_use]
+    pub fn with_social_login_enabled(mut self, enabled: bool) -> Self {
+        self.social_login_enabled = enabled;
+        self
     }
 
     /// Set the path prefix the OIDC routes are registered under. The handlers
@@ -356,6 +446,14 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         self
     }
 
+    /// Set the transactional email sender used for magic links, email one-time
+    /// passwords (OTPs), and password reset emails.
+    #[must_use]
+    pub fn with_email_sender(mut self, sender: Arc<dyn EmailSender>) -> Self {
+        self.email_sender = Some(sender);
+        self
+    }
+
     /// Use this session service (shared by all routes) to create and read
     /// login sessions.
     #[must_use]
@@ -367,13 +465,16 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         self
     }
 
-    /// Enable social login by attaching a session store.
+    /// Enable social login routes.
+    ///
+    /// Kept for API compatibility; pending upstream state is stored in the
+    /// shared [`PendingSignInStore`] over `HandlerStorage::cache`.
     #[must_use]
     pub fn with_social_login(
         mut self,
-        store: Arc<crate::shared::auth_session::memory::MemoryAuthSessionStore>,
+        _store: Arc<crate::shared::auth_session::memory::MemoryAuthSessionStore>,
     ) -> Self {
-        self.session_store = Some(store);
+        self.social_login_enabled = true;
         self
     }
 
@@ -420,9 +521,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
 
     /// Authorize.
     ///
+    /// Validates the client, redirect URI, scope, optional audience, and PKCE
+    /// challenge. When a valid active browser session cookie is present, it
+    /// stores an authorization code and returns a `302` redirect. Otherwise it
+    /// returns `200` with `status: "login_required"`.
+    ///
     /// # Errors
     ///
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
+    #[tracing::instrument(skip_all)]
     pub async fn authorize(
         &self,
         _ctx: &Ctx,
@@ -436,10 +543,11 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .ok_or_else(|| IdpError::BadRequest("Missing redirect_uri".into()))?;
         let response_type = query_param(&query, "response_type")
             .ok_or_else(|| IdpError::BadRequest("Missing response_type".into()))?;
-        let _scope = query_param(&query, "scope").unwrap_or("openid");
-        let _state = query_param(&query, "state").unwrap_or("");
+        let scope = query_param(&query, "scope").unwrap_or("openid");
+        let state = query_param(&query, "state").unwrap_or("");
         let code_challenge = query_param(&query, "code_challenge");
-        let _nonce = query_param(&query, "nonce");
+        let nonce = query_param(&query, "nonce");
+        let audience = query_param(&query, "audience").or_else(|| query_param(&query, "resource"));
 
         if response_type != "code" {
             return Err(IdpError::BadRequest("response_type must be 'code'".into()));
@@ -451,13 +559,67 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         if !client.allows_redirect(redirect_uri) {
             return Err(IdpError::BadRequest("redirect_uri not allowed".into()));
         }
+        if !scope.is_empty() && !client.allows_scope(scope) {
+            return Err(IdpError::Forbidden("scope not allowed for client".into()));
+        }
+        if let Some(aud) = audience {
+            if !client.allows_audience(aud) {
+                return Err(IdpError::Forbidden(
+                    "audience not allowed for client".into(),
+                ));
+            }
+        }
         if self.config.require_pkce && code_challenge.is_none() {
             return Err(IdpError::BadRequest("PKCE code_challenge required".into()));
         }
 
-        // Session cookie check: F02 login handler creates the session cookie.
-        // When a valid session exists, generate an auth code and redirect.
-        // For now, always return login_required (F02 adds SessionService integration).
+        let cookie_name = self.session_service.token_cookie_name();
+        if let Some(token) = request_cookie(req, cookie_name) {
+            if let Some(session) = self
+                .session_service
+                .get_session(&token)
+                .await
+                .map_err(|e| IdpError::Internal(e.to_string()))?
+            {
+                if let Some(user) =
+                    storage::find_user_by_id(self.storage.query_store.as_ref(), &session.user_id)
+                        .await?
+                {
+                    if user.is_deleted() || user.is_disabled() {
+                        return Err(IdpError::Unauthorized(
+                            "Account is disabled or deleted".into(),
+                        ));
+                    }
+                    if user.is_locked(&self.ctx) {
+                        return Err(IdpError::Locked(user.locked_until.unwrap_or(0)));
+                    }
+                    let auth_code = crate::server::models::AuthorizationCode::new(
+                        user.id,
+                        client.id,
+                        redirect_uri.to_string(),
+                        code_challenge.map(String::from),
+                        scope.to_string(),
+                        nonce.map(String::from),
+                        self.config.auth_code_ttl,
+                        &self.ctx,
+                    )
+                    .map_err(|e| IdpError::Internal(e.to_string()))?;
+                    storage::store_auth_code(self.storage.query_store.as_ref(), &auth_code).await?;
+                    let sep = if redirect_uri.contains('?') { '&' } else { '?' };
+                    let mut target = format!(
+                        "{redirect_uri}{sep}code={}",
+                        urlencoding::encode(&auth_code.code)
+                    );
+                    if !state.is_empty() {
+                        target.push_str("&state=");
+                        target.push_str(&urlencoding::encode(state));
+                    }
+                    debug!(client_id = %client_id, "issued authorization code from browser session");
+                    return Ok(HandlerResponse::redirect(&target));
+                }
+            }
+        }
+
         let return_to = url;
         Ok(HandlerResponse::ok(serde_json::json!({
             "status": "login_required",
@@ -536,17 +698,32 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             }
         }
 
+        if !auth_code.scope.is_empty() && !client.allows_scope(&auth_code.scope) {
+            return Err(IdpError::Forbidden("scope not allowed for client".into()));
+        }
+        let audience = match pairs.get("audience").or_else(|| pairs.get("resource")) {
+            Some(aud) if !client.allows_audience(aud) => {
+                return Err(IdpError::Forbidden(
+                    "audience not allowed for client".into(),
+                ));
+            }
+            Some(aud) => aud.as_str(),
+            None => client.id.as_str(),
+        };
+
         storage::delete_auth_code(self.storage.query_store.as_ref(), &auth_code.code).await?;
 
         let user = storage::find_user_by_id(self.storage.query_store.as_ref(), &auth_code.user_id)
             .await?
             .ok_or_else(|| IdpError::Internal("User not found for auth code".into()))?;
+        ensure_user_active(&user, &self.ctx)?;
 
-        let token_pair = self.token_service.generate_tokens(
+        let token_pair = self.token_service.generate_tokens_with_audience(
             &user,
             &client,
             &auth_code.scope,
             auth_code.nonce.as_deref(),
+            audience,
         )?;
 
         Ok(HandlerResponse::ok(serde_json::json!({
@@ -580,6 +757,16 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             return Err(IdpError::Unauthorized("Invalid client_secret".into()));
         }
 
+        let audience = match pairs.get("audience").or_else(|| pairs.get("resource")) {
+            Some(aud) if !client.allows_audience(aud) => {
+                return Err(IdpError::Forbidden(
+                    "audience not allowed for client".into(),
+                ));
+            }
+            Some(aud) => aud.as_str(),
+            None => client.id.as_str(),
+        };
+
         let token_hash = TokenService::hash_refresh_token(refresh_token);
         let rt =
             storage::find_refresh_token_by_hash(self.storage.query_store.as_ref(), &token_hash)
@@ -592,6 +779,11 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             return Err(IdpError::Unauthorized("Refresh token already used".into()));
         }
 
+        let user = storage::find_user_by_id(self.storage.query_store.as_ref(), &rt.user_id)
+            .await?
+            .ok_or_else(|| IdpError::Unauthorized("User not found".into()))?;
+        ensure_user_active(&user, &self.ctx)?;
+
         storage::mark_refresh_token_rotated(
             self.storage.query_store.as_ref(),
             &token_hash,
@@ -599,14 +791,10 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         )
         .await?;
 
-        let user = storage::find_user_by_email(self.storage.query_store.as_ref(), &rt.user_id)
-            .await?
-            .ok_or_else(|| IdpError::Internal("User not found".into()))?;
-
         // We don't have scope on RefreshToken — use "openid" as default
         let token_pair = self
             .token_service
-            .generate_tokens(&user, &client, "openid", None)?;
+            .generate_tokens_with_audience(&user, &client, "openid", None, audience)?;
 
         Ok(HandlerResponse::ok(serde_json::json!({
             "access_token": token_pair.access_token,
@@ -636,10 +824,22 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         if !client.verify_secret(client_secret) {
             return Err(IdpError::Unauthorized("Invalid client_secret".into()));
         }
+        if !scope.is_empty() && !client.allows_scope(scope) {
+            return Err(IdpError::Forbidden("scope not allowed for client".into()));
+        }
+        let audience = match pairs.get("audience").or_else(|| pairs.get("resource")) {
+            Some(aud) if !client.allows_audience(aud) => {
+                return Err(IdpError::Forbidden(
+                    "audience not allowed for client".into(),
+                ));
+            }
+            Some(aud) => aud.as_str(),
+            None => client.id.as_str(),
+        };
 
         let token_pair = self
             .token_service
-            .generate_client_credentials_tokens(&client, scope)?;
+            .generate_client_credentials_tokens_with_audience(&client, scope, audience)?;
         Ok(HandlerResponse::ok(serde_json::json!({
             "access_token": token_pair.access_token,
             "token_type": "Bearer",
@@ -672,6 +872,10 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .token_service
             .verify_access_token(token)
             .map_err(|_| IdpError::Unauthorized("Invalid or expired token".into()))?;
+        let iss = claims.get("iss").and_then(|v| v.as_str()).unwrap_or("");
+        if iss != self.config.issuer_url {
+            return Err(IdpError::Unauthorized("Invalid token issuer".into()));
+        }
 
         let scope = claims.get("scope").and_then(|v| v.as_str()).unwrap_or("");
         if !scope.split_whitespace().any(|s| s == "openid") {
@@ -799,10 +1003,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .await?
             .ok_or_else(|| IdpError::Unauthorized("Invalid credentials".into()))?;
 
-        if user.is_locked(&self.ctx) {
-            let retry = user.locked_until.unwrap_or(0);
-            return Err(IdpError::Locked(retry));
-        }
+        ensure_user_active(&user, &self.ctx)?;
 
         // Step 1: email only, no password sent
         let Some(password) = login_req.password else {
@@ -917,9 +1118,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let user = storage::find_user_by_id(self.storage.query_store.as_ref(), &user_id)
             .await?
             .ok_or_else(|| IdpError::Unauthorized("Authentication required".into()))?;
-        if user.is_locked(&self.ctx) {
-            return Err(IdpError::Locked(user.locked_until.unwrap_or(0)));
-        }
+        ensure_user_active(&user, &self.ctx)?;
         Ok(user)
     }
 
@@ -978,9 +1177,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let user = storage::find_user_by_id(self.storage.query_store.as_ref(), &record.user_id)
             .await?
             .ok_or_else(invalid)?;
-        if user.is_locked(&self.ctx) {
-            return Err(IdpError::Locked(user.locked_until.unwrap_or(0)));
-        }
+        ensure_user_active(&user, &self.ctx)?;
         // Checks the code and spends its time step (a code works once).
         if !self.mfa_service.verify_totp_code(&user.id, &code).await? {
             self.record_failed_attempt(&user).await?;
@@ -1008,6 +1205,18 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         pending: PendingLogin,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
+        if let Some(user) =
+            storage::find_user_by_id(self.storage.query_store.as_ref(), user_id).await?
+        {
+            if user.is_deleted() || user.is_disabled() {
+                return Err(IdpError::Unauthorized(
+                    "Account is disabled or deleted".into(),
+                ));
+            }
+        } else {
+            return Err(IdpError::Unauthorized("Account not found".into()));
+        }
+
         if let Some(challenge) = self
             .tos_service
             .gate(user_id, pending.clone(), self.config.tos_code_ttl)
@@ -1036,6 +1245,26 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         }
 
         if pending.auth_method == "social" {
+            // Intersect default social scopes with the client's allowed scopes.
+            let social_scope = if let Some(client_id) = pending.client_id.as_deref() {
+                if let Some(client) =
+                    find_client_by_id(self.storage.query_store.as_ref(), client_id).await?
+                {
+                    let allowed: Vec<&str> = ["openid", "profile", "email"]
+                        .into_iter()
+                        .filter(|s| client.allows_scope(s))
+                        .collect();
+                    if allowed.is_empty() {
+                        "openid".to_string()
+                    } else {
+                        allowed.join(" ")
+                    }
+                } else {
+                    "openid".to_string()
+                }
+            } else {
+                "openid".to_string()
+            };
             // The code is bound to the client that asked for the login; the
             // token endpoint checks it.
             let auth_code = crate::server::models::AuthorizationCode::new(
@@ -1043,7 +1272,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 pending.client_id.clone().unwrap_or_default(),
                 pending.redirect_uri.clone().unwrap_or_default(),
                 None,
-                "openid profile email".to_string(),
+                social_scope,
                 pending.nonce.clone(),
                 self.config.auth_code_ttl,
                 &self.ctx,
@@ -1347,17 +1576,24 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
 
     // ─── F04: Password Reset ────────────────────────────────────────────────────
 
-    /// Request password reset: POST `/auth/v1/users/request_reset`
-    /// Sends a magic link to the user's email (email delivery is a follow-up).
+    /// Request password reset: POST `/auth/v1/users/request_reset`.
+    ///
+    /// Generates a cryptographically random reset code using the injected
+    /// context entropy, stores only its SHA-256 hash in the cache with
+    /// `IdpConfig::password_reset_ttl`, and always returns `202` to avoid
+    /// email enumeration. Returns `reset_code` in the response body only when
+    /// `IdpConfig::dev_mode` is enabled.
     ///
     /// # Errors
     ///
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
+    #[tracing::instrument(skip_all)]
     pub async fn request_password_reset(
         &self,
         ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
+        use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
         let body = extract_body_text(req.body.as_ref());
         let reset_req: PasswordResetRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
@@ -1366,34 +1602,94 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .email
             .ok_or_else(|| IdpError::BadRequest("Missing email".into()))?;
 
-        // Always return 202 whether or not the user exists (prevents email
-        // enumeration); a storage failure is still an error. Email delivery of
-        // the reset code is a follow-up.
-        let _user = storage::find_user_by_email(self.storage.query_store.as_ref(), &email).await?;
-        let reset_code = ctx
+        let env = ctx
             .require_env()
-            .map_err(|e| IdpError::Internal(e.to_string()))?
-            .ids()
-            .next_id()
-            .to_string();
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+        let mut raw = [0u8; 32];
+        env.entropy()
+            .fill(&mut raw)
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+        let reset_code = URL_SAFE_NO_PAD.encode(raw);
 
-        Ok(HandlerResponse::accepted(serde_json::json!({
+        // Always return 202 whether or not the user exists (prevents email
+        // enumeration); a storage or email delivery failure is still an error.
+        if let Some(user) =
+            storage::find_user_by_email(self.storage.query_store.as_ref(), &email).await?
+        {
+            if !user.is_deleted() && !user.is_disabled() {
+                let key = password_reset_key(&reset_code);
+                let ttl_ms =
+                    i64::try_from(self.config.password_reset_ttl.as_millis()).unwrap_or(i64::MAX);
+                let record = PasswordResetRecord {
+                    user_id: user.id.clone(),
+                    expires_at: now_millis(&self.ctx).saturating_add(ttl_ms),
+                };
+                self.storage
+                    .cache
+                    .set(&key, record)
+                    .await
+                    .map_err(|e| IdpError::Internal(format!("cache set: {e}")))?;
+                debug!("stored hashed password reset token");
+
+                if let Some(sender) = self.email_sender.as_ref() {
+                    let base = self.config.effective_magic_link_base_url();
+                    let reset_url = format!(
+                        "{base}/auth/v1/users/{}/reset?code={}",
+                        urlencoding::encode(&user.id),
+                        urlencoding::encode(&reset_code)
+                    );
+                    let ttl_minutes = self.config.password_reset_ttl.as_secs().div_ceil(60);
+                    let message = EmailMessage::new(
+                        EmailAddress::new(self.config.effective_email_from()),
+                        [EmailAddress::new(user.email.clone())],
+                        "Password reset instructions",
+                    )
+                    .with_text(format!(
+                        "Use this reset code to set a new password (valid for {ttl_minutes} minutes):\n\n\
+                         Code: {reset_code}\nLink: {reset_url}\n"
+                    ))
+                    .with_html(format!(
+                        "<p>Use this reset code to set a new password (valid for {ttl_minutes} minutes):</p>\
+                         <p>Code: <strong>{reset_code}</strong></p>\
+                         <p><a href=\"{reset_url}\">Reset password</a></p>"
+                    ));
+                    sender.send(&message, ctx).await.map_err(|e| {
+                        warn!(error = %e, "password reset email delivery failed");
+                        IdpError::ServiceUnavailable(format!("email delivery failed: {e}"))
+                    })?;
+                    info!(user_id = %user.id, "sent password reset email");
+                }
+            }
+        }
+
+        let mut payload = serde_json::json!({
             "status": "reset_requested",
-            "reset_code": reset_code,
             "message": "If the email exists, a reset link has been sent.",
-        })))
+        });
+        if self.config.dev_mode {
+            payload["reset_code"] = serde_json::Value::String(reset_code);
+        }
+        Ok(HandlerResponse::accepted(payload))
     }
 
-    /// Set new password: PUT /auth/v1/users/{id}/reset
+    /// Set new password: PUT `/auth/v1/users/{id}/reset`.
+    ///
+    /// Atomically consumes the hashed reset token from the shared cache, checks
+    /// expiry and user binding, updates the password hash in primary storage,
+    /// and revokes all existing sessions for the user.
     ///
     /// # Errors
     ///
-    /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
-    pub fn set_password(
+    /// Returns [`IdpError`] if the request, reset code, password policy, or
+    /// storage operation fails.
+    #[tracing::instrument(skip_all)]
+    pub async fn set_password(
         &self,
         ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
+        let user_id = extract_path_param(&req.request_url.url, "/auth/v1/users/")
+            .ok_or_else(|| IdpError::BadRequest("Missing user ID".into()))?;
         let body = extract_body_text(req.body.as_ref());
         let set_req: PasswordSetRequest = serde_json::from_str(&body)
             .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
@@ -1401,25 +1697,52 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let password = set_req
             .password
             .ok_or_else(|| IdpError::BadRequest("Missing password".into()))?;
+        let code = set_req
+            .code
+            .ok_or_else(|| IdpError::BadRequest("Missing reset code".into()))?;
 
-        // Validate password against policy
+        // Validate password against policy before spending the reset token.
         user_service::validate_password(&password, &self.config.password_policy).map_err(
             |errors| {
                 IdpError::BadRequest(format!("Password policy violation: {}", errors.join(", ")))
             },
         )?;
 
-        // Verify reset code (in production, look up the code in a reset_tokens table)
-        let _code = set_req
-            .code
-            .ok_or_else(|| IdpError::BadRequest("Missing reset code".into()))?;
+        let key = password_reset_key(&code);
+        let record = self
+            .storage
+            .cache
+            .take::<PasswordResetRecord>(&key)
+            .await
+            .map_err(|e| IdpError::Internal(format!("cache take: {e}")))?
+            .ok_or_else(|| IdpError::Unauthorized("Invalid or expired reset code".into()))?;
 
-        // Hash and store new password (would update the user record)
-        let _hash = user_service::hash_password(&password, ctx)
+        if now_millis(&self.ctx) >= record.expires_at || record.user_id != user_id {
+            return Err(IdpError::Unauthorized(
+                "Invalid or expired reset code".into(),
+            ));
+        }
+
+        let hash = user_service::hash_password(&password, ctx)
             .map_err(|e| IdpError::Internal(e.to_string()))?;
+        storage::update_user_password(
+            self.storage.query_store.as_ref(),
+            &user_id,
+            &hash,
+            &self.ctx,
+        )
+        .await
+        .map_err(|e| IdpError::Internal(e.to_string()))?;
+        let revoked_sessions = self
+            .session_service
+            .revoke_all_sessions(&user_id)
+            .await
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+        info!(user_id = %user_id, revoked_sessions, "password reset completed");
 
         Ok(HandlerResponse::ok(serde_json::json!({
             "status": "password_updated",
+            "revoked_sessions": revoked_sessions,
         })))
     }
 
@@ -1548,6 +1871,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// # Errors
     ///
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
+    #[tracing::instrument(skip_all)]
     pub async fn update_user(
         &self,
         _ctx: &Ctx,
@@ -1555,6 +1879,11 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     ) -> Result<HandlerResponse, IdpError> {
         let user_id = extract_path_param(&req.request_url.url, "/auth/v1/users/")
             .ok_or_else(|| IdpError::BadRequest("Missing user ID".into()))?;
+
+        let existing = storage::find_user_by_id(self.storage.query_store.as_ref(), &user_id)
+            .await
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .ok_or_else(|| IdpError::NotFound("User not found".into()))?;
 
         let body = extract_body_text(req.body.as_ref());
         let update: serde_json::Value = serde_json::from_str(&body)
@@ -1569,6 +1898,16 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         )
         .await
         .map_err(|e| IdpError::Internal(e.to_string()))?;
+
+        if existing.username.as_deref() != username {
+            if let Err(err) = self
+                .security_events
+                .emit_identifier_changed(&user_id, username.map(String::from))
+                .await
+            {
+                warn!(error = %err, user_id = %user_id, "failed to emit identifier-changed event");
+            }
+        }
 
         Ok(HandlerResponse::ok(serde_json::json!({
             "status": "updated",
@@ -1642,31 +1981,55 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         })))
     }
 
-    /// List user sessions: GET /auth/v1/users/{id}/sessions
+    /// List user sessions: GET `/auth/v1/users/{id}/sessions`.
+    ///
+    /// Returns metadata for active sessions without exposing raw session tokens.
     ///
     /// # Errors
     ///
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
-    pub fn list_sessions(
+    #[tracing::instrument(skip_all)]
+    pub async fn list_sessions(
         &self,
         _ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
-        let _user_id = extract_path_param(&req.request_url.url, "/auth/v1/users/")
+        let user_id = extract_path_param(&req.request_url.url, "/auth/v1/users/")
             .ok_or_else(|| IdpError::BadRequest("Missing user ID".into()))?;
 
-        // Sessions are managed by SessionService (CredentialStorage) — not SQL
+        let sessions = self
+            .session_service
+            .list_sessions(&user_id)
+            .await
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+        let entries: Vec<serde_json::Value> = sessions
+            .into_iter()
+            .map(|session| {
+                serde_json::json!({
+                    "id": session.id,
+                    "created_at": session.created_at.timestamp_millis(),
+                    "expires_at": session.expires_at.timestamp_millis(),
+                    "last_activity": session.last_active_at.timestamp_millis(),
+                    "ip_address": session.ip_address,
+                    "user_agent": session.user_agent,
+                })
+            })
+            .collect();
         Ok(HandlerResponse::ok(serde_json::json!({
-            "sessions": [],
-            "note": "session listing requires SessionStore integration",
+            "sessions": entries,
         })))
     }
 
-    /// Delete account: POST /auth/v1/users/{id}/revoke
+    /// Revoke account: POST `/auth/v1/users/{id}/revoke`.
+    ///
+    /// Blocks revoking bootstrap administrator accounts and the last active
+    /// administrator account. Soft-deletes the user, revokes all active
+    /// sessions, and emits an `account-disabled` Security Event Token.
     ///
     /// # Errors
     ///
-    /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
+    /// Returns [`IdpError`] if the request is refused or a storage call fails.
+    #[tracing::instrument(skip_all)]
     pub async fn revoke_user(
         &self,
         _ctx: &Ctx,
@@ -1675,12 +2038,48 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let user_id = extract_path_param(&req.request_url.url, "/auth/v1/users/")
             .ok_or_else(|| IdpError::BadRequest("Missing user ID".into()))?;
 
+        let target = storage::find_user_by_id(self.storage.query_store.as_ref(), &user_id)
+            .await
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .ok_or_else(|| IdpError::NotFound("User not found".into()))?;
+
+        if self.config.is_bootstrap_admin(&target.email) {
+            return Err(IdpError::Conflict(
+                "Cannot revoke a bootstrap admin account".into(),
+            ));
+        }
+        if target.is_admin(&self.config) {
+            let active_admins = storage::count_active_admins(
+                self.storage.query_store.as_ref(),
+                &self.config,
+                &self.ctx,
+            )
+            .await
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+            if active_admins <= 1 {
+                return Err(IdpError::Conflict(
+                    "Cannot revoke the last active admin account".into(),
+                ));
+            }
+        }
+
         storage::soft_delete_user(self.storage.query_store.as_ref(), &user_id, &self.ctx)
             .await
             .map_err(|e| IdpError::Internal(e.to_string()))?;
+        let revoked_sessions = self
+            .session_service
+            .revoke_all_sessions(&user_id)
+            .await
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
+
+        if let Err(err) = self.security_events.emit_account_disabled(&user_id).await {
+            warn!(error = %err, user_id = %user_id, "failed to emit account-disabled event");
+        }
+        info!(user_id = %user_id, revoked_sessions, "revoked user account");
 
         Ok(HandlerResponse::ok(serde_json::json!({
             "status": "account_revoked",
+            "revoked_sessions": revoked_sessions,
         })))
     }
 
@@ -2096,9 +2495,9 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         _ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
-        let Some(session_store) = self.session_store.as_ref() else {
+        if !self.social_login_enabled {
             return Err(IdpError::BadRequest("social login not configured".into()));
-        };
+        }
         let query = extract_query(&req.request_url.url);
 
         let provider_id = query_param(&query, "provider")
@@ -2168,7 +2567,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .authorize_url_with_nonce(&upstream_state, nonce.as_deref())
             .map_err(|e| IdpError::Internal(format!("authorize url: {e}")))?;
 
-        session_store
+        self.pending_sign_in_store
             .insert(
                 &UpstreamAuthSession::with_app_state(
                     upstream_state,
@@ -2176,7 +2575,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                     Some(pkce.code_verifier),
                     nonce,
                     Some(app_redirect_uri.to_string()),
-                    600,
+                    self.config.social_auth_ttl.as_secs(),
                     if app_state.is_empty() {
                         None
                     } else {
@@ -2186,6 +2585,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 )
                 .with_client_id(client_id),
             )
+            .await
             .map_err(|e| IdpError::Internal(format!("session store: {e}")))?;
 
         Ok(HandlerResponse::redirect(&auth_url))
@@ -2201,9 +2601,9 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         _ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
-        let Some(session_store) = self.session_store.as_ref() else {
+        if !self.social_login_enabled {
             return Err(IdpError::BadRequest("social login not configured".into()));
-        };
+        }
         let query = extract_query(&req.request_url.url);
 
         let code = query_param(&query, "code")
@@ -2211,8 +2611,10 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let state = query_param(&query, "state")
             .ok_or_else(|| IdpError::BadRequest("Missing 'state' query param".into()))?;
 
-        let session = session_store
+        let session = self
+            .pending_sign_in_store
             .take(state, &self.ctx)
+            .await
             .map_err(|e| IdpError::BadRequest(format!("session: {e}")))?;
 
         let provider =
@@ -2293,10 +2695,13 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             }
         }
 
-        let user_id =
-            provision_from_upstream_profile(self.storage.query_store.as_ref(), &profile, &self.ctx)
-                .await
-                .map_err(|e| IdpError::Internal(format!("provisioning: {e}")))?;
+        let provisioning =
+            ProvisioningService::new(Arc::clone(&self.storage.query_store), self.ctx.clone());
+        let provisioned = provisioning
+            .provision(&provider, &profile)
+            .await
+            .map_err(|e| IdpError::Internal(format!("provisioning: {e}")))?;
+        let user_id = provisioned.user_id().to_string();
 
         let pending = PendingLogin {
             auth_method: "social".into(),
@@ -2308,12 +2713,602 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         self.complete_login(&user_id, pending, req).await
     }
 
-    /// Dispatch: find the route for the method and path in the route table
-    /// ([`route_for`]) and call its handler. No route is a 404.
+    // ── Passwordless email login (magic links and email OTPs) ─────────────
+
+    /// Build the passwordless email login service for this handler core.
+    fn email_login_service(&self) -> EmailLoginService {
+        EmailLoginService::new(
+            Arc::clone(&self.storage.query_store),
+            Arc::clone(&self.config),
+            self.email_sender.clone(),
+            self.ctx.clone(),
+        )
+    }
+
+    /// Request a single-use magic link: `POST /auth/v1/magic-link/request`.
     ///
     /// # Errors
     ///
-    /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
+    /// Returns [`IdpError`] if the request body is invalid, email delivery is
+    /// unavailable, or storage fails.
+    #[tracing::instrument(skip_all)]
+    pub async fn magic_link_request(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let body = extract_body_text(req.body.as_ref());
+        let payload: serde_json::Value = serde_json::from_str(&body)
+            .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let email = payload
+            .get("email")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| IdpError::BadRequest("Missing email".into()))?;
+        let ip =
+            request_header(req, "x-forwarded-for").or_else(|| request_header(req, "x-real-ip"));
+        let ua = request_header(req, "user-agent");
+
+        self.email_login_service()
+            .request_magic_link(email, ip.as_deref(), ua.as_deref())
+            .await?;
+
+        Ok(HandlerResponse::accepted(serde_json::json!({
+            "status": "magic_link_requested",
+            "message": "If the email exists, a sign-in link has been sent.",
+        })))
+    }
+
+    /// Verify a single-use magic link: `POST /auth/v1/magic-link/verify`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError`] if the token is missing, invalid, expired, already
+    /// consumed, or the user is inactive.
+    #[tracing::instrument(skip_all)]
+    pub async fn magic_link_verify(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let body = extract_body_text(req.body.as_ref());
+        let token = if body.trim().is_empty() {
+            let query = extract_query(&req.request_url.url);
+            query_param(&query, "token").map(String::from)
+        } else {
+            let payload: serde_json::Value = serde_json::from_str(&body)
+                .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+            payload
+                .get("token")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+        }
+        .ok_or_else(|| IdpError::BadRequest("Missing token".into()))?;
+
+        let user = self.email_login_service().verify_magic_link(&token).await?;
+
+        self.complete_login(&user.id, passkey_pending("magic_link"), req)
+            .await
+    }
+
+    /// Request an email one-time password (OTP): `POST /auth/v1/email-otp/request`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError`] if the request body is invalid, email delivery is
+    /// unavailable, or storage fails.
+    #[tracing::instrument(skip_all)]
+    pub async fn email_otp_request(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let body = extract_body_text(req.body.as_ref());
+        let payload: serde_json::Value = serde_json::from_str(&body)
+            .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let email = payload
+            .get("email")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| IdpError::BadRequest("Missing email".into()))?;
+
+        self.email_login_service().request_email_otp(email).await?;
+
+        Ok(HandlerResponse::accepted(serde_json::json!({
+            "status": "email_otp_requested",
+            "message": "If the email exists, a verification code has been sent.",
+        })))
+    }
+
+    /// Verify an email OTP: `POST /auth/v1/email-otp/verify`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError`] if fields are missing, attempts are exhausted, the
+    /// code is invalid or expired, or the user is inactive.
+    #[tracing::instrument(skip_all)]
+    pub async fn email_otp_verify(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let body = extract_body_text(req.body.as_ref());
+        let payload: serde_json::Value = serde_json::from_str(&body)
+            .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+        let email = payload
+            .get("email")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| IdpError::BadRequest("Missing email".into()))?;
+        let code = payload
+            .get("code")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| IdpError::BadRequest("Missing code".into()))?;
+
+        let user = self
+            .email_login_service()
+            .verify_email_otp(email, code)
+            .await?;
+
+        self.complete_login(&user.id, passkey_pending("email_otp"), req)
+            .await
+    }
+
+    // ── Upstream provider administration ──────────────────────────────────
+
+    fn require_provider_service(&self) -> Result<&ProviderService<dyn QueryStore>, IdpError> {
+        self.provider_service.as_deref().ok_or_else(|| {
+            IdpError::ServiceUnavailable("provider service is not configured".into())
+        })
+    }
+
+    /// List all upstream providers: `GET /auth/v1/admin/providers`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] on storage failure.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_list_providers(
+        &self,
+        _ctx: &Ctx,
+        _req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        provider_admin::list_all(svc).await
+    }
+
+    /// Create an upstream provider: `POST /auth/v1/admin/providers`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] on invalid body or storage failure.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_create_provider(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        let body = req
+            .body
+            .as_ref()
+            .ok_or_else(|| IdpError::BadRequest("empty body".into()))?;
+        let parsed: CreateProviderRequest = provider_admin::parse_body(body)?;
+        provider_admin::create(svc, parsed).await
+    }
+
+    /// Get one upstream provider: `GET /auth/v1/admin/providers/{id}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] if missing or storage fails.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_get_provider(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        let id = extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
+            .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        provider_admin::get_one(svc, &id).await
+    }
+
+    /// Update an upstream provider: `PUT /auth/v1/admin/providers/{id}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] on invalid body or storage failure.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_update_provider(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        let id = extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
+            .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        let body = req
+            .body
+            .as_ref()
+            .ok_or_else(|| IdpError::BadRequest("empty body".into()))?;
+        let parsed: CreateProviderRequest = provider_admin::parse_body(body)?;
+        provider_admin::update(svc, &id, parsed).await
+    }
+
+    /// Delete an upstream provider: `DELETE /auth/v1/admin/providers/{id}`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] on storage failure.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_delete_provider(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        let id = extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
+            .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        provider_admin::delete(svc, &id).await
+    }
+
+    /// Rotate an upstream provider client secret:
+    /// `PUT /auth/v1/admin/providers/{id}/secret`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError::ServiceUnavailable`] if `provider_service` is not
+    /// configured, or [`IdpError`] on invalid body or storage failure.
+    #[tracing::instrument(skip_all)]
+    pub async fn admin_set_provider_secret(
+        &self,
+        _ctx: &Ctx,
+        req: &SimpleIncomingRequest,
+    ) -> Result<HandlerResponse, IdpError> {
+        let svc = self.require_provider_service()?;
+        let id = extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
+            .ok_or_else(|| IdpError::BadRequest("Missing provider ID".into()))?;
+        let body = req
+            .body
+            .as_ref()
+            .ok_or_else(|| IdpError::BadRequest("empty body".into()))?;
+        let parsed: SetSecretRequest = provider_admin::parse_body(body)?;
+        provider_admin::set_secret(svc, &id, parsed).await
+    }
+
+    /// Authenticate the caller from a session cookie or bearer access token.
+    ///
+    /// Always loads the user from primary SQL storage and rejects deleted,
+    /// disabled, or locked accounts (except logout for locked accounts).
+    async fn authenticate_caller(
+        &self,
+        req: &SimpleIncomingRequest,
+        route: Route,
+    ) -> Result<CallerIdentity, IdpError> {
+        let cookie_name = self.session_service.token_cookie_name();
+        if let Some(token) = request_cookie(req, cookie_name) {
+            if let Some(session) = self
+                .session_service
+                .get_session(&token)
+                .await
+                .map_err(|e| IdpError::Internal(e.to_string()))?
+            {
+                let Some(user) =
+                    storage::find_user_by_id(self.storage.query_store.as_ref(), &session.user_id)
+                        .await?
+                else {
+                    return Err(IdpError::Unauthorized("Account not found".into()));
+                };
+                if user.is_deleted() || user.is_disabled() {
+                    return Err(IdpError::Unauthorized(
+                        "Account is disabled or deleted".into(),
+                    ));
+                }
+                if route != Route::Logout && user.is_locked(&self.ctx) {
+                    return Err(IdpError::Locked(user.locked_until.unwrap_or(0)));
+                }
+                let is_super_admin = crate::server::services::tenant_cedar::is_super_admin(
+                    self.storage.query_store.as_ref(),
+                    &user.id,
+                )
+                .await
+                .unwrap_or(false);
+                return Ok(CallerIdentity {
+                    kind: CredentialKind::BrowserSession,
+                    subject: user.id.clone(),
+                    scopes: Vec::new(),
+                    audience: None,
+                    is_admin: user.is_admin(&self.config) || is_super_admin,
+                    session_id: Some(session.id),
+                });
+            }
+        }
+
+        if let Some(header) = request_header(req, "authorization") {
+            if let Some(token) = crate::shared::middleware::extract_bearer_token(Some(&header)) {
+                if let Ok(claims) = self.token_service.verify_access_token(&token) {
+                    let iss = claims.get("iss").and_then(|v| v.as_str()).unwrap_or("");
+                    if iss != self.config.issuer_url {
+                        return Err(IdpError::Unauthorized("Invalid token issuer".into()));
+                    }
+                    let sub = claims
+                        .get("sub")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let client_id = claims
+                        .get("client_id")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    let scopes = claims
+                        .get("scope")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .split_whitespace()
+                        .map(String::from)
+                        .collect();
+                    let audience = claims
+                        .get("aud")
+                        .and_then(|v| v.as_str())
+                        .filter(|s| !s.is_empty())
+                        .map(String::from);
+
+                    if let Some(user) =
+                        storage::find_user_by_id(self.storage.query_store.as_ref(), &sub).await?
+                    {
+                        ensure_user_active(&user, &self.ctx)?;
+                        let kind = credential_kind_from_claims(&claims);
+                        return Ok(CallerIdentity {
+                            kind,
+                            subject: user.id.clone(),
+                            scopes,
+                            audience,
+                            is_admin: user.is_admin(&self.config),
+                            session_id: None,
+                        });
+                    }
+                    if !client_id.is_empty() && client_id == sub {
+                        return Ok(CallerIdentity {
+                            kind: CredentialKind::ServiceToken,
+                            subject: sub,
+                            scopes,
+                            audience,
+                            is_admin: false,
+                            session_id: None,
+                        });
+                    }
+                    return Err(IdpError::Unauthorized("Account not found".into()));
+                }
+            }
+        }
+
+        Ok(CallerIdentity::anonymous())
+    }
+
+    /// Check same-origin CSRF headers for cookie-authenticated mutations.
+    fn check_csrf_for_cookie_mutation(
+        &self,
+        req: &SimpleIncomingRequest,
+        caller: &CallerIdentity,
+    ) -> Result<(), IdpError> {
+        if !caller.is_session() {
+            return Ok(());
+        }
+        let is_mutation = matches!(
+            req.method,
+            foundation_http::SimpleMethod::POST
+                | foundation_http::SimpleMethod::PUT
+                | foundation_http::SimpleMethod::DELETE
+        );
+        if !is_mutation {
+            return Ok(());
+        }
+
+        let allowed = self.config.effective_allowed_origins();
+        let sec_fetch_site = request_header(req, "sec-fetch-site");
+        let origin = request_header(req, "origin");
+        let referer = request_header(req, "referer");
+
+        if let Some(site) = sec_fetch_site.as_deref() {
+            if !site.trim().eq_ignore_ascii_case("same-origin") {
+                return Err(IdpError::Forbidden("Cross-site request blocked".into()));
+            }
+        }
+        if let Some(raw_origin) = origin.as_deref() {
+            let normalized = normalize_origin(raw_origin)
+                .ok_or_else(|| IdpError::Forbidden("Invalid Origin header".into()))?;
+            if !allowed.iter().any(|a| a == &normalized) {
+                return Err(IdpError::Forbidden("Cross-origin request blocked".into()));
+            }
+        }
+        if let Some(raw_referer) = referer.as_deref() {
+            let normalized = normalize_origin(raw_referer)
+                .ok_or_else(|| IdpError::Forbidden("Invalid Referer header".into()))?;
+            if !allowed.iter().any(|a| a == &normalized) {
+                return Err(IdpError::Forbidden("Cross-origin Referer blocked".into()));
+            }
+        }
+        if self.config.strict_csrf_headers && origin.is_none() && sec_fetch_site.is_none() {
+            return Err(IdpError::Forbidden(
+                "Missing Origin or Sec-Fetch-Site header".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Enforce the route's default-deny [`RouteAccessPolicy`] before dispatch.
+    #[tracing::instrument(skip_all, fields(route = ?route))]
+    async fn authorize_route(
+        &self,
+        route: Route,
+        req: &SimpleIncomingRequest,
+    ) -> Result<CallerIdentity, IdpError> {
+        match route.policy() {
+            RouteAccessPolicy::Public | RouteAccessPolicy::ClientAuth => {
+                Ok(CallerIdentity::anonymous())
+            }
+            RouteAccessPolicy::Authenticated {
+                allow_bearer,
+                required_scope,
+                require_self_or_admin,
+            } => {
+                let caller = self.authenticate_caller(req, route).await?;
+                if route == Route::TosAccept && caller.is_anonymous() && has_tos_await_code(req) {
+                    return Ok(caller);
+                }
+                if caller.is_anonymous() {
+                    if route == Route::Userinfo {
+                        return Err(IdpError::Unauthorized("Bearer token required".into()));
+                    }
+                    return Err(IdpError::Unauthorized("Authentication required".into()));
+                }
+                self.check_csrf_for_cookie_mutation(req, &caller)?;
+                if !allow_bearer && !caller.is_session() {
+                    warn!(route = ?route, kind = ?caller.kind, "rejected disallowed credential kind");
+                    return Err(IdpError::Forbidden(
+                        "Bearer credentials are not allowed for this endpoint".into(),
+                    ));
+                }
+                if let Some(scope) = required_scope {
+                    if !caller.is_session() && !caller.has_scope(scope) {
+                        return Err(IdpError::Forbidden(format!(
+                            "Missing required scope: {scope}"
+                        )));
+                    }
+                }
+                if require_self_or_admin {
+                    let target_id = extract_path_param(&req.request_url.url, "/auth/v1/users/")
+                        .ok_or_else(|| IdpError::BadRequest("Missing user ID".into()))?;
+                    if !caller.is_self_or_admin(&target_id) {
+                        return Err(IdpError::Forbidden(
+                            "Forbidden: insufficient ownership or admin rights".into(),
+                        ));
+                    }
+                }
+                if matches!(route, Route::DeletePasskey | Route::RenamePasskey) {
+                    let passkey_id = extract_path_param(&req.request_url.url, "/auth/v1/webauthn/")
+                        .ok_or_else(|| IdpError::BadRequest("Missing passkey ID".into()))?;
+                    let passkey =
+                        storage::find_passkey_by_id(self.storage.query_store.as_ref(), &passkey_id)
+                            .await?
+                            .ok_or_else(|| IdpError::NotFound("Passkey not found".into()))?;
+                    if !caller.is_self_or_admin(&passkey.user_id) {
+                        return Err(IdpError::Forbidden(
+                            "Forbidden: passkey belongs to another user".into(),
+                        ));
+                    }
+                }
+                Ok(caller)
+            }
+            RouteAccessPolicy::Admin { allow_bearer } => {
+                let caller = self.authenticate_caller(req, route).await?;
+                if caller.is_anonymous() {
+                    return Err(IdpError::Unauthorized("Authentication required".into()));
+                }
+                self.check_csrf_for_cookie_mutation(req, &caller)?;
+                if !allow_bearer && !caller.is_session() {
+                    return Err(IdpError::Forbidden(
+                        "Bearer credentials are not allowed for this endpoint".into(),
+                    ));
+                }
+                if !caller.is_admin {
+                    return Err(IdpError::Forbidden("Admin privilege required".into()));
+                }
+                Ok(caller)
+            }
+        }
+    }
+
+    /// Execute a mutating route behind the fail-closed audit door.
+    #[tracing::instrument(skip_all, fields(route = ?route))]
+    async fn audit_door<F, Fut>(
+        &self,
+        route: Route,
+        caller: &CallerIdentity,
+        req: &SimpleIncomingRequest,
+        op: F,
+    ) -> Result<HandlerResponse, IdpError>
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<HandlerResponse, IdpError>>,
+    {
+        let Some((action, resource_type)) = route.audit_metadata() else {
+            return op().await;
+        };
+        let audit_id = self
+            .ctx
+            .require_env()
+            .map_err(|e| IdpError::AuditUnavailable(e.to_string()))?
+            .ids()
+            .next_id()
+            .to_string();
+        let record = AuditRecord {
+            id: audit_id,
+            actor_id: (!caller.subject.is_empty()).then(|| caller.subject.clone()),
+            action: action.to_string(),
+            resource_type: resource_type.to_string(),
+            resource_id: audit_resource_id(route, caller, req),
+            ip_address: request_header(req, "x-forwarded-for")
+                .or_else(|| request_header(req, "x-real-ip")),
+            user_agent: request_header(req, "user-agent"),
+            metadata: serde_json::json!({
+                "credential_kind": format!("{:?}", caller.kind),
+            }),
+            created_at: now_millis(&self.ctx),
+            outcome: AuditOutcome::Pending,
+            detail: None,
+        };
+
+        let recorded = match self.audit_sink.record_pending(&record).await {
+            Ok(()) => true,
+            Err(err) if self.config.audit_required => {
+                error!(error = %err, action = %record.action, "aborting mutation: audit pending write failed");
+                return Err(IdpError::AuditUnavailable(err.to_string()));
+            }
+            Err(err) => {
+                warn!(error = %err, action = %record.action, "audit pending write failed while audit_required is false");
+                false
+            }
+        };
+
+        let result = op().await;
+        if recorded {
+            match &result {
+                Ok(resp) => {
+                    let detail = format!("status={}", resp.status);
+                    if let Err(err) = self
+                        .audit_sink
+                        .mark_succeeded(&record.id, Some(&detail))
+                        .await
+                    {
+                        warn!(error = %err, audit_id = %record.id, "failed to mark audit record succeeded");
+                    }
+                }
+                Err(err) => {
+                    let msg = truncate_error(&err.to_string(), self.config.max_audit_error_chars);
+                    if let Err(audit_err) = self.audit_sink.mark_failed(&record.id, &msg).await {
+                        warn!(error = %audit_err, audit_id = %record.id, "failed to mark audit record failed");
+                    }
+                }
+            }
+        }
+        result
+    }
+
+    /// Dispatch: find the route for the method and path in the route table
+    /// ([`route_for`]), enforce its access policy, wrap mutations in the audit
+    /// door, and call its handler. No route is a 404.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdpError`] if the request is not valid, unauthorized,
+    /// forbidden, audit storage is unavailable, or a storage/service call fails.
+    // Single top-to-bottom dispatch match over every `Route` variant.
+    #[allow(clippy::too_many_lines)]
+    #[tracing::instrument(skip_all, fields(method = %req.method, path = %req.request_url.url))]
     pub async fn dispatch(
         &self,
         ctx: &Ctx,
@@ -2323,6 +3318,8 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         let path = path.split('?').next().unwrap_or(path);
         let route = route_for(&req.method, path)
             .ok_or_else(|| IdpError::NotFound(format!("Unknown endpoint: {path}")))?;
+        let caller = self.authorize_route(route, req).await?;
+
         match route {
             Route::Discovery => self.discovery(ctx, req),
             Route::Jwks => self.jwks(ctx, req),
@@ -2341,37 +3338,299 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             Route::DeviceAuthorize => self.device_authorize(ctx, req).await,
             Route::Login => self.login(ctx, req).await,
             Route::Mfa => self.mfa(ctx, req).await,
-            Route::TotpEnrollStart => self.totp_enroll_start(ctx, req).await,
-            Route::TotpEnrollConfirm => self.totp_enroll_confirm(ctx, req).await,
-            Route::Logout => self.logout(ctx, req).await,
+            Route::TotpEnrollStart => {
+                Box::pin(self.audit_door(route, &caller, req, || self.totp_enroll_start(ctx, req)))
+                    .await
+            }
+            Route::TotpEnrollConfirm => {
+                Box::pin(
+                    self.audit_door(route, &caller, req, || self.totp_enroll_confirm(ctx, req)),
+                )
+                .await
+            }
+            Route::Logout => {
+                Box::pin(self.audit_door(route, &caller, req, || self.logout(ctx, req))).await
+            }
             Route::Register => self.register(ctx, req).await,
             Route::DevRegister => self.dev_register(ctx, req).await,
             Route::RequestPasswordReset => self.request_password_reset(ctx, req).await,
-            Route::SetPassword => self.set_password(ctx, req),
+            Route::SetPassword => {
+                Box::pin(self.audit_door(route, &caller, req, || self.set_password(ctx, req))).await
+            }
             Route::PowChallenge => self.pow_challenge(ctx, req).await,
             Route::PowSolve => self.pow_solve(ctx, req).await,
             Route::TemplateConfig => self.template_config(ctx, req),
             Route::PasswordPolicy => self.password_policy(ctx, req),
             Route::GetUser => self.get_user(ctx, req).await,
-            Route::UpdateUser => self.update_user(ctx, req).await,
-            Route::ChangePassword => self.change_password(ctx, req).await,
-            Route::ListSessions => self.list_sessions(ctx, req),
-            Route::RevokeUser => self.revoke_user(ctx, req).await,
-            Route::WebauthnRegisterStart => self.webauthn_register_start(ctx, req).await,
-            Route::WebauthnRegisterFinish => self.webauthn_register_finish(ctx, req).await,
+            Route::UpdateUser => {
+                Box::pin(self.audit_door(route, &caller, req, || self.update_user(ctx, req))).await
+            }
+            Route::ChangePassword => {
+                Box::pin(self.audit_door(route, &caller, req, || self.change_password(ctx, req)))
+                    .await
+            }
+            Route::ListSessions => self.list_sessions(ctx, req).await,
+            Route::RevokeUser => {
+                Box::pin(self.audit_door(route, &caller, req, || self.revoke_user(ctx, req))).await
+            }
+            Route::WebauthnRegisterStart => {
+                let body = extract_body_text(req.body.as_ref());
+                let start_req: serde_json::Value = serde_json::from_str(&body)
+                    .map_err(|e| IdpError::BadRequest(format!("Invalid JSON: {e}")))?;
+                let target_user_id = start_req
+                    .get("user_id")
+                    .and_then(|v| v.as_str())
+                    .ok_or_else(|| IdpError::BadRequest("Missing user_id".into()))?;
+                if !caller.is_self_or_admin(target_user_id) {
+                    return Err(IdpError::Forbidden(
+                        "Forbidden: cannot register a passkey for another user".into(),
+                    ));
+                }
+                self.webauthn_register_start(ctx, req).await
+            }
+            Route::WebauthnRegisterFinish => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    self.webauthn_register_finish(ctx, req)
+                }))
+                .await
+            }
             Route::WebauthnAuthStart => self.webauthn_auth_start(ctx, req).await,
             Route::WebauthnAuthFinish => self.webauthn_auth_finish(ctx, req).await,
-            Route::DeletePasskey => self.delete_passkey(ctx, req).await,
-            Route::RenamePasskey => self.rename_passkey(ctx, req).await,
+            Route::DeletePasskey => {
+                Box::pin(self.audit_door(route, &caller, req, || self.delete_passkey(ctx, req)))
+                    .await
+            }
+            Route::RenamePasskey => {
+                Box::pin(self.audit_door(route, &caller, req, || self.rename_passkey(ctx, req)))
+                    .await
+            }
             Route::PasskeyLoginStart => self.passkey_login_start(ctx, req).await,
             Route::PasskeyLoginFinish => self.passkey_login_finish(ctx, req).await,
             Route::TosLatest => self.tos_latest(ctx, req).await,
-            Route::TosAccept => self.tos_accept(ctx, req).await,
+            Route::TosAccept => {
+                Box::pin(self.audit_door(route, &caller, req, || self.tos_accept(ctx, req))).await
+            }
+            Route::MagicLinkRequest => {
+                Box::pin(self.audit_door(route, &caller, req, || self.magic_link_request(ctx, req)))
+                    .await
+            }
+            Route::MagicLinkVerify => {
+                Box::pin(self.audit_door(route, &caller, req, || self.magic_link_verify(ctx, req)))
+                    .await
+            }
+            Route::EmailOtpRequest => {
+                Box::pin(self.audit_door(route, &caller, req, || self.email_otp_request(ctx, req)))
+                    .await
+            }
+            Route::EmailOtpVerify => {
+                Box::pin(self.audit_door(route, &caller, req, || self.email_otp_verify(ctx, req)))
+                    .await
+            }
+            Route::AdminListProviders => self.admin_list_providers(ctx, req).await,
+            Route::AdminCreateProvider => {
+                Box::pin(
+                    self.audit_door(route, &caller, req, || self.admin_create_provider(ctx, req)),
+                )
+                .await
+            }
+            Route::AdminGetProvider => self.admin_get_provider(ctx, req).await,
+            Route::AdminUpdateProvider => {
+                Box::pin(
+                    self.audit_door(route, &caller, req, || self.admin_update_provider(ctx, req)),
+                )
+                .await
+            }
+            Route::AdminDeleteProvider => {
+                Box::pin(
+                    self.audit_door(route, &caller, req, || self.admin_delete_provider(ctx, req)),
+                )
+                .await
+            }
+            Route::AdminSetProviderSecret => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    self.admin_set_provider_secret(ctx, req)
+                }))
+                .await
+            }
+            Route::PlatformOwnershipStatus => {
+                multitenancy::platform_ownership_status(
+                    &self.config,
+                    &self.storage,
+                    self.email_sender.as_ref(),
+                    &self.ctx,
+                )
+                .await
+            }
+            Route::PlatformOwnershipStart => {
+                let session_caller = self.authenticate_caller(req, route).await?;
+                self.check_csrf_for_cookie_mutation(req, &session_caller)?;
+                Box::pin(self.audit_door(route, &session_caller, req, || {
+                    multitenancy::platform_ownership_start(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &session_caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::PlatformOwnershipClaim => {
+                let session_caller = self.authenticate_caller(req, route).await?;
+                self.check_csrf_for_cookie_mutation(req, &session_caller)?;
+                Box::pin(self.audit_door(route, &session_caller, req, || {
+                    multitenancy::platform_ownership_claim(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &session_caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantsList => {
+                multitenancy::tenants_list(&self.storage, &caller, &self.ctx).await
+            }
+            Route::TenantsCreate => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenants_create(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantSuspend => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_suspend(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantOwner => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_owner(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantRoles => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_roles(&self.storage, &caller, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantInvitationsCreate => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_invitations_create(
+                        &self.config,
+                        &self.storage,
+                        self.email_sender.as_ref(),
+                        &caller,
+                        &self.ctx,
+                        req,
+                    )
+                }))
+                .await
+            }
+            Route::TenantInvitationsAccept => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_invitations_accept(&self.storage, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantInvitationsActivate => {
+                Box::pin(self.audit_door(route, &caller, req, || {
+                    multitenancy::tenant_invitations_activate(&self.storage, &self.ctx, req)
+                }))
+                .await
+            }
+            Route::TenantMembersList => {
+                multitenancy::tenant_members_list(&self.storage, &caller, req).await
+            }
+            Route::TenantAuthorize => {
+                multitenancy::tenant_authorize(&self.storage, &caller, req).await
+            }
         }
     }
 }
 
 // -- Utilities --
+
+fn ensure_user_active(user: &User, ctx: &Ctx) -> Result<(), IdpError> {
+    if user.is_deleted() || user.is_disabled() {
+        return Err(IdpError::Unauthorized(
+            "Account is disabled or deleted".into(),
+        ));
+    }
+    if user.is_locked(ctx) {
+        return Err(IdpError::Locked(user.locked_until.unwrap_or(0)));
+    }
+    Ok(())
+}
+
+fn password_reset_key(reset_code: &str) -> String {
+    let hash = crate::server::models::client::hex_sha256(reset_code);
+    format!("pwreset:{hash}")
+}
+
+fn has_tos_await_code(req: &SimpleIncomingRequest) -> bool {
+    let body = extract_body_text(req.body.as_ref());
+    serde_json::from_str::<serde_json::Value>(&body)
+        .ok()
+        .and_then(|v| {
+            v.get("tos_await_code")
+                .and_then(serde_json::Value::as_str)
+                .map(|s| !s.is_empty())
+        })
+        .unwrap_or(false)
+}
+
+fn credential_kind_from_claims(claims: &serde_json::Value) -> CredentialKind {
+    match claims
+        .get("credential_kind")
+        .or_else(|| claims.get("token_kind"))
+        .and_then(serde_json::Value::as_str)
+    {
+        Some("mcp") => CredentialKind::McpToken,
+        Some("service") => CredentialKind::ServiceToken,
+        Some("signed_cli") => CredentialKind::SignedCli,
+        _ => CredentialKind::BearerToken,
+    }
+}
+
+fn audit_resource_id(
+    route: Route,
+    caller: &CallerIdentity,
+    req: &SimpleIncomingRequest,
+) -> Option<String> {
+    match route {
+        Route::UpdateUser | Route::ChangePassword | Route::RevokeUser | Route::SetPassword => {
+            extract_path_param(&req.request_url.url, "/auth/v1/users/")
+        }
+        Route::DeletePasskey | Route::RenamePasskey => {
+            extract_path_param(&req.request_url.url, "/auth/v1/webauthn/")
+        }
+        Route::AdminUpdateProvider | Route::AdminDeleteProvider | Route::AdminSetProviderSecret => {
+            extract_path_param(&req.request_url.url, "/auth/v1/admin/providers/")
+        }
+        Route::TenantSuspend
+        | Route::TenantOwner
+        | Route::TenantRoles
+        | Route::TenantInvitationsCreate
+        | Route::TenantInvitationsAccept
+        | Route::TenantInvitationsActivate => {
+            extract_path_param(&req.request_url.url, "/auth/v1/tenants/")
+        }
+        Route::Logout => caller
+            .session_id
+            .clone()
+            .or_else(|| (!caller.subject.is_empty()).then(|| caller.subject.clone())),
+        _ => (!caller.subject.is_empty()).then(|| caller.subject.clone()),
+    }
+}
+
+fn truncate_error(message: &str, max_chars: usize) -> String {
+    message.chars().take(max_chars).collect()
+}
 
 fn extract_query(url: &str) -> Vec<(String, String)> {
     if let Some(q) = url.split('?').nth(1) {
@@ -2495,64 +3754,8 @@ fn parse_provider_row(row: &SqlRow) -> Result<Option<UpstreamProvider>, String> 
     }))
 }
 
-/// Minimal provisioning: find user by email, or create a new row.
-async fn provision_from_upstream_profile(
-    qs: &dyn QueryStore,
-    profile: &crate::shared::upstream_client::UpstreamProfile,
-    ctx: &Ctx,
-) -> Result<String, String> {
-    if let (Some(email), true) = (&profile.email, profile.email_verified) {
-        if let Some(user_id) = find_user_by_email_lax(qs, email).await? {
-            return Ok(user_id);
-        }
-    }
-    let user_id = ctx
-        .require_env()
-        .map_err(|e| e.to_string())?
-        .ids()
-        .next_id()
-        .to_string();
-    let name = profile.name.as_deref().unwrap_or(&profile.sub);
-    let email = profile.email.as_deref().unwrap_or("");
-    let now = now_millis(ctx);
-    qs.execute(
-        "INSERT INTO users (id, email, username, password_hash, \
-         created_at, updated_at) VALUES (?, ?, ?, '', ?, ?)",
-        &[
-            DataValue::Text(user_id.clone()),
-            DataValue::Text(email.to_string()),
-            DataValue::Text(name.to_string()),
-            DataValue::Integer(now),
-            DataValue::Integer(now),
-        ],
-    )
-    .await
-    .map_err(|e| e.to_string())?;
-    Ok(user_id)
-}
-
-async fn find_user_by_email_lax(
-    qs: &dyn QueryStore,
-    email: &str,
-) -> Result<Option<String>, String> {
-    let mut stream = qs
-        .query(
-            "SELECT id FROM users WHERE email = ?",
-            &[DataValue::Text(email.to_lowercase())],
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-    match stream.next().await {
-        Some(Ok(row)) => row
-            .get_by_name::<String>("id")
-            .map(Some)
-            .map_err(|e| format!("{e}")),
-        Some(Err(e)) => Err(format!("db: {e}")),
-        None => Ok(None),
-    }
-}
-
-/// The `PendingLogin` for a passkey or WebAuthn login (no client data).
+/// The `PendingLogin` for a passkey, WebAuthn, or passwordless email login
+/// (no client data).
 fn passkey_pending(method: &str) -> PendingLogin {
     PendingLogin {
         auth_method: method.to_string(),

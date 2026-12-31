@@ -57,7 +57,20 @@ impl DiffPanel for AndroidDiff {
 
     fn text(&mut self, name: &str) -> impl Future<Output = Option<String>> {
         let _ = self.driver.scroll_to(name);
-        ready(self.driver.text(name).ok().flatten())
+        let value = self.driver.node(name).ok().flatten().map(|node| {
+            if name.starts_with("diff-line-") || name.starts_with("diff-code-") {
+                if !node.text.is_empty() {
+                    node.text
+                } else if !node.raw_descendant_text.is_empty() {
+                    node.raw_descendant_text
+                } else {
+                    node.content_desc
+                }
+            } else {
+                node.effective_text().to_string()
+            }
+        });
+        ready(value)
     }
 
     fn placeholder(&mut self, _name: &str) -> impl Future<Output = Option<String>> {
@@ -111,15 +124,34 @@ impl DiffPanel for AndroidDiff {
     }
 }
 
-#[valtron_test]
-fn diff_android_on_device_and_server_rendered() {
-    for mode in VisualRenderMode::ALL {
-        block_on_future_scoped(async {
-            let mut driver = AndroidDiff::launch(mode);
-            let mut spec = DiffSpec::new(&mut driver);
-            spec.page_title_and_description().await;
-            spec.retry_patch_shows_the_old_and_new_lines_and_review()
-                .await;
-        });
+fn run_diff_android(mode: VisualRenderMode) {
+    block_on_future_scoped(async {
+        let mut driver = AndroidDiff::launch(mode);
+        let mut spec = DiffSpec::new(&mut driver);
+        spec.page_title_and_description().await;
+        spec.retry_patch_shows_the_old_and_new_lines_and_review()
+            .await;
+        driver
+            .driver
+            .close()
+            .expect("Close Android Component Explorer after Diff scenario");
+    });
+}
+
+mod server_rendered {
+    use super::*;
+
+    #[valtron_test]
+    fn diff_android() {
+        run_diff_android(VisualRenderMode::ServerRendered);
+    }
+}
+
+mod on_device {
+    use super::*;
+
+    #[valtron_test]
+    fn diff_android() {
+        run_diff_android(VisualRenderMode::OnDevice);
     }
 }

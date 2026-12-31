@@ -512,6 +512,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "futures-core",
  "futures-lite",
  "serde",
@@ -537,6 +538,7 @@ dependencies = [
  "foundation_core",
  "foundation_macros",
  "foundation_netio",
+ "foundation_storage",
  "foundation_vfs",
  "futures-core",
  "futures-lite",
@@ -652,6 +654,15 @@ dependencies = [
  "libc",
  "tracing",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_vfs",
+ "futures-core",
+ "serde",
 ]
 
 [[package]]

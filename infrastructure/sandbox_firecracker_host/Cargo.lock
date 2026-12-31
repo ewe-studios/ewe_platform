@@ -1824,6 +1824,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_email",
  "foundation_infracore",
  "foundation_nativeapis",
  "foundation_netio",
@@ -1847,6 +1848,7 @@ dependencies = [
  "time",
  "tracing",
  "urlencoding",
+ "uuid",
  "x509-parser",
  "zeroize",
 ]
@@ -2624,6 +2626,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "futures-core",
  "futures-lite",
  "js-sys",
@@ -2653,6 +2656,7 @@ dependencies = [
  "foundation_core",
  "foundation_macros",
  "foundation_netio",
+ "foundation_storage",
  "foundation_vfs",
  "futures-core",
  "futures-lite",
@@ -2795,6 +2799,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_email"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_netio",
+ "serde",
+ "serde_json",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
 name = "foundation_errstacks"
 version = "0.0.4"
 dependencies = [
@@ -2845,6 +2866,7 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "hmac 0.13.0",
+ "serde",
  "sha2 0.11.1",
 ]
 
@@ -2999,6 +3021,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "base85rs",
+ "blake3",
  "bytes",
  "clap",
  "derive_more",
@@ -3059,6 +3082,8 @@ name = "foundation_storage"
 version = "0.0.1"
 dependencies = [
  "foundation_vfs",
+ "futures-core",
+ "serde",
 ]
 
 [[package]]

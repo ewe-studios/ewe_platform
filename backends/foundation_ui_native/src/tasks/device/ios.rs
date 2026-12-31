@@ -61,6 +61,66 @@ impl Simulator {
             .args(["CODE_SIGN_IDENTITY=-", "test"]))
     }
 
+    /// Find the newest prebuilt `.xctestrun` manifest for `scheme` inside `derived_data`.
+    ///
+    /// Returns `None` when `Build/Products` does not exist or contains no matching manifest.
+    #[must_use]
+    pub fn find_prebuilt_xctestrun(derived_data: &Path, scheme: &str) -> Option<PathBuf> {
+        let products = derived_data.join("Build/Products");
+        let entries = fs::read_dir(products).ok()?;
+        let prefix = format!("{scheme}_");
+        let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|ext| ext.to_str()) != Some("xctestrun") {
+                continue;
+            }
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            if name.ends_with(".keepnever.xctestrun") || name.contains(".keepnever.") {
+                continue;
+            }
+            if !name.starts_with(&prefix) && name != format!("{scheme}.xctestrun") {
+                continue;
+            }
+            let modified = entry
+                .metadata()
+                .and_then(|meta| meta.modified())
+                .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+            if best
+                .as_ref()
+                .is_none_or(|(best_time, _)| modified > *best_time)
+            {
+                best = Some((modified, path));
+            }
+        }
+        best.map(|(_, path)| path)
+    }
+
+    /// Build an `xcodebuild test-without-building` command using a prebuilt `.xctestrun` file.
+    ///
+    /// Skips Xcode build-graph resolution when the test bundle is already compiled.
+    ///
+    /// # Errors
+    /// Returns an error when the native build environment is missing.
+    pub fn test_without_building_command(
+        &self,
+        xctestrun: &Path,
+        test: &str,
+        result_bundle: &Path,
+    ) -> Result<ProcessCommand, TaskError> {
+        Ok(self
+            .apple_command("xcodebuild")?
+            .args(["-quiet", "test-without-building", "-xctestrun"])
+            .arg(xctestrun)
+            .args(["-destination"])
+            .arg(&self.destination)
+            .arg(format!("-only-testing:{test}"))
+            .args(["-parallel-testing-enabled", "NO", "-resultBundlePath"])
+            .arg(result_bundle))
+    }
+
     /// Run a simulator test while the supplied observations complete.
     ///
     /// The task process stops if the observation future fails or is cancelled.

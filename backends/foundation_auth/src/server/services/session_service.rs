@@ -124,6 +124,18 @@ impl<S: CredentialStore> SessionService<S> {
             .map_err(SessionServiceError::Session)
     }
 
+    /// List active sessions for a user.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SessionServiceError`] if the store fails.
+    pub async fn list_sessions(&self, user_id: &str) -> Result<Vec<Session>, SessionServiceError> {
+        self.session_mgr
+            .list_sessions(user_id)
+            .await
+            .map_err(SessionServiceError::Session)
+    }
+
     /// Revoke all sessions.
     ///
     /// # Errors

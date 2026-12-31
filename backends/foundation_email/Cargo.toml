@@ -1,0 +1,59 @@
+[package]
+name = "foundation_email"
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Cross-platform transactional email sender trait and provider backends"
+keywords.workspace = true
+autotests = false
+
+[dependencies]
+async-trait = { workspace = true }
+chrono = { workspace = true, optional = true }
+derive_more = { workspace = true }
+foundation_compact = { workspace = true }
+foundation_context = { workspace = true }
+foundation_core = { workspace = true }
+foundation_infracore = { workspace = true, optional = true }
+foundation_netio = { workspace = true, default-features = false }
+hex = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true, optional = true }
+tracing = { workspace = true }
+zeroize = { workspace = true }
+
+# Optional bindings for the Cloudflare Workers send_email binding on WebAssembly.
+js-sys = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_netio = { workspace = true, default-features = false, features = ["std", "wire-native", "standard", "compression"] }
+
+# Keep default-features false so Cargo does not enable native features on WebAssembly.
+[target.'cfg(target_family = "wasm")'.dependencies]
+foundation_netio = { workspace = true, default-features = false, features = ["wasm-fetch"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+foundation_core = { workspace = true, features = ["test-clock"] }
+futures-lite = { workspace = true }
+
+[features]
+default = ["aws-ses"]
+# Amazon Web Services (AWS) Simple Email Service (SES) v2 provider.
+aws-ses = ["dep:chrono", "dep:foundation_infracore", "dep:hex", "dep:sha2"]
+# WebAssembly time and context bindings.
+wasm = ["chrono?/wasmbind", "foundation_context/wasm-bindgen"]
+# Cloudflare Workers send_email JavaScript binding provider.
+wasm-cf-binding = ["wasm", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
+
+[[test]]
+name = "foundation_email_tests"
+path = "tests/mod.rs"
+
+[lints]
+workspace = true

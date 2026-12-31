@@ -8,7 +8,7 @@
 use crate::shared::config::SubscriptionConfig;
 use crate::shared::model::SubscriptionRecord;
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     Chunk, ContentType, CreateSpec, DurableStream, DurableStreamStore, DurableStreamVfs,
     NotifierRef, ReadFrom, ReadLimit, ReadRequest, StreamName, VfsEntry, VfsFuture, VfsMeta,
     VfsOffset,
@@ -342,7 +342,7 @@ impl SubscriptionStore {
         self.stream
             .append(
                 &name,
-                foundation_core::durable::AppendRequest::new(Chunk::new(bytes)),
+                foundation_core::durable::streams::AppendRequest::new(Chunk::new(bytes)),
             )
             .await
             .map_err(|error| error.to_string())?;

@@ -15,8 +15,8 @@ use crate::shared::serve::ServeOutcome;
 use base64::Engine as _;
 use foundation_compact::rng::Rng;
 use foundation_context::Ctx;
-use foundation_core::durable::cache::{etag, generate_cursor, CachePolicy, CursorConfig};
-use foundation_core::durable::{
+use foundation_core::durable::streams::cache::{etag, generate_cursor, CachePolicy, CursorConfig};
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CloseRequest, ContentType, CreateSpec, DurableLimits, DurableService,
     DurableStream, Expiry, ForkSpec, ReadFrom, ReadLimit, ReadPage, ReadRequest, StoreError,
     StreamName, StreamOffset,
@@ -186,7 +186,7 @@ pub fn live_mode(queries: Option<&BTreeMap<String, String>>) -> Result<LiveMode,
         Some("long-poll") => Ok(LiveMode::LongPoll),
         Some("sse") => Ok(LiveMode::Sse),
         Some(_) => Err(StoreError::BadRequest(
-            foundation_core::durable::BadRequestKind::Header,
+            foundation_core::durable::streams::BadRequestKind::Header,
         )),
     }
 }
@@ -303,8 +303,9 @@ impl Serve for DurableHandler {
             };
 
             if empty_offset && method == SimpleMethod::GET {
-                let error =
-                    StoreError::BadRequest(foundation_core::durable::BadRequestKind::Offset);
+                let error = StoreError::BadRequest(
+                    foundation_core::durable::streams::BadRequestKind::Offset,
+                );
                 return respond_error(conn, &ctx, &error).await;
             }
 
@@ -1016,7 +1017,7 @@ async fn handle_long_poll(
 ) -> Result<DurableResponse, StoreError> {
     let Some(value) = queries.and_then(|queries| queries.get("offset")) else {
         return Err(StoreError::BadRequest(
-            foundation_core::durable::BadRequestKind::Offset,
+            foundation_core::durable::streams::BadRequestKind::Offset,
         ));
     };
     let from = parse_offset(value)?;
@@ -1128,7 +1129,7 @@ async fn handle_put(
     let fork_sub = header_value(headers, "stream-fork-sub-offset");
     if fork_sub.is_some() && fork_from.is_none() {
         return Err(StoreError::BadRequest(
-            foundation_core::durable::BadRequestKind::Fork,
+            foundation_core::durable::streams::BadRequestKind::Fork,
         ));
     }
     let fork = fork_from
@@ -1207,7 +1208,7 @@ async fn handle_post(
     let outcome = if body.is_empty() {
         if !close {
             return Err(StoreError::BadRequest(
-                foundation_core::durable::BadRequestKind::Body,
+                foundation_core::durable::streams::BadRequestKind::Body,
             ));
         }
         service
@@ -1223,7 +1224,7 @@ async fn handle_post(
         // A non-empty append must name its content type.
         let Some(value) = header_value(headers, "content-type") else {
             return Err(StoreError::BadRequest(
-                foundation_core::durable::BadRequestKind::Body,
+                foundation_core::durable::streams::BadRequestKind::Body,
             ));
         };
         let content_type = ContentType::parse(&value)?;
@@ -1269,7 +1270,7 @@ async fn handle_post(
         || producer.is_none()
         || matches!(
             outcome.kind,
-            foundation_core::durable::AppendKind::Duplicate
+            foundation_core::durable::streams::AppendKind::Duplicate
         ) {
         204
     } else {
@@ -1434,7 +1435,8 @@ async fn serve_sse(
     conn: SharedByteBufferStream<RawStream>,
 ) -> ServeOutcome {
     let Some(value) = queries.and_then(|queries| queries.get("offset")) else {
-        let error = StoreError::BadRequest(foundation_core::durable::BadRequestKind::Offset);
+        let error =
+            StoreError::BadRequest(foundation_core::durable::streams::BadRequestKind::Offset);
         return respond_error(conn, ctx, &error).await;
     };
     let mut next = match parse_offset(value) {

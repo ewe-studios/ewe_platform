@@ -66,6 +66,22 @@ impl TokenService {
         scope: &str,
         nonce: Option<&str>,
     ) -> Result<TokenPair, TokenServiceError> {
+        self.generate_tokens_with_audience(user, client, scope, nonce, &client.id)
+    }
+
+    /// Generate access, ID, and refresh tokens for an explicit audience claim.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TokenServiceError`] if signing or entropy generation fails.
+    pub fn generate_tokens_with_audience(
+        &self,
+        user: &User,
+        client: &OAuthClient,
+        scope: &str,
+        nonce: Option<&str>,
+        audience: &str,
+    ) -> Result<TokenPair, TokenServiceError> {
         let now = now_seconds(&self.ctx);
         let expires_in = self.config.access_token_ttl.as_secs();
         let exp = now.saturating_add(i64::try_from(expires_in).unwrap_or(i64::MAX));
@@ -78,7 +94,7 @@ impl TokenService {
         let access_claims = serde_json::json!({
             "iss": self.config.issuer_url,
             "sub": user.id,
-            "aud": client.id,
+            "aud": audience,
             "exp": exp,
             "iat": now,
             "jti": jti,
@@ -136,6 +152,20 @@ impl TokenService {
         client: &OAuthClient,
         scope: &str,
     ) -> Result<TokenPair, TokenServiceError> {
+        self.generate_client_credentials_tokens_with_audience(client, scope, &client.id)
+    }
+
+    /// Generate client credentials tokens for an explicit audience claim.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TokenServiceError`] if signing or ID generation fails.
+    pub fn generate_client_credentials_tokens_with_audience(
+        &self,
+        client: &OAuthClient,
+        scope: &str,
+        audience: &str,
+    ) -> Result<TokenPair, TokenServiceError> {
         let now = now_seconds(&self.ctx);
         let expires_in = self.config.access_token_ttl.as_secs();
         let exp = now.saturating_add(i64::try_from(expires_in).unwrap_or(i64::MAX));
@@ -148,7 +178,7 @@ impl TokenService {
         let claims = serde_json::json!({
             "iss": self.config.issuer_url,
             "sub": client.id,
-            "aud": client.id,
+            "aud": audience,
             "exp": exp,
             "iat": now,
             "jti": jti,
@@ -174,6 +204,26 @@ impl TokenService {
     #[must_use]
     pub fn hash_refresh_token(token: &str) -> String {
         hex_sha256(token)
+    }
+
+    /// Verify an access token and enforce exact issuer and audience claims.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TokenServiceError::InvalidToken`] when the signature, expiry,
+    /// issuer, or audience check fails.
+    pub fn verify_access_token_for_audience(
+        &self,
+        token: &str,
+        expected_audience: &str,
+    ) -> Result<serde_json::Value, TokenServiceError> {
+        let claims = self.verify_access_token(token)?;
+        let iss = claims.get("iss").and_then(|v| v.as_str()).unwrap_or("");
+        let aud = claims.get("aud").and_then(|v| v.as_str()).unwrap_or("");
+        if iss != self.config.issuer_url || aud != expected_audience {
+            return Err(TokenServiceError::InvalidToken);
+        }
+        Ok(claims)
     }
 
     /// Verify an access token's signature and return the decoded claims.

@@ -1,7 +1,7 @@
 //! Property and model-oracle tests for append and read.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CreateSpec, DurableStream, DurableStreams, MemoryVfs, ReadFrom,
     ReadLimit, ReadRequest, StreamName, StreamOffset,
 };
@@ -67,14 +67,14 @@ proptest! {
             let stream = streams.stream(StreamName::parse("events/producer").expect("name"));
             stream.create(CreateSpec::default()).await.expect("create");
 
-            let producer_id = foundation_core::durable::ProducerId::parse("p").expect("id");
+            let producer_id = foundation_core::durable::streams::ProducerId::parse("p").expect("id");
             let mut model = Vec::new();
             for (seq, chunk) in chunks.iter().enumerate() {
                 let request = AppendRequest {
                     chunk: Chunk::new(chunk.clone()),
                     content_type: None,
                     stream_seq: None,
-                    producer: Some(foundation_core::durable::Producer {
+                    producer: Some(foundation_core::durable::streams::Producer {
                         id: producer_id.clone(),
                         epoch: 0,
                         seq: u64::try_from(seq).expect("seq"),
@@ -129,7 +129,7 @@ proptest! {
 
             let fork = streams.stream(StreamName::parse("fork/child").expect("name"));
             fork.create(CreateSpec {
-                fork: Some(foundation_core::durable::ForkSpec {
+                fork: Some(foundation_core::durable::streams::ForkSpec {
                     source: StreamName::parse("fork/source").expect("source"),
                     at: Some(after_first),
                     sub_offset: 0,
@@ -162,7 +162,7 @@ proptest! {
                 })
                 .await
                 .expect("source read");
-            let bytes = |page: foundation_core::durable::ReadPage| {
+            let bytes = |page: foundation_core::durable::streams::ReadPage| {
                 page.chunks
                     .into_iter()
                     .flat_map(|chunk| chunk.as_bytes().to_vec())
@@ -195,7 +195,7 @@ proptest! {
             stream
                 .create(CreateSpec {
                     content_type: Some(
-                        foundation_core::durable::ContentType::parse("application/json")
+                        foundation_core::durable::streams::ContentType::parse("application/json")
                             .expect("type"),
                     ),
                     ..CreateSpec::default()
@@ -317,7 +317,7 @@ proptest! {
 
             let fork = streams.stream(StreamName::parse("fork/prefix-target").expect("name"));
             fork.create(CreateSpec {
-                fork: Some(foundation_core::durable::ForkSpec {
+                fork: Some(foundation_core::durable::streams::ForkSpec {
                     source: StreamName::parse("fork/prefix-source").expect("source"),
                     at: Some(offset(at as u64)),
                     sub_offset: 0,
@@ -336,7 +336,7 @@ proptest! {
                 .await
                 .expect("append tail");
 
-            let read = |page: foundation_core::durable::ReadPage| {
+            let read = |page: foundation_core::durable::streams::ReadPage| {
                 page.chunks
                     .into_iter()
                     .flat_map(|chunk| chunk.as_bytes().to_vec())
@@ -400,7 +400,7 @@ proptest! {
                     StreamName::parse(&format!("fork/offset-target-{index}")).expect("name"),
                 );
                 fork.create(CreateSpec {
-                    fork: Some(foundation_core::durable::ForkSpec {
+                    fork: Some(foundation_core::durable::streams::ForkSpec {
                         source: StreamName::parse("fork/offset-source").expect("source"),
                         at: Some(at.clone()),
                         sub_offset: 0,
@@ -443,7 +443,7 @@ proptest! {
                     .append(AppendRequest {
                         chunk: Chunk::new(b"x".to_vec()),
                         content_type: None,
-                        stream_seq: Some(foundation_core::durable::StreamSeq::from_bytes(
+                        stream_seq: Some(foundation_core::durable::streams::StreamSeq::from_bytes(
                             value.clone().into_bytes(),
                         )),
                         producer: None,
@@ -458,7 +458,7 @@ proptest! {
                     .append(AppendRequest {
                         chunk: Chunk::new(b"x".to_vec()),
                         content_type: None,
-                        stream_seq: Some(foundation_core::durable::StreamSeq::from_bytes(
+                        stream_seq: Some(foundation_core::durable::streams::StreamSeq::from_bytes(
                             last.clone().into_bytes(),
                         )),
                         producer: None,
@@ -468,7 +468,7 @@ proptest! {
                     .expect_err("regression");
                 assert!(matches!(
                     error,
-                    foundation_core::durable::StoreError::StreamSeqConflict { .. }
+                    foundation_core::durable::streams::StoreError::StreamSeqConflict { .. }
                 ));
             }
         });

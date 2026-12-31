@@ -82,6 +82,61 @@ impl<H: SheetHost> Steps<H> {
         self.assert_no_errors("opacity-slider");
     }
 
+    /// Sliding opacity via `input` only (no `change`) updates hex, percent, and A continuously.
+    pub fn opacity_slider_continuous_input_updates_hex_without_change(&mut self) {
+        let scope = "inline";
+        assert_eq!(self.hex(scope), "FF5D30C7");
+
+        self.slide_opacity_input(scope, 50);
+        assert_eq!(self.percent(scope), "50%");
+        assert_eq!(self.channel(scope, "a"), "50");
+        assert_eq!(self.hex(scope), "FF5D3080");
+
+        self.slide_opacity_input(scope, 100);
+        assert_eq!(self.percent(scope), "100%");
+        assert_eq!(self.channel(scope, "a"), "100");
+        assert_eq!(self.hex(scope), "FF5D30");
+        self.assert_no_errors("opacity-continuous-input");
+    }
+
+    /// Pressing down on the wheel dot and dragging updates dot coordinates and hex before release.
+    pub fn wheel_dot_drag_updates_hex_and_dot_continuously_before_release(&mut self) {
+        let scope = "inline";
+        let initial_dot = self.dot(scope);
+        let initial_hex = self.hex(scope);
+
+        self.press_wheel(scope, initial_dot);
+
+        let mid = WheelPoint { x: 0.75, y: 0.30 };
+        self.move_wheel(scope, mid);
+        let mid_dot = self.dot(scope);
+        let mid_hex = self.hex(scope);
+        assert_ne!(
+            mid_hex, initial_hex,
+            "Dragging wheel dot to first point must update hex BEFORE pointerup"
+        );
+        assert!(
+            (mid_dot.x - mid.x).abs() < 0.15 && (mid_dot.y - mid.y).abs() < 0.15,
+            "Wheel dot must move near {mid:?} BEFORE pointerup, got {mid_dot:?}"
+        );
+
+        let next = WheelPoint { x: 0.22, y: 0.40 };
+        self.move_wheel(scope, next);
+        let next_dot = self.dot(scope);
+        let next_hex = self.hex(scope);
+        assert_ne!(
+            next_hex, mid_hex,
+            "Dragging wheel dot to second point must update hex AGAIN BEFORE pointerup"
+        );
+        assert!(
+            (next_dot.x - next.x).abs() < 0.15 && (next_dot.y - next.y).abs() < 0.15,
+            "Wheel dot must move near {next:?} BEFORE pointerup, got {next_dot:?}"
+        );
+
+        self.release_wheel(scope, next);
+        self.assert_no_errors("wheel-dot-continuous-drag");
+    }
+
     /// Clicking the `<` and `>` steppers cycles through HSLA, RGBA, and HEX readouts.
     pub fn format_stepper_cycles_readout_modes(&mut self) {
         let scope = "inline";
@@ -118,10 +173,10 @@ impl<H: SheetHost> Steps<H> {
         let scope = "inline";
         let initial_dot = self.dot(scope);
 
-        // Index 1 is Royal Blue (#346AE0).
+        // Index 1 is Royal Blue (#346AE0) with initial 78% opacity (#346AE0C7).
         self.click_recent_swatch(scope, 1);
 
-        assert_eq!(self.hex(scope), "346AE0");
+        assert_eq!(self.hex(scope), "346AE0C7");
         let h: u32 = self.channel(scope, "h").parse().expect("Hue is numeric");
         assert!(
             (215..=230).contains(&h),

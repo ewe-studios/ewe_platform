@@ -8,8 +8,8 @@ fn assert_send_sync<T: Send + Sync>() {}
 
 #[test]
 fn durable_types_match_the_core() {
-    let core = foundation_core::durable::StreamName::parse("events/a").expect("valid");
-    let reexported: durable::StreamName = core;
+    let core = foundation_core::durable::streams::StreamName::parse("events/a").expect("valid");
+    let reexported: durable::streams::StreamName = core;
     assert_eq!(reexported.as_str(), "events/a");
 
     let jwks = Jwks {

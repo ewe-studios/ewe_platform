@@ -5,15 +5,15 @@
 //! range read. No fake SQL engine is used.
 
 use foundation_context::Ctx;
-use foundation_core::durable::sql::{
+use foundation_core::durable::streams::sql::{
     block_key, BlockError, BlockFuture, BlockStore, Durability, FlushReport, SqlError, SqlExecutor,
     SqlFuture, SqlRow, SqlStatement, SqlValue, SqlVfs, SqlVfsConfig,
 };
 #[cfg(feature = "vfs-testkit")]
-use foundation_core::durable::vfs_testkit::{run_all, SCENARIOS};
+use foundation_core::durable::streams::vfs_testkit::{run_all, SCENARIOS};
 #[cfg(feature = "vfs-testkit")]
-use foundation_core::durable::DurableStream;
-use foundation_core::durable::{
+use foundation_core::durable::streams::DurableStream;
+use foundation_core::durable::streams::{
     ContentType, DurableStreamVfs, StreamName, VfsError, VfsMeta, WriterState,
 };
 use foundation_core::valtron::{block_on_future_scoped, SimulatedClock};
@@ -294,7 +294,11 @@ fn sql_vfs_create_append_read() {
         assert_eq!(vfs.append(&name, b"hello ").await.expect("append").0, 6);
         assert_eq!(vfs.append(&name, b"world").await.expect("append").0, 11);
         let bytes = vfs
-            .read_at(&name, &foundation_core::durable::VfsOffset(0), 1024)
+            .read_at(
+                &name,
+                &foundation_core::durable::streams::VfsOffset(0),
+                1024,
+            )
             .await
             .expect("read");
         assert_eq!(bytes, b"hello world");
@@ -373,7 +377,11 @@ fn sql_vfs_batches_pending_rows_into_one_block() {
             12
         );
         let bytes = vfs
-            .read_at(&name, &foundation_core::durable::VfsOffset(0), 1024)
+            .read_at(
+                &name,
+                &foundation_core::durable::streams::VfsOffset(0),
+                1024,
+            )
             .await
             .expect("read");
         assert_eq!(bytes, b"aaaabbcccccc");
@@ -417,7 +425,11 @@ fn sql_vfs_crash_replays_pending_rows() {
         assert_eq!(report.blocks_put, 1);
         assert_eq!(
             second
-                .read_at(&name, &foundation_core::durable::VfsOffset(0), 1024)
+                .read_at(
+                    &name,
+                    &foundation_core::durable::streams::VfsOffset(0),
+                    1024
+                )
                 .await
                 .expect("read"),
             b"abc"
@@ -456,7 +468,7 @@ fn sql_vfs_vacuum_removes_delivered_rows() {
         );
         let reads_before = engine.blocks.reads().len();
         let bytes = vfs
-            .read_at(&name, &foundation_core::durable::VfsOffset(4), 8)
+            .read_at(&name, &foundation_core::durable::streams::VfsOffset(4), 8)
             .await
             .expect("vacuumed read");
         assert_eq!(bytes, b"22223333");
@@ -486,7 +498,7 @@ fn sql_vfs_range_read_is_bounded() {
         engine.blocks.clear_reads();
 
         let bytes = vfs
-            .read_at(&name, &foundation_core::durable::VfsOffset(300), 5)
+            .read_at(&name, &foundation_core::durable::streams::VfsOffset(300), 5)
             .await
             .expect("page read");
         assert_eq!(bytes, b"xxxxx");
@@ -575,7 +587,11 @@ fn sql_vfs_missing_block_is_an_error() {
         engine.blocks.remove(&block_key("durable", &name, 0, 3));
 
         let result = vfs
-            .read_at(&name, &foundation_core::durable::VfsOffset(0), 1024)
+            .read_at(
+                &name,
+                &foundation_core::durable::streams::VfsOffset(0),
+                1024,
+            )
             .await;
         assert!(
             matches!(result, Err(VfsError::Io(_))),
@@ -604,11 +620,11 @@ fn sql_vfs_covers_every_method() {
 
         vfs.touch(&name, 42).await.expect("touch");
         assert_eq!(vfs.meta(&name).await.expect("meta").last_access_ms, 42);
-        vfs.trim(&name, foundation_core::durable::VfsOffset(2))
+        vfs.trim(&name, foundation_core::durable::streams::VfsOffset(2))
             .await
             .expect("trim");
         assert!(matches!(
-            vfs.read_at(&name, &foundation_core::durable::VfsOffset(0), 8)
+            vfs.read_at(&name, &foundation_core::durable::streams::VfsOffset(0), 8)
                 .await,
             Err(VfsError::Trimmed)
         ));

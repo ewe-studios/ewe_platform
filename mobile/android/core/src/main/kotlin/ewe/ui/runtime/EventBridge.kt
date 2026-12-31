@@ -42,8 +42,14 @@ class EventBridge(
         }
     }
 
-    fun send(event: UShort, node: UInt, value: String = "", checked: Boolean = false) {
-        submit(event, node, value, checked, null)
+    fun send(
+        event: UShort,
+        node: UInt,
+        value: String = "",
+        checked: Boolean = false,
+        onAccepted: (() -> Unit)? = null,
+    ) {
+        submit(event, node, value, checked, null, onAccepted)
     }
 
     /** Find a named element in the view without exposing its renderer handle. */
@@ -68,7 +74,14 @@ class EventBridge(
         submit(event, node, "", false, encode(value).encodeToByteArray())
     }
 
-    private fun submit(event: UShort, node: UInt, value: String, checked: Boolean, json: ByteArray?) {
+    private fun submit(
+        event: UShort,
+        node: UInt,
+        value: String,
+        checked: Boolean,
+        json: ByteArray?,
+        onAccepted: (() -> Unit)? = null,
+    ) {
         val record = store.record(node) ?: return
         val reference = record.actions[event] ?: return
         val name = Names.eventId[event]?.lowercase() ?: return
@@ -89,7 +102,16 @@ class EventBridge(
             checked, record.parent ?: 0u, record.state, json)
         scope.launch {
             try {
-                core.trigger(reference, input)?.let { store.receive(it) }
+                val errorCountBefore = store.errors.size
+                val reply = core.trigger(reference, input)
+                if (reply == null) {
+                    onAccepted?.invoke()
+                } else {
+                    val applied = store.receive(reply)
+                    if (applied && store.errors.size == errorCountBefore) {
+                        onAccepted?.invoke()
+                    }
+                }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (error: Exception) {

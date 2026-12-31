@@ -1,6 +1,9 @@
 //! Run the shared Accordion executable specification against the live Web host.
 
-use std::time::Duration;
+use std::{
+    future::{ready, Future},
+    time::Duration,
+};
 
 use foundation_browser::Page;
 use foundation_core::valtron::block_on_future_scoped;
@@ -117,7 +120,7 @@ impl WebAccordion<'_> {
 }
 
 impl Panel for WebAccordion<'_> {
-    fn click(&mut self, name: &str) {
+    fn click(&mut self, name: &str) -> impl Future<Output = ()> {
         self.wait_for_element(name);
         if self.is_enabled(name) {
             self.arm_mutation_watch();
@@ -129,18 +132,24 @@ impl Panel for WebAccordion<'_> {
                 .eval(&format!("document.getElementById('{name}')?.click()"));
             self.settle();
         }
+        ready(())
     }
 
-    fn enable_motion(&mut self) {}
-
-    fn angle(&self, _name: &str) -> Option<f32> {
-        None
+    fn enable_motion(&mut self) -> impl Future<Output = ()> {
+        ready(())
     }
 
-    fn advance(&mut self, _duration: Duration) {}
+    fn angle(&self, _name: &str) -> impl Future<Output = Option<f32>> {
+        ready(None)
+    }
 
-    fn focus(&mut self, name: &str) -> bool {
-        self.page
+    fn advance(&mut self, _duration: Duration) -> impl Future<Output = ()> {
+        ready(())
+    }
+
+    fn focus(&mut self, name: &str) -> impl Future<Output = bool> {
+        let focused = self
+            .page
             .eval(&format!(
                 "(() => {{ \
                     const el = document.getElementById('{name}'); \
@@ -151,10 +160,11 @@ impl Panel for WebAccordion<'_> {
             ))
             .ok()
             .and_then(|v| v.as_bool())
-            .unwrap_or(false)
+            .unwrap_or(false);
+        ready(focused)
     }
 
-    fn key(&mut self, key: &str) {
+    fn key(&mut self, key: &str) -> impl Future<Output = ()> {
         let mapped = match key {
             "escape" => "Escape",
             "enter" => "Enter",
@@ -164,26 +174,29 @@ impl Panel for WebAccordion<'_> {
             "up" => "ArrowUp",
             other => other,
         };
-        let target = self
-            .focused()
+        let target = block_on_future_scoped(self.focused())
             .map_or_else(|| "body".to_owned(), |id| format!("#{id}"));
         self.page
             .locator(&target)
             .press(mapped)
             .unwrap_or_else(|e| panic!("Press {mapped} on {target}: {e}"));
         self.settle();
+        ready(())
     }
 
-    fn focused(&mut self) -> Option<String> {
-        self.page
+    fn focused(&mut self) -> impl Future<Output = Option<String>> {
+        let active = self
+            .page
             .eval("document.activeElement?.id || null")
             .ok()
             .and_then(|v| v.as_str().map(str::to_owned))
-            .filter(|id| !id.is_empty())
+            .filter(|id| !id.is_empty());
+        ready(active)
     }
 
-    fn text(&mut self, name: &str) -> Option<String> {
-        self.page
+    fn text(&mut self, name: &str) -> impl Future<Output = Option<String>> {
+        let value = self
+            .page
             .eval(&format!(
                 "(() => {{ \
                     const el = document.getElementById('{name}'); \
@@ -196,10 +209,11 @@ impl Panel for WebAccordion<'_> {
                 }})()"
             ))
             .ok()
-            .and_then(|v| v.as_str().map(str::to_owned))
+            .and_then(|v| v.as_str().map(str::to_owned));
+        ready(value)
     }
 
-    fn image(&self, name: &str) -> Option<String> {
+    fn image(&self, name: &str) -> impl Future<Output = Option<String>> {
         let src = self
             .page
             .eval(&format!(
@@ -212,20 +226,25 @@ impl Panel for WebAccordion<'_> {
                 }})()"
             ))
             .ok()
-            .and_then(|v| v.as_str().map(str::to_owned))?;
-        let trimmed = src.trim();
-        if trimmed.is_empty() {
-            return None;
-        }
-        let stem = trimmed
-            .rsplit('/')
-            .next()
-            .unwrap_or(trimmed)
-            .trim_end_matches(".svg");
-        Some(stem.to_owned())
+            .and_then(|v| v.as_str().map(str::to_owned));
+        let stem = src.and_then(|value| {
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                return None;
+            }
+            Some(
+                trimmed
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(trimmed)
+                    .trim_end_matches(".svg")
+                    .to_owned(),
+            )
+        });
+        ready(stem)
     }
 
-    fn bounds(&self, name: &str) -> Option<Rect> {
+    fn bounds(&mut self, name: &str) -> impl Future<Output = Option<Rect>> {
         let val = self
             .page
             .eval(&format!(
@@ -239,19 +258,23 @@ impl Panel for WebAccordion<'_> {
                     return {{ x: r.left, y: r.top, width: r.width, height: r.height }}; \
                 }})()"
             ))
-            .ok()?;
-        let obj = val.as_object()?;
-        #[allow(clippy::cast_possible_truncation)]
-        Some(Rect {
-            x: obj.get("x")?.as_f64()? as f32,
-            y: obj.get("y")?.as_f64()? as f32,
-            width: obj.get("width")?.as_f64()? as f32,
-            height: obj.get("height")?.as_f64()? as f32,
-        })
+            .ok();
+        let rect = val.and_then(|v| {
+            let obj = v.as_object()?;
+            #[allow(clippy::cast_possible_truncation)]
+            Some(Rect {
+                x: obj.get("x")?.as_f64()? as f32,
+                y: obj.get("y")?.as_f64()? as f32,
+                width: obj.get("width")?.as_f64()? as f32,
+                height: obj.get("height")?.as_f64()? as f32,
+            })
+        });
+        ready(rect)
     }
 
-    fn expanded(&self, name: &str) -> Option<bool> {
-        self.page
+    fn expanded(&mut self, name: &str) -> impl Future<Output = Option<bool>> {
+        let state = self
+            .page
             .eval(&format!(
                 "(() => {{ \
                     const el = document.getElementById('{name}'); \
@@ -265,11 +288,13 @@ impl Panel for WebAccordion<'_> {
                 }})()"
             ))
             .ok()
-            .and_then(|v| v.as_bool())
+            .and_then(|v| v.as_bool());
+        ready(state)
     }
 
-    fn selected(&self, name: &str) -> Option<bool> {
-        self.page
+    fn selected(&mut self, name: &str) -> impl Future<Output = Option<bool>> {
+        let state = self
+            .page
             .eval(&format!(
                 "(() => {{ \
                     const el = document.getElementById('{name}'); \
@@ -284,11 +309,13 @@ impl Panel for WebAccordion<'_> {
                 }})()"
             ))
             .ok()
-            .and_then(|v| v.as_bool())
+            .and_then(|v| v.as_bool());
+        ready(state)
     }
 
-    fn checked(&self, name: &str) -> Option<bool> {
-        self.page
+    fn checked(&mut self, name: &str) -> impl Future<Output = Option<bool>> {
+        let state = self
+            .page
             .eval(&format!(
                 "(() => {{ \
                     const el = document.getElementById('{name}'); \
@@ -307,14 +334,16 @@ impl Panel for WebAccordion<'_> {
                 }})()"
             ))
             .ok()
-            .and_then(|v| v.as_bool())
+            .and_then(|v| v.as_bool());
+        ready(state)
     }
 
-    fn outlined(&mut self, name: &str) -> bool {
-        self.outline_color(name).is_some()
+    fn outlined(&mut self, name: &str) -> impl Future<Output = bool> {
+        let outlined = block_on_future_scoped(self.outline_color(name)).is_some();
+        ready(outlined)
     }
 
-    fn outline_color(&mut self, name: &str) -> Option<[u8; 4]> {
+    fn outline_color(&mut self, name: &str) -> impl Future<Output = Option<[u8; 4]>> {
         let color = self
             .page
             .eval(&format!(
@@ -327,11 +356,11 @@ impl Panel for WebAccordion<'_> {
                 }})()"
             ))
             .ok()
-            .and_then(|v| v.as_str().map(str::to_owned))?;
-        Self::parse_rgba(&color)
+            .and_then(|v| v.as_str().map(str::to_owned));
+        ready(color.as_deref().and_then(Self::parse_rgba))
     }
 
-    fn fills(&mut self, name: &str) -> Vec<[u8; 4]> {
+    fn fills(&mut self, name: &str) -> impl Future<Output = Vec<[u8; 4]>> {
         let Some(color) = self
             .page
             .eval(&format!(
@@ -344,13 +373,13 @@ impl Panel for WebAccordion<'_> {
             .ok()
             .and_then(|v| v.as_str().map(str::to_owned))
         else {
-            return Vec::new();
+            return ready(Vec::new());
         };
-        Self::parse_rgba(&color).into_iter().collect()
+        ready(Self::parse_rgba(&color).into_iter().collect())
     }
 }
 
-fn run_web_case(run: impl FnOnce(&mut Steps<WebAccordion<'_>>)) {
+fn run_web_case(run: impl FnOnce(&Page<'_>)) {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();
     run_browser(app, ctx, |_, page, address| {
@@ -359,10 +388,7 @@ fn run_web_case(run: impl FnOnce(&mut Steps<WebAccordion<'_>>)) {
         wait_until_ready(page);
         click(page, "Accordion");
         read(page, "panel-title", "Accordion");
-        let driver = WebAccordion { page };
-        driver.settle();
-        let mut steps = Steps(driver);
-        run(&mut steps);
+        run(page);
     });
 }
 
@@ -371,7 +397,12 @@ macro_rules! web_cases {
         $(
             #[test]
             fn $name() {
-                run_web_case(|steps| steps.$name());
+                run_web_case(|page| {
+                    let driver = WebAccordion { page };
+                    driver.settle();
+                    let mut steps = Steps(driver);
+                    block_on_future_scoped(steps.$name());
+                });
             }
         )+
     };

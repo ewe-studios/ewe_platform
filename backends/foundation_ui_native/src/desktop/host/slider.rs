@@ -8,13 +8,13 @@ use foundation_ui::shared::slider::{
 };
 use foundation_ui_wire::NodeKind;
 use gpui::{
-    AccessibleAction, AnyElement, Bounds, BoxShadow, Context, Div, InteractiveElement, IntoElement,
-    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
-    Point, Rgba, Role, Stateful, StatefulInteractiveElement, Styled, Window, canvas, div, fill,
-    hsla, linear_color_stop, linear_gradient, point, px, relative, rgb, size, white,
+    canvas, div, fill, hsla, linear_color_stop, linear_gradient, point, px, relative, rgb, size,
+    white, AccessibleAction, AnyElement, Bounds, BoxShadow, Context, Div, InteractiveElement,
+    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement, Pixels, Point, Rgba, Role, Stateful, StatefulInteractiveElement, Styled, Window,
 };
 
-use super::{ButtonFocusKey, DesktopNode, Surface, render_error, style};
+use super::{render_error, style, ButtonFocusKey, DesktopNode, Surface};
 
 type TrackBounds = Rc<Cell<Option<Bounds<Pixels>>>>;
 
@@ -533,42 +533,92 @@ fn bind_pointer(
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |surface, event: &MouseDownEvent, window, cx| {
-                if surface.pending {
-                    return;
-                }
                 let Some(fraction) = fraction_at(start_bounds.get(), event.position, vertical)
                 else {
                     return;
                 };
-                let Some(target) = nearest(&start_targets, range, scale, fraction) else {
+                let Some(target) = nearest(&start_targets, range, scale, fraction).cloned() else {
                     return;
                 };
+                let is_hsla = hsla_track_kind(&target).is_some();
+                if surface.pending && !is_hsla {
+                    return;
+                }
                 let Some(value) = target.slider_value() else {
                     return;
                 };
                 if target.change_action().is_some() {
-                    surface.slider_drag = Some((
-                        ButtonFocusKey::from(target),
-                        SliderDrag::begin_scaled(range, scale, value, fraction),
-                    ));
+                    let mut drag = SliderDrag::begin_scaled(range, scale, value, fraction);
+                    let key = ButtonFocusKey::from(&target);
+                    if is_hsla {
+                        if let Some(requested) = drag.preview().filter(|&v| v != value) {
+                            drag.set_committed(requested);
+                            if surface.pending {
+                                if let Some(name) = target.name() {
+                                    surface.pending_live_change =
+                                        Some((name.to_owned(), requested.to_string()));
+                                }
+                            } else {
+                                dispatch(surface, &target, requested, window, cx);
+                            }
+                        }
+                    }
+                    surface.slider_drag = Some((key, drag));
                     surface.focus_node(target.id(), window, cx);
                     cx.notify();
                 }
             }),
         )
-        .on_mouse_move(cx.listener(move |surface, event: &MouseMoveEvent, _, cx| {
-            if let Some((key, drag)) = surface.slider_drag.as_mut() {
-                if event.dragging() && active_thumb(&move_targets, key).is_some() {
-                    if let Some(fraction) = fraction_at(move_bounds.get(), event.position, vertical)
-                    {
-                        let before = drag.preview();
-                        if drag.move_to(fraction) != before {
-                            cx.notify();
+        .on_mouse_move(
+            cx.listener(move |surface, event: &MouseMoveEvent, window, cx| {
+                let live_update = {
+                    if let Some((key, drag)) = surface.slider_drag.as_mut() {
+                        if event.dragging() && active_thumb(&move_targets, key).is_some() {
+                            if let Some(fraction) =
+                                fraction_at(move_bounds.get(), event.position, vertical)
+                            {
+                                let before = drag.preview();
+                                if drag.move_to(fraction) != before {
+                                    let requested = drag.preview();
+                                    let target = active_thumb(&move_targets, key).cloned();
+                                    if let (Some(target), Some(requested)) = (target, requested) {
+                                        if hsla_track_kind(&target).is_some() {
+                                            drag.set_committed(requested);
+                                            Some((target, requested))
+                                        } else {
+                                            None
+                                        }
+                                    } else {
+                                        None
+                                    }
+                                } else {
+                                    None
+                                }
+                            } else {
+                                None
+                            }
+                        } else {
+                            None
                         }
+                    } else {
+                        None
                     }
+                };
+                if let Some((target, requested)) = live_update {
+                    if surface.pending {
+                        if let Some(name) = target.name() {
+                            surface.pending_live_change =
+                                Some((name.to_owned(), requested.to_string()));
+                        }
+                    } else {
+                        dispatch(surface, &target, requested, window, cx);
+                    }
+                    cx.notify();
+                } else if surface.slider_drag.is_some() && event.dragging() {
+                    cx.notify();
                 }
-            }
-        }))
+            }),
+        )
         .on_mouse_up(
             MouseButton::Left,
             cx.listener(move |surface, event: &MouseUpEvent, window, cx| {
@@ -660,12 +710,19 @@ fn release(
         .slider_drag
         .as_ref()
         .and_then(|(key, _)| active_thumb(nodes, key))
+        .cloned()
     else {
         return;
     };
     if let Some((_, mut drag)) = surface.slider_drag.take() {
         if let Some(requested) = fraction.and_then(|position| drag.release(position)) {
-            dispatch(surface, target, requested, window, cx);
+            if surface.pending && hsla_track_kind(&target).is_some() {
+                if let Some(name) = target.name() {
+                    surface.pending_live_change = Some((name.to_owned(), requested.to_string()));
+                }
+            } else {
+                dispatch(surface, &target, requested, window, cx);
+            }
         }
         cx.notify();
     }

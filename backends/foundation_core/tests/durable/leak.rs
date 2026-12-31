@@ -3,7 +3,7 @@
 use std::sync::{Arc, Weak};
 
 use foundation_context::Ctx;
-use foundation_core::durable::{DurableStream, DurableStreamVfs, MemoryVfs};
+use foundation_core::durable::streams::{DurableStream, DurableStreamVfs, MemoryVfs};
 
 #[test]
 fn given_a_store_in_its_context_when_the_context_drops_then_the_vfs_drops() {

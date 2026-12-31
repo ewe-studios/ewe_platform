@@ -15,11 +15,11 @@ use core::future::Future;
 use core::pin::Pin;
 use foundation_compact::time::unix_millis;
 use foundation_context::Ctx;
-use foundation_core::durable::shared::sql::block::{
+use foundation_core::durable::streams::shared::sql::block::{
     decode_index, encode_block, extract_range, payload_range, read_header, BLOCK_ENTRY_BYTES,
     BLOCK_HEADER_BYTES,
 };
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     DurableStreamVfs, Notifier, NotifierRef, StreamName, VfsEntry, VfsError, VfsFuture, VfsMeta,
     VfsOffset,
 };
@@ -1303,7 +1303,9 @@ fn object_error(error: ObjectError) -> VfsError {
     }
 }
 
-fn block_error(error: foundation_core::durable::shared::sql::block::BlockError) -> VfsError {
+fn block_error(
+    error: foundation_core::durable::streams::shared::sql::block::BlockError,
+) -> VfsError {
     VfsError::Io(Box::new(error))
 }
 

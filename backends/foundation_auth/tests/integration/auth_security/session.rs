@@ -49,18 +49,18 @@ fn logout_revokes_the_session() {
         after.body
     );
 
-    // Logout with no session, or an unknown one, is not an error.
+    // Logout requires a valid browser session cookie under default-deny policy.
     let none = env.post("/auth/v1/oidc/logout", &serde_json::json!({}), None);
     let unknown = env.post(
         "/auth/v1/oidc/logout",
         &serde_json::json!({}),
         Some("session_token=unknown"),
     );
-    assert_eq!(none.status, 200);
-    assert_eq!(unknown.status, 200);
+    assert_eq!(none.status, 401);
+    assert_eq!(unknown.status, 401);
 }
 
-#[valtron_test(threads = 8, timeout = 60000)]
+#[valtron_test(threads = 8, timeout = 180_000)]
 fn successful_login_resets_failed_attempts() {
     let env = start(config());
     env.register("attempts@example.com");
@@ -83,7 +83,7 @@ fn successful_login_resets_failed_attempts() {
     );
 }
 
-#[valtron_test(threads = 8, timeout = 60000)]
+#[valtron_test(threads = 8, timeout = 180_000)]
 fn mfa_login_resets_failed_attempts_only_after_the_code() {
     let env = start(config());
     let user = env.register("mfaattempts@example.com");

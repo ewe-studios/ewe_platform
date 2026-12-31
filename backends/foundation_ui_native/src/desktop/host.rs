@@ -897,8 +897,9 @@ struct Surface {
     scrollbar_states: scrollbar::ScrollbarStates,
     list_insertion: Option<(u32, bool)>,
     carousel_tracks: carousel_track::Tracks,
-    carousel_swipe: Option<carousel_input::Swipe>,
+    carousel_swipe: carousel_input::Input,
     slider_drag: Option<(ButtonFocusKey, SliderDrag)>,
+    wheel_drag: Option<ButtonFocusKey>,
     divider_drag: Option<layout_input::DividerGesture>,
     hovered_splitter: Option<ButtonFocusKey>,
     hovered_grid_resize: Option<String>,
@@ -912,6 +913,7 @@ struct Surface {
     pending: bool,
     pending_progress: Vec<(String, Arc<()>)>,
     pending_search: Option<search::Request>,
+    pending_live_change: Option<(String, String)>,
     error: Option<String>,
     streams: Option<Rc<DesktopStreams>>,
     stream_tasks: BTreeMap<u32, MountedStream>,
@@ -1030,8 +1032,9 @@ impl Surface {
             scrollbar_states: scrollbar::ScrollbarStates::default(),
             list_insertion: None,
             carousel_tracks: carousel_track::Tracks::default(),
-            carousel_swipe: None,
+            carousel_swipe: carousel_input::Input::default(),
             slider_drag: None,
+            wheel_drag: None,
             divider_drag: None,
             hovered_splitter: None,
             hovered_grid_resize: None,
@@ -1045,6 +1048,7 @@ impl Surface {
             pending: false,
             pending_progress: Vec::new(),
             pending_search: None,
+            pending_live_change: None,
             error: None,
             streams: None,
             stream_tasks: BTreeMap::new(),
@@ -1511,6 +1515,27 @@ impl Surface {
                         }
                         if let Some((search, value)) = edit {
                             search.send_latest(surface, value, window, cx);
+                        }
+                        if !surface.pending {
+                            if let Some((name, value)) = surface.pending_live_change.take() {
+                                if let Some((action, input)) =
+                                    tabs_focus::find_control(surface.view.root(), &name).and_then(
+                                        |node| {
+                                            if node.kind() == NodeKind::SLIDER {
+                                                value
+                                                    .parse::<u32>()
+                                                    .ok()
+                                                    .and_then(|v| node.slider_action(v))
+                                            } else {
+                                                node.change_value_action(value)
+                                            }
+                                        },
+                                    )
+                                {
+                                    let action = action.to_owned();
+                                    surface.activate(action, input, window, cx);
+                                }
+                            }
                         }
                         if let Some(action) = copy {
                             action.accepted(surface, window, cx);
@@ -4241,7 +4266,7 @@ fn render_stack_node<'a>(
         return carousel_track::viewport(view, node, surface, scope, cx);
     }
     let view = carousel_track::place(view, node, surface, viewport);
-    let mut view = carousel_input::attach(view, node, cx);
+    let mut view = carousel_input::attach(view, node, direction, cx);
     if super::keyboard::has_class(node, "pressable") {
         view = interactive::pressable(view, node, surface, cx);
     }

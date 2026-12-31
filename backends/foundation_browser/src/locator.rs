@@ -16,12 +16,24 @@
 use std::time::Duration;
 
 use foundation_context::Ctx;
+use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::browser::Page;
 use crate::error::{BrowserError, Result};
 use crate::geometry::Rect;
 use crate::pause::{pause, WaitConfig};
+
+/// Proof recorded by a capture-phase listener that a trusted click reached the page.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct TrustedEventProof {
+    /// Whether the browser marked the event `isTrusted === true`.
+    pub trusted: bool,
+    /// Event type observed (for example, `"click"` or `"pointerdown"`).
+    pub event_type: String,
+    /// Concise descriptor of the element that received the event.
+    pub target_descriptor: String,
+}
 
 /// An element handle addressed by CSS selector (resolved lazily per operation).
 pub struct Locator<'p> {
@@ -181,19 +193,149 @@ impl<'p> Locator<'p> {
         Ok(v.as_bool().unwrap_or(false))
     }
 
-    /// Click the element (trusted mouse press+release at its centre).
+    /// Verify that the element is visible and unobstructed at viewport point `(x, y)`.
+    ///
+    /// Uses `Element.checkVisibility()` and `document.elementFromPoint(x, y)` (piercing
+    /// open shadow roots) and fails fast with [`BrowserError::Obstructed`] when an overlay
+    /// or visibility rule blocks the target.
+    ///
+    /// # Errors
+    /// Returns [`BrowserError::SelectorNotFound`], [`BrowserError::Obstructed`], or an evaluate error.
+    pub fn verify_hit_target(&self, x: f64, y: f64) -> Result<()> {
+        let value = self.page.eval(&format!(
+            r"(() => {{
+                const describe = (node) => {{
+                    if (!node || !node.tagName) return 'none';
+                    let out = node.tagName.toLowerCase();
+                    if (node.id) out += '#' + node.id;
+                    if (node.classList && node.classList.length > 0) {{
+                        out += '.' + Array.from(node.classList).slice(0, 3).join('.');
+                    }}
+                    return out;
+                }};
+                const el = document.querySelector({sel});
+                if (!el) return {{ status: 'missing' }};
+                const style = getComputedStyle(el);
+                const visible = typeof el.checkVisibility === 'function'
+                    ? el.checkVisibility({{ checkOpacity: true, checkVisibilityCSS: true }})
+                    : (style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0');
+                if (!visible) {{
+                    return {{ status: 'obstructed', by: 'hidden (' + describe(el) + ')' }};
+                }}
+                let hit = document.elementFromPoint({x}, {y});
+                let guard = 0;
+                while (hit && hit !== el && !el.contains(hit) && hit.shadowRoot && guard < 16) {{
+                    const deeper = hit.shadowRoot.elementFromPoint({x}, {y});
+                    if (!deeper || deeper === hit) break;
+                    hit = deeper;
+                    guard++;
+                }}
+                if (!hit) {{
+                    return {{ status: 'obstructed', by: 'outside-viewport' }};
+                }}
+                if (hit === el || el.contains(hit)) {{
+                    return {{ status: 'ok' }};
+                }}
+                return {{ status: 'obstructed', by: describe(hit) }};
+            }})()",
+            sel = self.sel(),
+            x = x,
+            y = y,
+        ))?;
+        match value.get("status").and_then(Value::as_str) {
+            Some("ok") => Ok(()),
+            Some("missing") => Err(BrowserError::SelectorNotFound(self.selector.clone())),
+            Some("obstructed") => Err(BrowserError::Obstructed {
+                selector: self.selector.clone(),
+                x,
+                y,
+                obstructed_by: value
+                    .get("by")
+                    .and_then(Value::as_str)
+                    .unwrap_or("unknown")
+                    .to_string(),
+            }),
+            _ => Err(BrowserError::Protocol {
+                code: 0,
+                message: format!("unexpected hit-test response for `{}`", self.selector),
+            }),
+        }
+    }
+
+    /// Click the element (trusted mouse press+release at its centre) after verifying
+    /// visibility and hit-target freedom from obstruction.
+    ///
+    /// # Errors
+    /// [`BrowserError::SelectorNotFound`], [`BrowserError::Obstructed`], or a protocol error.
+    pub fn click(&self) -> Result<()> {
+        let (x, y) = self.bounding_box()?.center();
+        self.verify_hit_target(x, y)?;
+        self.page.backend().click_at(x, y)
+    }
+
+    /// Click the element at its centre without pre-flight obstruction verification.
     ///
     /// # Errors
     /// [`BrowserError::SelectorNotFound`] or a protocol error.
-    pub fn click(&self) -> Result<()> {
+    pub fn click_unchecked(&self) -> Result<()> {
         let (x, y) = self.bounding_box()?.center();
         self.page.backend().click_at(x, y)
     }
 
-    /// Click at an offset in CSS pixels from the top left of the element.
+    /// Click the element after verifying hit-target freedom and prove via a capture-phase
+    /// listener that the browser delivered a trusted pointer event.
     ///
     /// # Errors
-    /// The element is absent, the offset is outside its bounds, or input fails.
+    /// [`BrowserError::SelectorNotFound`], [`BrowserError::Obstructed`], or a protocol error.
+    pub fn click_with_proof(&self) -> Result<TrustedEventProof> {
+        let (x, y) = self.bounding_box()?.center();
+        self.verify_hit_target(x, y)?;
+        self.page.eval(
+            r"(() => {
+                globalThis.__eweLastClickProof = null;
+                const describe = (node) => {
+                    if (!node || !node.tagName) return 'none';
+                    let out = node.tagName.toLowerCase();
+                    if (node.id) out += '#' + node.id;
+                    return out;
+                };
+                window.addEventListener('click', (ev) => {
+                    globalThis.__eweLastClickProof = {
+                        trusted: ev.isTrusted === true,
+                        event_type: ev.type,
+                        target_descriptor: describe(ev.target),
+                    };
+                }, { capture: true, once: true });
+            })()",
+        )?;
+        self.page.backend().click_at(x, y)?;
+        let proof_val = self.page.eval("globalThis.__eweLastClickProof")?;
+        if proof_val.is_null() {
+            return Err(BrowserError::Assertion {
+                selector: self.selector.clone(),
+                expected: "a capture-phase trusted click event".into(),
+                actual: "no click event observed".into(),
+            });
+        }
+        let proof: TrustedEventProof = serde_json::from_value(proof_val)?;
+        if !proof.trusted {
+            return Err(BrowserError::Assertion {
+                selector: self.selector.clone(),
+                expected: "event.isTrusted === true".into(),
+                actual: format!(
+                    "untrusted {} on {}",
+                    proof.event_type, proof.target_descriptor
+                ),
+            });
+        }
+        Ok(proof)
+    }
+
+    /// Click at an offset in CSS pixels from the top left of the element after
+    /// verifying hit-target freedom at that offset.
+    ///
+    /// # Errors
+    /// The element is absent, the offset is outside its bounds, obstructed, or input fails.
     pub fn click_at_offset(&self, x: f64, y: f64) -> Result<()> {
         let rect = self.bounding_box()?;
         if !((0.0..rect.width).contains(&x) && (0.0..rect.height).contains(&y)) {
@@ -203,7 +345,10 @@ impl<'p> Locator<'p> {
                 actual: format!("({x}, {y}) in {} by {} pixels", rect.width, rect.height),
             });
         }
-        self.page.backend().click_at(rect.x + x, rect.y + y)
+        let abs_x = rect.x + x;
+        let abs_y = rect.y + y;
+        self.verify_hit_target(abs_x, abs_y)?;
+        self.page.backend().click_at(abs_x, abs_y)
     }
 
     /// Move the pointer to the element's centre (trusted).

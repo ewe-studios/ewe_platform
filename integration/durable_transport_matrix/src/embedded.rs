@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     wire, AppendKind, AppendOutcome, AppendRequest, BadRequestKind, Chunk, CloseRequest,
     ContentType, CreateOutcome, CreateSpec, DurableService, DurableStream, Expiry, ForkSpec,
     MemoryVfs, Producer as StoreProducer, ProducerId, ReadFrom, ReadLimit, ReadPage, ReadRequest,

@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use foundation_context::{Clock, Ctx, SystemTime};
-use foundation_core::durable::{wire, StreamOffset, VfsOffset};
+use foundation_core::durable::streams::{wire, StreamOffset, VfsOffset};
 #[cfg(feature = "native-drivers")]
 use foundation_core::valtron::timer;
 

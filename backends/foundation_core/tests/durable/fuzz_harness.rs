@@ -5,7 +5,7 @@
 //! returns a typed [`StoreError`].
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     wire, AppendRequest, BadRequestKind, Chunk, ContentType, CreateSpec, DurableStream,
     DurableStreams, Expiry, MemoryVfs, Producer, ProducerId, ReadFrom, ReadLimit, ReadRequest,
     StoreError, StreamName, StreamOffset, StreamSeq,

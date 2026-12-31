@@ -19,27 +19,118 @@ use crate::accessibility::{
 };
 use crate::backend::Backend;
 use crate::browser::{BrowserRequest, BrowserScriptError, RequestRecording};
-use crate::cdp::attach_page;
+use crate::cdp::context::{grant_permissions_in_context, BrowserContextId};
+use crate::cdp::fetch::{FetchConfig, NetworkInterceptor};
+use crate::cdp::{attach_page, attach_page_in_context};
 use crate::error::{BrowserError, Result};
 use crate::geometry::Rect;
 use crate::jsonrpc::{RpcEngine, WireProtocol};
 use crate::overlay_scan::{OverlayConfig, OverlayFindingMarker, OverlayState, OVERLAY_JS};
+use crate::pause::{pause, WaitConfig};
 use crate::screenshots::{
-    decode_png_dimensions, normalize_clip, ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
+    capture_with_stability_bracket, decode_png_dimensions, normalize_clip, LayoutSnapshot,
+    ScreenshotCapture, ScreenshotLimits, ScreenshotMode,
 };
 use crate::snapshot_dom::{
     parse_snapshot_dom, ProbeHitTestResult, ProbeStylesheetResult, ProbeWordRectsResult,
     SnapshotDom, SnapshotDomLimits, NATIVES_STASH_JS, SNAPSHOT_PROBE_JS,
 };
 
-/// A CDP page backend: a borrowed engine + the attached `sessionId`.
+/// Configuration for automatic retry of `Runtime.evaluate` when page navigation
+/// destroys the active JavaScript execution context.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EvalRetryConfig {
+    /// Maximum number of retries on transient execution-context destruction. Default: 1.
+    pub max_retries: u32,
+    /// Clock wait interval between retries. Default: 50 ms.
+    pub retry_delay: Duration,
+}
+
+impl Default for EvalRetryConfig {
+    fn default() -> Self {
+        Self {
+            max_retries: 1,
+            retry_delay: Duration::from_millis(50),
+        }
+    }
+}
+
+impl EvalRetryConfig {
+    /// Set the maximum retry count on transient context-destruction errors.
+    #[must_use]
+    pub const fn with_max_retries(mut self, retries: u32) -> Self {
+        self.max_retries = retries;
+        self
+    }
+
+    /// Set the wait interval between retries.
+    #[must_use]
+    pub const fn with_retry_delay(mut self, delay: Duration) -> Self {
+        self.retry_delay = delay;
+        self
+    }
+
+    /// Return whether `err` represents a transient navigation context destruction.
+    #[must_use]
+    pub fn is_transient_context_error(err: &BrowserError) -> bool {
+        let BrowserError::Protocol { message, .. } = err else {
+            return false;
+        };
+        message.contains("Cannot find context with specified id")
+            || message.contains("Execution context was destroyed")
+            || message.contains("Inspected target navigated or closed")
+    }
+
+    /// Execute `op`, retrying up to `self.max_retries` on transient context destruction.
+    ///
+    /// # Errors
+    /// Returns the first non-transient error or the final error after retries exhaust.
+    pub fn run<T>(&self, ctx: &Ctx, mut op: impl FnMut() -> Result<T>) -> Result<T> {
+        let wait = WaitConfig::default();
+        let mut attempt: u32 = 0;
+        loop {
+            match op() {
+                Ok(value) => return Ok(value),
+                Err(err)
+                    if attempt < self.max_retries && Self::is_transient_context_error(&err) =>
+                {
+                    attempt = attempt.saturating_add(1);
+                    if !self.retry_delay.is_zero() {
+                        pause(ctx, self.retry_delay, &wait);
+                    }
+                }
+                Err(err) => return Err(err),
+            }
+        }
+    }
+}
+
+/// A CDP page backend: a borrowed engine + the attached `targetId` and `sessionId`.
 pub(crate) struct CdpBackend<'e> {
     engine: &'e RpcEngine,
+    target_id: String,
     session: String,
+    browser_context_id: Option<BrowserContextId>,
     ctx: &'e Ctx,
     navigate_timeout: Duration,
+    eval_retry: EvalRetryConfig,
     drain_script_errors: Box<dyn Fn() -> Vec<BrowserScriptError> + 'e>,
     script_errors: Mutex<Vec<BrowserScriptError>>,
+}
+
+impl Drop for CdpBackend<'_> {
+    fn drop(&mut self) {
+        if self.engine.closed_reason().is_some() {
+            return;
+        }
+        if let Err(error) = self.engine.call(
+            "Target.closeTarget",
+            json!({ "targetId": self.target_id }),
+            None,
+        ) {
+            tracing::debug!(%error, target = %self.target_id, "Failed to close CDP target on CdpBackend drop");
+        }
+    }
 }
 
 impl<'e> CdpBackend<'e> {
@@ -51,14 +142,42 @@ impl<'e> CdpBackend<'e> {
         ctx: &'e Ctx,
         navigate_timeout: Duration,
     ) -> Result<Self> {
-        Self::for_session(engine, ctx, navigate_timeout, attach_page(engine)?)
+        let target = attach_page(engine)?;
+        Self::for_session(
+            engine,
+            ctx,
+            navigate_timeout,
+            target.target_id,
+            target.session_id,
+            None,
+        )
+    }
+
+    /// Create a fresh page target inside an isolated `BrowserContext` and attach a flattened session.
+    pub(crate) fn attach_in_context(
+        engine: &'e RpcEngine,
+        ctx: &'e Ctx,
+        navigate_timeout: Duration,
+        context_id: BrowserContextId,
+    ) -> Result<Self> {
+        let target = attach_page_in_context(engine, &context_id)?;
+        Self::for_session(
+            engine,
+            ctx,
+            navigate_timeout,
+            target.target_id,
+            target.session_id,
+            Some(context_id),
+        )
     }
 
     pub(crate) fn for_session(
         engine: &'e RpcEngine,
         ctx: &'e Ctx,
         navigate_timeout: Duration,
+        target_id: String,
         session: String,
+        browser_context_id: Option<BrowserContextId>,
     ) -> Result<Self> {
         engine.call(
             "Page.setLifecycleEventsEnabled",
@@ -92,12 +211,56 @@ impl<'e> CdpBackend<'e> {
             });
         Ok(Self {
             engine,
+            target_id,
             session,
+            browser_context_id,
             ctx,
             navigate_timeout,
+            eval_retry: EvalRetryConfig::default(),
             drain_script_errors,
             script_errors: Mutex::new(Vec::new()),
         })
+    }
+
+    fn read_layout_snapshot(&self) -> Result<LayoutSnapshot> {
+        let value = self.evaluate(
+            r"(() => {
+                const de = document.documentElement;
+                const rev = (globalThis.__primalFrames && Number(globalThis.__primalFrames.count)) || 0;
+                return {
+                    scroll_x: window.scrollX || 0,
+                    scroll_y: window.scrollY || 0,
+                    doc_width: (de && de.scrollWidth) || window.innerWidth || 0,
+                    doc_height: (de && de.scrollHeight) || window.innerHeight || 0,
+                    viewport_width: window.innerWidth || 0,
+                    viewport_height: window.innerHeight || 0,
+                    frame_revision: rev
+                };
+            })()",
+        )?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    fn evaluate_once(&self, expression: &str) -> Result<Value> {
+        let res = self.call(
+            "Runtime.evaluate",
+            json!({ "expression": expression, "returnByValue": true, "awaitPromise": true }),
+        )?;
+        if let Some(details) = res.get("exceptionDetails") {
+            return Err(BrowserError::Protocol {
+                code: 0,
+                message: details
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .unwrap_or("evaluate threw")
+                    .to_string(),
+            });
+        }
+        Ok(res
+            .get("result")
+            .and_then(|r| r.get("value"))
+            .cloned()
+            .unwrap_or(Value::Null))
     }
 
     fn ensure_snapshot_probe(&self) -> Result<()> {
@@ -584,25 +747,8 @@ impl Backend for CdpBackend<'_> {
     }
 
     fn evaluate(&self, expression: &str) -> Result<Value> {
-        let res = self.call(
-            "Runtime.evaluate",
-            json!({ "expression": expression, "returnByValue": true, "awaitPromise": true }),
-        )?;
-        if let Some(details) = res.get("exceptionDetails") {
-            return Err(BrowserError::Protocol {
-                code: 0,
-                message: details
-                    .get("text")
-                    .and_then(Value::as_str)
-                    .unwrap_or("evaluate threw")
-                    .to_string(),
-            });
-        }
-        Ok(res
-            .get("result")
-            .and_then(|r| r.get("value"))
-            .cloned()
-            .unwrap_or(Value::Null))
+        self.eval_retry
+            .run(self.ctx, || self.evaluate_once(expression))
     }
 
     fn activate(&self) -> Result<()> {
@@ -611,20 +757,28 @@ impl Backend for CdpBackend<'_> {
     }
 
     fn screenshot_png(&self) -> Result<Vec<u8>> {
-        let res = self.call("Page.captureScreenshot", json!({ "format": "png" }))?;
-        let data =
-            res.get("data")
-                .and_then(Value::as_str)
-                .ok_or_else(|| BrowserError::Protocol {
-                    code: 0,
-                    message: "captureScreenshot returned no data".into(),
+        let limits = ScreenshotLimits::default();
+        let wait_cfg = WaitConfig::default();
+        capture_with_stability_bracket(
+            &limits,
+            || self.read_layout_snapshot(),
+            || {
+                let res = self.call("Page.captureScreenshot", json!({ "format": "png" }))?;
+                let data = res.get("data").and_then(Value::as_str).ok_or_else(|| {
+                    BrowserError::Protocol {
+                        code: 0,
+                        message: "captureScreenshot returned no data".into(),
+                    }
                 })?;
-        base64::engine::general_purpose::STANDARD
-            .decode(data)
-            .map_err(|e| BrowserError::Protocol {
-                code: 0,
-                message: format!("bad base64: {e}"),
-            })
+                base64::engine::general_purpose::STANDARD
+                    .decode(data)
+                    .map_err(|e| BrowserError::Protocol {
+                        code: 0,
+                        message: format!("bad base64: {e}"),
+                    })
+            },
+            |delay| pause(self.ctx, delay, &wait_cfg),
+        )
     }
 
     fn capture_screenshot_mode(
@@ -634,40 +788,46 @@ impl Backend for CdpBackend<'_> {
     ) -> Result<ScreenshotCapture> {
         limits.validate()?;
         let device_scale_factor = self.device_scale_factor()?;
+        let wait_cfg = WaitConfig::default();
 
-        match mode {
-            ScreenshotMode::Viewport => {
-                let (png_bytes, width, height) = self.capture_cdp_png(
-                    json!({
-                        "format": "png",
-                        "captureBeyondViewport": false
-                    }),
-                    limits,
-                )?;
-                Ok(ScreenshotCapture {
-                    mode: mode.clone(),
-                    png_bytes,
-                    width,
-                    height,
-                    device_scale_factor,
-                    clip: None,
-                    tile_count: 1,
-                })
-            }
-            ScreenshotMode::Clip(rect) => {
-                let clip = normalize_clip(*rect)?;
-                self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
-            }
-            ScreenshotMode::FullPage => {
-                let clip = self.full_page_clip(limits)?;
-                self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
-            }
-            ScreenshotMode::Stitched => self.capture_stitched(limits, device_scale_factor),
-            ScreenshotMode::Element { selector } => {
-                let clip = self.resolve_element_clip(selector)?;
-                self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
-            }
-        }
+        capture_with_stability_bracket(
+            limits,
+            || self.read_layout_snapshot(),
+            || match mode {
+                ScreenshotMode::Viewport => {
+                    let (png_bytes, width, height) = self.capture_cdp_png(
+                        json!({
+                            "format": "png",
+                            "captureBeyondViewport": false
+                        }),
+                        limits,
+                    )?;
+                    Ok(ScreenshotCapture {
+                        mode: mode.clone(),
+                        png_bytes,
+                        width,
+                        height,
+                        device_scale_factor,
+                        clip: None,
+                        tile_count: 1,
+                    })
+                }
+                ScreenshotMode::Clip(rect) => {
+                    let clip = normalize_clip(*rect)?;
+                    self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
+                }
+                ScreenshotMode::FullPage => {
+                    let clip = self.full_page_clip(limits)?;
+                    self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
+                }
+                ScreenshotMode::Stitched => self.capture_stitched(limits, device_scale_factor),
+                ScreenshotMode::Element { selector } => {
+                    let clip = self.resolve_element_clip(selector)?;
+                    self.capture_clipped_screenshot(mode, clip, limits, device_scale_factor)
+                }
+            },
+            |delay| pause(self.ctx, delay, &wait_cfg),
+        )
     }
 
     fn click_at(&self, x: f64, y: f64) -> Result<()> {
@@ -698,7 +858,10 @@ impl Backend for CdpBackend<'_> {
         let base = json!({ "key": key, "code": code, "windowsVirtualKeyCode": vk });
         let mut down = base.clone();
         down["type"] = json!("keyDown");
-        if key.chars().count() == 1 {
+        if key == "Enter" {
+            down["text"] = json!("\r");
+            down["unmodifiedText"] = json!("\r");
+        } else if key.chars().count() == 1 {
             down["text"] = json!(key);
         }
         self.call("Input.dispatchKeyEvent", down)?;
@@ -767,6 +930,22 @@ impl Backend for CdpBackend<'_> {
             json!({ "enabled": false }),
         );
         selected.and(reset.map(|_| ()))
+    }
+
+    fn grant_permissions(&self, origin: Option<&str>, permissions: &[&str]) -> Result<()> {
+        if let Some(context_id) = &self.browser_context_id {
+            return grant_permissions_in_context(self.engine, context_id, origin, permissions);
+        }
+        let mut params = json!({ "permissions": permissions });
+        if let Some(origin) = origin {
+            params["origin"] = json!(origin);
+        }
+        self.engine.call("Browser.grantPermissions", params, None)?;
+        Ok(())
+    }
+
+    fn intercept_network(&self, config: &FetchConfig) -> Result<NetworkInterceptor<'_>> {
+        NetworkInterceptor::enable_session(self.engine, &self.session, config)
     }
 }
 

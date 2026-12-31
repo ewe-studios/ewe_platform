@@ -130,8 +130,9 @@ fun LocalEweScreen(
     viewDataAction: String? = null,
     onAttached: (NativeCore, NodeStore) -> Unit = { _, _ -> },
     onViewReady: (EventBridge) -> Unit = {},
+    content: (@Composable (NodeStore, EventBridge, @Composable (UInt, Modifier) -> Unit) -> Unit)? = null,
 ) {
-    EweHost(emptyList(), "Loading…", modifier, theme) { host ->
+    EweHost(emptyList(), "Loading…", modifier, theme, content) { host ->
         val core = createCore()
         host.attach(core, null, viewDataAction = viewDataAction)
         onAttached(core, host.store)

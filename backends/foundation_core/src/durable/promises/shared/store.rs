@@ -3,16 +3,20 @@
 use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::NameLimits;
 use crate::durable::promises::shared::types::{
-    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
-    ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
-    CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest, LockTaskRequest,
-    PauseScheduleRequest, Promise, PromiseId, QuarantineListQuery, QuarantinePage,
-    QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, Schedule,
-    ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, TickSchedulesReport, UpdateDocumentRequest,
+    AncestrySnapshot, ApprovalDecision, ApprovalRequest, AuditDeleteFilter, AuditEventPage,
+    AuditEventQuery, AuditStreamFilter, CancelPromiseRequest, ClearQuarantineRequest,
+    ConsumeApprovalRequest, CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome,
+    CreateScheduleRequest, CreateTaskRequest, DeadLetterPage, DeadLetterQuery,
+    DeleteScheduleRequest, GuardAuditEntry, GuardAuditStatus, LockTaskRequest, OperationalMetrics,
+    OperationalMetricsQuery, PauseScheduleRequest, Promise, PromiseId, PromisePage,
+    PromiseStreamFilter, QuarantineListQuery, QuarantinePage, QuarantineRecord, ReleaseLockRequest,
+    RenewLeaseRequest, ResumeScheduleRequest, Schedule, ScheduleId, ScheduleListQuery,
+    SchedulePage, SettlePromiseRequest, SettleTaskRequest, SignedRequest, TickSchedulesReport,
+    TriggerOutcome, TriggerPromiseRequest, UpdateDocumentRequest,
 };
 use core::future::Future;
 use core::pin::Pin;
+use serde_json::Value as JsonValue;
 
 /// Boxed future returned by [`PromiseStore`] operations.
 pub type PromiseFuture<'a, T> =
@@ -149,4 +153,107 @@ pub trait PromiseStore: Send + Sync {
         ancestry_group_id: &'a str,
         exclude_promise_id: Option<PromiseId>,
     ) -> PromiseFuture<'a, AncestrySnapshot>;
+
+    /// Unblocks a promise awaiting an external trigger and stores its optional trigger payload.
+    fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, TriggerOutcome>;
+
+    /// Aggregates operational promise counts and per-action terminal failures matching `query`.
+    fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, OperationalMetrics>;
+
+    /// Lists dead-letter promises matching `query` in deterministic `(settled_at DESC, id DESC)` order.
+    fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage>;
+
+    /// Lists one bounded page of promises matching `filter` in `(created_at ASC, id ASC)` order.
+    fn list_promises_page(
+        &self,
+        filter: PromiseStreamFilter,
+        cursor: Option<String>,
+    ) -> PromiseFuture<'_, PromisePage>;
+
+    /// Lists one bounded page of audit events matching `filter` with `seq > after_seq` in `seq ASC` order.
+    fn list_audit_page(
+        &self,
+        filter: AuditStreamFilter,
+        after_seq: Option<u64>,
+    ) -> PromiseFuture<'_, AuditEventPage>;
+
+    /// Deletes audit log entries matching `filter` and returns the number of deleted rows.
+    fn delete_audit_logs(&self, filter: AuditDeleteFilter) -> PromiseFuture<'_, u64>;
+
+    /// Polls the oldest claimable task visible to a worker with optional `worker_scope`.
+    fn poll_pending_task_scoped<'a>(
+        &'a self,
+        capabilities: &'a [(String, String)],
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>>;
+
+    /// Reads a promise by identifier while enforcing `worker_scope` isolation.
+    fn get_by_id_scoped<'a>(
+        &'a self,
+        id: PromiseId,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>>;
+
+    /// Reads a promise by unique name while enforcing `worker_scope` isolation.
+    fn get_by_name_scoped<'a>(
+        &'a self,
+        unique_name: &'a str,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>>;
+
+    /// Claims a task exclusively for the signed worker while enforcing `worker_scope` isolation.
+    fn lock_task_scoped<'a>(
+        &'a self,
+        req: SignedRequest<LockTaskRequest>,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Promise>;
+
+    /// Persists a new `Pending` [`ApprovalRequest`].
+    fn create_approval_request(&self, req: ApprovalRequest) -> PromiseFuture<'_, ApprovalRequest>;
+
+    /// Deletes a `Pending` [`ApprovalRequest`] by identifier (rollback on audit or stream failure).
+    fn delete_pending_approval_request<'a>(
+        &'a self,
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, bool>;
+
+    /// Reads an [`ApprovalRequest`] by identifier.
+    fn get_approval_request<'a>(
+        &'a self,
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, Option<ApprovalRequest>>;
+
+    /// Applies a human [`ApprovalDecision`] to a `Pending` approval request.
+    fn decide_approval<'a>(
+        &'a self,
+        approval_id: &'a str,
+        decider_subject: &'a str,
+        decision: ApprovalDecision,
+        now_ms: u64,
+    ) -> PromiseFuture<'a, ApprovalRequest>;
+
+    /// Atomically verifies and transitions an `Approved` request to `Consumed`.
+    fn consume_approval(&self, req: ConsumeApprovalRequest) -> PromiseFuture<'_, ApprovalRequest>;
+
+    /// Persists a new server-boundary [`GuardAuditEntry`].
+    fn record_guard_audit(&self, entry: GuardAuditEntry) -> PromiseFuture<'_, GuardAuditEntry>;
+
+    /// Transitions a `Pending` [`GuardAuditEntry`] to `Succeeded` or `Failed`.
+    fn update_guard_audit_outcome<'a>(
+        &'a self,
+        audit_id: &'a str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+        details: JsonValue,
+    ) -> PromiseFuture<'a, GuardAuditEntry>;
+
+    /// Lists recorded server-boundary [`GuardAuditEntry`] items in ascending timestamp order.
+    fn list_guard_audit_entries(&self) -> PromiseFuture<'_, Vec<GuardAuditEntry>>;
 }

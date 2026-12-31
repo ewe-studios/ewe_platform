@@ -92,7 +92,16 @@
     }
 
     fileprivate func sendTap(_ node: NodeRecord) {
-      bridge.send(.tap, node: node.id, value: node.value)
+      let classes = node.props[.utilityClasses]?.description ?? ""
+      let isCopy = classes.split(whereSeparator: { $0.isWhitespace }).contains("clipboard-copy-value")
+      let value = node.value
+      if isCopy {
+        bridge.send(.tap, node: node.id, value: value) {
+          EweScreen.writePasteboard(value)
+        }
+      } else {
+        bridge.send(.tap, node: node.id, value: value)
+      }
     }
 
     fileprivate func presentationContent(_ node: NodeRecord) -> [NodeRecord] {
@@ -180,6 +189,15 @@
                 }
               }
               .accessibilityIdentifier(backButton.props[.id]?.description ?? "panel-back")
+            }
+            if let titleText = title?.text, !titleText.isEmpty {
+              ToolbarItem(placement: .principal) {
+                Text(titleText)
+                  .font(.headline)
+                  .lineLimit(1)
+                  .accessibilityIdentifier("panel-title")
+                  .accessibilityAddTraits(.isHeader)
+              }
             }
           }
           ToolbarItemGroup(placement: .primaryAction) {

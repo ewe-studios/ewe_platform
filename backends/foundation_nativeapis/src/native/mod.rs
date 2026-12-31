@@ -19,6 +19,10 @@ pub mod fd;
 /// Platform-specific native watchers.
 pub mod watcher;
 
+/// Native Content-Addressable Storage (CAS) filesystem backend.
+#[cfg(feature = "cas")]
+pub mod cas;
+
 /// Native filesystem and search implementations. `NativeFs` and the delta
 /// backends need `vfs-native`; the host-process search backends need
 /// `vfs-search`.

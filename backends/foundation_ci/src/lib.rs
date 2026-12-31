@@ -7,6 +7,8 @@ mod execution;
 mod firecracker_release;
 pub mod images;
 mod manifest_contract;
+pub mod mobile_report;
+pub mod mobile_test;
 mod plan;
 pub mod rustdoc_lock;
 pub mod sandbox_release;
@@ -31,6 +33,7 @@ pub fn set() -> Result<TaskSet, TaskError> {
     firecracker_release::register(&mut set)?;
     sandbox_release::register(&mut set)?;
     manifest_contract::register(&mut set)?;
+    mobile_test::register(&mut set)?;
     Ok(set)
 }
 

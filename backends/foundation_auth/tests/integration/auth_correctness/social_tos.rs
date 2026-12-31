@@ -50,6 +50,7 @@ fn register_client(env: &Env) {
         redirect_uris: vec!["https://app.example/callback".into()],
         grant_types: vec!["authorization_code".into()],
         scopes: vec!["openid".into()],
+        allowed_audiences: Vec::new(),
         is_public: true,
         created_at: 1,
     };

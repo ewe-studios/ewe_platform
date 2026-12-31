@@ -1117,6 +1117,8 @@ impl<'a> PromiseChildrenDsl<'a> {
                 document: PromiseDocument::None,
                 quarantine_policy: None,
                 ancestry_group_id: None,
+                awaiting_trigger: false,
+                scope: None,
             }))
             .await
             .expect("Worker 1 creates pending taskless child");

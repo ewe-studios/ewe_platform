@@ -27,7 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -393,9 +395,13 @@ internal fun RadioControl(
             selected && isMaterial -> MaterialTheme.colorScheme.onSecondaryContainer
             else -> MaterialTheme.colorScheme.onSurface
         }
+        val rowSemantics = semanticsModifier.semantics(mergeDescendants = true) {
+            this.selected = selected
+            if (!enabled) disabled()
+        }
         Row(
             modifier = modifier
-                .then(semanticsModifier)
+                .then(rowSemantics)
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = if (isMaterial) 44.dp else 34.dp)
                 .clip(rowShape)
@@ -620,7 +626,7 @@ internal fun SliderControl(
         record.props[PropId.SLIDER_SCALE],
     ) { SliderSpec.fromNode(record) }
     val serverValue = spec.parseValue(record)
-    var lastSent by remember(record.renderIdentity, serverValue) { mutableStateOf(spec.formatValue(serverValue)) }
+    var lastSent by remember(record.renderIdentity) { mutableStateOf(spec.formatValue(serverValue)) }
     val sliderState = remember(record.renderIdentity, spec) {
         SliderState(
             value = spec.position(serverValue),
@@ -631,6 +637,7 @@ internal fun SliderControl(
         val target = spec.position(serverValue)
         if (!sliderState.isDragging && sliderState.value != target) {
             sliderState.value = target
+            lastSent = spec.formatValue(serverValue)
         }
     }
     val onSlide: (Float) -> Unit = { nextPosition ->
@@ -1016,6 +1023,7 @@ internal fun CommandControl(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun ControlText(
     node: NodeRecord,
@@ -1024,6 +1032,12 @@ internal fun ControlText(
     defaultStyle: TextStyle,
     decoration: TextDecoration? = null,
 ) {
+    val nodeId = node.props[PropId.ID]?.label
+    val taggedModifier = if (nodeId != null) {
+        modifier.testTag(nodeId).semantics { testTagsAsResourceId = true }
+    } else {
+        modifier
+    }
     val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
     val classes = node.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
     val keepColor = appearance.keepButtonPalette ||
@@ -1044,6 +1058,10 @@ internal fun ControlText(
         appearance.foreground ?: LocalContentColor.current
     }
     val isCodeLine = "editor-diff-code" in classes || "diff-line" in classes
+    val isSingleLineCalendarLabel = "kit-calendar-title" in classes ||
+        "kit-calendar-weekday" in classes ||
+        "calendar-month-day" in classes ||
+        "kit-calendar-trigger" in classes
     val isDarkTheme = androidx.compose.foundation.isSystemInDarkTheme()
     val inheritedStyle = LocalTextStyle.current
     val resolvedStyle = appearance.font ?: inheritedStyle.takeIf {
@@ -1083,19 +1101,22 @@ internal fun ControlText(
                 lineHeight = appearance.lineHeight?.sp ?: TextUnit.Unspecified,
                 textAlign = appearance.textAlign ?: if (centerInBox) TextAlign.Center else null,
                 textDecoration = resolvedDecoration,
-                softWrap = true,
+                softWrap = !isSingleLineCalendarLabel,
                 overflow = appearance.textOverflow ?: TextOverflow.Clip,
-                maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis) 1 else Int.MAX_VALUE,
+                maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis || isSingleLineCalendarLabel) 1 else Int.MAX_VALUE,
                 style = resolvedStyle,
             )
         }
     }
     if (centerInBox) {
-        Box(modifier, contentAlignment = Alignment.Center) {
+        Box(
+            taggedModifier.semantics(mergeDescendants = true) {},
+            contentAlignment = Alignment.Center,
+        ) {
             textContent(Modifier)
         }
     } else {
-        textContent(modifier)
+        textContent(taggedModifier)
     }
 }
 

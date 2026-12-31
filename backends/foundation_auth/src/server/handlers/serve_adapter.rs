@@ -13,7 +13,7 @@ use foundation_netio::shared::http::{
 };
 
 use super::super::config::IdpConfig;
-use super::super::services::ProviderService;
+use super::super::services::{AuditSink, ProviderService, SecurityEventPublisher};
 use super::super::storage::HandlerStorage;
 use super::core::{HandlerResponse, IdpError, IdpHandlerCore};
 use crate::shared::auth_session::memory::MemoryAuthSessionStore;
@@ -78,6 +78,7 @@ fn status_code(code: u16) -> Status {
         423 => Status::Numbered(423, "Locked".into()),
         429 => Status::TooManyRequests,
         500 => Status::InternalServerError,
+        503 => Status::Numbered(503, "Service Unavailable".into()),
         n => Status::Numbered(n as usize, String::new()),
     }
 }
@@ -90,6 +91,10 @@ fn status_code(code: u16) -> Status {
 /// [`IdpServer`]: crate::server::IdpServer
 #[derive(Clone, Debug)]
 pub(crate) struct RoutePrefix(pub(crate) String);
+
+/// Marker stored in the app `Ctx` to enable KV-backed social login routes.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SocialLoginEnabled(pub(crate) bool);
 
 /// Serves the `IdP` routes over the handlers in [`IdpHandlerCore`].
 ///
@@ -233,6 +238,26 @@ impl<KV: KeyValueStore + Clone + 'static> Serve for ServeAdapter<KV> {
                     Err(e) => ConnectionResult::Close(Some(e)),
                 }
             }
+            Err(IdpError::AuditUnavailable(msg)) => {
+                let err = serde_json::json!({
+                    "error": "audit_unavailable",
+                    "error_description": msg,
+                });
+                match json_with_headers(&mut conn, 503, &err, &[]) {
+                    Ok(()) => ConnectionResult::Keep,
+                    Err(e) => ConnectionResult::Close(Some(e)),
+                }
+            }
+            Err(IdpError::ServiceUnavailable(msg)) => {
+                let err = serde_json::json!({
+                    "error": "service_unavailable",
+                    "error_description": msg,
+                });
+                match json_with_headers(&mut conn, 503, &err, &[]) {
+                    Ok(()) => ConnectionResult::Keep,
+                    Err(e) => ConnectionResult::Close(Some(e)),
+                }
+            }
         }
     }
 }
@@ -263,8 +288,22 @@ impl<KV: KeyValueStore + Clone + 'static> ServeFactory for ServeAdapter<KV> {
         if let Some(social) = ctx.get::<Arc<MemoryAuthSessionStore>>() {
             core = core.with_social_login(Arc::clone(&*social));
         }
+        if let Some(enabled) = ctx.get::<SocialLoginEnabled>() {
+            if enabled.0 {
+                core = core.with_social_login_enabled(true);
+            }
+        }
+        if let Some(sink) = ctx.get::<Arc<dyn AuditSink>>() {
+            core = core.with_audit_sink(Arc::clone(&*sink));
+        }
+        if let Some(publisher) = ctx.get::<Arc<dyn SecurityEventPublisher>>() {
+            core = core.with_security_event_publisher(Arc::clone(&*publisher));
+        }
         if let Some(service) = ctx.get::<Arc<ProviderService<dyn QueryStore>>>() {
             core = core.with_provider_service(Arc::clone(&*service));
+        }
+        if let Some(sender) = ctx.get::<Arc<dyn foundation_email::EmailSender>>() {
+            core = core.with_email_sender(Arc::clone(&*sender));
         }
         Self {
             core: Arc::new(core),

@@ -10,12 +10,12 @@
 //! memory, because this check covers the SQL executors, not the object store.
 
 use foundation_context::Ctx;
-use foundation_core::durable::DurableStream;
-use foundation_core::durable::sql::{
+use foundation_core::durable::streams::DurableStream;
+use foundation_core::durable::streams::sql::{
     BlockError, BlockFuture, BlockStore, SqlExecutor, SqlStatement, SqlVfs, SqlVfsConfig,
 };
-use foundation_core::durable::vfs_testkit::{StoreFactory, run_all};
-use foundation_core::durable::{
+use foundation_core::durable::streams::vfs_testkit::{StoreFactory, run_all};
+use foundation_core::durable::streams::{
     AppendKind, AppendOutcome, AppendRequest, BadRequestKind, Chunk, CloseRequest, ContentType,
     CreateOutcome, CreateSpec, DurableService, Expiry, ForkSpec, Producer as StoreProducer,
     ProducerId, ReadFrom, ReadLimit, ReadPage, ReadRequest, StoreError, StreamName, StreamOffset,

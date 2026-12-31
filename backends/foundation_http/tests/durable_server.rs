@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use foundation_core::durable::{DurableLimits, DurableStream, MemoryVfs};
+use foundation_core::durable::streams::{DurableLimits, DurableStream, MemoryVfs};
 use foundation_core::extensions::result_ext::BoxedError;
 use foundation_core::valtron::initialize_pool;
 use foundation_http::native::durable::{DurableHandler, DurableHttpConfig};

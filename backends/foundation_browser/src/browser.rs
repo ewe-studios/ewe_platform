@@ -161,6 +161,7 @@ pub struct BrowserDriver<'a> {
     engine: RpcEngine,
     browser: Browser,
     navigate_timeout: Duration,
+    clock_mode: crate::controls::BrowserClockMode,
     ctx: CtxSource<'a>,
     process: BrowserProcess,
     wait: WaitConfig,
@@ -227,6 +228,7 @@ impl<'a> BrowserDriver<'a> {
             engine,
             browser,
             navigate_timeout: config.navigate_timeout,
+            clock_mode: config.clock_mode,
             ctx,
             process,
             wait: config.wait,
@@ -266,10 +268,15 @@ impl<'a> BrowserDriver<'a> {
             )?),
             Browser::Firefox => Box::new(BiDiBackend::create(&self.engine)?),
         };
-        Ok(Page {
+        let page = Page {
             backend,
             ctx: self.ctx.ctx_ref(),
-        })
+        };
+        if let crate::controls::BrowserClockMode::Virtual(clock_cfg) = self.clock_mode {
+            let _ =
+                crate::controls::VirtualClockBridge::install(&page, self.ctx.ctx_ref(), clock_cfg)?;
+        }
+        Ok(page)
     }
 }
 
@@ -304,6 +311,12 @@ pub fn connect_with_retry(
 pub struct Page<'d> {
     backend: Box<dyn Backend + 'd>,
     ctx: &'d Ctx,
+}
+
+impl<'d> Page<'d> {
+    pub(crate) fn from_backend(backend: Box<dyn Backend + 'd>, ctx: &'d Ctx) -> Self {
+        Self { backend, ctx }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -450,6 +463,29 @@ impl Page<'_> {
         delays: std::ops::RangeInclusive<Duration>,
     ) -> Result<crate::controls::TimerControl<'_>> {
         crate::controls::TimerControl::install(self, delays)
+    }
+
+    /// Install a virtual browser clock backed by `ctx.clock()` (`foundation_context::Clock`).
+    ///
+    /// # Errors
+    /// Returns a configuration or protocol error if installation fails.
+    pub fn install_virtual_clock<'c>(
+        &'c self,
+        ctx: &'c Ctx,
+        config: crate::controls::VirtualClockConfig,
+    ) -> Result<crate::controls::VirtualClockBridge<'c>> {
+        crate::controls::VirtualClockBridge::install(self, ctx, config)
+    }
+
+    /// Enable CDP `Fetch.enable` network request interception on this page session.
+    ///
+    /// # Errors
+    /// Returns a protocol or unsupported-operation error.
+    pub fn intercept_network(
+        &self,
+        config: &crate::cdp::fetch::FetchConfig,
+    ) -> Result<crate::cdp::fetch::NetworkInterceptor<'_>> {
+        self.backend.intercept_network(config)
     }
 
     /// Record requests from this page, including requests during later navigation.
@@ -736,6 +772,14 @@ impl Page<'_> {
              await new Promise(r=>setTimeout(r,{step})); }} }})()"
         );
         Ok(self.eval(&expr)?.as_bool().unwrap_or(false))
+    }
+
+    /// Grant browser permissions such as `clipboardReadWrite` for `origin`.
+    ///
+    /// # Errors
+    /// Returns a protocol or unsupported-operation error.
+    pub fn grant_permissions(&self, origin: Option<&str>, permissions: &[&str]) -> Result<()> {
+        self.backend.grant_permissions(origin, permissions)
     }
 
     /// Read the bounding boxes of many selectors in ONE layout pass. Returns a

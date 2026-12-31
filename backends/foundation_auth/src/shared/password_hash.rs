@@ -1,19 +1,17 @@
 //! Password hashing — PBKDF2-HMAC-SHA256 and Argon2id.
 //!
-//! WHY: Bitwarden clients support two KDF types: PBKDF2 (type 0) and Argon2id (type 1).
-//! The server must verify passwords hashed by either KDF. `WebCrypto` (WASM) only supports PBKDF2.
+//! WHY: Bitwarden clients support two key derivation function (KDF) types:
+//! PBKDF2 (type 0) and Argon2id (type 1). The server must verify passwords
+//! hashed by either KDF on both native and WebAssembly (Wasm) targets.
 //!
-//! WHAT: `PasswordHasher` trait with `pbkdf2` and `argon2id` implementations,
-//! plus a `PasswordVerifier` that dispatches based on KDF type.
+//! WHAT: Provides `pbkdf2` and `argon2id` derivation and verification helpers,
+//! plus a `verify_password` dispatcher based on KDF type.
 //!
-//! HOW: Native uses `pbkdf2` + `hmac` + `sha2` crates and `argon2` crate.
-//! WASM uses Web Crypto API for PBKDF2 only (Argon2id not available).
+//! HOW: Native uses the `pbkdf2`, `hmac`, `sha2`, and `argon2` crates.
+//! Wasm uses Web Crypto for PBKDF2 and pure-Rust `argon2` for Argon2id.
 
 use zeroize::Zeroizing;
 
-// The verifiers below compare in constant time. The comparison is the one
-// shared copy; this import is present only on the targets that verify.
-#[cfg(any(not(target_family = "wasm"), feature = "wasm-pbkdf2"))]
 use crate::shared::constant_time_eq;
 
 // ===========================================================================
@@ -137,7 +135,7 @@ pub async fn pbkdf2_verify(
 }
 
 // ===========================================================================
-// Argon2id (native only — not available in WebCrypto)
+// Argon2id (native and Wasm via pure-Rust argon2 crate)
 // ===========================================================================
 
 /// Default Argon2id parameters (matching Bitwarden defaults).
@@ -146,10 +144,8 @@ pub const ARGON2ID_PARALLELISM: u32 = 4;
 pub const ARGON2ID_ITERATIONS: u32 = 3;
 
 /// Argon2id derived key.
-#[cfg(not(target_family = "wasm"))]
 pub struct Argon2idKey(Zeroizing<Vec<u8>>);
 
-#[cfg(not(target_family = "wasm"))]
 impl Argon2idKey {
     #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
@@ -161,13 +157,12 @@ impl Argon2idKey {
     }
 }
 
-/// Derive a key using Argon2id (native only).
+/// Derive a key using Argon2id.
 ///
 /// # Panics
 ///
 /// Panics on invalid Argon2id parameters (`expect("argon2 params")`).
 /// Panics if the Argon2id hash step fails (`expect("argon2 derive")`).
-#[cfg(not(target_family = "wasm"))]
 #[must_use]
 pub fn argon2id_derive(
     password: &[u8],
@@ -189,8 +184,7 @@ pub fn argon2id_derive(
     Argon2idKey(Zeroizing::new(output))
 }
 
-/// Verify a password against an Argon2id hash (native only).
-#[cfg(not(target_family = "wasm"))]
+/// Verify a password against an Argon2id hash.
 #[must_use]
 pub fn argon2id_verify(
     password: &[u8],

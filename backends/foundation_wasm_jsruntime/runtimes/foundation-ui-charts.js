@@ -171,13 +171,58 @@ function readStr(style, prop) {
   return style?.getPropertyValue(prop)?.trim() || "";
 }
 
-function readChartStyle(canvas) {
+function rgbaLuma(u32) {
+  const { r, g, b } = unpackRgba(u32);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function compositeOver(fgU32, bgU32) {
+  const fg = unpackRgba(fgU32);
+  const bg = unpackRgba(bgU32);
+  const a = fg.a / 255;
+  return packRgba(
+    fg.r * a + bg.r * (1 - a),
+    fg.g * a + bg.g * (1 - a),
+    fg.b * a + bg.b * (1 - a),
+    255,
+  );
+}
+
+function readSurfaceBackground(canvas, dark) {
+  const host = canvas.ownerDocument?.defaultView ?? globalThis;
+  let el = canvas;
+  for (let depth = 0; el && depth < 6; depth++, el = el.parentElement) {
+    const bg = parseCssColor(host.getComputedStyle?.(el)?.backgroundColor);
+    if (bg !== null && (bg & 255) >= 200) {
+      return bg;
+    }
+  }
+  return dark ? packRgba(36, 36, 41, 255) : packRgba(255, 255, 255, 255);
+}
+
+// Keep chart net lines and plot grid rules clearly legible on both Light and Dark cards.
+function ensureGridContrast(colorU32, surfaceBg, dark, kind) {
+  if (colorU32 === null || colorU32 === undefined) return colorU32;
+  const bg = surfaceBg ?? (dark ? packRgba(36, 36, 41, 255) : packRgba(255, 255, 255, 255));
+  const bgLuma = rgbaLuma(bg);
+  const blendedLuma = rgbaLuma(compositeOver(colorU32, bg));
+  const signedDelta = dark ? (blendedLuma - bgLuma) : (bgLuma - blendedLuma);
+  if (kind === "radar") {
+    if (signedDelta >= 38) return colorU32;
+    return dark ? packRgba(244, 244, 247, 92) : packRgba(71, 85, 105, 92);
+  }
+  if (signedDelta >= 22) return colorU32;
+  return dark ? packRgba(244, 244, 247, 46) : packRgba(71, 85, 105, 46);
+}
+
+function readChartStyle(canvas, dark) {
   const host = canvas.ownerDocument?.defaultView ?? globalThis;
   const style = host.getComputedStyle?.(canvas);
   const intervals = readNum(style, "--ewe-plot-grid-intervals");
   const gridColor = parseCssColor(readStr(style, "--ewe-plot-grid-color"));
   const gridAxisRaw = readNum(style, "--ewe-plot-grid-axis");
   return {
+    surfaceBg: readSurfaceBackground(canvas, dark),
     tint: parseCssColor(readStr(style, "--ewe-drawing-color")),
     drawingGridColor: parseCssColor(readStr(style, "--ewe-drawing-grid-color")),
     gridIntervals: intervals && intervals > 0 ? Math.round(intervals) : 0,
@@ -762,12 +807,11 @@ function computeFlowLayout(ctx, guides, bounds, style) {
   ctx.font = "10px system-ui, -apple-system, sans-serif";
   const width = Math.max(1, bounds.w);
   const cap = width * 0.22;
-  const edgePad = 4;
   let left = 0, right = 0;
   for (const item of items) {
     if (item.node.side === "above") continue;
     for (const line of item.lines) {
-      const m = ctx.measureText(line.text).width + 6 + edgePad;
+      const m = ctx.measureText(line.text).width + 6;
       if (item.node.side === "left") left = Math.min(cap, Math.max(left, m));
       else right = Math.min(cap, Math.max(right, m));
     }
@@ -797,10 +841,11 @@ function mapFlowX(layout, x) {
 
 function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
   if (!flowLayout || opacity <= 0) return;
-  const edgePad = 4;
   ctx.save();
   ctx.textBaseline = "top";
   ctx.font = "10px system-ui, -apple-system, sans-serif";
+
+  const intersects = (a, b) => a && b && a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
 
   // Arrange caption blocks first so middle labels tighten cleanly beside nearby figures.
   const blocks = [];
@@ -814,19 +859,19 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
     if (item.node.side === "left") {
       anchor = rect.x - 6;
       top = sideTop;
-      available = Math.max(12, rect.x - (bounds.x + edgePad) - 6);
+      available = Math.max(12, rect.x - bounds.x - 6);
       align = "right";
     } else if (item.node.side === "right") {
       anchor = rect.x + rect.w + 6;
       top = sideTop;
-      available = Math.max(12, (bounds.x + bounds.w - edgePad) - (rect.x + rect.w) - 6);
+      available = Math.max(12, (bounds.x + bounds.w) - (rect.x + rect.w) - 6);
       align = "left";
     } else {
       anchor = rect.x + rect.w / 2;
       top = Math.max(bounds.y, rect.y - height - 2);
       available = Math.max(
         24,
-        Math.min(anchor - (bounds.x + edgePad), (bounds.x + bounds.w - edgePad) - anchor) * 2,
+        Math.min(anchor - bounds.x, (bounds.x + bounds.w) - anchor) * 2,
       );
       align = "center";
     }
@@ -841,10 +886,32 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
       else figures.push(box);
       y += 12;
     }
-    blocks.push({ item, anchor, top, available, nameWidth: available, align, figures, nameBox });
+    const blk = { item, anchor, top, available, nameWidth: available, align, figures, nameBox };
+    if (item.node.side === "above" && blk.nameBox) {
+      while (true) {
+        let minTop = Infinity;
+        for (const placed of blocks) {
+          for (const rectBox of placed.figures) {
+            if (blk.figures.some(fig => intersects(fig, rectBox))) {
+              minTop = Math.min(minTop, rectBox.t);
+            }
+          }
+        }
+        if (!Number.isFinite(minTop)) break;
+        const shift = blk.nameBox.b + 2 - minTop;
+        if (shift <= 0 || blk.top - shift < bounds.y) break;
+        blk.top -= shift;
+        blk.nameBox.t -= shift;
+        blk.nameBox.b -= shift;
+        for (const fig of blk.figures) {
+          fig.t -= shift;
+          fig.b -= shift;
+        }
+      }
+    }
+    blocks.push(blk);
   }
 
-  const overlaps = (a, b) => a && b && a.l < b.r + 4 && a.r + 4 > b.l && a.t < b.b && a.b > b.t;
   for (let i = 0; i < blocks.length; i++) {
     const blk = blocks[i];
     if (blk.item.node.side !== "above" || !blk.nameBox) continue;
@@ -853,15 +920,15 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
       if (i === j) continue;
       const other = blocks[j];
       for (const fig of other.figures) {
-        if (overlaps(blk.nameBox, fig)) {
+        if (intersects(blk.nameBox, fig)) {
           const half = Math.max(blk.anchor - fig.r, fig.l - blk.anchor);
-          limit = Math.min(limit, Math.max(20, half * 2 - 8));
+          limit = Math.min(limit, Math.max(20, half * 2 - 1));
         }
       }
-      if (other.nameBox && overlaps(blk.nameBox, other.nameBox)) {
+      if (other.nameBox && intersects(blk.nameBox, other.nameBox)) {
         const dist = Math.abs(blk.anchor - (other.nameBox.l + other.nameBox.r) / 2);
         const reserved = Math.min(other.nameBox.w, dist);
-        limit = Math.min(limit, Math.max(20, dist * 2 - reserved - 6));
+        limit = Math.min(limit, Math.max(20, dist * 2 - reserved - 1));
       }
     }
     blk.nameWidth = limit;
@@ -877,14 +944,18 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
       ctx.font = `${fontSize}px system-ui, -apple-system, sans-serif`;
       if (line.kind === "name") {
         if (ctx.measureText(text).width > maxWidth) {
-          while (text.length > 1 && ctx.measureText(text + "…").width > maxWidth) {
+          while (text.length > 0 && ctx.measureText(text + "…").width > maxWidth) {
             text = text.slice(0, -1);
+          }
+          if (!text.length) {
+            y += 12;
+            continue;
           }
           text = text + "…";
         }
       } else {
         while (fontSize > 8 && ctx.measureText(text).width > maxWidth) {
-          fontSize -= 0.5;
+          fontSize = Math.max(8, fontSize - 0.25);
           ctx.font = `${fontSize}px system-ui, -apple-system, sans-serif`;
         }
       }
@@ -896,7 +967,7 @@ function paintFlowCaptions(ctx, flowLayout, bounds, opacity) {
   ctx.restore();
 }
 
-function paintGrid(ctx, bounds, style) {
+function paintGrid(ctx, bounds, style, dark) {
   if (!style.gridIntervals || !style.gridColor) return;
   const extent = style.gridVertical ? bounds.w : bounds.h;
   const span = style.gridVertical ? bounds.h : bounds.w;
@@ -914,7 +985,8 @@ function paintGrid(ctx, bounds, style) {
     const fraction = i / style.gridIntervals;
     const rawOffset = Math.min(Math.max(0, extent - 1), style.gridTop + length * fraction);
     const isAxis = i === axisIdx;
-    const color = isAxis ? style.gridAxisColor : style.gridColor;
+    const rawColor = isAxis ? style.gridAxisColor : style.gridColor;
+    const color = ensureGridContrast(rawColor, style.surfaceBg, dark, "plot");
     ctx.strokeStyle = rgbaCss(color);
     ctx.setLineDash(style.gridDashed && !isAxis ? [4, 2] : []);
     ctx.beginPath();
@@ -1030,7 +1102,7 @@ function paintBarShading(ctx, mark, bounds, style, colorU32, entrance, progress,
   return false;
 }
 
-function paintMarks(ctx, drawing, bounds, style, state, flowLayout, entrance, progress, wire) {
+function paintMarks(ctx, drawing, bounds, style, state, flowLayout, entrance, progress, wire, dark) {
   const fade = state.canvas.classList.contains("area-fade");
   const selected = state.selected;
   const hasSelectedSector = Boolean(selected?.sector);
@@ -1087,8 +1159,9 @@ function paintMarks(ctx, drawing, bounds, style, state, flowLayout, entrance, pr
         ribbonGrad.addColorStop(0, rgbaCss(colorU32));
         ribbonGrad.addColorStop(1, rgbaCss(endColor));
       }
-    } else if (style.drawingGridColor !== null && isGridMark(mark.name)) {
-      colorU32 = style.drawingGridColor;
+    } else if (isGridMark(mark.name)) {
+      const baseGrid = style.drawingGridColor ?? colorU32;
+      colorU32 = ensureGridContrast(baseGrid, style.surfaceBg, dark, "radar");
     } else if (style.tint !== null) {
       colorU32 = ((style.tint & 0xffffff00) | (colorU32 & 0xff)) >>> 0;
     }
@@ -1483,7 +1556,7 @@ export function bindChartSurface(canvas, drawing, wire) {
 
   function ensureGuides() {
     unblockOverlaySiblings(canvas);
-    if (!state.style) state.style = readChartStyle(canvas);
+    if (!state.style) state.style = readChartStyle(canvas, isDarkMode(canvas));
     state.guides = buildGuides(canvas, drawing, state.style, wire);
     if (state.guides.candidates.length > 0) {
       canvas.classList.add("ewe-drawing-surface");
@@ -1504,7 +1577,8 @@ export function bindChartSurface(canvas, drawing, wire) {
     if (canvas.width !== w) { canvas.width = w; invalidateBase(); }
     if (canvas.height !== h) { canvas.height = h; invalidateBase(); }
 
-    const style = readChartStyle(canvas);
+    const dark = isDarkMode(canvas);
+    const style = readChartStyle(canvas, dark);
     state.style = style;
     if (!state.guides || state.guides.candidates.length === 0) {
       ensureGuides();
@@ -1532,7 +1606,6 @@ export function bindChartSurface(canvas, drawing, wire) {
       progress = entranceProgress(current - state.entranceStart, reduced);
     }
 
-    const dark = isDarkMode(canvas);
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, rect.width, rect.height);
@@ -1542,7 +1615,7 @@ export function bindChartSurface(canvas, drawing, wire) {
       state.selected && (state.selected.sector || state.guides?.category || state.selected.node)
     );
     const canCache = progress >= 1 && !marksDependOnSelection;
-    const cacheKey = `${w}x${h}:${dark ? 1 : 0}:${style.gridColor}:${style.tint}:${style.barCorners}:${style.barGradient}:${style.ribbonAlpha}`;
+    const cacheKey = `${w}x${h}:${dark ? 1 : 0}:${style.surfaceBg}:${style.gridColor}:${style.drawingGridColor}:${style.tint}:${style.barCorners}:${style.barGradient}:${style.ribbonAlpha}`;
 
     if (canCache) {
       if (!state.baseCanvas || state.baseKey !== cacheKey) {
@@ -1552,9 +1625,9 @@ export function bindChartSurface(canvas, drawing, wire) {
         const bCtx = state.baseCanvas.getContext("2d");
         bCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         bCtx.clearRect(0, 0, rect.width, rect.height);
-        paintGrid(bCtx, bounds, style);
+        paintGrid(bCtx, bounds, style, dark);
         const flowLayout = computeFlowLayout(bCtx, state.guides, bounds, style);
-        paintMarks(bCtx, drawing, bounds, style, state, flowLayout, null, 1, wire);
+        paintMarks(bCtx, drawing, bounds, style, state, flowLayout, null, 1, wire, dark);
         paintFlowCaptions(bCtx, flowLayout, bounds, 1);
         state.baseKey = cacheKey;
       }
@@ -1563,9 +1636,9 @@ export function bindChartSurface(canvas, drawing, wire) {
       ctx.drawImage(state.baseCanvas, 0, 0);
       ctx.restore();
     } else {
-      paintGrid(ctx, bounds, style);
+      paintGrid(ctx, bounds, style, dark);
       const flowLayout = computeFlowLayout(ctx, state.guides, bounds, style);
-      paintMarks(ctx, drawing, bounds, style, state, flowLayout, state.entrance, progress, wire);
+      paintMarks(ctx, drawing, bounds, style, state, flowLayout, state.entrance, progress, wire, dark);
       paintFlowCaptions(ctx, flowLayout, bounds, state.entrance ? progress : 1);
     }
 
@@ -1605,7 +1678,7 @@ export function bindChartSurface(canvas, drawing, wire) {
     const rect = canvas.getBoundingClientRect();
     const px = event.clientX - rect.left;
     const py = event.clientY - rect.top;
-    const bounds = state.bounds ?? computePlotBounds(canvas, rect.width, rect.height, drawing.fit, state.style ?? readChartStyle(canvas), wire);
+    const bounds = state.bounds ?? computePlotBounds(canvas, rect.width, rect.height, drawing.fit, state.style ?? readChartStyle(canvas, isDarkMode(canvas)), wire);
     const hit = hitTest(state.guides, bounds, px, py);
     if (hit) {
       setSelection(hit.name, "pointer", { x: px, y: py });

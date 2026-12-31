@@ -21,7 +21,7 @@
 
 use super::head::HeadManifest;
 use core::fmt::Write as _;
-use foundation_core::durable::{StreamName, VfsMeta};
+use foundation_core::durable::streams::{StreamName, VfsMeta};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};

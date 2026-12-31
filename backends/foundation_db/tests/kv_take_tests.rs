@@ -10,7 +10,10 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 
 use foundation_core::valtron::{valtron_test, BlockingFutureExt};
-use foundation_db::{JsonFileStorage, KeyValueStore, MemoryJsonStore, MemoryStorage, TursoStorage};
+use foundation_db::{
+    DoSqlStore, JsonFileStorage, KeyValueStore, MemoryJsonStore, MemoryStorage, SqliteDoSql,
+    TursoStorage,
+};
 use tempfile::TempDir;
 
 const THREADS: usize = 20;
@@ -86,6 +89,22 @@ fn turso_take_is_atomic() {
         let s = TursoStorage::new(&url, foundation_context::Ctx::host())
             .await
             .unwrap();
+        s.init_schema().await.unwrap();
+        s
+    }
+    .block();
+    check_take(store);
+}
+
+#[valtron_test(threads = 8, timeout = 60000)]
+fn do_sql_take_is_atomic() {
+    let dir = TempDir::new().unwrap();
+    let url = dir.path().join("do_take.db").to_str().unwrap().to_owned();
+    let store = async move {
+        let storage = TursoStorage::new(&url, foundation_context::Ctx::host())
+            .await
+            .unwrap();
+        let s = DoSqlStore::new(Arc::new(SqliteDoSql::new(storage)), "take_test");
         s.init_schema().await.unwrap();
         s
     }

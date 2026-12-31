@@ -1,7 +1,7 @@
 use foundation_netio::shared::client::request_builder::PreparedRequestBuilder;
 use foundation_netio::shared::http::{HttpClientError, SendSafeBody, SimpleHeader, SimpleResponse};
 
-use super::{FixtureOwner, client_for, verify_owner_pair};
+use super::{client_for, verify_owner_pair, FixtureOwner};
 
 struct PersonalWorker {
     endpoint: String,

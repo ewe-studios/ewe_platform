@@ -275,3 +275,411 @@ fn bubble_reactions_disclosure_and_clipboard_contracts() {
     clipboard.copy("Exact copied body", |value| captured.push_str(value));
     assert_eq!(captured, "Exact copied body");
 }
+
+#[cfg(feature = "stories")]
+mod explorer_retry {
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+
+    use foundation_context::{
+        env::{EntropySourceExt, Env},
+        Ctx,
+    };
+    use foundation_core::valtron::block_on_future_scoped;
+    use foundation_ui::{components::Button, stories::explorer};
+    use foundation_ui_runtime::{
+        action::{
+            prepare_messages, ActionRef, ActionRegistry, Context, RawInput, RawInteraction, Surface,
+        },
+        state::{install_state_signer, verify_state, HmacStateSigner, StateConfig},
+    };
+    use foundation_ui_wire::{
+        MessageT, MountSurface, NodeKind, PlacementKind, Platform, PropId, PropValueT,
+        SelectorKind, UiOperationT,
+    };
+
+    #[derive(Default)]
+    struct Node {
+        kind: NodeKind,
+        text: Option<String>,
+        props: BTreeMap<PropId, String>,
+        actions: BTreeMap<String, String>,
+        children: Vec<u32>,
+        parent: Option<u32>,
+        state: Option<Vec<u8>>,
+    }
+
+    struct MessageExplorerHarness {
+        ctx: Ctx,
+        registry: ActionRegistry,
+        nodes: BTreeMap<u32, Node>,
+    }
+
+    impl MessageExplorerHarness {
+        fn new<const SERVER: bool>() -> Self {
+            let ctx = foundation_core::env::host();
+            if SERVER {
+                let key = ctx
+                    .get::<Env>()
+                    .expect("Host environment")
+                    .entropy()
+                    .fill_new()
+                    .expect("Generate state key");
+                let signer =
+                    HmacStateSigner::new(key, StateConfig::default()).expect("Create state signer");
+                install_state_signer(&ctx, Arc::new(signer));
+                explorer::document::install_server(&ctx);
+            } else {
+                explorer::install(&ctx);
+            }
+            let registry = explorer::registry::<SERVER>().expect("Build Explorer action registry");
+            let mut nodes = BTreeMap::new();
+            nodes.insert(
+                1,
+                Node {
+                    kind: NodeKind::STACK,
+                    ..Node::default()
+                },
+            );
+            let mut harness = Self {
+                ctx,
+                registry,
+                nodes,
+            };
+            let catalog_action = if SERVER {
+                "server:component_catalog"
+            } else {
+                "host:component_catalog"
+            };
+            harness.run_request(
+                catalog_action,
+                1,
+                String::new(),
+                RawInput::Text(String::new()),
+                None,
+            );
+            harness
+        }
+
+        fn find_id(&self, id: &str) -> Option<u32> {
+            self.nodes.iter().find_map(|(&node_id, node)| {
+                (node.props.get(&PropId::ID).map(String::as_str) == Some(id)).then_some(node_id)
+            })
+        }
+
+        fn node(&self, id: &str) -> &Node {
+            let node_id = self
+                .find_id(id)
+                .unwrap_or_else(|| panic!("Missing Explorer node with id {id:?}"));
+            &self.nodes[&node_id]
+        }
+
+        fn has_class(&self, id: &str, expected: &str) -> bool {
+            self.node(id)
+                .props
+                .get(&PropId::UTILITY_CLASSES)
+                .is_some_and(|classes| classes.split_whitespace().any(|class| class == expected))
+        }
+
+        fn text(&self, id: &str) -> String {
+            let node_id = self
+                .find_id(id)
+                .unwrap_or_else(|| panic!("Missing Explorer node with id {id:?}"));
+            let mut out = String::new();
+            self.collect_text(node_id, &mut out);
+            out
+        }
+
+        fn collect_text(&self, node_id: u32, out: &mut String) {
+            let Some(node) = self.nodes.get(&node_id) else {
+                return;
+            };
+            if let Some(text) = &node.text {
+                out.push_str(text);
+            }
+            for &child in &node.children {
+                self.collect_text(child, out);
+            }
+        }
+
+        fn state_for_node(&self, mut node_id: u32) -> Option<Vec<u8>> {
+            loop {
+                let node = self.nodes.get(&node_id)?;
+                if let Some(state) = &node.state {
+                    return Some(state.clone());
+                }
+                node_id = node.parent?;
+            }
+        }
+
+        fn tap(&mut self, id: &str) {
+            let node_id = self
+                .find_id(id)
+                .unwrap_or_else(|| panic!("Missing node {id:?}"));
+            let action = self.nodes[&node_id]
+                .actions
+                .get("TAP")
+                .cloned()
+                .unwrap_or_else(|| panic!("Node {id:?} lacks TAP action"));
+            let input_value = self.nodes[&node_id]
+                .props
+                .get(&PropId::VALUE)
+                .cloned()
+                .map_or(RawInput::Missing, RawInput::Text);
+            let state = self.state_for_node(node_id);
+            self.run_request(&action, node_id, "tap".to_owned(), input_value, state);
+        }
+
+        fn run_request(
+            &mut self,
+            action: &str,
+            root_node: u32,
+            event_name: String,
+            input_value: RawInput,
+            state: Option<Vec<u8>>,
+        ) {
+            let parsed = ActionRef::parse(action).expect("Parse action reference");
+            let entry = self
+                .registry
+                .get(parsed.origin, parsed.name, Surface::Native)
+                .expect("Lookup action");
+            let state_body = if entry.requires_state() {
+                state
+                    .as_deref()
+                    .map(|signed| verify_state(&self.ctx, signed).expect("Verify state"))
+            } else {
+                None
+            };
+            let call = Context::for_action_on_platform(
+                self.ctx.clone(),
+                MountSurface::Native,
+                Platform::Desktop,
+                Some(root_node),
+            );
+            let event = RawInteraction {
+                node_id: root_node,
+                event_name,
+                input_value,
+                state_body,
+            };
+            block_on_future_scoped(entry.call_raw(&call, event))
+                .unwrap_or_else(|err| panic!("Action {action} failed: {err}"));
+            let items = call.into_receiver().drain();
+            let messages = prepare_messages(&self.ctx, items).expect("Prepare wire messages");
+            for message in messages {
+                self.apply_message(message);
+            }
+        }
+
+        fn apply_message(&mut self, message: MessageT) {
+            if let Some(op) = message.operation {
+                self.apply_ui_op(op.ui);
+            }
+        }
+
+        fn insert_child(&mut self, parent_id: u32, child_id: u32, before_id: Option<u32>) {
+            if child_id == 0 || !self.nodes.contains_key(&child_id) {
+                return;
+            }
+            if let Some(child) = self.nodes.get_mut(&child_id) {
+                child.parent = Some(parent_id);
+            }
+            if let Some(parent) = self.nodes.get_mut(&parent_id) {
+                if !parent.children.contains(&child_id) {
+                    let pos = before_id
+                        .and_then(|target| parent.children.iter().position(|&c| c == target))
+                        .unwrap_or(parent.children.len());
+                    parent.children.insert(pos, child_id);
+                }
+            }
+        }
+
+        fn remove_subtree(&mut self, node_id: u32) {
+            if let Some(node) = self.nodes.remove(&node_id) {
+                if let Some(parent) = node.parent.and_then(|pid| self.nodes.get_mut(&pid)) {
+                    parent.children.retain(|&child| child != node_id);
+                }
+                for child in node.children {
+                    self.remove_subtree(child);
+                }
+            }
+        }
+
+        fn apply_ui_op(&mut self, op: UiOperationT) {
+            match op {
+                UiOperationT::CreateNode(v) => {
+                    self.remove_subtree(v.node_id);
+                    self.nodes.insert(
+                        v.node_id,
+                        Node {
+                            kind: v.kind,
+                            ..Node::default()
+                        },
+                    );
+                }
+                UiOperationT::SetText(v) => {
+                    if let Some(node) = self.nodes.get_mut(&v.node_id) {
+                        node.text = v.text;
+                    }
+                }
+                UiOperationT::SetProp(v) => {
+                    if let Some(node) = self.nodes.get_mut(&v.node_id) {
+                        if let Some(text) = prop_value_text(&v.value) {
+                            node.props.insert(v.prop, text);
+                        } else {
+                            node.props.remove(&v.prop);
+                        }
+                    }
+                }
+                UiOperationT::AppendChild(v) => {
+                    self.insert_child(v.parent_id, v.child_id, None);
+                }
+                UiOperationT::InsertBefore(v) => {
+                    self.insert_child(v.parent_id, v.child_id, Some(v.before_id));
+                }
+                UiOperationT::Remove(v) => self.remove_subtree(v.node_id),
+                UiOperationT::BindAction(v) => {
+                    if let Some(node) = self.nodes.get_mut(&v.node_id) {
+                        if let (Some(event), Some(action)) = (v.event.variant_name(), v.action) {
+                            node.actions.insert(event.to_owned(), action);
+                        }
+                    }
+                }
+                UiOperationT::UnbindAction(v) => {
+                    if let Some(node) = self.nodes.get_mut(&v.node_id) {
+                        if let Some(event) = v.event.variant_name() {
+                            node.actions.remove(event);
+                        }
+                    }
+                }
+                UiOperationT::AttachState(v) => {
+                    if let Some(node) = self.nodes.get_mut(&v.root_node) {
+                        node.state = v.state;
+                    }
+                }
+                UiOperationT::ReplaceSubtree(v) => {
+                    let children = self
+                        .nodes
+                        .get_mut(&v.node_id)
+                        .map(|n| std::mem::take(&mut n.children))
+                        .unwrap_or_default();
+                    for child in children {
+                        self.remove_subtree(child);
+                    }
+                    for nested in v.operations.unwrap_or_default() {
+                        self.apply_ui_op(nested.ui);
+                    }
+                }
+                UiOperationT::Place(place) => {
+                    if place.kind == PlacementKind::FullView {
+                        let children = self
+                            .nodes
+                            .get_mut(&1)
+                            .map(|n| std::mem::take(&mut n.children))
+                            .unwrap_or_default();
+                        for child in children {
+                            self.remove_subtree(child);
+                        }
+                        for nested in place.operations.unwrap_or_default() {
+                            self.apply_ui_op(nested.ui);
+                        }
+                        self.insert_child(1, place.root_node, None);
+                        return;
+                    }
+                    let target_id = match place.target.as_ref().map(|t| t.kind) {
+                        Some(SelectorKind::Receiving) | None => 1,
+                        Some(SelectorKind::Id | SelectorKind::TypedId) => {
+                            let name = place
+                                .target
+                                .as_ref()
+                                .and_then(|t| t.text.as_deref())
+                                .unwrap_or_default();
+                            self.find_id(name).unwrap_or(1)
+                        }
+                        Some(SelectorKind::NodeId) => {
+                            place.target.as_ref().map_or(1, |t| t.node_id)
+                        }
+                        _ => 1,
+                    };
+                    if place.kind == PlacementKind::Remove {
+                        self.remove_subtree(target_id);
+                        return;
+                    }
+                    let parent = if place.kind == PlacementKind::Swap {
+                        self.nodes.get(&target_id).and_then(|n| n.parent)
+                    } else {
+                        Some(target_id)
+                    }
+                    .unwrap_or(1);
+                    let before = if place.kind == PlacementKind::Swap {
+                        self.nodes.get(&parent).and_then(|p| {
+                            p.children
+                                .iter()
+                                .position(|&c| c == target_id)
+                                .and_then(|idx| p.children.get(idx + 1).copied())
+                        })
+                    } else {
+                        None
+                    };
+                    if place.kind == PlacementKind::Swap {
+                        self.remove_subtree(target_id);
+                    }
+                    for nested in place.operations.unwrap_or_default() {
+                        self.apply_ui_op(nested.ui);
+                    }
+                    self.insert_child(parent, place.root_node, before);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn prop_value_text(value: &PropValueT) -> Option<String> {
+        match value {
+            PropValueT::Text(v) => v.v.clone(),
+            PropValueT::Bool(v) => Some(v.v.to_string()),
+            _ => None,
+        }
+    }
+
+    fn verify_message_retry<const SERVER: bool>() {
+        let mut harness = MessageExplorerHarness::new::<SERVER>();
+        harness.tap("Message");
+
+        assert_eq!(harness.text("msg-failed-status"), "Failed to send");
+        assert_eq!(harness.text("msg-action-retry"), "Retry");
+        assert_eq!(harness.node("msg-action-retry").kind, NodeKind::BUTTON);
+        assert!(
+            harness.node("msg-action-retry").actions.contains_key("TAP"),
+            "msg-action-retry must bind a TAP action"
+        );
+        assert!(
+            !harness.has_class("msg-action-retry", Button::PASSIVE_CLASS),
+            "msg-action-retry must not be a passive button"
+        );
+        assert!(harness.has_class("msg-actions-failed-bubble", "bubble-error"));
+
+        harness.tap("msg-action-retry");
+
+        assert_eq!(harness.text("msg-failed-status"), "Delivered");
+        assert_eq!(
+            harness.text("msg-actions-failed-bubble-text"),
+            "The response was sent."
+        );
+        assert!(harness.has_class("msg-actions-failed-bubble", "bubble-dark"));
+        assert!(
+            harness.find_id("msg-action-retry").is_none(),
+            "Retry button must disappear after retry succeeds"
+        );
+    }
+
+    #[test]
+    fn message_retry_button_is_interactive_and_recovers_failed_message_local() {
+        verify_message_retry::<false>();
+    }
+
+    #[test]
+    fn message_retry_button_is_interactive_and_recovers_failed_message_server() {
+        verify_message_retry::<true>();
+    }
+}

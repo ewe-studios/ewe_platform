@@ -1,8 +1,8 @@
 {
   "adoption.py": "1ecc0c5f388acddf742c902dad4396e248884a88644968cc74cffdc691d0eb25",
-  "agents/main-agent.md": "875acb3a7b0a93871c5d75be8425d9d4ed7ef301a4656bd5f6e4c5b688fd388a",
+  "agents/main-agent.md": "5ae0e88fbafa9c73b4b8994e6ad75aad47083c428967dcb804b89631bfe2f1fe",
   "agents/state-writer.md": "9897b8c1450e05dfecb1f34e298400aa4675f16c04d90b67d9dc3ebdca4d0a32",
-  "agents/worker-agent.md": "d285632d68aefcdeb6da2094df512eddec73c1c064886e48c9d9feb363c3b29a",
+  "agents/worker-agent.md": "556a4e522725054b716ce67cfc2cb77afc2892667e408379bb461206a396fb48",
   "cleanup.py": "190eec6de9599897913ad5f1866f8b8373b84937e7e94b7f78966252e0f241ef",
   "delivery.py": "cd8c2327304a484ecc102035f0b635288785b0b3964af63511b60c89084744d7",
   "discovery.py": "917293a6d9095ae0a401b32e1b9662148f3309a939f39c180d001b08be7bdb37",

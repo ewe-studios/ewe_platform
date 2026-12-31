@@ -51,6 +51,10 @@ pub(super) enum Navigation {
     SwipeDown,
     CancelSwipe,
     WheelPair,
+    WheelNext,
+    WheelPrevious,
+    WheelCrossAxis,
+    WheelDiagonalCrossAxis,
 }
 
 pub(super) struct Label {
@@ -154,6 +158,9 @@ pub(super) enum Effect {
     Cancellation {
         progress: Vec<f32>,
         page_movement: f32,
+    },
+    Wheel {
+        default_prevented: bool,
     },
 }
 

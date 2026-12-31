@@ -1248,7 +1248,7 @@ async fn async_collect_future_collects_pushed_items() {
 /// only a build.
 #[wasm_test]
 async fn durable_core_roundtrip_over_memory_vfs() {
-    use foundation_core::durable::{
+    use foundation_core::durable::streams::{
         AppendRequest, Chunk, CreateSpec, DurableStream, DurableStreamStore, MemoryVfs, ReadFrom,
         ReadLimit, ReadRequest, StreamName,
     };

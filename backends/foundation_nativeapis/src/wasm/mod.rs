@@ -6,3 +6,7 @@
 
 #[cfg(feature = "vfs-object-wasm")]
 pub mod vfs;
+
+/// Cloudflare Workers R2 Content-Addressable Storage (CAS) backend.
+#[cfg(all(feature = "vfs-object-wasm", feature = "cas"))]
+pub mod cas;

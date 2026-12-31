@@ -1034,8 +1034,7 @@ mod tls {
 
         let connector = RustlsConnector::from_ca_pem(&cert).expect("trust fixture");
         let pool = Arc::new(
-            HttpConnectionPool::<SystemDnsResolver>::default()
-                .with_tls_connector(connector),
+            HttpConnectionPool::<SystemDnsResolver>::default().with_tls_connector(connector),
         );
 
         let url = format!("https://localhost:{}/tls", addr.port());

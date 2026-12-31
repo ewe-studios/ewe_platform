@@ -1,7 +1,7 @@
 //! Compile-time tests for the store trait shape.
 
 use crate::durable::support::{then, Scenario};
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendOutcome, AppendRequest, CloseRequest, CreateOutcome, CreateSpec, DeleteOutcome,
     DurableDriver, DurableStreamStore, ForkSpec, NotifierRef, ReadPage, ReadRequest, StoreError,
     StreamHead, StreamName,

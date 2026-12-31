@@ -37,6 +37,7 @@ foundation_macros = { workspace = true }
 # CLI tooling (clap, toml_edit, foundation_codegen, ...).
 foundation_wasm = { path = "../foundation_wasm", version = "0.0.12", optional = true }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
+foundation_storage = { workspace = true }
 
 # -- Other dependencies
 futures-core = { version = "0.3", default-features = false, optional = true }
@@ -68,6 +69,7 @@ web-sys = { workspace = true, optional = true, features = [
 # entropy; it draws from the seed of the run.
 ewe_specs = { workspace = true }
 fastrand = "2.3.0"
+foundation_storage_cas = { workspace = true }
 wasm-bindgen-test.workspace = true
 tracing-test = { version = "0.2", features = ["no-env-filter"] }
 tracing-subscriber = "0.3"
@@ -152,6 +154,14 @@ required-features = ["valtron"]
 
 [[example]]
 name = "durable_promises_workflow"
+required-features = ["valtron"]
+
+[[example]]
+name = "durable_promises_full"
+required-features = ["valtron"]
+
+[[example]]
+name = "durable_streams_basic"
 required-features = ["valtron"]
 
 [[test]]

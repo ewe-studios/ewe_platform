@@ -13,7 +13,7 @@ fn catalog_scroll_starting_on_item_and_header_scrolls_without_opening_detail() {
         .expect("Launch Component Explorer on Android emulator");
 
     let item = driver
-        .wait_for_id(Some(driver.package()), "mobile-item-AlertDialog")
+        .wait_for_id("mobile-item-AlertDialog")
         .expect("Locate visible AlertDialog catalog row");
     let item_top_before = item.bounds.top;
     let (ix, iy) = item.bounds.center();
@@ -26,7 +26,7 @@ fn catalog_scroll_starting_on_item_and_header_scrolls_without_opening_detail() {
     thread::sleep(Duration::from_millis(500));
 
     let after_item_drag = driver
-        .dump_hierarchy(Some(driver.package()))
+        .dump_hierarchy()
         .expect("Dump Android hierarchy after item drag");
     assert!(
         after_item_drag.by_id("mobile-detail-back").is_none()
@@ -67,7 +67,7 @@ fn catalog_scroll_starting_on_item_and_header_scrolls_without_opening_detail() {
     thread::sleep(Duration::from_millis(500));
 
     let after_chip_drag = driver
-        .dump_hierarchy(Some(driver.package()))
+        .dump_hierarchy()
         .expect("Dump Android hierarchy after category chip drag");
     assert!(
         after_chip_drag.by_id("mobile-detail-back").is_none(),

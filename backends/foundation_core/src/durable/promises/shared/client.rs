@@ -7,16 +7,22 @@ use crate::durable::promises::shared::error::PromiseStoreError;
 use crate::durable::promises::shared::naming::{
     CompactId, IntentKey, NameLimits, NameSegment, PromiseName,
 };
+use crate::durable::promises::shared::routing::{
+    ActionDescriptor, ActionRoutingTable, ExecutionTarget,
+};
 use crate::durable::promises::shared::store::{PromiseFuture, PromiseStore};
 use crate::durable::promises::shared::types::{
-    AncestrySnapshot, AuditEventPage, AuditEventQuery, CancelPromiseRequest,
-    CanonicalSigningPayload, ClearQuarantineRequest, CreateOutcome, CreatePromiseRequest,
-    CreateScheduleOutcome, CreateScheduleRequest, CreateTaskRequest, DeleteScheduleRequest,
-    LockTaskRequest, PauseScheduleRequest, Promise, PromiseDocument, PromiseHandle, PromiseId,
-    PromisePayload, PromiseStatus, QuarantineListQuery, QuarantinePage, QuarantinePolicy,
-    QuarantineRecord, ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy,
-    Schedule, ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
-    SignedRequest, TaskId, TickSchedulesReport, UpdateDocumentRequest,
+    AncestrySnapshot, ApprovalDecision, ApprovalRequest, AuditEventPage, AuditEventQuery,
+    CancelPromiseRequest, CanonicalSigningPayload, ClearQuarantineRequest, ConsumeApprovalRequest,
+    CreateOutcome, CreatePromiseRequest, CreateScheduleOutcome, CreateScheduleRequest,
+    CreateTaskRequest, DeadLetterPage, DeadLetterQuery, DeleteScheduleRequest, GuardAuditEntry,
+    GuardAuditStatus, LockTaskRequest, OperationalMetrics, OperationalMetricsQuery,
+    PauseScheduleRequest, Promise, PromiseDocument, PromiseHandle, PromiseId, PromisePayload,
+    PromiseStatus, QuarantineListQuery, QuarantinePage, QuarantinePolicy, QuarantineRecord,
+    ReleaseLockRequest, RenewLeaseRequest, ResumeScheduleRequest, RetryPolicy, Schedule,
+    ScheduleId, ScheduleListQuery, SchedulePage, SettlePromiseRequest, SettleTaskRequest,
+    SignedRequest, TaskId, TickSchedulesReport, TriggerOutcome, TriggerPromiseRequest,
+    TriggerTarget, UpdateDocumentRequest,
 };
 use crate::durable::promises::shared::worker::DurableTask;
 use core::future::Future;
@@ -27,6 +33,7 @@ use foundation_compact::crypto::ActorSigner;
 use foundation_compact::time::unix_millis;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
+use serde_json::Value as JsonValue;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -196,6 +203,92 @@ pub trait PromiseTransport: Send + Sync {
         ancestry_group_id: &'a str,
         exclude_promise_id: Option<PromiseId>,
     ) -> PromiseFuture<'a, AncestrySnapshot>;
+
+    /// Unblocks a promise awaiting an external trigger and stores its optional trigger payload.
+    fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, TriggerOutcome>;
+
+    /// Aggregates operational promise counts and per-action terminal failures matching `query`.
+    fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, OperationalMetrics>;
+
+    /// Lists dead-letter promises matching `query` in deterministic `(settled_at DESC, id DESC)` order.
+    fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage>;
+
+    /// Polls the oldest claimable task visible to a worker with optional `worker_scope`.
+    fn poll_pending_task_scoped<'a>(
+        &'a self,
+        capabilities: &'a [(String, String)],
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>>;
+
+    /// Reads a promise by identifier while enforcing `worker_scope` isolation.
+    fn get_by_id_scoped<'a>(
+        &'a self,
+        id: PromiseId,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>>;
+
+    /// Reads a promise by unique name while enforcing `worker_scope` isolation.
+    fn get_by_name_scoped<'a>(
+        &'a self,
+        unique_name: &'a str,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>>;
+
+    /// Claims a task exclusively for the signed worker while enforcing `worker_scope` isolation.
+    fn lock_task_scoped<'a>(
+        &'a self,
+        req: SignedRequest<LockTaskRequest>,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Promise>;
+
+    /// Persists a new `Pending` [`ApprovalRequest`].
+    fn create_approval_request(&self, req: ApprovalRequest) -> PromiseFuture<'_, ApprovalRequest>;
+
+    /// Deletes a `Pending` [`ApprovalRequest`] by identifier.
+    fn delete_pending_approval_request<'a>(
+        &'a self,
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, bool>;
+
+    /// Reads an [`ApprovalRequest`] by identifier.
+    fn get_approval_request<'a>(
+        &'a self,
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, Option<ApprovalRequest>>;
+
+    /// Applies a human [`ApprovalDecision`] to a `Pending` approval request.
+    fn decide_approval<'a>(
+        &'a self,
+        approval_id: &'a str,
+        decider_subject: &'a str,
+        decision: ApprovalDecision,
+        now_ms: u64,
+    ) -> PromiseFuture<'a, ApprovalRequest>;
+
+    /// Atomically verifies and transitions an `Approved` request to `Consumed`.
+    fn consume_approval(&self, req: ConsumeApprovalRequest) -> PromiseFuture<'_, ApprovalRequest>;
+
+    /// Persists a new server-boundary [`GuardAuditEntry`].
+    fn record_guard_audit(&self, entry: GuardAuditEntry) -> PromiseFuture<'_, GuardAuditEntry>;
+
+    /// Transitions a `Pending` [`GuardAuditEntry`] to `Succeeded` or `Failed`.
+    fn update_guard_audit_outcome<'a>(
+        &'a self,
+        audit_id: &'a str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+        details: JsonValue,
+    ) -> PromiseFuture<'a, GuardAuditEntry>;
+
+    /// Lists recorded server-boundary [`GuardAuditEntry`] items.
+    fn list_guard_audit_entries(&self) -> PromiseFuture<'_, Vec<GuardAuditEntry>>;
 }
 
 /// Direct in-process [`PromiseTransport`] backed by an [`Arc`] of any [`PromiseStore`].
@@ -370,6 +463,110 @@ impl<S: PromiseStore> PromiseTransport for LocalStoreTransport<S> {
         self.store
             .get_ancestry_latest(ancestry_group_id, exclude_promise_id)
     }
+
+    fn trigger_promise(
+        &self,
+        req: SignedRequest<TriggerPromiseRequest>,
+    ) -> PromiseFuture<'_, TriggerOutcome> {
+        self.store.trigger_promise(req)
+    }
+
+    fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> PromiseFuture<'_, OperationalMetrics> {
+        self.store.get_operational_metrics(query)
+    }
+
+    fn list_dead_letters(&self, query: DeadLetterQuery) -> PromiseFuture<'_, DeadLetterPage> {
+        self.store.list_dead_letters(query)
+    }
+
+    fn poll_pending_task_scoped<'a>(
+        &'a self,
+        capabilities: &'a [(String, String)],
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        self.store
+            .poll_pending_task_scoped(capabilities, worker_scope)
+    }
+
+    fn get_by_id_scoped<'a>(
+        &'a self,
+        id: PromiseId,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        self.store.get_by_id_scoped(id, worker_scope)
+    }
+
+    fn get_by_name_scoped<'a>(
+        &'a self,
+        unique_name: &'a str,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Option<Promise>> {
+        self.store.get_by_name_scoped(unique_name, worker_scope)
+    }
+
+    fn lock_task_scoped<'a>(
+        &'a self,
+        req: SignedRequest<LockTaskRequest>,
+        worker_scope: Option<&'a str>,
+    ) -> PromiseFuture<'a, Promise> {
+        self.store.lock_task_scoped(req, worker_scope)
+    }
+
+    fn create_approval_request(&self, req: ApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        self.store.create_approval_request(req)
+    }
+
+    fn delete_pending_approval_request<'a>(
+        &'a self,
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, bool> {
+        self.store.delete_pending_approval_request(approval_id)
+    }
+
+    fn get_approval_request<'a>(
+        &'a self,
+        approval_id: &'a str,
+    ) -> PromiseFuture<'a, Option<ApprovalRequest>> {
+        self.store.get_approval_request(approval_id)
+    }
+
+    fn decide_approval<'a>(
+        &'a self,
+        approval_id: &'a str,
+        decider_subject: &'a str,
+        decision: ApprovalDecision,
+        now_ms: u64,
+    ) -> PromiseFuture<'a, ApprovalRequest> {
+        self.store
+            .decide_approval(approval_id, decider_subject, decision, now_ms)
+    }
+
+    fn consume_approval(&self, req: ConsumeApprovalRequest) -> PromiseFuture<'_, ApprovalRequest> {
+        self.store.consume_approval(req)
+    }
+
+    fn record_guard_audit(&self, entry: GuardAuditEntry) -> PromiseFuture<'_, GuardAuditEntry> {
+        self.store.record_guard_audit(entry)
+    }
+
+    fn update_guard_audit_outcome<'a>(
+        &'a self,
+        audit_id: &'a str,
+        status: GuardAuditStatus,
+        reason: Option<String>,
+        updated_at_ms: u64,
+        details: JsonValue,
+    ) -> PromiseFuture<'a, GuardAuditEntry> {
+        self.store
+            .update_guard_audit_outcome(audit_id, status, reason, updated_at_ms, details)
+    }
+
+    fn list_guard_audit_entries(&self) -> PromiseFuture<'_, Vec<GuardAuditEntry>> {
+        self.store.list_guard_audit_entries()
+    }
 }
 
 /// Local durable action executed by [`ExecutionBuilder::execute`].
@@ -391,12 +588,17 @@ pub struct ClientConfig {
     ///
     /// Defaults to `86_400_000` milliseconds (24 hours), matching the Resonate TypeScript SDK.
     pub default_deadline_ms: u64,
+    /// Default execution target when no routing rule or per-call override matches.
+    ///
+    /// Defaults to [`ExecutionTarget::Local`].
+    pub default_execution_target: ExecutionTarget,
 }
 
 impl Default for ClientConfig {
     fn default() -> Self {
         Self {
             default_deadline_ms: 86_400_000,
+            default_execution_target: ExecutionTarget::Local,
         }
     }
 }
@@ -416,7 +618,15 @@ impl ClientConfig {
         }
         Ok(Self {
             default_deadline_ms,
+            default_execution_target: ExecutionTarget::Local,
         })
+    }
+
+    /// Sets the default execution target for this client configuration.
+    #[must_use]
+    pub const fn with_execution(mut self, target: ExecutionTarget) -> Self {
+        self.default_execution_target = target;
+        self
     }
 }
 
@@ -498,6 +708,9 @@ struct BuilderOptions {
     retry_policy: Option<RetryPolicy>,
     quarantine_policy: Option<QuarantinePolicy>,
     ancestry_group_id: Option<String>,
+    awaiting_trigger: bool,
+    scope: Option<String>,
+    execution_target: Option<ExecutionTarget>,
 }
 
 impl BuilderOptions {
@@ -512,6 +725,9 @@ impl BuilderOptions {
             retry_policy: None,
             quarantine_policy: None,
             ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: None,
+            execution_target: None,
         }
     }
 }
@@ -659,6 +875,8 @@ fn schedule_task<T: PromiseTransport>(
             retry_policy: options.retry_policy,
             quarantine_policy: options.quarantine_policy,
             ancestry_group_id: options.ancestry_group_id,
+            awaiting_trigger: options.awaiting_trigger,
+            scope: options.scope,
         };
         let signed = sign_request(client.signer.as_ref(), req)?;
         let outcome = client
@@ -680,6 +898,7 @@ pub struct DurableTaskClient<T: PromiseTransport> {
     signer: Arc<dyn ActorSigner>,
     ctx: Ctx,
     config: ClientConfig,
+    routing: ActionRoutingTable,
 }
 
 impl<T: PromiseTransport> DurableTaskClient<T> {
@@ -691,25 +910,51 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
         ctx: Ctx,
         config: ClientConfig,
     ) -> Self {
+        let routing = ActionRoutingTable::new(config.default_execution_target);
         Self {
             transport,
             signer,
             ctx,
             config,
+            routing,
         }
     }
 
-    /// Starts an [`ExecutionBuilder`] for a local [`DurableAction`].
+    /// Overrides the client's default execution target on its owned routing table.
     #[must_use]
-    pub fn create<A: DurableAction + 'static>(
+    pub fn with_execution(mut self, target: ExecutionTarget) -> Self {
+        self.config.default_execution_target = target;
+        self.routing.set_default_target(target);
+        self
+    }
+
+    /// Replaces the client's owned [`ActionRoutingTable`].
+    #[must_use]
+    pub fn with_routing_table(mut self, routing: ActionRoutingTable) -> Self {
+        self.config.default_execution_target = routing.default_target();
+        self.routing = routing;
+        self
+    }
+
+    /// Borrows this client's independent [`ActionRoutingTable`].
+    #[must_use]
+    pub const fn routing(&self) -> &ActionRoutingTable {
+        &self.routing
+    }
+
+    /// Starts an [`ExecutionBuilder`] for any typed action or raw [`crate::durable::promises::shared::NamedAction`].
+    #[must_use]
+    pub fn create<A: ActionDescriptor + 'static>(
         &self,
         action: A,
         payload: PromisePayload,
     ) -> ExecutionBuilder<'_, T, A> {
+        let mut options = BuilderOptions::new(payload);
+        options.scope = action.scope().map(ToOwned::to_owned);
         ExecutionBuilder {
             client: self,
             action,
-            options: BuilderOptions::new(payload),
+            options,
         }
     }
 
@@ -928,16 +1173,76 @@ impl<T: PromiseTransport> DurableTaskClient<T> {
                 .map_err(map_store_err)
         })
     }
+
+    /// Signs and sends a `trigger_promise` request through the transport.
+    pub fn trigger_promise(&self, req: TriggerPromiseRequest) -> ClientFuture<'_, TriggerOutcome> {
+        Box::pin(async move {
+            let signed = sign_request(self.signer.as_ref(), req)?;
+            self.transport
+                .trigger_promise(signed)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Signs and triggers a waiting promise by [`PromiseId`].
+    pub fn trigger_by_id(
+        &self,
+        id: PromiseId,
+        payload: Option<PromisePayload>,
+    ) -> ClientFuture<'_, TriggerOutcome> {
+        self.trigger_promise(TriggerPromiseRequest {
+            target: TriggerTarget::ById(id),
+            trigger_payload: payload,
+            idempotency_key: None,
+        })
+    }
+
+    /// Signs and triggers a waiting promise by `unique_name` (matched case-insensitively).
+    pub fn trigger_by_name(
+        &self,
+        unique_name: impl Into<String>,
+        payload: Option<PromisePayload>,
+    ) -> ClientFuture<'_, TriggerOutcome> {
+        self.trigger_promise(TriggerPromiseRequest {
+            target: TriggerTarget::ByName(unique_name.into()),
+            trigger_payload: payload,
+            idempotency_key: None,
+        })
+    }
+
+    /// Aggregates operational promise counts and per-action terminal failures matching `query`.
+    pub fn get_operational_metrics(
+        &self,
+        query: OperationalMetricsQuery,
+    ) -> ClientFuture<'_, OperationalMetrics> {
+        Box::pin(async move {
+            self.transport
+                .get_operational_metrics(query)
+                .await
+                .map_err(map_store_err)
+        })
+    }
+
+    /// Lists dead-letter promises matching `query` in deterministic `(settled_at DESC, id DESC)` order.
+    pub fn list_dead_letters(&self, query: DeadLetterQuery) -> ClientFuture<'_, DeadLetterPage> {
+        Box::pin(async move {
+            self.transport
+                .list_dead_letters(query)
+                .await
+                .map_err(map_store_err)
+        })
+    }
 }
 
-/// Builder for executing a local [`DurableAction`] or scheduling it as a remote task.
-pub struct ExecutionBuilder<'a, T: PromiseTransport, A: DurableAction> {
+/// Builder for executing a local [`DurableAction`] or scheduling any [`ActionDescriptor`] as a remote task.
+pub struct ExecutionBuilder<'a, T: PromiseTransport, A: ActionDescriptor> {
     client: &'a DurableTaskClient<T>,
     action: A,
     options: BuilderOptions,
 }
 
-impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T, A> {
+impl<'a, T: PromiseTransport, A: ActionDescriptor + 'static> ExecutionBuilder<'a, T, A> {
     /// Sets an explicit root segment identifier (last call wins with [`Self::with_intent_key`]).
     #[must_use]
     pub fn with_root_id(mut self, root_id: impl Into<String>) -> Self {
@@ -1025,7 +1330,46 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
         self
     }
 
+    /// Parks the scheduled task until an external trigger arrives or an optional `start_at` elapses.
+    #[must_use]
+    pub const fn await_external_trigger(mut self) -> Self {
+        self.options.awaiting_trigger = true;
+        self
+    }
+
+    /// Sets an optional dot-delimited action scope on the promise or task.
+    #[must_use]
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Self {
+        self.options.scope = Some(scope.into());
+        self
+    }
+
+    /// Overrides the execution target for this individual creation call only.
+    #[must_use]
+    pub const fn with_execution(mut self, target: ExecutionTarget) -> Self {
+        self.options.execution_target = Some(target);
+        self
+    }
+
+    /// Resolves the effective [`ExecutionTarget`] using per-call override, exact rule, longest prefix, then default.
+    #[must_use]
+    pub fn resolved_execution_target(&self) -> ExecutionTarget {
+        self.client
+            .routing
+            .resolve(self.action.action_name(), self.options.execution_target)
+    }
+
+    /// Schedules the action as a task-backed promise without running it locally.
+    pub fn schedule(self) -> ClientFuture<'a, TaskHandle<T>> {
+        let action_name = self.action.action_name().to_owned();
+        let version = self.action.version().to_owned();
+        schedule_task(self.client, action_name, version, self.options)
+    }
+}
+
+impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T, A> {
     /// Executes the action locally as a taskless promise and settles its terminal outcome.
+    #[allow(clippy::too_many_lines)]
     pub fn execute(self) -> ClientFuture<'a, Promise> {
         let Self {
             client,
@@ -1033,6 +1377,11 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
             options,
         } = self;
         Box::pin(async move {
+            if options.awaiting_trigger {
+                return Err(ErrorTrace::new(ClientError::InvalidConfig(String::from(
+                    "await_external_trigger is only supported with .schedule(), not immediate .execute()",
+                ))));
+            }
             let limits = client.transport.name_limits();
             let promise_name = resolve_root_name(
                 options.root_name,
@@ -1059,6 +1408,8 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                 document: options.document,
                 quarantine_policy: options.quarantine_policy,
                 ancestry_group_id: options.ancestry_group_id,
+                awaiting_trigger: false,
+                scope: options.scope,
             };
             let signed_create = sign_request(client.signer.as_ref(), create_req)?;
             let outcome = client
@@ -1124,13 +1475,6 @@ impl<'a, T: PromiseTransport, A: DurableAction + 'static> ExecutionBuilder<'a, T
                 }
             }
         })
-    }
-
-    /// Schedules the action as a task-backed promise without running it locally.
-    pub fn schedule(self) -> ClientFuture<'a, TaskHandle<T>> {
-        let action_name = self.action.action_name().to_owned();
-        let version = self.action.version().to_owned();
-        schedule_task(self.client, action_name, version, self.options)
     }
 }
 
@@ -1229,6 +1573,35 @@ impl<'a, T: PromiseTransport> RemoteScheduleBuilder<'a, T> {
     pub fn with_ancestry_group_id(mut self, group_id: impl Into<String>) -> Self {
         self.options.ancestry_group_id = Some(group_id.into());
         self
+    }
+
+    /// Parks the scheduled task until an external trigger arrives or an optional `start_at` elapses.
+    #[must_use]
+    pub const fn await_external_trigger(mut self) -> Self {
+        self.options.awaiting_trigger = true;
+        self
+    }
+
+    /// Sets an optional dot-delimited action scope on the scheduled task.
+    #[must_use]
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Self {
+        self.options.scope = Some(scope.into());
+        self
+    }
+
+    /// Overrides the execution target for this individual creation call only.
+    #[must_use]
+    pub const fn with_execution(mut self, target: ExecutionTarget) -> Self {
+        self.options.execution_target = Some(target);
+        self
+    }
+
+    /// Resolves the effective [`ExecutionTarget`] using per-call override, exact rule, longest prefix, then default.
+    #[must_use]
+    pub fn resolved_execution_target(&self) -> ExecutionTarget {
+        self.client
+            .routing
+            .resolve(&self.action_name, self.options.execution_target)
     }
 
     /// Schedules the remote task and returns a [`TaskHandle`].

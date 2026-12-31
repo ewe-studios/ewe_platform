@@ -245,7 +245,12 @@ function applyClasses(node, classes) {
 const labeledInputWrappers = new WeakMap();
 const codeEditorWrappers = new WeakMap();
 const wiredRadioGroups = new WeakSet();
+const wiredTabStrips = new WeakSet();
 const wiredTimeFields = new WeakSet();
+const wiredCarouselViewports = new WeakSet();
+const carouselWheelState = new WeakMap();
+const CAROUSEL_WHEEL_QUIET_MS = 40;
+const CAROUSEL_WHEEL_THRESHOLD_PX = 4;
 const wiredCodeEditors = new WeakSet();
 const mountedNode = node =>
   labeledInputWrappers.get(node)?.label ?? codeEditorWrappers.get(node)?.wrap ?? node;
@@ -627,20 +632,37 @@ function popupAnchorId(popup) {
   return null;
 }
 
+const ANCHORED_POPOVER_SELECTOR = [
+  '.picker-popover[class*="popup-anchor-"]',
+  '#color-picker-popup[class*="popup-anchor-"]',
+  '.popover[class*="popup-anchor-"]:not(.menu-entries):not(.popup-dropdown):not(.button-demo-menu):not(.accordion-menu):not(.kit-alert-menu):not(.kit-combo-popup):not(.kit-ig-popover-panel)',
+].join(', ');
+
 function activeAnchoredPopovers(doc) {
   if (!doc?.querySelectorAll) return [];
-  return Array.from(
-    doc.querySelectorAll('.picker-popover[class*="popup-anchor-"], #color-picker-popup[class*="popup-anchor-"]'),
-  ).filter(node => node.isConnected && !node.closest("[hidden]"));
+  return Array.from(doc.querySelectorAll(ANCHORED_POPOVER_SELECTOR)).filter(
+    node => node.isConnected && !node.closest("[hidden]"),
+  );
 }
 
 function activeDismissiblePopovers(doc) {
   if (!doc?.querySelectorAll) return [];
   return Array.from(
-    doc.querySelectorAll(
-      '.picker-popover[class*="popup-anchor-"], #color-picker-popup[class*="popup-anchor-"], .popup-dropdown[class*="popup-anchor-"]',
-    ),
+    doc.querySelectorAll(`${ANCHORED_POPOVER_SELECTOR}, .popup-dropdown[class*="popup-anchor-"]`),
   ).filter(node => node.isConnected && !node.closest("[hidden]"));
+}
+
+function explicitPopoverEdge(popup) {
+  const classes = popup.classList;
+  if (classes.contains("popup-top-left")) return "top-left";
+  if (classes.contains("popup-top-center")) return "top-center";
+  if (classes.contains("popup-top-right")) return "top-right";
+  if (classes.contains("popup-bottom-left")) return "bottom-left";
+  if (classes.contains("popup-bottom-center")) return "bottom-center";
+  if (classes.contains("popup-bottom-right")) return "bottom-right";
+  if (classes.contains("popup-left-center")) return "left-center";
+  if (classes.contains("popup-right-center")) return "right-center";
+  return null;
 }
 
 function positionAnchoredPopover(doc, popup) {
@@ -670,6 +692,21 @@ function positionAnchoredPopover(doc, popup) {
   const pr = popup.getBoundingClientRect();
   if (!pr.width && !pr.height) return;
 
+  let minLeft = pad;
+  let minTop = pad;
+  let maxRight = vw - pad;
+  let maxBottom = vh - pad;
+  if (popup.classList.contains("popup-bounded")) {
+    const pane = anchor.closest(".kit-popover-boundary-pane");
+    if (pane) {
+      const br = pane.getBoundingClientRect();
+      minLeft = Math.max(pad, br.left + pad);
+      minTop = Math.max(pad, br.top + pad);
+      maxRight = Math.min(vw - pad, br.right - pad);
+      maxBottom = Math.min(vh - pad, br.bottom - pad);
+    }
+  }
+
   let left;
   let top;
   if (popup.classList.contains("popup-dropdown")) {
@@ -678,32 +715,107 @@ function positionAnchoredPopover(doc, popup) {
     const aboveTop = ar.top - pr.height - gap;
     top = belowTop + pr.height <= vh - pad || belowTop <= vh - ar.top ? belowTop : aboveTop;
   } else {
-    const rightSpace = vw - pad - (ar.right + gap);
-    const leftSpace = ar.left - gap - pad;
-    if (rightSpace >= pr.width) {
-      left = ar.right + gap;
-      top = ar.top;
-    } else if (leftSpace >= pr.width) {
-      left = ar.left - pr.width - gap;
-      top = ar.top;
-    } else {
-      left = ar.left;
-      const belowTop = ar.bottom + gap;
-      const aboveTop = ar.top - pr.height - gap;
-      top = belowTop + pr.height <= vh - pad || ar.top < vh - ar.bottom ? belowTop : aboveTop;
+    const edge = explicitPopoverEdge(popup);
+    switch (edge) {
+      case "top-left":
+        left = ar.left;
+        top = ar.top - pr.height - gap;
+        break;
+      case "top-center":
+        left = ar.left + (ar.width - pr.width) / 2;
+        top = ar.top - pr.height - gap;
+        break;
+      case "top-right":
+        left = ar.right - pr.width;
+        top = ar.top - pr.height - gap;
+        break;
+      case "bottom-left":
+        left = ar.left;
+        top = ar.bottom + gap;
+        break;
+      case "bottom-center":
+        left = ar.left + (ar.width - pr.width) / 2;
+        top = ar.bottom + gap;
+        break;
+      case "bottom-right":
+        left = ar.right - pr.width;
+        top = ar.bottom + gap;
+        break;
+      case "left-center":
+        left = ar.left - pr.width - gap;
+        top = ar.top + (ar.height - pr.height) / 2;
+        break;
+      case "right-center":
+        left = ar.right + gap;
+        top = ar.top + (ar.height - pr.height) / 2;
+        break;
+      default: {
+        const rightSpace = vw - pad - (ar.right + gap);
+        const leftSpace = ar.left - gap - pad;
+        if (rightSpace >= pr.width) {
+          left = ar.right + gap;
+          top = ar.top;
+        } else if (leftSpace >= pr.width) {
+          left = ar.left - pr.width - gap;
+          top = ar.top;
+        } else {
+          left = ar.left;
+          const belowTop = ar.bottom + gap;
+          const aboveTop = ar.top - pr.height - gap;
+          top = belowTop + pr.height <= vh - pad || ar.top < vh - ar.bottom ? belowTop : aboveTop;
+        }
+      }
     }
   }
 
-  left = Math.max(pad, Math.min(left, vw - pr.width - pad));
-  top = Math.max(pad, Math.min(top, vh - pr.height - pad));
+  const maxLeft = Math.max(minLeft, maxRight - pr.width);
+  const maxTop = Math.max(minTop, maxBottom - pr.height);
+  left = Math.max(minLeft, Math.min(left, maxLeft));
+  top = Math.max(minTop, Math.min(top, maxTop));
   popup.style.left = Math.round(left) + "px";
   popup.style.top = Math.round(top) + "px";
+}
+
+function syncPopupLoaders(doc) {
+  if (!doc?.querySelectorAll) return;
+  for (const popup of doc.querySelectorAll(".popup-loading")) {
+    if (!popup.isConnected || popup.closest("[hidden]")) continue;
+    if (popup.dataset.ewePopupLoadScheduled === "true") continue;
+    let delayMs = null;
+    for (const cls of popup.classList) {
+      if (cls.startsWith("popup-delay-ms-")) {
+        const parsed = Number(cls.slice("popup-delay-ms-".length));
+        if (Number.isFinite(parsed) && parsed >= 0) {
+          delayMs = parsed;
+          break;
+        }
+      }
+    }
+    if (delayMs === null) continue;
+    popup.dataset.ewePopupLoadScheduled = "true";
+    setTimeout(() => {
+      if (!popup.isConnected || !popup.classList.contains("popup-loading")) return;
+      const trigger = popup.querySelector(".popup-load-trigger");
+      if (!trigger || trigger.disabled || !trigger.hasAttribute("primal:onclick")) return;
+      const base = trigger.getAttribute("value") || trigger.value || trigger.id;
+      if (!base) return;
+      const nextValue = base.startsWith("loaded:") ? base : `loaded:${base}`;
+      const previous = trigger.value;
+      trigger.value = nextValue;
+      try {
+        trigger.click();
+      } finally {
+        trigger.value = previous;
+      }
+    }, delayMs);
+  }
 }
 
 function syncAnchoredPopovers(doc) {
   for (const popup of activeAnchoredPopovers(doc)) {
     positionAnchoredPopover(doc, popup);
   }
+  syncPopupLoaders(doc);
 }
 
 function dismissAnchoredPopover(doc, popup) {
@@ -715,6 +827,13 @@ function dismissAnchoredPopover(doc, popup) {
     !anchor.disabled
   ) {
     anchor.click();
+    return true;
+  }
+  const escapeBtn = Array.from(popup.querySelectorAll(".popup-escape-dismiss")).find(
+    btn => !btn.disabled && btn.hasAttribute("primal:onclick"),
+  );
+  if (escapeBtn) {
+    escapeBtn.click();
     return true;
   }
   if (popup.matches?.(":popover-open")) {
@@ -731,12 +850,30 @@ function installAnchoredPopoverWiring(doc) {
   const reposition = () => syncAnchoredPopovers(doc);
   doc.addEventListener("scroll", reposition, true);
   win.addEventListener?.("resize", reposition);
+  doc.addEventListener("contextmenu", event => {
+    const target = event.target instanceof Element ? event.target : null;
+    const trigger = target?.closest?.(".context-trigger");
+    if (!trigger || trigger.disabled || trigger.getAttribute("aria-disabled") === "true") return;
+    if (!trigger.hasAttribute("primal:onclick")) return;
+    event.preventDefault();
+    const base = trigger.getAttribute("value") || trigger.value || trigger.id;
+    if (!base) return;
+    const nextValue = base.startsWith("context:") ? base : `context:${base}`;
+    const previous = trigger.value;
+    trigger.value = nextValue;
+    try {
+      trigger.click();
+    } finally {
+      trigger.value = previous;
+    }
+  });
   doc.addEventListener("click", event => {
     const popovers = activeDismissiblePopovers(doc);
     if (popovers.length === 0) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('[primal\\:onclick], button, a, input, select, textarea')) return;
     for (const popup of popovers) {
+      if (popup.classList.contains("panel-locked")) continue;
       if (popup.contains(event.target)) continue;
       const anchorId = popupAnchorId(popup);
       const anchor = anchorId ? doc.getElementById(anchorId) : null;
@@ -838,6 +975,170 @@ function syncTimeFields(doc) {
   }
 }
 
+function tabStripButtons(strip) {
+  const buttons = [];
+  for (const child of strip.children) {
+    if (child.tagName === "BUTTON") {
+      buttons.push(child);
+    } else if (child.classList?.contains("button-with-content")) {
+      const trigger = child.querySelector("button.button-with-content-trigger");
+      if (trigger) buttons.push(trigger);
+    }
+  }
+  return buttons;
+}
+
+function isTabButtonEnabled(button) {
+  return !button.disabled
+    && button.getAttribute("aria-disabled") !== "true"
+    && !button.closest("[hidden], [inert]");
+}
+
+function isTabButtonSelected(button) {
+  return button.getAttribute("aria-pressed") === "true"
+    || button.getAttribute("aria-selected") === "true"
+    || button.getAttribute("data-checked") === "true"
+    || button.hasAttribute("data-checked")
+    || button.getAttribute("checked") === "true";
+}
+
+function syncTabStrips(doc) {
+  for (const strip of doc.querySelectorAll(".tabs-strip")) {
+    const buttons = tabStripButtons(strip);
+    if (buttons.length === 0) continue;
+    const enabled = buttons.filter(isTabButtonEnabled);
+    const active = enabled.find(btn => btn === doc.activeElement)
+      ?? enabled.find(isTabButtonSelected)
+      ?? enabled[0]
+      ?? null;
+    for (const button of buttons) {
+      button.tabIndex = button === active ? 0 : -1;
+    }
+    if (!wiredTabStrips.has(strip)) {
+      wiredTabStrips.add(strip);
+      strip.addEventListener("keydown", event => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+        const target = event.target?.closest?.("button");
+        if (!target || !strip.contains(target)) return;
+        const currentButtons = tabStripButtons(strip);
+        const currentEnabled = currentButtons.filter(isTabButtonEnabled);
+        const index = currentEnabled.indexOf(target);
+        if (index < 0 || currentEnabled.length === 0) return;
+        event.preventDefault();
+        const dir = doc.defaultView?.getComputedStyle?.(strip)?.direction
+          || strip.getAttribute("dir")
+          || "ltr";
+        const rtl = dir === "rtl";
+        let nextIndex;
+        if (event.key === "Home") {
+          nextIndex = 0;
+        } else if (event.key === "End") {
+          nextIndex = currentEnabled.length - 1;
+        } else {
+          const forward = event.key === "ArrowRight" ? !rtl : rtl;
+          const delta = forward ? 1 : -1;
+          nextIndex = (index + delta + currentEnabled.length) % currentEnabled.length;
+        }
+        const next = currentEnabled[nextIndex];
+        for (const button of currentButtons) {
+          button.tabIndex = button === next ? 0 : -1;
+        }
+        next.focus({ preventScroll: true });
+      });
+    }
+  }
+}
+
+function findCarouselControl(viewport, selector) {
+  const group = viewport.closest(".carousel-controls-x, .carousel-controls-y")
+    ?? viewport.closest(".carousel-horizontal, .carousel-vertical")
+    ?? viewport.parentElement;
+  return group ? group.querySelector(selector) : null;
+}
+
+function isCarouselControlEnabled(button) {
+  if (!button) return false;
+  if (button.disabled) return false;
+  if (button.getAttribute("aria-disabled") === "true") return false;
+  if (button.closest("[hidden], [inert]")) return false;
+  return true;
+}
+
+function syncCarouselViewports(doc) {
+  for (const viewport of doc.querySelectorAll(".carousel-viewport")) {
+    if (wiredCarouselViewports.has(viewport)) continue;
+    wiredCarouselViewports.add(viewport);
+    viewport.addEventListener("wheel", event => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const vertical = viewport.classList.contains("carousel-track-vertical");
+      const dir = doc.defaultView?.getComputedStyle?.(viewport)?.direction
+        || viewport.getAttribute("dir")
+        || "ltr";
+      const rtl = dir === "rtl";
+      const scale = event.deltaMode === 1
+        ? 16
+        : event.deltaMode === 2
+          ? Math.max(1, vertical ? viewport.clientHeight : viewport.clientWidth)
+          : 1;
+      const dx = event.deltaX * scale;
+      const dy = event.deltaY * scale;
+      const primary = vertical ? dy : (rtl ? -dx : dx);
+      const cross = vertical ? dx : dy;
+      if (primary === 0) return;
+      if (Math.abs(primary) < Math.abs(cross) || (!vertical && Math.abs(primary) === Math.abs(cross))) {
+        return;
+      }
+
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      let state = carouselWheelState.get(viewport);
+      if (!state) {
+        state = { lastAt: -Infinity, lastDir: 0, lastConsumed: false, accum: 0, accumAt: -Infinity };
+        carouselWheelState.set(viewport, state);
+      }
+
+      const forward = primary > 0;
+      const sign = forward ? 1 : -1;
+      const button = findCarouselControl(viewport, forward ? ".carousel-next" : ".carousel-previous");
+      const canMove = isCarouselControlEnabled(button);
+
+      if (sign === state.lastDir && now - state.lastAt < CAROUSEL_WHEEL_QUIET_MS) {
+        state.lastAt = now;
+        if (state.lastConsumed) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+
+      if (now - state.accumAt > 120 || (state.accum !== 0 && Math.sign(state.accum) !== sign)) {
+        state.accum = 0;
+      }
+      state.accum += primary;
+      state.accumAt = now;
+      if (Math.abs(state.accum) < CAROUSEL_WHEEL_THRESHOLD_PX) {
+        if (canMove) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+      state.accum = 0;
+
+      state.lastAt = now;
+      state.lastDir = sign;
+      state.lastConsumed = canMove;
+      if (!canMove) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      button.click();
+    }, { passive: false });
+  }
+}
+
 function syncLabeledInput(doc, input, text, labelClass) {
   const existing = labeledInputWrappers.get(input);
   if (!text) {
@@ -871,7 +1172,7 @@ function syncLabeledInput(doc, input, text, labelClass) {
 const DEFAULT_COLOR_WHEEL_CONFIG = Object.freeze({
   radiusFraction: 0.48,
   indicatorRadiusFraction: 0.056,
-  dragThrottleMs: 40,
+  dragThrottleMs: 0,
 });
 
 function hsvToRgbBytes(hueDeg, sat, val) {
@@ -984,6 +1285,7 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
   let lastDispatched = "";
   let lastDispatchAt = 0;
   let throttleTimer = null;
+  let pendingEmitMicrotask = false;
   let rafId = 0;
 
   const syncDataset = () => {
@@ -1094,6 +1396,7 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
     if (event.button !== undefined && event.button !== 0) return;
     event.preventDefault();
     dragging = true;
+    canvas.__eweWheelDragging = true;
     activePointer = event.pointerId ?? null;
     lastDispatchAt = Date.now();
     try {
@@ -1105,14 +1408,24 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
   const onPointerMove = (event) => {
     if (!dragging) return;
     if (activePointer !== null && event.pointerId !== undefined && event.pointerId !== activePointer) return;
-    updateFromEvent(event, true, false);
+    updateFromEvent(event, false, false);
+    if (!pendingEmitMicrotask) {
+      pendingEmitMicrotask = true;
+      queueMicrotask(() => {
+        if (!pendingEmitMicrotask) return;
+        pendingEmitMicrotask = false;
+        emitChange(true);
+      });
+    }
   };
 
   const finishDrag = (event) => {
     if (!dragging) return;
     if (activePointer !== null && event.pointerId !== undefined && event.pointerId !== activePointer) return;
+    pendingEmitMicrotask = false;
     updateFromEvent(event, true, true);
     dragging = false;
+    canvas.__eweWheelDragging = false;
     try {
       if (activePointer !== null && canvas.releasePointerCapture) canvas.releasePointerCapture(activePointer);
     } catch (_) {}
@@ -1131,6 +1444,7 @@ function bindColorWheelSurface(canvas, drawing, config = DEFAULT_COLOR_WHEEL_CON
 
   return {
     disconnect() {
+      canvas.__eweWheelDragging = false;
       if (rafId && host.cancelAnimationFrame) host.cancelAnimationFrame(rafId);
       if (throttleTimer !== null) host.clearTimeout(throttleTimer);
       canvas.removeEventListener("pointerdown", onPointerDown);
@@ -1232,6 +1546,7 @@ function bindPortableDrawing(canvas, drawing) {
   const unsubTheme = subscribeThemeChanges(canvas.ownerDocument, schedule);
   portableDrawings.set(canvas, {
     disconnect() {
+      canvas.__eweWheelDragging = false;
       if (rafId && host.cancelAnimationFrame) host.cancelAnimationFrame(rafId);
       observer.disconnect();
       unsubTheme();
@@ -1409,12 +1724,160 @@ function installNamedFormWiring(doc) {
   });
 }
 
+function installToggleButtonWiring(doc) {
+  if (!doc?.addEventListener || doc.__eweToggleButtonWiring) return;
+  doc.__eweToggleButtonWiring = true;
+  doc.addEventListener("click", event => {
+    const button = event.target?.closest?.("button.ewe-toggle-button");
+    if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") return;
+    if (!button.hasAttribute("primal:onchange")) return;
+    const next = !(button.checked === true || button.getAttribute("aria-pressed") === "true");
+    button.checked = next;
+    button.setAttribute("aria-pressed", String(next));
+    dispatchEvent(button, "change");
+  });
+}
+
+function installTreeWiring(doc) {
+  if (!doc?.addEventListener || doc.__eweTreeWiring) return;
+  doc.__eweTreeWiring = true;
+
+  const resolveTreeRow = target => {
+    if (!(target instanceof Element)) return null;
+    const direct = target.closest?.(".tree-file-row, .tree-item");
+    if (direct) return direct;
+    const holder = target.closest?.(".button-with-content");
+    return holder?.querySelector?.(":scope > .tree-file-row, :scope > .tree-item") ?? null;
+  };
+
+  const ownBranchForRow = row => {
+    const holder = row.closest(".button-with-content") ?? row;
+    const parent = holder.parentElement;
+    if (parent?.classList?.contains("tree-branch") && parent.firstElementChild === holder) {
+      return parent;
+    }
+    return null;
+  };
+
+  const directChildWithClass = (branch, className) =>
+    branch ? Array.from(branch.children).find(el => el.classList?.contains(className)) ?? null : null;
+
+  const visibleTreeRows = tree =>
+    Array.from(tree.querySelectorAll(".tree-item")).filter(
+      el => !el.hidden && !el.disabled && el.getAttribute("aria-disabled") !== "true",
+    );
+
+  const clickWithPrefixedValue = (row, prefix) => {
+    if (!row.hasAttribute("primal:onclick")) return;
+    const base = row.getAttribute("value") || row.value || row.id;
+    if (!base) return;
+    const previous = row.value;
+    row.value = `${prefix}:${base}`;
+    try {
+      row.click();
+    } finally {
+      row.value = previous;
+    }
+  };
+
+  doc.addEventListener("contextmenu", event => {
+    const row = resolveTreeRow(event.target);
+    if (!row || row.disabled || row.getAttribute("aria-disabled") === "true") return;
+    const branch = ownBranchForRow(row);
+    const contextBtn = directChildWithClass(branch, "tree-context");
+    if (!contextBtn) return;
+    event.preventDefault();
+    contextBtn.click();
+  });
+
+  doc.addEventListener("keydown", event => {
+    const row = resolveTreeRow(event.target);
+    if (!row || row.disabled || row.getAttribute("aria-disabled") === "true") return;
+    const tree = row.closest(".collection-tree");
+    if (!tree) return;
+
+    const key = event.key;
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      const rows = visibleTreeRows(tree);
+      const index = rows.indexOf(row);
+      if (index < 0) return;
+      const next = key === "ArrowDown" ? rows[index + 1] : rows[index - 1];
+      if (next) {
+        event.preventDefault();
+        next.focus();
+      }
+      return;
+    }
+
+    const isRowExpanded = el =>
+      el.getAttribute("aria-expanded") === "true" || el.getAttribute("expanded") === "true";
+
+    if (key === "ArrowRight") {
+      const branch = ownBranchForRow(row);
+      if (!branch) return;
+      if (isRowExpanded(row)) {
+        const rows = visibleTreeRows(tree);
+        const index = rows.indexOf(row);
+        const child = index >= 0 ? rows[index + 1] : null;
+        if (child && branch.contains(child)) {
+          event.preventDefault();
+          child.focus();
+        }
+      } else {
+        const toggle = directChildWithClass(branch, "tree-toggle");
+        if (toggle) {
+          event.preventDefault();
+          toggle.click();
+        }
+      }
+      return;
+    }
+
+    if (key === "ArrowLeft") {
+      const branch = ownBranchForRow(row);
+      if (branch && isRowExpanded(row)) {
+        const toggle = directChildWithClass(branch, "tree-toggle");
+        if (toggle) {
+          event.preventDefault();
+          toggle.click();
+        }
+        return;
+      }
+      const start = branch ? branch.parentElement : row.parentElement;
+      const ancestor = start?.closest?.(".tree-branch");
+      const ancestorRow = ancestor ? resolveTreeRow(ancestor.firstElementChild) : null;
+      if (ancestorRow && ancestorRow !== row) {
+        event.preventDefault();
+        ancestorRow.focus();
+      }
+      return;
+    }
+
+    if (key === " " && row.classList.contains("tree-file-row")) {
+      event.preventDefault();
+      clickWithPrefixedValue(row, "select");
+      return;
+    }
+
+    if (
+      key === "Enter" &&
+      row.classList.contains("tree-file-row") &&
+      row.getAttribute("aria-pressed") === "true"
+    ) {
+      event.preventDefault();
+      clickWithPrefixedValue(row, "rename");
+    }
+  });
+}
+
 export class FrameApplicator {
   constructor(deps) {
     this.deps = deps;
     this.document = deps.document;
     installNamedFormWiring(this.document);
     installAnchoredPopoverWiring(this.document);
+    installToggleButtonWiring(this.document);
+    installTreeWiring(this.document);
     this.registry = deps.registry;
     this.elementListeners = new WeakMap();
     this.bindings = [];
@@ -1704,7 +2167,9 @@ export class FrameApplicator {
         upper.style.width = Math.max(0, Math.min(100, ((groupMax - upMin) / span) * 100)) + "%";
       }
       syncRadioGroups(this.document);
+      syncTabStrips(this.document);
       syncTimeFields(this.document);
+      syncCarouselViewports(this.document);
       syncAnchoredPopovers(this.document);
       syncCodeEditorsAndDiffs(this.document);
       for (const target of this.pendingFocus.splice(0)) {
@@ -1764,6 +2229,9 @@ export class FrameApplicator {
     if (!name || name !== replacement.getAttribute("id")) return false;
     for (const attribute of Array.from(replacement.attributes ?? [])) {
       if (attribute.name !== "value" && attribute.name !== "primal-id") target.setAttribute(attribute.name, attribute.value);
+    }
+    if (target !== this.document.activeElement && replacement.value !== target.value) {
+      target.value = replacement.value;
     }
     target.className = replacement.className;
     for (const [prop, field] of [["disabled", "disabled"], ["hidden", "hidden"], ["checked", "checked"], ["readOnly", "readOnly"]]) {
@@ -1986,6 +2454,68 @@ export class FrameApplicator {
     try { this.applyPlacement(reader, index); }
     finally { this.registry = previous; }
   }
+  preserveInteractiveControls(mountTarget, mountReplacement) {
+    if (!mountTarget?.querySelectorAll || !mountReplacement?.querySelectorAll) return null;
+    const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;
+    const preserved = [];
+    const replacementById = new Map();
+    for (const node of mountReplacement.querySelectorAll("[id]")) {
+      const id = node.getAttribute?.("id");
+      if (id) replacementById.set(id, node);
+    }
+    const candidates = Array.from(mountTarget.querySelectorAll('canvas.color-sheet-wheel[id], input[type="range"][id]'));
+    for (const oldEl of candidates) {
+      const id = oldEl.getAttribute?.("id");
+      if (!id) continue;
+      const isWheel = oldEl.tagName === "CANVAS" && oldEl.__eweWheelDragging === true;
+      const isRange = oldEl.tagName === "INPUT" && oldEl.type === "range"
+        && (oldEl === this.document.activeElement || oldEl.__eweRangeActive === true || oldEl.matches?.(":active"));
+      if (!isWheel && !isRange) continue;
+      const newEl = replacementById.get(id);
+      if (!newEl || newEl.tagName !== oldEl.tagName) continue;
+      const hadFocus = oldEl === this.document.activeElement;
+      const oldId = Number(oldEl.getAttribute("primal-id"));
+      const newId = Number(newEl.getAttribute("primal-id"));
+      for (const attr of Array.from(oldEl.attributes ?? [])) {
+        if (attr.name.startsWith("primal:on") && !newEl.hasAttribute(attr.name)) {
+          oldEl.removeAttribute(attr.name);
+          dispatcher?.off?.(oldEl, attr.name.slice("primal:on".length));
+        }
+      }
+      for (const attr of Array.from(newEl.attributes ?? [])) {
+        if (isWheel && (attr.name === "data-wheel-x" || attr.name === "data-wheel-y")) continue;
+        if (isRange && attr.name === "value") continue;
+        oldEl.setAttribute(attr.name, attr.value);
+      }
+      if (isRange) {
+        for (const prop of ["--ewe-hsla-h", "--ewe-hsla-s", "--ewe-hsla-l"]) {
+          const val = newEl.style?.getPropertyValue?.(prop);
+          if (val) oldEl.style?.setProperty?.(prop, val);
+          else oldEl.style?.removeProperty?.(prop);
+        }
+        oldEl.disabled = newEl.disabled;
+      }
+      if (Number.isFinite(oldId) && this.registry.get(oldId) === oldEl) {
+        this.registry.unregister(oldId);
+      }
+      if (Number.isFinite(newId)) {
+        this.registry.register(newId, oldEl);
+        this.nodeIds.set(oldEl, newId);
+      }
+      this.drawingTargets = this.drawingTargets.filter(([target]) => target !== newEl);
+      dispatcher?.scanAndWire?.(oldEl);
+      newEl.replaceWith(oldEl);
+      this.discard(newEl);
+      if (hadFocus) preserved.push(oldEl);
+    }
+    return () => {
+      for (const el of preserved) {
+        if (el.isConnected && !el.disabled && this.document.activeElement !== el) {
+          el.focus({ preventScroll: true });
+        }
+      }
+    };
+  }
   applyPlacement(reader, index) {
     const kind = wire.PlacementKind[reader.kind()];
     if (kind === "FullView") {
@@ -2023,9 +2553,11 @@ export class FrameApplicator {
       const restoreInlineScroll = preserveInlineScroll(target, replacement);
       const mountTarget = mountedNode(target);
       const mountReplacement = mountedNode(replacement);
+      const restorePreservedFocus = this.preserveInteractiveControls(mountTarget, mountReplacement);
       this.discard(mountTarget);
       mountTarget.replaceWith(mountReplacement);
       restoreInlineScroll?.();
+      restorePreservedFocus?.();
       if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" &&
           nextFocus.getAttribute("role") === focused.getAttribute("role") &&
           !nextFocus.matches(":disabled") && !nextFocus.closest("[hidden], [inert]")) {
@@ -2057,6 +2589,12 @@ export class FrameApplicator {
         this.sharedKinds.set(el, wire.NodeKind[m.kind]);
         el.className = kind?.cls ?? "ewe-unknown";
         if (m.kind === wire.NodeKind.DRAWING_SURFACE) this.drawingTargets.push([el, m.nodeId]);
+        if (m.kind === wire.NodeKind.SLIDER && typeof el.addEventListener === "function") {
+          el.addEventListener("pointerdown", () => { el.__eweRangeActive = true; });
+          const clearRange = () => { el.__eweRangeActive = false; };
+          el.addEventListener("pointerup", clearRange);
+          el.addEventListener("pointercancel", clearRange);
+        }
         if (m.kind === wire.NodeKind.RANGE_SLIDER) this.rangeSliders.add(el);
         for (const [attr, value] of kind?.attrs ?? []) el.setAttribute(attr, value);
         el.setAttribute("primal-id", String(m.nodeId));
@@ -2203,18 +2741,23 @@ export class FrameApplicator {
       }
       case "BindAction": case "UnbindAction": {
         const el = this.node(m.nodeId);
+        const kind = this.sharedKinds.get(el);
         const liveEdit = m.event === wire.EventId.CHANGE
-          && ["SEARCH_INPUT", "TEXT_INPUT", "TEXTAREA"].includes(this.sharedKinds.get(el));
-        const event = liveEdit ? "input" : vocab.WEB_EVENTS[m.event];
-        if (!event) throw problem("UnknownOp");
-        if (m.event === wire.EventId.SCROLL_VIEWPORT) {
-          viewportBindings.get(el)?.();
-          if (name === "BindAction") bindViewport(el);
-        }
-        const attr = "primal:on" + event;
+          && ["SEARCH_INPUT", "TEXT_INPUT", "TEXTAREA"].includes(kind);
+        const events = m.event === wire.EventId.CHANGE && kind === "SLIDER"
+          ? ["input", "change"]
+          : [liveEdit ? "input" : vocab.WEB_EVENTS[m.event]];
         const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;
-        if (name === "BindAction") { el.setAttribute(attr, m.action); dispatcher?.scanAndWire?.(el); }
-        else { el.removeAttribute(attr); dispatcher?.off?.(el, event); }
+        for (const event of events) {
+          if (!event) throw problem("UnknownOp");
+          if (m.event === wire.EventId.SCROLL_VIEWPORT) {
+            viewportBindings.get(el)?.();
+            if (name === "BindAction") bindViewport(el);
+          }
+          const attr = "primal:on" + event;
+          if (name === "BindAction") { el.setAttribute(attr, m.action); dispatcher?.scanAndWire?.(el); }
+          else { el.removeAttribute(attr); dispatcher?.off?.(el, event); }
+        }
         break;
       }
       case "AttachState": this.node(m.rootNode).setAttribute("primal::state", base64urlEncode(m.state ?? [])); break;
@@ -2438,6 +2981,7 @@ export function installFrameRuntime(wasmUi, options = {}) {
   bindLiveMounts(runtime, runtime.frames);
   wasmUi.Hydrator.behaviourMarkers = registryBehaviours.hydrateMarkers;
   if (doc.body) registryBehaviours.hydrateMarkers(doc.body);
+  syncCarouselViewports(doc);
   wasmUi.ProtocolHandler.frameHook = {isFrame, splitFrames, readFrames, readViewResponse, maxFrameBytes: runtime.frames.maxFrameBytes};
   return runtime.frames;
 }

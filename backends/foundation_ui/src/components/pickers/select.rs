@@ -11,9 +11,9 @@ use core::num::NonZeroU32;
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::{DropdownMode, PickerPresentation, sized_icon};
+use super::{sized_icon, DropdownMode, PickerPresentation};
 use crate::components::{
-    Button, CancelButton, Radio, TextInput, button::button_content_layout, overlays::Popover,
+    button::button_content_layout, overlays::Popover, Button, CancelButton, Radio, TextInput,
 };
 
 /// Height scale for a select trigger button.
@@ -946,7 +946,7 @@ impl Select {
     fn render_popup(&self, selected: Option<&str>, query: &str) -> Html {
         let mut popup_items = Vec::new();
         if self.searchable {
-            let search_field = TextInput::search(
+            let mut search_field = TextInput::search(
                 format!("{}-query", self.name),
                 self.search_placeholder.clone(),
             )
@@ -954,8 +954,11 @@ impl Select {
             .with_utility_classes(
                 "popup-initial-focus focus-on-update kit-combo-search select-search-input",
             )
-            .with_change(self.actions.query.clone())
-            .render(query.to_owned());
+            .with_change(self.actions.query.clone());
+            if self.attach_state {
+                search_field = search_field.with_action_state();
+            }
+            let search_field = search_field.render(query.to_owned());
             let mut search_bar = Html::view_element(
                 "Stack",
                 vec![

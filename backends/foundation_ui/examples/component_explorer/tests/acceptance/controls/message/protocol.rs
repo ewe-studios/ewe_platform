@@ -14,6 +14,7 @@ impl Rect {
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Input {
     OpenMessage,
+    Click(&'static str),
     Focus(&'static str),
     Hover(&'static str),
     PressKey(&'static str),

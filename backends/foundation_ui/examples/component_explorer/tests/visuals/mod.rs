@@ -4,9 +4,11 @@
 //! `references/` directory. Local capture runs write temporary files into
 //! `.scans/`, which Git ignores.
 
+mod accordion;
 mod alert;
 mod alert_dialog;
 mod button;
+mod calendar;
 mod carousel;
 mod chart;
 mod checkbox;
@@ -23,10 +25,16 @@ mod harness;
 mod input;
 mod menu;
 mod message;
+mod notification;
+mod picker;
+mod popover;
 mod radio;
 mod select;
 mod sheet;
 mod shell;
 mod slider;
 mod switch;
+mod table;
 mod tabs;
+mod tooltip;
+mod tree;

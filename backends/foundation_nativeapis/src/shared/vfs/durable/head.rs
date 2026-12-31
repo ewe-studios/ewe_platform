@@ -17,7 +17,7 @@
 
 use super::object_store::DEFAULT_OBJECT_ROOT;
 use super::ObjectLayout;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     ContentType, Expiry, ForkInfo, ProducerEpochState, ProducerId, StreamName, StreamSeq, VfsError,
     VfsMeta, WriterState,
 };

@@ -92,6 +92,18 @@ impl core::fmt::Debug for ProviderCrypto {
 }
 
 impl ProviderCrypto {
+    /// Build a crypto wrapper directly from a 32-byte encryption key.
+    ///
+    /// Use this constructor on native and WebAssembly (Wasm) hosts that inject
+    /// key material without environment variables.
+    #[must_use]
+    pub fn from_key_bytes(key: [u8; 32], key_id: impl Into<String>) -> Self {
+        Self {
+            key: Key::from(key),
+            key_id: key_id.into(),
+        }
+    }
+
     /// Derive an encryption key from a passphrase. `key_id` labels the key for
     /// rotation (stored on each encrypted provider row).
     #[must_use]
@@ -112,6 +124,7 @@ impl ProviderCrypto {
     /// # Errors
     ///
     /// Returns `Validation` if the env var is missing or empty.
+    #[cfg(not(target_family = "wasm"))]
     pub fn from_env() -> Result<Self> {
         let passphrase = std::env::var("PROVIDER_SECRET_KEY")
             .map_err(|_| ProviderServiceError::Validation("PROVIDER_SECRET_KEY not set".into()))?;

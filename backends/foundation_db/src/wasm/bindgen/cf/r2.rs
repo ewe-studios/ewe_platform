@@ -124,6 +124,10 @@ extern "C" {
     /// The object's key, as a listing returns it.
     #[wasm_bindgen(method, getter)]
     pub fn key(this: &R2Object) -> String;
+
+    /// The upload timestamp of the object.
+    #[wasm_bindgen(method, getter)]
+    pub fn uploaded(this: &R2Object) -> js_sys::Date;
 }
 
 /// R2 object body returned by `R2Bucket::get()`.

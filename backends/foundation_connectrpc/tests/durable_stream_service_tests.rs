@@ -21,7 +21,7 @@ use foundation_connectrpc::{
     Transport,
 };
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     wire, BadRequestKind, ContentType, DurableService, DurableStream, MemoryVfs, StoreError,
     StreamName, StreamOffset,
 };

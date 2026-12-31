@@ -149,6 +149,42 @@ impl ByteHasher for Blake3Hasher {
     }
 }
 
+/// Streaming BLAKE3 32-byte cryptographic hasher.
+#[cfg(feature = "crypto-blake3")]
+#[derive(Clone, Debug)]
+pub struct Blake3StreamHasher {
+    inner: blake3::Hasher,
+}
+
+#[cfg(feature = "crypto-blake3")]
+impl Default for Blake3StreamHasher {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(feature = "crypto-blake3")]
+impl Blake3StreamHasher {
+    /// Creates a new streaming BLAKE3 hasher.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            inner: blake3::Hasher::new(),
+        }
+    }
+
+    /// Feeds `bytes` into the streaming hasher.
+    pub fn update(&mut self, bytes: &[u8]) {
+        self.inner.update(bytes);
+    }
+
+    /// Finalizes the streaming hasher and returns the 32-byte digest.
+    #[must_use]
+    pub fn finalize(&self) -> [u8; 32] {
+        *self.inner.finalize().as_bytes()
+    }
+}
+
 /// Secure Hash Algorithm 256-bit (SHA-256) 32-byte cryptographic hasher.
 #[cfg(feature = "crypto-sha2")]
 #[derive(Clone, Copy, Debug, Default)]

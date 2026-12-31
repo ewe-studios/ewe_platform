@@ -538,6 +538,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_macros",
  "foundation_nostd",
+ "foundation_storage",
  "futures-core",
  "futures-lite",
  "serde",
@@ -703,6 +704,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_storage"
+version = "0.0.1"
+dependencies = [
+ "foundation_vfs",
+ "futures-core",
+ "serde",
+]
+
+[[package]]
 name = "foundation_theme"
 version = "0.0.6"
 dependencies = [
@@ -723,6 +733,18 @@ name = "foundation_ui_traits"
 version = "0.0.8"
 dependencies = [
  "foundation_i18n",
+]
+
+[[package]]
+name = "foundation_vfs"
+version = "0.0.3"
+dependencies = [
+ "async-trait",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_errstacks",
+ "serde",
 ]
 
 [[package]]

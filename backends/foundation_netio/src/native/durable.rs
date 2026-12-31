@@ -8,7 +8,7 @@ use crate::shared::client::body_reader::{is_would_block, try_collect_bytes, Read
 use crate::shared::client::request_builder::PreparedRequestBuilder;
 use crate::shared::http::{SendSafeBody, SimpleHeader};
 use crate::{DynNetClient, HttpClientBuilder};
-use foundation_core::durable::client::{
+use foundation_core::durable::streams::client::{
     ClientFuture, ClientRequest, ClientResponse, ClientSseStream, ClientTransport, HttpMethod,
     SseEvent, SseOpen, TransportError,
 };

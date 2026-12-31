@@ -1,7 +1,7 @@
 //! BDD scenarios for the business API and the memory VFS.
 
 use foundation_context::Ctx;
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     AppendRequest, Chunk, CloseRequest, CreateSpec, DurableStream, DurableStreams, MemoryVfs,
     ReadFrom, ReadLimit, ReadRequest, StoreError, StreamName,
 };

@@ -281,6 +281,59 @@ impl RpcEngine {
             id,
         }
     }
+
+    /// Send one protocol command with an explicit call timeout.
+    pub(crate) fn call_with_timeout(
+        &self,
+        method: &str,
+        params: &Value,
+        session: Option<&str>,
+        timeout: Duration,
+    ) -> Result<Value> {
+        // A closed connection never answers. Fail now instead of waiting for
+        // the call deadline (invariant I6).
+        if let Some(reason) = self.closed_reason() {
+            return Err(BrowserError::ConnectionLost { reason });
+        }
+        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
+        let mut frame = json!({ "id": id, "method": method, "params": params });
+        if let Some(s) = session {
+            frame["sessionId"] = json!(s);
+        }
+        let (tx, rx) = sync_channel(1);
+        self.pending
+            .lock()
+            .expect("pending poisoned")
+            .insert(id, tx);
+        // The reader marks the flag before it drains the waiters, so one of the
+        // two checks sees a close that races this call.
+        if let Some(reason) = self.closed_reason() {
+            self.pending.lock().expect("pending poisoned").remove(&id);
+            return Err(BrowserError::ConnectionLost { reason });
+        }
+        tracing::debug!(id, method, session = session.unwrap_or(""), "cdp send");
+        if let Err(e) = self
+            .delivery
+            .send(WebSocketMessage::Text(frame.to_string()))
+        {
+            self.pending.lock().expect("pending poisoned").remove(&id);
+            return Err(BrowserError::ConnectionLost {
+                reason: format!("write failed: {e}"),
+            });
+        }
+        if let Ok(result) = rx.recv_timeout(timeout) {
+            result
+        } else {
+            self.pending.lock().expect("pending poisoned").remove(&id);
+            if let Some(reason) = self.closed_reason() {
+                return Err(BrowserError::ConnectionLost { reason });
+            }
+            Err(BrowserError::Timeout {
+                op: method.to_string(),
+                after_ms: u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX),
+            })
+        }
+    }
 }
 
 /// Route one incoming frame: an `id` resolves a pending request; a `method`
@@ -348,49 +401,7 @@ fn dispatch(txt: &str, pending: &Pending, subs: &Subs) {
 
 impl WireProtocol for RpcEngine {
     fn call(&self, method: &str, params: Value, session: Option<&str>) -> Result<Value> {
-        // A closed connection never answers. Fail now instead of waiting for
-        // the call deadline (invariant I6).
-        if let Some(reason) = self.closed_reason() {
-            return Err(BrowserError::ConnectionLost { reason });
-        }
-        let id = self.next_id.fetch_add(1, Ordering::SeqCst);
-        let mut frame = json!({ "id": id, "method": method, "params": params });
-        if let Some(s) = session {
-            frame["sessionId"] = json!(s);
-        }
-        let (tx, rx) = sync_channel(1);
-        self.pending
-            .lock()
-            .expect("pending poisoned")
-            .insert(id, tx);
-        // The reader marks the flag before it drains the waiters, so one of the
-        // two checks sees a close that races this call.
-        if let Some(reason) = self.closed_reason() {
-            self.pending.lock().expect("pending poisoned").remove(&id);
-            return Err(BrowserError::ConnectionLost { reason });
-        }
-        tracing::debug!(id, method, session = session.unwrap_or(""), "cdp send");
-        if let Err(e) = self
-            .delivery
-            .send(WebSocketMessage::Text(frame.to_string()))
-        {
-            self.pending.lock().expect("pending poisoned").remove(&id);
-            return Err(BrowserError::ConnectionLost {
-                reason: format!("write failed: {e}"),
-            });
-        }
-        if let Ok(result) = rx.recv_timeout(self.call_timeout) {
-            result
-        } else {
-            self.pending.lock().expect("pending poisoned").remove(&id);
-            if let Some(reason) = self.closed_reason() {
-                return Err(BrowserError::ConnectionLost { reason });
-            }
-            Err(BrowserError::Timeout {
-                op: method.to_string(),
-                after_ms: u64::try_from(self.call_timeout.as_millis()).unwrap_or(u64::MAX),
-            })
-        }
+        self.call_with_timeout(method, &params, session, self.call_timeout)
     }
 
     fn subscribe(&self, method: &str) -> EventSub {

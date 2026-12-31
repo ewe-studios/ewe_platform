@@ -38,6 +38,16 @@ impl MessagePanel for AndroidMessage {
     fn act(&mut self, input: Input) -> impl Future<Output = bool> {
         let ok = match input {
             Input::OpenMessage => self.driver.open_component("Message").is_ok(),
+            Input::Click(name) => {
+                if !self.ensure_visible(name) {
+                    false
+                } else if self.driver.tap(name).is_ok() {
+                    let _ = self.driver.wait_for_settled();
+                    true
+                } else {
+                    false
+                }
+            }
             Input::Focus(name) => {
                 if !self.ensure_visible(name) {
                     false
@@ -187,6 +197,7 @@ register_android_modes!(
     read_group_and_custom_style,
     compare_the_visible_headings_and_descriptions,
     activate_its_retry_action,
+    click_its_retry_action,
     action_tooltips_show_on_hover,
     read_imessage_bubbles,
     read_android_messages_bubbles,

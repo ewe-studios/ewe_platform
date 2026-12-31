@@ -165,11 +165,104 @@ pub struct IdpConfig {
     /// ([`with_session_key`](Self::with_session_key)) for sessions that survive
     /// a restart or that several instances share.
     pub session_key: Vec<u8>,
+    /// Require a pending audit record before mutating routes execute.
+    /// Default `true` (fail closed with HTTP `503` when audit storage fails).
+    pub audit_required: bool,
+    /// Maximum number of characters stored for a failed mutation error message
+    /// in the audit log. Default `512`.
+    pub max_audit_error_chars: usize,
+    /// Normalized lowercase email addresses of bootstrap administrators.
+    /// These accounts always hold admin privilege and cannot be revoked.
+    pub bootstrap_admin_emails: Vec<String>,
+    /// Explicit allowed origins for Cross-Site Request Forgery (CSRF) checks
+    /// on cookie-authenticated mutations. When empty, the origin of
+    /// [`issuer_url`](Self::issuer_url) is used.
+    pub allowed_origins: Vec<String>,
+    /// Reject cookie-authenticated `POST`, `PUT`, and `DELETE` requests that
+    /// omit both `Origin` and `Sec-Fetch-Site`. Default `false` so existing
+    /// non-browser API clients remain compatible while any mismatched `Origin`,
+    /// `Referer`, or `Sec-Fetch-Site` is always rejected.
+    pub strict_csrf_headers: bool,
+    /// Lifetime of a password reset code. Default 15 minutes.
+    pub password_reset_ttl: Duration,
+    /// Lifetime of a pending upstream social login session. Default 10 minutes.
+    pub social_auth_ttl: Duration,
+    /// Sender email address for transactional authentication messages.
+    /// When `None`, the server uses `noreply@<issuer-host>`.
+    pub email_from: Option<String>,
+    /// Lifetime of a magic link token in seconds. Default `900` (15 minutes).
+    pub magic_link_ttl_seconds: u64,
+    /// Base Uniform Resource Locator (URL) for magic links.
+    /// When `None`, the server uses [`issuer_url`](Self::issuer_url).
+    pub magic_link_base_url: Option<String>,
+    /// Lifetime of an email one-time password (OTP) in seconds.
+    /// Default `600` (10 minutes).
+    pub email_otp_ttl_seconds: u64,
+    /// Maximum failed verification attempts allowed for one email OTP.
+    /// Default `5`.
+    pub email_otp_max_attempts: u32,
+    /// Number of decimal digits in each generated email OTP. Default `6`.
+    pub email_otp_length: u32,
+    /// Startup-only secret that authorizes first-time platform owner setup.
+    /// Never persisted in SQL storage.
+    pub platform_setup_secret: Option<String>,
+    /// Configured owner email address that receives the platform setup mailbox proof.
+    pub platform_owner_email: Option<String>,
+    /// Lifetime of a platform ownership mailbox proof token in seconds.
+    /// Default `900` (15 minutes).
+    pub ownership_proof_ttl_seconds: u64,
+    /// Lifetime of a pending tenant invitation in seconds.
+    /// Default `86400` (24 hours).
+    pub tenant_invitation_ttl_seconds: u64,
 }
 
 /// Default for [`IdpConfig::max_request_body_bytes`]: 1 MiB (nginx's
 /// `client_max_body_size` default).
 pub const DEFAULT_MAX_REQUEST_BODY_BYTES: usize = 1024 * 1024;
+
+/// Default maximum error length recorded in audit logs.
+pub const DEFAULT_MAX_AUDIT_ERROR_CHARS: usize = 512;
+
+/// Default lifetime of a magic link token in seconds (15 minutes).
+pub const DEFAULT_MAGIC_LINK_TTL_SECONDS: u64 = 900;
+
+/// Default lifetime of an email one-time password (OTP) in seconds (10 minutes).
+pub const DEFAULT_EMAIL_OTP_TTL_SECONDS: u64 = 600;
+
+/// Default maximum failed verification attempts for an email OTP.
+pub const DEFAULT_EMAIL_OTP_MAX_ATTEMPTS: u32 = 5;
+
+/// Default decimal digit length for an email OTP.
+pub const DEFAULT_EMAIL_OTP_LENGTH: u32 = 6;
+
+/// Normalize an HTTP or HTTPS origin string to `scheme://host[:port]`.
+///
+/// Strips paths, queries, fragments, and default ports (`:80` for `http`,
+/// `:443` for `https`). Returns `None` for malformed values.
+#[must_use]
+pub fn normalize_origin(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_whitespace) {
+        return None;
+    }
+    let (scheme_raw, rest) = trimmed.split_once("://")?;
+    let scheme = scheme_raw.to_ascii_lowercase();
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+    let authority_lower = authority.to_ascii_lowercase();
+    let stripped = match (scheme.as_str(), authority_lower.rsplit_once(':')) {
+        ("http", Some((host, "80"))) | ("https", Some((host, "443"))) if !host.is_empty() => {
+            host.to_string()
+        }
+        _ => authority_lower,
+    };
+    Some(format!("{scheme}://{stripped}"))
+}
 
 impl IdpConfig {
     /// A configuration with a random session key from `ctx`.
@@ -206,6 +299,24 @@ impl IdpConfig {
             allow_non_atomic_cache: false,
             tos_page_url: None,
             session_key,
+            audit_required: true,
+            max_audit_error_chars: DEFAULT_MAX_AUDIT_ERROR_CHARS,
+            bootstrap_admin_emails: Vec::new(),
+            allowed_origins: Vec::new(),
+            strict_csrf_headers: false,
+            password_reset_ttl: Duration::from_mins(15),
+            social_auth_ttl: Duration::from_secs(600),
+            email_from: None,
+            magic_link_ttl_seconds: DEFAULT_MAGIC_LINK_TTL_SECONDS,
+            magic_link_base_url: None,
+            email_otp_ttl_seconds: DEFAULT_EMAIL_OTP_TTL_SECONDS,
+            email_otp_max_attempts: DEFAULT_EMAIL_OTP_MAX_ATTEMPTS,
+            email_otp_length: DEFAULT_EMAIL_OTP_LENGTH,
+            platform_setup_secret: None,
+            platform_owner_email: None,
+            ownership_proof_ttl_seconds: crate::ownership::DEFAULT_OWNERSHIP_PROOF_TTL_SECONDS,
+            tenant_invitation_ttl_seconds:
+                crate::manage_company_members::DEFAULT_INVITATION_TTL_SECONDS,
         })
     }
 
@@ -341,6 +452,184 @@ impl IdpConfig {
         self.max_request_body_bytes = bytes;
         self
     }
+
+    /// Enable or disable fail-closed audit logging before mutations.
+    #[must_use]
+    pub fn with_audit_required(mut self, required: bool) -> Self {
+        self.audit_required = required;
+        self
+    }
+
+    /// Set the maximum characters stored for a mutation error in audit logs.
+    #[must_use]
+    pub fn with_max_audit_error_chars(mut self, max_chars: usize) -> Self {
+        self.max_audit_error_chars = max_chars;
+        self
+    }
+
+    /// Set normalized lowercase bootstrap administrator email addresses.
+    #[must_use]
+    pub fn with_bootstrap_admin_emails<I, S>(mut self, emails: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.bootstrap_admin_emails = emails
+            .into_iter()
+            .map(|e| e.into().trim().to_ascii_lowercase())
+            .filter(|e| !e.is_empty())
+            .collect();
+        self
+    }
+
+    /// Return `true` when `email` matches a configured bootstrap administrator.
+    #[must_use]
+    pub fn is_bootstrap_admin(&self, email: &str) -> bool {
+        let normalized = email.trim().to_ascii_lowercase();
+        self.bootstrap_admin_emails
+            .iter()
+            .any(|admin| admin == &normalized)
+    }
+
+    /// Set explicit allowed origins for same-origin CSRF checks.
+    #[must_use]
+    pub fn with_allowed_origins<I, S>(mut self, origins: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.allowed_origins = origins
+            .into_iter()
+            .filter_map(|origin| normalize_origin(&origin.into()))
+            .collect();
+        self
+    }
+
+    /// Return allowed origins, defaulting to the normalized `issuer_url` origin.
+    #[must_use]
+    pub fn effective_allowed_origins(&self) -> Vec<String> {
+        if !self.allowed_origins.is_empty() {
+            return self.allowed_origins.clone();
+        }
+        normalize_origin(&self.issuer_url).into_iter().collect()
+    }
+
+    /// Require `Origin` or `Sec-Fetch-Site` on cookie-authenticated mutations.
+    #[must_use]
+    pub fn with_strict_csrf_headers(mut self, strict: bool) -> Self {
+        self.strict_csrf_headers = strict;
+        self
+    }
+
+    /// Set the lifetime of password reset codes.
+    #[must_use]
+    pub fn with_password_reset_ttl(mut self, ttl: Duration) -> Self {
+        self.password_reset_ttl = ttl;
+        self
+    }
+
+    /// Set the lifetime of pending social login sessions.
+    #[must_use]
+    pub fn with_social_auth_ttl(mut self, ttl: Duration) -> Self {
+        self.social_auth_ttl = ttl;
+        self
+    }
+
+    /// Set the sender address for transactional authentication emails.
+    #[must_use]
+    pub fn with_email_from(mut self, email_from: impl Into<String>) -> Self {
+        self.email_from = Some(email_from.into());
+        self
+    }
+
+    /// Set the magic link lifetime in seconds.
+    #[must_use]
+    pub fn with_magic_link_ttl_seconds(mut self, seconds: u64) -> Self {
+        self.magic_link_ttl_seconds = seconds;
+        self
+    }
+
+    /// Set the base URL used to build magic links.
+    #[must_use]
+    pub fn with_magic_link_base_url(mut self, base_url: impl Into<String>) -> Self {
+        self.magic_link_base_url = Some(base_url.into());
+        self
+    }
+
+    /// Set the email one-time password (OTP) lifetime in seconds.
+    #[must_use]
+    pub fn with_email_otp_ttl_seconds(mut self, seconds: u64) -> Self {
+        self.email_otp_ttl_seconds = seconds;
+        self
+    }
+
+    /// Set the maximum failed verification attempts for one email OTP.
+    #[must_use]
+    pub fn with_email_otp_max_attempts(mut self, max_attempts: u32) -> Self {
+        self.email_otp_max_attempts = max_attempts;
+        self
+    }
+
+    /// Set the decimal digit length for generated email OTP codes.
+    #[must_use]
+    pub fn with_email_otp_length(mut self, length: u32) -> Self {
+        self.email_otp_length = length;
+        self
+    }
+
+    /// Set the startup-only secret for first-time platform owner setup.
+    #[must_use]
+    pub fn with_platform_setup_secret(mut self, secret: impl Into<String>) -> Self {
+        self.platform_setup_secret = Some(secret.into());
+        self
+    }
+
+    /// Set the configured owner email address for first-time platform setup.
+    #[must_use]
+    pub fn with_platform_owner_email(mut self, email: impl Into<String>) -> Self {
+        self.platform_owner_email = Some(email.into().trim().to_ascii_lowercase());
+        self
+    }
+
+    /// Set the lifetime of platform ownership mailbox proof tokens in seconds.
+    #[must_use]
+    pub fn with_ownership_proof_ttl_seconds(mut self, seconds: u64) -> Self {
+        self.ownership_proof_ttl_seconds = seconds;
+        self
+    }
+
+    /// Set the lifetime of pending tenant invitations in seconds.
+    #[must_use]
+    pub fn with_tenant_invitation_ttl_seconds(mut self, seconds: u64) -> Self {
+        self.tenant_invitation_ttl_seconds = seconds;
+        self
+    }
+
+    /// Return the configured sender email address or `noreply@<issuer-host>`.
+    #[must_use]
+    pub fn effective_email_from(&self) -> String {
+        if let Some(from) = self.email_from.as_deref().map(str::trim) {
+            if !from.is_empty() {
+                return from.to_string();
+            }
+        }
+        let host = url::Url::parse(&self.issuer_url)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_string))
+            .filter(|h| !h.is_empty())
+            .unwrap_or_else(|| "localhost".to_string());
+        format!("noreply@{host}")
+    }
+
+    /// Return the magic link base URL without a trailing slash.
+    #[must_use]
+    pub fn effective_magic_link_base_url(&self) -> &str {
+        self.magic_link_base_url
+            .as_deref()
+            .filter(|u| !u.trim().is_empty())
+            .unwrap_or(&self.issuer_url)
+            .trim_end_matches('/')
+    }
 }
 
 impl core::fmt::Debug for IdpConfig {
@@ -362,6 +651,28 @@ impl core::fmt::Debug for IdpConfig {
             .field("sweep_interval", &self.sweep_interval)
             .field("allow_non_atomic_cache", &self.allow_non_atomic_cache)
             .field("tos_page_url", &self.tos_page_url)
+            .field("audit_required", &self.audit_required)
+            .field("max_audit_error_chars", &self.max_audit_error_chars)
+            .field("bootstrap_admin_emails", &self.bootstrap_admin_emails)
+            .field("allowed_origins", &self.allowed_origins)
+            .field("strict_csrf_headers", &self.strict_csrf_headers)
+            .field("password_reset_ttl", &self.password_reset_ttl)
+            .field("social_auth_ttl", &self.social_auth_ttl)
+            .field("email_from", &self.email_from)
+            .field("magic_link_ttl_seconds", &self.magic_link_ttl_seconds)
+            .field("magic_link_base_url", &self.magic_link_base_url)
+            .field("email_otp_ttl_seconds", &self.email_otp_ttl_seconds)
+            .field("email_otp_max_attempts", &self.email_otp_max_attempts)
+            .field("email_otp_length", &self.email_otp_length)
+            .field("platform_owner_email", &self.platform_owner_email)
+            .field(
+                "ownership_proof_ttl_seconds",
+                &self.ownership_proof_ttl_seconds,
+            )
+            .field(
+                "tenant_invitation_ttl_seconds",
+                &self.tenant_invitation_ttl_seconds,
+            )
             .finish_non_exhaustive()
     }
 }

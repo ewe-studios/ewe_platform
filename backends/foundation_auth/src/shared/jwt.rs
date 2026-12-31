@@ -10,6 +10,11 @@ use jwt_simple::prelude::{
 use serde::{Deserialize, Serialize};
 
 use crate::shared::clock::now_seconds;
+pub use crate::shared::secevent::{
+    SecurityEventKind, SecurityEventSubject, SecurityEventToken, EVENT_ACCOUNT_DISABLED,
+    EVENT_ACCOUNT_ENABLED, EVENT_ACCOUNT_PURGED, EVENT_IDENTIFIER_CHANGED, EVENT_IDENTITY_MERGED,
+    SECEVENT_TYP, SUBJECT_FORMAT_ISS_SUB,
+};
 use crate::ConfidentialText;
 
 // ===========================================================================
@@ -253,6 +258,111 @@ impl JwtVerifier {
         self.verify(token)
     }
 
+    /// Verify a Security Event Token (SET) per RFC 8417.
+    ///
+    /// Checks the signature, algorithm, `typ: "secevent+jwt"` header, issuer,
+    /// audience, and required `jti`, `iat`, and `events` claims. Rejects any
+    /// token that contains an `exp` claim.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`JwtError`] if the header, signature, or SET claims are invalid.
+    pub fn verify_security_event(
+        &self,
+        token: &str,
+        now_unix: u64,
+    ) -> Result<SecurityEventToken, JwtError> {
+        let header = decode_header(token)?;
+        let header_alg = header
+            .get("alg")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| JwtError::AlgorithmNotAllowed("missing alg in header".into()))?;
+        let expected_alg = self.public_key.alg_name();
+        if header_alg != expected_alg {
+            return Err(JwtError::AlgorithmNotAllowed(format!(
+                "token uses {header_alg}, expected {expected_alg}"
+            )));
+        }
+        if !self
+            .config
+            .allowed_algorithms
+            .contains(&self.public_key.algorithm())
+        {
+            return Err(JwtError::AlgorithmNotAllowed(format!(
+                "{expected_alg} is not in the allowed algorithms list"
+            )));
+        }
+
+        let typ = header.get("typ").and_then(|v| v.as_str()).unwrap_or("");
+        if !typ.eq_ignore_ascii_case(SECEVENT_TYP) {
+            return Err(JwtError::InvalidTokenType(format!(
+                "expected {SECEVENT_TYP}, got {typ}"
+            )));
+        }
+
+        let raw_payload = decode_payload_value(token)?;
+        if raw_payload.get("exp").is_some() {
+            return Err(JwtError::UnexpectedExpiration);
+        }
+
+        let mut options = self.build_options();
+        options.required_signature_type = Some(SECEVENT_TYP.to_string());
+        options.artificial_time = Some(jwt_simple::prelude::UnixTimeStamp::from_secs(now_unix));
+        let verified = self.public_key.verify_token(token, Some(options))?;
+
+        let iss = verified
+            .issuer
+            .ok_or_else(|| JwtError::MissingClaim("iss".into()))?;
+        if iss.is_empty() {
+            return Err(JwtError::InvalidIssuer("empty issuer".into()));
+        }
+        let jti = verified
+            .jwt_id
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| JwtError::MissingClaim("jti".into()))?;
+        let iat = verified
+            .issued_at
+            .map(|ts| ts.as_secs())
+            .ok_or_else(|| JwtError::MissingClaim("iat".into()))?;
+        let aud = match verified.audiences {
+            Some(jwt_simple::claims::Audiences::AsString(s)) if !s.is_empty() => s,
+            Some(jwt_simple::claims::Audiences::AsSet(set)) => set
+                .into_iter()
+                .next()
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| JwtError::MissingClaim("aud".into()))?,
+            _ => return Err(JwtError::MissingClaim("aud".into())),
+        };
+        let events = verified
+            .custom
+            .get("events")
+            .and_then(serde_json::Value::as_object)
+            .filter(|map| !map.is_empty())
+            .cloned()
+            .ok_or_else(|| JwtError::MissingClaim("events".into()))?;
+        let sub_id = verified
+            .custom
+            .get("sub_id")
+            .filter(|v| !v.is_null())
+            .map(|v| serde_json::from_value::<SecurityEventSubject>(v.clone()))
+            .transpose()
+            .map_err(JwtError::Json)?;
+        if let Some(ref subject) = sub_id {
+            if subject.format != SUBJECT_FORMAT_ISS_SUB {
+                return Err(JwtError::InvalidSubject);
+            }
+        }
+
+        Ok(SecurityEventToken {
+            iss,
+            jti,
+            iat,
+            aud,
+            events,
+            sub_id,
+        })
+    }
+
     /// Get the configured key ID.
     #[must_use]
     pub fn key_id(&self) -> Option<&str> {
@@ -341,6 +451,82 @@ impl JwtSigningKey {
         }
     }
 
+    /// Sign an RFC 8417 Security Event Token with `typ: "secevent+jwt"` and no `exp`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`JwtError::GenerationError`] if signing or key metadata setup fails.
+    pub fn sign_security_event(
+        &self,
+        set: &SecurityEventToken,
+        key_id: Option<&str>,
+    ) -> Result<String, JwtError> {
+        use jwt_simple::claims::{Audiences, JWTClaims};
+        use jwt_simple::common::HeaderOptions;
+        use jwt_simple::prelude::UnixTimeStamp;
+
+        let mut custom = serde_json::Map::new();
+        custom.insert(
+            "events".to_string(),
+            serde_json::Value::Object(set.events.clone()),
+        );
+        if let Some(ref subject) = set.sub_id {
+            custom.insert(
+                "sub_id".to_string(),
+                serde_json::to_value(subject).map_err(JwtError::Json)?,
+            );
+        }
+
+        let claims = JWTClaims {
+            issued_at: Some(UnixTimeStamp::from_secs(set.iat)),
+            expires_at: None,
+            invalid_before: None,
+            audiences: Some(Audiences::AsString(set.aud.clone())),
+            issuer: Some(set.iss.clone()),
+            jwt_id: Some(set.jti.clone()),
+            subject: None,
+            nonce: None,
+            custom: serde_json::Value::Object(custom),
+        };
+        let header_opts = HeaderOptions {
+            signature_type: Some(SECEVENT_TYP.to_string()),
+            ..Default::default()
+        };
+
+        match self {
+            Self::Ed25519(kp) => {
+                if let Some(kid) = key_id {
+                    kp.clone()
+                        .with_key_id(kid)
+                        .sign_with_options(claims, &header_opts)
+                } else {
+                    kp.sign_with_options(claims, &header_opts)
+                }
+            }
+            Self::RS256(kp) => {
+                if let Some(kid) = key_id {
+                    kp.clone()
+                        .with_key_id(kid)
+                        .sign_with_options(claims, &header_opts)
+                } else {
+                    kp.sign_with_options(claims, &header_opts)
+                }
+            }
+            Self::ES256(kp) => {
+                if let Some(kid) = key_id {
+                    let cloned = jwt_simple::prelude::ES256KeyPair::from_bytes(&kp.to_bytes())
+                        .map_err(|e| JwtError::GenerationError(e.to_string()))?;
+                    cloned
+                        .with_key_id(kid)
+                        .sign_with_options(claims, &header_opts)
+                } else {
+                    kp.sign_with_options(claims, &header_opts)
+                }
+            }
+        }
+        .map_err(|e| JwtError::GenerationError(e.to_string()))
+    }
+
     /// Get the public key as PEM.
     ///
     /// # Errors
@@ -401,14 +587,29 @@ impl JwtSigningKey {
 // Internal helpers
 // ===========================================================================
 
-/// Decode the JWT header to extract the algorithm string.
-fn decode_header_algorithm(token: &str) -> Result<String, JwtError> {
+/// Decode the JWT header JSON object.
+fn decode_header(token: &str) -> Result<serde_json::Value, JwtError> {
     let parts: Vec<&str> = token.split('.').collect();
     if parts.len() != 3 {
         return Err(JwtError::InvalidTokenFormat);
     }
-    let payload = base64_decode(parts[0])?;
-    let header: serde_json::Value = serde_json::from_slice(&payload).map_err(JwtError::Json)?;
+    let bytes = base64_decode(parts[0])?;
+    serde_json::from_slice(&bytes).map_err(JwtError::Json)
+}
+
+/// Decode the JWT payload JSON object without verifying the signature.
+fn decode_payload_value(token: &str) -> Result<serde_json::Value, JwtError> {
+    let parts: Vec<&str> = token.split('.').collect();
+    if parts.len() != 3 {
+        return Err(JwtError::InvalidTokenFormat);
+    }
+    let bytes = base64_decode(parts[1])?;
+    serde_json::from_slice(&bytes).map_err(JwtError::Json)
+}
+
+/// Decode the JWT header to extract the algorithm string.
+fn decode_header_algorithm(token: &str) -> Result<String, JwtError> {
+    let header = decode_header(token)?;
     header
         .get("alg")
         .and_then(|v| v.as_str())
@@ -820,6 +1021,15 @@ pub enum JwtError {
     /// Subject claim is missing or empty.
     #[from(ignore)]
     InvalidSubject,
+    /// Header `typ` does not match the required token type.
+    #[from(ignore)]
+    InvalidTokenType(String),
+    /// A Security Event Token unexpectedly includes an `exp` claim.
+    #[from(ignore)]
+    UnexpectedExpiration,
+    /// A required claim is missing from the token.
+    #[from(ignore)]
+    MissingClaim(String),
 }
 
 impl core::fmt::Display for JwtError {
@@ -847,6 +1057,11 @@ impl core::fmt::Display for JwtError {
             JwtError::InvalidPublicKey(s) => write!(f, "JWT invalid public key: {s}"),
             JwtError::InvalidPrivateKey(s) => write!(f, "JWT invalid private key: {s}"),
             JwtError::InvalidSubject => write!(f, "JWT missing subject claim"),
+            JwtError::InvalidTokenType(s) => write!(f, "JWT invalid token type: {s}"),
+            JwtError::UnexpectedExpiration => {
+                write!(f, "Security Event Token must not contain an exp claim")
+            }
+            JwtError::MissingClaim(s) => write!(f, "JWT missing required claim: {s}"),
         }
     }
 }

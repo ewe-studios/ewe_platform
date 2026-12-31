@@ -4,7 +4,7 @@
 //! the inherited prefix of a soft-deleted source, because it depends on that
 //! data.
 
-use foundation_core::durable::{
+use foundation_core::durable::streams::{
     ContentType, DurableStreamVfs, ForkInfo, MemoryVfs, StreamName, VfsError, VfsMeta, VfsOffset,
     WriterState,
 };
