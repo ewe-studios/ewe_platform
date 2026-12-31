@@ -1835,6 +1835,7 @@ dependencies = [
  "foundation_arrow",
  "foundation_auth",
  "foundation_compact",
+ "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_db",
@@ -1945,6 +1946,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_email",
  "foundation_infracore",
  "foundation_nativeapis",
  "foundation_netio",
@@ -1965,6 +1967,7 @@ dependencies = [
  "time",
  "tracing",
  "urlencoding",
+ "uuid",
  "zeroize",
 ]
 
@@ -2888,6 +2891,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_email"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_netio",
+ "serde",
+ "serde_json",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
 name = "foundation_errstacks"
 version = "0.0.4"
 dependencies = [
@@ -2935,6 +2955,7 @@ version = "0.0.1"
 dependencies = [
  "chrono",
  "hmac 0.13.0",
+ "serde",
  "sha2 0.11.3",
 ]
 
@@ -3109,6 +3130,7 @@ version = "0.0.10"
 dependencies = [
  "async-trait",
  "base64",
+ "blake3",
  "bytes",
  "derive_more",
  "foundation_auth",

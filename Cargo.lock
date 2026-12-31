@@ -8084,6 +8084,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "base85rs",
+ "blake3",
  "bytes",
  "clap",
  "derive_more",

@@ -114,7 +114,6 @@ proptest = { workspace = true }
 # call time comes from the injected clock.
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
 foundation_testing = { path = "../foundation_testing", features = ["huggingface"] }
-ewe_specs = { workspace = true }
 serial_test = { workspace = true }
 tracing-test = { version = "0.2.5", features = ["no-env-filter"] }
 futures-lite = "2"
