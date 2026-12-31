@@ -17,6 +17,9 @@ mod browser;
 #[path = "controls/badge/live.rs"]
 mod badge;
 #[cfg(feature = "server")]
+#[path = "controls/breadcrumb/live.rs"]
+mod breadcrumb;
+#[cfg(feature = "server")]
 #[path = "controls/button/live.rs"]
 mod button;
 #[cfg(feature = "server")]
