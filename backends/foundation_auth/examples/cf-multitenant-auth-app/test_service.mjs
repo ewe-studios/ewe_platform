@@ -799,7 +799,164 @@ async function runTests() {
     }
     pass('10. Fail-closed audit log recorded all expected mutations');
 
-    console.log(`\nALL SERVICE ACCEPTANCE TESTS PASSED (${passed}/10 groups)`);
+    // -----------------------------------------------------------------------
+    // 11. Separated routes, passkey-first registration, email-first registration,
+    //     /api/demo/password/set, /api/demo/passkeys, and /api/demo/tenants/{id}/invitations
+    // -----------------------------------------------------------------------
+    const rootUnauth = await reqJson('GET', '/');
+    assert.equal(rootUnauth.status, 302);
+    assert.equal(rootUnauth.res.headers.get('location'), '/login');
+
+    const dashUnauth = await reqJson('GET', '/dashboard');
+    assert.equal(dashUnauth.status, 302);
+    assert.equal(dashUnauth.res.headers.get('location'), '/login');
+
+    const loginPage = await reqJson('GET', '/login');
+    assert.equal(loginPage.status, 200);
+    assert.ok((loginPage.res.headers.get('content-type') || '').includes('text/html'));
+
+    const registerPage = await reqJson('GET', '/register');
+    assert.equal(registerPage.status, 200);
+    assert.ok((registerPage.res.headers.get('content-type') || '').includes('text/html'));
+
+    // Passkey-first registration for a brand-new user (no password required).
+    const pkFirstEmail = 'pkfirst@example.com';
+    const pkFirstAuth = createEs256Authenticator();
+    const pkFirstStart = await reqJson('POST', '/api/demo/passkey-register/start', {
+      email: pkFirstEmail,
+      name: 'MacBook Touch ID',
+    });
+    assert.equal(pkFirstStart.status, 200);
+    assert.ok(pkFirstStart.json.session);
+    assert.equal(pkFirstStart.json.publicKey.rp.id, RP_ID);
+
+    const pkFirstFin = await reqJson(
+      'POST',
+      '/api/demo/passkey-register/finish',
+      buildRegistrationPayload(
+        pkFirstAuth,
+        pkFirstStart.json.session,
+        pkFirstStart.json.publicKey.challenge,
+        'MacBook Touch ID',
+      ),
+    );
+    assert.equal(pkFirstFin.status, 200);
+    assert.equal(pkFirstFin.json.status, 'authenticated');
+    assert.ok(pkFirstFin.cookie.includes('session_token='));
+
+    const rootAuth = await reqJson('GET', '/', undefined, pkFirstFin.cookie);
+    assert.equal(rootAuth.status, 302);
+    assert.equal(rootAuth.res.headers.get('location'), '/dashboard');
+
+    const dashAuth = await reqJson('GET', '/dashboard', undefined, pkFirstFin.cookie);
+    assert.equal(dashAuth.status, 200);
+    assert.ok((dashAuth.res.headers.get('content-type') || '').includes('text/html'));
+
+    const mePkFirst = await reqJson('GET', '/api/demo/me', undefined, pkFirstFin.cookie);
+    assert.equal(mePkFirst.status, 200);
+    assert.equal(mePkFirst.json.authenticated, true);
+    assert.equal(mePkFirst.json.email, pkFirstEmail);
+    assert.equal(mePkFirst.json.has_password, false);
+
+    const listPk = await reqJson('GET', '/api/demo/passkeys', undefined, pkFirstFin.cookie);
+    assert.equal(listPk.status, 200);
+    assert.equal(listPk.json.passkeys.length, 1);
+    assert.equal(listPk.json.passkeys[0].name, 'MacBook Touch ID');
+
+    // Duplicate passkey-first registration by another unauthenticated caller must fail with 409.
+    const dupPkStart = await reqJson('POST', '/api/demo/passkey-register/start', {
+      email: pkFirstEmail,
+    });
+    assert.equal(dupPkStart.status, 409);
+
+    // Sign in with the passkey-first credential via standard /auth/v1/passkey/login/*.
+    const pkFirstLoginStart = await reqJson('POST', '/auth/v1/passkey/login/start', {
+      email: pkFirstEmail,
+    });
+    assert.equal(pkFirstLoginStart.status, 200);
+    const pkFirstLoginFin = await reqJson(
+      'POST',
+      '/auth/v1/passkey/login/finish',
+      buildAssertionPayload(
+        pkFirstAuth,
+        pkFirstLoginStart.json.session,
+        pkFirstLoginStart.json.publicKey.challenge,
+        1,
+      ),
+    );
+    assert.equal(pkFirstLoginFin.status, 202);
+    assert.ok(pkFirstLoginFin.cookie.includes('session_token='));
+
+    // Passkey-first user sets a password from Security via /api/demo/password/set.
+    const setPw = await reqJson(
+      'POST',
+      '/api/demo/password/set',
+      { password: STRONG_PASS, confirm_password: STRONG_PASS },
+      pkFirstLoginFin.cookie,
+    );
+    assert.equal(setPw.status, 200);
+    assert.equal(setPw.json.has_password, true);
+
+    const meAfterPw = await reqJson('GET', '/api/demo/me', undefined, pkFirstLoginFin.cookie);
+    assert.equal(meAfterPw.json.has_password, true);
+
+    // Changing password now requires current_password.
+    const changePwMissing = await reqJson(
+      'POST',
+      '/api/demo/password/set',
+      { password: NEW_PASS, confirm_password: NEW_PASS },
+      pkFirstLoginFin.cookie,
+    );
+    assert.equal(changePwMissing.status, 400);
+
+    const changePwOk = await reqJson(
+      'POST',
+      '/api/demo/password/set',
+      { current_password: STRONG_PASS, password: NEW_PASS, confirm_password: NEW_PASS },
+      pkFirstLoginFin.cookie,
+    );
+    assert.equal(changePwOk.status, 200);
+
+    const pwLoginAfterSet = await reqJson('POST', '/auth/v1/oidc/authorize', {
+      email: pkFirstEmail,
+      password: NEW_PASS,
+    });
+    assert.equal(pwLoginAfterSet.status, 202);
+
+    // Email-first registration with Magic Link and 6-digit OTP.
+    const mlRegEmail = 'magic-new@example.com';
+    const ensureMl = await reqJson('POST', '/api/demo/email-register', { email: mlRegEmail });
+    assert.equal(ensureMl.status, 200);
+    const reqMlNew = await reqJson('POST', '/auth/v1/magic-link/request', { email: mlRegEmail });
+    assert.equal(reqMlNew.status, 202);
+    const mlNewMail = await latestEmailFor(mlRegEmail, 'sign-in link');
+    const mlNewToken = decodeURIComponent(mlNewMail.text_body.match(/[?&]token=([A-Za-z0-9_-]+)/)[1]);
+    const verMlNew = await reqJson('POST', '/auth/v1/magic-link/verify', { token: mlNewToken });
+    assert.equal(verMlNew.status, 202);
+    assert.ok(verMlNew.cookie.includes('session_token='));
+
+    const otpRegEmail = 'otp-new@example.com';
+    const ensureOtp = await reqJson('POST', '/api/demo/email-register', { email: otpRegEmail });
+    assert.equal(ensureOtp.status, 200);
+    const reqOtpNew = await reqJson('POST', '/auth/v1/email-otp/request', { email: otpRegEmail });
+    assert.equal(reqOtpNew.status, 202);
+    const otpNewMail = await latestEmailFor(otpRegEmail, 'verification code');
+    const otpNewCode = otpNewMail.text_body.match(/verification code is:\s*(\d{6})/i)[1];
+    const verOtpNew = await reqJson('POST', '/auth/v1/email-otp/verify', {
+      email: otpRegEmail,
+      code: otpNewCode,
+    });
+    assert.equal(verOtpNew.status, 202);
+    assert.ok(verOtpNew.cookie.includes('session_token='));
+
+    // Invitations list demo endpoint works for SuperAdmin.
+    const invList = await reqJson('GET', '/api/demo/tenants/acme/invitations', undefined, ownerCookie);
+    assert.equal(invList.status, 200);
+    assert.ok(Array.isArray(invList.json.invitations) && invList.json.invitations.length >= 1);
+
+    pass('11. Separated routes, passkey-first & email-first registration, password/set, and invitations list');
+
+    console.log(`\nALL SERVICE ACCEPTANCE TESTS PASSED (${passed}/11 groups)`);
   } finally {
     await mf.dispose();
   }

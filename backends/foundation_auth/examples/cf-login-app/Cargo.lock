@@ -826,8 +826,10 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_email",
  "foundation_infracore",
  "foundation_netio",
+ "foundation_secrets",
  "futures-core",
  "futures-util",
  "getrandom 0.2.17",
@@ -960,6 +962,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_email"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_netio",
+ "serde",
+ "serde_json",
+ "tracing",
+ "zeroize",
+]
+
+[[package]]
 name = "foundation_errstacks"
 version = "0.0.4"
 dependencies = [
@@ -1059,6 +1078,33 @@ dependencies = [
  "libc",
  "tracing",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "foundation_secrets"
+version = "0.0.1"
+dependencies = [
+ "argon2",
+ "async-trait",
+ "base64",
+ "chrono",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_core",
+ "foundation_db",
+ "foundation_infracore",
+ "foundation_netio",
+ "futures-util",
+ "rpassword",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha2 0.11.1",
+ "subtle",
+ "toml",
+ "tracing",
+ "zeroize",
 ]
 
 [[package]]

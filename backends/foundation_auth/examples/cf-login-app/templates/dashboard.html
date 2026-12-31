@@ -3,139 +3,1342 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Dashboard</title>
+    <title>Overview — Foundation Auth</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; }
-        body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f5; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; padding: 3rem 1rem; }
-        .card { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); width: 100%; max-width: 600px; }
-        h1 { font-size: 1.5rem; margin-bottom: 1rem; }
-        p { margin-bottom: 0.75rem; line-height: 1.6; }
-        a { color: #dc2626; text-decoration: none; font-weight: 500; }
-        a:hover { text-decoration: underline; }
-        .section { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #e5e5e5; }
-        .section h2 { font-size: 1.125rem; margin-bottom: 0.75rem; }
-        .section label { display: block; font-size: 0.875rem; font-weight: 500; margin-top: 0.75rem; margin-bottom: 0.25rem; }
-        .section input, .section textarea { display: block; width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 0.875rem; font-family: inherit; }
-        .section textarea { resize: vertical; min-height: 80px; }
-        .section button { margin-top: 0.75rem; padding: 0.5rem 1rem; background: #2563eb; color: white; border: none; border-radius: 4px; font-size: 0.875rem; cursor: pointer; }
-        .section button:hover { background: #1d4ed8; }
-        .section-note { font-size: 0.875rem; color: #4b5563; margin-bottom: 0.75rem; }
-        .section-note.ok { color: #16a34a; font-weight: 500; }
-        .banner { padding: 0.625rem 0.75rem; border-radius: 4px; font-size: 0.875rem; margin-bottom: 0.75rem; }
-        .banner-ok { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
-        .banner-err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
-        .note-display { margin-top: 0.75rem; padding: 0.75rem; background: #f0f9ff; border-radius: 4px; font-size: 0.875rem; white-space: pre-wrap; min-height: 2rem; }
-        .passkey-list { list-style: none; padding: 0; margin-bottom: 0.75rem; }
-        .passkey-item { padding: 0.625rem 0.75rem; border: 1px solid #e5e7eb; border-radius: 4px; margin-bottom: 0.5rem; font-size: 0.875rem; }
-        .passkey-meta { color: #6b7280; font-size: 0.75rem; margin-top: 0.25rem; }
-        .status { font-size: 0.75rem; margin-top: 0.5rem; color: #666; }
-        .status.ok { color: #16a34a; }
-        .status.err { color: #dc2626; }
+        :root {
+            --surface-pure: #FFFFFF;
+            --canvas-workspace: #F7F8FA;
+            --surface-showcase: #F8F9FB;
+            --surface-nav-active: #F3F4F6;
+            --surface-hover: #F9FAFB;
+            --border-subtle: #ECEEF2;
+            --border-control: #E5E7EB;
+            --border-divider: #F3F4F6;
+            --ink-primary: #111827;
+            --ink-cta: #0F172A;
+            --ink-label: #374151;
+            --ink-accessible: #4B5563;
+            --ink-secondary: #525B6B;
+            --accent-teal: #0D9488;
+            --accent-teal-hover: #0F766E;
+            --tile-amber: #F59E0B;
+            --tile-indigo: #6366F1;
+            --tile-coral: #F97316;
+            --tile-green: #65A30D;
+            --badge-active-bg: #DCFCE7;
+            --badge-active-fg: #15803D;
+            --badge-pending-bg: #FEF3C7;
+            --badge-pending-fg: #B45309;
+            --badge-danger-bg: #FEE2E2;
+            --badge-danger-fg: #B91C1C;
+            --badge-neutral-bg: #F3F4F6;
+            --badge-neutral-fg: #374151;
+            --error-inline: #DC2626;
+            --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        ::selection {
+            background: rgba(13, 148, 136, 0.16);
+            color: var(--ink-primary);
+        }
+
+        html, body {
+            min-height: 100%;
+            font-family: var(--font-sans);
+            background: var(--canvas-workspace);
+            color: var(--ink-primary);
+            -webkit-font-smoothing: antialiased;
+            line-height: 1.5;
+            caret-color: var(--ink-cta);
+        }
+
+        .app-shell {
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: 228px minmax(0, 1fr);
+            background: var(--canvas-workspace);
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: var(--surface-pure);
+            border-right: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+
+        .sidebar-brand {
+            height: 64px;
+            padding: 0 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .sidebar-logo {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: var(--ink-cta);
+            color: var(--surface-pure);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .sidebar-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--ink-primary);
+        }
+
+        .sidebar-nav {
+            padding: 14px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .nav-item {
+            appearance: none;
+            width: 100%;
+            height: 38px;
+            padding: 0 12px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--ink-accessible);
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: background-color 0.14s ease, color 0.14s ease;
+        }
+
+        .nav-item:hover {
+            background: var(--surface-hover);
+            color: var(--ink-primary);
+        }
+
+        .nav-item[aria-current="page"] {
+            background: var(--surface-nav-active);
+            color: var(--ink-primary);
+            font-weight: 600;
+        }
+
+        .nav-item:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+        }
+
+        .nav-item-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-pill {
+            min-width: 22px;
+            height: 20px;
+            padding: 0 7px;
+            border-radius: 9999px;
+            background: var(--badge-neutral-bg);
+            color: var(--badge-neutral-fg);
+            font-size: 0.72rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .nav-pill.has-items {
+            background: var(--badge-active-bg);
+            color: var(--badge-active-fg);
+        }
+
+        /* Main Column */
+        .main-col {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .topbar {
+            height: 64px;
+            background: var(--surface-pure);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 0 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+            max-width: 360px;
+        }
+
+        .menu-toggle {
+            display: none;
+            appearance: none;
+            width: 36px;
+            height: 36px;
+            border: 1px solid var(--border-control);
+            border-radius: 8px;
+            background: var(--surface-pure);
+            color: var(--ink-primary);
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .search-wrap {
+            position: relative;
+            flex: 1;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--ink-accessible);
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            height: 36px;
+            padding: 0 12px 0 34px;
+            border: 1px solid var(--border-control);
+            border-radius: 8px;
+            background: var(--surface-pure);
+            color: var(--ink-primary);
+            font-family: inherit;
+            font-size: 0.875rem;
+        }
+
+        .search-input::placeholder {
+            color: var(--ink-secondary);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--ink-cta);
+            box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
+        }
+
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .d1-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 30px;
+            padding: 0 11px;
+            border-radius: 9999px;
+            background: var(--badge-active-bg);
+            color: var(--badge-active-fg);
+            font-size: 0.78rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .icon-btn {
+            position: relative;
+            appearance: none;
+            width: 36px;
+            height: 36px;
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            background: var(--surface-pure);
+            color: var(--ink-accessible);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .icon-btn:hover {
+            background: var(--surface-hover);
+            color: var(--ink-primary);
+        }
+
+        .icon-btn:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+        }
+
+        .bell-badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 4px;
+            border-radius: 9999px;
+            background: var(--accent-teal);
+            color: var(--surface-pure);
+            font-size: 0.68rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .user-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding-left: 6px;
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 9999px;
+            background: var(--ink-cta);
+            color: var(--surface-pure);
+            font-size: 0.78rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-transform: uppercase;
+            flex-shrink: 0;
+        }
+
+        .user-email {
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: var(--ink-primary);
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .signout-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 34px;
+            padding: 0 12px;
+            border: 1px solid var(--border-control);
+            border-radius: 8px;
+            background: var(--surface-pure);
+            color: var(--ink-label);
+            font-size: 0.8125rem;
+            font-weight: 500;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background-color 0.14s ease, color 0.14s ease;
+        }
+
+        .signout-btn:hover {
+            background: var(--surface-hover);
+            color: var(--ink-primary);
+        }
+
+        .signout-btn:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+        }
+
+        /* Workspace Content */
+        .workspace {
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            max-width: 1320px;
+            width: 100%;
+        }
+
+        .page-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            line-height: 1.3;
+            letter-spacing: -0.02em;
+            color: var(--ink-primary);
+        }
+
+        /* 4-Column KPI Strip */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .kpi-card {
+            background: var(--surface-pure);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .kpi-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .kpi-tile {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--surface-pure);
+            flex-shrink: 0;
+        }
+
+        .kpi-tile.amber { background: var(--tile-amber); }
+        .kpi-tile.indigo { background: var(--tile-indigo); }
+        .kpi-tile.coral { background: var(--tile-coral); }
+        .kpi-tile.green { background: var(--tile-green); }
+
+        .kpi-label {
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: var(--ink-accessible);
+        }
+
+        .kpi-bottom {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .kpi-value {
+            font-size: 1.625rem;
+            font-weight: 700;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            color: var(--ink-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .kpi-value.compact {
+            font-size: 1.35rem;
+        }
+
+        /* Flat Surface Cards (Zero nested cards, zero shadows) */
+        .surface-card {
+            background: var(--surface-pure);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .card-toolbar {
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .card-heading {
+            font-size: 1rem;
+            font-weight: 600;
+            line-height: 1.4;
+            letter-spacing: -0.01em;
+            color: var(--ink-primary);
+        }
+
+        .toolbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .toolbar-search {
+            width: 210px;
+            height: 36px;
+            padding: 0 12px 0 32px;
+            border: 1px solid var(--border-control);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.8125rem;
+            color: var(--ink-primary);
+            background: var(--surface-pure);
+        }
+
+        .toolbar-search:focus {
+            outline: none;
+            border-color: var(--ink-cta);
+        }
+
+        .teal-btn {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 14px;
+            border: none;
+            border-radius: 8px;
+            background: var(--accent-teal);
+            color: var(--surface-pure);
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.14s ease;
+        }
+
+        .teal-btn:hover {
+            background: var(--accent-teal-hover);
+        }
+
+        .teal-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .teal-btn:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+        }
+
+        .ghost-btn {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 12px;
+            border: 1px solid var(--border-control);
+            border-radius: 8px;
+            background: var(--surface-pure);
+            color: var(--ink-label);
+            font-family: inherit;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .ghost-btn:hover {
+            background: var(--surface-hover);
+            color: var(--ink-primary);
+        }
+
+        .ghost-btn:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+        }
+
+        .revoke-btn {
+            appearance: none;
+            height: 30px;
+            padding: 0 10px;
+            border: 1px solid var(--border-control);
+            border-radius: 6px;
+            background: var(--surface-pure);
+            color: var(--badge-danger-fg);
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.14s ease, border-color 0.14s ease;
+        }
+
+        .revoke-btn:hover {
+            background: var(--badge-danger-bg);
+            border-color: #FECACA;
+        }
+
+        /* Inline Drawer Bar (flat section, NOT a nested card) */
+        .inline-bar {
+            padding: 16px 20px;
+            background: var(--surface-showcase);
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .inline-field {
+            flex: 1;
+            min-width: 220px;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: var(--ink-label);
+            margin-bottom: 6px;
+        }
+
+        .text-input {
+            display: block;
+            width: 100%;
+            height: 40px;
+            padding: 0 12px;
+            border: 1px solid var(--border-control);
+            border-radius: 8px;
+            background: var(--surface-pure);
+            color: var(--ink-primary);
+            font-family: inherit;
+            font-size: 0.875rem;
+        }
+
+        .text-input:focus {
+            outline: none;
+            border-color: var(--ink-cta);
+            box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
+        }
+
+        .inline-feedback {
+            padding: 10px 20px;
+            font-size: 0.8125rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .inline-feedback.ok {
+            background: #F0FDF4;
+            color: var(--badge-active-fg);
+        }
+
+        .inline-feedback.err {
+            background: #FEF2F2;
+            color: var(--badge-danger-fg);
+        }
+
+        /* Tables */
+        .table-scroll {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.875rem;
+        }
+
+        table.data-table th {
+            padding: 11px 20px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--ink-accessible);
+            background: var(--surface-pure);
+            border-bottom: 1px solid var(--border-subtle);
+            white-space: nowrap;
+        }
+
+        table.data-table td {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border-divider);
+            color: var(--ink-primary);
+            vertical-align: middle;
+        }
+
+        table.data-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        table.data-table tbody tr:hover {
+            background: var(--surface-hover);
+        }
+
+        .cell-primary {
+            font-weight: 500;
+            color: var(--ink-primary);
+        }
+
+        .cell-muted {
+            color: var(--ink-accessible);
+            font-size: 0.8125rem;
+        }
+
+        .tabular {
+            font-variant-numeric: tabular-nums;
+        }
+
+        .mono-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: var(--surface-showcase);
+            border: 1px solid var(--border-control);
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--ink-primary);
+            font-variant-numeric: tabular-nums;
+            max-width: 240px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .pill.active {
+            background: var(--badge-active-bg);
+            color: var(--badge-active-fg);
+        }
+
+        .pill.pending {
+            background: var(--badge-pending-bg);
+            color: var(--badge-pending-fg);
+        }
+
+        .pill.neutral {
+            background: var(--badge-neutral-bg);
+            color: var(--badge-neutral-fg);
+        }
+
+        .empty-cell {
+            padding: 28px 20px;
+            text-align: center;
+            color: var(--ink-secondary);
+            font-size: 0.875rem;
+        }
+
+        /* Password Panel Body */
+        .panel-body {
+            padding: 20px;
+        }
+
+        .section-note {
+            font-size: 0.875rem;
+            color: var(--ink-accessible);
+            margin-bottom: 16px;
+        }
+
+        .section-note.ok {
+            color: var(--badge-active-fg);
+            font-weight: 500;
+        }
+
+        .banner {
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 0.8125rem;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .banner-ok {
+            background: #F0FDF4;
+            color: var(--badge-active-fg);
+            border: 1px solid #BBF7D0;
+        }
+
+        .banner-err {
+            background: #FEF2F2;
+            color: var(--badge-danger-fg);
+            border: 1px solid #FECACA;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+            align-items: end;
+        }
+
+        .form-grid.two-col {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            max-width: 680px;
+        }
+
+        .form-submit-row {
+            margin-top: 16px;
+        }
+
+        .copy-inline {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        @media (max-width: 1120px) {
+            .kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            .form-grid.two-col {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 960px) {
+            .app-shell {
+                grid-template-columns: 1fr;
+            }
+            .sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                width: 240px;
+                z-index: 30;
+                transform: translateX(-100%);
+                transition: transform 0.2s ease;
+            }
+            .sidebar.open {
+                transform: translateX(0);
+            }
+            .menu-toggle {
+                display: inline-flex;
+            }
+            .user-email, .d1-chip {
+                display: none;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+            .workspace {
+                padding: 16px;
+            }
+        }
     </style>
 </head>
 <body>
-    <div class="card" id="dashboard-root" data-user-email="{{ user }}">
-        <h1>Dashboard</h1>
-        <p>Welcome, <strong>{{ user }}</strong>!</p>
-        <p>You are logged in to the Cloudflare Workers demo.</p>
-        <div class="section" id="password-section">
-            <h2>Password Sign-In</h2>
-            {% if password_notice %}
-            <div class="banner banner-ok" role="status">{{ password_notice }}</div>
-            {% endif %}
-            {% if password_error %}
-            <div class="banner banner-err" role="alert">{{ password_error }}</div>
-            {% endif %}
-            {% if has_password %}
-            <p class="section-note ok">Password sign-in is enabled.</p>
-            <form method="POST" action="/account/password" id="change-password-form">
-                <label for="current-password">Current password</label>
-                <input type="password" id="current-password" name="current_password" required autocomplete="current-password">
-                <label for="new-password">New password</label>
-                <input type="password" id="new-password" name="password" required minlength="6" autocomplete="new-password">
-                <label for="confirm-password">Confirm new password</label>
-                <input type="password" id="confirm-password" name="confirm_password" required minlength="6" autocomplete="new-password">
-                <button type="submit">Change Password</button>
-            </form>
-            {% else %}
-            <p class="section-note">No password set yet. Add one to also sign in with email and password.</p>
-            <form method="POST" action="/account/password" id="set-password-form">
-                <label for="new-password">New password</label>
-                <input type="password" id="new-password" name="password" required minlength="6" autocomplete="new-password">
-                <label for="confirm-password">Confirm password</label>
-                <input type="password" id="confirm-password" name="confirm_password" required minlength="6" autocomplete="new-password">
-                <button type="submit">Set Password</button>
-            </form>
-            {% endif %}
+    <div class="app-shell" id="dashboard-root" data-user-email="{{ user }}" data-has-password="{% if has_password %}true{% else %}false{% endif %}">
+        <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
+            <div class="sidebar-brand">
+                <div class="sidebar-logo" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="M9.5 12l1.75 1.75L15 10"/>
+                    </svg>
+                </div>
+                <span class="sidebar-title">Foundation Auth</span>
+            </div>
+
+            <nav class="sidebar-nav">
+                <button type="button" class="nav-item" data-view="overview" aria-current="page">
+                    <span class="nav-item-left">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="3" width="7" height="7" rx="1"/>
+                            <rect x="14" y="3" width="7" height="7" rx="1"/>
+                            <rect x="3" y="14" width="7" height="7" rx="1"/>
+                            <rect x="14" y="14" width="7" height="7" rx="1"/>
+                        </svg>
+                        <span>Overview</span>
+                    </span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="passkeys">
+                    <span class="nav-item-left">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="8" cy="15" r="4"/>
+                            <path d="M10.85 12.15 19 4"/>
+                            <path d="M18 5l2 2"/>
+                            <path d="M15 8l2 2"/>
+                        </svg>
+                        <span>Passkeys</span>
+                    </span>
+                    <span id="nav-passkey-count" class="nav-pill">0</span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="password">
+                    <span class="nav-item-left">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="4" y="11" width="16" height="10" rx="2"/>
+                            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                        </svg>
+                        <span>Password</span>
+                    </span>
+                </button>
+
+                <button type="button" class="nav-item" data-view="inbox">
+                    <span class="nav-item-left">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
+                            <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+                        </svg>
+                        <span>Email Inbox</span>
+                    </span>
+                    <span id="nav-inbox-count" class="nav-pill">0</span>
+                </button>
+            </nav>
+        </aside>
+
+        <div class="main-col">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button type="button" id="menu-toggle" class="menu-toggle" aria-label="Toggle navigation">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="3" y1="6" x2="21" y2="6"/>
+                            <line x1="3" y1="12" x2="21" y2="12"/>
+                            <line x1="3" y1="18" x2="21" y2="18"/>
+                        </svg>
+                    </button>
+                    <div class="search-wrap">
+                        <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"/>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        </svg>
+                        <input type="search" id="global-search" class="search-input" placeholder="Search passkeys or captured emails">
+                    </div>
+                </div>
+
+                <div class="topbar-right">
+                    <span class="d1-chip">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <ellipse cx="12" cy="5" rx="8" ry="3"/>
+                            <path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/>
+                        </svg>
+                        <span>D1 Connected</span>
+                    </span>
+
+                    <button type="button" id="topbar-inbox-btn" class="icon-btn" aria-label="Open Captured Email Inbox">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                        </svg>
+                        <span id="bell-count" class="bell-badge" hidden>0</span>
+                    </button>
+
+                    <div class="user-chip">
+                        <div class="user-avatar" id="user-avatar">{{ user_initials }}</div>
+                        <span class="user-email">{{ user }}</span>
+                    </div>
+
+                    <a href="/logout" class="signout-btn">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                            <polyline points="16 17 21 12 16 7"/>
+                            <line x1="21" y1="12" x2="9" y2="12"/>
+                        </svg>
+                        <span>Sign Out</span>
+                    </a>
+                </div>
+            </header>
+
+            <main class="workspace">
+                <h1 class="page-title" id="workspace-heading">Overview</h1>
+
+                <!-- 4-Column KPI Strip -->
+                <section class="kpi-grid" id="section-kpis" aria-label="Account summary">
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-tile amber" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                    <path d="M9.5 12l1.75 1.75L15 10"/>
+                                </svg>
+                            </div>
+                            <span class="kpi-label">Account Status</span>
+                        </div>
+                        <div class="kpi-bottom">
+                            <span class="kpi-value compact">Active</span>
+                            <span class="pill active">Verified</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-tile indigo" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="8" cy="15" r="4"/>
+                                    <path d="M10.85 12.15 19 4"/>
+                                    <path d="M18 5l2 2"/>
+                                </svg>
+                            </div>
+                            <span class="kpi-label">Registered Passkeys</span>
+                        </div>
+                        <div class="kpi-bottom">
+                            <span class="kpi-value" id="kpi-passkey-count">0</span>
+                            <span class="pill neutral">WebAuthn</span>
+                        </div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-tile coral" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="4" y="11" width="16" height="10" rx="2"/>
+                                    <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                                </svg>
+                            </div>
+                            <span class="kpi-label">Password Protection</span>
+                        </div>
+                        <div class="kpi-bottom">
+                            <span class="kpi-value compact">{% if has_password %}Enabled{% else %}Not Set{% endif %}</span>
+                            {% if has_password %}
+                            <span class="pill active">Active</span>
+                            {% else %}
+                            <span class="pill pending">Optional</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="kpi-card">
+                        <div class="kpi-top">
+                            <div class="kpi-tile green" aria-hidden="true">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="5" width="18" height="14" rx="2"/>
+                                    <polyline points="3 7 12 13 21 7"/>
+                                </svg>
+                            </div>
+                            <span class="kpi-label">Captured Emails</span>
+                        </div>
+                        <div class="kpi-bottom">
+                            <span class="kpi-value" id="kpi-email-count">0</span>
+                            <span class="pill neutral">Demo Outbox</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Passkeys Table Card -->
+                <section class="surface-card" id="section-passkeys" aria-label="Registered Passkeys">
+                    <div class="card-toolbar">
+                        <h2 class="card-heading">Registered Passkeys</h2>
+                        <div class="toolbar-actions">
+                            <div class="search-wrap">
+                                <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8"/>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                </svg>
+                                <input type="search" id="passkey-filter" class="toolbar-search" placeholder="Filter passkeys">
+                            </div>
+                            <button type="button" id="toggle-add-passkey-btn" class="teal-btn">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="12" y1="5" x2="12" y2="19"/>
+                                    <line x1="5" y1="12" x2="19" y2="12"/>
+                                </svg>
+                                <span>Add passkey</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="add-passkey-bar" class="inline-bar" hidden>
+                        <div class="inline-field">
+                            <label class="field-label" for="new-passkey-name">Passkey device name (optional)</label>
+                            <input type="text" id="new-passkey-name" class="text-input" placeholder="MacBook Touch ID">
+                        </div>
+                        <button type="button" id="add-passkey-btn" class="teal-btn">Register passkey</button>
+                        <button type="button" id="cancel-add-passkey-btn" class="ghost-btn">Cancel</button>
+                    </div>
+
+                    <div id="passkey-feedback" class="inline-feedback ok" role="status" aria-live="polite" hidden></div>
+
+                    <div class="table-scroll">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Passkey Name</th>
+                                    <th>Sign Count</th>
+                                    <th>Created</th>
+                                    <th>Last Used</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="passkey-tbody">
+                                <tr>
+                                    <td colspan="6" class="empty-cell">Loading passkeys...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Password Protection Card -->
+                <section class="surface-card" id="section-password" aria-label="Password Protection">
+                    <div class="card-toolbar">
+                        <h2 class="card-heading">Password Protection</h2>
+                        {% if has_password %}
+                        <span class="pill active">Enabled</span>
+                        {% else %}
+                        <span class="pill pending">Not Set</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="panel-body">
+                        {% if password_notice %}
+                        <div class="banner banner-ok" role="status">{{ password_notice }}</div>
+                        {% endif %}
+                        {% if password_error %}
+                        <div class="banner banner-err" role="alert">{{ password_error }}</div>
+                        {% endif %}
+
+                        {% if has_password %}
+                        <p class="section-note ok">Password sign-in is enabled.</p>
+                        <form method="POST" action="/account/password" id="change-password-form">
+                            <div class="form-grid">
+                                <div>
+                                    <label class="field-label" for="current-password">Current password</label>
+                                    <input type="password" id="current-password" name="current_password" class="text-input" required autocomplete="current-password">
+                                </div>
+                                <div>
+                                    <label class="field-label" for="new-password">New password</label>
+                                    <input type="password" id="new-password" name="password" class="text-input" required minlength="6" autocomplete="new-password">
+                                </div>
+                                <div>
+                                    <label class="field-label" for="confirm-password">Confirm new password</label>
+                                    <input type="password" id="confirm-password" name="confirm_password" class="text-input" required minlength="6" autocomplete="new-password">
+                                </div>
+                            </div>
+                            <div class="form-submit-row">
+                                <button type="submit" class="teal-btn">Change Password</button>
+                            </div>
+                        </form>
+                        {% else %}
+                        <p class="section-note">No password set yet. Add one to also sign in with email and password.</p>
+                        <form method="POST" action="/account/password" id="set-password-form">
+                            <div class="form-grid two-col">
+                                <div>
+                                    <label class="field-label" for="new-password">New password</label>
+                                    <input type="password" id="new-password" name="password" class="text-input" required minlength="6" autocomplete="new-password">
+                                </div>
+                                <div>
+                                    <label class="field-label" for="confirm-password">Confirm password</label>
+                                    <input type="password" id="confirm-password" name="confirm_password" class="text-input" required minlength="6" autocomplete="new-password">
+                                </div>
+                            </div>
+                            <div class="form-submit-row">
+                                <button type="submit" class="teal-btn">Set Password</button>
+                            </div>
+                        </form>
+                        {% endif %}
+                    </div>
+                </section>
+
+                <!-- Captured Email Inbox Table Card -->
+                <section class="surface-card" id="section-inbox" aria-label="Captured Email Inbox">
+                    <div class="card-toolbar">
+                        <h2 class="card-heading">Captured Email Inbox</h2>
+                        <div class="toolbar-actions">
+                            <div class="search-wrap">
+                                <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8"/>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                                </svg>
+                                <input type="search" id="inbox-filter" class="toolbar-search" placeholder="Filter emails">
+                            </div>
+                            <button type="button" id="refresh-inbox-btn" class="ghost-btn">Refresh</button>
+                        </div>
+                    </div>
+
+                    <div class="table-scroll">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Recipient</th>
+                                    <th>Method</th>
+                                    <th>Subject</th>
+                                    <th>Code or Link</th>
+                                    <th>Sent</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inbox-tbody">
+                                <tr>
+                                    <td colspan="5" class="empty-cell">Loading captured emails...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </main>
         </div>
-        <div class="section">
-            <h2>Passkeys</h2>
-            <ul id="passkey-list" class="passkey-list"></ul>
-            <label for="new-passkey-name">Passkey name (optional)</label>
-            <input type="text" id="new-passkey-name" placeholder="Backup device">
-            <button type="button" id="add-passkey-btn">Add Passkey</button>
-            <div id="passkey-status" class="status"></div>
-        </div>
-        <div class="section">
-            <h2>Store a Note via D1</h2>
-            <p style="font-size:0.8rem;color:#666;">Stores and reads a per-user note through async D1 key-value storage.</p>
-            <label for="note-input">Your Note</label>
-            <textarea id="note-input" placeholder="Type something to store in D1..."></textarea>
-            <button onclick="saveNote()">Save Note</button>
-            <button onclick="loadNote()" style="background:#666;">Load Note</button>
-            <div id="note-display" class="note-display" style="display:none;"></div>
-            <div id="note-status" class="status"></div>
-        </div>
-        <p style="margin-top:1.5rem;"><a href="/logout">Logout</a></p>
     </div>
+
     <script>
-        function base64urlToArrayBuffer(input) {
-            const padded = input.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(input.length / 4) * 4, '=');
-            const binary = atob(padded);
-            const bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i++) {
-                bytes[i] = binary.charCodeAt(i);
-            }
-            return bytes.buffer;
+        const root = document.getElementById('dashboard-root');
+        const userEmail = root.dataset.userEmail;
+        const sidebar = document.getElementById('sidebar');
+        const navItems = Array.from(document.querySelectorAll('.nav-item'));
+        const workspaceHeading = document.getElementById('workspace-heading');
+
+        const sectionKpis = document.getElementById('section-kpis');
+        const sectionPasskeys = document.getElementById('section-passkeys');
+        const sectionPassword = document.getElementById('section-password');
+        const sectionInbox = document.getElementById('section-inbox');
+
+        let allPasskeys = [];
+        let allEmails = [];
+
+        const viewTitles = {
+            overview: 'Overview',
+            passkeys: 'Passkeys',
+            password: 'Password Protection',
+            inbox: 'Captured Email Inbox',
+        };
+
+        function switchView(view) {
+            navItems.forEach((btn) => {
+                if (btn.dataset.view === view) {
+                    btn.setAttribute('aria-current', 'page');
+                } else {
+                    btn.removeAttribute('aria-current');
+                }
+            });
+            workspaceHeading.textContent = viewTitles[view] || 'Overview';
+            sectionKpis.hidden = view !== 'overview';
+            sectionPasskeys.hidden = view !== 'overview' && view !== 'passkeys';
+            sectionPassword.hidden = view !== 'overview' && view !== 'password';
+            sectionInbox.hidden = view !== 'overview' && view !== 'inbox';
+            sidebar.classList.remove('open');
         }
 
-        function arrayBufferToBase64url(buffer) {
-            const bytes = new Uint8Array(buffer);
-            let binary = '';
-            for (let i = 0; i < bytes.length; i++) {
-                binary += String.fromCharCode(bytes[i]);
-            }
-            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        navItems.forEach((btn) => {
+            btn.addEventListener('click', () => switchView(btn.dataset.view));
+        });
+
+        document.getElementById('menu-toggle').addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+        });
+
+        document.getElementById('topbar-inbox-btn').addEventListener('click', () => {
+            switchView('inbox');
+        });
+
+        function formatTimestamp(ms) {
+            if (!ms) return 'Never';
+            const d = new Date(ms);
+            if (Number.isNaN(d.getTime())) return 'Never';
+            return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) +
+                ' ' + d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
         }
 
-        function setPasskeyStatus(msg, ok) {
-            const el = document.getElementById('passkey-status');
-            el.textContent = msg;
-            el.className = 'status ' + (ok ? 'ok' : 'err');
-        }
-
-        function renderPasskeys(passkeys) {
-            const list = document.getElementById('passkey-list');
-            list.textContent = '';
-            if (!passkeys.length) {
-                const empty = document.createElement('li');
-                empty.className = 'passkey-item';
-                empty.textContent = 'No passkeys registered yet.';
-                list.appendChild(empty);
+        function setPasskeyFeedback(msg, isOk) {
+            const el = document.getElementById('passkey-feedback');
+            if (!msg) {
+                el.hidden = true;
                 return;
             }
-            for (const pk of passkeys) {
-                const item = document.createElement('li');
-                item.className = 'passkey-item';
-                const title = document.createElement('div');
-                title.textContent = pk.name;
-                const meta = document.createElement('div');
-                meta.className = 'passkey-meta';
-                const lastUsed = pk.last_used_at ? new Date(pk.last_used_at).toISOString() : 'never';
-                meta.textContent = 'Counter: ' + pk.counter + ' | Last used: ' + lastUsed;
-                item.appendChild(title);
-                item.appendChild(meta);
-                list.appendChild(item);
+            el.textContent = msg;
+            el.className = 'inline-feedback ' + (isOk ? 'ok' : 'err');
+            el.hidden = false;
+        }
+
+        function renderPasskeyRows() {
+            const tbody = document.getElementById('passkey-tbody');
+            const filter = (document.getElementById('passkey-filter').value || document.getElementById('global-search').value || '').trim().toLowerCase();
+            const items = allPasskeys.filter((pk) => !filter || (pk.name || '').toLowerCase().includes(filter));
+
+            document.getElementById('kpi-passkey-count').textContent = String(allPasskeys.length);
+            const navPill = document.getElementById('nav-passkey-count');
+            navPill.textContent = String(allPasskeys.length);
+            navPill.className = allPasskeys.length ? 'nav-pill has-items' : 'nav-pill';
+
+            tbody.textContent = '';
+            if (!items.length) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 6;
+                td.className = 'empty-cell';
+                td.textContent = allPasskeys.length ? 'No matching passkeys found.' : 'No passkeys registered yet. Click Add passkey to enroll this device.';
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            for (const pk of items) {
+                const tr = document.createElement('tr');
+
+                const tdName = document.createElement('td');
+                tdName.className = 'cell-primary';
+                tdName.textContent = pk.name;
+
+                const tdCounter = document.createElement('td');
+                tdCounter.className = 'tabular';
+                tdCounter.textContent = String(pk.counter);
+
+                const tdCreated = document.createElement('td');
+                tdCreated.className = 'cell-muted tabular';
+                tdCreated.textContent = formatTimestamp(pk.created_at);
+
+                const tdLast = document.createElement('td');
+                tdLast.className = 'cell-muted tabular';
+                tdLast.textContent = formatTimestamp(pk.last_used_at);
+
+                const tdStatus = document.createElement('td');
+                const statusPill = document.createElement('span');
+                statusPill.className = 'pill active';
+                statusPill.textContent = 'Active';
+                tdStatus.appendChild(statusPill);
+
+                const tdAction = document.createElement('td');
+                const revokeBtn = document.createElement('button');
+                revokeBtn.type = 'button';
+                revokeBtn.className = 'revoke-btn';
+                revokeBtn.textContent = 'Revoke';
+                revokeBtn.addEventListener('click', () => revokePasskey(pk.id, pk.name));
+                tdAction.appendChild(revokeBtn);
+
+                tr.appendChild(tdName);
+                tr.appendChild(tdCounter);
+                tr.appendChild(tdCreated);
+                tr.appendChild(tdLast);
+                tr.appendChild(tdStatus);
+                tr.appendChild(tdAction);
+                tbody.appendChild(tr);
             }
         }
 
@@ -144,32 +1347,80 @@
                 const res = await fetch('/api/passkeys');
                 const data = await res.json();
                 if (!res.ok) {
-                    setPasskeyStatus('Error: ' + (data.error || res.statusText), false);
+                    setPasskeyFeedback(data.error || 'Failed to load passkeys.', false);
                     return;
                 }
-                renderPasskeys(data.passkeys || []);
-            } catch (e) {
-                setPasskeyStatus('Failed to load passkeys: ' + e.message, false);
+                allPasskeys = data.passkeys || [];
+                renderPasskeyRows();
+            } catch (err) {
+                setPasskeyFeedback('Failed to load passkeys: ' + err.message, false);
             }
         }
 
+        async function revokePasskey(id, name) {
+            try {
+                setPasskeyFeedback('Revoking passkey "' + name + '"...', true);
+                const res = await fetch('/api/passkey/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    setPasskeyFeedback(data.error || 'Failed to revoke passkey.', false);
+                    return;
+                }
+                setPasskeyFeedback('Passkey "' + name + '" revoked.', true);
+                await loadPasskeys();
+            } catch (err) {
+                setPasskeyFeedback('Revoke failed: ' + err.message, false);
+            }
+        }
+
+        function base64urlToArrayBuffer(input) {
+            const padded = input.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(input.length / 4) * 4, '=');
+            const binary = atob(padded);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            return bytes.buffer;
+        }
+
+        function arrayBufferToBase64url(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        const addPasskeyBar = document.getElementById('add-passkey-bar');
+        document.getElementById('toggle-add-passkey-btn').addEventListener('click', () => {
+            addPasskeyBar.hidden = !addPasskeyBar.hidden;
+            if (!addPasskeyBar.hidden) {
+                document.getElementById('new-passkey-name').focus();
+            }
+        });
+        document.getElementById('cancel-add-passkey-btn').addEventListener('click', () => {
+            addPasskeyBar.hidden = true;
+        });
+
         async function addPasskey() {
-            const email = document.getElementById('dashboard-root').dataset.userEmail;
             const name = document.getElementById('new-passkey-name').value.trim();
+            const btn = document.getElementById('add-passkey-btn');
             if (!window.PublicKeyCredential || !navigator.credentials) {
-                setPasskeyStatus('Passkeys are not supported in this browser.', false);
+                setPasskeyFeedback('Passkeys are not supported in this browser.', false);
                 return;
             }
+            btn.disabled = true;
             try {
-                setPasskeyStatus('Starting passkey registration...', true);
+                setPasskeyFeedback('Waiting for your passkey authenticator...', true);
                 const startRes = await fetch('/api/passkey/register/start', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, name }),
+                    body: JSON.stringify({ email: userEmail, name }),
                 });
                 const startData = await startRes.json();
                 if (!startRes.ok) {
-                    setPasskeyStatus('Error: ' + (startData.error || startRes.statusText), false);
+                    setPasskeyFeedback(startData.error || 'Failed to start passkey registration.', false);
                     return;
                 }
                 const options = startData.options;
@@ -192,7 +1443,7 @@
                 };
                 const cred = await navigator.credentials.create({ publicKey });
                 if (!cred) {
-                    setPasskeyStatus('Passkey registration was cancelled.', false);
+                    setPasskeyFeedback('Passkey registration was cancelled.', false);
                     return;
                 }
                 const credential = {
@@ -211,65 +1462,130 @@
                 });
                 const finishData = await finishRes.json();
                 if (!finishRes.ok) {
-                    setPasskeyStatus('Error: ' + (finishData.error || finishRes.statusText), false);
+                    setPasskeyFeedback(finishData.error || 'Failed to finish passkey registration.', false);
                     return;
                 }
                 document.getElementById('new-passkey-name').value = '';
-                setPasskeyStatus('Passkey added.', true);
+                addPasskeyBar.hidden = true;
+                setPasskeyFeedback('Passkey registered and active.', true);
                 await loadPasskeys();
-            } catch (e) {
-                setPasskeyStatus('Passkey registration failed: ' + e.message, false);
+            } catch (err) {
+                setPasskeyFeedback('Passkey registration failed: ' + err.message, false);
+            } finally {
+                btn.disabled = false;
             }
         }
 
-        function setStatus(msg, ok) {
-            const el = document.getElementById('note-status');
-            el.textContent = msg;
-            el.className = 'status ' + (ok ? 'ok' : 'err');
-        }
-
-        async function saveNote() {
-            const note = document.getElementById('note-input').value;
-            if (!note.trim()) { setStatus('Note is empty', false); return; }
-            setStatus('Saving...', true);
-            try {
-                const res = await fetch('/api/note', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ note })
-                });
-                const data = await res.json();
-                if (!res.ok) { setStatus('Error: ' + (data.error || res.statusText), false); return; }
-                setStatus('Saved.', true);
-                displayNote(data.note);
-            } catch (e) { setStatus('Request failed: ' + e.message, false); }
-        }
-
-        async function loadNote() {
-            setStatus('Loading...', true);
-            try {
-                const res = await fetch('/api/note');
-                const data = await res.json();
-                if (!res.ok) { setStatus('Error: ' + (data.error || res.statusText), false); return; }
-                if (data.note) {
-                    displayNote(data.note);
-                    document.getElementById('note-input').value = data.note;
-                    setStatus('Loaded.', true);
-                } else {
-                    document.getElementById('note-display').style.display = 'none';
-                    setStatus('No note found', false);
-                }
-            } catch (e) { setStatus('Request failed: ' + e.message, false); }
-        }
-
-        function displayNote(text) {
-            const el = document.getElementById('note-display');
-            el.textContent = text;
-            el.style.display = 'block';
-        }
-
         document.getElementById('add-passkey-btn').addEventListener('click', addPasskey);
+
+        function renderInboxRows() {
+            const tbody = document.getElementById('inbox-tbody');
+            const filter = (document.getElementById('inbox-filter').value || document.getElementById('global-search').value || '').trim().toLowerCase();
+            const items = allEmails.filter((item) => {
+                if (!filter) return true;
+                return (item.recipient || '').toLowerCase().includes(filter) ||
+                    (item.subject || '').toLowerCase().includes(filter) ||
+                    (item.token_or_code || '').toLowerCase().includes(filter);
+            });
+
+            document.getElementById('kpi-email-count').textContent = String(allEmails.length);
+            const navPill = document.getElementById('nav-inbox-count');
+            navPill.textContent = String(allEmails.length);
+            navPill.className = allEmails.length ? 'nav-pill has-items' : 'nav-pill';
+            const bell = document.getElementById('bell-count');
+            bell.textContent = String(allEmails.length);
+            bell.hidden = allEmails.length === 0;
+
+            tbody.textContent = '';
+            if (!items.length) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 5;
+                td.className = 'empty-cell';
+                td.textContent = allEmails.length ? 'No matching captured emails.' : 'No captured emails yet.';
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+                return;
+            }
+
+            for (const item of items) {
+                const tr = document.createElement('tr');
+
+                const tdRec = document.createElement('td');
+                tdRec.className = 'cell-primary';
+                tdRec.textContent = item.recipient;
+
+                const tdKind = document.createElement('td');
+                const kindPill = document.createElement('span');
+                kindPill.className = item.kind === 'magic_link' ? 'pill active' : 'pill pending';
+                kindPill.textContent = item.kind === 'magic_link' ? 'Magic Link' : '6-Digit Code';
+                tdKind.appendChild(kindPill);
+
+                const tdSubj = document.createElement('td');
+                tdSubj.className = 'cell-muted';
+                tdSubj.textContent = item.subject;
+
+                const tdToken = document.createElement('td');
+                const wrap = document.createElement('div');
+                wrap.className = 'copy-inline';
+                const valText = item.kind === 'magic_link'
+                    ? (item.action_url || item.token_or_code || '')
+                    : (item.token_or_code || '');
+                const mono = document.createElement('span');
+                mono.className = 'mono-pill';
+                mono.textContent = valText;
+                wrap.appendChild(mono);
+                if (valText && navigator.clipboard) {
+                    const copyBtn = document.createElement('button');
+                    copyBtn.type = 'button';
+                    copyBtn.className = 'ghost-btn';
+                    copyBtn.style.height = '28px';
+                    copyBtn.style.padding = '0 9px';
+                    copyBtn.textContent = 'Copy';
+                    copyBtn.addEventListener('click', () => {
+                        navigator.clipboard.writeText(valText);
+                        copyBtn.textContent = 'Copied';
+                        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1200);
+                    });
+                    wrap.appendChild(copyBtn);
+                }
+                tdToken.appendChild(wrap);
+
+                const tdSent = document.createElement('td');
+                tdSent.className = 'cell-muted tabular';
+                tdSent.textContent = formatTimestamp(item.created_at);
+
+                tr.appendChild(tdRec);
+                tr.appendChild(tdKind);
+                tr.appendChild(tdSubj);
+                tr.appendChild(tdToken);
+                tr.appendChild(tdSent);
+                tbody.appendChild(tr);
+            }
+        }
+
+        async function loadInbox() {
+            try {
+                const res = await fetch('/api/demo/outbox');
+                const data = await res.json();
+                if (!res.ok) return;
+                allEmails = data.emails || [];
+                renderInboxRows();
+            } catch (_) {
+                // Silent inbox refresh failure.
+            }
+        }
+
+        document.getElementById('passkey-filter').addEventListener('input', renderPasskeyRows);
+        document.getElementById('inbox-filter').addEventListener('input', renderInboxRows);
+        document.getElementById('global-search').addEventListener('input', () => {
+            renderPasskeyRows();
+            renderInboxRows();
+        });
+        document.getElementById('refresh-inbox-btn').addEventListener('click', loadInbox);
+
         loadPasskeys();
+        loadInbox();
     </script>
 </body>
 </html>

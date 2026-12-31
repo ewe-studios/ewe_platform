@@ -239,33 +239,54 @@ async function runTests() {
   }
 
   try {
-    console.log('\n--- Basic page routes ---');
+    let passedGroups = 0;
+    function passGroup(label) {
+      passedGroups += 1;
+      console.log(`PASS [${passedGroups}]: ${label}`);
+    }
+
+    console.log('\n--- Basic page routes and 4-method split layout ---');
     const homeRes = await mf.dispatchFetch(`${BASE_URL}/`, { redirect: 'manual' });
     assert.equal(homeRes.status, 302);
-    assert.equal(homeRes.headers.get('location'), '/register');
+    assert.equal(homeRes.headers.get('location'), '/login');
 
     const loginPageRes = await mf.dispatchFetch(`${BASE_URL}/login`);
     assert.equal(loginPageRes.status, 200);
     const loginHtml = await loginPageRes.text();
-    assert.ok(loginHtml.includes('Login'));
+    assert.ok(loginHtml.includes('Sign in to Foundation Auth'));
     assert.ok(loginHtml.includes('Sign in with Passkey'));
+    assert.ok(loginHtml.includes('Send magic link'));
+    assert.ok(loginHtml.includes('Send 6-digit code'));
+    assert.ok(loginHtml.includes('id="shared-email"'));
     assert.ok(loginHtml.includes('role="tablist"'));
     assert.ok(loginHtml.includes('id="passkey-login-form"'));
-    assert.ok(loginHtml.includes('id="passkey-email"'));
-    assert.ok(loginHtml.includes('id="tab-passkey" class="tab-btn" aria-selected="true"'));
-    assert.ok(loginHtml.includes('id="panel-password" role="tabpanel" aria-labelledby="tab-password" hidden'));
+    assert.ok(loginHtml.includes('id="magic-link-form"'));
+    assert.ok(loginHtml.includes('id="email-otp-request-form"'));
+    assert.ok(loginHtml.includes('id="inbox-toggle-btn"'));
+    assert.ok(loginHtml.includes('id="tab-password"'));
+    assert.ok(loginHtml.includes('id="tab-passkey"'));
+    assert.ok(loginHtml.includes('id="tab-magic-link"'));
+    assert.ok(loginHtml.includes('id="tab-email-otp"'));
+    assert.ok(loginHtml.includes('id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey" hidden'));
+
+    const loginPasskeyTabRes = await mf.dispatchFetch(`${BASE_URL}/login?tab=passkey`);
+    assert.equal(loginPasskeyTabRes.status, 200);
+    const loginPasskeyTabHtml = await loginPasskeyTabRes.text();
+    assert.ok(loginPasskeyTabHtml.includes('id="panel-password" role="tabpanel" aria-labelledby="tab-password" hidden'));
 
     const registerPageRes = await mf.dispatchFetch(`${BASE_URL}/register`);
     assert.equal(registerPageRes.status, 200);
     const registerHtml = await registerPageRes.text();
-    assert.ok(registerHtml.includes('Register'));
+    assert.ok(registerHtml.includes('Create your account'));
     assert.ok(registerHtml.includes('Register with Passkey'));
+    assert.ok(registerHtml.includes('Send magic link'));
+    assert.ok(registerHtml.includes('Send 6-digit code'));
+    assert.ok(registerHtml.includes('id="shared-email"'));
     assert.ok(registerHtml.includes('role="tablist"'));
     assert.ok(registerHtml.includes('id="passkey-register-form"'));
-    assert.ok(registerHtml.includes('id="passkey-email"'));
-    assert.ok(registerHtml.includes('id="tab-passkey" class="tab-btn" aria-selected="true"'));
-    assert.ok(registerHtml.includes('id="panel-password" role="tabpanel" aria-labelledby="tab-password" hidden'));
-    console.log('PASS: basic page routes');
+    assert.ok(registerHtml.includes('id="passkey-name"'));
+    assert.ok(registerHtml.includes('id="inbox-toggle-btn"'));
+    passGroup('basic page routes and 4-method split layout');
 
     console.log('\n--- Password registration, login, note, logout ---');
     const shortPwRes = await mf.dispatchFetch(`${BASE_URL}/register`, {
@@ -277,7 +298,6 @@ async function runTests() {
     assert.equal(shortPwRes.status, 400);
     const shortPwHtml = await shortPwRes.text();
     assert.ok(shortPwHtml.includes('Password must be at least 6 characters'));
-    assert.ok(shortPwHtml.includes('id="tab-password" class="tab-btn" aria-selected="true"'));
     assert.ok(shortPwHtml.includes('id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey" hidden'));
 
     const pwEmail = 'password-user@example.com';
@@ -293,14 +313,12 @@ async function runTests() {
     const pwLoginQueryRes = await mf.dispatchFetch(`${BASE_URL}/login?tab=password&registered=1`);
     assert.equal(pwLoginQueryRes.status, 200);
     const pwLoginQueryHtml = await pwLoginQueryRes.text();
-    assert.ok(pwLoginQueryHtml.includes('id="tab-password" class="tab-btn" aria-selected="true"'));
     assert.ok(pwLoginQueryHtml.includes('id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey" hidden'));
     assert.ok(pwLoginQueryHtml.includes('Account created. Sign in with your email and password.'));
 
     const regTabQueryRes = await mf.dispatchFetch(`${BASE_URL}/register?tab=password`);
     assert.equal(regTabQueryRes.status, 200);
     const regTabQueryHtml = await regTabQueryRes.text();
-    assert.ok(regTabQueryHtml.includes('id="tab-password" class="tab-btn" aria-selected="true"'));
     assert.ok(regTabQueryHtml.includes('id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey" hidden'));
 
     // Duplicate password registration must reject and keep existing password.
@@ -328,12 +346,26 @@ async function runTests() {
     const pwCookie = extractCookieHeader(pwLoginRes);
     assert.ok(pwCookie.length > 0);
 
+    const homeAuthedRes = await mf.dispatchFetch(`${BASE_URL}/`, {
+      headers: { Cookie: pwCookie },
+      redirect: 'manual',
+    });
+    assert.equal(homeAuthedRes.status, 302);
+    assert.equal(homeAuthedRes.headers.get('location'), '/dashboard');
+
     const pwDashRes = await mf.dispatchFetch(`${BASE_URL}/dashboard`, {
       headers: { Cookie: pwCookie },
       redirect: 'manual',
     });
     assert.equal(pwDashRes.status, 200);
-    assert.ok((await pwDashRes.text()).includes(pwEmail));
+    const pwDashHtml = await pwDashRes.text();
+    assert.ok(pwDashHtml.includes(pwEmail));
+    assert.ok(pwDashHtml.includes('Account Status'));
+    assert.ok(pwDashHtml.includes('Registered Passkeys'));
+    assert.ok(pwDashHtml.includes('Password Protection'));
+    assert.ok(pwDashHtml.includes('Captured Emails'));
+    assert.ok(pwDashHtml.includes('D1 Connected'));
+    assert.ok(pwDashHtml.includes('Sign Out'));
 
     const pwNoteSave = await postJson('/api/note', { note: 'hello from password' }, pwCookie);
     assert.equal(pwNoteSave.status, 200);
@@ -356,12 +388,12 @@ async function runTests() {
       redirect: 'manual',
     });
     assert.equal(loggedOutDash.status, 302);
-    console.log('PASS: password flow and logout');
+    passGroup('password flow and logout');
 
     console.log('\n--- Unauthenticated passkey list ---');
     const unauthPasskeys = await mf.dispatchFetch(`${BASE_URL}/api/passkeys`);
     assert.equal(unauthPasskeys.status, 401);
-    console.log('PASS: unauthenticated /api/passkeys returns 401');
+    passGroup('unauthenticated /api/passkeys returns 401');
 
     console.log('\n--- P-256 (ES256) passkey registration and login ---');
     const esEmail = 'alice-es256@example.com';
@@ -410,7 +442,6 @@ async function runTests() {
     const pwAttemptHtml = await pwAttempt.text();
     assert.ok(pwAttemptHtml.includes('Invalid credentials'));
     assert.ok(pwAttemptHtml.includes('This account does not have a password yet. Sign in with your passkey and set a password on your dashboard.'));
-    assert.ok(pwAttemptHtml.includes('id="tab-password" class="tab-btn" aria-selected="true"'));
     assert.ok(pwAttemptHtml.includes('id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey" hidden'));
 
     const esDashRes = await mf.dispatchFetch(`${BASE_URL}/dashboard`, {
@@ -500,7 +531,7 @@ async function runTests() {
       credential: buildAssertionResponse(esAuth, replayLowStart.options.challenge, 1),
     });
     assert.equal(replayLowRes.status, 401);
-    console.log('PASS: ES256 registration, login, notes, counter update, and replay rejection');
+    passGroup('ES256 registration, login, notes, counter update, and replay rejection');
 
     console.log('\n--- Second passkey excludeCredentials ---');
     const secondStartRes = await postJson('/api/passkey/register/start', {
@@ -511,7 +542,7 @@ async function runTests() {
     const secondStart = await secondStartRes.json();
     assert.equal(secondStart.options.excludeCredentials.length, 1);
     assert.equal(secondStart.options.excludeCredentials[0].id, toBase64Url(esAuth.credentialId));
-    console.log('PASS: excludeCredentials includes existing passkey');
+    passGroup('excludeCredentials includes existing passkey');
 
     console.log('\n--- Negative security checks ---');
     // Tampered signature must return 401.
@@ -559,7 +590,7 @@ async function runTests() {
     // Unknown email on login/start must return 404.
     const unknownRes = await postJson('/api/passkey/login/start', { email: 'nobody@example.com' });
     assert.equal(unknownRes.status, 404);
-    console.log('PASS: tampered signature, challenge replay, wrong origin, and unknown email');
+    passGroup('tampered signature, challenge replay, wrong origin, and unknown email');
 
     console.log('\n--- Ed25519 (EdDSA) passkey registration and login ---');
     const edEmail = 'bob-ed25519@example.com';
@@ -595,7 +626,7 @@ async function runTests() {
     });
     assert.equal(edDash.status, 200);
     assert.ok((await edDash.text()).includes(edEmail));
-    console.log('PASS: Ed25519 registration and login');
+    passGroup('Ed25519 registration and login');
 
     console.log('\n--- Passkey-first user sets and changes password on dashboard ---');
     // Unauthenticated POST /account/password must be rejected.
@@ -768,7 +799,7 @@ async function runTests() {
     });
     assert.equal(edPasskeyLogin2Finish.status, 200);
     assert.equal((await edPasskeyLogin2Finish.json()).email, edEmail);
-    console.log('PASS: passkey-first user set/changed password and signed in both ways');
+    passGroup('passkey-first user set/changed password and signed in both ways');
 
     console.log('\n--- Password-first user adds passkey on dashboard and signs in both ways ---');
     const dualEmail = 'dual-pw-first@example.com';
@@ -853,9 +884,171 @@ async function runTests() {
     });
     assert.equal(dualPwLogin2Res.status, 302);
     assert.ok(extractCookieHeader(dualPwLogin2Res).length > 0);
-    console.log('PASS: password-first user added passkey and signed in both ways');
+    passGroup('password-first user added passkey and signed in both ways');
 
-    console.log('\nAll password and WebAuthn passkey tests passed.');
+    console.log('\n--- Passkey revocation (/api/passkey/delete) ---');
+    const dualCookie2 = extractCookieHeader(dualPwLogin2Res);
+    const dualListBeforeRevoke = await (await mf.dispatchFetch(`${BASE_URL}/api/passkeys`, {
+      headers: { Cookie: dualCookie2 },
+    })).json();
+    assert.equal(dualListBeforeRevoke.passkeys.length, 1);
+    const revokeId = dualListBeforeRevoke.passkeys[0].id;
+
+    const unauthRevoke = await postJson('/api/passkey/delete', { id: revokeId });
+    assert.equal(unauthRevoke.status, 401);
+
+    const crossOriginRevoke = await mf.dispatchFetch(`${BASE_URL}/api/passkey/delete`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: dualCookie2,
+        Origin: 'https://evil.example.com',
+      },
+      body: JSON.stringify({ id: revokeId }),
+    });
+    assert.equal(crossOriginRevoke.status, 403);
+
+    const revokeRes = await mf.dispatchFetch(`${BASE_URL}/api/passkey/delete`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: dualCookie2,
+        Origin: BASE_URL,
+      },
+      body: JSON.stringify({ id: revokeId }),
+    });
+    assert.equal(revokeRes.status, 200);
+    assert.equal((await revokeRes.json()).deleted_id, revokeId);
+
+    const revokeAgain = await postJson('/api/passkey/delete', { id: revokeId }, dualCookie2);
+    assert.equal(revokeAgain.status, 404);
+
+    const dualListAfterRevoke = await (await mf.dispatchFetch(`${BASE_URL}/api/passkeys`, {
+      headers: { Cookie: dualCookie2 },
+    })).json();
+    assert.equal(dualListAfterRevoke.passkeys.length, 0);
+    passGroup('passkey revocation enforces auth, same-origin, and deletes record');
+
+    console.log('\n--- Email Magic Link request, outbox capture, verify, replay, and /login auto-verify ---');
+    const badMlReq = await postJson('/auth/magic-link/request', { email: 'not-an-email' });
+    assert.equal(badMlReq.status, 400);
+
+    const mlEmail = 'magic-link-user@example.com';
+    const mlReqRes = await postJson('/auth/magic-link/request', { email: mlEmail });
+    assert.equal(mlReqRes.status, 200);
+    assert.equal((await mlReqRes.json()).ok, true);
+
+    const mlOutboxRes = await mf.dispatchFetch(`${BASE_URL}/api/demo/outbox?email=${encodeURIComponent(mlEmail)}`);
+    assert.equal(mlOutboxRes.status, 200);
+    const mlOutbox = await mlOutboxRes.json();
+    assert.equal(mlOutbox.emails.length, 1);
+    assert.equal(mlOutbox.emails[0].recipient, mlEmail);
+    assert.equal(mlOutbox.emails[0].kind, 'magic_link');
+    assert.ok(mlOutbox.emails[0].token_or_code);
+    assert.ok(mlOutbox.emails[0].action_url.includes('/login?magic_token='));
+
+    const mlToken1 = mlOutbox.emails[0].token_or_code;
+    const mlVerifyRes = await postJson('/auth/magic-link/verify', { token: mlToken1 });
+    assert.equal(mlVerifyRes.status, 200);
+    const mlCookie1 = extractCookieHeader(mlVerifyRes);
+    assert.ok(mlCookie1.length > 0);
+    const mlVerifyData = await mlVerifyRes.json();
+    assert.equal(mlVerifyData.ok, true);
+    assert.equal(mlVerifyData.redirect, '/dashboard');
+    assert.equal(mlVerifyData.email, mlEmail);
+
+    const mlDash1 = await mf.dispatchFetch(`${BASE_URL}/dashboard`, {
+      headers: { Cookie: mlCookie1 },
+    });
+    assert.equal(mlDash1.status, 200);
+    assert.ok((await mlDash1.text()).includes(mlEmail));
+
+    // Replaying the consumed magic link token must return 401.
+    const mlReplayRes = await postJson('/auth/magic-link/verify', { token: mlToken1 });
+    assert.equal(mlReplayRes.status, 401);
+
+    // Request a second magic link and verify auto-verify via GET /login?magic_token=...
+    const mlReq2 = await postJson('/auth/magic-link/request', { email: mlEmail });
+    assert.equal(mlReq2.status, 200);
+    const mlOutbox2 = await (await mf.dispatchFetch(`${BASE_URL}/api/demo/outbox?email=${encodeURIComponent(mlEmail)}`)).json();
+    assert.equal(mlOutbox2.emails.length, 2);
+    const mlToken2 = mlOutbox2.emails[0].token_or_code;
+    assert.notEqual(mlToken2, mlToken1);
+
+    const autoVerifyRes = await mf.dispatchFetch(`${BASE_URL}/login?magic_token=${encodeURIComponent(mlToken2)}`, {
+      redirect: 'manual',
+    });
+    assert.equal(autoVerifyRes.status, 302);
+    assert.equal(autoVerifyRes.headers.get('location'), '/dashboard');
+    const mlCookie2 = extractCookieHeader(autoVerifyRes);
+    assert.ok(mlCookie2.length > 0);
+
+    const mlDash2 = await mf.dispatchFetch(`${BASE_URL}/dashboard`, {
+      headers: { Cookie: mlCookie2 },
+    });
+    assert.equal(mlDash2.status, 200);
+    assert.ok((await mlDash2.text()).includes(mlEmail));
+
+    // Replaying GET /login?magic_token=... must fail with 401.
+    const autoReplayRes = await mf.dispatchFetch(`${BASE_URL}/login?magic_token=${encodeURIComponent(mlToken2)}`, {
+      redirect: 'manual',
+    });
+    assert.equal(autoReplayRes.status, 401);
+    assert.ok((await autoReplayRes.text()).includes('Invalid or expired magic link.'));
+    passGroup('email magic link request, outbox capture, verify, replay, and /login auto-verify');
+
+    console.log('\n--- Email Magic Code (6-digit OTP) request, outbox capture, verify, and replay ---');
+    const badOtpReq = await postJson('/auth/email-otp/request', { email: 'invalid' });
+    assert.equal(badOtpReq.status, 400);
+
+    const otpEmail = 'otp-user@example.com';
+    const otpReqRes = await postJson('/auth/email-otp/request', { email: otpEmail });
+    assert.equal(otpReqRes.status, 200);
+    assert.equal((await otpReqRes.json()).ok, true);
+
+    const otpOutboxRes = await mf.dispatchFetch(`${BASE_URL}/api/demo/outbox?email=${encodeURIComponent(otpEmail)}`);
+    assert.equal(otpOutboxRes.status, 200);
+    const otpOutbox = await otpOutboxRes.json();
+    assert.equal(otpOutbox.emails.length, 1);
+    assert.equal(otpOutbox.emails[0].kind, 'email_otp');
+    const otpCode = otpOutbox.emails[0].token_or_code;
+    assert.match(otpCode, /^\d{6}$/);
+
+    // Malformed code returns 400.
+    const malformedOtpRes = await postJson('/auth/email-otp/verify', { email: otpEmail, code: '12ab' });
+    assert.equal(malformedOtpRes.status, 400);
+
+    // Wrong 6-digit code returns 401 without destroying the valid code on first miss.
+    const wrongCode = otpCode === '000000' ? '111111' : '000000';
+    const wrongOtpRes = await postJson('/auth/email-otp/verify', { email: otpEmail, code: wrongCode });
+    assert.equal(wrongOtpRes.status, 401);
+
+    // Correct 6-digit code verifies, creates account/session, and redirects to /dashboard.
+    const otpVerifyRes = await postJson('/auth/email-otp/verify', { email: otpEmail, code: otpCode });
+    assert.equal(otpVerifyRes.status, 200);
+    const otpCookie = extractCookieHeader(otpVerifyRes);
+    assert.ok(otpCookie.length > 0);
+    const otpVerifyData = await otpVerifyRes.json();
+    assert.equal(otpVerifyData.ok, true);
+    assert.equal(otpVerifyData.redirect, '/dashboard');
+    assert.equal(otpVerifyData.email, otpEmail);
+
+    const otpDash = await mf.dispatchFetch(`${BASE_URL}/dashboard`, {
+      headers: { Cookie: otpCookie },
+    });
+    assert.equal(otpDash.status, 200);
+    assert.ok((await otpDash.text()).includes(otpEmail));
+
+    // Replaying the consumed 6-digit code must return 401.
+    const otpReplayRes = await postJson('/auth/email-otp/verify', { email: otpEmail, code: otpCode });
+    assert.equal(otpReplayRes.status, 401);
+
+    // Full outbox without email filter returns all captured emails.
+    const allOutbox = await (await mf.dispatchFetch(`${BASE_URL}/api/demo/outbox`)).json();
+    assert.ok(allOutbox.emails.length >= 3);
+    passGroup('email magic code (6-digit OTP) request, outbox capture, verify, and replay');
+
+    console.log(`\nAll ${passedGroups} test suites passed (Password, WebAuthn Passkeys, Magic Link, Email Magic Code, Dashboard).`);
   } catch (err) {
     console.error('Test failed:', err.message);
     console.error(err.stack);

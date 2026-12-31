@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 194,
+  "revision": 213,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -1401,6 +1401,151 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "design-workbench-and-refs": {
+      "name": "design-workbench-and-refs",
+      "record": "workers/design-workbench-and-refs.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Save owner UI reference images into workbench design/references and write Lets Design PRODUCT.md, DESIGN.md, and login/register/dashboard screen specs",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "34feabfb-1902-4193-82aa-d2e435edb30d",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "redesign-cf-multitenant-app": {
+      "name": "redesign-cf-multitenant-app",
+      "record": "workers/redesign-cf-multitenant-app.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Redesign cf-multitenant-auth-app with separated /login, /register (4 auth methods), and light-mode /dashboard matching workbench references, test on Miniflare, and deploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "08b892b2-a481-4efb-8d1e-10a5930d731a",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "redesign-cf-login-app": {
+      "name": "redesign-cf-login-app",
+      "record": "workers/redesign-cf-login-app.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Redesign cf-login-app with separated /login, /register (4 auth methods), and light-mode /dashboard matching workbench references, test on Miniflare, and deploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "5f785669-0cbb-4a65-bc49-96e76eed009e",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-browser-cf-login": {
+      "name": "verify-browser-cf-login",
+      "record": "workers/verify-browser-cf-login.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Live browser visual and interactive verification of redesigned cf-login-app (/login, /register, /dashboard) against reference images",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "0e18efd3-5196-4231-b62c-fe47ea96b7a1",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
+    },
+    "verify-browser-cf-multitenant": {
+      "name": "verify-browser-cf-multitenant",
+      "record": "workers/verify-browser-cf-multitenant.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Live browser visual and interactive verification of redesigned cf-multitenant-auth-app (/login, /register, /dashboard) against reference images without claiming platform ownership",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "ce7d80b8-5ca2-4ceb-b0f9-3ab5e3ef5463",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -1415,9 +1560,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 97,
-    "last_event": 48,
-    "reviewed_through": 48,
+    "sequence": 107,
+    "last_event": 53,
+    "reviewed_through": 53,
     "remaining_work": "none",
     "events": []
   },
@@ -1428,7 +1573,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 47,
+    "revision": 51,
     "resume_required": true,
     "pending": false,
     "history": [],

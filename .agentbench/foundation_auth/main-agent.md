@@ -195,3 +195,19 @@ Reviewed fix-import-env-shared-manifest. Launching final fresh verifier before c
 ## 47 · active
 
 All approved Waves 1 through 7 complete and verified. Committing Wave 7 fix and progress record.
+
+## 48 · active
+
+Reviewed design-workbench-and-refs. Launching parallel redesign workers for cf-multitenant-auth-app and cf-login-app.
+
+## 49 · active
+
+Reviewed redesign-cf-login-app. Waiting for redesign-cf-multitenant-app before running live browser visual verification against both reference images.
+
+## 50 · active
+
+Reviewed redesign-cf-multitenant-app. Launching live browser visual verification on cf-multitenant-auth-app against both reference images.
+
+## 51 · active
+
+Reviewed both live browser verifications for cf-multitenant-auth-app and cf-login-app. Waiting for final /login screenshot check before committing and pushing.
