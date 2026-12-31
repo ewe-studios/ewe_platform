@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 137,
+  "revision": 140,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -899,6 +899,35 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "cf-live-deploy-runner": {
+      "name": "cf-live-deploy-runner",
+      "record": "workers/cf-live-deploy-runner.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Build or locate ewe_sandbox, inspect existing registered Cloudflare hosts and exact CLI flags, deploy examples/cloudflare_worker live with Cloudflare Access (owner trinoxf@gmail.com, grantee alex.ewetumo@gmail.com), validate /health and /v1/stream, and update the Rule 20 guide if any command differs.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "79adbb1f-48ae-4525-ac18-678df54955b9",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -913,11 +942,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 70,
-    "last_event": 36,
+    "sequence": 72,
+    "last_event": 37,
     "reviewed_through": 36,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 37,
+        "name": "cf-live-deploy-runner",
+        "status": "completed",
+        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/cf-live-deploy-runner.md",
+        "outcome": "cargo build -p foundation_sandbox --bin ewe_sandbox --features operator-cli exit 0; ewe_sandbox hosts exit 0; worker.test.mjs 9/9 pass; wrangler deploy --dry-run exit 0; git diff --check exit 0; filed #3084.",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",
