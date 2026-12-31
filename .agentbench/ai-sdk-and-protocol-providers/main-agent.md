@@ -163,3 +163,7 @@ Reviewed foundation-jsonrpc-builder, filed #3080 for pre-existing file_tools_tes
 ## 39 · active
 
 Reviewed crate-readme-writer, pushed commit 2fb1c2460a with both crate READMEs to PR #3081; waiting for lockfile-sync-fixer, then story close all and live ewe_sandbox Cloudflare deploy.
+
+## 40 · active
+
+Reviewed lockfile-sync-fixer (60b244152e pushed and verified). PR #3081 already merged at dd6dd30ecc; closing all five verified stories and launching live ewe_sandbox Cloudflare deployment next.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 135,
+  "revision": 137,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -296,29 +296,6 @@
       "worktree_owned": false,
       "agent_id": "734f3f8f-31ec-4b83-88ca-224a0548d655",
       "resume_id": null,
-      "worktree_history": [],
-      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
-      "worktree_name": "ai-sdk-and-protocol-providers",
-      "branch": "ai-sdk-and-protocol-providers",
-      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
-      "harness": "antigravity"
-    },
-    "story-01-verifier": {
-      "name": "story-01-verifier",
-      "record": "workers/story-01-verifier.md",
-      "parent": "main-agent",
-      "role": "worker",
-      "assignment": "Fresh independent verification of all Story 01 gates (fmt, clippy, wasm32, determinism, telemetry, docs, scenario parity, placement, research approval, Cargo.lock)",
-      "status": "completed",
-      "revision": 1,
-      "resume_required": false,
-      "pending": false,
-      "history": [],
-      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
-      "worktree_owned": false,
-      "agent_id": "268603e6-3638-4776-8d96-c1c567103fbb",
-      "resume_id": null,
-      "story": "01-js-provider-runtime",
       "worktree_history": [],
       "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
       "worktree_name": "ai-sdk-and-protocol-providers",
@@ -938,18 +915,9 @@
     },
     "sequence": 70,
     "last_event": 36,
-    "reviewed_through": 35,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 36,
-        "name": "lockfile-sync-fixer",
-        "status": "completed",
-        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/lockfile-sync-fixer.md",
-        "outcome": "foundation-ci check-lockfiles exit 0; foundation-ci plan --base origin/master --head HEAD exit 0; git diff --check exit 0.",
-        "revision": 1
-      }
-    ]
+    "reviewed_through": 36,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -958,7 +926,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 39,
+    "revision": 40,
     "resume_required": true,
     "pending": false,
     "history": [],
