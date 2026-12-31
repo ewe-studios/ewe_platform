@@ -119,11 +119,12 @@ use foundation_ai::backends::compliance::{
     ComplianceAuthKind, ComplianceError, CompliancePolicy, PreflightVerdict, ProtocolRouterBuilder,
     ProtocolRouterPreset, ProviderLayer,
 };
+use foundation_ai::types::ModelId;
 use foundation_ai_js_providers::{
     descriptor_from_js_auth, AbortToken, AnthropicJsConfig, AnthropicJsProvider, AuthMode,
     CloudCredentials, EdgeAdapterExecutor, EdgeExecutionBridge, EdgeWorkerBackend, HttpRequest,
-    HttpResponse, JsProviderRuntime, JsRouterPreset, MultiLayerRouterBuilder, NetworkTransport,
-    RuntimeConfig, StaticDnsResolver, StructuredError,
+    HttpResponse, JsPresets, JsProviderRuntime, JsRouterPreset, MultiLayerRouterBuilder,
+    NetworkTransport, RuntimeConfig, StaticDnsResolver, StructuredError,
 };
 use foundation_context::Ctx;
 use proptest::prelude::*;
@@ -476,4 +477,396 @@ fn cloud_credentials_policy_toggle_and_protocol_router_preset_bridge() {
             .map(foundation_ai::types::ModelId::name),
         Some("a2a:remote.example.test")
     );
+}
+
+fn edge_test_runtime(ctx: &Ctx) -> Arc<JsProviderRuntime> {
+    let cfg = RuntimeConfig::default();
+    let backend = Arc::new(EdgeWorkerBackend::new(
+        cfg.clone(),
+        Arc::new(StaticDnsResolver::new()),
+        Arc::new(NoopTransport),
+        Arc::new(NoopEdgeExecutor),
+    ));
+    Arc::new(JsProviderRuntime::new(cfg, backend, ctx.clone()).expect("edge test runtime"))
+}
+
+fn assert_preset_models(
+    preset: &foundation_ai::harness::RouterPreset,
+    expected_primary: Option<&str>,
+    expected_memory: Option<&str>,
+    expected_fallbacks: &[&str],
+) {
+    assert_eq!(
+        preset.primary_model.as_ref().map(ModelId::name),
+        expected_primary
+    );
+    assert_eq!(
+        preset.memory_model.as_ref().map(ModelId::name),
+        expected_memory
+    );
+    let actual_fallbacks: Vec<&str> = preset.fallback_models.iter().map(ModelId::name).collect();
+    assert_eq!(actual_fallbacks, expected_fallbacks);
+}
+
+#[test]
+fn js_presets_single_sdk_constructors_route_and_populate_router_presets() {
+    let ctx = Ctx::host();
+
+    let anth = JsPresets::anthropic(
+        "sk-ant-valid-preset-1",
+        edge_test_runtime(&ctx),
+        ctx.clone(),
+    )
+    .expect("anthropic preset");
+    assert_eq!(anth.preset, JsRouterPreset::OfficialCloudSdks);
+    assert_eq!(anth.audit.provider_count(), 1);
+    assert!(anth.audit.zero_cli_token_extraction_verified);
+    assert!(anth
+        .router
+        .resolve(&ModelId::from("claude-sonnet-4-5"))
+        .is_ok());
+    assert!(anth
+        .router
+        .resolve(&ModelId::from("claude-haiku-4-5"))
+        .is_ok());
+    assert_preset_models(
+        &anth.into_router_preset(),
+        Some("claude-sonnet-4-5"),
+        Some("claude-haiku-4-5"),
+        &[],
+    );
+
+    let oa = JsPresets::openai(
+        "sk-openai-valid-preset-1",
+        edge_test_runtime(&ctx),
+        ctx.clone(),
+    )
+    .expect("openai preset");
+    assert_eq!(oa.preset, JsRouterPreset::OfficialCloudSdks);
+    assert!(oa.router.resolve(&ModelId::from("gpt-6.3-astra")).is_ok());
+    assert!(oa.router.resolve(&ModelId::from("gpt-4.1-mini")).is_ok());
+    assert_preset_models(
+        &oa.into_router_preset(),
+        Some("gpt-6.3-astra"),
+        Some("gpt-4.1-mini"),
+        &[],
+    );
+
+    let gem = JsPresets::gemini("gem-valid-preset-1", edge_test_runtime(&ctx), ctx.clone())
+        .expect("gemini preset");
+    assert_eq!(gem.preset, JsRouterPreset::OfficialCloudSdks);
+    assert!(gem.router.resolve(&ModelId::from("gemini-4-neon")).is_ok());
+    assert!(gem
+        .router
+        .resolve(&ModelId::from("gemini-2.5-flash"))
+        .is_ok());
+    assert_preset_models(
+        &gem.into_router_preset(),
+        Some("gemini-4-neon"),
+        Some("gemini-2.5-flash"),
+        &[],
+    );
+
+    let ag = JsPresets::antigravity_sdk("gem-valid-antigravity-1", edge_test_runtime(&ctx), ctx)
+        .expect("antigravity sdk preset");
+    assert_eq!(ag.preset, JsRouterPreset::OfficialCloudSdks);
+    assert!(ag
+        .router
+        .resolve(&ModelId::from("antigravity-preview-09-2026"))
+        .is_ok());
+    assert!(ag.router.resolve(&ModelId::from("gemini-4-neon")).is_ok());
+    assert_preset_models(
+        &ag.into_router_preset(),
+        Some("antigravity-preview-09-2026"),
+        Some("gemini-4-neon"),
+        &[],
+    );
+}
+
+#[test]
+fn js_presets_multi_provider_and_acp_constructors_route_and_populate_presets() {
+    let ctx = Ctx::host();
+
+    let dual = JsPresets::chatgpt_and_gemini(
+        "sk-openai-dual-1",
+        "gem-dual-1",
+        edge_test_runtime(&ctx),
+        ctx.clone(),
+    )
+    .expect("chatgpt and gemini preset");
+    assert_eq!(dual.preset, JsRouterPreset::OfficialCloudSdks);
+    assert_eq!(dual.audit.provider_count(), 2);
+    assert!(dual.router.resolve(&ModelId::from("gpt-6.3-astra")).is_ok());
+    assert!(dual.router.resolve(&ModelId::from("gemini-4-neon")).is_ok());
+    assert!(dual.router.resolve(&ModelId::from("gpt-4.1-mini")).is_ok());
+    assert_preset_models(
+        &dual.into_router_preset(),
+        Some("gpt-6.3-astra"),
+        Some("gpt-4.1-mini"),
+        &["gemini-4-neon"],
+    );
+
+    let hybrid = JsPresets::hybrid_antigravity_and_sdks(
+        "sk-openai-hybrid-1",
+        "gem-hybrid-1",
+        edge_test_runtime(&ctx),
+        ctx.clone(),
+    )
+    .expect("hybrid antigravity and sdks preset");
+    assert_eq!(hybrid.preset, JsRouterPreset::HybridSdkAndHarnesses);
+    assert_eq!(hybrid.audit.provider_count(), 3);
+    assert!(hybrid.audit.has_layer(ProviderLayer::JsSdk));
+    assert!(hybrid.audit.has_layer(ProviderLayer::AcpHarness));
+    assert!(hybrid
+        .router
+        .resolve(&ModelId::from("acp:antigravity/gemini-4-neon-high"))
+        .is_ok());
+    assert!(hybrid
+        .router
+        .resolve(&ModelId::from("gpt-6.3-astra"))
+        .is_ok());
+    assert!(hybrid
+        .router
+        .resolve(&ModelId::from("gemini-4-neon"))
+        .is_ok());
+    assert_preset_models(
+        &hybrid.into_router_preset(),
+        Some("acp:antigravity/gemini-4-neon-high"),
+        None,
+        &["gpt-6.3-astra", "gemini-4-neon"],
+    );
+
+    let acp = JsPresets::antigravity_acp(ctx).expect("antigravity acp preset");
+    assert_eq!(acp.preset, ProtocolRouterPreset::AcpOnly);
+    assert_eq!(acp.audit.provider_count(), 1);
+    assert!(acp.audit.has_layer(ProviderLayer::AcpHarness));
+    assert!(acp
+        .router
+        .resolve(&ModelId::from("acp:antigravity/gemini-4-neon-high"))
+        .is_ok());
+    assert_preset_models(
+        &acp.into_router_preset(),
+        Some("acp:antigravity/gemini-4-neon-high"),
+        None,
+        &[],
+    );
+}
+
+#[test]
+fn js_presets_fail_closed_on_empty_key_and_forbidden_cli_paths() {
+    let ctx = Ctx::host();
+
+    assert!(matches!(
+        JsPresets::anthropic("", edge_test_runtime(&ctx), ctx.clone()),
+        Err(ComplianceError::EmptyCredential {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::openai("   ", edge_test_runtime(&ctx), ctx.clone()),
+        Err(ComplianceError::EmptyCredential {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::gemini("", edge_test_runtime(&ctx), ctx.clone()),
+        Err(ComplianceError::EmptyCredential {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::antigravity_sdk("", edge_test_runtime(&ctx), ctx.clone()),
+        Err(ComplianceError::EmptyCredential {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::chatgpt_and_gemini("sk-openai-ok", "", edge_test_runtime(&ctx), ctx.clone()),
+        Err(ComplianceError::EmptyCredential {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::hybrid_antigravity_and_sdks(
+            "",
+            "gem-ok-1",
+            edge_test_runtime(&ctx),
+            ctx.clone()
+        ),
+        Err(ComplianceError::EmptyCredential {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+
+    // Forbidden local CLI credential store paths fail closed across every JS preset.
+    assert!(matches!(
+        JsPresets::anthropic("~/.codex/auth.json", edge_test_runtime(&ctx), ctx.clone()),
+        Err(ComplianceError::ForbiddenCredentialOrigin {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::openai("~/.codex/auth.json", edge_test_runtime(&ctx), ctx.clone()),
+        Err(ComplianceError::ForbiddenCredentialOrigin {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::gemini("~/.codex/auth.json", edge_test_runtime(&ctx), ctx.clone()),
+        Err(ComplianceError::ForbiddenCredentialOrigin {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::antigravity_sdk("~/.codex/auth.json", edge_test_runtime(&ctx), ctx.clone()),
+        Err(ComplianceError::ForbiddenCredentialOrigin {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::chatgpt_and_gemini(
+            "~/.codex/auth.json",
+            "gem-valid-1",
+            edge_test_runtime(&ctx),
+            ctx.clone()
+        ),
+        Err(ComplianceError::ForbiddenCredentialOrigin {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::hybrid_antigravity_and_sdks(
+            "sk-openai-valid-1",
+            "~/.codex/auth.json",
+            edge_test_runtime(&ctx),
+            ctx
+        ),
+        Err(ComplianceError::ForbiddenCredentialOrigin {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+}
+
+#[cfg(feature = "native-deno")]
+#[test]
+fn js_presets_native_single_sdk_wrappers_route_correctly() {
+    let ctx = Ctx::host();
+
+    let anth = JsPresets::anthropic_native("sk-ant-native-1", ctx.clone())
+        .expect("anthropic native preset");
+    assert!(anth
+        .router
+        .resolve(&ModelId::from("claude-sonnet-4-5"))
+        .is_ok());
+    assert_preset_models(
+        &anth.into_router_preset(),
+        Some("claude-sonnet-4-5"),
+        Some("claude-haiku-4-5"),
+        &[],
+    );
+
+    let oa =
+        JsPresets::openai_native("sk-openai-native-1", ctx.clone()).expect("openai native preset");
+    assert!(oa.router.resolve(&ModelId::from("gpt-6.3-astra")).is_ok());
+    assert_preset_models(
+        &oa.into_router_preset(),
+        Some("gpt-6.3-astra"),
+        Some("gpt-4.1-mini"),
+        &[],
+    );
+
+    let gem = JsPresets::gemini_native("gem-native-1", ctx.clone()).expect("gemini native preset");
+    assert!(gem.router.resolve(&ModelId::from("gemini-4-neon")).is_ok());
+    assert_preset_models(
+        &gem.into_router_preset(),
+        Some("gemini-4-neon"),
+        Some("gemini-2.5-flash"),
+        &[],
+    );
+
+    let ag = JsPresets::antigravity_sdk_native("gem-ag-native-1", ctx)
+        .expect("antigravity sdk native preset");
+    assert!(ag
+        .router
+        .resolve(&ModelId::from("antigravity-preview-09-2026"))
+        .is_ok());
+    assert_preset_models(
+        &ag.into_router_preset(),
+        Some("antigravity-preview-09-2026"),
+        Some("gemini-4-neon"),
+        &[],
+    );
+}
+
+#[cfg(feature = "native-deno")]
+#[test]
+fn js_presets_native_multi_provider_wrappers_and_fail_closed_checks() {
+    let ctx = Ctx::host();
+
+    let dual = JsPresets::chatgpt_and_gemini_native(
+        "sk-openai-native-dual",
+        "gem-native-dual",
+        ctx.clone(),
+    )
+    .expect("chatgpt and gemini native preset");
+    assert!(dual.router.resolve(&ModelId::from("gpt-6.3-astra")).is_ok());
+    assert!(dual.router.resolve(&ModelId::from("gemini-4-neon")).is_ok());
+    assert_preset_models(
+        &dual.into_router_preset(),
+        Some("gpt-6.3-astra"),
+        Some("gpt-4.1-mini"),
+        &["gemini-4-neon"],
+    );
+
+    let hybrid = JsPresets::hybrid_antigravity_and_sdks_native(
+        "sk-openai-native-hybrid",
+        "gem-native-hybrid",
+        ctx.clone(),
+    )
+    .expect("hybrid native preset");
+    assert!(hybrid
+        .router
+        .resolve(&ModelId::from("acp:antigravity/gemini-4-neon-high"))
+        .is_ok());
+    assert!(hybrid
+        .router
+        .resolve(&ModelId::from("gpt-6.3-astra"))
+        .is_ok());
+    assert!(hybrid
+        .router
+        .resolve(&ModelId::from("gemini-4-neon"))
+        .is_ok());
+    assert_preset_models(
+        &hybrid.into_router_preset(),
+        Some("acp:antigravity/gemini-4-neon-high"),
+        None,
+        &["gpt-6.3-astra", "gemini-4-neon"],
+    );
+
+    assert!(matches!(
+        JsPresets::openai_native("", ctx.clone()),
+        Err(ComplianceError::EmptyCredential {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
+    assert!(matches!(
+        JsPresets::gemini_native("~/.codex/auth.json", ctx),
+        Err(ComplianceError::ForbiddenCredentialOrigin {
+            layer: ProviderLayer::JsSdk,
+            ..
+        })
+    ));
 }

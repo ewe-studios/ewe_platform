@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 95,
+  "revision": 101,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -632,6 +632,64 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "js-presets-and-cf-example-builder": {
+      "name": "js-presets-and-cf-example-builder",
+      "record": "workers/js-presets-and-cf-example-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add JsPresets one-line constructors in foundation_ai_js_providers and build the Cloudflare Access Worker example with ewe_sandbox guide.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "5048c362-4d7c-4daa-8f08-a64dfc528165",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
+    },
+    "model-descriptors-refresher": {
+      "name": "model-descriptors-refresher",
+      "record": "workers/model-descriptors-refresher.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Run cargo run --bin ewe_platform -- gen_model_descriptors to refresh backends/foundation_ai/src/models/providers/ and verify compilation.",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "17812d56-e33d-41c7-aa34-88c378e67a2b",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -646,9 +704,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 50,
-    "last_event": 26,
-    "reviewed_through": 26,
+    "sequence": 53,
+    "last_event": 27,
+    "reviewed_through": 27,
     "remaining_work": "ready",
     "events": []
   },
@@ -659,7 +717,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 30,
+    "revision": 31,
     "resume_required": true,
     "pending": false,
     "history": [],

@@ -127,3 +127,7 @@ Verified AcpModelStream::next fix; launching fresh independent verifier.
 ## 30 · active
 
 All 8 verification gates passed; committing and merging origin/master to clear PR #3063 conflict.
+
+## 31 · active
+
+Reviewed js-presets-and-cf-example-builder; waiting for model-descriptors-refresher before fresh verification and commit.
