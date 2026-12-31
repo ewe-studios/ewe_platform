@@ -2,6 +2,7 @@
 
 use foundation_connectrpc::buffa::bytes::Bytes;
 use foundation_connectrpc::{CodecFor, JsonCodec};
+use foundation_jsonrpc::JSONRPC_VERSION;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -489,7 +490,7 @@ impl A2aJsonRpcRequest {
     #[must_use]
     pub fn new(id: impl Into<String>, method: impl Into<String>, params: Value) -> Self {
         Self {
-            jsonrpc: String::from("2.0"),
+            jsonrpc: String::from(JSONRPC_VERSION),
             id: id.into(),
             method: method.into(),
             params,
@@ -514,16 +515,7 @@ pub struct A2aJsonRpcResponse {
 }
 
 /// Error object carried inside an [`A2aJsonRpcResponse`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct A2aJsonRpcError {
-    /// Numeric JSON-RPC 2.0 error code.
-    pub code: i64,
-    /// Error summary message.
-    pub message: String,
-    /// Optional structured error details.
-    #[serde(default)]
-    pub data: Option<Value>,
-}
+pub type A2aJsonRpcError = foundation_jsonrpc::JsonRpcError;
 
 /// Serializes any A2A payload via [`foundation_connectrpc::JsonCodec`].
 ///

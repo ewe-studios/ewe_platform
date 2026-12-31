@@ -156,6 +156,7 @@ foundation_i18n_build = { path = "backends/foundation_i18n_build", version = "0.
 # Pure core infrastructure primitives shared by more than one crate (spec 92
 # feature 13). The SigV4 signer lives here.
 foundation_infracore = { path = "backends/foundation_infracore", version = "0.0.1" }
+foundation_jsonrpc = { path = "backends/foundation_jsonrpc", version = "0.0.1" }
 foundation_email = { path = "backends/foundation_email", version = "0.0.1", default-features = false }
 # The central deployment crate, shared by the per-platform provider crates.
 foundation_deployment = { path = "backends/foundation_deployment", version = "0.0.10" }

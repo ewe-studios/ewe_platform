@@ -64,6 +64,10 @@ pub use foundation_macros::{generate, service};
 /// on serde alone.
 pub use buffa;
 
+/// Re-export of pure-Rust JavaScript Object Notation Remote Procedure Call (JSON-RPC) 2.0
+/// protocol types, dialect decoding, and incremental stream framing.
+pub use foundation_jsonrpc as jsonrpc;
+
 /// Re-exported client types for generated code.
 pub use shared::client::{BidiStream, Client, ClientOptions, ClientStream, ServerStream};
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 123,
+  "revision": 127,
   "workbench": "ai-sdk-and-protocol-providers",
   "status": "active",
   "agents": {
@@ -835,6 +835,35 @@
       "branch": "ai-sdk-and-protocol-providers",
       "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
       "harness": "antigravity"
+    },
+    "foundation-jsonrpc-builder": {
+      "name": "foundation-jsonrpc-builder",
+      "record": "workers/foundation-jsonrpc-builder.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Create backends/foundation_jsonrpc crate, wire into foundation_ai (ACP and A2A) and foundation_connectrpc (re-export as jsonrpc), register in workspace Cargo.toml and ci/packages.toml, and verify across native and wasm32.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_owned": false,
+      "agent_id": "28088205-bb76-4c3f-bd5e-d36d81bc6c27",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
+      "worktree_name": "ai-sdk-and-protocol-providers",
+      "branch": "ai-sdk-and-protocol-providers",
+      "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -849,17 +878,17 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 64,
-    "last_event": 33,
-    "reviewed_through": 32,
+    "sequence": 66,
+    "last_event": 34,
+    "reviewed_through": 33,
     "remaining_work": "unknown",
     "events": [
       {
-        "number": 33,
-        "name": "valtron-guard-builder",
+        "number": 34,
+        "name": "foundation-jsonrpc-builder",
         "status": "completed",
-        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/valtron-guard-builder.md",
-        "outcome": "fmt/clippy/wasm32 exit 0; foundation_macros all pass; foundation_core multi valtron 569/569; valtron_entry_standalone 6/6; valtron_macro_tests 14/14; foundation_core std-only 365/365.",
+        "record": ".agentbench/ai-sdk-and-protocol-providers/workers/foundation-jsonrpc-builder.md",
+        "outcome": "fmt/clippy/wasm32 exit 0 across foundation_jsonrpc, foundation_connectrpc, and foundation_ai ACP/A2A targets; foundation_jsonrpc 5/5; foundation_ai ACP+A2A 25/25; foundation_connectrpc jsonrpc_reexport 2/2; foundation_ai_js_providers 20/20; foundation_ci list and plan exit 0; pre-existing file_tools_tests.rs:548 Clippy warning filed as #3080.",
         "revision": 1
       }
     ]
@@ -871,7 +900,7 @@
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
     "status": "active",
-    "revision": 36,
+    "revision": 37,
     "resume_required": true,
     "pending": false,
     "history": [],
