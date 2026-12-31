@@ -164,12 +164,19 @@ fn build_js_payload(message: &EmailMessage) -> Result<JsValue, EmailError> {
 }
 
 fn address_to_js(addr: &EmailAddress) -> Result<JsValue, EmailError> {
-    let obj = Object::new();
-    set_prop(&obj, "email", &JsValue::from_str(&addr.email))?;
-    if let Some(name) = &addr.name {
+    if let Some(name) = addr
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+    {
+        let obj = Object::new();
+        set_prop(&obj, "email", &JsValue::from_str(&addr.email))?;
         set_prop(&obj, "name", &JsValue::from_str(name))?;
+        Ok(obj.into())
+    } else {
+        Ok(JsValue::from_str(&addr.email))
     }
-    Ok(obj.into())
 }
 
 fn addresses_to_js(addresses: &[EmailAddress]) -> Result<JsValue, EmailError> {

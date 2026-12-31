@@ -217,7 +217,10 @@ async function runTests() {
       { type: 'CompiledWasm', path: path.join(__dirname, 'build/index_bg.wasm') },
     ],
     d1Databases: { DB: 'test-db' },
-    compatibilityDate: '2024-01-01',
+    bindings: {
+      EMAIL_FROM: 'auth@ewetumo.com',
+    },
+    compatibilityDate: '2026-05-12',
   };
   const mf = new Miniflare(
     typeof convertV4MiniflareOptions === 'function'
@@ -1053,6 +1056,107 @@ async function runTests() {
     // Full outbox without email filter returns all captured emails.
     const allOutbox = await (await mf.dispatchFetch(`${BASE_URL}/api/demo/outbox`)).json();
     assert.ok(allOutbox.emails.length >= 3);
+    assert.equal(allOutbox.emails[0].delivery_status, 'captured');
+
+    // Verify per-request Cloudflare SEND_EMAIL forwarding with plain string addresses.
+    const mockWrapperSource = `
+      import InnerWorker from './index.js';
+      const sentPayloads = [];
+      let callCount = 0;
+      export default {
+        async fetch(request, env, ctx) {
+          const url = new URL(request.url);
+          if (url.pathname === '/__test_sent_emails') {
+            return new Response(JSON.stringify({ sent: sentPayloads }), {
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          const shouldFail = request.headers.get('x-mock-email-fail') === '1';
+          const requestSeq = ++callCount;
+          const patchedEnv = {
+            ...env,
+            SEND_EMAIL: {
+              async send(message) {
+                sentPayloads.push({ requestSeq, message });
+                if (shouldFail) {
+                  throw new Error('mock login send failure #' + requestSeq);
+                }
+                return { messageId: 'cf-login-mock-' + requestSeq };
+              },
+            },
+          };
+          const inner = new InnerWorker(ctx, patchedEnv);
+          return inner.fetch(request);
+        },
+      };
+    `;
+    const mockEmailOpts = {
+      modulesRoot: path.join(__dirname, 'build'),
+      modules: [
+        {
+          type: 'ESModule',
+          path: path.join(__dirname, 'build/__mock_login_email_wrapper.mjs'),
+          contents: mockWrapperSource,
+        },
+        { type: 'ESModule', path: path.join(__dirname, 'build/index.js') },
+        { type: 'CompiledWasm', path: path.join(__dirname, 'build/index_bg.wasm') },
+      ],
+      d1Databases: { DB: 'test-login-email-db' },
+      bindings: {
+        EMAIL_FROM: 'auth@ewetumo.com',
+      },
+      compatibilityDate: '2026-05-12',
+    };
+    const mfEmail = new Miniflare(
+      typeof convertV4MiniflareOptions === 'function'
+        ? convertV4MiniflareOptions(mockEmailOpts)
+        : mockEmailOpts,
+    );
+    try {
+      const healthRes = await mfEmail.dispatchFetch(`${BASE_URL}/api/demo/health`);
+      assert.equal(healthRes.status, 200);
+      const healthJson = await healthRes.json();
+      assert.equal(healthJson.email_binding_configured, true);
+      assert.equal(healthJson.email_from, 'auth@ewetumo.com');
+
+      const mlSend = await mfEmail.dispatchFetch(`${BASE_URL}/auth/magic-link/request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'send-ok@example.com' }),
+      });
+      assert.equal(mlSend.status, 200);
+
+      const otpFail = await mfEmail.dispatchFetch(`${BASE_URL}/auth/email-otp/request`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-mock-email-fail': '1',
+        },
+        body: JSON.stringify({ email: 'send-fail@example.com' }),
+      });
+      assert.equal(otpFail.status, 200);
+
+      const { sent } = await (await mfEmail.dispatchFetch(`${BASE_URL}/__test_sent_emails`)).json();
+      assert.equal(sent.length, 2);
+      assert.equal(typeof sent[0].message.from, 'string');
+      assert.equal(sent[0].message.from, 'auth@ewetumo.com');
+      assert.equal(typeof sent[0].message.to[0], 'string');
+      assert.equal(sent[0].message.to[0], 'send-ok@example.com');
+
+      const okOutbox = await (
+        await mfEmail.dispatchFetch(`${BASE_URL}/api/demo/outbox?email=send-ok%40example.com`)
+      ).json();
+      assert.equal(okOutbox.emails[0].delivery_status, 'sent');
+      assert.equal(okOutbox.emails[0].delivery_error, null);
+
+      const failOutbox = await (
+        await mfEmail.dispatchFetch(`${BASE_URL}/api/demo/outbox?email=send-fail%40example.com`)
+      ).json();
+      assert.equal(failOutbox.emails[0].delivery_status, 'failed');
+      assert.ok(failOutbox.emails[0].delivery_error.includes('mock login send failure'));
+    } finally {
+      await mfEmail.dispose();
+    }
     passGroup('email magic code (6-digit OTP) request, outbox capture, verify, and replay');
 
     console.log(`\nAll ${passedGroups} test suites passed (Password, WebAuthn Passkeys, Magic Link, Email Magic Code, Dashboard).`);

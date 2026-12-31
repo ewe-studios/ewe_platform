@@ -31,6 +31,8 @@
       --badge-pending-fg: #B45309;
       --badge-danger-bg: #FEE2E2;
       --badge-danger-fg: #B91C1C;
+      --badge-coral-bg: #FFEDD5;
+      --badge-coral-fg: #C2410C;
       --badge-neutral-bg: #F3F4F6;
       --badge-neutral-fg: #374151;
       --badge-teal-bg: #CCFBF1;
@@ -464,6 +466,11 @@
     .pill.danger {
       background: var(--badge-danger-bg);
       color: var(--badge-danger-fg);
+    }
+
+    .pill.coral {
+      background: var(--badge-coral-bg);
+      color: var(--badge-coral-fg);
     }
 
     .pill.teal {
@@ -1818,6 +1825,7 @@
                   <tr>
                     <th>Subject &amp; Recipient</th>
                     <th>Content</th>
+                    <th>Delivery</th>
                     <th>Time</th>
                     <th>Quick Action</th>
                   </tr>
@@ -2405,7 +2413,7 @@
         if (list.length === 0) {
           const tr = document.createElement('tr');
           const td = document.createElement('td');
-          td.colSpan = 4;
+          td.colSpan = 5;
           td.className = 'empty-state';
           td.textContent = 'No captured emails yet.';
           tr.appendChild(td);
@@ -2431,6 +2439,27 @@
           tdBody.style.whiteSpace = 'pre-wrap';
           tdBody.style.wordBreak = 'break-word';
           tdBody.textContent = em.text_body || '';
+
+          const tdStatus = document.createElement('td');
+          const status = em.delivery_status || 'captured';
+          const statusVariant = status === 'sent' ? 'active' : status === 'failed' ? 'coral' : 'neutral';
+          const statusLabel = status === 'sent' ? 'Sent' : status === 'failed' ? 'Failed' : 'Captured';
+          const statusPill = makePill(statusLabel, statusVariant, true);
+          statusPill.dataset.deliveryStatus = status;
+          if (status === 'failed' && em.delivery_error) {
+            statusPill.title = em.delivery_error;
+          }
+          tdStatus.appendChild(statusPill);
+          if (status === 'failed' && em.delivery_error) {
+            const errSub = document.createElement('span');
+            errSub.className = 'cell-sub';
+            errSub.style.maxWidth = '200px';
+            errSub.style.whiteSpace = 'normal';
+            errSub.style.wordBreak = 'break-word';
+            errSub.title = em.delivery_error;
+            errSub.textContent = em.delivery_error;
+            tdStatus.appendChild(errSub);
+          }
 
           const tdTime = document.createElement('td');
           tdTime.className = 'mono';
@@ -2477,15 +2506,16 @@
           }
 
           if (row.childNodes.length === 0) {
-            const status = em.delivery_status || 'captured';
-            const variant = status === 'sent' ? 'active' : status === 'failed' ? 'danger' : 'neutral';
-            const label = status === 'sent' ? 'Sent' : status === 'failed' ? 'Failed' : 'Captured';
-            row.appendChild(makePill(label, variant, false));
+            const dash = document.createElement('span');
+            dash.className = 'cell-sub';
+            dash.textContent = '—';
+            row.appendChild(dash);
           }
           tdAct.appendChild(row);
 
           tr.appendChild(tdSubj);
           tr.appendChild(tdBody);
+          tr.appendChild(tdStatus);
           tr.appendChild(tdTime);
           tr.appendChild(tdAct);
           tbody.appendChild(tr);

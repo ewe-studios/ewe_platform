@@ -7,6 +7,7 @@
 //! This Worker mounts `foundation_auth::server::handlers::IdpHandlerCore`
 //! directly on Cloudflare D1, Cedar policy evaluation, and `foundation_email`.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
@@ -50,7 +51,7 @@ const LOGIN_HTML: &str = include_str!("../templates/login.html");
 const REGISTER_HTML: &str = include_str!("../templates/register.html");
 const DASHBOARD_HTML: &str = include_str!("../templates/dashboard.html");
 const DEFAULT_SETUP_SECRET: &str = "demo-deployer-secret";
-const DEFAULT_EMAIL_FROM: &str = "auth@demo.local";
+const DEFAULT_EMAIL_FROM: &str = "auth@ewetumo.com";
 const DEFAULT_SESSION_SECRET: &str = "cf-multitenant-demo-session-signing-key-2026";
 const DEFAULT_TOTP_SECRET: &str = "cf-multitenant-demo-totp-encryption-key-2026";
 
@@ -203,27 +204,64 @@ impl KeyValueStore for D1KvStore {
 }
 
 // ===========================================================================
-// D1-backed Captured Email Sender (with optional Cloudflare SEND_EMAIL forward)
+// Per-request Cloudflare SEND_EMAIL binding scope (single-threaded Wasm)
+// ===========================================================================
+
+thread_local! {
+    static CURRENT_SEND_EMAIL: RefCell<Option<JsValue>> = const { RefCell::new(None) };
+}
+
+/// Clears or restores the thread-local `SEND_EMAIL` binding when a request ends.
+struct SendEmailBindingGuard {
+    previous: Option<JsValue>,
+}
+
+impl SendEmailBindingGuard {
+    fn enter(binding: Option<JsValue>) -> Self {
+        let previous = CURRENT_SEND_EMAIL.with(|slot| slot.replace(binding));
+        Self { previous }
+    }
+}
+
+impl Drop for SendEmailBindingGuard {
+    fn drop(&mut self) {
+        let previous = self.previous.take();
+        CURRENT_SEND_EMAIL.with(|slot| {
+            *slot.borrow_mut() = previous;
+        });
+    }
+}
+
+fn extract_send_email_binding(env: &worker::Env) -> Option<JsValue> {
+    let env_js: &JsValue = env.as_ref();
+    let binding = js_sys::Reflect::get(env_js, &JsValue::from_str("SEND_EMAIL")).ok()?;
+    if binding.is_null() || binding.is_undefined() || !binding.is_object() {
+        return None;
+    }
+    Some(binding)
+}
+
+fn current_send_email_binding() -> Option<JsValue> {
+    CURRENT_SEND_EMAIL.with(|slot| slot.borrow().clone())
+}
+
+// ===========================================================================
+// D1-backed Captured Email Sender (with per-request Cloudflare SEND_EMAIL)
 // ===========================================================================
 
 /// Captures every transactional email into `demo_outbox` in D1.
 ///
-/// If a Cloudflare `SEND_EMAIL` binding exists on the Worker environment,
-/// this sender also forwards the email through `CloudflareBindingEmailSender`.
+/// When the active request has a Cloudflare `SEND_EMAIL` binding, this sender
+/// forwards the email through a fresh `CloudflareBindingEmailSender`.
 struct D1CapturedEmailSender {
     storage: Arc<D1WasmStorage>,
-    cf_sender: Option<Arc<CloudflareBindingEmailSender>>,
     limits: EmailLimits,
 }
 
 impl D1CapturedEmailSender {
-    fn new(
-        storage: Arc<D1WasmStorage>,
-        cf_sender: Option<Arc<CloudflareBindingEmailSender>>,
-    ) -> Self {
+    fn new(storage: Arc<D1WasmStorage>) -> Self {
         Self {
             storage,
-            cf_sender,
             limits: EmailLimits::default(),
         }
     }
@@ -262,7 +300,8 @@ impl EmailSender for D1CapturedEmailSender {
             .await
             .map_err(|e| EmailError::Transport(format!("failed to capture email in D1: {e}")))?;
 
-        if let Some(cf_sender) = self.cf_sender.as_ref() {
+        let cf_sender = current_send_email_binding().map(CloudflareBindingEmailSender::new);
+        if let Some(cf_sender) = cf_sender {
             let (delivery_status, delivery_error) = match cf_sender.send(message, ctx).await {
                 Ok(_) => ("sent", DataValue::Null),
                 Err(err) => {
@@ -310,6 +349,7 @@ struct LazyApp {
     webauthn_service: WebAuthnService<HandlerStorage<D1KvStore>, D1KvStore>,
     ctx: Ctx,
     issuer_url: String,
+    email_from: String,
     migrations_applied: usize,
 }
 
@@ -329,15 +369,6 @@ fn env_string(env: &worker::Env, name: &str) -> Option<String> {
         .or_else(|| env.var(name).ok().map(|v| v.to_string()))
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
-}
-
-fn optional_cf_email_sender(env: &worker::Env) -> Option<Arc<CloudflareBindingEmailSender>> {
-    let env_js: &JsValue = env.as_ref();
-    let binding = js_sys::Reflect::get(env_js, &JsValue::from_str("SEND_EMAIL")).ok()?;
-    if binding.is_null() || binding.is_undefined() || !binding.is_object() {
-        return None;
-    }
-    Some(Arc::new(CloudflareBindingEmailSender::new(binding)))
 }
 
 fn normalize_issuer_origin(req_url: &Url) -> String {
@@ -445,7 +476,7 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         .with_totp_keys(TotpKeyRing::new("k1", totp_key))
         .with_secure_cookies(secure_cookies)
         .with_platform_setup_secret(setup_secret)
-        .with_email_from(email_from)
+        .with_email_from(email_from.clone())
         .with_strict_csrf_headers(false)
         .with_allowed_origins(allowed_origins.clone());
 
@@ -465,10 +496,8 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         ctx.clone(),
     ));
     let audit_sink = Arc::new(SqlAuditSink::new(Arc::clone(&query_store), ctx.clone()));
-    let email_sender: Arc<dyn EmailSender> = Arc::new(D1CapturedEmailSender::new(
-        Arc::clone(&storage),
-        optional_cf_email_sender(env),
-    ));
+    let email_sender: Arc<dyn EmailSender> =
+        Arc::new(D1CapturedEmailSender::new(Arc::clone(&storage)));
     let webauthn_service = WebAuthnService::new(
         Arc::new(webauthn_idp_config),
         Arc::clone(&handler_storage),
@@ -501,6 +530,7 @@ async fn get_or_init_app(env: &worker::Env, req_url: &Url) -> Result<Arc<LazyApp
         webauthn_service,
         ctx,
         issuer_url,
+        email_from,
         migrations_applied,
     });
 
@@ -732,13 +762,15 @@ fn is_idp_path(path: &str) -> bool {
 // Demo Helper Route Handlers
 // ===========================================================================
 
-fn handle_demo_health(app: &LazyApp) -> web_sys::Response {
+fn handle_demo_health(app: &LazyApp, email_binding_configured: bool) -> web_sys::Response {
     json_response(
         &serde_json::json!({
             "status": "ok",
             "issuer": app.issuer_url,
             "migrations_applied": app.migrations_applied,
             "database": "d1",
+            "email_binding_configured": email_binding_configured,
+            "email_from": app.email_from,
         }),
         200,
     )
@@ -1705,6 +1737,10 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
     console_error_panic_hook::set_once();
     console_log::init_with_level(log::Level::Info).ok();
 
+    let send_email_binding = extract_send_email_binding(&env);
+    let email_binding_configured = send_email_binding.is_some();
+    let _send_email_guard = SendEmailBindingGuard::enter(send_email_binding);
+
     let req_url = match Url::parse(&req.url()) {
         Ok(u) => u,
         Err(e) => {
@@ -1747,7 +1783,7 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
         };
     }
     if method == "GET" && path == "/api/demo/health" {
-        return handle_demo_health(&app);
+        return handle_demo_health(&app, email_binding_configured);
     }
     if method == "GET" && path == "/api/demo/outbox" {
         return handle_demo_outbox(&app, &req).await;

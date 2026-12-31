@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 225,
+  "revision": 229,
   "workbench": "foundation_auth",
   "status": "active",
   "agents": {
@@ -1633,6 +1633,35 @@
       "branch": "foundation_auth",
       "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
       "harness": "antigravity"
+    },
+    "wire-cloudflare-send-email": {
+      "name": "wire-cloudflare-send-email",
+      "record": "workers/wire-cloudflare-send-email.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix foundation_email CloudflareBindingEmailSender address_to_js schema, wire per-request SEND_EMAIL binding (auth@ewestudios.com) into cf-multitenant-auth-app and cf-login-app, test on Miniflare, and deploy live",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/foundation_auth",
+      "worktree_owned": false,
+      "agent_id": "232ade8d-bb53-43b0-a641-f1bbf0d8f678",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/foundation_auth",
+      "worktree_name": "foundation_auth",
+      "branch": "foundation_auth",
+      "session_id": "d592ed27-81d4-4932-84d5-e259495e93fb",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -1647,9 +1676,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 113,
-    "last_event": 56,
-    "reviewed_through": 56,
+    "sequence": 115,
+    "last_event": 57,
+    "reviewed_through": 57,
     "remaining_work": "none",
     "events": []
   },
@@ -1660,7 +1689,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation_auth.",
     "status": "active",
-    "revision": 54,
+    "revision": 55,
     "resume_required": true,
     "pending": false,
     "history": [],

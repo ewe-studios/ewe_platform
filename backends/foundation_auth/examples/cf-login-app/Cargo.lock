@@ -329,6 +329,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_email",
  "js-sys",
  "log",
  "minijinja",
@@ -972,9 +973,12 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_netio",
+ "js-sys",
  "serde",
  "serde_json",
  "tracing",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
  "zeroize",
 ]
 

@@ -11,6 +11,7 @@
 //!
 //! All async handlers call D1 JS Promises directly without valtron streams.
 
+use std::cell::RefCell;
 use std::sync::Arc;
 
 use argon2::{
@@ -25,6 +26,7 @@ use foundation_db::{
     core::storage_provider::{DataValue, SqlRow},
     D1WasmStorage, KeyValueStore, QueryStore, StorageBackend, StorageProvider,
 };
+use foundation_email::{CloudflareBindingEmailSender, EmailAddress, EmailMessage, EmailSender};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use url::Url;
@@ -38,6 +40,7 @@ use web_sys;
 
 const SIGNING_KEY: &[u8; 32] = b"CHANGE-ME-TO-32-RANDOM-BYTES!!!!";
 const RP_NAME: &str = "Foundation Auth";
+const DEFAULT_EMAIL_FROM: &str = "auth@ewetumo.com";
 const DEFAULT_PASSKEY_NAME: &str = "Passkey";
 const PASSKEY_REG_PREFIX: &str = "pk:reg:";
 const PASSKEY_AUTH_PREFIX: &str = "pk:auth:";
@@ -80,6 +83,77 @@ impl Default for AppAuthConfig {
 }
 
 // ===========================================================================
+// Per-request Cloudflare SEND_EMAIL binding scope (single-threaded Wasm)
+// ===========================================================================
+
+thread_local! {
+    static CURRENT_SEND_EMAIL: RefCell<Option<JsValue>> = const { RefCell::new(None) };
+}
+
+/// Clears or restores the thread-local `SEND_EMAIL` binding when a request ends.
+struct SendEmailBindingGuard {
+    previous: Option<JsValue>,
+}
+
+impl SendEmailBindingGuard {
+    fn enter(binding: Option<JsValue>) -> Self {
+        let previous = CURRENT_SEND_EMAIL.with(|slot| slot.replace(binding));
+        Self { previous }
+    }
+}
+
+impl Drop for SendEmailBindingGuard {
+    fn drop(&mut self) {
+        let previous = self.previous.take();
+        CURRENT_SEND_EMAIL.with(|slot| {
+            *slot.borrow_mut() = previous;
+        });
+    }
+}
+
+fn extract_send_email_binding(env: &worker::Env) -> Option<JsValue> {
+    let env_js: &JsValue = env.as_ref();
+    let binding = js_sys::Reflect::get(env_js, &JsValue::from_str("SEND_EMAIL")).ok()?;
+    if binding.is_null() || binding.is_undefined() || !binding.is_object() {
+        return None;
+    }
+    Some(binding)
+}
+
+fn current_send_email_binding() -> Option<JsValue> {
+    CURRENT_SEND_EMAIL.with(|slot| slot.borrow().clone())
+}
+
+fn env_string(env: &worker::Env, name: &str) -> Option<String> {
+    env.secret(name)
+        .ok()
+        .map(|v| v.to_string())
+        .or_else(|| env.var(name).ok().map(|v| v.to_string()))
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+async fn ensure_demo_outbox_column(
+    storage: &D1WasmStorage,
+    column_def: &str,
+) -> Result<(), String> {
+    let sql = format!("ALTER TABLE demo_outbox ADD COLUMN {column_def}");
+    match storage.execute(&sql, &[]).await {
+        Ok(_) => Ok(()),
+        Err(e) => {
+            let msg = e.to_string().to_ascii_lowercase();
+            if msg.contains("duplicate column") {
+                Ok(())
+            } else {
+                Err(format!(
+                    "demo_outbox column migration failed ({column_def}): {e}"
+                ))
+            }
+        }
+    }
+}
+
+// ===========================================================================
 // Lazy app initialization — runs once on first request (async).
 // ===========================================================================
 
@@ -88,11 +162,15 @@ struct LazyApp {
     storage: Arc<D1WasmStorage>,
     ctx: Ctx,
     config: AppAuthConfig,
+    email_from: String,
 }
 
 static LAZY_APP: std::sync::OnceLock<Arc<LazyApp>> = std::sync::OnceLock::new();
 
-async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, String> {
+async fn get_or_init_app(
+    db: foundation_db::D1Database,
+    email_from: String,
+) -> Result<Arc<LazyApp>, String> {
     if let Some(app) = LAZY_APP.get() {
         return Ok(app.clone());
     }
@@ -118,12 +196,21 @@ async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, 
                 text_body TEXT NOT NULL, \
                 action_url TEXT, \
                 token_or_code TEXT, \
+                delivery_status TEXT NOT NULL DEFAULT 'captured', \
+                delivery_error TEXT, \
                 created_at INTEGER NOT NULL \
             )",
             &[],
         )
         .await
         .map_err(|e| format!("demo_outbox init failed: {e:?}"))?;
+
+    ensure_demo_outbox_column(
+        storage.as_ref(),
+        "delivery_status TEXT NOT NULL DEFAULT 'captured'",
+    )
+    .await?;
+    ensure_demo_outbox_column(storage.as_ref(), "delivery_error TEXT").await?;
 
     // All SessionManager async calls go through StorageProvider to the D1 JS API.
     let provider = StorageProvider::new(StorageBackend::D1Wasm {
@@ -152,6 +239,7 @@ async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, 
         storage,
         ctx,
         config: AppAuthConfig::default(),
+        email_from,
     });
 
     if LAZY_APP.set(Arc::clone(&app)).is_err() {
@@ -917,6 +1005,10 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
     console_error_panic_hook::set_once();
     console_log::init_with_level(log::Level::Debug).ok();
 
+    let send_email_binding = extract_send_email_binding(&env);
+    let email_binding_configured = send_email_binding.is_some();
+    let _send_email_guard = SendEmailBindingGuard::enter(send_email_binding);
+
     let d1_db = match env.d1("DB") {
         Ok(db) => db,
         Err(e) => {
@@ -925,8 +1017,10 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
         }
     };
     let db: foundation_db::D1Database = d1_db.into();
+    let email_from =
+        env_string(&env, "EMAIL_FROM").unwrap_or_else(|| DEFAULT_EMAIL_FROM.to_string());
 
-    let app = match get_or_init_app(db).await {
+    let app = match get_or_init_app(db, email_from).await {
         Ok(a) => a,
         Err(e) => {
             log::error!("App init failed: {:?}", e);
@@ -959,6 +1053,7 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
         ("POST", "/auth/magic-link/verify") => handle_magic_link_verify(&app, &req).await,
         ("POST", "/auth/email-otp/request") => handle_email_otp_request(&app, &req).await,
         ("POST", "/auth/email-otp/verify") => handle_email_otp_verify(&app, &req).await,
+        ("GET", "/api/demo/health") => handle_demo_health(&app, email_binding_configured),
         ("GET", "/api/demo/outbox") => handle_demo_outbox(&app, &req_url).await,
         ("POST", "/api/note") => handle_save_note(&app, &req).await,
         ("GET", "/api/note") => handle_get_note(&app, &req).await,
@@ -1582,9 +1677,20 @@ async fn handle_passkey_delete(
 // Demo Outbox, Magic Link, and Email OTP handlers (async)
 // ===========================================================================
 
+fn handle_demo_health(app: &LazyApp, email_binding_configured: bool) -> web_sys::Response {
+    json_response(
+        &serde_json::json!({
+            "status": "ok",
+            "database": "d1",
+            "email_binding_configured": email_binding_configured,
+            "email_from": app.email_from,
+        }),
+        200,
+    )
+}
+
 async fn insert_demo_outbox_email(
-    storage: &D1WasmStorage,
-    ctx: &Ctx,
+    app: &LazyApp,
     recipient: &str,
     kind: &str,
     subject: &str,
@@ -1592,8 +1698,8 @@ async fn insert_demo_outbox_email(
     action_url: Option<&str>,
     token_or_code: Option<&str>,
 ) -> Result<String, String> {
-    let id = random_uuid(ctx)?;
-    let created_at = now_millis(ctx);
+    let id = random_uuid(&app.ctx)?;
+    let created_at = now_millis(&app.ctx);
     let action_val = match action_url {
         Some(url) => DataValue::Text(url.to_string()),
         None => DataValue::Null,
@@ -1602,10 +1708,10 @@ async fn insert_demo_outbox_email(
         Some(val) => DataValue::Text(val.to_string()),
         None => DataValue::Null,
     };
-    storage
+    app.storage
         .execute(
-            "INSERT INTO demo_outbox (id, recipient, kind, subject, text_body, action_url, token_or_code, created_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO demo_outbox (id, recipient, kind, subject, text_body, action_url, token_or_code, delivery_status, delivery_error, created_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'captured', NULL, ?)",
             &[
                 DataValue::Text(id.clone()),
                 DataValue::Text(recipient.to_string()),
@@ -1619,6 +1725,41 @@ async fn insert_demo_outbox_email(
         )
         .await
         .map_err(|e| format!("demo_outbox insert failed: {e:?}"))?;
+
+    let cf_sender = current_send_email_binding().map(CloudflareBindingEmailSender::new);
+    if let Some(cf_sender) = cf_sender {
+        let message = EmailMessage::new(
+            EmailAddress::new(app.email_from.clone()),
+            [EmailAddress::new(recipient.to_string())],
+            subject.to_string(),
+        )
+        .with_text(text_body.to_string());
+        let (delivery_status, delivery_error) = match cf_sender.send(&message, &app.ctx).await {
+            Ok(_) => ("sent", DataValue::Null),
+            Err(err) => {
+                let err_msg = err.to_string();
+                log::warn!(
+                    "Cloudflare SEND_EMAIL forward failed (outbox still captured): {err_msg}"
+                );
+                ("failed", DataValue::Text(err_msg))
+            }
+        };
+        if let Err(err) = app
+            .storage
+            .execute(
+                "UPDATE demo_outbox SET delivery_status = ?, delivery_error = ? WHERE id = ?",
+                &[
+                    DataValue::Text(delivery_status.to_string()),
+                    delivery_error,
+                    DataValue::Text(id.clone()),
+                ],
+            )
+            .await
+        {
+            log::warn!("Failed to record delivery status in demo_outbox for {id}: {err}");
+        }
+    }
+
     Ok(id)
 }
 
@@ -1628,7 +1769,7 @@ async fn handle_demo_outbox(app: &LazyApp, req_url: &Url) -> web_sys::Response {
         Some(ref email) => {
             app.storage
                 .query(
-                    "SELECT id, recipient, kind, subject, text_body, action_url, token_or_code, created_at \
+                    "SELECT id, recipient, kind, subject, text_body, action_url, token_or_code, delivery_status, delivery_error, created_at \
                      FROM demo_outbox WHERE recipient = ? ORDER BY created_at DESC, id DESC LIMIT ?",
                     &[
                         DataValue::Text(email.clone()),
@@ -1640,7 +1781,7 @@ async fn handle_demo_outbox(app: &LazyApp, req_url: &Url) -> web_sys::Response {
         None => {
             app.storage
                 .query(
-                    "SELECT id, recipient, kind, subject, text_body, action_url, token_or_code, created_at \
+                    "SELECT id, recipient, kind, subject, text_body, action_url, token_or_code, delivery_status, delivery_error, created_at \
                      FROM demo_outbox ORDER BY created_at DESC, id DESC LIMIT ?",
                     &[DataValue::Integer(app.config.outbox_max_items)],
                 )
@@ -1679,6 +1820,12 @@ async fn handle_demo_outbox(app: &LazyApp, req_url: &Url) -> web_sys::Response {
                 "text_body": row.get_by_name::<String>("text_body").unwrap_or_default(),
                 "action_url": row.get_by_name::<Option<String>>("action_url").ok().flatten(),
                 "token_or_code": row.get_by_name::<Option<String>>("token_or_code").ok().flatten(),
+                "delivery_status": row
+                    .get_by_name::<Option<String>>("delivery_status")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| "captured".to_string()),
+                "delivery_error": row.get_by_name::<Option<String>>("delivery_error").ok().flatten(),
                 "created_at": row.get_by_name::<i64>("created_at").unwrap_or(0),
             })
         })
@@ -1736,8 +1883,7 @@ async fn handle_magic_link_request(
         "Sign in to Foundation Auth with this single-use link:\n{magic_link_url}\n\nThis link expires in 15 minutes."
     );
     if let Err(e) = insert_demo_outbox_email(
-        &app.storage,
-        &app.ctx,
+        app,
         &email,
         "magic_link",
         "Your Foundation Auth sign-in link",
@@ -1878,8 +2024,7 @@ async fn handle_email_otp_request(app: &LazyApp, req: &web_sys::Request) -> web_
         "Your Foundation Auth 6-digit verification code is: {code}\n\nThis code expires in 10 minutes."
     );
     if let Err(e) = insert_demo_outbox_email(
-        &app.storage,
-        &app.ctx,
+        app,
         &email,
         "email_otp",
         "Your Foundation Auth 6-digit code",

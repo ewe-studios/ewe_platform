@@ -43,9 +43,9 @@ async function runUiTests() {
     d1Databases: { DB: 'test-multitenant-ui-db' },
     bindings: {
       PLATFORM_SETUP_SECRET: SETUP_SECRET,
-      EMAIL_FROM: 'auth@demo.local',
+      EMAIL_FROM: 'auth@ewetumo.com',
     },
-    compatibilityDate: '2024-01-01',
+    compatibilityDate: '2026-05-12',
   };
   const mf = new Miniflare(
     typeof convertV4MiniflareOptions === 'function'
@@ -224,6 +224,10 @@ async function runUiTests() {
       'data-testid="form-cedar-authz"',
       'data-testid="cedar-decision-banner"',
       'data-testid="outbox-list"',
+      '<th>Delivery</th>',
+      '.pill.coral',
+      'dataset.deliveryStatus',
+      'em.delivery_error',
       'data-testid="audit-list"',
       'data-testid="form-passkey-register"',
       'data-testid="form-password-set"',
@@ -296,6 +300,8 @@ async function runUiTests() {
       req('GET', '/api/demo/passkeys', undefined, ownerCookie),
     ]);
     assert.equal(health.status, 200);
+    assert.equal(health.json.email_binding_configured, false);
+    assert.equal(health.json.email_from, 'auth@ewetumo.com');
     assert.equal(me.status, 200);
     assert.equal(me.json.authenticated, true);
     assert.equal(me.json.has_password, true);

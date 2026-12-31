@@ -77,6 +77,7 @@ fn sends_expected_cloudflare_request_and_parses_message_id() {
     assert_eq!(json["to"][0]["address"], "alice@example.com");
     assert_eq!(json["to"][0]["name"], "Alice");
     assert_eq!(json["cc"][0]["address"], "audit@example.com");
+    assert!(json["cc"][0].get("name").is_none());
     assert_eq!(json["reply_to"]["address"], "support@example.com");
     assert_eq!(json["reply_to"]["name"], "Support");
     assert_eq!(json["subject"], "Verify your email");

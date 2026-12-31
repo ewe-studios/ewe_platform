@@ -217,9 +217,9 @@ async function runTests() {
     d1Databases: { DB: 'test-multitenant-db' },
     bindings: {
       PLATFORM_SETUP_SECRET: SETUP_SECRET,
-      EMAIL_FROM: 'auth@demo.local',
+      EMAIL_FROM: 'auth@ewetumo.com',
     },
-    compatibilityDate: '2024-01-01',
+    compatibilityDate: '2026-05-12',
   };
   const mf = new Miniflare(
     typeof convertV4MiniflareOptions === 'function'
@@ -289,6 +289,8 @@ async function runTests() {
     assert.equal(health.status, 200);
     assert.equal(health.json.status, 'ok');
     assert.equal(health.json.database, 'd1');
+    assert.equal(health.json.email_binding_configured, false);
+    assert.equal(health.json.email_from, 'auth@ewetumo.com');
     assert.ok(health.json.migrations_applied >= 31, `expected >= 31 migrations, got ${health.json.migrations_applied}`);
 
     const discovery = await reqJson('GET', '/.well-known/openid-configuration');
@@ -1011,7 +1013,132 @@ async function runTests() {
 
     pass('11. Separated routes, passkey-first & email-first registration, password/set, and invitations list');
 
-    console.log(`\nALL SERVICE ACCEPTANCE TESTS PASSED (${passed}/11 groups)`);
+    // -----------------------------------------------------------------------
+    // 12. Per-request Cloudflare SEND_EMAIL binding forwarding & address format
+    // -----------------------------------------------------------------------
+    const mockWrapperSource = `
+      import InnerWorker from './index.js';
+      const sentPayloads = [];
+      let callCount = 0;
+      export default {
+        async fetch(request, env, ctx) {
+          const url = new URL(request.url);
+          if (url.pathname === '/__test_sent_emails') {
+            return new Response(JSON.stringify({ sent: sentPayloads, callCount }), {
+              headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          const shouldFail = request.headers.get('x-mock-email-fail') === '1';
+          const requestSeq = ++callCount;
+          const patchedEnv = {
+            ...env,
+            SEND_EMAIL: {
+              async send(message) {
+                sentPayloads.push({ requestSeq, message });
+                if (shouldFail) {
+                  throw new Error('mock send failure #' + requestSeq);
+                }
+                return { messageId: 'cf-mock-msg-' + requestSeq };
+              },
+            },
+          };
+          const inner = new InnerWorker(ctx, patchedEnv);
+          return inner.fetch(request);
+        },
+      };
+    `;
+    const mockRawOptions = {
+      modulesRoot: path.join(__dirname, 'build'),
+      modules: [
+        {
+          type: 'ESModule',
+          path: path.join(__dirname, 'build/__mock_email_wrapper.mjs'),
+          contents: mockWrapperSource,
+        },
+        { type: 'ESModule', path: path.join(__dirname, 'build/index.js') },
+        { type: 'CompiledWasm', path: path.join(__dirname, 'build/index_bg.wasm') },
+      ],
+      d1Databases: { DB: 'test-multitenant-email-db' },
+      bindings: {
+        PLATFORM_SETUP_SECRET: SETUP_SECRET,
+        EMAIL_FROM: 'auth@ewetumo.com',
+      },
+      compatibilityDate: '2026-05-12',
+    };
+    const mfEmail = new Miniflare(
+      typeof convertV4MiniflareOptions === 'function'
+        ? convertV4MiniflareOptions(mockRawOptions)
+        : mockRawOptions,
+    );
+    try {
+      const emailHealthRes = await mfEmail.dispatchFetch(`${BASE_URL}/api/demo/health`);
+      assert.equal(emailHealthRes.status, 200);
+      const emailHealth = await emailHealthRes.json();
+      assert.equal(emailHealth.email_binding_configured, true);
+      assert.equal(emailHealth.email_from, 'auth@ewetumo.com');
+
+      const mockEmailAddr = 'cf-binding-user@example.com';
+      const ensureRes = await mfEmail.dispatchFetch(`${BASE_URL}/api/demo/email-register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL },
+        body: JSON.stringify({ email: mockEmailAddr }),
+      });
+      assert.equal(ensureRes.status, 200);
+
+      // Request 1: SEND_EMAIL succeeds -> delivery_status = 'sent', plain string addresses.
+      const mlRes = await mfEmail.dispatchFetch(`${BASE_URL}/auth/v1/magic-link/request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: BASE_URL },
+        body: JSON.stringify({ email: mockEmailAddr }),
+      });
+      assert.equal(mlRes.status, 202);
+
+      // Request 2: Per-request SEND_EMAIL rejects -> delivery_status = 'failed' + delivery_error.
+      const otpFailRes = await mfEmail.dispatchFetch(`${BASE_URL}/auth/v1/email-otp/request`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: BASE_URL,
+          'x-mock-email-fail': '1',
+        },
+        body: JSON.stringify({ email: mockEmailAddr }),
+      });
+      assert.equal(otpFailRes.status, 202);
+
+      const capturedRes = await mfEmail.dispatchFetch(`${BASE_URL}/__test_sent_emails`);
+      assert.equal(capturedRes.status, 200);
+      const { sent } = await capturedRes.json();
+      assert.equal(sent.length, 2, `expected 2 forwarded emails, got ${sent.length}`);
+      assert.notEqual(sent[0].requestSeq, sent[1].requestSeq, 'must use per-request SEND_EMAIL binding');
+
+      // Plain string addresses when display name is absent (Cloudflare EmailMessageBuilder schema).
+      assert.equal(typeof sent[0].message.from, 'string');
+      assert.equal(sent[0].message.from, 'auth@ewetumo.com');
+      assert.ok(Array.isArray(sent[0].message.to));
+      assert.equal(typeof sent[0].message.to[0], 'string');
+      assert.equal(sent[0].message.to[0], mockEmailAddr);
+
+      const emailDb = await mfEmail.getD1Database('DB');
+      const { results: emailRows } = await emailDb
+        .prepare('SELECT subject, delivery_status, delivery_error FROM demo_outbox ORDER BY created_at ASC, id ASC')
+        .all();
+      assert.equal(emailRows.length, 2);
+      const sentRow = emailRows.find((r) => r.subject.toLowerCase().includes('sign-in link'));
+      const failedRow = emailRows.find((r) => r.subject.toLowerCase().includes('verification code'));
+      assert.ok(sentRow && failedRow, 'expected both magic link and OTP rows in demo_outbox');
+      assert.equal(sentRow.delivery_status, 'sent');
+      assert.equal(sentRow.delivery_error, null);
+      assert.equal(failedRow.delivery_status, 'failed');
+      assert.ok(
+        typeof failedRow.delivery_error === 'string' && failedRow.delivery_error.includes('mock send failure'),
+        `expected failure message in delivery_error, got ${failedRow.delivery_error}`,
+      );
+    } finally {
+      await mfEmail.dispose();
+    }
+    pass('12. Per-request Cloudflare SEND_EMAIL forwards plain string addresses and records sent/failed status');
+
+    console.log(`\nALL SERVICE ACCEPTANCE TESTS PASSED (${passed}/12 groups)`);
   } finally {
     await mf.dispose();
   }
