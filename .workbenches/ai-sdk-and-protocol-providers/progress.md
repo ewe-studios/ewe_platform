@@ -4,13 +4,15 @@ Updated: 2026-12-31
 
 ## Active unit
 
-All five stories (`01` through `05`) and Task 01 (`01-map-the-feature-matrix`) have `status: completed`.
-A new combined conversation takes over live Cloudflare Access deployment validation and `foundation_auth` coordination.
+All five stories (`01` through `05`) and Task 01 (`01-map-the-feature-matrix`) are complete and merged into `master` in Pull Request (PR) `#3089`.
+This workbench closes cleanly.
+The remaining live Cloudflare Access deployment validation (`examples/cloudflare_worker`) and issue `#3080` move to `foundation_auth`.
 
 ## Current step
 
-Merge Pull Request (PR) `#3089` into `master`.
-Then hand over both `ai-sdk-and-protocol-providers` and `foundation_auth` to one new combined conversation.
+None.
+This workbench is closed.
+The `foundation_auth` workbench owns the remaining live Cloudflare Access deployment validation (`examples/cloudflare_worker`) and issue `#3080`.
 
 ## Where we are
 
@@ -28,9 +30,9 @@ Then hand over both `ai-sdk-and-protocol-providers` and `foundation_auth` to one
   It adds the `#[valtron]` active-pool no-op guard in `foundation_core` and `foundation_macros`.
   It adds `backends/foundation_jsonrpc` and wires it into `foundation_ai` and `foundation_connectrpc::jsonrpc`.
 
-### Open on PR `#3089`
+### Merged in PR `#3089`
 
-PR `#3089` stays `OPEN` and `MERGEABLE`, and syncs with `origin/master` at commit `1556c725e1`.
+All five stories (`01` through `05`) and Task 01 (`01-map-the-feature-matrix`) are merged into `master` in PR `#3089`.
 
 - **`2fb1c2460a`**: Adds ASD-STE100 Simplified Technical English (STE) README files for `backends/foundation_ai_js_providers/README.md` and `backends/foundation_jsonrpc/README.md`.
 - **`60b244152e`**: Updates 12 standalone `Cargo.lock` files to resolve `foundation_jsonrpc` (`foundation-ci check-lockfiles` exits `0`).
@@ -46,9 +48,10 @@ PR `#3089` stays `OPEN` and `MERGEABLE`, and syncs with `origin/master` at commi
   Nine of nine local `workerd` tests pass, and `wrangler deploy --dry-run` exits `0`.
   It aligns `backends/foundation_sandbox/docs/guides/how-to-deploy-ai-js-providers-cloudflare.md` with the updated deployment flow.
 
-### Tracked non-blocking follow-up issue
+### Tracked non-blocking follow-up issue (moved to `foundation_auth`)
 
 - **`#3080` (`severity: low`)**: Untouched `backends/foundation_ai/tests/tools/file_tools_tests.rs:548` triggers a pre-existing disallowed `Instant::now()` Clippy warning.
+  This issue moves to `foundation_auth`.
 
 ### Local Mac environment state
 
@@ -77,35 +80,23 @@ PR `#3089` stays `OPEN` and `MERGEABLE`, and syncs with `origin/master` at commi
 
 ## What we were doing
 
-- Active deployment targets `backends/foundation_ai_js_providers/examples/cloudflare_worker` with `ewe_sandbox` (`owner: trinoxf@gmail.com`, allowed second user: `alex.ewetumo@gmail.com`).
-- The control plane runs live.
-  Browser OAuth loopback registration (`127.0.0.1`) times out while the owner steps away.
-- Because of that timeout, `ewe_sandbox hosts` does not list `ai-providers` yet, and `ewe_sandbox deploy` has no live run yet.
-- The owner decides to merge PR `#3089` first.
-  One new combined conversation takes over both `ai-sdk-and-protocol-providers` and `foundation_auth`.
+- All five stories (`01` through `05`) and Task 01 (`01-map-the-feature-matrix`) are complete and merged in PR `#3089`.
+- The owner approves closing `ai-sdk-and-protocol-providers` cleanly.
+- The remaining live Cloudflare Access deployment validation (`examples/cloudflare_worker`) and issue `#3080` move to `foundation_auth`.
 
 ## Next
 
-### Handover checklist for the new combined session
-
-1. Confirm Continuous Integration (CI) passes on PR `#3089` and merge PR `#3089` into `master`.
-2. Integrate and merge `foundation_auth` (including `backends/foundation_secrets`) with `master`.
-   Confirm `ewe_sandbox` and `foundation-secrets` build together cleanly from `master`.
-3. Rebuild `ewe_sandbox` with `--features operator-cli` or `deploy-cloudflare-cli,native-lan`.
-   Confirm the local binary includes `#3088` (zero-container personal planes) alongside `#3084`.
-4. Register the live personal Cloudflare Access control plane in a foreground terminal:
-   `ewe_sandbox cloudflare add ai-providers --endpoint https://ewe-ph-753bee8be7f7262459e84efba7c4b81d697a25b99d317ffc3b1e651e.trinoxf.workers.dev --with-cf-access`
-   As an alternative, provision a fresh zero-container personal plane via `#3088`.
-5. Source `~/.userenv` silently without printing secrets.
-   Deploy `backends/foundation_ai_js_providers/examples/cloudflare_worker` live:
-   `ewe_sandbox deploy --host ai-providers --name ai-js-providers-example --secret OPENAI_API_KEY --secret GEMINI_API_KEY --with-cf-access --allow-email trinoxf@gmail.com --allow-email alex.ewetumo@gmail.com`
-6. Verify unauthenticated Cloudflare Access enforcement (HTTP `302` or `403`), authenticated `/health`, and live `/v1/stream` (`antigravity-preview-09-2026`, `gemini-4-neon`, `gpt-6.3-astra`).
-   Record the live verification proof in `backends/foundation_sandbox/docs/guides/how-to-deploy-ai-js-providers-cloudflare.md`.
-7. Run `letsagent stop` and clean up temporary state after live verification passes.
+- Continue remaining live Cloudflare Access deployment validation (`examples/cloudflare_worker`) and issue `#3080` in `foundation_auth`:
+  1. Confirm `ewe_sandbox` and `foundation-secrets` build together cleanly.
+  2. Rebuild `ewe_sandbox` with `--features operator-cli` or `deploy-cloudflare-cli,native-lan` so the local binary includes `#3088` and `#3084`.
+  3. Register the live personal Cloudflare Access control plane in a foreground terminal (`ewe_sandbox cloudflare add ai-providers --endpoint https://ewe-ph-753bee8be7f7262459e84efba7c4b81d697a25b99d317ffc3b1e651e.trinoxf.workers.dev --with-cf-access`) or provision a new zero-container personal plane via `#3088`.
+  4. Source `~/.userenv` silently and deploy `backends/foundation_ai_js_providers/examples/cloudflare_worker` live (`ewe_sandbox deploy --host ai-providers --name ai-js-providers-example --secret OPENAI_API_KEY --secret GEMINI_API_KEY --with-cf-access --allow-email trinoxf@gmail.com --allow-email alex.ewetumo@gmail.com`).
+  5. Verify unauthenticated Cloudflare Access enforcement (HTTP `302` or `403`), authenticated `/health`, and live `/v1/stream` (`antigravity-preview-09-2026`, `gemini-4-neon`, `gpt-6.3-astra`), then update `backends/foundation_sandbox/docs/guides/how-to-deploy-ai-js-providers-cloudflare.md`.
 
 ## Blockers
 
-- Browser OAuth loopback registration (`127.0.0.1`) requires foreground owner interaction during `ewe_sandbox cloudflare add`.
+- None in `ai-sdk-and-protocol-providers`.
+- Live Cloudflare Access deployment validation (`examples/cloudflare_worker`) and issue `#3080` move to `foundation_auth`.
 
 ## Last check report
 

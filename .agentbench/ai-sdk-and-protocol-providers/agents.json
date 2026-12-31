@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "revision": 163,
+  "revision": 165,
   "workbench": "ai-sdk-and-protocol-providers",
-  "status": "active",
+  "status": "stopped",
   "agents": {
     "feature-matrix-mapper": {
       "name": "feature-matrix-mapper",
@@ -1099,20 +1099,28 @@
     "parent": null,
     "role": "main-agent",
     "assignment": "Coordinate ai-sdk-and-protocol-providers.",
-    "status": "active",
-    "revision": 47,
-    "resume_required": true,
+    "status": "completed",
+    "revision": 49,
+    "resume_required": false,
     "pending": false,
-    "history": [],
+    "history": [
+      {
+        "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+        "harness": "antigravity",
+        "agent_id": null,
+        "resume_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7"
+      }
+    ],
     "worktree": ".worktrees/ai-sdk-and-protocol-providers",
     "worktree_owned": false,
     "agent_id": null,
-    "resume_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
+    "resume_id": "f306a146-dbbf-4d0c-b865-b001cb30b14c",
     "worktree_history": [],
     "worktree_path": ".worktrees/ai-sdk-and-protocol-providers",
     "worktree_name": "ai-sdk-and-protocol-providers",
     "branch": "ai-sdk-and-protocol-providers",
-    "session_id": "bf40b5cc-a465-4b0e-be36-168790bad0d7",
-    "harness": "antigravity"
+    "session_id": "f306a146-dbbf-4d0c-b865-b001cb30b14c",
+    "harness": "antigravity",
+    "session_ended": false
   }
 }

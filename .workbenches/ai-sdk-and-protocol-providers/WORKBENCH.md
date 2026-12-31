@@ -1,7 +1,7 @@
 ---
 workbench: ai-sdk-and-protocol-providers
 created: 2026-12-30
-status: active
+status: completed
 stack: [rust, typescript]
 ---
 

@@ -195,3 +195,53 @@ Commit e0aa99fc7c pushed; waiting for owner interactive Cloudflare Access OAuth 
 ## 47 · active
 
 Handover ready for new combined conversation owning ai-sdk-and-protocol-providers and foundation_auth. PRs #3063, #3076, #3081 merged; PR #3089 open and MERGEABLE; Stories 01-05 closed; WORKBENCH.md, progress.md, and learnings.md updated with full handover checklist.
+
+## 48 · active
+
+Resume in antigravity. Check previous assignments before replacing workers.
+
+## 49 · completed
+
+All stories complete in PR #3089; remaining Cloudflare Access live check and issue #3080 moved to foundation_auth
+Workers: 41
+- feature-matrix-mapper (completed): Execute Task 01 (01-map-the-feature-matrix) and write feature-matrix.md
+- check-01-feature-map (completed): Run Task 01 check 01-feature-map and verify feature-matrix.md against task.md done-when
+- check-01-feature-map-2 (completed): Fresh re-verification of Task 01 check 01-feature-map and done-when criteria
+- story-01-drafter (completed): Draft stories/01-js-provider-runtime/STORY.md and features/01-js-provider-runtime.md from GOAL.md, RELEASE.md, and research/01-runtime-and-protocols.md
+- adversarial-story-01 (completed): Run fresh read-only adversarial review on GOAL.md, STORY.md, and features/01-js-provider-runtime.md
+- adversarial-story-01-r2 (completed): Fresh read-only adversarial re-review of revised Story 01 specification
+- tech-deno-inspector (completed): Inspect foundation_testbed Deno runtime setup and workspace dependencies
+- tech-ai-wasm-inspector (completed): Inspect foundation_ai traits, workers_ai WASM bridge, Valtron EventQueue/WakeableStream, and ci/packages.toml
+- story-01-planner (completed): Write Story 01 research record, data-model plan, and technical core.md plan
+- crate-and-runtime-builder (completed): Build foundation_ai_js_providers crate (native deno_core 0.414.0 + edge worker wasm-bindgen + Valtron EventQueue/WakeableStream + permissions/redaction/state machine)
+- acceptance-suite-builder (completed): Write and pass all 114 Story 01 acceptance tests across native_host and edge_worker and pass 03-scenario-parity
+- unit-and-integration-tester (completed): Write and pass property-based unit tests and real V8 + loopback HTTP integration tests
+- story-02-sdk-builder (completed): Build Story 02: native TLS, real bundled openai/@anthropic-ai/sdk/@google/genai TS adapters, Rust providers, V8 + miniflare tests
+- story-03-04-protocol-builder (completed): Build Story 03 (pure-Rust ACP stdio harness provider) and Story 04 (pure-Rust A2A remote agent provider) in foundation_ai with full tests
+- story-05-compliance-router-builder (completed): Build Story 05: unified AuthMode preflight validation, cross-layer RouterPresets, and real 3-layer end-to-end tests
+- workbench-final-verifier (completed): Fresh independent verification across all 5 stories (fmt, clippy, wasm32, Rust tests, miniflare, telemetry, placement, docs, scenario parity, research hashes)
+- workbench-final-verifier-2 (completed): Fresh re-verification across all 5 stories after removing all test sleeps
+- example-env-inspector (completed): Inspect local gemini/codex/claude CLI flags, env key presence (no secret reads), and example conventions
+- example-app-builder (completed): Build and run chatgpt_and_gemini_live example app in foundation_ai_js_providers supporting live SDK, local V8 demo, and ACP CLI modes
+- agy-cli-inspector (completed): Inspect agy CLI and Antigravity ACP/SDK support
+- agy-acp-wire-prober (completed): Probe live agy acp stdio JSON-RPC 2.0 handshake and streaming update shapes.
+- antigravity-acp-and-example-builder (completed): Add AcpHarnessKind::Antigravity (agy acp) with full real ACP wire support, add gpt-6.3-astra and gemini-4-neon defaults, and run live streaming proofs for both agy acp and embedded Deno SDK runner.
+- workbench-docs-updater (completed): Update progress.md and learnings.md with Antigravity ACP, @google/genai Interactions API, and live example findings in ASD-STE100 STE.
+- acp-stream-loop-fixer (completed): Remove loop {} in AcpModelStream::next (provider.rs line 443) and return Some(Stream::Ignore) for Metadata items per Valtron single-item return rule.
+- antigravity-fresh-verifier (completed): Fresh read-only verification of all Rust, WASM, JS/Miniflare, scenario parity, Valtron iterator, and live agy acp streaming gates.
+- js-presets-and-cf-example-builder (completed): Add JsPresets one-line constructors in foundation_ai_js_providers and build the Cloudflare Access Worker example with ewe_sandbox guide.
+- model-descriptors-refresher (completed): Run cargo run --bin ewe_platform -- gen_model_descriptors to refresh backends/foundation_ai/src/models/providers/ and verify compilation.
+- live-api-e2e-runner (completed): Source ~/.userenv silently (never print secrets) and run live --mode live and --mode hybrid streaming tests across gpt-6.3-astra, gemini-4-neon, antigravity-preview-09-2026, and agy acp.
+- codex-appserver-prober (completed): Probe live codex app-server --listen stdio:// JSON-RPC 2.0 handshake, thread/turn methods, model IDs, and streaming notifications.
+- codex-appserver-and-v1beta-builder (completed): Add AcpHarnessKind::CodexAppServer (codex app-server --stdio) in foundation_ai, fix v1beta for antigravity Interactions API in gemini.ts, add JsPresets::codex_acp/antigravity_and_codex_acp, and prove live dual-harness streaming.
+- antigravity-env-builder (completed): Add optional interaction_environment (defaulting to remote for antigravity-* agents) across GeminiJsConfig, WireRequest, gemini.ts, and Cloudflare Worker example, rebuild bundle, and test live against v1beta.
+- valtron-guard-builder (completed): Add already-initialized no-op guard to #[valtron] macro (preserving #[valtron_test] serialization) and add tests in tests/
+- foundation-jsonrpc-builder (completed): Create backends/foundation_jsonrpc crate, wire into foundation_ai (ACP and A2A) and foundation_connectrpc (re-export as jsonrpc), register in workspace Cargo.toml and ci/packages.toml, and verify across native and wasm32.
+- lockfile-sync-fixer (completed): Regenerate stale standalone Cargo.lock files affected by adding foundation_jsonrpc and verify foundation-ci check-lockfiles exits 0.
+- crate-readme-writer (completed): Write comprehensive ASD-STE100 README.md files for backends/foundation_ai_js_providers and backends/foundation_jsonrpc covering providers, helpers, architecture, and foundation_ai integration.
+- cf-live-deploy-runner (completed): Build or locate ewe_sandbox, inspect existing registered Cloudflare hosts and exact CLI flags, deploy examples/cloudflare_worker live with Cloudflare Access (owner trinoxf@gmail.com, grantee alex.ewetumo@gmail.com), validate /health and /v1/stream, and update the Rule 20 guide if any command differs.
+- wrangler-and-cf-plane-prep (completed): Upgrade local wrangler to latest, check how sandbox_worker validates Wrangler version, check Kiri container readiness, and read Cloudflare Zero Trust access_team and personal plane setup requirements.
+- sandbox-workload-upgrade-builder (completed): Implement #3084 in foundation_sandbox and foundation_deployment_cloudflare: parse and forward wrangler.toml [vars], support --secret references on ewe_sandbox deploy, and support optional Cloudflare Access protection (--with-cf-access, --access-team, --allow-email) on published workload Worker scripts with tests.
+- cf-access-plane-and-deploy (completed): Update examples/cloudflare_worker for Wrangler 4.177.0, build personal control-plane artifacts in Kiri, launch ewe_sandbox create cloudflare --with-cf-access --email trinoxf@gmail.com for owner browser sign-in, and deploy examples/cloudflare_worker live with secrets and Cloudflare Access.
+- cf-zero-container-plane-builder (completed): Allow Worker-only personal Cloudflare control planes with zero containers (containers = []) in foundation_sandbox personal.rs and personal_worker.rs, skipping Docker/container provisioning when empty, with tests.
+- handover-docs-updater (completed): Update WORKBENCH.md, progress.md, and learnings.md with full handover state (where we are, what we were doing, what comes next for the combined ai-sdk-and-protocol-providers + foundation_auth session).
