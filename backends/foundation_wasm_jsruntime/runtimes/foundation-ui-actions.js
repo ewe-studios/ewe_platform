@@ -198,7 +198,9 @@ function watchLatestPress(doc, frames, trigger) {
 
 export class WebActionManager {
   #busy = new Set();
+  #continuousBusy = new Set();
   #continuousPending = new Map();
+  #deferredAfterContinuous = new Map();
   #lastSliderValues = new WeakMap();
   #clipboardActive = new Map();
   #clipboardNotices = new Map();
@@ -455,6 +457,7 @@ export class WebActionManager {
       const root = el?.closest("[data-ewe-root]") ?? el;
       const continuous = !delivery && (
         type === "input"
+        || (type === "change" && (el?.tagName === "INPUT" || el?.tagName === "TEXTAREA"))
         || (el?.tagName === "INPUT" && el?.type === "range")
         || el?.classList?.contains?.("color-sheet-wheel")
       );
@@ -472,10 +475,23 @@ export class WebActionManager {
             });
             return;
           }
+          if (this.#continuousBusy.has(root) && !this.#deferredAfterContinuous.has(root)) {
+            this.#deferredAfterContinuous.set(root, {
+              reference,
+              el,
+              id: el?.id || null,
+              doc: el?.ownerDocument ?? this.deps.document,
+              event,
+              type,
+              payload,
+            });
+            return;
+          }
           return fail({ code: "Busy" });
         }
         claimed = root;
         this.#busy.add(root);
+        if (continuous) this.#continuousBusy.add(root);
       }
       if (choice.route === "host" && page) {
         if (clickValue !== undefined && el.matches(virtualGroup)) return fail({code: "UnsupportedAction"});
@@ -533,6 +549,7 @@ export class WebActionManager {
     } finally {
       if (claimed) {
         this.#busy.delete(claimed);
+        this.#continuousBusy.delete(claimed);
         const queued = this.#continuousPending.get(claimed);
         if (queued) {
           this.#continuousPending.delete(claimed);
@@ -545,6 +562,17 @@ export class WebActionManager {
           if (target?.isConnected !== false) {
             const nextRef = target?.getAttribute?.("primal:on" + queued.type) ?? queued.reference;
             await this.#submit(nextRef, target, queued.event, queued.type, undefined);
+          }
+        }
+        const deferred = this.#deferredAfterContinuous.get(claimed);
+        if (deferred && !this.#busy.has(claimed)) {
+          this.#deferredAfterContinuous.delete(claimed);
+          this.deps.frames?.flush?.();
+          const target = (deferred.el?.isConnected ? deferred.el
+            : deferred.id && deferred.doc?.getElementById?.(deferred.id)) ?? deferred.el;
+          if (target?.isConnected !== false) {
+            const nextRef = target?.getAttribute?.("primal:on" + deferred.type) ?? deferred.reference;
+            await this.#submit(nextRef, target, deferred.event, deferred.type, deferred.payload);
           }
         }
       }

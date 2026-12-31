@@ -256,7 +256,7 @@ fn gallery_footer_uses_one_pointer_target_at_wide_and_phone_widths() {
                         key,
                         "{width}px {key} {part}"
                     );
-                    target.click().unwrap();
+                    page.locator(&format!("button#{key}")).click().unwrap();
                     read(page, "panel-title", key);
                     click(page, "panel-back");
                     block_on_future_scoped(page.wait_for_observation(

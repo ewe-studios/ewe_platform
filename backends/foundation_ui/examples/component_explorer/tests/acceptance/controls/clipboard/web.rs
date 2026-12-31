@@ -12,7 +12,9 @@ use super::{
     protocol::{Check, Input, LiveClipboardPanel},
     spec::{run_scenario, Scenario},
 };
-use crate::browser::{click, read, run_browser, wait_until_ready, POLL, TIMEOUT};
+use crate::browser::{
+    click, read, run_browser, run_browser_expecting_console_errors, wait_until_ready, POLL, TIMEOUT,
+};
 
 const VIEWPORT_WIDTH: u32 = 1141;
 const VIEWPORT_HEIGHT: u32 = 1399;
@@ -429,10 +431,13 @@ impl WebClipboard<'_> {
     }
 }
 
-fn with_clipboard_panel(run: impl FnOnce(&mut WebClipboard<'_>) + Send) {
+fn with_clipboard_panel_expecting_errors(
+    expected_console_errors: &[&str],
+    run: impl FnOnce(&mut WebClipboard<'_>) + Send,
+) {
     let ctx = foundation_core::env::host();
     let app = component_explorer::server::app(ctx.clone()).unwrap();
-    run_browser(app, ctx, |_, page, address| {
+    let setup = |_: &foundation_browser::BrowserDriver, page: &Page<'_>, address: &str| {
         let timers = page
             .control_timers(Duration::from_millis(1500)..=Duration::from_millis(6000))
             .unwrap();
@@ -449,7 +454,16 @@ fn with_clipboard_panel(run: impl FnOnce(&mut WebClipboard<'_>) + Send) {
         driver.wait_for_element("clipboard-gallery");
         driver.settle();
         run(&mut driver);
-    });
+    };
+    if expected_console_errors.is_empty() {
+        run_browser(app, ctx, setup);
+    } else {
+        run_browser_expecting_console_errors(app, ctx, expected_console_errors, setup);
+    }
+}
+
+fn with_clipboard_panel(run: impl FnOnce(&mut WebClipboard<'_>) + Send) {
+    with_clipboard_panel_expecting_errors(&[], run);
 }
 
 #[test]
@@ -485,7 +499,7 @@ fn clipboard_web_keyboard_and_independent_deadlines() {
 
 #[test]
 fn clipboard_web_narrow_viewport_preview_and_rejection() {
-    with_clipboard_panel(|panel| {
+    with_clipboard_panel_expecting_errors(&["Copy the displayed value"], |panel| {
         block_on_future_scoped(run_scenario(
             panel,
             Scenario::NarrowViewportPreviewAndRejection,
