@@ -37,6 +37,7 @@ mod radio;
 mod select;
 mod sheet;
 mod shell;
+mod skeleton;
 mod slider;
 mod switch;
 mod table;

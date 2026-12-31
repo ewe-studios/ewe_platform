@@ -116,6 +116,9 @@ mod shell;
 #[cfg(feature = "android-acceptance")]
 mod shell_scroll_android;
 #[cfg(feature = "server")]
+#[path = "controls/skeleton/live.rs"]
+mod skeleton;
+#[cfg(feature = "server")]
 #[path = "controls/slider/live.rs"]
 mod slider;
 #[cfg(feature = "server")]
