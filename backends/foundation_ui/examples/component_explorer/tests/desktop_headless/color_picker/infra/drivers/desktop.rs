@@ -1,6 +1,6 @@
 //! Operate the visible catalog and the mounted color controls.
 use crate::color_picker::protocol::{Choice, Page, Picker, Size};
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 mod reading;
 
 pub(in crate::color_picker) struct Fixture(Desktop);

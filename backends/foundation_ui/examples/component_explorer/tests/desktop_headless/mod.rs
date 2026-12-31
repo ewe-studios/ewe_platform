@@ -269,8 +269,8 @@ use std::sync::Arc;
 
 use component_explorer::desktop_assets::{launch_assets, native_theme};
 use foundation_ui_native::{
+    desktop::{px, size, DesktopView, HeadlessDesktop},
     NativeCore, NativePlatform,
-    desktop::{DesktopView, HeadlessDesktop, px, size},
 };
 use foundation_ui_runtime::action::ActionRegistry;
 

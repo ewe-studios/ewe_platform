@@ -323,7 +323,7 @@ pub(super) async fn run_scenario<D: LiveTablePanel>(driver: &mut D, scenario: Sc
     match scenario {
         Scenario::AllCardsAndVariants => run_all_cards_and_variants(driver).await,
         Scenario::RowsStatusAndBorderedContent => {
-            run_rows_status_and_bordered_content(driver).await
+            run_rows_status_and_bordered_content(driver).await;
         }
         Scenario::SizeMenuAndDensityScaling => run_size_menu_and_density_scaling(driver).await,
         Scenario::StripesAndHover => run_stripes_and_hover(driver).await,

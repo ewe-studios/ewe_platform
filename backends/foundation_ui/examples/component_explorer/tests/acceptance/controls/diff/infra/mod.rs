@@ -116,7 +116,11 @@ impl DiffPanel for DesktopDiff {
     }
 
     fn checked(&mut self, name: &str) -> impl Future<Output = Option<bool>> {
-        ready(self.app.checked_flag(name).or_else(|| self.app.selected_flag(name)))
+        ready(
+            self.app
+                .checked_flag(name)
+                .or_else(|| self.app.selected_flag(name)),
+        )
     }
 
     fn has_class(&mut self, name: &str, class: &str) -> impl Future<Output = bool> {

@@ -89,7 +89,7 @@ pub(super) const WITH_INPUT_FLOW: &[Step] = &[
         ],
     },
     Step {
-        input: Input::EditInput("Résumé 42"),
+        input: Input::EditField("Résumé 42"),
         checks: &[
             Check::InputValue("clipboard-input", "Résumé 42"),
             Check::ClipboardText("https://github.com"),
@@ -122,7 +122,7 @@ pub(super) const WITH_INPUT_FLOW: &[Step] = &[
         checks: &[Check::Icons("copy.svg", "copy.svg")],
     },
     Step {
-        input: Input::EditInput("  Résumé 42  "),
+        input: Input::EditField("  Résumé 42  "),
         checks: &[
             Check::InputValue("clipboard-input", "  Résumé 42  "),
             Check::ClipboardText("Résumé 42"),
@@ -143,7 +143,7 @@ pub(super) const WITH_INPUT_FLOW: &[Step] = &[
         checks: &[Check::Icons("copy.svg", "copy.svg")],
     },
     Step {
-        input: Input::EditInput(""),
+        input: Input::EditField(""),
         checks: &[
             Check::InputValue("clipboard-input", ""),
             Check::ClipboardText("  Résumé 42  "),

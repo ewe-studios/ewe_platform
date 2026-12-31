@@ -79,9 +79,7 @@ pub(super) fn reject_disabled_item<D: NativeMenuDriver>(mut steps: Steps<D>) {
     steps.then_disabled_item_rejected_from_keyboard_and_pointer();
 }
 
-pub(super) fn choose_native_menu_among_matching_titles<D: NativeMenuDriver>(
-    mut steps: Steps<D>,
-) {
+pub(super) fn choose_native_menu_among_matching_titles<D: NativeMenuDriver>(mut steps: Steps<D>) {
     steps.given_sidebar_search_contains("menu");
     steps.when_choose_native_menu_from_sidebar();
     steps.then_exact_native_menu_title_is_open();

@@ -212,12 +212,14 @@ impl LiveTablePanel for AndroidTable {
     fn bounds(&mut self, id: &str) -> impl Future<Output = Option<Rect>> {
         let node = self.ensure_visible(id);
         let b = node.bounds;
-        ready(Some(Rect {
+        #[allow(clippy::cast_precision_loss)]
+        let rect = Rect {
             left: b.left as f32,
             top: b.top as f32,
             width: b.width() as f32,
             height: b.height() as f32,
-        }))
+        };
+        ready(Some(rect))
     }
 }
 

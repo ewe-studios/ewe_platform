@@ -90,7 +90,10 @@ impl Session {
             .server
             .dispatch_request(&self.panel.connection, signed_action(&reference, input))
             .await;
-        assert!(self.panel.view.receive(&reply), "Apply {event_name} on {id}");
+        assert!(
+            self.panel.view.receive(&reply),
+            "Apply {event_name} on {id}"
+        );
         self.frames.push(reply);
     }
 }
@@ -109,7 +112,9 @@ async fn signed_questionnaire_keeps_sessions_independent_and_retains_correction(
     let mut first = Session::open("Questionnaire").await;
     let second = Session::open("Questionnaire").await;
 
-    first.tap("questionnaire-flow-direction-question_prompts").await;
+    first
+        .tap("questionnaire-flow-direction-question_prompts")
+        .await;
     first.tap("questionnaire-flow-hold-step").await;
     assert_eq!(
         named(&first.panel.view, "questionnaire-flow-title")["text"],
@@ -122,7 +127,10 @@ async fn signed_questionnaire_keeps_sessions_independent_and_retains_correction(
 
     first.tap("questionnaire-flow-previous").await;
     assert_eq!(
-        named(&first.panel.view, "questionnaire-flow-direction-question_prompts")["props"]["CHECKED"],
+        named(
+            &first.panel.view,
+            "questionnaire-flow-direction-question_prompts"
+        )["props"]["CHECKED"],
         "true"
     );
 
@@ -136,7 +144,10 @@ async fn signed_questionnaire_keeps_sessions_independent_and_retains_correction(
         "Submitted workspace: team"
     );
     assert_eq!(
-        named(&first.panel.view, "questionnaire-flow-direction-question_prompts")["props"]["CHECKED"],
+        named(
+            &first.panel.view,
+            "questionnaire-flow-direction-question_prompts"
+        )["props"]["CHECKED"],
         "true"
     );
     assert_eq!(
@@ -150,7 +161,9 @@ async fn signed_time_field_updates_segments_and_period_without_cross_session_lea
     let mut first = Session::open("TimeField").await;
     let second = Session::open("TimeField").await;
 
-    first.send("time-field-default-minute", "time-step", "minute:up").await;
+    first
+        .send("time-field-default-minute", "time-step", "minute:up")
+        .await;
     assert_eq!(
         named(&first.panel.view, "time-field-default-minute")["text"],
         "31"
@@ -160,7 +173,9 @@ async fn signed_time_field_updates_segments_and_period_without_cross_session_lea
         "Value: 09:31:00"
     );
 
-    first.send("time-field-seconds-second", "time-digit", "second:45").await;
+    first
+        .send("time-field-seconds-second", "time-digit", "second:45")
+        .await;
     assert_eq!(
         named(&first.panel.view, "time-field-seconds-second")["text"],
         "45"
@@ -170,7 +185,9 @@ async fn signed_time_field_updates_segments_and_period_without_cross_session_lea
         "Value: 09:31:00"
     );
 
-    first.send("time-field-twelve-period", "time-digit", "period:pm").await;
+    first
+        .send("time-field-twelve-period", "time-digit", "period:pm")
+        .await;
     assert_eq!(
         named(&first.panel.view, "time-field-twelve-period")["text"],
         "PM"
@@ -227,7 +244,8 @@ async fn signed_speech_dictates_cancels_and_reports_errors_independently() {
 
     // Failure emits notification without altering the draft.
     first.tap("speech-custom-mic").await;
-    first.send("speech-custom-mic", "tap", "error:Microphone unavailable")
+    first
+        .send("speech-custom-mic", "tap", "error:Microphone unavailable")
         .await;
     assert_eq!(
         named(&first.panel.view, "speech-error-notice")["text"],

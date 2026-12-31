@@ -106,7 +106,11 @@ impl<'a, P: OtpInputPanel> OtpInputSpec<'a, P> {
         s.expect_digits("otp-input-locked", "123456").await;
 
         s.expect_enabled("otp-input-locked-cell-1", false).await;
-        assert!(!s.panel.act(Input::ClickCell("otp-input-locked-cell-1")).await);
+        assert!(
+            !s.panel
+                .act(Input::ClickCell("otp-input-locked-cell-1"))
+                .await
+        );
         s.act(Input::PressKey("backspace")).await;
         s.act(Input::TypeKeys("9")).await;
         s.expect_digits("otp-input-locked", "123456").await;

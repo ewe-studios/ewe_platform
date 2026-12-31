@@ -89,7 +89,10 @@ impl Session {
             .server
             .dispatch_request(&self.panel.connection, signed_action(reference, event))
             .await;
-        assert!(self.panel.view.receive(&reply), "Apply {event_name} on {name}");
+        assert!(
+            self.panel.view.receive(&reply),
+            "Apply {event_name} on {name}"
+        );
         self.frames.push(reply);
     }
 
@@ -110,15 +113,24 @@ impl Session {
 async fn signed_toolbar_preserves_independent_formatting_pickers_and_search() {
     let mut session = Session::open("Toolbar").await;
     assert_eq!(named(&session.panel.view, "panel-title")["text"], "Toolbar");
-    assert_eq!(named(&session.panel.view, "toolbar-bold")["props"]["CHECKED"], "true");
-    assert_eq!(named(&session.panel.view, "toolbar-font-label")["text"], "Inter");
+    assert_eq!(
+        named(&session.panel.view, "toolbar-bold")["props"]["CHECKED"],
+        "true"
+    );
+    assert_eq!(
+        named(&session.panel.view, "toolbar-font-label")["text"],
+        "Inter"
+    );
     assert_eq!(
         named(&session.panel.view, "toolbar-market-label")["text"],
         "All markets"
     );
 
     session.change("toolbar-italic", "true", true).await;
-    assert_eq!(named(&session.panel.view, "toolbar-bold")["props"]["CHECKED"], "true");
+    assert_eq!(
+        named(&session.panel.view, "toolbar-bold")["props"]["CHECKED"],
+        "true"
+    );
     assert_eq!(
         named(&session.panel.view, "toolbar-italic")["props"]["CHECKED"],
         "true"
@@ -207,7 +219,10 @@ async fn signed_native_menu_shares_word_wrap_and_keeps_disabled_item_inert() {
 #[valtron_test]
 async fn signed_settings_navigates_searches_edits_and_resets() {
     let mut session = Session::open("Settings").await;
-    assert_eq!(named(&session.panel.view, "panel-title")["text"], "Settings");
+    assert_eq!(
+        named(&session.panel.view, "panel-title")["text"],
+        "Settings"
+    );
     assert_eq!(
         named(&session.panel.view, "settings-showing-status")["text"],
         "Showing: General"
@@ -312,7 +327,9 @@ async fn signed_app_menu_bar_updates_locale_theme_and_catalog_section() {
         .as_str()
         .unwrap()
         .to_owned();
-    assert!(shell_classes.split_whitespace().any(|c| c == "gallery-opposite"));
+    assert!(shell_classes
+        .split_whitespace()
+        .any(|c| c == "gallery-opposite"));
 
     let stories = named_action_at(&server, &connection, &view, "catalog-stories").await;
     assert!(view.receive(&stories));

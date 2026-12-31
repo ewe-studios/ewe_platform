@@ -171,116 +171,128 @@ impl LiveButtonPanel for WebButton<'_> {
                 self.verify_checkable_menu("button-options-choices", &OPTION_IDS, expected);
             }
             Check::MenusClosed => self.verify_menus_closed(),
-            Check::ButtonLabel(id, expected) => {
-                self.scroll_into_view(id);
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return null; \
-                        const text = (el.textContent || '').trim(); \
-                        if (text.length > 0) return text; \
-                        return el.getAttribute('aria-label'); \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} label == {expected:?}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_str() == Some(expected)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} label {expected:?}: {error}"));
-            }
-            Check::ButtonEnabled(id, expected) => {
-                self.scroll_into_view(id);
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return false; \
-                        const enabled = !el.disabled \
-                            && el.getAttribute('aria-disabled') !== 'true' \
-                            && !el.classList.contains('button-demo-disabled'); \
-                        return enabled === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} enabled == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} enabled={expected}: {error}"));
-            }
-            Check::ButtonSelected(id, expected) => {
-                self.scroll_into_view(id);
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return false; \
-                        const selected = el.getAttribute('aria-pressed') === 'true' \
-                            || el.classList.contains('button-demo-selected'); \
-                        return selected === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} selected == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} selected={expected}: {error}"));
-            }
-            Check::SpinnerVisible(id, expected) => {
-                if expected {
-                    self.verify_visible(id);
-                } else {
-                    block_on_future_scoped(self.page.wait_for_observation(
-                        &format!("#{id} absent"),
-                        TIMEOUT,
-                        POLL,
-                        || {
-                            self.page
-                                .eval(&format!("document.getElementById('{id}') === null"))
-                                .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                        },
-                    ))
-                    .unwrap_or_else(|error| panic!("Expected #{id} absent: {error}"));
-                }
-            }
-            Check::IsDark(expected) => {
-                let script = format!(
-                    "(() => {{ \
-                        const htmlTheme = document.documentElement.dataset.theme; \
-                        const baseDark = htmlTheme === 'dark' || document.documentElement.classList.contains('dark'); \
-                        const opposite = document.getElementById('component-catalog')?.classList.contains('gallery-opposite') ?? false; \
-                        return (baseDark !== opposite) === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("theme dark == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected theme dark={expected}: {error}"));
-            }
+            Check::ButtonLabel(id, expected) => self.verify_button_label(id, expected),
+            Check::ButtonEnabled(id, expected) => self.verify_button_enabled(id, expected),
+            Check::ButtonSelected(id, expected) => self.verify_button_selected(id, expected),
+            Check::SpinnerVisible(id, expected) => self.verify_spinner_visible(id, expected),
+            Check::IsDark(expected) => self.verify_is_dark(expected),
         }
         ready(())
+    }
+}
+
+impl WebButton<'_> {
+    fn verify_button_label(&self, id: &str, expected: &str) {
+        self.scroll_into_view(id);
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return null; \
+                const text = (el.textContent || '').trim(); \
+                if (text.length > 0) return text; \
+                return el.getAttribute('aria-label'); \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} label == {expected:?}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_str() == Some(expected)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} label {expected:?}: {error}"));
+    }
+
+    fn verify_button_enabled(&self, id: &str, expected: bool) {
+        self.scroll_into_view(id);
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return false; \
+                const enabled = !el.disabled \
+                    && el.getAttribute('aria-disabled') !== 'true' \
+                    && !el.classList.contains('button-demo-disabled'); \
+                return enabled === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} enabled == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} enabled={expected}: {error}"));
+    }
+
+    fn verify_button_selected(&self, id: &str, expected: bool) {
+        self.scroll_into_view(id);
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return false; \
+                const selected = el.getAttribute('aria-pressed') === 'true' \
+                    || el.classList.contains('button-demo-selected'); \
+                return selected === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} selected == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} selected={expected}: {error}"));
+    }
+
+    fn verify_spinner_visible(&self, id: &str, expected: bool) {
+        if expected {
+            self.verify_visible(id);
+        } else {
+            block_on_future_scoped(self.page.wait_for_observation(
+                &format!("#{id} absent"),
+                TIMEOUT,
+                POLL,
+                || {
+                    self.page
+                        .eval(&format!("document.getElementById('{id}') === null"))
+                        .map(|value| (value.as_bool() == Some(true)).then_some(()))
+                },
+            ))
+            .unwrap_or_else(|error| panic!("Expected #{id} absent: {error}"));
+        }
+    }
+
+    fn verify_is_dark(&self, expected: bool) {
+        let script = format!(
+            "(() => {{ \
+                const htmlTheme = document.documentElement.dataset.theme; \
+                const baseDark = htmlTheme === 'dark' || document.documentElement.classList.contains('dark'); \
+                const opposite = document.getElementById('component-catalog')?.classList.contains('gallery-opposite') ?? false; \
+                return (baseDark !== opposite) === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("theme dark == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected theme dark={expected}: {error}"));
     }
 }
 

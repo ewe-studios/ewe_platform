@@ -41,9 +41,7 @@ impl SheetPanel for DesktopSheet {
         let ok = match input {
             Input::OpenSheetPanel => self.app.enter_named("Sheet"),
             Input::OpenOptions => self.app.enter_named("sheet-options"),
-            Input::ToggleOverlayClosable => {
-                self.app.enter_named("sheet-option-overlay-closable")
-            }
+            Input::ToggleOverlayClosable => self.app.enter_named("sheet-option-overlay-closable"),
             Input::OpenLeft => self.app.enter_named("sheet-open-left"),
             Input::OpenTop => self.app.enter_named("sheet-open-top"),
             Input::OpenRight => {

@@ -264,204 +264,220 @@ impl LiveInputPanel for WebInput<'_> {
                 self.scroll_into_view(id);
                 read(self.page, id, expected);
             }
-            Check::TextContains(id, expected) => {
-                self.scroll_into_view(id);
-                let expected_json = serde_json::to_string(expected).unwrap();
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        return Boolean(el) && (el.textContent || '').includes({expected_json}); \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} contains {expected:?}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} to contain {expected:?}: {error}"));
-            }
-            Check::FieldValue(id, expected) => {
-                self.scroll_into_view(id);
-                let expected_json = serde_json::to_string(expected).unwrap();
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return false; \
-                        const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
-                            ? el : el.querySelector('input, textarea'); \
-                        return Boolean(target) && target.value === {expected_json}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} value == {expected:?}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} value {expected:?}: {error}"));
-            }
-            Check::FieldEnabled(id, expected) => {
-                self.scroll_into_view(id);
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return false; \
-                        const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
-                            ? el : el.querySelector('input, textarea') || el; \
-                        const enabled = !target.disabled \
-                            && target.getAttribute('aria-disabled') !== 'true' \
-                            && !target.classList.contains('text-input-disabled'); \
-                        return enabled === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} enabled == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} enabled={expected}: {error}"));
-            }
-            Check::FieldMasked(id, expected) => {
-                self.scroll_into_view(id);
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return false; \
-                        const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
-                            ? el : el.querySelector('input, textarea') || el; \
-                        const hasClass = target.classList.contains('masked-input'); \
-                        const style = getComputedStyle(target); \
-                        const security = (style.webkitTextSecurity || style.getPropertyValue('-webkit-text-security') || '').trim(); \
-                        const renderedMasked = target.type === 'password' || security === 'disc'; \
-                        return hasClass === {expected} && renderedMasked === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} masked == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| {
-                    let classes = self
-                        .page
-                        .eval(&format!(
-                            "document.getElementById('{id}')?.className ?? null"
-                        ))
-                        .ok();
-                    let toggle_info = self
-                        .page
-                        .eval(&format!(
-                            "(() => {{ \
-                                const btn = document.getElementById('{id}-toggle'); \
-                                if (!btn) return null; \
-                                const r = btn.getBoundingClientRect(); \
-                                const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); \
-                                return {{ \
-                                    onclick: btn.getAttribute('primal:onclick'), \
-                                    value: btn.value, \
-                                    disabled: btn.disabled, \
-                                    hasState: btn.hasAttribute('primal::state'), \
-                                    rect: {{ x: r.left, y: r.top, w: r.width, h: r.height }}, \
-                                    hitId: hit ? hit.id : null, \
-                                    hitTag: hit ? hit.tagName : null, \
-                                    iconSrc: document.getElementById('{id}-toggle-icon')?.getAttribute('src') ?? null \
-                                }}; \
-                            }})()"
-                        ))
-                        .ok();
-                    let script_errors = self.page.script_errors().ok();
-                    panic!("Expected #{id} masked={expected}: {error} (classes={classes:?}, toggle={toggle_info:?}, script_errors={script_errors:?})")
-                });
-            }
-            Check::FieldReadOnly(id, expected) => {
-                self.scroll_into_view(id);
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return false; \
-                        const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
-                            ? el : el.querySelector('input, textarea') || el; \
-                        return Boolean(target.readOnly) === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} readOnly == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} readOnly={expected}: {error}"));
-            }
-            Check::FieldPlaceholder(id, expected) => {
-                self.scroll_into_view(id);
-                let expected_json = serde_json::to_string(expected).unwrap();
-                let script = format!(
-                    "(() => {{ \
-                        const el = document.getElementById('{id}'); \
-                        if (!el) return false; \
-                        const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
-                            ? el : el.querySelector('input, textarea') || el; \
-                        return (target.getAttribute('placeholder') || '') === {expected_json}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("#{id} placeholder == {expected:?}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected #{id} placeholder {expected:?}: {error}"));
-            }
-            Check::IsDark(expected) => {
-                let script = format!(
-                    "(() => {{ \
-                        const htmlTheme = document.documentElement.dataset.theme; \
-                        const baseDark = htmlTheme === 'dark' || document.documentElement.classList.contains('dark'); \
-                        const opposite = document.getElementById('component-catalog')?.classList.contains('gallery-opposite') ?? false; \
-                        return (baseDark !== opposite) === {expected}; \
-                    }})()"
-                );
-                block_on_future_scoped(self.page.wait_for_observation(
-                    &format!("theme dark == {expected}"),
-                    TIMEOUT,
-                    POLL,
-                    || {
-                        self.page
-                            .eval(&script)
-                            .map(|value| (value.as_bool() == Some(true)).then_some(()))
-                    },
-                ))
-                .unwrap_or_else(|error| panic!("Expected theme dark={expected}: {error}"));
-            }
+            Check::TextContains(id, expected) => self.verify_text_contains(id, expected),
+            Check::FieldValue(id, expected) => self.verify_field_value(id, expected),
+            Check::FieldEnabled(id, expected) => self.verify_field_enabled(id, expected),
+            Check::FieldMasked(id, expected) => self.verify_field_masked(id, expected),
+            Check::FieldReadOnly(id, expected) => self.verify_field_read_only(id, expected),
+            Check::FieldPlaceholder(id, expected) => self.verify_field_placeholder(id, expected),
+            Check::IsDark(expected) => self.verify_is_dark(expected),
         }
         ready(())
+    }
+}
+
+impl WebInput<'_> {
+    fn verify_text_contains(&self, id: &str, expected: &str) {
+        self.scroll_into_view(id);
+        let expected_json = serde_json::to_string(expected).unwrap();
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                return Boolean(el) && (el.textContent || '').includes({expected_json}); \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} contains {expected:?}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} to contain {expected:?}: {error}"));
+    }
+
+    fn verify_field_value(&self, id: &str, expected: &str) {
+        self.scroll_into_view(id);
+        let expected_json = serde_json::to_string(expected).unwrap();
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return false; \
+                const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
+                    ? el : el.querySelector('input, textarea'); \
+                return Boolean(target) && target.value === {expected_json}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} value == {expected:?}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} value {expected:?}: {error}"));
+    }
+
+    fn verify_field_enabled(&self, id: &str, expected: bool) {
+        self.scroll_into_view(id);
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return false; \
+                const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
+                    ? el : el.querySelector('input, textarea') || el; \
+                const enabled = !target.disabled \
+                    && target.getAttribute('aria-disabled') !== 'true' \
+                    && !target.classList.contains('text-input-disabled'); \
+                return enabled === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} enabled == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} enabled={expected}: {error}"));
+    }
+
+    fn verify_field_masked(&self, id: &str, expected: bool) {
+        self.scroll_into_view(id);
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return false; \
+                const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
+                    ? el : el.querySelector('input, textarea') || el; \
+                const hasClass = target.classList.contains('masked-input'); \
+                const style = getComputedStyle(target); \
+                const security = (style.webkitTextSecurity || style.getPropertyValue('-webkit-text-security') || '').trim(); \
+                const renderedMasked = target.type === 'password' || security === 'disc'; \
+                return hasClass === {expected} && renderedMasked === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} masked == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| {
+            let classes = self
+                .page
+                .eval(&format!(
+                    "document.getElementById('{id}')?.className ?? null"
+                ))
+                .ok();
+            let toggle_info = self
+                .page
+                .eval(&format!(
+                    "(() => {{ \
+                        const btn = document.getElementById('{id}-toggle'); \
+                        if (!btn) return null; \
+                        const r = btn.getBoundingClientRect(); \
+                        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); \
+                        return {{ \
+                            onclick: btn.getAttribute('primal:onclick'), \
+                            value: btn.value, \
+                            disabled: btn.disabled, \
+                            hasState: btn.hasAttribute('primal::state'), \
+                            rect: {{ x: r.left, y: r.top, w: r.width, h: r.height }}, \
+                            hitId: hit ? hit.id : null, \
+                            hitTag: hit ? hit.tagName : null, \
+                            iconSrc: document.getElementById('{id}-toggle-icon')?.getAttribute('src') ?? null \
+                        }}; \
+                    }})()"
+                ))
+                .ok();
+            let script_errors = self.page.script_errors().ok();
+            panic!("Expected #{id} masked={expected}: {error} (classes={classes:?}, toggle={toggle_info:?}, script_errors={script_errors:?})")
+        });
+    }
+
+    fn verify_field_read_only(&self, id: &str, expected: bool) {
+        self.scroll_into_view(id);
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return false; \
+                const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
+                    ? el : el.querySelector('input, textarea') || el; \
+                return Boolean(target.readOnly) === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} readOnly == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} readOnly={expected}: {error}"));
+    }
+
+    fn verify_field_placeholder(&self, id: &str, expected: &str) {
+        self.scroll_into_view(id);
+        let expected_json = serde_json::to_string(expected).unwrap();
+        let script = format!(
+            "(() => {{ \
+                const el = document.getElementById('{id}'); \
+                if (!el) return false; \
+                const target = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' \
+                    ? el : el.querySelector('input, textarea') || el; \
+                return (target.getAttribute('placeholder') || '') === {expected_json}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("#{id} placeholder == {expected:?}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected #{id} placeholder {expected:?}: {error}"));
+    }
+
+    fn verify_is_dark(&self, expected: bool) {
+        let script = format!(
+            "(() => {{ \
+                const htmlTheme = document.documentElement.dataset.theme; \
+                const baseDark = htmlTheme === 'dark' || document.documentElement.classList.contains('dark'); \
+                const opposite = document.getElementById('component-catalog')?.classList.contains('gallery-opposite') ?? false; \
+                return (baseDark !== opposite) === {expected}; \
+            }})()"
+        );
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("theme dark == {expected}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&script)
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Expected theme dark={expected}: {error}"));
     }
 }
 

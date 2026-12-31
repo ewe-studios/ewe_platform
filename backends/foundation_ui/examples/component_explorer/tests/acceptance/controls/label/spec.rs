@@ -84,7 +84,10 @@ impl<'a, P: LabelPanel> LabelSpec<'a, P> {
 
         let wrap = self.steps.bounds("label-layout-wrap").await;
         assert!((wrap.width - 220.0).abs() <= 4.0);
-        assert!(wrap.height >= 40.0, "Wrapped label spans two lines: {wrap:?}");
+        assert!(
+            wrap.height >= 40.0,
+            "Wrapped label spans two lines: {wrap:?}"
+        );
         self.steps
             .expect_text(
                 "label-layout-wrap",

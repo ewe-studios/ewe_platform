@@ -20,7 +20,10 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
     pub(super) async fn open_message_scroller(&mut self) {
         self.scroller.given(&[OpenMessageScroller]).await;
         self.scroller
-            .then_text("ms-conv-status", "Following tail: true · Scrolled up: false")
+            .then_text(
+                "ms-conv-status",
+                "Following tail: true · Scrolled up: false",
+            )
             .await;
         self.scroller
             .then_text("message-scroller-conv-append", "Append")
@@ -38,13 +41,19 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
 
         let mut prev_top = 0.0_f32;
         for index in 1..=7 {
-            let rect = self.scroller.then_bounds(&format!("ms-heading-{index}")).await;
+            let rect = self
+                .scroller
+                .then_bounds(&format!("ms-heading-{index}"))
+                .await;
             assert!(rect.top > prev_top, "Heading {index} out of order");
             prev_top = rect.top;
         }
 
         let card = self.scroller.then_bounds("ms-conv-card").await;
-        let send = self.scroller.then_bounds("message-scroller-conv-send").await;
+        let send = self
+            .scroller
+            .then_bounds("message-scroller-conv-send")
+            .await;
         assert!((send.width - 32.0).abs() <= 1.0);
         assert!((send.height - 32.0).abs() <= 1.0);
         assert!(send.right() <= card.right());
@@ -68,7 +77,10 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
             .await;
         self.scroller.then_text_count("New message 9", 1).await;
         self.scroller
-            .then_text("ms-conv-status", "Following tail: true · Scrolled up: false")
+            .then_text(
+                "ms-conv-status",
+                "Following tail: true · Scrolled up: false",
+            )
             .await;
         self.scroller
             .then_visible_in("ms-conv-msg-9-bubble", "ms-conv-list")
@@ -80,7 +92,10 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
             .given(&[OpenMessageScroller, ScrollTo("ms-conv-list", 0.0), Redraw])
             .await;
         self.scroller
-            .then_text("ms-conv-status", "Following tail: false · Scrolled up: true")
+            .then_text(
+                "ms-conv-status",
+                "Following tail: false · Scrolled up: true",
+            )
             .await;
         let list = self.scroller.then_bounds("ms-conv-list").await;
         let before_msg2 = self.scroller.then_bounds("ms-conv-msg-2").await;
@@ -130,9 +145,7 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
         assert!(((before_first.top - list.top) - (after_first.top - list.top)).abs() <= 1.0);
         assert!((before_first.height - after_first.height).abs() <= 1.0);
 
-        self.scroller
-            .when(ScrollTo("ms-conv-list", 0.0))
-            .await;
+        self.scroller.when(ScrollTo("ms-conv-list", 0.0)).await;
         for index in 1..=5 {
             let expected = format!("Earlier history {index}");
             if index % 2 == 1 {
@@ -191,7 +204,9 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
         self.scroller.then_draft("ms-conv-input", "").await;
 
         self.scroller.when(TypeInto("ms-conv-input", "   ")).await;
-        self.scroller.then_present("ms-conv-msg-10-bubble", false).await;
+        self.scroller
+            .then_present("ms-conv-msg-10-bubble", false)
+            .await;
         self.scroller.then_draft("ms-conv-input", "   ").await;
     }
 
@@ -231,7 +246,9 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
         self.scroller
             .when(Click("message-scroller-conv-reset"))
             .await;
-        self.scroller.then_present("ms-conv-msg-9-bubble", false).await;
+        self.scroller
+            .then_present("ms-conv-msg-9-bubble", false)
+            .await;
         self.scroller
             .then_present("ms-conv-unread-divider", true)
             .await;
@@ -271,7 +288,9 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
             .await;
 
         self.scroller.when(AdvanceMs(110)).await;
-        self.scroller.then_text("ms-stream-reply-1-text", "The").await;
+        self.scroller
+            .then_text("ms-stream-reply-1-text", "The")
+            .await;
         self.scroller.when(AdvanceMs(110)).await;
         self.scroller
             .then_text("ms-stream-reply-1-text", "The virtual")
@@ -282,7 +301,10 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
             .await;
         self.scroller.then_present("ms-stream-reply-1", false).await;
         self.scroller
-            .then_text("ms-stream-question-bubble-text", "How does streaming preserve my position?")
+            .then_text(
+                "ms-stream-question-bubble-text",
+                "How does streaming preserve my position?",
+            )
             .await;
         self.scroller.when(AdvanceMs(220)).await;
         self.scroller.then_present("ms-stream-reply-1", false).await;
@@ -393,9 +415,7 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
                 AdvanceMs(110),
             ])
             .await;
-        self.scroller
-            .when(ScrollTo("ms-stream-list", 0.0))
-            .await;
+        self.scroller.when(ScrollTo("ms-stream-list", 0.0)).await;
         self.scroller.when(Redraw).await;
         self.scroller
             .then_present("message-scroller-stream-jump", true)
@@ -419,7 +439,11 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
 
     pub(super) async fn choose_load_five_earlier_and_oldest(&mut self) {
         self.scroller
-            .given(&[OpenMessageScroller, ScrollTo("ms-history-list", -120.0), Redraw])
+            .given(&[
+                OpenMessageScroller,
+                ScrollTo("ms-history-list", -120.0),
+                Redraw,
+            ])
             .await;
         let list_before = self.scroller.then_bounds("ms-history-list").await;
         let anchor_before = self.scroller.then_bounds("ms-history-row-12").await;
@@ -493,7 +517,10 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
             .then_text("ms-empty-title", "No messages yet")
             .await;
         self.scroller
-            .then_text("ms-empty-subtitle", "Send a message to start the conversation")
+            .then_text(
+                "ms-empty-subtitle",
+                "Send a message to start the conversation",
+            )
             .await;
         self.scroller
             .then_text("message-scroller-empty-toggle", "Add first message")
@@ -503,9 +530,7 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
             .when(Click("message-scroller-empty-toggle"))
             .await;
         self.scroller.then_present("ms-empty-title", false).await;
-        self.scroller
-            .then_present("ms-empty-subtitle", false)
-            .await;
+        self.scroller.then_present("ms-empty-subtitle", false).await;
         self.scroller
             .then_text(
                 "ms-empty-row-1-bubble-text",
@@ -523,7 +548,10 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
             .then_text("ms-empty-title", "No messages yet")
             .await;
         self.scroller
-            .then_text("ms-empty-subtitle", "Send a message to start the conversation")
+            .then_text(
+                "ms-empty-subtitle",
+                "Send a message to start the conversation",
+            )
             .await;
         self.scroller
             .then_text("message-scroller-empty-toggle", "Add first message")
@@ -561,9 +589,7 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
         self.scroller
             .then_enabled("message-scroller-app-latest", false)
             .await;
-        self.scroller
-            .then_has_scrollbar("ms-app-list", false)
-            .await;
+        self.scroller.then_has_scrollbar("ms-app-list", false).await;
         self.scroller
             .when(Click("message-scroller-app-first"))
             .await;
@@ -597,14 +623,14 @@ impl<'a, D: MessageScrollerPanel> MessageScrollerSpec<'a, D> {
         self.scroller
             .then_enabled("message-scroller-app-latest", false)
             .await;
-        self.scroller
-            .then_has_scrollbar("ms-app-list", false)
-            .await;
+        self.scroller.then_has_scrollbar("ms-app-list", false).await;
     }
 
     pub(super) async fn compare_the_visible_headings_and_descriptions(&mut self) {
         self.scroller.given(&[OpenMessageScroller]).await;
-        self.scroller.then_text("panel-title", "MessageScroller").await;
+        self.scroller
+            .then_text("panel-title", "MessageScroller")
+            .await;
         self.scroller
             .then_text(
                 "panel-description",

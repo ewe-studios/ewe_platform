@@ -359,6 +359,126 @@ mod macos_live {
             .unwrap_or_else(|error| panic!("Wait for {absent_id} closed: {error}"));
     }
 
+    async fn capture_radio_theme_sections(
+        bridge: &mut IosAcceptanceBridge,
+        theme: VisualThemeVariant,
+        mode: VisualRenderMode,
+    ) {
+        let delivery_default = match_element_by_bounds(
+            bridge,
+            "radio-delivery-sec-frame",
+            "delivery-light",
+            theme,
+            mode,
+        )
+        .await;
+        let billing_default = match_element_by_bounds(
+            bridge,
+            "radio-billing-sec-frame",
+            "billing-light",
+            theme,
+            mode,
+        )
+        .await;
+
+        scroll_into_view(bridge, "radio-express").await;
+        bridge
+            .tap("radio-express")
+            .await
+            .expect("Select Express delivery");
+        bridge
+            .wait_settled()
+            .await
+            .expect("Settle Express selection");
+        let delivery_express = match_element_by_bounds(
+            bridge,
+            "radio-delivery-sec-frame",
+            "delivery-express-light",
+            theme,
+            mode,
+        )
+        .await;
+        assert_ne!(
+            delivery_default, delivery_express,
+            "Selecting Express delivery must change the Delivery card visually"
+        );
+
+        scroll_into_view(bridge, "radio-monthly").await;
+        bridge
+            .tap("radio-monthly")
+            .await
+            .expect("Select Monthly billing");
+        bridge
+            .wait_settled()
+            .await
+            .expect("Settle Monthly selection");
+        let billing_monthly = match_element_by_bounds(
+            bridge,
+            "radio-billing-sec-frame",
+            "billing-monthly-light",
+            theme,
+            mode,
+        )
+        .await;
+        assert_ne!(
+            billing_default, billing_monthly,
+            "Selecting Monthly billing must change the Billing card visually"
+        );
+
+        capture_radio_size_variants(bridge, theme, mode).await;
+
+        scroll_into_view(bridge, "radio-reset").await;
+        bridge
+            .tap("radio-reset")
+            .await
+            .expect("Restore Radio defaults");
+        bridge.wait_settled().await.expect("Settle Radio reset");
+    }
+
+    async fn capture_radio_size_variants(
+        bridge: &mut IosAcceptanceBridge,
+        theme: VisualThemeVariant,
+        mode: VisualRenderMode,
+    ) {
+        tap_and_wait_present(bridge, "radio-size", "radio-size-choices").await;
+        match_element_by_bounds(bridge, "radio-size-choices", "size-menu-light", theme, mode).await;
+        tap_and_wait_absent(bridge, "radio-size-xsmall", "radio-size-choices").await;
+        let xsmall_crop = match_element_by_bounds(
+            bridge,
+            "radio-delivery-sec-frame",
+            "size-xsmall-light",
+            theme,
+            mode,
+        )
+        .await;
+
+        tap_and_wait_present(bridge, "radio-size", "radio-size-choices").await;
+        tap_and_wait_absent(bridge, "radio-size-small", "radio-size-choices").await;
+        match_element_by_bounds(
+            bridge,
+            "radio-delivery-sec-frame",
+            "size-small-light",
+            theme,
+            mode,
+        )
+        .await;
+
+        tap_and_wait_present(bridge, "radio-size", "radio-size-choices").await;
+        tap_and_wait_absent(bridge, "radio-size-large", "radio-size-choices").await;
+        let large_crop = match_element_by_bounds(
+            bridge,
+            "radio-delivery-sec-frame",
+            "size-large-light",
+            theme,
+            mode,
+        )
+        .await;
+        assert_ne!(
+            xsmall_crop, large_crop,
+            "XSmall and Large Radio layouts must differ visually"
+        );
+    }
+
     #[test]
     fn radio_ios_capture_sections() {
         let visual_driver = IosVisualDriver::default();
@@ -382,122 +502,7 @@ mod macos_live {
                         scroll_to_top(&mut bridge).await;
                     }
                     select_theme_variant(&mut bridge, theme).await;
-
-                    let delivery_default = match_element_by_bounds(
-                        &mut bridge,
-                        "radio-delivery-sec-frame",
-                        "delivery-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-                    let billing_default = match_element_by_bounds(
-                        &mut bridge,
-                        "radio-billing-sec-frame",
-                        "billing-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-
-                    scroll_into_view(&mut bridge, "radio-express").await;
-                    bridge
-                        .tap("radio-express")
-                        .await
-                        .expect("Select Express delivery");
-                    bridge
-                        .wait_settled()
-                        .await
-                        .expect("Settle Express selection");
-                    let delivery_express = match_element_by_bounds(
-                        &mut bridge,
-                        "radio-delivery-sec-frame",
-                        "delivery-express-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-                    assert_ne!(
-                        delivery_default, delivery_express,
-                        "Selecting Express delivery must change the Delivery card visually"
-                    );
-
-                    scroll_into_view(&mut bridge, "radio-monthly").await;
-                    bridge
-                        .tap("radio-monthly")
-                        .await
-                        .expect("Select Monthly billing");
-                    bridge
-                        .wait_settled()
-                        .await
-                        .expect("Settle Monthly selection");
-                    let billing_monthly = match_element_by_bounds(
-                        &mut bridge,
-                        "radio-billing-sec-frame",
-                        "billing-monthly-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-                    assert_ne!(
-                        billing_default, billing_monthly,
-                        "Selecting Monthly billing must change the Billing card visually"
-                    );
-
-                    tap_and_wait_present(&mut bridge, "radio-size", "radio-size-choices").await;
-                    match_element_by_bounds(
-                        &mut bridge,
-                        "radio-size-choices",
-                        "size-menu-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-                    tap_and_wait_absent(&mut bridge, "radio-size-xsmall", "radio-size-choices")
-                        .await;
-                    let xsmall_crop = match_element_by_bounds(
-                        &mut bridge,
-                        "radio-delivery-sec-frame",
-                        "size-xsmall-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-
-                    tap_and_wait_present(&mut bridge, "radio-size", "radio-size-choices").await;
-                    tap_and_wait_absent(&mut bridge, "radio-size-small", "radio-size-choices")
-                        .await;
-                    match_element_by_bounds(
-                        &mut bridge,
-                        "radio-delivery-sec-frame",
-                        "size-small-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-
-                    tap_and_wait_present(&mut bridge, "radio-size", "radio-size-choices").await;
-                    tap_and_wait_absent(&mut bridge, "radio-size-large", "radio-size-choices")
-                        .await;
-                    let large_crop = match_element_by_bounds(
-                        &mut bridge,
-                        "radio-delivery-sec-frame",
-                        "size-large-light",
-                        theme,
-                        mode,
-                    )
-                    .await;
-                    assert_ne!(
-                        xsmall_crop, large_crop,
-                        "XSmall and Large Radio layouts must differ visually"
-                    );
-
-                    scroll_into_view(&mut bridge, "radio-reset").await;
-                    bridge
-                        .tap("radio-reset")
-                        .await
-                        .expect("Restore Radio defaults");
-                    bridge.wait_settled().await.expect("Settle Radio reset");
+                    capture_radio_theme_sections(&mut bridge, theme, mode).await;
                 }
 
                 bridge

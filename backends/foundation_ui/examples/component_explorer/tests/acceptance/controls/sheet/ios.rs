@@ -23,6 +23,55 @@ impl IosSheet<'_> {
         let _ = self.driver.wait_settled().await;
         true
     }
+    async fn tap_and_wait_present(&mut self, trigger: &str, target: &str, desc: &str) -> bool {
+        if self.driver.tap(trigger).await.is_err() {
+            return false;
+        }
+        let _ = self
+            .driver
+            .wait_for_element(target, desc, |s| s.exists)
+            .await;
+        true
+    }
+
+    async fn tap_and_wait_absent(&mut self, trigger: &str, target: &str, desc: &str) -> bool {
+        if self.driver.tap(trigger).await.is_err() {
+            return false;
+        }
+        let _ = self
+            .driver
+            .wait_for_element(target, desc, |s| !s.exists)
+            .await;
+        true
+    }
+
+    async fn type_and_submit(&mut self, id: &str, text: &str) -> bool {
+        let ok = self.driver.type_text(id, text).await.is_ok();
+        let _ = self.driver.press_key("enter").await;
+        let _ = self.driver.wait_settled().await;
+        ok
+    }
+    async fn search_food(&mut self, query: &str) -> bool {
+        let ok = self
+            .driver
+            .type_text("sheet-food-search", query)
+            .await
+            .is_ok();
+        let _ = self.driver.press_key("enter").await;
+        let _ = self
+            .driver
+            .wait_for_elements(
+                &["sheet-food-row-0", "sheet-food-empty"],
+                "food list updates after search",
+                |states| {
+                    let first_hidden = states.first().is_some_and(|s| !s.exists);
+                    let empty_shown = states.get(1).is_some_and(|s| s.exists);
+                    first_hidden || empty_shown
+                },
+            )
+            .await;
+        ok
+    }
 }
 
 impl SheetPanel for IosSheet<'_> {
@@ -30,165 +79,75 @@ impl SheetPanel for IosSheet<'_> {
         match input {
             Input::OpenSheetPanel => self.driver.open_panel("Sheet").await.is_ok(),
             Input::OpenOptions => {
-                if self.driver.tap("sheet-options").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element(
-                        "sheet-option-overlay-closable",
-                        "sheet options menu appears",
-                        |s| s.exists,
-                    )
-                    .await;
-                true
+                self.tap_and_wait_present(
+                    "sheet-options",
+                    "sheet-option-overlay-closable",
+                    "sheet options menu appears",
+                )
+                .await
             }
             Input::ToggleOverlayClosable => self.tap_id("sheet-option-overlay-closable").await,
-            Input::OpenLeft => {
-                if self.driver.tap("sheet-open-left").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-panel", "left sheet opens", |s| s.exists)
-                    .await;
-                true
-            }
-            Input::OpenTop => {
-                if self.driver.tap("sheet-open-top").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-panel", "top sheet opens", |s| s.exists)
-                    .await;
-                true
-            }
-            Input::OpenRight => {
-                if self.driver.tap("sheet-open-right").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-panel", "right sheet opens", |s| s.exists)
-                    .await;
-                true
-            }
-            Input::OpenBottom => {
-                if self.driver.tap("sheet-open-bottom").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-panel", "bottom sheet opens", |s| s.exists)
-                    .await;
-                true
-            }
-            Input::OpenScrollable => {
-                if self.driver.tap("sheet-open-scrollable").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-panel", "scrollable sheet opens", |s| s.exists)
-                    .await;
-                true
-            }
-            Input::TypeName(text) => {
-                let ok = self
-                    .driver
-                    .type_text("sheet-name-input", text)
+            Input::OpenLeft
+            | Input::OpenTop
+            | Input::OpenRight
+            | Input::OpenBottom
+            | Input::OpenScrollable => {
+                let (trigger, desc) = match input {
+                    Input::OpenLeft => ("sheet-open-left", "left sheet opens"),
+                    Input::OpenTop => ("sheet-open-top", "top sheet opens"),
+                    Input::OpenRight => ("sheet-open-right", "right sheet opens"),
+                    Input::OpenBottom => ("sheet-open-bottom", "bottom sheet opens"),
+                    _ => ("sheet-open-scrollable", "scrollable sheet opens"),
+                };
+                self.tap_and_wait_present(trigger, "sheet-panel", desc)
                     .await
-                    .is_ok();
-                let _ = self.driver.press_key("enter").await;
-                let _ = self.driver.wait_settled().await;
-                ok
             }
-            Input::SearchFood(query) => {
-                let ok = self
-                    .driver
-                    .type_text("sheet-food-search", query)
-                    .await
-                    .is_ok();
-                let _ = self.driver.press_key("enter").await;
-                let _ = self
-                    .driver
-                    .wait_for_elements(
-                        &["sheet-food-row-0", "sheet-food-empty"],
-                        "food list updates after search",
-                        |states| {
-                            let first_hidden = states.first().is_some_and(|s| !s.exists);
-                            let empty_shown = states.get(1).is_some_and(|s| s.exists);
-                            first_hidden || empty_shown
-                        },
-                    )
-                    .await;
-                ok
-            }
+            Input::TypeName(text) => self.type_and_submit("sheet-name-input", text).await,
+            Input::SearchFood(query) => self.search_food(query).await,
             Input::SelectSushi => {
-                if self.driver.tap("sheet-food-row-43").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element(
-                        "sheet-food-check-43",
-                        "selected food checkmark appears",
-                        |s| s.exists,
-                    )
-                    .await;
-                true
+                self.tap_and_wait_present(
+                    "sheet-food-row-43",
+                    "sheet-food-check-43",
+                    "selected food checkmark appears",
+                )
+                .await
             }
             Input::LikeSushi => self.tap_id("sheet-food-like-43").await,
             Input::TestNotification => {
-                if self.driver.tap("sheet-test-notification").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-notice-1", "sheet notice 1 appears", |s| s.exists)
-                    .await;
-                true
+                self.tap_and_wait_present(
+                    "sheet-test-notification",
+                    "sheet-notice-1",
+                    "sheet notice 1 appears",
+                )
+                .await
             }
             Input::OpenConfirmDialog => {
-                if self.driver.tap("sheet-open-confirm-dialog").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-confirm-ok", "confirm dialog appears", |s| s.exists)
-                    .await;
-                true
+                self.tap_and_wait_present(
+                    "sheet-open-confirm-dialog",
+                    "sheet-confirm-ok",
+                    "confirm dialog appears",
+                )
+                .await
             }
             Input::ConfirmOk => {
-                if self.driver.tap("sheet-confirm-ok").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-notice-3", "confirm ok notice appears", |s| s.exists)
-                    .await;
-                true
+                self.tap_and_wait_present(
+                    "sheet-confirm-ok",
+                    "sheet-notice-3",
+                    "confirm ok notice appears",
+                )
+                .await
             }
             Input::ConfirmSheet => {
-                if self.driver.tap("sheet-confirm").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-panel", "sheet closes after confirm", |s| !s.exists)
-                    .await;
-                true
+                self.tap_and_wait_absent(
+                    "sheet-confirm",
+                    "sheet-panel",
+                    "sheet closes after confirm",
+                )
+                .await
             }
             Input::CancelSheet => {
-                if self.driver.tap("sheet-cancel").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-panel", "sheet closes after cancel", |s| !s.exists)
-                    .await;
-                true
+                self.tap_and_wait_absent("sheet-cancel", "sheet-panel", "sheet closes after cancel")
+                    .await
             }
             Input::PressEscape => {
                 let ok = self.driver.press_key("escape").await.is_ok();
@@ -201,25 +160,14 @@ impl SheetPanel for IosSheet<'_> {
                 let _ = self.driver.wait_settled().await;
                 ok
             }
-            Input::FocusDraftAndType(text) => {
-                let ok = self
-                    .driver
-                    .type_text("sheet-focus-input", text)
-                    .await
-                    .is_ok();
-                let _ = self.driver.press_key("enter").await;
-                let _ = self.driver.wait_settled().await;
-                ok
-            }
+            Input::FocusDraftAndType(text) => self.type_and_submit("sheet-focus-input", text).await,
             Input::TestAction => {
-                if self.driver.tap("sheet-test-action").await.is_err() {
-                    return false;
-                }
-                let _ = self
-                    .driver
-                    .wait_for_element("sheet-notice-1", "test action notice appears", |s| s.exists)
-                    .await;
-                true
+                self.tap_and_wait_present(
+                    "sheet-test-action",
+                    "sheet-notice-1",
+                    "test action notice appears",
+                )
+                .await
             }
         }
     }

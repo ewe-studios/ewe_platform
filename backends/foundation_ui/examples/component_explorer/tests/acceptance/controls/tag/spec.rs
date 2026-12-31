@@ -1,7 +1,7 @@
 //! Readers can identify danger in either tag style.
 
 use super::{dsl::TagDsl, protocol::TagReader};
-use ewe_specs::{AsyncFixture, scenario, specification};
+use ewe_specs::{scenario, specification, AsyncFixture};
 
 pub(super) struct TagSpec<'a, F: AsyncFixture> {
     tags: TagDsl<'a, F::ProtocolDriver>,

@@ -71,7 +71,10 @@ impl TooltipSession {
         }
     }
 
-    fn run<R: Send + 'static>(&self, f: impl FnOnce(&mut HeadlessDesktop) -> R + Send + 'static) -> R {
+    fn run<R: Send + 'static>(
+        &self,
+        f: impl FnOnce(&mut HeadlessDesktop) -> R + Send + 'static,
+    ) -> R {
         let (reply_tx, reply_rx) = mpsc::channel();
         self.tx
             .as_ref()

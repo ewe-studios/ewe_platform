@@ -4,8 +4,8 @@ use foundation_core::valtron::valtron_test;
 
 use crate::{
     button::variants::protocol::{
-        ADDITIONAL_ACTIONS, ButtonSize, Control, Example, GalleryOption, GroupChoice, PROGRESS,
-        SIZES, VARIANTS, Variant,
+        ButtonSize, Control, Example, GalleryOption, GroupChoice, Variant, ADDITIONAL_ACTIONS,
+        PROGRESS, SIZES, VARIANTS,
     },
     simulated_button::{Rect, ReferenceGallery, ReviewWindow, Section},
 };

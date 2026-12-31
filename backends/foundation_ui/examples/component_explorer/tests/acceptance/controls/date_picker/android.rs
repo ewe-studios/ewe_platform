@@ -87,8 +87,7 @@ impl AndroidDatePicker {
             Start::FilteredGallery => {
                 let is_mobile_host = driver
                     .dump_hierarchy()
-                    .ok()
-                    .is_some_and(|tree| tree.by_id("mobile-catalog-search").is_some());
+                    .is_ok_and(|tree| tree.by_id("mobile-catalog-search").is_some());
                 if is_mobile_host {
                     driver.open_component("DatePicker").unwrap_or_else(|error| {
                         panic!("Open DatePicker panel on Android mobile host: {error}")

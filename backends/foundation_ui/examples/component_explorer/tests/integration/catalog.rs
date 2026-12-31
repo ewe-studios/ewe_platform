@@ -298,11 +298,9 @@ async fn settings_and_forms_cards_open_exact_details_and_keep_the_filter() {
         tap(&core, &mut store, "gallery-category").await;
         tap(&core, &mut store, &format!("category-{category}")).await;
         for key in expected {
-            assert!(
-                active_component_cards(&store)
-                    .iter()
-                    .any(|active| active == key)
-            );
+            assert!(active_component_cards(&store)
+                .iter()
+                .any(|active| active == key));
             assert_eq!(
                 named(&store, &format!("gallery-preview-{key}"))["kind"],
                 "STACK"

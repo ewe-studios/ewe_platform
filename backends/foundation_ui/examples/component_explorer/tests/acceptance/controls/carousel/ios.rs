@@ -12,9 +12,9 @@ const MAX_VIEWPORT_HEIGHT: f64 = 860.0;
 
 #[derive(Clone, Copy)]
 enum IosScenario {
-    HorizontalSwipe,
-    VerticalSwipe,
-    LoopingAndControlledSwipe,
+    Horizontal,
+    Vertical,
+    LoopingAndControlled,
 }
 
 struct IosCarousel<'a> {
@@ -99,7 +99,7 @@ impl IosCarousel<'_> {
 
     async fn run(&mut self, scenario: IosScenario) {
         match scenario {
-            IosScenario::HorizontalSwipe => {
+            IosScenario::Horizontal => {
                 assert!(
                     self.scroll_to_element("carousel-horizontal").await,
                     "Locate carousel-horizontal"
@@ -123,7 +123,7 @@ impl IosCarousel<'_> {
                 self.wait_enabled("carousel-horizontal-previous", false)
                     .await;
             }
-            IosScenario::VerticalSwipe => {
+            IosScenario::Vertical => {
                 assert!(
                     self.scroll_to_element("carousel-vertical").await,
                     "Locate carousel-vertical"
@@ -144,7 +144,7 @@ impl IosCarousel<'_> {
                 self.swipe("carousel-vertical", "left").await;
                 self.wait_enabled("carousel-vertical-previous", false).await;
             }
-            IosScenario::LoopingAndControlledSwipe => {
+            IosScenario::LoopingAndControlled => {
                 assert!(
                     self.scroll_to_element("carousel-controlled").await,
                     "Locate carousel-controlled"
@@ -209,17 +209,17 @@ macro_rules! ios_carousel_scenarios {
 
             #[valtron_test]
             fn horizontal_swipe_and_cross_axis_guard() {
-                run_ios_case($mode, IosScenario::HorizontalSwipe);
+                run_ios_case($mode, IosScenario::Horizontal);
             }
 
             #[valtron_test]
             fn vertical_swipe_and_cross_axis_guard() {
-                run_ios_case($mode, IosScenario::VerticalSwipe);
+                run_ios_case($mode, IosScenario::Vertical);
             }
 
             #[valtron_test]
             fn looping_and_controlled_bi_directional_swipe() {
-                run_ios_case($mode, IosScenario::LoopingAndControlledSwipe);
+                run_ios_case($mode, IosScenario::LoopingAndControlled);
             }
         }
     };

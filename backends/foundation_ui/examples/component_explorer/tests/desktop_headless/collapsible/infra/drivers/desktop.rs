@@ -1,6 +1,6 @@
 //! Drive the mounted desktop by its visible controls.
 use crate::collapsible::protocol::*;
-use foundation_ui_native::desktop::{HeadlessDesktop, px, size};
+use foundation_ui_native::desktop::{px, size, HeadlessDesktop};
 
 pub(in crate::collapsible) struct Desktop(HeadlessDesktop);
 

@@ -1,10 +1,6 @@
 //! Register each `List` acceptance scenario in both desktop delivery modes.
 
-use super::{
-    infra::SimulatedList,
-    protocol::ListFixture,
-    spec::ListSpec,
-};
+use super::{infra::SimulatedList, protocol::ListFixture, spec::ListSpec};
 use foundation_core::valtron::{block_on_future_scoped, valtron_test};
 
 macro_rules! register_delivery_modes {

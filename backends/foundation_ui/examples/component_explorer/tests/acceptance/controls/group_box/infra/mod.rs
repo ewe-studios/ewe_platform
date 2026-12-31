@@ -79,9 +79,9 @@ impl GroupBoxPanel for DesktopGroupBox {
     fn modal_open(&mut self) -> impl Future<Output = bool> {
         let open = self.app.current_accessibility_tree().is_some_and(|tree| {
             serde_json::from_str::<serde_json::Value>(&tree).is_ok_and(|json| {
-                json["nodes"]
-                    .as_object()
-                    .is_some_and(|nodes| nodes.values().any(|node| node["aria"]["role"] == "Dialog"))
+                json["nodes"].as_object().is_some_and(|nodes| {
+                    nodes.values().any(|node| node["aria"]["role"] == "Dialog")
+                })
             })
         });
         ready(open)

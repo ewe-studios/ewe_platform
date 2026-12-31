@@ -153,6 +153,52 @@ impl IosRadio<'_> {
             None
         }
     }
+    async fn activate_choice(&mut self, choice: Choice) -> bool {
+        let id = choice_name(choice);
+        if !self.scroll_to_element(id).await {
+            return false;
+        }
+        let Ok(state) = self.driver.read_element(id).await else {
+            return false;
+        };
+        if !state.exists || !state.enabled || self.driver.tap(id).await.is_err() {
+            return false;
+        }
+        let _ = self.driver.wait_settled().await;
+        self.driver
+            .wait_for_element(id, &format!("{id} selected"), Self::is_selected)
+            .await
+            .is_ok()
+    }
+
+    async fn activate_size(&mut self, size: Size) -> bool {
+        let id = size_name(size);
+        let open = match self.driver.read_element(id).await {
+            Ok(state) if state.exists => true,
+            _ => {
+                if !self.scroll_to_element("radio-size").await {
+                    return false;
+                }
+                self.driver.tap("radio-size").await.is_ok()
+                    && self
+                        .driver
+                        .wait_for_element(id, &format!("{id} visible"), |s| s.exists)
+                        .await
+                        .is_ok()
+            }
+        };
+        if !open || !self.scroll_to_element(id).await || self.driver.tap(id).await.is_err() {
+            return false;
+        }
+        let _ = self.driver.wait_settled().await;
+        let expected = size_label(size);
+        self.driver
+            .wait_for_element("radio-size", expected, |state| {
+                state.exists && state.label.trim() == expected
+            })
+            .await
+            .is_ok()
+    }
 }
 
 impl RadioPanel for IosRadio<'_> {
@@ -207,55 +253,8 @@ impl RadioPanel for IosRadio<'_> {
                 let _ = self.driver.wait_settled().await;
                 true
             }
-            Control::Choice(choice) => {
-                let id = choice_name(choice);
-                if !self.scroll_to_element(id).await {
-                    return false;
-                }
-                let Ok(state) = self.driver.read_element(id).await else {
-                    return false;
-                };
-                if !state.exists || !state.enabled {
-                    return false;
-                }
-                if self.driver.tap(id).await.is_err() {
-                    return false;
-                }
-                let _ = self.driver.wait_settled().await;
-                self.driver
-                    .wait_for_element(id, &format!("{id} selected"), Self::is_selected)
-                    .await
-                    .is_ok()
-            }
-            Control::Size(size) => {
-                let id = size_name(size);
-                let open = match self.driver.read_element(id).await {
-                    Ok(state) if state.exists => true,
-                    _ => {
-                        if !self.scroll_to_element("radio-size").await {
-                            return false;
-                        }
-                        self.driver.tap("radio-size").await.is_ok()
-                            && self
-                                .driver
-                                .wait_for_element(id, &format!("{id} visible"), |s| s.exists)
-                                .await
-                                .is_ok()
-                    }
-                };
-                if !open || !self.scroll_to_element(id).await || self.driver.tap(id).await.is_err()
-                {
-                    return false;
-                }
-                let _ = self.driver.wait_settled().await;
-                let expected = size_label(size);
-                self.driver
-                    .wait_for_element("radio-size", expected, |state| {
-                        state.exists && state.label.trim() == expected
-                    })
-                    .await
-                    .is_ok()
-            }
+            Control::Choice(choice) => self.activate_choice(choice).await,
+            Control::Size(size) => self.activate_size(size).await,
             Control::Back => {
                 if self.driver.go_back().await.is_err() {
                     return false;
@@ -337,7 +336,7 @@ impl RadioPanel for IosRadio<'_> {
                 .as_ref()
                 .filter(|item| item.exists)
                 .map(|item| !item.enabled);
-            if let Some(ref item) = state.as_ref().filter(|item| item.exists) {
+            if let Some(item) = state.as_ref().filter(|item| item.exists) {
                 let expected = choice_label(choice);
                 let label = item.label.trim();
                 let name = if label.is_empty() || label.starts_with(expected) {
@@ -375,8 +374,7 @@ impl RadioPanel for IosRadio<'_> {
             .await
             .ok()
             .filter(|state| state.exists)
-            .and_then(|state| state.frame)
-            .or_else(|| None);
+            .and_then(|state| state.frame);
         let fallback_frame = if panel_frame.is_some() {
             panel_frame
         } else {
@@ -430,9 +428,9 @@ impl RadioPanel for IosRadio<'_> {
             .unwrap_or_else(|_| unreachable!("Three delivery descriptions"))
     }
 
-    async fn focus(&mut self) -> Option<Focus> {
+    fn focus(&mut self) -> impl std::future::Future<Output = Option<Focus>> {
         // IosElementState does not report keyboard focus; never synthesize local focus state.
-        None
+        std::future::ready(None)
     }
 
     async fn preview_express_checked(&mut self) -> Option<bool> {

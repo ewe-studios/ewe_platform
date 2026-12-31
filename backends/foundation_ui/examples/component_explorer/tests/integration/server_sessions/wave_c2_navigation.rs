@@ -90,7 +90,10 @@ impl Session {
             .server
             .dispatch_request(&self.panel.connection, signed_action(&reference, input))
             .await;
-        assert!(self.panel.view.receive(&reply), "Apply {event_name} on {id}");
+        assert!(
+            self.panel.view.receive(&reply),
+            "Apply {event_name} on {id}"
+        );
         self.frames.push(reply);
     }
 }
@@ -158,8 +161,14 @@ async fn signed_separator_delivers_static_variants_without_interactive_actions()
         "separator-context-v2",
     ] {
         let node = named(&first.panel.view, rule_id);
-        assert!(node["actions"]["TAP"].is_null(), "{rule_id} has no tap action");
-        assert!(node["actions"]["CHANGE"].is_null(), "{rule_id} has no change action");
+        assert!(
+            node["actions"]["TAP"].is_null(),
+            "{rule_id} has no tap action"
+        );
+        assert!(
+            node["actions"]["CHANGE"].is_null(),
+            "{rule_id} has no change action"
+        );
     }
 }
 
@@ -235,20 +244,26 @@ async fn signed_shell_updates_quotes_watches_summary_and_motion_independently() 
     );
 
     first.tap("shell-rust-pause").await;
-    assert_eq!(named(&first.panel.view, "shell-rust-pause")["text"], "Resume");
-    assert_eq!(named(&second.panel.view, "shell-rust-pause")["text"], "Pause");
+    assert_eq!(
+        named(&first.panel.view, "shell-rust-pause")["text"],
+        "Resume"
+    );
+    assert_eq!(
+        named(&second.panel.view, "shell-rust-pause")["text"],
+        "Pause"
+    );
 
     first.tap("shell-feed-timer-step").await;
-    assert_eq!(named(&first.panel.view, "shell-rust-tick")["text"], "tick 0");
+    assert_eq!(
+        named(&first.panel.view, "shell-rust-tick")["text"],
+        "tick 0"
+    );
     assert_eq!(named(&first.panel.view, "shell-js-tick")["text"], "tick 1");
     assert_eq!(
         named(&first.panel.view, "shell-js-row-0-last")["text"],
         "214.46"
     );
-    assert_eq!(
-        named(&second.panel.view, "shell-js-tick")["text"],
-        "tick 0"
-    );
+    assert_eq!(named(&second.panel.view, "shell-js-tick")["text"], "tick 0");
 
     first.tap("shell-feed-off").await;
     assert_eq!(

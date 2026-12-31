@@ -26,7 +26,10 @@ impl<'a, P: ScrollbarPanel> ScrollbarSpec<'a, P> {
         assert!((frame.height - 1162.0).abs() <= 2.0);
         for index in 0..=23 {
             self.steps
-                .expect_text(&format!("scrollbar-row-{index}-label"), &format!("Item {index}"))
+                .expect_text(
+                    &format!("scrollbar-row-{index}-label"),
+                    &format!("Item {index}"),
+                )
                 .await;
         }
         assert!(!self.steps.has_node("scrollbar-row-24-label").await);
@@ -46,21 +49,49 @@ impl<'a, P: ScrollbarPanel> ScrollbarSpec<'a, P> {
             .await;
 
         self.steps.click("scrollbar-opt-dataset").await;
-        assert_eq!(self.steps.checked("scrollbar-dataset-standard").await, Some(true));
-        assert_eq!(self.steps.checked("scrollbar-dataset-wide").await, Some(false));
-        assert_eq!(self.steps.checked("scrollbar-dataset-stress").await, Some(false));
-        assert_eq!(self.steps.checked("scrollbar-dataset-short").await, Some(false));
+        assert_eq!(
+            self.steps.checked("scrollbar-dataset-standard").await,
+            Some(true)
+        );
+        assert_eq!(
+            self.steps.checked("scrollbar-dataset-wide").await,
+            Some(false)
+        );
+        assert_eq!(
+            self.steps.checked("scrollbar-dataset-stress").await,
+            Some(false)
+        );
+        assert_eq!(
+            self.steps.checked("scrollbar-dataset-short").await,
+            Some(false)
+        );
         let d0 = self.steps.bounds("scrollbar-dataset-standard").await;
         let d1 = self.steps.bounds("scrollbar-dataset-wide").await;
         let d2 = self.steps.bounds("scrollbar-dataset-stress").await;
         let d3 = self.steps.bounds("scrollbar-dataset-short").await;
-        assert!(d0.bottom() <= d1.top + 1.0 && d1.bottom() <= d2.top + 1.0 && d2.bottom() <= d3.top + 1.0);
+        assert!(
+            d0.bottom() <= d1.top + 1.0
+                && d1.bottom() <= d2.top + 1.0
+                && d2.bottom() <= d3.top + 1.0
+        );
 
         self.steps.click("scrollbar-opt-placement").await;
-        assert_eq!(self.steps.checked("scrollbar-placement-top-left").await, Some(false));
-        assert_eq!(self.steps.checked("scrollbar-placement-top-right").await, Some(false));
-        assert_eq!(self.steps.checked("scrollbar-placement-bottom-left").await, Some(false));
-        assert_eq!(self.steps.checked("scrollbar-placement-bottom-right").await, Some(true));
+        assert_eq!(
+            self.steps.checked("scrollbar-placement-top-left").await,
+            Some(false)
+        );
+        assert_eq!(
+            self.steps.checked("scrollbar-placement-top-right").await,
+            Some(false)
+        );
+        assert_eq!(
+            self.steps.checked("scrollbar-placement-bottom-left").await,
+            Some(false)
+        );
+        assert_eq!(
+            self.steps.checked("scrollbar-placement-bottom-right").await,
+            Some(true)
+        );
     }
 
     pub(super) async fn scroll_wide_last_row(&mut self) {
@@ -69,7 +100,9 @@ impl<'a, P: ScrollbarPanel> ScrollbarSpec<'a, P> {
         self.steps.click("scrollbar-opt-dataset").await;
         self.steps.click("scrollbar-dataset-wide").await;
         self.steps.scroll_bottom("scrollbar-rows").await;
-        self.steps.expect_text("scrollbar-row-99-label", "Item 99").await;
+        self.steps
+            .expect_text("scrollbar-row-99-label", "Item 99")
+            .await;
         assert!(!self.steps.has_node("scrollbar-row-100").await);
     }
 
@@ -101,7 +134,10 @@ impl<'a, P: ScrollbarPanel> ScrollbarSpec<'a, P> {
         self.steps.click("scrollbar-dataset-short").await;
         for index in 0..5 {
             self.steps
-                .expect_text(&format!("scrollbar-row-{index}-label"), &format!("Item {index}"))
+                .expect_text(
+                    &format!("scrollbar-row-{index}-label"),
+                    &format!("Item {index}"),
+                )
                 .await;
         }
         assert!(!self.steps.has_node("scrollbar-row-5").await);
@@ -219,14 +255,19 @@ impl<'a, P: ScrollbarPanel> ScrollbarSpec<'a, P> {
         assert!((v.right() - vp.right()).abs() <= 24.0);
         assert!((h.bottom() - vp.bottom()).abs() <= 24.0);
         self.steps.scroll_bottom("scrollbar-rows").await;
-        self.steps.expect_text("scrollbar-row-99-label", "Item 99").await;
+        self.steps
+            .expect_text("scrollbar-row-99-label", "Item 99")
+            .await;
     }
 
     pub(super) async fn headings_and_thumb_axis_isolation(&mut self) {
         self.steps.open().await;
         self.steps.expect_text("panel-title", "Scrollbar").await;
         self.steps
-            .expect_text("panel-description", "Add scrollbar to a scrollable element.")
+            .expect_text(
+                "panel-description",
+                "Add scrollbar to a scrollable element.",
+            )
             .await;
 
         self.steps.click("scrollbar-options").await;
@@ -235,7 +276,9 @@ impl<'a, P: ScrollbarPanel> ScrollbarSpec<'a, P> {
         self.steps.wheel("scrollbar-rows", -200.0, 0.0).await;
         let x_scrolled = self.steps.row_left("scrollbar-row-15").await.unwrap();
         let y_before = self.steps.vertical_offset("scrollbar-rows").await;
-        self.steps.drag_thumb("scrollbar-rows", Axis::Vertical, 120.0).await;
+        self.steps
+            .drag_thumb("scrollbar-rows", Axis::Vertical, 120.0)
+            .await;
         let y_after = self.steps.vertical_offset("scrollbar-rows").await;
         let x_after = self.steps.row_left("scrollbar-row-15").await.unwrap();
         assert!(y_after < y_before, "Vertical drag moves rows vertically");
@@ -257,6 +300,9 @@ impl<'a, P: ScrollbarPanel> ScrollbarSpec<'a, P> {
         self.steps.click("scrollbar-dataset-wide").await;
         self.steps.scroll_right_end("scrollbar-rows").await;
         let wide_right = self.steps.row_left("scrollbar-row-0").await.unwrap();
-        assert!(wide_right < std_right, "Wide travels further left than Standard");
+        assert!(
+            wide_right < std_right,
+            "Wide travels further left than Standard"
+        );
     }
 }

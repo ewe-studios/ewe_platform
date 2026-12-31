@@ -79,11 +79,7 @@ impl HoverCardPanel for DesktopHoverCard {
     }
 
     fn text(&mut self, name: &str) -> impl Future<Output = Option<String>> {
-        ready(
-            self.0
-                .named_text(name)
-                .or_else(|| self.0.hidden_text(name)),
-        )
+        ready(self.0.named_text(name).or_else(|| self.0.hidden_text(name)))
     }
 
     fn bounds(&mut self, name: &str) -> impl Future<Output = Option<Rect>> {

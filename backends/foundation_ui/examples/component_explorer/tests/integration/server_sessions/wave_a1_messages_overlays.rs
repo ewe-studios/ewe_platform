@@ -30,7 +30,8 @@ async fn signed_message_renders_kit_gallery_and_isolates_navigation() {
     assert_eq!(named(&first.view, "msg-action-retry")["text"], "Retry");
     assert!(!has_node(&first.view, "message-sample-draft"));
 
-    let catalog = named_action_at(&first.server, &first.connection, &first.view, "panel-back").await;
+    let catalog =
+        named_action_at(&first.server, &first.connection, &first.view, "panel-back").await;
     assert!(first.view.receive(&catalog));
     assert!(has_node(&first.view, "Message"));
     assert_eq!(named(&second.view, "panel-title")["text"], "Message");
@@ -60,10 +61,7 @@ async fn signed_message_scroller_keeps_sessions_independent_and_rejects_tampered
     tampered.state[0] ^= 0xff;
     let rejected = first
         .server
-        .dispatch_request(
-            &first.connection,
-            signed_action(&submit_action, tampered),
-        )
+        .dispatch_request(&first.connection, signed_action(&submit_action, tampered))
         .await;
     assert_eq!(error_code(&rejected), ErrorCode::StateRejected);
 
@@ -146,7 +144,8 @@ async fn signed_notification_isolates_stacks_and_rejects_invalid_tokens() {
         .to_owned();
     wrong_node.event_name = "tap".into();
     wrong_node.value = "unique".into();
-    wrong_node.node_id = u32::try_from(named(&second.view, "notif-unique")["id"].as_u64().unwrap()).unwrap();
+    wrong_node.node_id =
+        u32::try_from(named(&second.view, "notif-unique")["id"].as_u64().unwrap()).unwrap();
     let invalid = first
         .server
         .dispatch_request(&first.connection, signed_action(&unique_action, wrong_node))

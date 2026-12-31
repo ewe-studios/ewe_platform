@@ -97,9 +97,7 @@ impl SkeletonPanel for DesktopSkeleton {
 
     fn control_count(&mut self) -> impl Future<Output = usize> {
         ready(
-            self.app
-                .displayed_controls("skeleton-text-frame")
-                .len()
+            self.app.displayed_controls("skeleton-text-frame").len()
                 + self.app.displayed_controls("skeleton-card-frame").len(),
         )
     }

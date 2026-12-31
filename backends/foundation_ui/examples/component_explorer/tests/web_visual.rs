@@ -519,14 +519,26 @@ mod browser_visual {
         wait_until_ready(&page);
 
         // Verify navigation to Stories and opening an interactive Dialog story.
-        wait_for_text(&page, "catalog-section-title", "Components");
-        click_id(&page, "catalog-stories");
-        wait_for_text(&page, "catalog-section-title", "Stories");
-        capture_light_and_dark(&page, &out_dir, "interactive-stories-nav");
+        verify_stories_dialog_interaction(&page, &out_dir);
 
-        click_id(&page, "interrupt-draft");
-        wait_for_text(&page, "interrupt-status", "Task in progress");
-        click_id(&page, "interrupt-open");
+        // Return to Components and verify interactive control toggle and theme switch.
+        verify_checkbox_and_dialog_panels(&page, &url, &out_dir);
+
+        verify_theme_toggle_light_from_dark(&page, &out_dir);
+
+        drop(page);
+        browser.close().expect("Close isolated Chromium instance");
+    }
+
+    fn verify_stories_dialog_interaction(page: &Page<'_>, out_dir: &Path) {
+        wait_for_text(page, "catalog-section-title", "Components");
+        click_id(page, "catalog-stories");
+        wait_for_text(page, "catalog-section-title", "Stories");
+        capture_light_and_dark(page, out_dir, "interactive-stories-nav");
+
+        click_id(page, "interrupt-draft");
+        wait_for_text(page, "interrupt-status", "Task in progress");
+        click_id(page, "interrupt-open");
         let dialog = page.locator("#interrupt-dialog");
         block_on_future_scoped(page.wait_for_observation(
             "interrupt dialog opens",
@@ -535,8 +547,8 @@ mod browser_visual {
             || dialog.is_visible().map(|visible| visible.then_some(())),
         ))
         .expect("Open interrupt dialog");
-        capture_light_and_dark(&page, &out_dir, "interactive-dialog-open");
-        click_id(&page, "interrupt-dismiss");
+        capture_light_and_dark(page, out_dir, "interactive-dialog-open");
+        click_id(page, "interrupt-dismiss");
         block_on_future_scoped(page.wait_for_observation(
             "interrupt dialog closes",
             TIMEOUT,
@@ -544,26 +556,27 @@ mod browser_visual {
             || dialog.is_visible().map(|visible| (!visible).then_some(())),
         ))
         .expect("Close interrupt dialog");
-        assert_no_console_or_page_errors(&page, "interactive-dialog-closed");
+        assert_no_console_or_page_errors(page, "interactive-dialog-closed");
+    }
 
-        // Return to Components and verify interactive control toggle and theme switch.
-        page.goto(&url).expect("Return to explorer catalog");
-        wait_until_ready(&page);
-        wait_for_text(&page, "catalog-section-title", "Components");
-        open_panel(&page, "Checkbox");
-        wait_for_text(&page, "checkbox-indeterminate-title", "Indeterminate");
-        wait_for_checked(&page, "checkbox-cargo", false);
-        click_id(&page, "checkbox-all");
-        wait_for_checked(&page, "checkbox-all", true);
-        wait_for_checked(&page, "checkbox-cargo", true);
-        wait_for_checked(&page, "checkbox-main", true);
-        capture_light_and_dark(&page, &out_dir, "interactive-checkbox-toggled");
-        close_panel(&page);
-        assert_no_console_or_page_errors(&page, "interactive-checkbox-closed");
+    fn verify_checkbox_and_dialog_panels(page: &Page<'_>, url: &str, out_dir: &Path) {
+        page.goto(url).expect("Return to explorer catalog");
+        wait_until_ready(page);
+        wait_for_text(page, "catalog-section-title", "Components");
+        open_panel(page, "Checkbox");
+        wait_for_text(page, "checkbox-indeterminate-title", "Indeterminate");
+        wait_for_checked(page, "checkbox-cargo", false);
+        click_id(page, "checkbox-all");
+        wait_for_checked(page, "checkbox-all", true);
+        wait_for_checked(page, "checkbox-cargo", true);
+        wait_for_checked(page, "checkbox-main", true);
+        capture_light_and_dark(page, out_dir, "interactive-checkbox-toggled");
+        close_panel(page);
+        assert_no_console_or_page_errors(page, "interactive-checkbox-closed");
 
         // Verify the Dialog component panel opens and closes via browser click in Server mode.
-        open_panel(&page, "Dialog");
-        click_id(&page, "dialog-open");
+        open_panel(page, "Dialog");
+        click_id(page, "dialog-open");
         let panel_dialog = page.locator("#dialog-modal");
         block_on_future_scoped(page.wait_for_observation(
             "component dialog opens",
@@ -576,7 +589,7 @@ mod browser_visual {
             },
         ))
         .expect("Open Dialog component panel modal");
-        click_id(&page, "dialog-close");
+        click_id(page, "dialog-close");
         block_on_future_scoped(page.wait_for_observation(
             "component dialog closes",
             TIMEOUT,
@@ -588,13 +601,8 @@ mod browser_visual {
             },
         ))
         .expect("Close Dialog component panel modal");
-        close_panel(&page);
-        assert_no_console_or_page_errors(&page, "interactive-dialog-panel-closed");
-
-        verify_theme_toggle_light_from_dark(&page, &out_dir);
-
-        drop(page);
-        browser.close().expect("Close isolated Chromium instance");
+        close_panel(page);
+        assert_no_console_or_page_errors(page, "interactive-dialog-panel-closed");
     }
 
     fn verify_theme_toggle_light_from_dark(page: &Page<'_>, out_dir: &Path) {

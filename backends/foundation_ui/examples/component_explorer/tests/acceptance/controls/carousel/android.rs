@@ -9,9 +9,9 @@ const ANDROID_SCROLL_STEPS: usize = 6;
 
 #[derive(Clone, Copy)]
 enum AndroidScenario {
-    HorizontalSwipe,
-    VerticalSwipe,
-    LoopingAndControlledSwipe,
+    Horizontal,
+    Vertical,
+    LoopingAndControlled,
 }
 
 struct AndroidCarousel {
@@ -63,7 +63,7 @@ impl AndroidCarousel {
 
     fn swipe_horizontal(&self, bounds: AndroidBounds, left_to_next: bool) {
         let (_, y) = bounds.center();
-        let inset = ((bounds.width() as f32) * 0.15).round() as i32;
+        let inset = (bounds.width() * 15 + 50) / 100;
         let left_x = bounds.left + inset.max(16);
         let right_x = bounds.right - inset.max(16);
         let (x1, x2) = if left_to_next {
@@ -80,7 +80,7 @@ impl AndroidCarousel {
 
     fn swipe_vertical(&self, bounds: AndroidBounds, up_to_next: bool) {
         let (x, _) = bounds.center();
-        let inset = ((bounds.height() as f32) * 0.15).round() as i32;
+        let inset = (bounds.height() * 15 + 50) / 100;
         let top_y = bounds.top + inset.max(16);
         let bottom_y = bounds.bottom - inset.max(16);
         let (y1, y2) = if up_to_next {
@@ -113,7 +113,7 @@ impl AndroidCarousel {
 
     fn run(self, scenario: AndroidScenario) {
         match scenario {
-            AndroidScenario::HorizontalSwipe => {
+            AndroidScenario::Horizontal => {
                 let track = self.ensure_visible("carousel-horizontal");
                 self.wait_present("carousel-horizontal-slide-1");
                 self.wait_absent("carousel-horizontal-slide-2");
@@ -133,7 +133,7 @@ impl AndroidCarousel {
                 self.wait_present("carousel-horizontal-slide-1");
                 self.wait_absent("carousel-horizontal-slide-2");
             }
-            AndroidScenario::VerticalSwipe => {
+            AndroidScenario::Vertical => {
                 let track = self.ensure_visible("carousel-vertical");
                 self.wait_present("carousel-vertical-slide-1");
                 self.wait_present("carousel-vertical-slide-2");
@@ -156,7 +156,7 @@ impl AndroidCarousel {
                 self.wait_present("carousel-vertical-slide-2");
                 self.wait_absent("carousel-vertical-slide-3");
             }
-            AndroidScenario::LoopingAndControlledSwipe => {
+            AndroidScenario::LoopingAndControlled => {
                 let looped = self.ensure_visible("carousel-looped");
                 self.wait_present("carousel-looped-slide-1");
                 self.swipe_horizontal(looped.bounds, false);
@@ -197,17 +197,17 @@ macro_rules! android_carousel_scenarios {
 
             #[valtron_test]
             fn horizontal_swipe_and_cross_axis_guard() {
-                run_android_case($mode, AndroidScenario::HorizontalSwipe);
+                run_android_case($mode, AndroidScenario::Horizontal);
             }
 
             #[valtron_test]
             fn vertical_swipe_and_cross_axis_guard() {
-                run_android_case($mode, AndroidScenario::VerticalSwipe);
+                run_android_case($mode, AndroidScenario::Vertical);
             }
 
             #[valtron_test]
             fn looping_and_controlled_bi_directional_swipe() {
-                run_android_case($mode, AndroidScenario::LoopingAndControlledSwipe);
+                run_android_case($mode, AndroidScenario::LoopingAndControlled);
             }
         }
     };
