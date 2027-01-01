@@ -19,6 +19,7 @@ http.workspace = true
 
 foundation_core = { path = "../foundation_core", version = "0.0.28" }
 foundation_context = { path = "../foundation_context", version = "0.0.6" }
+foundation_logging = { path = "../foundation_logging", version = "0.0.4", default-features = false }
 foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
 # RNG/entropy from foundation_compact's vendored path (no upstream rand/getrandom
 # → wasm-clean). std is followed from this crate's `std` feature.
@@ -120,6 +121,7 @@ new_mime_guess = { workspace = true }
 # Feature 04 TLS regression tests build a slow rustls server, which needs the
 # same `Zeroizing` wrapper the crate's `RustlsAcceptor::from_pem` takes.
 zeroize = { workspace = true }
+proptest = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 foundation_testing = { path = "../foundation_testing" }
@@ -246,6 +248,12 @@ required-features = ["wasm-fetch"]
 name = "webtransport"
 path = "tests/webtransport/mod.rs"
 required-features = ["quic"]
+
+# Story 06: Observability, client interceptors, multipart streaming, and SimpleResponse helpers.
+[[test]]
+name = "otel_and_netio"
+path = "tests/otel_and_netio.rs"
+required-features = ["multi"]
 
 [package.metadata.docs.rs]
 # enable one of these as default implementation

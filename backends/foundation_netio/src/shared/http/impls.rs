@@ -3491,6 +3491,96 @@ impl SimpleResponse<SendSafeBody> {
         let Self(status, headers, body, source) = self;
         (status, headers, body, source)
     }
+
+    /// Return true when the response status code is in the `2xx` success range.
+    #[must_use]
+    pub fn is_success(&self) -> bool {
+        let code = self.0.clone().into_usize();
+        (200..300).contains(&code)
+    }
+
+    /// Return `Ok(self)` for a `2xx` status or an error carrying the status code.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::shared::client::body_reader::SimpleResponseError::HttpStatus`]
+    /// when the status code is outside `200..300`.
+    pub fn ensure_success(
+        self,
+    ) -> std::result::Result<Self, crate::shared::client::body_reader::SimpleResponseError> {
+        if self.is_success() {
+            Ok(self)
+        } else {
+            let status = self.0.clone();
+            let code = status.clone().into_usize();
+            Err(
+                crate::shared::client::body_reader::SimpleResponseError::HttpStatus {
+                    status,
+                    code,
+                },
+            )
+        }
+    }
+
+    /// Look up the first header value matching `name` (ASCII case-insensitive).
+    #[must_use]
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.1.iter().find_map(|(k, vals)| {
+            if k.to_string().eq_ignore_ascii_case(name) {
+                vals.first().map(String::as_str)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Consume the response body asynchronously, enforcing a strict `limit` in bytes.
+    ///
+    /// Delegates to [`crate::shared::client::body_reader::collect_bytes_bounded_strict`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::shared::client::body_reader::SimpleResponseError`] when
+    /// the body exceeds `limit` or the stream fails.
+    pub async fn into_bytes_bounded(
+        self,
+        limit: usize,
+    ) -> std::result::Result<Vec<u8>, crate::shared::client::body_reader::SimpleResponseError> {
+        let body = self.take_async_body();
+        crate::shared::client::body_reader::collect_bytes_bounded_strict(body, limit).await
+    }
+
+    /// Consume the response body as UTF-8 text asynchronously, enforcing a strict `limit` in bytes.
+    ///
+    /// Delegates to [`crate::shared::client::body_reader::collect_string_bounded_strict`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::shared::client::body_reader::SimpleResponseError`] when
+    /// the body exceeds `limit`, fails to read, or is invalid UTF-8.
+    pub async fn into_string_bounded(
+        self,
+        limit: usize,
+    ) -> std::result::Result<String, crate::shared::client::body_reader::SimpleResponseError> {
+        let body = self.take_async_body();
+        crate::shared::client::body_reader::collect_string_bounded_strict(body, limit).await
+    }
+
+    /// Consume the response body as JSON asynchronously, enforcing a strict `limit` in bytes.
+    ///
+    /// Delegates to [`crate::shared::client::body_reader::collect_json_bounded_strict`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::shared::client::body_reader::SimpleResponseError`] when
+    /// the body exceeds `limit`, fails to read, or fails JSON deserialization.
+    pub async fn into_json_bounded<T: serde::de::DeserializeOwned>(
+        self,
+        limit: usize,
+    ) -> std::result::Result<T, crate::shared::client::body_reader::SimpleResponseError> {
+        let body = self.take_async_body();
+        crate::shared::client::body_reader::collect_json_bounded_strict(body, limit).await
+    }
 }
 
 pub type Protocol = String;

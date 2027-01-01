@@ -13,8 +13,18 @@ default = []
 tracing = ["dep:tracing", "dep:tracing-subscriber"]
 
 [dependencies]
+async-trait = { workspace = true }
+derive_more = { workspace = true }
+foundation_compact = { workspace = true }
+foundation_context = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 tracing = { workspace = true, optional = true }
-tracing-subscriber = { workspace = true, optional = true, features = ["env-filter"] }
+tracing-subscriber = { workspace = true, optional = true, features = ["env-filter", "json"] }
+
+[dev-dependencies]
+futures-lite = "2"
+proptest = { workspace = true }
 
 [lints]
 workspace = true

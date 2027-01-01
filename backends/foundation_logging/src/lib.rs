@@ -22,6 +22,23 @@
 
 #![cfg_attr(not(feature = "tracing"), allow(unused_macros))]
 
+pub mod config;
+pub mod metrics;
+pub mod otlp;
+pub mod trace;
+
+#[cfg(feature = "tracing")]
+pub use config::build_subscriber_with_writer;
+pub use config::{
+    format_json_event, init_with_config, try_init_with_config, LogConfig, LogFormat, LogInitError,
+};
+pub use metrics::{
+    CounterSample, GaugeSample, HistogramSample, HistogramSnapshot, MetricKey, MetricLabels,
+    MetricsConfig, MetricsRegistry, MetricsSnapshot,
+};
+pub use otlp::{InMemoryOtlpTransport, MetricBatch, OtlpError, OtlpTransport, SpanBatch, SpanRecord};
+pub use trace::{TraceContext, TraceContextError};
+
 /// Log an info message.
 ///
 /// When the `tracing` feature is enabled, this expands to `tracing::info!`.
