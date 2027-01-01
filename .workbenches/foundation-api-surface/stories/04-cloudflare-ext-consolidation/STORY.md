@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-01
+---
+
 # Consolidate Cloudflare Extensions, Hibernation, and D1 Sessions
 
 ## Product goals
