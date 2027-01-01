@@ -6309,6 +6309,7 @@ dependencies = [
  "async-trait",
  "derive_more",
  "foundation_compact",
+ "foundation_connectrpc",
  "foundation_context",
  "foundation_db",
  "foundation_http",

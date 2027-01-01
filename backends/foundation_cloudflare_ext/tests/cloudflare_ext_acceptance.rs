@@ -59,3 +59,8 @@ fn session_batch_executes_all_statements_and_advances_the_bookmark() {
 fn failed_statement_in_a_batch_rolls_back_the_entire_batch() {
     acceptance::scenario_failed_statement_in_batch_rolls_back_entire_batch();
 }
+
+#[test]
+fn d1_session_middleware_propagates_bookmark_end_to_end_on_http_app() {
+    acceptance::scenario_d1_session_middleware_end_to_end_on_http_app();
+}
