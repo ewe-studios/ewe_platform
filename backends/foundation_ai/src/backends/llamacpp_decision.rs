@@ -227,22 +227,25 @@ pub fn build_qwen_decision_prompt(
     );
 
     let mut user_prompt = String::new();
-    user_prompt.push_str("## State\n");
-    match &request.state {
+    let state_envelope = match &request.state {
         DecisionState::Text(text) => {
-            user_prompt.push_str(text);
-            user_prompt.push('\n');
+            let encoded = serde_json::to_string(text).map_err(|err| {
+                DecisionError::Validation(format!("failed to serialize text decision state: {err}"))
+            })?;
+            format!("{{\"state\":{encoded}}}")
         }
         DecisionState::Structured(value) => {
-            let rendered = serde_json::to_string(value).map_err(|err| {
+            let encoded = serde_json::to_string(value).map_err(|err| {
                 DecisionError::Validation(format!(
                     "failed to serialize structured decision state: {err}"
                 ))
             })?;
-            user_prompt.push_str(&rendered);
-            user_prompt.push('\n');
+            format!("{{\"state\":{encoded}}}")
         }
-    }
+    };
+    user_prompt.push_str("## State\n");
+    user_prompt.push_str(&state_envelope);
+    user_prompt.push('\n');
 
     if !request.assets.is_empty() {
         user_prompt.push_str("\n## Assets\n");
@@ -408,13 +411,15 @@ pub fn extract_json_object_str(raw: &str) -> DecisionResult<&str> {
         ));
     }
 
-    // Strip optional Markdown code fence (` ```json ... ``` ` or ` ``` ... ``` `).
-    let candidate = if let Some(after_open) = trimmed.strip_prefix("```") {
+    // Search for an embedded Markdown code fence (` ```json ... ``` ` or ` ``` ... ``` `)
+    // even when prose precedes it, before falling back to raw `{...}` scanning.
+    let candidate = if let Some(open_idx) = trimmed.find("```") {
+        let after_open = &trimmed[open_idx + 3..];
         let body = match after_open.find('\n') {
             Some(newline_idx) => &after_open[newline_idx + 1..],
             None => after_open,
         };
-        let end = body.rfind("```").ok_or_else(|| {
+        let end = body.find("```").ok_or_else(|| {
             DecisionError::ResponseIntegrity(
                 "local Qwen decision model returned an unclosed Markdown code fence".to_string(),
             )
@@ -597,6 +602,11 @@ impl DecisionProvider for LlamaCppDecisionProvider {
             self.config = cfg;
         }
         self.config.validate()?;
+        if self.config.vision_enabled {
+            return Err(DecisionError::Unsupported(
+                "local llama.cpp multimodal image input is not yet supported".to_string(),
+            ));
+        }
         tracing::info!(
             provider = LLAMACPP_DECISION_PROVIDER_ID,
             model = %self.config.model_id,
@@ -704,15 +714,16 @@ impl DecisionModel for LlamaCppDecisionModel {
         // 1. Validate request and limits locally before touching the engine.
         request.validate(&self.config.limits)?;
 
-        // 2. Reject image assets or box questions on text-only models locally.
-        if !self.config.vision_enabled && request.requires_image_mode() {
+        // 2. Reject multimodal vision requests explicitly until llama.cpp image input is supported.
+        if self.config.vision_enabled || !request.assets.is_empty() || request.requires_image_mode()
+        {
             tracing::warn!(
                 provider = LLAMACPP_DECISION_PROVIDER_ID,
                 model = %self.model_name,
-                "rejecting visual decision request on text-only local Qwen model"
+                "rejecting unsupported multimodal decision request on local llama.cpp model"
             );
-            return Err(DecisionError::Validation(
-                "local Qwen llamacpp model does not have vision_enabled for image assets or box questions".to_string(),
+            return Err(DecisionError::Unsupported(
+                "local llama.cpp multimodal image input is not yet supported".to_string(),
             ));
         }
 
@@ -767,6 +778,7 @@ impl DecisionModel for LlamaCppDecisionModel {
 /// Native `llama.cpp` executor backed by [`LlamaBackends`] and [`crate::backends::llamacpp::LlamaModels`].
 #[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
 pub struct LlamaCppEngineExecutor {
+    ctx: Ctx,
     backend: LlamaBackends,
     backend_config: LlamaBackendConfig,
     model_spec: ModelSpec,
@@ -818,6 +830,7 @@ impl LlamaCppEngineExecutor {
         };
 
         Ok(Self {
+            ctx: ctx.clone(),
             backend: LlamaBackends::new(backend_kind, ctx),
             backend_config,
             model_spec,
@@ -832,11 +845,61 @@ impl LlamaCppEngineExecutor {
 }
 
 #[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
-#[allow(
-    clippy::disallowed_methods,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
-)]
+struct BackgroundJobSlot<T> {
+    state: Arc<std::sync::Mutex<(Option<T>, Option<std::task::Waker>)>>,
+}
+
+#[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
+impl<T> BackgroundJobSlot<T> {
+    fn new() -> (
+        Self,
+        Arc<std::sync::Mutex<(Option<T>, Option<std::task::Waker>)>>,
+    ) {
+        let state = Arc::new(std::sync::Mutex::new((None, None)));
+        (
+            Self {
+                state: Arc::clone(&state),
+            },
+            state,
+        )
+    }
+
+    fn complete(state: &std::sync::Mutex<(Option<T>, Option<std::task::Waker>)>, value: T) {
+        let waker = {
+            let mut guard = state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            guard.0 = Some(value);
+            guard.1.take()
+        };
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+}
+
+#[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
+impl<T> std::future::Future for BackgroundJobSlot<T> {
+    type Output = T;
+
+    fn poll(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Self::Output> {
+        let mut guard = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(value) = guard.0.take() {
+            std::task::Poll::Ready(value)
+        } else {
+            guard.1 = Some(cx.waker().clone());
+            std::task::Poll::Pending
+        }
+    }
+}
+
+#[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
 #[async_trait::async_trait]
 impl LlamaDecisionExecutor for LlamaCppEngineExecutor {
     #[tracing::instrument(
@@ -847,6 +910,7 @@ impl LlamaDecisionExecutor for LlamaCppEngineExecutor {
             max_tokens = prompt.max_tokens
         )
     )]
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     async fn execute(&self, prompt: LlamaDecisionPrompt) -> DecisionResult<LlamaDecisionRawOutput> {
         let Some(path) = self.model_spec.model_location.as_ref() else {
             return Err(DecisionError::Validation(
@@ -860,79 +924,106 @@ impl LlamaDecisionExecutor for LlamaCppEngineExecutor {
             )));
         }
 
-        let loaded_model = self
-            .backend
-            .load_model(self.model_spec.clone(), &self.backend_config)
-            .map_err(|err| {
-                DecisionError::Transport(format!("failed to load local GGUF model: {err}"))
-            })?;
+        let env = self.ctx.require_env().map_err(|err| {
+            DecisionError::Validation(format!(
+                "missing runtime environment for local llama.cpp ID generation: {err}"
+            ))
+        })?;
+        let message_id = env.ids().next_id();
 
-        let interaction = ModelInteraction {
-            system_prompt: Some(prompt.system_prompt),
-            soul: None,
-            tools_shed: ToolDeclarations::default(),
-            messages: vec![Messages::User {
-                id: foundation_compact::ids::new_scru128(),
-                role: MessageRole::User,
-                content: UserModelContent::Text(TextContent {
-                    content: prompt.user_prompt,
-                    signature: None,
-                }),
-                signature: None,
-            }],
-            chat_template: None,
-            tool_choice: None,
-        };
+        let backend = self.backend.clone();
+        let backend_config = self.backend_config.clone();
+        let model_spec = self.model_spec.clone();
 
-        let params = ModelParams {
-            max_tokens: prompt.max_tokens as usize,
-            temperature: 0.0,
-            top_p: 1.0,
-            top_k: 1.0,
-            repeat_penalty: 1.0,
-            seed: Some(0),
-            ..ModelParams::default()
-        };
+        let (slot, state) = BackgroundJobSlot::new();
+        foundation_core::valtron::run_background_job(move || {
+            let outcome = (|| -> DecisionResult<LlamaDecisionRawOutput> {
+                let loaded_model =
+                    backend
+                        .load_model(model_spec, &backend_config)
+                        .map_err(|err| {
+                            DecisionError::Transport(format!(
+                                "failed to load local GGUF model: {err}"
+                            ))
+                        })?;
 
-        let messages = loaded_model
-            .generate(interaction, Some(params))
-            .map_err(|err| {
-                DecisionError::Transport(format!(
-                    "local llama.cpp decision inference failed: {err}"
-                ))
-            })?;
+                let interaction = ModelInteraction {
+                    system_prompt: Some(prompt.system_prompt),
+                    soul: None,
+                    tools_shed: ToolDeclarations::default(),
+                    messages: vec![Messages::User {
+                        id: message_id,
+                        role: MessageRole::User,
+                        content: UserModelContent::Text(TextContent {
+                            content: prompt.user_prompt,
+                            signature: None,
+                        }),
+                        signature: None,
+                    }],
+                    chat_template: None,
+                    tool_choice: None,
+                };
 
-        let mut content = String::new();
-        let mut input_tokens: u64 = 0;
-        let mut output_tokens: u64 = 0;
+                let params = ModelParams {
+                    max_tokens: prompt.max_tokens as usize,
+                    temperature: 0.0,
+                    top_p: 1.0,
+                    top_k: 1.0,
+                    repeat_penalty: 1.0,
+                    seed: Some(0),
+                    ..ModelParams::default()
+                };
 
-        for msg in messages {
-            if let Messages::Assistant {
-                content: ModelOutput::Text(text),
-                usage,
-                ..
-            } = msg
-            {
-                content.push_str(&text.content);
-                if usage.input.is_finite() && usage.input >= 0.0 {
-                    input_tokens = input_tokens.saturating_add(usage.input as u64);
+                let messages = loaded_model
+                    .generate(interaction, Some(params))
+                    .map_err(|err| {
+                        DecisionError::Transport(format!(
+                            "local llama.cpp decision inference failed: {err}"
+                        ))
+                    })?;
+
+                let mut content = String::new();
+                let mut input_tokens: u64 = 0;
+                let mut output_tokens: u64 = 0;
+
+                for msg in messages {
+                    if let Messages::Assistant {
+                        content: ModelOutput::Text(text),
+                        usage,
+                        ..
+                    } = msg
+                    {
+                        content.push_str(&text.content);
+                        if usage.input.is_finite() && usage.input >= 0.0 {
+                            input_tokens = input_tokens.saturating_add(usage.input as u64);
+                        }
+                        if usage.output.is_finite() && usage.output >= 0.0 {
+                            output_tokens = output_tokens.saturating_add(usage.output as u64);
+                        }
+                    }
                 }
-                if usage.output.is_finite() && usage.output >= 0.0 {
-                    output_tokens = output_tokens.saturating_add(usage.output as u64);
+
+                if content.trim().is_empty() {
+                    return Err(DecisionError::ResponseIntegrity(
+                        "local llama.cpp decision engine returned empty assistant content"
+                            .to_string(),
+                    ));
                 }
-            }
-        }
 
-        if content.trim().is_empty() {
-            return Err(DecisionError::ResponseIntegrity(
-                "local llama.cpp decision engine returned empty assistant content".to_string(),
-            ));
-        }
-
-        Ok(LlamaDecisionRawOutput {
-            content,
-            input_tokens,
-            output_tokens,
+                Ok(LlamaDecisionRawOutput {
+                    content,
+                    input_tokens,
+                    output_tokens,
+                })
+            })();
+            BackgroundJobSlot::complete(&state, outcome);
         })
+        .map_err(|err| {
+            DecisionError::Transport(format!(
+                "failed to schedule local llama.cpp inference job: {err}"
+            ))
+        })?;
+
+        slot.await
     }
 }

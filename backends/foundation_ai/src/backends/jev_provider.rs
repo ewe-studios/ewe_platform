@@ -76,8 +76,31 @@ impl Clone for JevConfig {
             limits: self.limits.clone(),
             danger_zone_long_context: self.danger_zone_long_context,
             models: self.models.clone(),
-            auth_credential: None,
+            auth_credential: self.auth_credential.as_ref().map(clone_auth_credential),
         }
+    }
+}
+
+fn clone_auth_credential(cred: &AuthCredential) -> AuthCredential {
+    match cred {
+        AuthCredential::OAuth(oauth) => AuthCredential::OAuth(oauth.clone()),
+        AuthCredential::SecretOnly(secret) => AuthCredential::SecretOnly(secret.clone()),
+        AuthCredential::EmailAuth { email } => AuthCredential::EmailAuth {
+            email: email.clone(),
+        },
+        AuthCredential::UsernameAndPassword { username, password } => {
+            AuthCredential::UsernameAndPassword {
+                username: username.clone(),
+                password: password.clone(),
+            }
+        }
+        AuthCredential::ClientSecret {
+            client_id,
+            client_secret,
+        } => AuthCredential::ClientSecret {
+            client_id: client_id.clone(),
+            client_secret: client_secret.clone(),
+        },
     }
 }
 
@@ -358,6 +381,13 @@ impl DecisionProvider for JevDecisionProvider {
                     .preserve_auth_on_redirect(false)
                     .build(),
             );
+        }
+
+        #[cfg(target_family = "wasm")]
+        if self.client.is_none() {
+            return Err(DecisionError::Validation(
+                "HTTP client must be provided on wasm targets".to_string(),
+            ));
         }
 
         tracing::info!(

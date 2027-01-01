@@ -1283,6 +1283,8 @@ fn build_capability_handle(
         streams: Arc::clone(&agentic_ctx.streams),
         vfs_scope: state.vfs_scope.clone(),
         granted_tools: state.granted_tools.clone(),
+        decision_model: state.decision_model.clone(),
+        deadlines: state.deadlines.clone(),
     }
 }
 

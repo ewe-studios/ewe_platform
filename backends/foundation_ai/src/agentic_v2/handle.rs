@@ -145,6 +145,10 @@ pub struct AgenticHandle {
     pub vfs_scope: Option<String>,
     /// Exact validated tool descriptors granted to this conversation.
     pub granted_tools: Vec<ToolDescriptor>,
+    /// Optional decision model identifier granted to this conversation.
+    pub decision_model: Option<ModelId>,
+    /// Configured deadlines for turns, tools, compaction, and approvals.
+    pub deadlines: TurnDeadlinesConfig,
 }
 
 impl AgenticHandle {
@@ -848,6 +852,27 @@ impl AgenticHandle {
         )
         .await?;
 
+        match self.decision_model.as_ref() {
+            None => {
+                return Err(AgenticV2Error::UnauthorizedEscalation {
+                    reason: format!(
+                        "conversation '{}' holds no decision_model grant",
+                        self.conversation_id
+                    ),
+                });
+            }
+            Some(allowed) if allowed != &model_id => {
+                return Err(AgenticV2Error::UnauthorizedEscalation {
+                    reason: format!(
+                        "requested decision model '{}' does not match granted '{}'",
+                        model_id.name(),
+                        allowed.name()
+                    ),
+                });
+            }
+            Some(_) => {}
+        }
+
         let current_ms = now_ms(ctx);
         let auth_req = AuthRequest {
             principal_kind: Some(self.caller_principal.kind),
@@ -881,7 +906,13 @@ impl AgenticHandle {
             }
         })?;
 
-        let deadline = current_ms.saturating_add(TurnDeadlinesConfig::default().tool_timeout_ms);
+        let timeout_ms = self.deadlines.tool_timeout_ms;
+        if timeout_ms == 0 {
+            return Err(AgenticV2Error::InvalidConfiguration {
+                reason: String::from("tool_timeout_ms must be greater than zero"),
+            });
+        }
+        let deadline = current_ms.saturating_add(timeout_ms);
         let promise_name = next_id(ctx, "decision");
         let signer = signer_for_subject(&self.agent_principal.subject);
 
@@ -922,7 +953,63 @@ impl AgenticHandle {
             .map_err(map_promise_store_error)?;
         let promise = created.into_promise();
 
-        let decision_result = model.decide(request).await;
+        let maybe_timer = ctx
+            .env()
+            .and_then(|env| env.timer())
+            .or_else(|| ctx.try_timer().ok());
+        let maybe_deadline_instant = ctx
+            .clock()
+            .now()
+            .checked_add(std::time::Duration::from_millis(timeout_ms));
+
+        let timed_outcome = match (maybe_timer, maybe_deadline_instant) {
+            (Some(timer), Some(target_instant)) => {
+                futures_lite::future::or(async { Ok(model.decide(request).await) }, async {
+                    timer.sleep_until(ctx.clone(), target_instant).await;
+                    Err(())
+                })
+                .await
+            }
+            _ => Ok(model.decide(request).await),
+        };
+
+        let timed_out = timed_outcome.is_err() || now_ms(ctx) >= deadline;
+        if timed_out {
+            let expired = self
+                .promise_transport
+                .expire_deadline(promise.id)
+                .await
+                .is_ok();
+            if !expired {
+                let settle_req = SettlePromiseRequest {
+                    promise_id: promise.id,
+                    version: promise.version,
+                    status: PromiseStatus::RejectedTimeout,
+                    result: Some(PromisePayload::Json {
+                        value: serde_json::json!({
+                            "error": format!(
+                                "decision model '{}' exceeded deadline of {timeout_ms}ms",
+                                model_id.name()
+                            ),
+                        }),
+                        metadata: BTreeMap::new(),
+                    }),
+                };
+                if let Ok(signed_settle) = SignedRequest::sign(signer.as_ref(), settle_req) {
+                    let _ = self.promise_transport.settle_promise(signed_settle).await;
+                }
+            }
+            return Err(AgenticV2Error::RejectedTimeout {
+                reason: format!(
+                    "decision model '{}' exceeded deadline of {timeout_ms}ms",
+                    model_id.name()
+                ),
+            });
+        }
+
+        let Ok(decision_result) = timed_outcome else {
+            unreachable!("timed_out branch handled above");
+        };
 
         let (status, result_payload) = match &decision_result {
             Ok(resp) => (

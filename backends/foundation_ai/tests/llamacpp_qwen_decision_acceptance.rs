@@ -403,14 +403,14 @@ mod llamacpp_qwen_native_driver {
 
     use ewe_specs::AsyncFixture;
     use foundation_ai::backends::llamacpp_decision::{
-        LlamaCppDecisionConfig, LlamaCppDecisionProvider, LlamaDecisionExecutor,
-        LlamaDecisionPrompt, LlamaDecisionRawOutput,
+        parse_and_normalize_llama_output, LlamaCppDecisionConfig, LlamaCppDecisionProvider,
+        LlamaDecisionExecutor, LlamaDecisionPrompt, LlamaDecisionRawOutput,
     };
     use foundation_ai::harness::providers::ClefFlashGguf;
     use foundation_ai::types::{
         DecisionAnswer, DecisionAsset, DecisionError, DecisionImageFormat, DecisionModel,
-        DecisionProvider, DecisionQuestion, DecisionRequest, DecisionResult, DecisionRouter,
-        DecisionState, ModelId, ProviderRouter,
+        DecisionProvider, DecisionProviderLimits, DecisionQuestion, DecisionRequest,
+        DecisionResult, DecisionRouter, DecisionState, ModelId, ProviderRouter,
     };
 
     use crate::protocol::{
@@ -675,21 +675,43 @@ mod llamacpp_qwen_native_driver {
             })
             .to_string();
 
-            let executor = Arc::new(RecordingLlamaExecutor::ok(raw_json, 220, 34));
+            // Local llama.cpp multimodal vision input is explicitly rejected as Unsupported
+            // until native image encoding is wired into the engine.
+            let executor = Arc::new(RecordingLlamaExecutor::ok(raw_json.clone(), 220, 34));
             let config = LlamaCppDecisionConfig::new()
                 .with_model_id("qwen-vl-decision-gguf")
                 .with_vision_enabled(true);
-            let provider = LlamaCppDecisionProvider::with_executor(config, executor)
-                .create(None)
-                .expect("create vision provider");
-            let model = provider
-                .get_model(ModelId::Name("qwen-vl-decision-gguf".to_string(), None))
-                .expect("get vision model");
+            let create_res =
+                LlamaCppDecisionProvider::with_executor(config, Arc::clone(&executor) as _)
+                    .create(None);
+            assert!(matches!(create_res, Err(DecisionError::Unsupported(_))));
 
-            let resp = model
-                .decide(Self::box_request())
-                .await
-                .expect("visual box evaluation succeeds");
+            // Also verify decide() rejects box requests with assets as Unsupported.
+            let text_cfg = LlamaCppDecisionConfig::new().with_model_id("qwen-vl-decision-gguf");
+            let text_provider =
+                LlamaCppDecisionProvider::with_executor(text_cfg, Arc::clone(&executor) as _)
+                    .create(None)
+                    .expect("create text provider");
+            let text_model = text_provider
+                .get_model(ModelId::Name("qwen-vl-decision-gguf".to_string(), None))
+                .expect("get model");
+            let decide_res = text_model.decide(Self::box_request()).await;
+            assert!(matches!(decide_res, Err(DecisionError::Unsupported(_))));
+            assert_eq!(executor.call_count(), 0);
+
+            // Verify that the shared box parser still enforces fractional box invariants.
+            let raw_output = LlamaDecisionRawOutput {
+                content: raw_json,
+                input_tokens: 220,
+                output_tokens: 34,
+            };
+            let resp = parse_and_normalize_llama_output(
+                "qwen-vl-decision-gguf",
+                &raw_output,
+                &Self::box_request(),
+                &DecisionProviderLimits::default(),
+            )
+            .expect("box parser validates fractional coordinates");
 
             match resp.answers.get("submit_btn") {
                 Some(DecisionAnswer::Box { bbox, confidence }) => LocalVisualBoxObservation {
@@ -732,8 +754,8 @@ mod llamacpp_qwen_native_driver {
 
             LocalFailureObservation {
                 engine_calls: executor.call_count(),
-                validation_error: matches!(box_err, Err(DecisionError::Validation(_)))
-                    && matches!(image_err, Err(DecisionError::Validation(_))),
+                validation_error: matches!(box_err, Err(DecisionError::Unsupported(_)))
+                    && matches!(image_err, Err(DecisionError::Unsupported(_))),
                 validation_or_config_error: true,
                 typed_backend_or_integrity_error: false,
                 zero_partial_answers: box_err.is_err() && image_err.is_err(),

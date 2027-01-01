@@ -77,8 +77,31 @@ impl Clone for WorkersAiClefConfig {
             base_url: self.base_url.clone(),
             limits: self.limits.clone(),
             models: self.models.clone(),
-            auth_credential: None,
+            auth_credential: self.auth_credential.as_ref().map(clone_auth_credential),
         }
+    }
+}
+
+fn clone_auth_credential(cred: &AuthCredential) -> AuthCredential {
+    match cred {
+        AuthCredential::OAuth(oauth) => AuthCredential::OAuth(oauth.clone()),
+        AuthCredential::SecretOnly(secret) => AuthCredential::SecretOnly(secret.clone()),
+        AuthCredential::EmailAuth { email } => AuthCredential::EmailAuth {
+            email: email.clone(),
+        },
+        AuthCredential::UsernameAndPassword { username, password } => {
+            AuthCredential::UsernameAndPassword {
+                username: username.clone(),
+                password: password.clone(),
+            }
+        }
+        AuthCredential::ClientSecret {
+            client_id,
+            client_secret,
+        } => AuthCredential::ClientSecret {
+            client_id: client_id.clone(),
+            client_secret: client_secret.clone(),
+        },
     }
 }
 
@@ -368,6 +391,13 @@ impl DecisionProvider for WorkersAiClefProvider {
                     .preserve_auth_on_redirect(false)
                     .build(),
             );
+        }
+
+        #[cfg(target_family = "wasm")]
+        if self.client.is_none() {
+            return Err(DecisionError::Validation(
+                "HTTP client must be provided on wasm targets".to_string(),
+            ));
         }
 
         tracing::info!(
@@ -702,36 +732,38 @@ impl DecisionModel for WorkersAiClefModel {
 
 /// Typed application state passed to a Cloudflare Worker `AI` binding.
 ///
-/// Uses typed enum variants instead of untyped JSON maps so `serde_wasm_bindgen`
-/// never emits JavaScript `Map` instances.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", content = "value", rename_all = "lowercase")]
+/// Serializes directly as a plain string or structured JSON value to match the
+/// canonical Cloudflare Workers AI Clef request schema.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
 pub enum ClefBindingState {
     /// Plain text application state.
     Text(String),
-    /// Pre-serialized JSON string representing structured state.
-    StructuredJson(String),
+    /// Structured JSON object or array state.
+    Structured(serde_json::Value),
 }
 
 /// Typed image asset entry passed to a Cloudflare Worker `AI` binding.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClefBindingAsset {
-    /// Asset key referenced by state or questions.
-    pub name: String,
+    /// Wire asset type discriminator (`"image"`).
+    #[serde(rename = "type")]
+    pub asset_type: String,
     /// Wire image format (`png`, `jpg`, or `jpeg`).
     pub format: String,
     /// Standard Base64-encoded image bytes.
-    pub data: String,
+    pub data_base64: String,
 }
 
-/// Typed choice option entry for [`ClefBindingQuestion::Choice`].
+/// Typed binary criteria for [`ClefBindingQuestion::Noul`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ClefBindingChoiceOption {
-    /// Option identifier key.
-    pub key: String,
-    /// Optional human-readable description for this option.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
+pub struct ClefBindingNoulCriteria {
+    /// Optional description of what counts as true.
+    #[serde(rename = "true", skip_serializing_if = "Option::is_none")]
+    pub true_criterion: Option<String>,
+    /// Optional description of what counts as false.
+    #[serde(rename = "false", skip_serializing_if = "Option::is_none")]
+    pub false_criterion: Option<String>,
 }
 
 /// Typed decision question payload passed to a Cloudflare Worker `AI` binding.
@@ -740,30 +772,21 @@ pub struct ClefBindingChoiceOption {
 pub enum ClefBindingQuestion {
     /// Binary yes-or-no question.
     Noul {
-        /// Unique question identifier.
-        id: String,
         /// Evaluation instructions.
         instructions: String,
-        /// Optional description of what counts as true.
-        #[serde(rename = "true", skip_serializing_if = "Option::is_none")]
-        true_criterion: Option<String>,
-        /// Optional description of what counts as false.
-        #[serde(rename = "false", skip_serializing_if = "Option::is_none")]
-        false_criterion: Option<String>,
+        /// Optional true and false criteria descriptions.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        criteria: Option<ClefBindingNoulCriteria>,
     },
-    /// Discrete choice question with typed option entries.
+    /// Discrete choice question with named option criteria.
     Choice {
-        /// Unique question identifier.
-        id: String,
         /// Evaluation instructions.
         instructions: String,
-        /// Ordered list of typed options (avoids untyped map coercion).
-        options: Vec<ClefBindingChoiceOption>,
+        /// Option keys mapped to optional descriptions.
+        criteria: BTreeMap<String, Option<String>>,
     },
     /// Ordered rubric score question.
     Score {
-        /// Unique question identifier.
-        id: String,
         /// Evaluation instructions.
         instructions: String,
         /// Ordered rubric levels indexed `"0"` through `"N - 1"`.
@@ -771,8 +794,6 @@ pub enum ClefBindingQuestion {
     },
     /// Visual bounding box localization question.
     Box {
-        /// Unique question identifier.
-        id: String,
         /// Localization instructions.
         instructions: String,
     },
@@ -780,17 +801,17 @@ pub enum ClefBindingQuestion {
 
 /// Typed serializable input passed to [`DecisionAiBinding::run_decision`].
 ///
-/// Contains only typed structs, enums, vectors, and strings so `serde_wasm_bindgen`
-/// serializes it as plain JavaScript objects and arrays rather than `Map` instances.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Matches the canonical Cloudflare Workers AI Clef schema (`state`, optional
+/// `assets` object, and `questions` object) with strongly typed outer fields.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ClefBindingInput {
     /// Typed application state.
     pub state: ClefBindingState,
-    /// Typed image assets list.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub assets: Vec<ClefBindingAsset>,
-    /// Typed questions list.
-    pub questions: Vec<ClefBindingQuestion>,
+    /// Named image assets map, omitted when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub assets: BTreeMap<String, ClefBindingAsset>,
+    /// Named decision questions map.
+    pub questions: BTreeMap<String, ClefBindingQuestion>,
 }
 
 impl ClefBindingInput {
@@ -801,67 +822,62 @@ impl ClefBindingInput {
     ) -> DecisionResult<Self> {
         let state = match &request.state {
             DecisionState::Text(text) => ClefBindingState::Text(text.clone()),
-            DecisionState::Structured(value) => {
-                let encoded = serde_json::to_string(value).map_err(|err| {
-                    DecisionError::Validation(format!(
-                        "failed to encode structured state for binding: {err}"
-                    ))
-                })?;
-                ClefBindingState::StructuredJson(encoded)
-            }
+            DecisionState::Structured(value) => ClefBindingState::Structured(value.clone()),
         };
 
-        let mut assets = Vec::with_capacity(request.assets.len());
+        let mut assets = BTreeMap::new();
         for (name, asset) in &request.assets {
-            let data = asset.data.to_base64_checked(limits.max_asset_bytes)?;
-            assets.push(ClefBindingAsset {
-                name: name.clone(),
-                format: asset.format.as_str().to_string(),
-                data,
-            });
+            let data_base64 = asset.data.to_base64_checked(limits.max_asset_bytes)?;
+            assets.insert(
+                name.clone(),
+                ClefBindingAsset {
+                    asset_type: String::from("image"),
+                    format: asset.format.as_str().to_string(),
+                    data_base64,
+                },
+            );
         }
 
-        let mut questions = Vec::with_capacity(request.questions.len());
+        let mut questions = BTreeMap::new();
         for (id, question) in &request.questions {
             let item = match question {
                 DecisionQuestion::Noul {
                     instructions,
                     true_criterion,
                     false_criterion,
-                } => ClefBindingQuestion::Noul {
-                    id: id.clone(),
-                    instructions: instructions.clone(),
-                    true_criterion: true_criterion.clone(),
-                    false_criterion: false_criterion.clone(),
-                },
+                } => {
+                    let criteria = if true_criterion.is_none() && false_criterion.is_none() {
+                        None
+                    } else {
+                        Some(ClefBindingNoulCriteria {
+                            true_criterion: true_criterion.clone(),
+                            false_criterion: false_criterion.clone(),
+                        })
+                    };
+                    ClefBindingQuestion::Noul {
+                        instructions: instructions.clone(),
+                        criteria,
+                    }
+                }
                 DecisionQuestion::Choice {
                     instructions,
                     criteria,
                 } => ClefBindingQuestion::Choice {
-                    id: id.clone(),
                     instructions: instructions.clone(),
-                    options: criteria
-                        .iter()
-                        .map(|(key, description)| ClefBindingChoiceOption {
-                            key: key.clone(),
-                            description: description.clone(),
-                        })
-                        .collect(),
+                    criteria: criteria.clone(),
                 },
                 DecisionQuestion::Score {
                     instructions,
                     criteria,
                 } => ClefBindingQuestion::Score {
-                    id: id.clone(),
                     instructions: instructions.clone(),
                     criteria: criteria.clone(),
                 },
                 DecisionQuestion::Box { instructions } => ClefBindingQuestion::Box {
-                    id: id.clone(),
                     instructions: instructions.clone(),
                 },
             };
-            questions.push(item);
+            questions.insert(id.clone(), item);
         }
 
         Ok(Self {

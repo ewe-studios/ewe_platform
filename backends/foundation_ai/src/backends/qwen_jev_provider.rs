@@ -82,8 +82,31 @@ impl Clone for QwenJevConfig {
             models: self.models.clone(),
             limits: self.limits.clone(),
             danger_zone_long_context: self.danger_zone_long_context,
-            auth_credential: None,
+            auth_credential: self.auth_credential.as_ref().map(clone_auth_credential),
         }
+    }
+}
+
+fn clone_auth_credential(cred: &AuthCredential) -> AuthCredential {
+    match cred {
+        AuthCredential::OAuth(oauth) => AuthCredential::OAuth(oauth.clone()),
+        AuthCredential::SecretOnly(secret) => AuthCredential::SecretOnly(secret.clone()),
+        AuthCredential::EmailAuth { email } => AuthCredential::EmailAuth {
+            email: email.clone(),
+        },
+        AuthCredential::UsernameAndPassword { username, password } => {
+            AuthCredential::UsernameAndPassword {
+                username: username.clone(),
+                password: password.clone(),
+            }
+        }
+        AuthCredential::ClientSecret {
+            client_id,
+            client_secret,
+        } => AuthCredential::ClientSecret {
+            client_id: client_id.clone(),
+            client_secret: client_secret.clone(),
+        },
     }
 }
 
@@ -234,9 +257,6 @@ impl QwenJevConfig {
             return extract_token_from_credential(cred).map(Some);
         }
         if let Some(key) = &self.api_key {
-            if key.trim().is_empty() {
-                return Ok(None);
-            }
             return Ok(Some(ConfidentialText::new(key.clone())));
         }
         Ok(None)
@@ -433,6 +453,13 @@ impl DecisionProvider for QwenJevProvider {
             );
         }
 
+        #[cfg(target_family = "wasm")]
+        if self.client.is_none() {
+            return Err(DecisionError::Validation(
+                "HTTP client must be provided on wasm targets".to_string(),
+            ));
+        }
+
         tracing::info!(
             provider = QWEN_JEV_PROVIDER_ID,
             endpoint = %self.config.full_endpoint_url(),
@@ -519,22 +546,28 @@ impl fmt::Debug for QwenJevModel {
 }
 
 impl QwenJevModel {
-    fn build_headers(&self, token: &ConfidentialText, requires_images: bool) -> SimpleHeaders {
+    fn build_headers(
+        &self,
+        token: Option<&ConfidentialText>,
+        requires_images: bool,
+    ) -> SimpleHeaders {
         let mut headers = SimpleHeaders::new();
-        let auth_value = match &self.config.auth_scheme {
-            Some(scheme) => format!("{} {}", scheme.trim(), token.expose()),
-            None => token.expose().to_string(),
-        };
-        let header_name = if self
-            .config
-            .auth_header
-            .eq_ignore_ascii_case("authorization")
-        {
-            SimpleHeader::AUTHORIZATION
-        } else {
-            SimpleHeader::Custom(self.config.auth_header.trim().to_string())
-        };
-        headers.insert(header_name, vec![auth_value]);
+        if let Some(token) = token {
+            let auth_value = match &self.config.auth_scheme {
+                Some(scheme) => format!("{} {}", scheme.trim(), token.expose()),
+                None => token.expose().to_string(),
+            };
+            let header_name = if self
+                .config
+                .auth_header
+                .eq_ignore_ascii_case("authorization")
+            {
+                SimpleHeader::AUTHORIZATION
+            } else {
+                SimpleHeader::Custom(self.config.auth_header.trim().to_string())
+            };
+            headers.insert(header_name, vec![auth_value]);
+        }
         headers.insert(
             SimpleHeader::CONTENT_TYPE,
             vec![String::from("application/json")],
@@ -602,20 +635,12 @@ impl DecisionModel for QwenJevModel {
         )
     )]
     async fn decide(&self, request: DecisionRequest) -> DecisionResult<DecisionResponse> {
-        let token = self.api_token.as_ref().ok_or_else(|| {
-            tracing::warn!(
-                provider = QWEN_JEV_PROVIDER_ID,
-                model = %self.model_name,
-                "rejecting Qwen Jev request due to missing credentials"
-            );
-            DecisionError::MissingCredentials(
-                "Qwen Jev API key is required for decision evaluation".to_string(),
-            )
-        })?;
-        if token.expose().trim().is_empty() {
-            return Err(DecisionError::MissingCredentials(
-                "Qwen Jev API key must not be blank".to_string(),
-            ));
+        if let Some(token) = self.api_token.as_ref() {
+            if token.expose().trim().is_empty() {
+                return Err(DecisionError::MissingCredentials(
+                    "Qwen Jev API key must not be blank".to_string(),
+                ));
+            }
         }
 
         request.validate(&self.config.limits)?;
@@ -637,7 +662,7 @@ impl DecisionModel for QwenJevModel {
         })?;
 
         let requires_images = request.requires_image_mode();
-        let headers = self.build_headers(token, requires_images);
+        let headers = self.build_headers(self.api_token.as_ref(), requires_images);
         let url = self.config.full_endpoint_url();
         let prepared = Self::build_prepared_request(&url, headers, &body)?;
 

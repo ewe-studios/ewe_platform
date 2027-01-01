@@ -386,7 +386,7 @@ pub(crate) mod fixture {
     use foundation_context::{Clock, Ctx};
     use foundation_core::durable::promises::shared::{
         ActionRegistry, DurableAction, LocalStoreTransport, MemoryPromiseStore, PromiseConfig,
-        PromiseTransport,
+        PromiseStatus, PromiseStore, PromiseStreamFilter, PromiseTransport,
     };
     use foundation_core::durable::streams::shared::{DurableStream, MemoryVfs};
     use foundation_core::valtron::SimulatedClock;
@@ -542,6 +542,7 @@ pub(crate) mod fixture {
         conversation: Option<ConversationHandle>,
         decision_router: Option<Arc<DecisionRouter>>,
         mock_provider: Option<MockDecisionProvider>,
+        promise_store: Option<Arc<MemoryPromiseStore>>,
     }
 
     impl NativeAgenticV2DecisionDriver {
@@ -551,6 +552,7 @@ pub(crate) mod fixture {
                 conversation: None,
                 decision_router: None,
                 mock_provider: None,
+                promise_store: None,
             }
         }
 
@@ -571,7 +573,7 @@ pub(crate) mod fixture {
                 PromiseConfig::default(),
             ));
             let promise_transport: Arc<dyn PromiseTransport> =
-                Arc::new(LocalStoreTransport::new(promise_store));
+                Arc::new(LocalStoreTransport::new(Arc::clone(&promise_store)));
             let streams: Arc<dyn AgenticStreamStore> =
                 Arc::new(DurableStream::new(Arc::new(MemoryVfs::new()), &ctx));
             let router = Arc::new(ProviderRouter::builder().build());
@@ -610,6 +612,7 @@ pub(crate) mod fixture {
 
             self.ctx = Some(ctx);
             self.conversation = Some(conv);
+            self.promise_store = Some(promise_store);
         }
     }
 
@@ -621,7 +624,8 @@ pub(crate) mod fixture {
         }
 
         async fn stage_context_without_decision_router(&mut self) -> SetupObservation {
-            self.build_env(false, None).await;
+            self.build_env(false, Some(MOCK_DECISION_DEFAULT_MODEL))
+                .await;
             SetupObservation { ready: true }
         }
 
@@ -639,10 +643,24 @@ pub(crate) mod fixture {
                 .await
             {
                 Ok(resp) => {
-                    let durable_step_recorded = self
-                        .mock_provider
-                        .as_ref()
-                        .is_some_and(|p| p.call_count() == 1);
+                    let store = self.promise_store.as_ref().expect("promise store staged");
+                    let page = store
+                        .list_promises_page(
+                            PromiseStreamFilter {
+                                action_name: Some(String::from("agentic_v2.run_decision_step")),
+                                ..PromiseStreamFilter::default()
+                            },
+                            None,
+                        )
+                        .await
+                        .expect("query promise store");
+                    let durable_step_recorded = page.items.len() == 1
+                        && page.items[0].action_name == "agentic_v2.run_decision_step"
+                        && page.items[0].status == PromiseStatus::Resolved
+                        && self
+                            .mock_provider
+                            .as_ref()
+                            .is_some_and(|p| p.call_count() == 1);
                     HandleDecisionObservation {
                         succeeded: true,
                         model_name: resp.model,
@@ -825,3 +843,218 @@ use fixture::NativeAgenticV2DecisionFixture;
 use spec::{agentic_v2_decision_cases, AgenticV2DecisionSpec};
 
 agentic_v2_decision_cases!(native, NativeAgenticV2DecisionFixture);
+
+mod handle_decision_guard_tests {
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use foundation_ai::agentic_v2::{
+        AgenticContext, AgenticKvStore, AgenticSession, AgenticStreamStore, AgenticV2Error,
+        ConversationFactory, ConversationSpec, ToolActionRegistry,
+    };
+    use foundation_ai::types::decision_testing::{
+        MockDecisionProvider, MOCK_DECISION_DEFAULT_MODEL,
+    };
+    use foundation_ai::types::{
+        DecisionError, DecisionQuestion, DecisionRequest, DecisionRouter, DecisionState, ModelId,
+        ProviderRouter,
+    };
+    use foundation_auth::authorization::{
+        AuthDecision, AuthPrincipal, AuthRequest, Authorizer, PrincipalKind,
+    };
+    use foundation_compact::crypto::{
+        ActorPublicKey, RequestSignature, SignatureVerifier, SigningError,
+    };
+    use foundation_context::{Clock, Ctx};
+    use foundation_core::durable::promises::shared::{
+        LocalStoreTransport, MemoryPromiseStore, PromiseConfig, PromiseStatus, PromiseStore,
+        PromiseStreamFilter, PromiseTransport,
+    };
+    use foundation_core::durable::streams::shared::{DurableStream, MemoryVfs};
+    use foundation_core::valtron::SimulatedClock;
+    use foundation_db::MemoryStorage;
+
+    struct AcceptAll;
+    impl SignatureVerifier for AcceptAll {
+        fn verify(
+            &self,
+            _public_key: &ActorPublicKey,
+            _message: &[u8],
+            _signature: &RequestSignature,
+        ) -> Result<(), SigningError> {
+            Ok(())
+        }
+    }
+
+    struct AllowAll;
+    impl Authorizer for AllowAll {
+        fn authorize<'a>(
+            &'a self,
+            _request: &'a AuthRequest,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = AuthDecision> + Send + 'a>>
+        {
+            Box::pin(async { AuthDecision::Allow })
+        }
+    }
+
+    fn single_request() -> DecisionRequest {
+        let mut questions = BTreeMap::new();
+        questions.insert(
+            "escalate".to_string(),
+            DecisionQuestion::noul("Escalate?", None, None),
+        );
+        DecisionRequest::new(DecisionState::text("Billing ticket."), questions)
+    }
+
+    #[crate::valtron::test]
+    async fn agentic_handle_decide_rejects_missing_and_mismatched_decision_model() {
+        let clock = Arc::new(SimulatedClock::new(Duration::from_secs(1_700_000_000)));
+        let ctx = Ctx::with_seed(Arc::clone(&clock) as Arc<dyn Clock>, 7);
+
+        let promise_store = Arc::new(MemoryPromiseStore::new(
+            &ctx,
+            Arc::new(AcceptAll),
+            PromiseConfig::default(),
+        ));
+        let promise_transport: Arc<dyn PromiseTransport> =
+            Arc::new(LocalStoreTransport::new(Arc::clone(&promise_store)));
+        let streams: Arc<dyn AgenticStreamStore> =
+            Arc::new(DurableStream::new(Arc::new(MemoryVfs::new()), &ctx));
+        let router = Arc::new(ProviderRouter::builder().build());
+        let kv: Arc<dyn AgenticKvStore> = Arc::new(MemoryStorage::new());
+        let authorizer: Arc<dyn Authorizer> = Arc::new(AllowAll);
+        let tools = Arc::new(ToolActionRegistry::new());
+
+        let mock = MockDecisionProvider::new();
+        let mut d_router = DecisionRouter::new();
+        d_router.register(mock);
+
+        let agentic_ctx =
+            AgenticContext::builder(promise_transport, streams, router, kv, authorizer, tools)
+                .with_decision_router(Arc::new(d_router))
+                .build();
+        ctx.store(agentic_ctx);
+
+        let alice = AuthPrincipal::new(PrincipalKind::Human, "alice");
+        let session = AgenticSession::create(&ctx, alice.clone())
+            .await
+            .expect("create session");
+
+        // Case 1: decision_model is None -> UnauthorizedEscalation.
+        let conv_none = ConversationFactory::get_or_create(
+            &ctx,
+            alice.clone(),
+            ConversationSpec::builder(session.session_id(), "mock-chat")
+                .with_id("conv-no-decision-model")
+                .build(),
+        )
+        .await
+        .expect("create conversation without decision_model");
+        let err_none = conv_none
+            .capability_handle()
+            .decide(
+                &ctx,
+                ModelId::from(MOCK_DECISION_DEFAULT_MODEL),
+                single_request(),
+            )
+            .await;
+        assert!(matches!(
+            err_none,
+            Err(AgenticV2Error::UnauthorizedEscalation { .. })
+        ));
+
+        // Case 2: model_id does not match granted decision_model -> UnauthorizedEscalation.
+        let conv_granted = ConversationFactory::get_or_create(
+            &ctx,
+            alice,
+            ConversationSpec::builder(session.session_id(), "mock-chat")
+                .with_id("conv-with-decision-model")
+                .decision_model(MOCK_DECISION_DEFAULT_MODEL)
+                .build(),
+        )
+        .await
+        .expect("create conversation with decision_model");
+        let err_mismatch = conv_granted
+            .capability_handle()
+            .decide(
+                &ctx,
+                ModelId::from("other-decision-model"),
+                single_request(),
+            )
+            .await;
+        assert!(matches!(
+            err_mismatch,
+            Err(AgenticV2Error::UnauthorizedEscalation { .. })
+        ));
+    }
+
+    #[crate::valtron::test]
+    async fn agentic_handle_decide_records_rejected_failed_promise_on_error() {
+        let clock = Arc::new(SimulatedClock::new(Duration::from_secs(1_700_000_000)));
+        let ctx = Ctx::with_seed(Arc::clone(&clock) as Arc<dyn Clock>, 9);
+
+        let promise_store = Arc::new(MemoryPromiseStore::new(
+            &ctx,
+            Arc::new(AcceptAll),
+            PromiseConfig::default(),
+        ));
+        let promise_transport: Arc<dyn PromiseTransport> =
+            Arc::new(LocalStoreTransport::new(Arc::clone(&promise_store)));
+        let streams: Arc<dyn AgenticStreamStore> =
+            Arc::new(DurableStream::new(Arc::new(MemoryVfs::new()), &ctx));
+        let router = Arc::new(ProviderRouter::builder().build());
+        let kv: Arc<dyn AgenticKvStore> = Arc::new(MemoryStorage::new());
+        let authorizer: Arc<dyn Authorizer> = Arc::new(AllowAll);
+        let tools = Arc::new(ToolActionRegistry::new());
+
+        let mock = MockDecisionProvider::new()
+            .with_response(Err(DecisionError::Transport("backend down".to_string())));
+        let mut d_router = DecisionRouter::new();
+        d_router.register(mock);
+
+        let agentic_ctx =
+            AgenticContext::builder(promise_transport, streams, router, kv, authorizer, tools)
+                .with_decision_router(Arc::new(d_router))
+                .build();
+        ctx.store(agentic_ctx);
+
+        let alice = AuthPrincipal::new(PrincipalKind::Human, "alice");
+        let session = AgenticSession::create(&ctx, alice.clone())
+            .await
+            .expect("create session");
+        let conv = ConversationFactory::get_or_create(
+            &ctx,
+            alice,
+            ConversationSpec::builder(session.session_id(), "mock-chat")
+                .with_id("conv-failing-decision")
+                .decision_model(MOCK_DECISION_DEFAULT_MODEL)
+                .build(),
+        )
+        .await
+        .expect("create conversation");
+
+        let outcome = conv
+            .capability_handle()
+            .decide(
+                &ctx,
+                ModelId::from(MOCK_DECISION_DEFAULT_MODEL),
+                single_request(),
+            )
+            .await;
+        assert!(matches!(outcome, Err(AgenticV2Error::Durable { .. })));
+
+        let page = promise_store
+            .list_promises_page(
+                PromiseStreamFilter {
+                    action_name: Some(String::from("agentic_v2.run_decision_step")),
+                    ..PromiseStreamFilter::default()
+                },
+                None,
+            )
+            .await
+            .expect("query promise store");
+        assert_eq!(page.items.len(), 1);
+        assert_eq!(page.items[0].status, PromiseStatus::RejectedFailed);
+    }
+}

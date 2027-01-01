@@ -48,6 +48,9 @@ pub enum DecisionError {
     /// An explicit routing rule references an unregistered provider.
     #[display("routing rule references unregistered provider {provider} for model {model}")]
     RuleMismatch { model: String, provider: String },
+    /// The requested capability is not supported by this provider.
+    #[display("decision operation unsupported: {_0}")]
+    Unsupported(#[error(not(source))] String),
 }
 
 /// Configurable timeouts, payload caps, and numeric tolerances for decision providers.
@@ -246,9 +249,6 @@ fn validate_structured_state(value: &serde_json::Value) -> DecisionResult<()> {
         serde_json::Value::Null => Err(DecisionError::Validation(
             "structured decision state must not be null".to_string(),
         )),
-        serde_json::Value::String(text) if text.trim().is_empty() => Err(
-            DecisionError::Validation("structured decision state must not be blank".to_string()),
-        ),
         _ => Err(DecisionError::Validation(
             "structured decision state must be a JSON object or array".to_string(),
         )),
