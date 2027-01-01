@@ -181,3 +181,7 @@ required-features = ["quic"]
 [[example]]
 name = "durable_server"
 required-features = ["multi"]
+
+[[example]]
+name = "production_http_server"
+required-features = ["multi"]

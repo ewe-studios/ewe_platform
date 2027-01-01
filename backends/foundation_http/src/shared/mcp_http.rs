@@ -8,11 +8,12 @@ use std::sync::{Arc, PoisonError, RwLock};
 #[cfg(target_family = "wasm")]
 use std::task::{Context, Poll, Waker};
 
-use foundation_core::io::readers::Data;
+use foundation_core::valtron::StreamExt;
 use foundation_mcp::{McpError, McpServiceScope};
+use foundation_netio::shared::client::body_reader::AsyncSendSafeBody;
 use foundation_netio::shared::http::{
-    ChunkedData, Http11, RenderHttp, SendSafeBody, SimpleHeader, SimpleIncomingRequest,
-    SimpleMethod, SimpleOutgoingResponse,
+    Http11, RenderHttp, SendSafeBody, SimpleHeader, SimpleIncomingRequest, SimpleMethod,
+    SimpleOutgoingResponse,
 };
 use serde_json::json;
 
@@ -60,14 +61,14 @@ impl McpHttpHandler {
         &self.scope
     }
 
-    async fn handle_request(&self, ctx: Ctx, req: SimpleIncomingRequest) -> McpHttpResponse {
+    async fn handle_request(&self, ctx: Ctx, mut req: SimpleIncomingRequest) -> McpHttpResponse {
         let snapshot = {
             let guard = self.scope.read().unwrap_or_else(PoisonError::into_inner);
             guard.clone()
         };
         let max_bytes = snapshot.config().max_body_bytes;
 
-        let body = match read_bounded_body(req.body, max_bytes) {
+        let body = match read_bounded_body_async(req.take_async_body(), max_bytes).await {
             Ok(bytes) => bytes,
             Err(BodyReadError::PayloadTooLarge { limit }) => {
                 return McpHttpResponse {
@@ -244,63 +245,26 @@ fn jsonrpc_error_response(status: u16, code: i64, message: &str) -> McpHttpRespo
     }
 }
 
-fn read_bounded_body(
-    body: Option<SendSafeBody>,
+async fn read_bounded_body_async(
+    body: Option<AsyncSendSafeBody>,
     max_bytes: usize,
 ) -> Result<Vec<u8>, BodyReadError> {
-    match body {
-        None | Some(SendSafeBody::None) => Ok(Vec::new()),
-        Some(SendSafeBody::Bytes(bytes)) => {
-            if bytes.len() > max_bytes {
-                return Err(BodyReadError::PayloadTooLarge { limit: max_bytes });
-            }
-            Ok(bytes)
-        }
-        Some(SendSafeBody::Text(text)) => {
-            if text.len() > max_bytes {
-                return Err(BodyReadError::PayloadTooLarge { limit: max_bytes });
-            }
-            Ok(text.into_bytes())
-        }
-        Some(SendSafeBody::Stream(Some(mut iter))) => {
-            let mut buf = Vec::new();
-            for item in iter.by_ref() {
-                match item {
-                    Ok(Data::Bytes(chunk)) => {
-                        if buf.len().saturating_add(chunk.len()) > max_bytes {
-                            return Err(BodyReadError::PayloadTooLarge { limit: max_bytes });
-                        }
-                        buf.extend_from_slice(&chunk);
-                    }
-                    Ok(Data::Retry) => {
-                        return Err(BodyReadError::ReadFailed(String::from(
-                            "request body stream is not ready",
-                        )));
-                    }
-                    Err(err) => return Err(BodyReadError::ReadFailed(err.to_string())),
+    let Some(mut stream) = body else {
+        return Ok(Vec::new());
+    };
+    let mut buf = Vec::new();
+    while let Some(item) = stream.next().await {
+        match item {
+            Ok(chunk) => {
+                if buf.len().saturating_add(chunk.len()) > max_bytes {
+                    return Err(BodyReadError::PayloadTooLarge { limit: max_bytes });
                 }
+                buf.extend_from_slice(&chunk);
             }
-            Ok(buf)
+            Err(err) => return Err(BodyReadError::ReadFailed(err.to_string())),
         }
-        Some(SendSafeBody::ChunkedStream(Some(mut iter))) => {
-            let mut buf = Vec::new();
-            for item in iter.by_ref() {
-                match item {
-                    Ok(ChunkedData::Data(chunk, _)) => {
-                        if buf.len().saturating_add(chunk.len()) > max_bytes {
-                            return Err(BodyReadError::PayloadTooLarge { limit: max_bytes });
-                        }
-                        buf.extend_from_slice(&chunk);
-                    }
-                    Ok(ChunkedData::DataEnded) => break,
-                    Ok(_) => {}
-                    Err(err) => return Err(BodyReadError::ReadFailed(err.to_string())),
-                }
-            }
-            Ok(buf)
-        }
-        Some(_) => Ok(Vec::new()),
     }
+    Ok(buf)
 }
 
 fn resolve_writer_response<F: std::future::Future<Output = McpHttpResponse>>(
