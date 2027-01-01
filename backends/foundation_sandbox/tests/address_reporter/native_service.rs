@@ -1,4 +1,3 @@
-use std::process::Command;
 use std::sync::Arc;
 
 use foundation_auth::Secret;
@@ -116,31 +115,4 @@ fn rejects_success_if_the_endpoint_echoes_a_different_address() {
         block_on(reporter.publish(&configured_destination(), &credentials(), desired)),
         Err(EffectError::Invalid)
     );
-}
-
-#[test]
-fn standalone_command_reads_and_checks_the_manifest_before_reporting() {
-    let executable = env!("CARGO_BIN_EXE_sandbox-address-reporter");
-    let help = Command::new(executable).arg("--help").output().unwrap();
-    assert!(help.status.success());
-    let help = String::from_utf8(help.stdout).unwrap();
-    assert!(help.contains("--manifest"));
-    assert!(help.contains("--state"));
-
-    let invalid_manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
-    let rejected = Command::new(executable)
-        .args(["--manifest", invalid_manifest])
-        .output()
-        .unwrap();
-    assert!(!rejected.status.success());
-    let message = String::from_utf8(rejected.stderr).unwrap();
-    assert!(message.contains("invalid address reporter manifest syntax or fields"));
-
-    let same_file = Command::new(executable)
-        .args(["--manifest", invalid_manifest, "--state", invalid_manifest])
-        .output()
-        .unwrap();
-    assert!(!same_file.status.success());
-    let message = String::from_utf8(same_file.stderr).unwrap();
-    assert!(message.contains("the reporter state file path is not available"));
 }

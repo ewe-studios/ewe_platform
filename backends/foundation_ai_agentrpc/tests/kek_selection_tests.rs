@@ -289,38 +289,6 @@ fn kek_cli_parses_migrate_and_rotate() {
 }
 
 #[test]
-fn kek_cli_migrate_runs_against_a_legacy_state_directory() {
-    let dir = TempDir::new().expect("temp dir");
-    let state = dir.path();
-    let legacy = state.join("bootstrap-signing-key.pem");
-    std::fs::write(&legacy, LEGACY_SIGNING_KEY).expect("write the legacy key");
-    let kek = state.join("kek");
-    std::fs::write(&kek, [9u8; 32]).expect("write the KEK");
-
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_ai_agentrpc"))
-        .args([
-            "keys",
-            "migrate",
-            "--state-dir",
-            &state.display().to_string(),
-            "--kek-file",
-            &kek.display().to_string(),
-        ])
-        .output()
-        .expect("run agent-rpc");
-    assert!(
-        output.status.success(),
-        "agent-rpc failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert!(!legacy.exists(), "the clear-text file is removed");
-    assert!(
-        state.join("keys").join("secret-signing.json").exists(),
-        "the sealed record is written"
-    );
-}
-
-#[test]
 fn native_aws_credentials_and_endpoint_use_the_selected_host_values() {
     let lookup = |name: &str| match name {
         "AWS_ACCESS_KEY_ID" => Some(OsString::from("fixture-aws-access")),

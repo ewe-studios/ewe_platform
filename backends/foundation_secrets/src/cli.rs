@@ -2952,3 +2952,38 @@ async fn run_vault_audit<W: Write>(
     }
     Ok(())
 }
+
+/// Run the native `ewe_secrets` command-line process and return its exit code.
+pub fn run_main() -> std::process::ExitCode {
+    let cli = Cli::parse();
+    let ctx = match Ctx::try_host() {
+        Ok(ctx) => ctx,
+        Err(err) => {
+            let _ = writeln!(
+                std::io::stderr(),
+                "error: host context initialization failed: {err}"
+            );
+            return std::process::ExitCode::from(1);
+        }
+    };
+
+    let mut stdin = std::io::stdin();
+    let mut stdout = std::io::stdout();
+    let mut stderr = std::io::stderr();
+    let config = CliConfig::default();
+
+    match foundation_core::valtron::block_on_future_scoped(execute_cli(
+        cli,
+        &ctx,
+        &config,
+        &mut stdin,
+        &mut stdout,
+        &mut stderr,
+    )) {
+        Ok(code) => std::process::ExitCode::from(code),
+        Err(err) => {
+            let _ = writeln!(stderr, "error: {err}");
+            std::process::ExitCode::from(1)
+        }
+    }
+}

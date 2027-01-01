@@ -445,3 +445,13 @@ pub fn run(args: &ArgMatches) -> Result<(), Box<dyn std::error::Error + Send + S
         }
     }
 }
+
+/// Run the `ewe_testbed` command-line process.
+pub fn run_main() {
+    let _pool = foundation_core::valtron::initialize_pool(42, None);
+    let matches = command().get_matches();
+    if let Err(err) = run(&matches) {
+        eprintln!("error: {err}");
+        std::process::exit(1);
+    }
+}

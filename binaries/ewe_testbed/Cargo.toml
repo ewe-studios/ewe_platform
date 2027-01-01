@@ -1,0 +1,20 @@
+[package]
+name = "ewe_testbed"
+version = "0.2.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line virtual machine testbed binary for foundation_deployment_platform"
+keywords = ["testbed", "vm", "deployment", "cli"]
+
+[[bin]]
+name = "ewe_testbed"
+path = "src/main.rs"
+
+[dependencies]
+foundation_deployment_platform = { path = "../../backends/foundation_deployment_platform", features = ["cli"] }
+
+[lints]
+workspace = true

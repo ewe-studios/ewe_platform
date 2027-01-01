@@ -135,11 +135,6 @@ path = "src/bin/uniffi_bindgen.rs"
 required-features = ["bindgen-cli"]
 
 [[bin]]
-name = "native-task"
-path = "src/bin/native_task.rs"
-required-features = ["tasks"]
-
-[[bin]]
 name = "hello-demo-server"
 path = "tests/acceptance/hello/app/server.rs"
 required-features = ["hello-server"]

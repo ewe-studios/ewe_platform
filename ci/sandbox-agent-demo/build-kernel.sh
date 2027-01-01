@@ -20,7 +20,7 @@ demo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 out=$(cd -- "$3" && pwd)
 repo=$(cd -- "$demo/../.." && pwd)
 cd "$repo"
-cargo build --locked --profile uat -p foundation_sandbox --no-default-features \
+cargo build --locked --profile uat -p ewe_sandbox --no-default-features \
     --features installer,images,firecracker --bin ewe_sandbox
 target=$(cargo metadata --locked --no-deps --format-version 1 |
     python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')

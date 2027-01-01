@@ -116,10 +116,5 @@ foundation_core = { path = "../foundation_core", version = "0.0.28", features = 
 foundation_wireguard = { workspace = true }
 foundation_sshkit = { path = "../foundation_sshkit", version = "0.1.8" }
 
-[[bin]]
-name = "testbed"
-path = "src/bin/testbed.rs"
-required-features = ["cli"]
-
 [lints]
 workspace = true

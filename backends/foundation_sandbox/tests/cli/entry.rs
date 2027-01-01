@@ -359,22 +359,6 @@ fn named_create_selects_the_host_independent_of_the_driver() {
 
 #[cfg(feature = "installer")]
 #[test]
-// WHY: Release users need the documented operator name.
-// WHAT: The new executable uses that name in the installer help.
-fn ewe_sandbox_displays_its_install_command() {
-    let operator = env!("CARGO_BIN_EXE_ewe_sandbox");
-    let output = invoke(operator, &["install", "--help"]);
-    assert!(output.status.success(), "{output:?}");
-    let help = String::from_utf8(output.stdout).expect("command help is text");
-    assert!(
-        help.contains("Usage: ewe_sandbox install")
-            || help.contains("Usage: ewe_sandbox.exe install"),
-        "{help}"
-    );
-}
-
-#[cfg(feature = "installer")]
-#[test]
 fn help_describes_the_installer() {
     let output = invoke(UNIFIED, &["install", "--help"]);
     assert!(output.status.success(), "{output:?}");
@@ -1047,7 +1031,7 @@ fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback(
         std::path::Path::new("/tmp").join(format!("ewe-cli-local-test-{}", std::process::id()));
     std::fs::create_dir(&directory).expect("create a clean external process fixture");
     let command = || {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"));
+        let mut child = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"));
         child
             .env("EWE_SANDBOX_CONFIG_DIR", &directory)
             .env_remove("EWE_SANDBOX_STATE_DIR")
@@ -1125,7 +1109,7 @@ fn managed_listener_publishes_and_removes_local_discovery_for_separate_processes
         .join(format!(".managed-test-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create the external process fixture");
     let command = || {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"));
+        let mut child = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"));
         child
             .env("EWE_SANDBOX_CONFIG_DIR", &directory)
             .env_remove("EWE_SANDBOX_STATE_DIR")
@@ -1255,7 +1239,7 @@ fn hosts_keeps_failed_registrations_in_the_output() {
         std::os::unix::fs::symlink(&registry_path, &link).expect("link the configured registry");
         link
     };
-    let output = Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"))
+    let output = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
         .args(["hosts", "--probe-timeout-seconds", "1"])
         .env("EWE_SANDBOX_CONFIG_DIR", &root)
         .env("EWE_SANDBOX_REGISTRY_DIR", &registry_path)
@@ -1520,7 +1504,7 @@ impl WindowsLocalOperator {
         std::fs::create_dir(&directory).expect("create isolated operator fixture");
         std::fs::create_dir(directory.join("bin")).expect("create standalone operator directory");
         std::fs::copy(
-            env!("CARGO_BIN_EXE_ewe_sandbox"),
+            env!("CARGO_BIN_EXE_agent_sandbox"),
             directory.join("bin/ewe_sandbox.exe"),
         )
         .expect("stage the standalone Windows operator");
@@ -1829,17 +1813,6 @@ fn doctor_keeps_optional_drivers_separate_from_default_readiness() {
     assert!(ready(&reports, Some(DriverId::Docker)));
     assert!(ready(&reports, None));
     assert!(!ready(&reports[1..], None));
-}
-
-#[cfg(all(windows, feature = "installer"))]
-#[test]
-fn windows_install_points_to_remote_setup() {
-    let output = invoke(env!("CARGO_BIN_EXE_ewe_sandbox"), &["install"]);
-    assert_eq!(output.status.code(), Some(1));
-    let message = String::from_utf8_lossy(&output.stderr);
-    assert!(message.contains("ewe_sandbox install"), "{message}");
-    assert!(message.contains("https://ewe-studios.github.io/ewe-sandbox/#host-setup"));
-    assert!(!message.contains("agent_sandbox install"));
 }
 
 #[cfg(all(unix, feature = "images", feature = "installer", feature = "libkrun"))]

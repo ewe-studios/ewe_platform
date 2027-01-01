@@ -155,7 +155,7 @@ build_operator() {
         operator="$link_target_dir/$target/release/ewe_sandbox"
     else
         operator="$target_dir/$target/uat/ewe_sandbox$ext"
-        env "${operator_build_env[@]}" "${cargo[@]}" build --locked -p foundation_sandbox --profile uat --target "$target" \
+        env "${operator_build_env[@]}" "${cargo[@]}" build --locked -p ewe_sandbox --profile uat --target "$target" \
             --no-default-features --features operator-cli --bin ewe_sandbox
     fi
 }

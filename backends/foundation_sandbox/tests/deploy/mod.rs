@@ -64,7 +64,7 @@ fn cloudflare_help_names_inputs_and_keeps_credentials_out_of_arguments() {
 #[test]
 fn direct_cloudflare_create_rejects_an_incomplete_identity_before_reading_credentials() {
     let command = |identity_args: &[&str]| {
-        std::process::Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"))
+        std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
             .args([
                 "deploy",
                 "cloudflare",

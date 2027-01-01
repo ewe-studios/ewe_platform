@@ -323,7 +323,7 @@ fn task_history_cli_lists_shows_and_cancels_a_private_local_record() {
         (descriptor.id, descriptor.scope)
     });
     let command = |arguments: &[&str]| {
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"))
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
             .env("EWE_SANDBOX_CONFIG_DIR", root.path().join("config"))
             .env("EWE_SANDBOX_STATE_DIR", root.path().join("state"))
             .env("EWE_SANDBOX_CACHE_DIR", root.path().join("cache"))

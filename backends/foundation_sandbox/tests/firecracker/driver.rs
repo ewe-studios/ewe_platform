@@ -1633,7 +1633,7 @@ fn published_bootstrap_rejects_a_partial_request_at_deadline() {
     let (mut parent, child) = UnixStream::pair().expect("startup channel");
     let descriptor = child.as_raw_fd();
     let child = crate::pool::block_on(NativeProcessSpawner::new().spawn(ProcessSpec {
-        program: PathBuf::from(env!("CARGO_BIN_EXE_ewe_sandbox")),
+        program: PathBuf::from(env!("CARGO_BIN_EXE_agent_sandbox")),
         args: vec!["fc_publish".into(), descriptor.to_string(), "250".into()],
         env: Vec::new(),
         cwd: root.path().to_owned(),

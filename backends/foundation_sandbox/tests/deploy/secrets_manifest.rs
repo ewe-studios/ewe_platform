@@ -12,7 +12,7 @@ use foundation_sandbox::shared::limits::SandboxLimits;
 
 #[test]
 fn deploy_help_lists_env_selector_for_secrets_manifest() {
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"))
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
         .args(["deploy", "--help"])
         .output()
         .expect("CLI help runs");
@@ -213,7 +213,7 @@ REQUIRED_TWO = "auth/required_two"
     )
     .expect("write secrets.toml");
 
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"))
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
         .current_dir(dir.path())
         .args(["deploy", "--name", "auth-core", "."])
         .env_remove("MISSING_CLI_SECRET")

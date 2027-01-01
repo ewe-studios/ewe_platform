@@ -1,0 +1,38 @@
+[package]
+name = "ewe_agentrpc"
+version = "0.0.5"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line model server and key-management binary for foundation_ai_agentrpc"
+keywords = ["agent", "rpc", "connectrpc", "grpc", "cli"]
+
+[[bin]]
+name = "ewe_agentrpc"
+path = "src/main.rs"
+
+[dependencies]
+foundation_ai_agentrpc = { path = "../../backends/foundation_ai_agentrpc", default-features = false, features = ["multi"] }
+
+[features]
+default = ["candle"]
+candle = ["foundation_ai_agentrpc/candle"]
+gguf = ["foundation_ai_agentrpc/gguf"]
+
+[dev-dependencies]
+ed25519-compact = { workspace = true, features = ["std", "pem"] }
+foundation_ai = { path = "../../backends/foundation_ai", default-features = false, features = ["multi", "testing"] }
+foundation_auth = { path = "../../backends/foundation_auth", default-features = false, features = ["secret", "mtls", "turso", "testing"] }
+foundation_connectrpc = { path = "../../backends/foundation_connectrpc", default-features = false, features = ["rpc", "rpc_multi"] }
+foundation_context = { workspace = true }
+foundation_core = { workspace = true, features = ["multi"] }
+foundation_errstacks = { workspace = true }
+foundation_netio = { path = "../../backends/foundation_netio", default-features = false, features = ["multi", "standard", "std", "compression", "wire-native", "ssl"] }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+x509-parser = { workspace = true }
+
+[lints]
+workspace = true

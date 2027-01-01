@@ -56,7 +56,7 @@ fn native_migration_confirms_both_paths_and_preserves_files() {
     let approval = crate::pool::block_on(manager.migration())
         .expect("read the binding state")
         .expect("existing files need confirmation");
-    let denied = std::process::Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"))
+    let denied = std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
         .arg("migrate-native-storage")
         .env("EWE_SANDBOX_STATE_DIR", &state)
         .env("EWE_SANDBOX_CACHE_DIR", &cache)

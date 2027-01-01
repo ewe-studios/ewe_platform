@@ -134,3 +134,13 @@ fn run_generate(args: &ArgMatches) -> Result<(), BoxedError> {
 
     Ok(())
 }
+
+/// Run the `ewe_wasm_bins` command-line process.
+pub fn run_main() {
+    tracing_subscriber::fmt().with_target(false).init();
+    let matches = command().get_matches();
+    if let Err(error) = run(&matches) {
+        tracing::error!("ewe_wasm_bins: {error}");
+        std::process::exit(1);
+    }
+}

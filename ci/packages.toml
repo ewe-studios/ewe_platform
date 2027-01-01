@@ -226,6 +226,50 @@ fmt = "enforce"
 [packages.ewe_platform_tests]
 fmt = "enforce"
 
+[packages.ewe_sandbox]
+fmt = "enforce"
+clippy-deny-warnings = true
+runs = ["", "operator-cli"]
+clippy-runs = ["", "operator-cli"]
+macos-runs = [""]
+windows-runs = ["", "operator-cli"]
+
+[packages.ewe_secrets]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_agentrpc]
+fmt = "enforce"
+clippy-deny-warnings = true
+runs = [""]
+clippy-runs = [""]
+
+[packages.ewe_codegentools]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_wasm_bins]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_wasm_bundle]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_testbed]
+fmt = "enforce"
+clippy-deny-warnings = true
+windows-tests = "none"
+windows-reason = "Known bug on Windows: #531: foundation_deployment_platform VM dependencies fail on Windows. Remove this opt-out when the issue is fixed."
+
+[packages.ewe_sandbox_address_reporter]
+fmt = "enforce"
+clippy-deny-warnings = true
+
+[packages.ewe_native_task]
+fmt = "enforce"
+clippy-deny-warnings = true
+
 # Spec 71 handoff section 4.6. One Given/When/Then scenario suite runs on the
 # HTTP, WebSocket and ConnectRPC transports. Each driver is checked against the
 # model oracle, then against the other drivers. The crate's default feature set

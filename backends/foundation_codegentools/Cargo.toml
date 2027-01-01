@@ -35,10 +35,5 @@ tempfile = "3.10"
 [dev-dependencies]
 serde_json = { workspace = true }
 
-[[bin]]
-name = "genapi"
-path = "src/bin/genapi.rs"
-required-features = ["cli"]
-
 [lints]
 workspace = true
