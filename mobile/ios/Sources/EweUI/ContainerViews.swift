@@ -40,7 +40,11 @@ public struct EweFloatingNotificationConfig: Sendable, Equatable {
     if !dismissed {
       VStack(spacing: 8) {
         if wrapAsToastCard {
-          HStack(alignment: .center, spacing: 8) {
+          let isApple = designStyle == .appleIOS
+          let isDark = colorScheme == .dark
+          let cardCornerRadius: CGFloat = isApple ? 18 : 12
+          let cardShape = RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous)
+          HStack(alignment: .center, spacing: 10) {
             content()
               .frame(maxWidth: .infinity, alignment: .leading)
             Button {
@@ -56,24 +60,39 @@ public struct EweFloatingNotificationConfig: Sendable, Equatable {
             .accessibilityIdentifier("ewe-notification-dismiss")
             .accessibilityLabel("Dismiss notification")
           }
-          .padding(.leading, 14)
-          .padding(.trailing, 8)
-          .padding(.vertical, 10)
+          .padding(.leading, 16)
+          .padding(.trailing, 10)
+          .padding(.vertical, 12)
           .frame(maxWidth: config.maxWidth)
           #if os(iOS)
             .background(
-              EweTheme.iosSurfaceBackground(
-                .card, designStyle: designStyle, dark: colorScheme == .dark),
-              in: RoundedRectangle(cornerRadius: 12)
+              isApple
+                ? (EweTheme.color(isDark ? "#252528" : "#FAF9FB")
+                  ?? EweTheme.iosSurfaceBackground(.card, designStyle: .appleIOS, dark: isDark))
+                : EweTheme.iosSurfaceBackground(
+                  .card, designStyle: designStyle, dark: isDark),
+              in: cardShape
+            )
+            .overlay(
+              cardShape
+                .stroke(
+                  isApple
+                    ? (isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.08))
+                    : Color.primary.opacity(0.12),
+                  lineWidth: isApple ? 0.5 : 1)
             )
           #else
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .background(.regularMaterial, in: cardShape)
+            .overlay(
+              cardShape
+                .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+            )
           #endif
-          .overlay(
-            RoundedRectangle(cornerRadius: 12)
-              .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+          .shadow(
+            color: .black.opacity(isApple ? (isDark ? 0.40 : 0.16) : 0.14),
+            radius: isApple ? 14 : 8,
+            y: isApple ? 6 : 3
           )
-          .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
           .padding(.top, config.topPadding)
           .padding(.horizontal, config.horizontalMargin)
           .accessibilityElement(children: .contain)
@@ -87,6 +106,7 @@ public struct EweFloatingNotificationConfig: Sendable, Equatable {
         Spacer(minLength: 0)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .environment(\.eweInsideNotificationOverlay, true)
       .onChange(of: contentSignature) { _, _ in
         dismissed = false
       }
@@ -113,6 +133,22 @@ private struct InsideCarouselSlideKey: EnvironmentKey {
   static let defaultValue = false
 }
 
+private struct InsideNotificationOverlayKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+private struct InsidePopoverOverlayKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+private struct InsideMenuSurfaceKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
+private struct MenuHasCheckableKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
 extension EnvironmentValues {
   var eweInsideHorizontalScroll: Bool {
     get { self[InsideHorizontalScrollKey.self] }
@@ -127,6 +163,26 @@ extension EnvironmentValues {
   var eweInsideCarouselSlide: Bool {
     get { self[InsideCarouselSlideKey.self] }
     set { self[InsideCarouselSlideKey.self] = newValue }
+  }
+
+  var eweInsideNotificationOverlay: Bool {
+    get { self[InsideNotificationOverlayKey.self] }
+    set { self[InsideNotificationOverlayKey.self] = newValue }
+  }
+
+  var eweInsidePopoverOverlay: Bool {
+    get { self[InsidePopoverOverlayKey.self] }
+    set { self[InsidePopoverOverlayKey.self] = newValue }
+  }
+
+  var eweInsideMenuSurface: Bool {
+    get { self[InsideMenuSurfaceKey.self] }
+    set { self[InsideMenuSurfaceKey.self] = newValue }
+  }
+
+  var eweMenuHasCheckable: Bool {
+    get { self[MenuHasCheckableKey.self] }
+    set { self[MenuHasCheckableKey.self] = newValue }
   }
 }
 
@@ -721,8 +777,8 @@ private struct EweSeparatorLineShape: Shape {
   let gap: CGFloat
   let preferredWidth: CGFloat?
   let preferredHeight: CGFloat?
-  var canPrevious: Bool = false
-  var canNext: Bool = false
+  var canPrevious: () -> Bool = { false }
+  var canNext: () -> Bool = { false }
   var onPrevious: (() -> Void)? = nil
   var onNext: (() -> Void)? = nil
   @ViewBuilder let slide: (NodeRecord) -> Slide
@@ -733,38 +789,36 @@ private struct EweSeparatorLineShape: Shape {
   var body: some View {
     let safeVisible = max(1, visible)
     let clampedPos = max(0, min(position, max(0, nodes.count - safeVisible)))
+    let visibleEnd = min(nodes.count, clampedPos + safeVisible)
+    let visibleNodes = Array(nodes[clampedPos..<visibleEnd])
     let base = GeometryReader { proxy in
       let viewportWidth = max(1, proxy.size.width)
       let viewportHeight = max(1, proxy.size.height)
       if isVertical {
         let slideHeight = max(
           1, (viewportHeight - gap * CGFloat(safeVisible - 1)) / CGFloat(safeVisible))
-        let step = slideHeight + gap
         VStack(alignment: .center, spacing: gap) {
-          ForEach(nodes, id: \.renderIdentity) { node in
+          ForEach(visibleNodes, id: \.renderIdentity) { node in
             slide(node)
               .environment(\.eweInsideCarouselSlide, true)
               .frame(width: viewportWidth, height: slideHeight)
               .clipped()
           }
         }
-        .frame(width: viewportWidth, alignment: .top)
-        .offset(y: -CGFloat(clampedPos) * step)
+        .frame(width: viewportWidth, height: viewportHeight, alignment: .top)
         .animation(.easeInOut(duration: 0.25), value: clampedPos)
       } else {
         let slideWidth = max(
           1, (viewportWidth - gap * CGFloat(safeVisible - 1)) / CGFloat(safeVisible))
-        let step = slideWidth + gap
         HStack(alignment: .center, spacing: gap) {
-          ForEach(nodes, id: \.renderIdentity) { node in
+          ForEach(visibleNodes, id: \.renderIdentity) { node in
             slide(node)
               .environment(\.eweInsideCarouselSlide, true)
               .frame(width: slideWidth, height: viewportHeight)
               .clipped()
           }
         }
-        .frame(height: viewportHeight, alignment: .leading)
-        .offset(x: -CGFloat(clampedPos) * step)
+        .frame(width: viewportWidth, height: viewportHeight, alignment: .leading)
         .animation(.easeInOut(duration: 0.25), value: clampedPos)
       }
     }
@@ -795,8 +849,8 @@ private struct EweSeparatorLineShape: Shape {
               abs(primary) > abs(cross) || (isVertical && abs(primary) == abs(cross))
             else { return }
             if primary < 0 {
-              if canNext { onNext?() }
-            } else if canPrevious {
+              if canNext() { onNext?() }
+            } else if canPrevious() {
               onPrevious?()
             }
           }
@@ -809,8 +863,8 @@ private struct EweSeparatorLineShape: Shape {
   private struct CarouselPanHook: UIViewRepresentable {
     var isVertical: Bool
     var isRtl: Bool
-    var canPrevious: Bool
-    var canNext: Bool
+    var canPrevious: () -> Bool
+    var canNext: () -> Bool
     var onPrevious: (() -> Void)?
     var onNext: (() -> Void)?
 
@@ -831,8 +885,8 @@ private struct EweSeparatorLineShape: Shape {
     final class HookView: UIView, UIGestureRecognizerDelegate {
       var isVertical = false
       var isRtl = false
-      var canPrevious = false
-      var canNext = false
+      var canPrevious: () -> Bool = { false }
+      var canNext: () -> Bool = { false }
       var onPrevious: (() -> Void)?
       var onNext: (() -> Void)?
       private var recognizer: UIPanGestureRecognizer?
@@ -880,7 +934,7 @@ private struct EweSeparatorLineShape: Shape {
         if abs(primary) < abs(cross) || (!isVertical && abs(primary) == abs(cross)) {
           return false
         }
-        return primary < 0 ? canNext : canPrevious
+        return primary < 0 ? canNext() : canPrevious()
       }
 
       @objc private func handlePan(_ pan: UIPanGestureRecognizer) {
@@ -895,8 +949,8 @@ private struct EweSeparatorLineShape: Shape {
         let threshold = max(24, min(64, span * 0.2))
         guard abs(primary) >= threshold else { return }
         if primary < 0 {
-          if canNext { onNext?() }
-        } else if canPrevious {
+          if canNext() { onNext?() }
+        } else if canPrevious() {
           onPrevious?()
         }
       }
@@ -984,6 +1038,78 @@ struct EweWrapLayout: Layout {
   }
 }
 
+/// Layout value key carrying a child's `flex-grow` weight for `EweFlexRowLayout`.
+struct EweFlexGrowKey: LayoutValueKey {
+  static let defaultValue: CGFloat = 0
+}
+
+/// Horizontal row layout that honors weighted `flex-grow` proportions across children.
+struct EweFlexRowLayout: Layout {
+  var spacing: CGFloat = 0
+  var alignment: VerticalAlignment = .center
+
+  private func widths(for subviews: Subviews, availableWidth: CGFloat) -> [CGFloat] {
+    let count = subviews.count
+    guard count > 0 else { return [] }
+    let totalGap = spacing * CGFloat(max(0, count - 1))
+    var fixedSum: CGFloat = 0
+    var growSum: CGFloat = 0
+    var result = Array(repeating: CGFloat(0), count: count)
+    for (index, subview) in subviews.enumerated() {
+      let weight = subview[EweFlexGrowKey.self]
+      if weight > 0 {
+        growSum += weight
+      } else {
+        let natural = subview.sizeThatFits(.unspecified).width
+        result[index] = natural
+        fixedSum += natural
+      }
+    }
+    let remaining = max(0, availableWidth - totalGap - fixedSum)
+    if growSum > 0 {
+      for (index, subview) in subviews.enumerated() {
+        let weight = subview[EweFlexGrowKey.self]
+        if weight > 0 {
+          result[index] = remaining * (weight / growSum)
+        }
+      }
+    }
+    return result
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let available = proposal.width ?? 360
+    let colWidths = widths(for: subviews, availableWidth: available)
+    var maxHeight: CGFloat = 0
+    for (index, subview) in subviews.enumerated() {
+      let h = subview.sizeThatFits(ProposedViewSize(width: colWidths[index], height: nil)).height
+      maxHeight = max(maxHeight, h)
+    }
+    let totalGap = spacing * CGFloat(max(0, subviews.count - 1))
+    let totalWidth = proposal.width ?? (colWidths.reduce(0, +) + totalGap)
+    return CGSize(width: totalWidth, height: maxHeight)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    let colWidths = widths(for: subviews, availableWidth: bounds.width)
+    var x = bounds.minX
+    for (index, subview) in subviews.enumerated() {
+      let w = colWidths[index]
+      let h = subview.sizeThatFits(ProposedViewSize(width: w, height: bounds.height)).height
+      let y: CGFloat
+      switch alignment {
+      case .top: y = bounds.minY
+      case .bottom: y = bounds.maxY - h
+      default: y = bounds.minY + (bounds.height - h) / 2
+      }
+      subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: w, height: h))
+      x += w + spacing
+    }
+  }
+}
+
 /// A trailing panel uses its measured height. The other children share the available space.
 @MainActor struct EweColumn<Child: View>: View {
   let nodes: [NodeRecord]
@@ -1061,6 +1187,29 @@ extension View {
   @Environment(\.eweDesignStyle) private var designStyle
   @Environment(\.colorScheme) private var colorScheme
 
+  private var popupDelayMs: UInt64? {
+    let classes = node.props[.utilityClasses]?.description ?? ""
+    for token in classes.split(whereSeparator: { $0.isWhitespace }) {
+      if token.hasPrefix("popup-delay-ms-"),
+        let ms = UInt64(token.dropFirst("popup-delay-ms-".count)), ms > 0
+      {
+        return ms
+      }
+    }
+    return nil
+  }
+
+  private func loadTriggerControl(in container: NodeRecord) -> NodeRecord? {
+    for child in container.children.compactMap(screen.store.record) {
+      let classes = child.props[.utilityClasses]?.description ?? ""
+      if classes.split(whereSeparator: { $0.isWhitespace }).contains("popup-load-trigger") {
+        return child
+      }
+      if let found = loadTriggerControl(in: child) { return found }
+    }
+    return nil
+  }
+
   private var anchorId: String? {
     let classes = node.props[.utilityClasses]?.description ?? ""
     for token in classes.split(whereSeparator: { $0.isWhitespace }) {
@@ -1073,7 +1222,7 @@ extension View {
   }
 
   private func dismissControl(in container: NodeRecord) -> NodeRecord? {
-    for child in screen.records(container) {
+    for child in container.children.compactMap(screen.store.record) {
       if child.kind == .cancelButton, child.actions[.tap] != nil,
         child.props[.enabled] != .bool(false)
       {
@@ -1097,6 +1246,10 @@ extension View {
   }
 
   private func dismiss() {
+    if let control = dismissControl(in: node) {
+      screen.bridge.send(.tap, node: control.id, value: control.props[.value]?.description ?? "")
+      return
+    }
     if let anchorId, let anchor = screen.store.record(named: anchorId),
       anchor.props[.enabled] != .bool(false)
     {
@@ -1111,17 +1264,46 @@ extension View {
         return
       }
     }
-    if let control = dismissControl(in: node) {
-      screen.bridge.send(.tap, node: control.id, value: control.props[.value]?.description ?? "")
+  }
+
+  private var isSubmenuPopover: Bool {
+    let classes = node.props[.utilityClasses]?.description ?? ""
+    return classes.split(whereSeparator: { $0.isWhitespace }).contains("kit-menu-subpanel")
+  }
+
+  private func containsCheckableItem(in container: NodeRecord) -> Bool {
+    for child in container.children.compactMap(screen.store.record) {
+      if child.props[.hidden] == .bool(true) { continue }
+      let id = child.props[.id]?.description ?? ""
+      let cls = child.props[.utilityClasses]?.description ?? ""
+      if id.hasSuffix("-check") || cls.contains("kit-menu-checkable")
+        || (child.kind == .button && child.props[.checked] == .bool(true))
+      {
+        return true
+      }
+      if containsCheckableItem(in: child) { return true }
     }
+    return false
   }
 
   var body: some View {
-    EweOverlay(identity: node.identity, zIndex: 15) {
+    let appleMenu = designStyle == .appleIOS && isMenuOrSelectPopover
+    let hasCheckable = appleMenu && containsCheckableItem(in: node)
+    EweOverlay(identity: node.identity, zIndex: isSubmenuPopover ? 16 : 15) {
       GeometryReader { proxy in
-        let maxCardWidth = min(max(proxy.size.width - 32, 240), 360)
+        let maxCardWidth: CGFloat =
+          appleMenu
+          ? min(max(proxy.size.width - 32, 220), 258)
+          : min(max(proxy.size.width - 32, 240), 360)
+        let backdropOpacity: Double = {
+          if appleMenu {
+            if isSubmenuPopover { return 0.0 }
+            return colorScheme == .dark ? 0.12 : 0.04
+          }
+          return 0.32
+        }()
         ZStack(alignment: .center) {
-          Color.black.opacity(0.32)
+          Color.black.opacity(backdropOpacity)
             .ignoresSafeArea()
             .contentShape(Rectangle())
             .onTapGesture(perform: dismiss)
@@ -1136,11 +1318,21 @@ extension View {
             .padding(.vertical, 24)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .environment(\.eweInsidePopoverOverlay, true)
+        .environment(\.eweInsideMenuSurface, appleMenu)
+        .environment(\.eweMenuHasCheckable, hasCheckable)
+        .task(id: "\(node.id):\(popupDelayMs ?? 0)") {
+          guard let delayMs = popupDelayMs else { return }
+          try? await Task.sleep(nanoseconds: delayMs * 1_000_000)
+          guard !Task.isCancelled, let trigger = loadTriggerControl(in: node) else { return }
+          let rawValue =
+            trigger.props[.value]?.description ?? trigger.props[.id]?.description ?? ""
+          screen.bridge.send(.tap, node: trigger.id, value: "loaded:\(rawValue)")
+        }
         #if os(iOS)
           .background(EweEscapeKeyBridge(onEscape: dismiss))
         #endif
       }
-      .ignoresSafeArea(.keyboard)
       .accessibilityAction(.escape, dismiss)
     }
   }
@@ -1148,13 +1340,27 @@ extension View {
   private var isMenuOrSelectPopover: Bool {
     let classes = node.props[.utilityClasses]?.description ?? ""
     let tokens = classes.split(whereSeparator: { $0.isWhitespace })
+    if tokens.contains("kit-dp-popup") || tokens.contains("picker-popover")
+      || tokens.contains("color-sheet") || tokens.contains("color-sheet-card")
+    {
+      return false
+    }
+    let children = screen.records(node)
+    if children.contains(where: { child in
+      let childTokens = (child.props[.utilityClasses]?.description ?? "")
+        .split(whereSeparator: { $0.isWhitespace })
+      return childTokens.contains("color-sheet-card") || childTokens.contains("color-sheet")
+        || childTokens.contains("picker-popover") || childTokens.contains("kit-dp-popup")
+    }) {
+      return false
+    }
     if tokens.contains("kit-menu-popup") || tokens.contains("menu-entries")
       || tokens.contains("popup-dropdown") || tokens.contains("select-popup")
       || tokens.contains("kit-select-popup")
     {
       return true
     }
-    return screen.records(node).contains { child in
+    return children.contains { child in
       let childClasses = child.props[.utilityClasses]?.description ?? ""
       return childClasses.contains("kit-menu-") || childClasses.contains("menu-item")
         || childClasses.contains("select-option")
@@ -1167,10 +1373,28 @@ extension View {
   }
 
   @ViewBuilder private var card: some View {
-    if designStyle == .appleIOS {
-      let radius: CGFloat =
-        isMenuOrSelectPopover ? 14 : (isDatePickerPopover ? 16 : 20)
-      let inset: CGFloat = isMenuOrSelectPopover ? 6 : 16
+    if designStyle == .appleIOS && isMenuOrSelectPopover {
+      let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+      let tintBg =
+        colorScheme == .dark
+        ? (EweTheme.color("#252528") ?? Color(uiColor: .secondarySystemGroupedBackground)).opacity(0.94)
+        : (EweTheme.color("#FAF9FB") ?? Color(uiColor: .secondarySystemGroupedBackground)).opacity(0.94)
+      let edgeColor = colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)
+      ViewThatFits(in: .vertical) {
+        panel.fixedSize(horizontal: false, vertical: true)
+        ScrollView { panel }
+      }
+      .frame(minWidth: 230, maxWidth: 258, alignment: .leading)
+      .background(.regularMaterial, in: shape)
+      .background(tintBg, in: shape)
+      .clipShape(shape)
+      .overlay(shape.stroke(edgeColor, lineWidth: 0.5))
+      .shadow(
+        color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.16),
+        radius: 18, x: 0, y: 8)
+    } else if designStyle == .appleIOS {
+      let radius: CGFloat = isDatePickerPopover ? 16 : 20
+      let inset: CGFloat = 16
       let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
       ViewThatFits(in: .vertical) {
         panel.padding(inset).fixedSize(horizontal: false, vertical: true)
@@ -1186,8 +1410,8 @@ extension View {
         .background(.regularMaterial, in: shape)
       #endif
       .shadow(
-        color: Color.black.opacity(isMenuOrSelectPopover ? 0.16 : 0.20),
-        radius: isMenuOrSelectPopover ? 14 : 20, x: 0, y: isMenuOrSelectPopover ? 6 : 10)
+        color: Color.black.opacity(0.20),
+        radius: 20, x: 0, y: 10)
     } else {
       let radius: CGFloat = isMenuOrSelectPopover ? 6 : 8
       let inset: CGFloat = isMenuOrSelectPopover ? 4 : 12
@@ -1244,14 +1468,41 @@ extension View {
   }
 
   @ViewBuilder private var panel: some View {
-    let bodyStack = VStack(alignment: .center, spacing: 8) {
-      if isPickerPopover || isDatePickerPopover {
-        HStack {
-          Spacer(minLength: 0)
-          closeButton
+    let appleMenu = designStyle == .appleIOS && isMenuOrSelectPopover
+    let directChildren = screen.records(node).filter { $0.props[.hidden] != .bool(true) }
+    let isSep: (NodeRecord) -> Bool = { child in
+      let c = child.props[.utilityClasses]?.description ?? ""
+      return c.contains("separator") || c.contains("kit-menu-rule") || c.contains("menu-separator")
+    }
+    let hairline =
+      EweTheme.color(colorScheme == .dark ? "#38383A" : "#E5E5EA")
+      ?? Color(uiColor: .separator)
+    let bodyStack = ZStack(alignment: .topLeading) {
+      Color.clear
+        .frame(width: 1, height: 1)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+      VStack(alignment: appleMenu ? .leading : .center, spacing: appleMenu ? 0 : 8) {
+        if isPickerPopover || isDatePickerPopover {
+          HStack {
+            Spacer(minLength: 0)
+            closeButton
+          }
+        }
+        if appleMenu && directChildren.count >= 2 {
+          ForEach(Array(directChildren.enumerated()), id: \.element.renderIdentity) { index, child in
+            if index > 0 && !isSep(child) && !isSep(directChildren[index - 1]) {
+              Rectangle()
+                .fill(hairline)
+                .frame(height: 0.5)
+                .frame(maxWidth: .infinity)
+            }
+            EweScreen.RecordView(screen: screen, n: child)
+          }
+        } else {
+          content()
         }
       }
-      content()
     }
     if case .text(let label) = node.props[.a11yLabel] {
       bodyStack
@@ -1448,7 +1699,31 @@ extension View {
       return bottomAligned ? .bottom : .center
     }()
 
-    return ZStack(alignment: stackAlignment) {
+    let isCompact = horizontalSizeClass == .compact
+
+    return GeometryReader { geometry in
+      let compactMaxWidth = max(280, geometry.size.width - 32)
+      let clampedCustomWidth: CGFloat? = {
+        guard let customWidth else { return nil }
+        if isCompact && customWidth > 300 {
+          return min(customWidth, compactMaxWidth)
+        }
+        return customWidth
+      }()
+      let customSurfaceMaxWidth: CGFloat =
+        isCompact
+        ? min(clampedCustomWidth ?? compactMaxWidth, compactMaxWidth)
+        : (customWidth ?? .infinity)
+      let appleIOSMaxWidth: CGFloat =
+        isCompact
+        ? min(clampedCustomWidth ?? 340, compactMaxWidth)
+        : (customWidth ?? 340)
+      let gpuiKitMaxWidth: CGFloat =
+        isCompact
+        ? min(clampedCustomWidth ?? compactMaxWidth, compactMaxWidth)
+        : (customWidth ?? .infinity)
+
+      ZStack(alignment: stackAlignment) {
       if !hasNoOverlay {
         Color.black.opacity(0.32)
           .ignoresSafeArea(edges: .bottom)
@@ -1481,7 +1756,7 @@ extension View {
           }
         }()
         let shape = UnevenRoundedRectangle(cornerRadii: cornerRadii, style: .continuous)
-        Group {
+        VStack(alignment: .leading, spacing: 0) {
           if isHorizontalEdge {
             ScrollView {
               panel.padding(16)
@@ -1508,12 +1783,14 @@ extension View {
               designStyle == .appleIOS
                 ? Color(uiColor: .separator).opacity(0.35)
                 : EweTheme.iosSurfaceBorder(designStyle: designStyle, dark: colorScheme == .dark),
-              lineWidth: designStyle == .appleIOS ? 0.5 : 1))
+              lineWidth: designStyle == .appleIOS ? 0.5 : 1)
+              .allowsHitTesting(false))
         #else
           .background(.regularMaterial, in: shape)
           .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
         #endif
         .shadow(color: Color.black.opacity(0.22), radius: 18, x: 0, y: 8)
+        .zIndex(1)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(modalId)
       } else if bottomAligned {
@@ -1536,12 +1813,21 @@ extension View {
           shape.stroke(
             modalStyle.borderColor ?? Color.clear,
             lineWidth: modalStyle.borderWidth ?? (modalStyle.borderColor != nil ? 1 : 0)))
-        .frame(maxWidth: customWidth ?? .infinity)
+        .frame(minWidth: 0, maxWidth: customSurfaceMaxWidth)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(modalId)
         card
+      } else if designStyle == .appleIOS && isAlertDialog {
+        EweAppleAlertDialogView(
+          screen: screen,
+          node: node,
+          modalId: modalId,
+          maxWidth: min(max(280, geometry.size.width - 48), 336)
+        )
+        .padding(.horizontal, 24)
+        .padding(.vertical, 24)
       } else if designStyle == .appleIOS {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         Group {
@@ -1566,7 +1852,7 @@ extension View {
         .background(.regularMaterial, in: shape)
         #endif
         .shadow(color: Color.black.opacity(0.22), radius: 24, x: 0, y: 12)
-        .frame(maxWidth: customWidth ?? 340)
+        .frame(minWidth: 0, maxWidth: appleIOSMaxWidth)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
         .accessibilityElement(children: .contain)
@@ -1598,12 +1884,14 @@ extension View {
         .background(.background, in: shape)
         .overlay(shape.stroke(Color.secondary.opacity(0.28), lineWidth: 1))
         #endif
-        .frame(maxWidth: customWidth ?? .infinity)
+        .frame(minWidth: 0, maxWidth: gpuiKitMaxWidth)
         .padding(.horizontal, 16)
         .padding(.vertical, 24)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(modalId)
       }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .eweLayerHost()
@@ -1620,6 +1908,359 @@ extension View {
         .accessibilityLabel(label)
     } else {
       VStack { content() }
+    }
+  }
+}
+
+/// Dedicated Apple Human Interface Guidelines (HIG) presentation for `AlertDialog` on `.appleIOS`.
+@MainActor private struct EweAppleAlertDialogView: View {
+  let screen: EweScreen
+  let node: NodeRecord
+  let modalId: String
+  let maxWidth: CGFloat
+  @Environment(\.colorScheme) private var colorScheme
+
+  private struct ParsedAlert {
+    var bodyId: String?
+    var footerId: String?
+    var icon: NodeRecord?
+    var iconPlacement: IconPlacement = .none
+    var title: NodeRecord?
+    var message: NodeRecord?
+    var closeTrigger: NodeRecord?
+    var footerVertical: Bool = false
+    var footerButtons: [NodeRecord] = []
+  }
+
+  private enum IconPlacement {
+    case none
+    case leading
+    case topCentered
+  }
+
+  private enum ActionRole {
+    case secondary
+    case primary
+    case destructive
+  }
+
+  private var isDark: Bool { colorScheme == .dark }
+
+  private var cardFill: Color {
+    #if os(iOS)
+      EweTheme.color(isDark ? "#252528" : "#FAF9FB")
+        ?? Color(uiColor: .secondarySystemGroupedBackground)
+    #else
+      EweTheme.color(isDark ? "#252528" : "#FAF9FB") ?? Color.gray.opacity(0.15)
+    #endif
+  }
+
+  private var cardBorder: Color {
+    isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.08)
+  }
+
+  private var titleColor: Color {
+    EweTheme.color(isDark ? "#F5F5F7" : "#1C1C1E") ?? Color.primary
+  }
+
+  private var bodyColor: Color {
+    (EweTheme.color(isDark ? "#EBEBF5" : "#3C3C43") ?? Color.secondary).opacity(0.80)
+  }
+
+  private var primaryPillFill: Color {
+    EweTheme.color(isDark ? "#0A84FF" : "#007AFF") ?? Color.accentColor
+  }
+
+  private var destructivePillFill: Color {
+    EweTheme.color(isDark ? "#FF453A" : "#FF3B30") ?? Color.red
+  }
+
+  private var secondaryPillFill: Color {
+    EweTheme.color(isDark ? "#3A3A3C" : "#E5E5EA") ?? Color.secondary.opacity(0.2)
+  }
+
+  private func classTokens(_ record: NodeRecord) -> [Substring] {
+    (record.props[.utilityClasses]?.description ?? "").split(whereSeparator: { $0.isWhitespace })
+  }
+
+  private func buttonRole(for button: NodeRecord) -> ActionRole {
+    let tokens = classTokens(button)
+    let id = button.props[.id]?.description ?? ""
+    if button.kind == .destructiveButton
+      || tokens.contains("kit-confirm-danger")
+      || tokens.contains("kit-confirm-danger-outline")
+      || tokens.contains("kit-confirm-discard")
+      || tokens.contains(where: { $0.contains("danger") || $0.contains("destructive") })
+    {
+      return .destructive
+    }
+    if button.kind == .cancelButton
+      || tokens.contains("kit-confirm-outline")
+      || tokens.contains("kit-confirm-deny")
+      || id.hasSuffix("-cancel")
+    {
+      return .secondary
+    }
+    return .primary
+  }
+
+  private func parseAlert() -> ParsedAlert {
+    var parsed = ParsedAlert()
+
+    func collectFooterButtons(_ container: NodeRecord) {
+      for child in screen.records(container) {
+        let tokens = classTokens(child)
+        if child.kind == .button || child.kind == .cancelButton || child.kind == .submitButton
+          || child.kind == .destructiveButton
+        {
+          parsed.footerButtons.append(child)
+        } else if child.kind == .stack, tokens.contains("button-with-content"),
+          let trigger = screen.records(child).first(where: {
+            $0.kind == .button || $0.kind == .cancelButton || $0.kind == .submitButton
+              || $0.kind == .destructiveButton
+          })
+        {
+          parsed.footerButtons.append(trigger)
+        } else {
+          collectFooterButtons(child)
+        }
+      }
+    }
+
+    func walkBody(_ current: NodeRecord) {
+      let tokens = classTokens(current)
+      let id = current.props[.id]?.description ?? ""
+
+      if tokens.contains("alert-dialog-header") {
+        let isHorizontal = current.props[.axis]?.description.lowercased() == "horizontal"
+        let isCentered = current.props[.align]?.description.lowercased() == "center"
+        for child in screen.records(current) {
+          let childTokens = classTokens(child)
+          let childId = child.props[.id]?.description ?? ""
+          if child.kind == .image, childId != "alert-dialog-cross-icon",
+            !childTokens.contains("kit-confirm-cross-icon")
+          {
+            parsed.icon = child
+            parsed.iconPlacement = isCentered && !isHorizontal ? .topCentered : .leading
+          } else if childTokens.contains("button-with-content"),
+            let trigger = screen.records(child).first(where: {
+              classTokens($0).contains("kit-confirm-cross")
+                || ($0.props[.id]?.description ?? "").hasSuffix("-cross")
+            })
+          {
+            parsed.closeTrigger = trigger
+          } else if childTokens.contains("kit-confirm-cross") || childId.hasSuffix("-cross") {
+            parsed.closeTrigger = child
+          } else {
+            walkBody(child)
+          }
+        }
+        return
+      }
+
+      if current.kind == .text {
+        if tokens.contains("kit-confirm-title") || id.hasSuffix("-title") {
+          parsed.title = current
+        } else if tokens.contains("kit-confirm-description")
+          || tokens.contains("kit-confirm-question") || id.hasSuffix("-message")
+        {
+          parsed.message = current
+        } else if parsed.message == nil {
+          parsed.message = current
+        }
+        return
+      }
+
+      for child in screen.records(current) {
+        walkBody(child)
+      }
+    }
+
+    func walkRoot(_ current: NodeRecord) {
+      let tokens = classTokens(current)
+      let id = current.props[.id]?.description ?? ""
+      if tokens.contains("alert-dialog-body") || id.hasSuffix("-body") {
+        parsed.bodyId = id.isEmpty ? nil : id
+        walkBody(current)
+        return
+      }
+      if tokens.contains("alert-dialog-footer") || id.hasSuffix("-footer") {
+        parsed.footerId = id.isEmpty ? nil : id
+        let isHorizontal = current.props[.axis]?.description.lowercased() == "horizontal"
+        collectFooterButtons(current)
+        parsed.footerVertical = !isHorizontal && parsed.footerButtons.count > 1
+        return
+      }
+      for child in screen.records(current) {
+        walkRoot(child)
+      }
+    }
+
+    walkRoot(node)
+    return parsed
+  }
+
+  private func sendTap(_ button: NodeRecord) {
+    screen.bridge.send(.tap, node: button.id, value: button.props[.value]?.description ?? "")
+  }
+
+  @ViewBuilder
+  private func pillButton(_ button: NodeRecord) -> some View {
+    let role = buttonRole(for: button)
+    let title = button.text ?? button.props[.a11yLabel]?.description ?? ""
+    let buttonId = button.props[.id]?.description ?? "ewe-node-\(button.id)"
+    let a11yLabel = button.props[.a11yLabel]?.description ?? title
+    let fill: Color = {
+      switch role {
+      case .primary: return primaryPillFill
+      case .destructive: return destructivePillFill
+      case .secondary: return secondaryPillFill
+      }
+    }()
+    let labelColor: Color = role == .secondary ? titleColor : Color.white
+    let fontWeight: Font.Weight = role == .secondary ? .medium : .semibold
+    let swiftRole: ButtonRole? = {
+      switch role {
+      case .destructive: return .destructive
+      case .secondary: return .cancel
+      case .primary: return nil
+      }
+    }()
+
+    Button(role: swiftRole) {
+      sendTap(button)
+    } label: {
+      Text(title)
+        .font(.system(size: 17, weight: fontWeight))
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+        .foregroundStyle(labelColor)
+        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
+        .background(Capsule().fill(fill))
+        .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .disabled(button.props[.enabled] == .bool(false))
+    .accessibilityIdentifier(buttonId)
+    .accessibilityLabel(a11yLabel)
+  }
+
+  var body: some View {
+    let parsed = parseAlert()
+    let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+    let isCenteredHeader =
+      parsed.iconPlacement == .topCentered
+      || parsed.title.map { classTokens($0).contains("kit-confirm-center") } == true
+    let textAlignment: TextAlignment = isCenteredHeader ? .center : .leading
+    let frameAlignment: Alignment = isCenteredHeader ? .center : .leading
+    let stackAlignment: HorizontalAlignment = isCenteredHeader ? .center : .leading
+
+    let cardContent = VStack(alignment: stackAlignment, spacing: 20) {
+      VStack(alignment: stackAlignment, spacing: 8) {
+        if let icon = parsed.icon, parsed.iconPlacement == .topCentered {
+          EweScreen.RecordView(screen: screen, n: icon)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.bottom, 4)
+        }
+
+        if let title = parsed.title {
+          let titleText = Text(title.text ?? "")
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(titleColor)
+            .multilineTextAlignment(textAlignment)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(title.props[.id]?.description ?? "alert-dialog-title")
+            .accessibilityAddTraits(.isHeader)
+
+          if let icon = parsed.icon, parsed.iconPlacement == .leading {
+            HStack(alignment: .top, spacing: 8) {
+              EweScreen.RecordView(screen: screen, n: icon)
+              titleText
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+          } else {
+            titleText
+              .frame(maxWidth: .infinity, alignment: frameAlignment)
+          }
+        }
+
+        if let message = parsed.message {
+          Text(message.text ?? "")
+            .font(.system(size: parsed.title == nil ? 16 : 15, weight: parsed.title == nil ? .medium : .regular))
+            .foregroundStyle(parsed.title == nil ? titleColor : bodyColor)
+            .lineSpacing(3)
+            .multilineTextAlignment(textAlignment)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: frameAlignment)
+            .accessibilityIdentifier(message.props[.id]?.description ?? "alert-dialog-message")
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: frameAlignment)
+      .overlay(alignment: .topTrailing) {
+        if let closeTrigger = parsed.closeTrigger {
+          let closeId = closeTrigger.props[.id]?.description ?? "alert-dialog-cross"
+          Button {
+            sendTap(closeTrigger)
+          } label: {
+            Color.clear
+              .frame(width: 24, height: 24)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityIdentifier(closeId)
+          .accessibilityLabel(closeTrigger.props[.a11yLabel]?.description ?? "Close")
+        }
+      }
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier(parsed.bodyId ?? "alert-dialog-body")
+
+      if !parsed.footerButtons.isEmpty {
+        Group {
+          if parsed.footerVertical {
+            VStack(spacing: 10) {
+              ForEach(parsed.footerButtons, id: \.identity) { btn in
+                pillButton(btn)
+              }
+            }
+          } else {
+            HStack(spacing: 12) {
+              ForEach(parsed.footerButtons, id: \.identity) { btn in
+                pillButton(btn)
+              }
+            }
+          }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(parsed.footerId ?? "alert-dialog-footer")
+      }
+    }
+    .padding(20)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(cardFill, in: shape)
+    .overlay(
+      shape
+        .stroke(cardBorder, lineWidth: 0.5)
+        .allowsHitTesting(false)
+    )
+    .shadow(
+      color: Color.black.opacity(isDark ? 0.45 : 0.18),
+      radius: 26,
+      x: 0,
+      y: 12
+    )
+    .frame(minWidth: 0, maxWidth: maxWidth)
+
+    if case .text(let label) = node.props[.a11yLabel] {
+      cardContent
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(modalId)
+    } else {
+      cardContent
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(modalId)
     }
   }
 }

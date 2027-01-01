@@ -66,7 +66,7 @@ const SESSION: Example = Example {
     description: "Replace the default action row.",
     trigger: "Show Session Expiry",
     title: Some("Session Expired"),
-    body: "Your session has expired due to inactivity.Please log in again to continue.",
+    body: "Your session has expired due to inactivity. Please log in again to continue.",
     cancel: None,
     action: "Sign in",
 };
@@ -76,7 +76,7 @@ const UPDATE: Example = Example {
     description: "Style header and footer regions independently.",
     trigger: "Install Update",
     title: Some("Update Available"),
-    body: "A new version (v2.0.0) is available.This update includes new features and bug fixes.",
+    body: "A new version (v2.0.0) is available. This update includes new features and bug fixes.",
     cancel: Some("Later"),
     action: "Update",
 };
@@ -648,7 +648,7 @@ macro_rules! alert_dialog_examples {
                         Visible(Modal, true),
                         Visible(Cancel, false),
                         Text(Title, "Session Expired"),
-                        Text(Message, "Your session has expired due to inactivity.Please log in again to continue."),
+                        Text(Message, "Your session has expired due to inactivity. Please log in again to continue."),
                         Text(Confirm, "Sign in"),
                         CheckLayout(FullWidthConfirm),
                     ],
@@ -661,7 +661,7 @@ macro_rules! alert_dialog_examples {
                     [
                         Visible(Modal, true),
                         Text(Title, "Update Available"),
-                        Text(Message, "A new version (v2.0.0) is available.This update includes new features and bug fixes."),
+                        Text(Message, "A new version (v2.0.0) is available. This update includes new features and bug fixes."),
                         Text(Cancel, "Later"),
                         Text(Confirm, "Update"),
                         CheckLayout(HorizontalActions),
