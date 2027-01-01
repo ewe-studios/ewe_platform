@@ -1145,6 +1145,24 @@ async fn fetch(mut req: Request, env: Env, _ctx: Context) -> WResult<Response> {
     }
 
     if method == "GET" && path == "/api/auth/outbox" {
+        let Some((_user_id, _email, super_admin)) = current_session_user(&app, &req).await else {
+            return json_response(
+                &serde_json::json!({
+                    "error": "unauthorized",
+                    "error_description": "Central session cookie required for outbox inspection",
+                }),
+                401,
+            );
+        };
+        if !super_admin {
+            return json_response(
+                &serde_json::json!({
+                    "error": "access_denied",
+                    "error_description": "Platform SuperAdmin role required",
+                }),
+                403,
+            );
+        }
         return handle_outbox(&app).await;
     }
 

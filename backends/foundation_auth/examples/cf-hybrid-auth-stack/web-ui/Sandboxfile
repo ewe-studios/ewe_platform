@@ -1,3 +1,1 @@
 FROM ewe/Cloudflare:0.5.0
-COMPATIBILITY_DATE 2026-05-12
-MAIN build/worker/shim.mjs

@@ -8,8 +8,8 @@ SECRETS_ENVIRONMENT = "prod"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "cf-hybrid-auth-core-db"
-database_id = "00000000-0000-0000-0000-000000000001"
+database_name = "cf-hybrid-auth-db"
+database_id = "d2b4bc04-bfa4-4ddf-934f-ddf3673d2507"
 
 [[send_email]]
 name = "SEND_EMAIL"

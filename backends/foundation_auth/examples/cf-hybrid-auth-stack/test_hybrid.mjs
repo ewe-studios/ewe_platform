@@ -322,12 +322,30 @@ async function run() {
     });
     assert.equal(goodStart.status, 200, `ownership start failed: ${await goodStart.clone().text()}`);
 
-    // Read ownership proof token from D1 outbox
-    const outboxRes = await webUi.fetch(`${CORE_ORIGIN}/api/auth/outbox`);
-    assert.equal(outboxRes.status, 200);
-    const outbox = await outboxRes.json();
-    const proofToken = extractOwnershipToken(outbox.messages || []);
-    assert.ok(proofToken, `expected ownership proof token in outbox: ${JSON.stringify(outbox)}`);
+    // Outbox must fail closed: 401 unauthenticated, 403 non-SuperAdmin
+    const unauthOutbox = await webUi.fetch(`${CORE_ORIGIN}/api/auth/outbox`);
+    assert.equal(
+      unauthOutbox.status,
+      401,
+      `expected 401 on unauthenticated /api/auth/outbox, got ${unauthOutbox.status}`,
+    );
+    const nonAdminOutbox = await webUi.fetch(`${CORE_ORIGIN}/api/auth/outbox`, {
+      headers: { Cookie: cookieHeader(ownerCookies) },
+    });
+    assert.equal(
+      nonAdminOutbox.status,
+      403,
+      `expected 403 on non-SuperAdmin /api/auth/outbox, got ${nonAdminOutbox.status}`,
+    );
+    pass('GET /api/auth/outbox rejects unauthenticated (401) and non-SuperAdmin (403)');
+
+    // Read ownership proof token directly from D1 outbox in Miniflare
+    const db = await mfCore.getD1Database('DB', 'auth-core');
+    const { results: d1Outbox } = await db
+      .prepare('SELECT id, recipient, subject, text_body, delivery_status, created_at FROM demo_outbox ORDER BY created_at DESC LIMIT 20')
+      .all();
+    const proofToken = extractOwnershipToken(d1Outbox || []);
+    assert.ok(proofToken, `expected ownership proof token in D1 outbox: ${JSON.stringify(d1Outbox)}`);
 
     // Claim platform ownership
     const claimRes = await webUi.fetch(`${CORE_ORIGIN}/auth/v1/platform/ownership/claim`, {
@@ -340,6 +358,19 @@ async function run() {
     });
     assert.equal(claimRes.status, 200, `ownership claim failed: ${await claimRes.clone().text()}`);
     pass('owner bootstrap completed via web-ui -> auth-core');
+
+    // Outbox unlocks (200) for authenticated SuperAdmin session
+    const adminOutbox = await webUi.fetch(`${CORE_ORIGIN}/api/auth/outbox`, {
+      headers: { Cookie: cookieHeader(ownerCookies) },
+    });
+    assert.equal(
+      adminOutbox.status,
+      200,
+      `expected 200 on SuperAdmin /api/auth/outbox, got ${adminOutbox.status}`,
+    );
+    const adminOutboxJson = await adminOutbox.json();
+    assert.ok(Array.isArray(adminOutboxJson.messages) && adminOutboxJson.messages.length >= 1);
+    pass('GET /api/auth/outbox returns 200 for authenticated SuperAdmin');
 
     // Scanner-safe GET /auth/v1/magic-link/verify redirects without consuming token
     const scannerRes = await webUi.fetch(
