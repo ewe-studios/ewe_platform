@@ -16,5 +16,11 @@ path = "src/main.rs"
 [target.'cfg(target_os = "linux")'.dependencies]
 foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["slave-cli"] }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+foundation_connectrpc = { workspace = true, features = ["netio-core"] }
+foundation_core = { workspace = true, features = ["multi"] }
+foundation_errstacks = { workspace = true }
+foundation_netio = { workspace = true, features = ["standard", "std", "wire-native", "multi"] }
+
 [lints]
 workspace = true

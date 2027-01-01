@@ -5285,6 +5285,10 @@ dependencies = [
 name = "ewe_sandbox_slave"
 version = "0.0.10"
 dependencies = [
+ "foundation_connectrpc",
+ "foundation_core",
+ "foundation_errstacks",
+ "foundation_netio",
  "foundation_sandbox",
 ]
 

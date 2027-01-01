@@ -1165,20 +1165,19 @@ run = "cargo run --profile dev --bin ewe_platform sandbox"
 description = "Build the sandbox command and sign the libkrun runner on macOS"
 run = """
 set -euo pipefail
-cargo build -p foundation_sandbox --profile uat --features cli,libkrun,libkrun-runner \
-  --bin agent_sandbox
+cargo build -p ewe_sandbox --profile uat --no-default-features --features installer \
+  --bin ewe_sandbox
 cargo_target=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 mkdir -p target/sandbox
-cp "$cargo_target/uat/agent_sandbox" target/sandbox/agent_sandbox
+cp "$cargo_target/uat/ewe_sandbox" target/sandbox/ewe_sandbox
 if [ "$(uname -s)" = "Darwin" ]; then
-  codesign --entitlements backends/foundation_sandbox/hvf-entitlements.plist --force -s - target/sandbox/agent_sandbox
+  codesign --entitlements backends/foundation_sandbox/hvf-entitlements.plist --force -s - target/sandbox/ewe_sandbox
 fi
 """
 
 [tasks."sandbox:slave"]
 description = "Build the static sandbox slave programs for both Linux architectures"
-# The slave has the control and firecracker features, so it can also serve the
-# control plane. The build has no TLS provider: artifacts-remote is off.
+# The static guest slave uses only the Linux guest runtime without a TLS provider.
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
@@ -1188,9 +1187,9 @@ mkdir -p target/sandbox
 for arch in x86_64 aarch64; do
   target="$arch-unknown-linux-musl"
   RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-    cargo build -p ewe_sandbox --bin ewe_sandbox --profile agent \
-      --no-default-features --features slave,cli,control,firecracker --target "$target"
-  cp "$cargo_target/$target/agent/agent_sandbox" "target/sandbox/agent_sandbox-$arch"
+    cargo build -p ewe_sandbox_slave --bin ewe_sandbox_slave --profile agent \
+      --target "$target"
+  cp "$cargo_target/$target/agent/ewe_sandbox_slave" "target/sandbox/ewe_sandbox_slave-$arch"
 done
 """
 
@@ -1201,7 +1200,7 @@ run = """
 set -euo pipefail
 mise run sandbox:slave
 # Cloudflare containers are linux/amd64.
-cp target/sandbox/agent_sandbox-x86_64 infrastructure/sandbox_worker/agent_sandbox
+cp target/sandbox/ewe_sandbox_slave-x86_64 infrastructure/sandbox_worker/agent_sandbox
 """
 
 [tasks."sandbox:slave-image"]
@@ -1213,7 +1212,7 @@ mise run sandbox:slave
 version=$(python3 -c "import tomllib; print(tomllib.load(open('backends/foundation_sandbox/Cargo.toml', 'rb'))['package']['version'])")
 build_dir=$(mktemp -d)
 trap 'rm -rf "${build_dir}"' EXIT
-cp target/sandbox/agent_sandbox-x86_64 "${build_dir}/agent_sandbox"
+cp target/sandbox/ewe_sandbox_slave-x86_64 "${build_dir}/agent_sandbox"
 docker build --platform linux/amd64 \
   -f infrastructure/sandbox_worker/images/agent-slave/Dockerfile \
   -t "ewe/agent_sandbox:${version}" \
