@@ -157,6 +157,7 @@ groups:
     - group_box
     - pagination
     - shimmer
+    - description_list
   all:
     - diff
     - editor
@@ -203,3 +204,4 @@ groups:
     - group_box
     - pagination
     - shimmer
+    - description_list

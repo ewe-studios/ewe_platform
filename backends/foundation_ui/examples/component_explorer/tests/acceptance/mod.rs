@@ -60,6 +60,9 @@ mod combobox;
 #[path = "controls/date_picker/live.rs"]
 mod date_picker;
 #[cfg(feature = "server")]
+#[path = "controls/description_list/live.rs"]
+mod description_list;
+#[cfg(feature = "server")]
 #[path = "controls/dialog/live.rs"]
 mod dialog;
 #[cfg(feature = "server")]

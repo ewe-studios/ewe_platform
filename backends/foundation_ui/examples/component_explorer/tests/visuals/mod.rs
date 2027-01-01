@@ -19,6 +19,7 @@ mod collapsible;
 mod color_picker;
 mod combobox;
 mod date_picker;
+mod description_list;
 mod dialog;
 mod diff;
 mod dropdown_button;

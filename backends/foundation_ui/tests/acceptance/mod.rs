@@ -16,6 +16,7 @@ mod color_picker;
 mod combobox;
 mod component_extractions;
 mod date_picker;
+mod description_list;
 mod dialog;
 mod diff;
 mod dropdown_button;
