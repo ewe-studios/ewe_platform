@@ -524,6 +524,34 @@ impl D1WasmStorage {
         // non-empty statement through a prepared statement.
         let statements = split_sql_statements(sql);
         tracing::debug!(statement_count = statements.len(), "executing D1 SQL batch");
+        if statements.is_empty() {
+            return Ok(());
+        }
+        if let D1Target::Session { session, .. } = target {
+            let batch = Array::new();
+            for statement in statements {
+                let stmt = prepared_statement(target, &statement, &[])?;
+                batch.push(&stmt.into());
+            }
+            let result = SendWrapper::new(JsFuture::from(session.batch(batch)))
+                .await
+                .map_err(|e| StorageError::Backend(format!("D1 session batch failed: {e:?}")))?;
+            if let Some(results) = result.dyn_ref::<Array>() {
+                for index in 0..results.length() {
+                    let item = results.get(index);
+                    if let Some(obj) = item.dyn_ref::<js_sys::Object>() {
+                        if let Ok(success) = js_sys::Reflect::get(obj, &"success".into()) {
+                            if success.as_bool() == Some(false) {
+                                return Err(StorageError::Backend(
+                                    "D1 session batch statement failed".to_string(),
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            return Ok(());
+        }
         for statement in statements {
             do_execute_sql(target, &statement, &[]).await?;
         }
