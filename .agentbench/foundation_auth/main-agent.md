@@ -271,3 +271,7 @@ Completed #3080, Wave 10 local stack, and checks/02-docs + checks/03-scenario-pa
 ## 66 · active
 
 Implemented and verified DelegatedAdmin (Gap C) with 70 executable scenarios and DB migration 032.
+
+## 67 · active
+
+Completed Wave 10, DelegatedAdmin, binaries/ wrappers, Sandboxfile NAME/VAR, passkey auto-device-name, live Cloudflare email/magic-link checks, and all Critical/High adversarial fixes; opening PR.

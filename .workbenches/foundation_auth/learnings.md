@@ -16,6 +16,7 @@
 | L11 | Story 00 setup drift: fail-closed owner config, `/setup` web gate, vault pointers, and `ewe_sandbox` deployment | wave-8 | 2026-12-31 |
 | L12 | Scanner-safe `GET /auth/v1/magic-link/verify` redirects and built-in Google, Facebook, and X OAuth presets | wave-9 | 2026-12-31 |
 | L13 | `SecretBag` Service Binding-first precedence forcing local co-deployed `foundation_secrets` beside services | wave-9 | 2026-12-31 |
+| L14 | `Sandboxfile` `NAME`/`VAR` directives replace `wrangler.toml`, and thin `binaries/` wrappers isolate CLI crates | wave-10 | 2027-01-01 |
 
 See the [imported research findings](#research-findings) section below for prior decisions from `98-foundation-auth-platform`.
 Add new non-obvious findings as `## L1`, `## L2`, and so on using `cause -> effect` format.
@@ -173,3 +174,7 @@ Replacing `NoopIdentityProvider` with `UpstreamIdentityProvider` plus built-in G
 
 Allowing Cloudflare services to default to remote token pulls encourages shared cross-project vaults and extra network hops -> make `foundation_secrets::SecretBag` resolve through a Cloudflare Service Binding (`SECRETS_VAULT`) first so every Cloudflare project deploys a local `foundation_secrets` Durable Object (DO) beside its services.
 Use a scoped vault token over authenticated Hypertext Transfer Protocol Secure (HTTPS) as the fallback for non-Cloudflare hosts or environments without Service Bindings, and let `ewe_sandbox deploy` auto-discover `secrets.toml` or `secrets.yaml` beside `Sandboxfile`.
+
+## L14
+
+Keeping `wrangler.toml` beside `Sandboxfile` splits Worker names, bindings, and non-secret variables across two files, and compiling heavy Command-Line Interface (CLI) binaries inside library crates inflates build graphs -> declare Worker names and non-secret variables directly in `Sandboxfile` with `NAME` and `VAR` (zero `wrangler.toml` files in auth examples), and place thin binary entry points under `binaries/` so library crates stay lean.
