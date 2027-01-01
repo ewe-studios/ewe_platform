@@ -46,6 +46,10 @@ use foundation_netio::shared::http::{
 };
 use serde::Serialize;
 
+use crate::shared::middleware::{
+    apply_response_head_hooks, find_header_value, remove_header_ci, set_header_ci, ResponseHead,
+    ResponseMiddlewareHook, StreamingBodyEncoder,
+};
 use crate::shared::serve::{status_from_code, ConnectionResult, ServeOutcome};
 
 /// Limits for [`ResponseWriter`].
@@ -110,6 +114,67 @@ pub struct ResponseWriter {
     idle_timer: Option<Sleep>,
     /// Built on the first `WouldBlock`.
     wait: Option<WaitSource>,
+    /// Optional per-request middleware response-head and streaming body hook.
+    mw_state: Option<ResponseMiddlewareState>,
+}
+
+/// Maximum bytes buffered while searching for the HTTP/1.1 header terminator.
+const MAX_HEAD_BUFFER_BYTES: usize = 64 * 1024;
+
+enum ResponseMiddlewareState {
+    /// Collecting the HTTP/1.1 response head until `\r\n\r\n`.
+    BufferingHead {
+        hook: ResponseMiddlewareHook,
+        head_buf: Vec<u8>,
+    },
+    /// Streaming body bytes through an optional encoder.
+    Streaming {
+        hook: ResponseMiddlewareHook,
+        encoder: Option<Box<dyn StreamingBodyEncoder + Send>>,
+        chunked_wrap: bool,
+        finished: bool,
+    },
+    /// Raw passthrough (used after `101 Switching Protocols` or non-HTTP writes).
+    Passthrough,
+}
+
+/// Parse an HTTP/1.1 status line and header block into a [`ResponseHead`].
+fn parse_http1_response_head(head_bytes: &[u8]) -> Option<ResponseHead> {
+    let head_str = std::str::from_utf8(head_bytes).ok()?;
+    let mut lines = head_str.split("\r\n");
+    let status_line = lines.next()?;
+    let code: u16 = status_line.split_whitespace().nth(1)?.parse().ok()?;
+    let mut headers = foundation_netio::shared::http::SimpleHeaders::new();
+    for line in lines {
+        if line.is_empty() {
+            continue;
+        }
+        if let Some((name, value)) = line.split_once(':') {
+            headers
+                .entry(SimpleHeader::custom(name.trim()))
+                .or_default()
+                .push(value.trim().to_string());
+        }
+    }
+    Some(ResponseHead {
+        status: status_from_code(code),
+        headers,
+    })
+}
+
+/// Render a [`ResponseHead`] back into HTTP/1.1 wire bytes ending in `\r\n\r\n`.
+fn render_http1_response_head(head: &ResponseHead) -> Vec<u8> {
+    let code = head.status.clone().into_usize();
+    let reason = head.status.to_string();
+    let mut out = Vec::with_capacity(256);
+    let _ = write!(out, "HTTP/1.1 {code} {reason}\r\n");
+    for (name, values) in &head.headers {
+        for value in values {
+            let _ = write!(out, "{name}: {value}\r\n");
+        }
+    }
+    out.extend_from_slice(b"\r\n");
+    out
 }
 
 /// How to wait for write readiness on this connection.
@@ -125,27 +190,24 @@ impl ResponseWriter {
     /// A writer for `conn` with the given limits. Its timers read the clock of `ctx`.
     #[must_use]
     pub fn new(conn: SharedByteBufferStream<RawStream>, config: WriterConfig, ctx: Ctx) -> Self {
+        let mw_state = ctx
+            .get::<ResponseMiddlewareHook>()
+            .map(|hook| ResponseMiddlewareState::BufferingHead {
+                hook: (*hook).clone(),
+                head_buf: Vec::new(),
+            });
         Self {
             conn,
             config,
             ctx,
             idle_timer: None,
             wait: None,
+            mw_state,
         }
     }
 
-    /// Write all of `buf`. The offset advances by what the socket took, so a
-    /// partial write never repeats bytes. `WouldBlock` parks on write readiness.
-    ///
-    /// Each call starts the idle timer again. A writer that stayed idle between
-    /// writes (a long-lived gRPC stream, a keep-alive response) must not time
-    /// out on the first blocked write of a new response: the timer measures a
-    /// stall inside an operation, not the writer's age.
-    ///
-    /// # Errors
-    /// The connection failed (`ConnectionReset`, `BrokenPipe`, ...), or the
-    /// socket took no byte for `send_timeout` (`TimedOut`).
-    pub async fn write_all(&mut self, buf: &[u8]) -> io::Result<()> {
+    /// Write raw bytes directly to the underlying socket without middleware transformation.
+    async fn write_raw_all(&mut self, buf: &[u8]) -> io::Result<()> {
         self.progress();
         let mut offset = 0;
         while offset < buf.len() {
@@ -161,6 +223,190 @@ impl ResponseWriter {
             }
         }
         Ok(())
+    }
+
+    /// Write all of `buf`. The offset advances by what the socket took, so a
+    /// partial write never repeats bytes. `WouldBlock` parks on write readiness.
+    ///
+    /// When a per-request [`ResponseMiddlewareHook`] is active in `ctx`, the
+    /// HTTP/1.1 response head is passed through `on_response_head` and any
+    /// returned [`StreamingBodyEncoder`] transforms body chunks incrementally.
+    ///
+    /// # Errors
+    /// The connection failed (`ConnectionReset`, `BrokenPipe`, ...), or the
+    /// socket took no byte for `send_timeout` (`TimedOut`).
+    pub async fn write_all(&mut self, buf: &[u8]) -> io::Result<()> {
+        if self.mw_state.is_none() || buf.is_empty() {
+            return self.write_raw_all(buf).await;
+        }
+
+        let state = self.mw_state.take();
+        match state {
+            None | Some(ResponseMiddlewareState::Passthrough) => {
+                self.mw_state = Some(ResponseMiddlewareState::Passthrough);
+                self.write_raw_all(buf).await
+            }
+            Some(ResponseMiddlewareState::BufferingHead { hook, mut head_buf }) => {
+                head_buf.extend_from_slice(buf);
+                if let Some(pos) = head_buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let head_bytes = &head_buf[..pos];
+                    let body_rest = head_buf[pos + 4..].to_vec();
+
+                    let Some(mut head) = parse_http1_response_head(head_bytes) else {
+                        self.mw_state = Some(ResponseMiddlewareState::Passthrough);
+                        return self.write_raw_all(&head_buf).await;
+                    };
+
+                    let status_code = head.status.clone().into_usize();
+                    let was_chunked = find_header_value(&head.headers, "transfer-encoding")
+                        .is_some_and(|v| v.to_ascii_lowercase().contains("chunked"));
+
+                    let encoder = if status_code < 200 {
+                        // Let middleware observe 1xx/101 without wrapping the body.
+                        let _ = apply_response_head_hooks(
+                            &hook.chain,
+                            &self.ctx,
+                            &hook.req_meta,
+                            &mut head,
+                        );
+                        None
+                    } else {
+                        apply_response_head_hooks(
+                            &hook.chain,
+                            &self.ctx,
+                            &hook.req_meta,
+                            &mut head,
+                        )
+                    };
+
+                    let chunked_wrap = encoder.is_some() && !was_chunked;
+                    if chunked_wrap {
+                        remove_header_ci(&mut head.headers, "content-length");
+                        set_header_ci(
+                            &mut head.headers,
+                            "Transfer-Encoding",
+                            "chunked".to_string(),
+                        );
+                    }
+
+                    let rendered_head = render_http1_response_head(&head);
+                    self.write_raw_all(&rendered_head).await?;
+
+                    if status_code == 101 {
+                        hook.record_progress(Some(head.status), 0);
+                        self.mw_state = Some(ResponseMiddlewareState::Passthrough);
+                        if !body_rest.is_empty() {
+                            self.write_raw_all(&body_rest).await?;
+                        }
+                        return Ok(());
+                    }
+
+                    if status_code < 200 {
+                        // Interim 1xx (for example, 100 Continue): keep buffering for final head.
+                        self.mw_state = Some(ResponseMiddlewareState::BufferingHead {
+                            hook,
+                            head_buf: body_rest,
+                        });
+                        return Ok(());
+                    }
+
+                    hook.record_progress(Some(head.status), 0);
+                    self.mw_state = Some(ResponseMiddlewareState::Streaming {
+                        hook,
+                        encoder,
+                        chunked_wrap,
+                        finished: false,
+                    });
+
+                    if !body_rest.is_empty() {
+                        return Box::pin(self.write_all(&body_rest)).await;
+                    }
+                    Ok(())
+                } else if head_buf.len() > MAX_HEAD_BUFFER_BYTES {
+                    self.mw_state = Some(ResponseMiddlewareState::Passthrough);
+                    self.write_raw_all(&head_buf).await
+                } else {
+                    self.mw_state = Some(ResponseMiddlewareState::BufferingHead { hook, head_buf });
+                    Ok(())
+                }
+            }
+            Some(ResponseMiddlewareState::Streaming {
+                hook,
+                mut encoder,
+                chunked_wrap,
+                finished,
+            }) => {
+                if let Some(ref mut enc) = encoder {
+                    let encoded = enc.encode(buf)?;
+                    if !encoded.is_empty() {
+                        if chunked_wrap {
+                            let prefix = format!("{:x}\r\n", encoded.len());
+                            self.write_raw_all(prefix.as_bytes()).await?;
+                            self.write_raw_all(&encoded).await?;
+                            self.write_raw_all(b"\r\n").await?;
+                        } else {
+                            self.write_raw_all(&encoded).await?;
+                        }
+                        hook.record_progress(None, encoded.len() as u64);
+                    }
+                } else {
+                    self.write_raw_all(buf).await?;
+                    hook.record_progress(None, buf.len() as u64);
+                }
+                self.mw_state = Some(ResponseMiddlewareState::Streaming {
+                    hook,
+                    encoder,
+                    chunked_wrap,
+                    finished,
+                });
+                Ok(())
+            }
+        }
+    }
+
+    /// Finalize any active streaming body encoder and write its trailing bytes
+    /// (plus the terminating HTTP/1.1 zero-length chunk when chunked framing
+    /// was enabled by middleware).
+    ///
+    /// # Errors
+    /// Returns an I/O error if finalizing the encoder or writing fails.
+    pub async fn finish(&mut self) -> io::Result<()> {
+        let state = self.mw_state.take();
+        match state {
+            Some(ResponseMiddlewareState::Streaming {
+                hook,
+                encoder: Some(enc),
+                chunked_wrap,
+                finished: false,
+            }) => {
+                let tail = enc.finish()?;
+                if !tail.is_empty() {
+                    if chunked_wrap {
+                        let prefix = format!("{:x}\r\n", tail.len());
+                        self.write_raw_all(prefix.as_bytes()).await?;
+                        self.write_raw_all(&tail).await?;
+                        self.write_raw_all(b"\r\n").await?;
+                    } else {
+                        self.write_raw_all(&tail).await?;
+                    }
+                    hook.record_progress(None, tail.len() as u64);
+                }
+                if chunked_wrap {
+                    self.write_raw_all(b"0\r\n\r\n").await?;
+                }
+                self.mw_state = Some(ResponseMiddlewareState::Streaming {
+                    hook,
+                    encoder: None,
+                    chunked_wrap,
+                    finished: true,
+                });
+                Ok(())
+            }
+            other => {
+                self.mw_state = other;
+                Ok(())
+            }
+        }
     }
 
     /// Flush the stream's own buffer. `WouldBlock` parks on write readiness; the
@@ -404,6 +650,7 @@ pub async fn write_response<B: AsRef<[u8]>>(
     let result = async {
         writer.write_all(&head).await?;
         writer.write_all(body.as_ref()).await?;
+        writer.finish().await?;
         writer.flush().await
     }
     .await;

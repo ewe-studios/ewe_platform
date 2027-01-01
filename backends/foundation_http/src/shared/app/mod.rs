@@ -15,7 +15,7 @@ use std::sync::Arc;
 use foundation_context::Ctx;
 use foundation_netio::shared::http::SimpleMethod;
 
-use crate::shared::middleware::RequestMiddleware;
+use crate::shared::middleware::HttpMiddleware;
 use crate::shared::router::{RouterHandle, SharedRouter};
 use crate::shared::serve::ServeWriterFactory;
 
@@ -23,7 +23,7 @@ use crate::shared::serve::ServeWriterFactory;
 pub struct HttpApp<S> {
     pub ctx: Ctx,
     pub router: SharedRouter<S>,
-    pub middleware: Vec<Box<dyn RequestMiddleware>>,
+    pub middleware: Vec<Arc<dyn HttpMiddleware>>,
     /// The largest request body the wasm bridges read, in bytes.
     ///
     /// WHY: the wasm bridge streams a request body from a JS `ReadableStream`.
@@ -158,8 +158,10 @@ impl<S> HttpApp<S> {
     }
 
     /// Add middleware to the application.
-    pub fn middleware<M: RequestMiddleware>(&mut self, mw: M) -> &mut Self {
-        self.middleware.push(Box::new(mw));
+    ///
+    /// Accepts any [`HttpMiddleware`] or legacy [`crate::shared::middleware::RequestMiddleware`].
+    pub fn middleware<M: HttpMiddleware>(&mut self, mw: M) -> &mut Self {
+        self.middleware.push(Arc::new(mw));
         self
     }
 
@@ -171,7 +173,7 @@ impl<S> HttpApp<S> {
 
     /// Get a reference to the middleware chain.
     #[must_use]
-    pub fn middleware_chain(&self) -> &[Box<dyn RequestMiddleware>] {
+    pub fn middleware_chain(&self) -> &[Arc<dyn HttpMiddleware>] {
         &self.middleware
     }
 }

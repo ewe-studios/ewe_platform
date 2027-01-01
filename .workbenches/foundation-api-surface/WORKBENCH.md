@@ -16,7 +16,12 @@ Upgrade the `ewe_platform` Hypertext Transfer Protocol (HTTP), Remote Procedure 
 | Step | Unit | Kind | Depends on | Checks |
 | --- | --- | --- | --- | --- |
 | 01 | Map the feature matrix | task | - | 01-feature-map |
-| 02 | Owner-selected first story | story | 01 | 10-stack-rust, story checks |
+| 02 | [01-http-middleware-and-routing](stories/01-http-middleware-and-routing/STORY.md) | story | 01 | 10-stack-rust, story checks |
+| 03 | [02-connectrpc-interceptors-and-ws](stories/02-connectrpc-interceptors-and-ws/STORY.md) | story | 02 | 10-stack-rust, story checks |
+| 04 | [03-jsonschema-validatable-and-mcp](stories/03-jsonschema-validatable-and-mcp/STORY.md) | story | 02, 03 | 10-stack-rust, story checks |
+| 05 | [04-cloudflare-ext-consolidation](stories/04-cloudflare-ext-consolidation/STORY.md) | story | 02, 03 | 10-stack-rust, story checks |
+| 06 | [05-codegen-openapi-docs-and-clients](stories/05-codegen-openapi-docs-and-clients/STORY.md) | story | 02, 03, 04 | 10-stack-rust, story checks |
+| 07 | [06-observability-and-netio-upgrades](stories/06-observability-and-netio-upgrades/STORY.md) | story | 02, 03 | 10-stack-rust, story checks |
 
 Update this table when the order changes. The coordinator runs the first unit whose prerequisites are complete.
 

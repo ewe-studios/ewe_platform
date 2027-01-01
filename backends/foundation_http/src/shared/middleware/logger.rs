@@ -1,29 +1,29 @@
-//! Logger middleware — logs incoming requests with method, path, and timing.
+//! Request and response logger middleware.
 //!
-//! WHY: Request logging is essential for debugging, monitoring, and analytics.
-//! WHAT: Logs request method, path, client IP, and duration at configurable levels.
+//! Logs incoming request arrival in [`HttpMiddleware::on_request`] and logs
+//! final status, bytes written, and elapsed duration in
+//! [`HttpMiddleware::on_response_complete`] via `tracing::info!`.
 
 use foundation_netio::shared::http::SimpleIncomingRequest;
 
 use crate::shared::client_ip::ClientIp;
 use crate::shared::context::Ctx;
-use crate::shared::middleware::{MiddlewareResult, RequestMiddleware};
+use crate::shared::middleware::{BoxFuture, HttpMiddleware, RequestAction, ResponseSummary};
 
-/// Log level for request logging.
+/// Log level for request arrival logging.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogLevel {
-    /// TRACE level — very verbose, includes all details.
+    /// TRACE level — verbose details.
     Trace,
-    /// DEBUG level — detailed logs for development.
+    /// DEBUG level — development details.
     Debug,
     /// INFO level — standard request logging (default).
     Info,
-    /// WARN level — only warnings and errors.
+    /// WARN level — warnings and errors.
     Warn,
 }
 
 impl LogLevel {
-    /// Log a message at this level.
     fn log(self, message: impl std::fmt::Display) {
         match self {
             LogLevel::Trace => tracing::trace!("{}", message),
@@ -34,24 +34,24 @@ impl LogLevel {
     }
 }
 
-/// Configuration for the logger middleware.
+/// Configuration for [`LoggerMiddleware`].
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone)]
 pub struct LoggerConfig {
-    /// Log level for incoming requests.
+    /// Log level for incoming request arrival lines.
     pub level: LogLevel,
-    /// Include client IP address.
+    /// Include client IP address in arrival logs.
     pub include_client_ip: bool,
-    /// Include request headers.
+    /// Include request headers in arrival logs.
     pub include_headers: bool,
-    /// Include query string.
+    /// Include query parameters in arrival logs.
     pub include_query: bool,
-    /// Log response time (requires response wrapper).
+    /// Log completion summary (status, bytes written, elapsed duration).
     pub log_response_time: bool,
 }
 
 impl LoggerConfig {
-    /// Create a new logger config with sensible defaults.
+    /// Create a new logger configuration with sensible defaults.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -70,28 +70,28 @@ impl LoggerConfig {
         self
     }
 
-    /// Include client IP in logs.
+    /// Include client IP in arrival logs.
     #[must_use]
     pub fn with_client_ip(mut self) -> Self {
         self.include_client_ip = true;
         self
     }
 
-    /// Include request headers in logs.
+    /// Include request headers in arrival logs.
     #[must_use]
     pub fn with_headers(mut self) -> Self {
         self.include_headers = true;
         self
     }
 
-    /// Include query string in logs.
+    /// Include query parameters in arrival logs.
     #[must_use]
     pub fn with_query(mut self) -> Self {
         self.include_query = true;
         self
     }
 
-    /// Log response time.
+    /// Log completion status, bytes written, and elapsed duration.
     #[must_use]
     pub fn with_response_time(mut self) -> Self {
         self.log_response_time = true;
@@ -107,43 +107,43 @@ impl Default for LoggerConfig {
 
 /// Logger middleware.
 ///
-/// Logs each incoming request with method, path, and optional details.
+/// Logs request arrival in `on_request` and response completion in
+/// `on_response_complete`.
 pub struct LoggerMiddleware {
     config: LoggerConfig,
 }
 
 impl LoggerMiddleware {
-    /// Create a new logger middleware with the given config.
+    /// Create a new logger middleware with the given configuration.
     #[must_use]
     pub fn new(config: LoggerConfig) -> Self {
         Self { config }
     }
 
-    /// Create a logger middleware with default config.
+    /// Create a logger middleware with default configuration.
     #[must_use]
     pub fn defaults() -> Self {
         Self::new(LoggerConfig::default())
     }
 
-    /// Create a logger middleware with INFO level.
+    /// Create a logger middleware with `INFO` level.
     #[must_use]
     pub fn info() -> Self {
         Self::new(LoggerConfig::new().with_level(LogLevel::Info))
     }
 
-    /// Create a logger middleware with DEBUG level.
+    /// Create a logger middleware with `DEBUG` level.
     #[must_use]
     pub fn debug() -> Self {
         Self::new(LoggerConfig::new().with_level(LogLevel::Debug))
     }
 
-    /// Get the configured log level.
+    /// Return the configured arrival log level.
     #[must_use]
     pub fn level(&self) -> LogLevel {
         self.config.level
     }
 
-    /// Read the client IP from the request or its connection.
     fn extract_client_ip(req: &SimpleIncomingRequest) -> Option<String> {
         req.extensions
             .as_ref()
@@ -159,13 +159,16 @@ impl Default for LoggerMiddleware {
     }
 }
 
-impl RequestMiddleware for LoggerMiddleware {
-    fn handle(&self, _ctx: &Ctx, req: &mut SimpleIncomingRequest) -> MiddlewareResult {
+impl HttpMiddleware for LoggerMiddleware {
+    fn on_request<'a>(
+        &'a self,
+        _ctx: &'a Ctx,
+        req: &'a mut SimpleIncomingRequest,
+    ) -> BoxFuture<'a, RequestAction> {
         let method = format!("{}", req.method);
         let target = req.request_url.url.as_str();
         let path = target.split_once('?').map_or(target, |(path, _)| path);
 
-        // Build log message
         let mut parts = Vec::new();
         parts.push(format!("{method} {path}"));
 
@@ -199,16 +202,29 @@ impl RequestMiddleware for LoggerMiddleware {
             }
         }
 
-        // Store start time in request extensions for response time logging
-        // This would require extending SimpleIncomingRequest.extensions
-        // For now, we just log the request start
         self.config.level.log(parts.join(" | "));
+        Box::pin(std::future::ready(RequestAction::Continue))
+    }
 
-        // Note: Response time logging would require:
-        // 1. Storing start time in request extensions
-        // 2. A response wrapper that logs after handler completes
-        // This is a simplified implementation that logs request arrival only.
-
-        MiddlewareResult::Continue
+    fn on_response_complete(&self, _ctx: &Ctx, summary: &ResponseSummary) {
+        if !self.config.log_response_time {
+            return;
+        }
+        if let Some(ref err) = summary.error {
+            tracing::info!(
+                status = %summary.status,
+                bytes_written = summary.bytes_written,
+                elapsed_ms = summary.elapsed_ms,
+                error = %err,
+                "HTTP response completed with error"
+            );
+        } else {
+            tracing::info!(
+                status = %summary.status,
+                bytes_written = summary.bytes_written,
+                elapsed_ms = summary.elapsed_ms,
+                "HTTP response completed"
+            );
+        }
     }
 }
