@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 7,
+  "revision": 9,
   "workbench": "baremetal-runners",
   "status": "active",
   "agents": {
@@ -54,9 +54,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Fix Ubuntu 24.04 ssh.socket port migration in foundation_deployment_baremetal to dual-listen on connect_port and target_ssh_port before dropping connect_port",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/baremetal-runners",
@@ -83,28 +83,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 2,
-    "last_event": 2,
-    "reviewed_through": 0,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 1,
-        "name": "baremetal-polish",
-        "status": "completed",
-        "record": ".agentbench/baremetal-runners/workers/baremetal-polish.md",
-        "outcome": "10 foundation_deployment_baremetal tests, 5 baremetal_cli_tests, and clippy -D warnings passed",
-        "revision": 1
-      },
-      {
-        "number": 2,
-        "name": "sunset-backend",
-        "status": "completed",
-        "record": ".agentbench/baremetal-runners/workers/sunset-backend.md",
-        "outcome": "26 sunset tests, all-features tests, clippy -D warnings, and cargo tree checks passed",
-        "revision": 1
-      }
-    ]
+    "sequence": 3,
+    "last_event": 3,
+    "reviewed_through": 3,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -113,7 +96,7 @@
     "role": "main-agent",
     "assignment": "Coordinate baremetal-runners.",
     "status": "active",
-    "revision": 1,
+    "revision": 2,
     "resume_required": true,
     "pending": false,
     "history": [],

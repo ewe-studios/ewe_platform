@@ -148,6 +148,11 @@ fn run_with(runtime: Runtime) -> i32 {
         }
     }
 
+    #[cfg(all(feature = "control", feature = "baremetal"))]
+    if let Some(args) = match_baremetal_cli() {
+        return host_command(HostCommand::Baremetal(args), runtime);
+    }
+
     let matches = Cli::command().get_matches();
     #[cfg(feature = "deploy-cloudflare-cli")]
     let runtime = {
@@ -499,6 +504,22 @@ async fn run_host(
 #[cfg(feature = "installer")]
 async fn run_install(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i32 {
     run_task(ctx, &["install"], crate::cli::install::task_set, args).await
+}
+
+#[cfg(all(feature = "control", feature = "baremetal"))]
+fn match_baremetal_cli() -> Option<clap::ArgMatches> {
+    let raw: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    let first = raw.get(1)?.to_str()?;
+    let mut argv = vec![std::ffi::OsString::from("ewe_sandbox baremetal")];
+    if first == "baremetal" {
+        argv.extend(raw.into_iter().skip(2));
+    } else if first == "help" && raw.get(2).and_then(|arg| arg.to_str()) == Some("baremetal") {
+        argv.extend(raw.into_iter().skip(3));
+        argv.push(std::ffi::OsString::from("--help"));
+    } else {
+        return None;
+    }
+    Some(crate::cli::baremetal::BaremetalCli::command().get_matches_from(argv))
 }
 
 #[cfg(feature = "baremetal")]

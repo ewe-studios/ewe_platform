@@ -2,13 +2,15 @@
 
 ## Active Unit
 
-- Workbench `baremetal-runners` initialized in `.worktrees/baremetal-runners` on branch `baremetal-runners`.
-- `ewe_sandbox baremetal` subcommand, 4 integration tests, and operator guide moved off `master` into `.worktrees/baremetal-runners`.
-- All 4 verification checks passed (`baremetal_cli_tests`, `clippy --all-targets -- -D warnings`, `slave-cli` check, and `openssl-sys` absence check).
-- Live GCP Spot VM testbed (`oluwafemi_ewetumo@35.208.96.112`) verified with `/dev/kvm`, `/dev/net/tun`, 8 `vmx` flags, passwordless SSH key login, and passwordless `sudo`.
+- `SunsetBackend` committed and pushed to `origin/baremetal-runners` (`387a67f417`, 26 tests, zero `tokio`, zero `openssl-sys`).
+- `baremetal-polish` and `baremetal-dual-port-fix` completed (12 `foundation_deployment_baremetal` tests, 5 `foundation_sandbox` CLI tests, Clippy `-D warnings` passing):
+  - Structured report summary on stdout plus `--detailed` full output.
+  - Auto-`sudo -n` for non-root users.
+  - Clean `ewe_sandbox baremetal --help` without leaked global flags.
+  - Dual-port anti-lockout SSH port migration (`0.0.0.0:<port>` and `[::]:<port>` for both old and new ports before dropping the old port).
 
 ## Next Action
 
-1. Commit and push the initial workbench records and `ewe_sandbox baremetal` changes to branch `baremetal-runners`.
-2. Run live `ewe_sandbox baremetal verify` and `provision` against `oluwafemi_ewetumo@35.208.96.112`.
-3. Reorganize `backends/foundation_sandbox/docs/guides/` into subdirectories, then implement `SunsetBackend` in `foundation_sshkit` and `systemd` deploy in `ewe_sandbox`.
+1. Re-test `ewe_sandbox baremetal provision --target-ssh-port 5600 --detailed` live once `ewe-github-runner-spot` is restored from snapshot.
+2. Group `backends/foundation_sandbox/docs/guides/` into subdirectories (`hosts/`, `local/`, `release/`, `cloudflare/`) and update all links plus `how-to-provision-a-baremetal-host.md`.
+3. Add native `systemd` service deploy target to `ewe_sandbox` (reusing `foundation_installer::SystemdDeploy`) for GitHub Actions runners.

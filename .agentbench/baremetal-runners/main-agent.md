@@ -11,3 +11,7 @@ Coordinate baremetal-runners.
 ## 1 · active
 
 Initialized baremetal-runners workbench and moved verified ewe_sandbox baremetal edits off master. Next: push branch and run live provisioning test on 35.208.96.112.
+
+## 2 · active
+
+Reviewed baremetal-polish, sunset-backend, and baremetal-dual-port-fix; committing and pushing to baremetal-runners.

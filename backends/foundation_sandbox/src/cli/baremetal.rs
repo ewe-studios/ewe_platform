@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use clap::{Args, Subcommand};
+use clap::{Args, Parser, Subcommand};
 use foundation_context::Ctx;
 use foundation_deployment_baremetal::tasks::{
     FirewallArgs, HardenSshArgs, PrereqsArgs, ProvisionArgs, VerifyArgs,
@@ -10,6 +10,18 @@ use foundation_deployment_baremetal::tasks::{
 use foundation_deployment_baremetal::BaremetalSshService;
 use foundation_sshkit::{CliBackend, SshKitResult};
 use foundation_tasks::{TaskError, TaskSet};
+
+/// Standalone parser for `ewe_sandbox baremetal` without global sandbox flags.
+#[derive(Debug, Parser)]
+#[command(
+    name = "ewe_sandbox baremetal",
+    about = "Provision, harden, and audit bare-metal Linux hosts"
+)]
+pub struct BaremetalCli {
+    /// The bare-metal subcommand.
+    #[command(flatten)]
+    pub args: BaremetalArgs,
+}
 
 /// Provision, harden, and audit bare-metal Linux hosts.
 #[derive(Debug, Args)]

@@ -25,3 +25,8 @@
 - GCP Intel `n2-standard-4` with `--enable-nested-virtualization` exposes `/dev/kvm`, `/dev/net/tun`, and 8 `vmx` flags on Ubuntu 24.04.
 - Custom SSH users without `google-sudoers` membership require a `/etc/sudoers.d/` `NOPASSWD:ALL` rule for non-interactive provisioning.
 - Ubuntu 24.04 lacks `xterm-ghostty` terminfo; pushing it via `infocmp -x xterm-ghostty | ssh <host> -- tic -x -` resolves terminal errors.
+
+### Ubuntu 24.04 `ssh.socket` Dual-Port Migration
+
+- On Ubuntu 24.04, replacing `ListenStream=22` with `ListenStream=5600` in one step risks losing both ports if the new port fails to bind or accept connections.
+- Always write both `connect_port` and `target_ssh_port` with explicit `ListenStream=0.0.0.0:<port>` and `ListenStream=[::]:<port>` lines, restart `ssh.socket` and `ssh.service`, verify key login on `target_ssh_port`, and drop `connect_port` only afterward.

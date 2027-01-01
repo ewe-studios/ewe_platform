@@ -207,4 +207,63 @@ fn ewe_sandbox_help_lists_baremetal_and_subcommands() {
             "expected {name} in baremetal help:\n{sub_stdout}"
         );
     }
+    for leaked in ["--host-owner", "--host-user", "--local-transport"] {
+        assert!(
+            !sub_stdout.contains(leaked),
+            "unexpected global flag {leaked} leaked into baremetal --help:\n{sub_stdout}"
+        );
+    }
+
+    for subcommand in ["verify", "provision"] {
+        let help = ProcessCommand::new(binary)
+            .args(["baremetal", subcommand, "--help"])
+            .output()
+            .expect("ewe_sandbox baremetal subcommand --help starts");
+        assert!(help.status.success(), "{help:?}");
+        let stdout = String::from_utf8(help.stdout).expect("subcommand help is UTF-8");
+        assert!(
+            stdout.contains("--detailed"),
+            "expected --detailed in baremetal {subcommand} --help:\n{stdout}"
+        );
+        assert!(
+            stdout.contains("--target-ssh-port"),
+            "expected --target-ssh-port in baremetal {subcommand} --help:\n{stdout}"
+        );
+        for leaked in ["--host-owner", "--host-user", "--local-transport"] {
+            assert!(
+                !stdout.contains(leaked),
+                "unexpected global flag {leaked} leaked into baremetal {subcommand} --help:\n{stdout}"
+            );
+        }
+    }
+}
+
+#[test]
+fn task_runner_auto_enables_sudo_n_for_non_root_user_without_flag() {
+    let backend = MockSshBackend::new(healthy_host_responder);
+    let ctx = Ctx::host();
+    ctx.store(BaremetalSshService::new(backend.clone()));
+    install_ssh_service(&ctx).expect("install_ssh_service preserves existing service");
+
+    let argv = vec![
+        "ewe_sandbox".into(),
+        "baremetal".into(),
+        "verify".into(),
+        "--host".into(),
+        "203.0.113.30".into(),
+        "--user".into(),
+        "oluwafemi_ewetumo".into(),
+    ];
+    let mut runner = TaskRunner::new(ctx, argv);
+    runner
+        .register(task_set().expect("baremetal task_set builds"))
+        .expect("baremetal task_set registers");
+
+    futures::executor::block_on(runner.run()).expect("non-root baremetal verify succeeds");
+
+    let calls = backend.calls();
+    assert!(!calls.is_empty());
+    assert!(calls.iter().all(|call| {
+        call.user == "oluwafemi_ewetumo" && call.command.starts_with("sudo -n sh -c ")
+    }));
 }
