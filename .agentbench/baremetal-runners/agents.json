@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 16,
+  "revision": 18,
   "workbench": "baremetal-runners",
   "status": "active",
   "agents": {
@@ -142,9 +142,9 @@
       "parent": "main-agent",
       "role": "worker",
       "assignment": "Wire native systemd service deploy target into foundation_sandbox (ewe_sandbox deploy systemd) reusing foundation_installer::SystemdDeploy, with tests and operator guide",
-      "status": "active",
-      "revision": 0,
-      "resume_required": true,
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
       "pending": false,
       "history": [],
       "worktree": ".worktrees/baremetal-runners",
@@ -171,36 +171,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 6,
-    "last_event": 6,
-    "reviewed_through": 3,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 4,
-        "name": "systemd-deploy-research",
-        "status": "completed",
-        "record": ".agentbench/baremetal-runners/workers/systemd-deploy-research.md",
-        "outcome": "Mapped DeployTarget, SandboxService workload_* RPCs, NativeWorkloads, and SystemdDeploy gaps",
-        "revision": 1
-      },
-      {
-        "number": 5,
-        "name": "guides-reorg",
-        "status": "completed",
-        "record": ".agentbench/baremetal-runners/workers/guides-reorg.md",
-        "outcome": "251 guide links checked with 0 broken, 0 stale repo references, ci/package_sandbox_examples.py exit 0",
-        "revision": 1
-      },
-      {
-        "number": 6,
-        "name": "installer-systemd-ext",
-        "status": "completed",
-        "record": ".agentbench/baremetal-runners/workers/installer-systemd-ext.md",
-        "outcome": "56 foundation_installer tests and clippy -D warnings passed",
-        "revision": 1
-      }
-    ]
+    "sequence": 7,
+    "last_event": 7,
+    "reviewed_through": 7,
+    "remaining_work": "ready",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -209,7 +184,7 @@
     "role": "main-agent",
     "assignment": "Coordinate baremetal-runners.",
     "status": "active",
-    "revision": 2,
+    "revision": 3,
     "resume_required": true,
     "pending": false,
     "history": [],

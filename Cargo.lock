@@ -8141,6 +8141,7 @@ dependencies = [
  "foundation_errstacks",
  "foundation_ext4_view",
  "foundation_http",
+ "foundation_installer",
  "foundation_logging",
  "foundation_macros",
  "foundation_nativeapis",

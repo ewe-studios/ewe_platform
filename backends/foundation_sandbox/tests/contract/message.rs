@@ -438,6 +438,7 @@ fn named_workload_capabilities_roundtrip_and_old_probes_still_decode() {
         workload_capabilities: Some(WorkloadCapabilities {
             program: None,
             workers: WorkerWorkloadFormat::ALL.to_vec(),
+            systemd: None,
         }),
         ..old
     };

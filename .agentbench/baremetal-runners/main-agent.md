@@ -15,3 +15,7 @@ Initialized baremetal-runners workbench and moved verified ewe_sandbox baremetal
 ## 2 · active
 
 Reviewed baremetal-polish, sunset-backend, and baremetal-dual-port-fix; committing and pushing to baremetal-runners.
+
+## 3 · active
+
+Reviewed sandbox-systemd-deploy; committing and pushing to baremetal-runners.

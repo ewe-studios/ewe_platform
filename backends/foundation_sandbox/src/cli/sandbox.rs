@@ -920,7 +920,12 @@ async fn dispatch(ctx: Ctx, command: SandboxCommand) -> i32 {
     match command {
         #[cfg(feature = "deploy-cloudflare-cli")]
         SandboxCommand::Deploy(args) => {
-            match crate::cli::deploy::deploy(foundation_tasks::TaskContext::new(ctx), args).await {
+            match Box::pin(crate::cli::deploy::deploy(
+                foundation_tasks::TaskContext::new(ctx),
+                args,
+            ))
+            .await
+            {
                 Ok(()) => 0,
                 Err(error) => {
                     eprintln!("agent_sandbox deploy: {error}");
@@ -1749,6 +1754,8 @@ async fn restore_workload_selection(
         pair.cache_files().clone(),
         host.config.artifact_limits.clone(),
     ));
+    #[cfg(all(target_os = "linux", feature = "systemd-deploy"))]
+    crate::native::workload_receive::install_systemd_runtime(ctx);
     workloads.restore(ctx, manager, limits).await?;
     drop(ctx.insert(workloads));
     Ok(())
