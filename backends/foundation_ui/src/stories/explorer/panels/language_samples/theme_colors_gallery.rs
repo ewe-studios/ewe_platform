@@ -18,7 +18,7 @@ use crate::{
     },
     stories::explorer::{
         catalog::replace_sample_target,
-        document::{input_error, render_context, with_state, Appearance, Document},
+        document::{input_error, refresh_catalog_shell, with_state, Appearance, Document},
         panels::Site,
     },
 };
@@ -85,23 +85,7 @@ fn action<const SERVER: bool>() -> String {
 }
 
 fn refresh_catalog_appearance(ctx: &Context, document: &mut Document) -> ActionResult {
-    let is_desktop = ctx.platform() == foundation_ui_wire::Platform::Desktop;
-    if is_desktop && document.mount.is_some() {
-        let class = if matches!(document.appearance, Appearance::Inverted) {
-            "gallery-shell gallery-opposite"
-        } else {
-            "gallery-shell"
-        };
-        let locale = document.locale();
-        let shell = foundation_ui_runtime::html! {
-            <Stack id="component-catalog" class={class} lang={locale.tag()} dir={locale.direction()}/>
-        };
-        let render = render_context(ctx, document);
-        document
-            .mounted_view()?
-            .refresh(&render, ctx.receiver(), &shell, &["component-catalog"])?;
-    }
-    Ok(())
+    refresh_catalog_shell(ctx, document, None)
 }
 
 fn handle<const SERVER: bool, T>(

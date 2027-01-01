@@ -448,6 +448,78 @@ impl Page<'_> {
         self.backend.navigate(url)
     }
 
+    /// Move the pointer to viewport `(x, y)` with no held buttons.
+    ///
+    /// # Errors
+    /// Returns a protocol error if the browser rejects the pointer move event.
+    pub fn mouse_move(&self, x: f64, y: f64) -> Result<()> {
+        self.backend.mouse_move_at(x, y, 0)
+    }
+
+    /// Press the primary mouse button at viewport `(x, y)`.
+    ///
+    /// # Errors
+    /// Returns a protocol error if the browser rejects the mouse press event.
+    pub fn mouse_down(&self, x: f64, y: f64) -> Result<()> {
+        self.backend.mouse_down_at(x, y)
+    }
+
+    /// Release the primary mouse button at viewport `(x, y)`.
+    ///
+    /// # Errors
+    /// Returns a protocol error if the browser rejects the mouse release event.
+    pub fn mouse_up(&self, x: f64, y: f64) -> Result<()> {
+        self.backend.mouse_up_at(x, y)
+    }
+
+    /// Drag the pointer from `(x1, y1)` to `(x2, y2)` across `steps` interpolated moves.
+    ///
+    /// Sends `mouseMoved` to `(x1, y1)`, `mousePressed` with primary button held,
+    /// stepped `mouseMoved` events with `buttons: 1`, and `mouseReleased` at `(x2, y2)`.
+    ///
+    /// # Errors
+    /// Returns a protocol error if any dispatched mouse event fails.
+    pub fn mouse_drag(&self, x1: f64, y1: f64, x2: f64, y2: f64, steps: u32) -> Result<()> {
+        self.backend.mouse_move_at(x1, y1, 0)?;
+        self.backend.mouse_down_at(x1, y1)?;
+        for (x, y) in interpolate_drag_points(x1, y1, x2, y2, steps) {
+            self.backend.mouse_move_at(x, y, 1)?;
+        }
+        self.backend.mouse_up_at(x2, y2)
+    }
+
+    /// Dispatch a mouse wheel scroll event at viewport `(x, y)` with `(delta_x, delta_y)`.
+    ///
+    /// # Errors
+    /// Returns a protocol error if the browser rejects the wheel event.
+    pub fn mouse_wheel(&self, x: f64, y: f64, delta_x: f64, delta_y: f64) -> Result<()> {
+        self.backend.mouse_wheel_at(x, y, delta_x, delta_y)
+    }
+
+    /// Press the primary mouse button at viewport `(x, y)`.
+    ///
+    /// # Errors
+    /// Protocol error.
+    pub fn mouse_down_at(&self, x: f64, y: f64) -> Result<()> {
+        self.backend.mouse_down_at(x, y)
+    }
+
+    /// Move the pointer to viewport `(x, y)` with a bitmask of held buttons (`1` = primary).
+    ///
+    /// # Errors
+    /// Protocol error.
+    pub fn mouse_move_at(&self, x: f64, y: f64, buttons: u32) -> Result<()> {
+        self.backend.mouse_move_at(x, y, buttons)
+    }
+
+    /// Release the primary mouse button at viewport `(x, y)`.
+    ///
+    /// # Errors
+    /// Protocol error.
+    pub fn mouse_up_at(&self, x: f64, y: f64) -> Result<()> {
+        self.backend.mouse_up_at(x, y)
+    }
+
     /// Evaluate a JS expression in the page and return its value (escape hatch).
     ///
     /// # Errors
@@ -876,4 +948,19 @@ impl Page<'_> {
         );
         self.eval(&expr)
     }
+}
+
+/// Compute intermediate viewport coordinates for a linear pointer drag.
+///
+/// Always returns at least one point so a zero step count moves directly to `(x2, y2)`.
+#[must_use]
+pub fn interpolate_drag_points(x1: f64, y1: f64, x2: f64, y2: f64, steps: u32) -> Vec<(f64, f64)> {
+    let count = steps.max(1);
+    let total = f64::from(count);
+    (1..=count)
+        .map(|step| {
+            let ratio = f64::from(step) / total;
+            (x1 + (x2 - x1) * ratio, y1 + (y2 - y1) * ratio)
+        })
+        .collect()
 }

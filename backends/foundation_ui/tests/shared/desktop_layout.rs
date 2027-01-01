@@ -268,3 +268,203 @@ fn dock_workspace_supports_join_split_lock_close_and_restore() {
     assert_eq!(ws.state().bottom.active, "problems");
     assert_eq!(ws.state().center_split_width, Some(260));
 }
+
+fn find_html_id<'a>(
+    node: &'a foundation_ui_traits::Html,
+    id: &str,
+) -> Option<&'a foundation_ui_traits::Html> {
+    if node
+        .attributes
+        .iter()
+        .any(|(name, value)| name.name() == Some("id") && value.as_ref() == id)
+    {
+        return Some(node);
+    }
+    node.children
+        .iter()
+        .find_map(|child| find_html_id(child, id))
+}
+
+fn html_attr<'a>(node: &'a foundation_ui_traits::Html, key: &str) -> Option<&'a str> {
+    node.attributes
+        .iter()
+        .find(|(name, _)| name.name() == Some(key))
+        .map(|(_, value)| value.as_ref())
+}
+
+fn sample_dock_workspace() -> foundation_ui::components::dock::DockWorkspace {
+    use foundation_ui::components::dock::{DockTabGroup, DockWorkspace, DockWorkspaceSnapshot};
+
+    DockWorkspace::new(DockWorkspaceSnapshot {
+        left: DockTabGroup::new("left", ["explorer", "search"], "explorer"),
+        left_open: true,
+        left_width: 220,
+        center: vec![
+            DockTabGroup::new("editor", ["editor"], "editor"),
+            DockTabGroup::new("preview", ["preview"], "preview").with_width(320),
+        ],
+        center_split_width: None,
+        bottom: DockTabGroup::new("bottom", ["terminal", "problems"], "terminal"),
+        bottom_open: true,
+        bottom_height: 160,
+        right: DockTabGroup::new("right", ["outline"], "outline"),
+        right_open: true,
+        right_width: 200,
+    })
+}
+
+fn sample_dock_title(panel: &str) -> std::borrow::Cow<'static, str> {
+    use std::borrow::Cow;
+
+    match panel {
+        "explorer" => Cow::Borrowed("Explorer"),
+        "search" => Cow::Borrowed("Search"),
+        "editor" => Cow::Borrowed("Editor"),
+        "preview" => Cow::Borrowed("Preview"),
+        "outline" => Cow::Borrowed("Outline"),
+        "terminal" => Cow::Borrowed("Terminal"),
+        "problems" => Cow::Borrowed("Problems"),
+        other => Cow::Owned(other.to_owned()),
+    }
+}
+
+fn sample_dock_body(panel: &str) -> foundation_ui_traits::Html {
+    foundation_ui_traits::Html::view_element(
+        "Stack",
+        vec![
+            ("id".into(), format!("dock-body-{panel}").into()),
+            ("class".into(), "kit-dock-body".into()),
+        ],
+        false,
+    )
+}
+
+#[test]
+fn dock_workspace_renders_headers_tabs_and_edge_toggles_without_explorer_glue() {
+    use foundation_ui::components::dock::{DockChrome, DockIcons};
+
+    let ws = sample_dock_workspace();
+    let chrome = DockChrome::new("host:gesture", "host:command")
+        .with_command_value_prefix("Dock/")
+        .with_attach_state(true)
+        .with_icons(DockIcons::from_root("/custom-icons"));
+
+    let rendered = ws.render_workspace(&chrome, &sample_dock_title, &sample_dock_body);
+    assert_eq!(
+        html_attr(
+            find_html_id(&rendered, "dock-header-left").unwrap(),
+            "class"
+        ),
+        Some("kit-dock-tab-bar")
+    );
+    assert!(find_html_id(&rendered, "dock-tabs-left").is_some());
+    assert!(find_html_id(&rendered, "dock-tab-wrap-explorer").is_some());
+    assert!(find_html_id(&rendered, "dock-tab-wrap-search").is_some());
+    assert_eq!(
+        html_attr(
+            find_html_id(&rendered, "dock-header-editor").unwrap(),
+            "class"
+        ),
+        Some("kit-dock-title-row")
+    );
+    assert!(find_html_id(&rendered, "dock-title-editor").is_some());
+    assert!(find_html_id(&rendered, "dock-body-editor").is_some());
+
+    assert!(html_attr(
+        find_html_id(&rendered, "dock-tab-explorer").unwrap(),
+        "class"
+    )
+    .unwrap()
+    .contains("dock-panel-drag"));
+    assert!(
+        html_attr(find_html_id(&rendered, "dock-tab-editor").unwrap(), "class")
+            .unwrap()
+            .contains("dock-panel-drag")
+    );
+
+    let editor_group = find_html_id(&rendered, "dock-group-editor").unwrap();
+    assert!(html_attr(editor_group, "class")
+        .unwrap()
+        .contains("dock-target-editor"));
+    assert_eq!(editor_group.parts.len(), 1);
+
+    assert_eq!(
+        html_attr(
+            find_html_id(&rendered, "dock-toggle-left").unwrap(),
+            "value"
+        ),
+        Some("Dock/toggle-left")
+    );
+    assert_eq!(
+        html_attr(
+            find_html_id(&rendered, "dock-toggle-left-icon").unwrap(),
+            "source"
+        ),
+        Some("/custom-icons/panel-left.svg")
+    );
+    assert_eq!(
+        html_attr(
+            find_html_id(&rendered, "dock-toggle-right-icon").unwrap(),
+            "source"
+        ),
+        Some("/custom-icons/panel-right.svg")
+    );
+    assert_eq!(
+        html_attr(
+            find_html_id(&rendered, "dock-toggle-bottom-icon").unwrap(),
+            "source"
+        ),
+        Some("/custom-icons/panel-bottom.svg")
+    );
+    for group in ["left", "editor", "preview", "bottom", "right"] {
+        assert!(find_html_id(&rendered, &format!("dock-menu-{group}")).is_some());
+    }
+}
+
+#[test]
+fn dock_workspace_renders_group_menus_close_buttons_and_lock_state() {
+    use foundation_ui::components::dock::{DockChrome, DockEdge, DockIcons, DockPanelStyle};
+
+    let mut ws = sample_dock_workspace();
+    let chrome = DockChrome::new("host:gesture", "host:command")
+        .with_command_value_prefix("Dock/")
+        .with_attach_state(true)
+        .with_icons(DockIcons::from_root("/custom-icons"));
+
+    ws.toggle_group_menu("left");
+    assert_eq!(ws.open_group_menu(), Some("left"));
+    let with_menu = ws.render_workspace(&chrome, &sample_dock_title, &sample_dock_body);
+    assert!(find_html_id(&with_menu, "dock-group-menu-left").is_some());
+    let menu_close = find_html_id(&with_menu, "dock-close-explorer").unwrap();
+    assert_eq!(html_attr(menu_close, "value"), Some("Dock/close-explorer"));
+
+    ws.close_group_menu();
+    ws.options.panel_style = DockPanelStyle::TabBar;
+    ws.options.tab_close_buttons = true;
+    ws.options.lock_layout = true;
+    ws.toggle_edge(DockEdge::Right);
+    let updated = ws.render_workspace(&chrome, &sample_dock_title, &sample_dock_body);
+    assert!(find_html_id(&updated, "dock-tab-wrap-editor").is_some());
+    assert!(find_html_id(&updated, "dock-close-editor").is_none());
+    assert!(find_html_id(&updated, "dock-close-preview").is_some());
+    assert!(find_html_id(&updated, "dock-close-explorer").is_some());
+    assert!(!html_attr(
+        find_html_id(&updated, "dock-tab-explorer").unwrap(),
+        "class"
+    )
+    .unwrap()
+    .contains("dock-panel-drag"));
+    assert_eq!(
+        html_attr(
+            find_html_id(&updated, "dock-toggle-right-icon").unwrap(),
+            "source"
+        ),
+        Some("/custom-icons/panel-right-open.svg")
+    );
+
+    ws.options.dock_toggle_buttons = false;
+    let no_toggles = ws.render_workspace(&chrome, &sample_dock_title, &sample_dock_body);
+    assert!(find_html_id(&no_toggles, "dock-toggle-left").is_none());
+    assert!(find_html_id(&no_toggles, "dock-toggle-right").is_none());
+    assert!(find_html_id(&no_toggles, "dock-toggle-bottom").is_none());
+}

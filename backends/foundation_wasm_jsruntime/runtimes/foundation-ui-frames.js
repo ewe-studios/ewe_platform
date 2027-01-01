@@ -2462,13 +2462,20 @@ export class FrameApplicator {
   preserveInteractiveControls(mountTarget, mountReplacement) {
     if (!mountTarget?.querySelectorAll || !mountReplacement?.querySelectorAll) return null;
     const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;
-    const preserved = [];
     const replacementById = new Map();
+    if (mountReplacement.getAttribute?.("id")) {
+      replacementById.set(mountReplacement.getAttribute("id"), mountReplacement);
+    }
     for (const node of mountReplacement.querySelectorAll("[id]")) {
       const id = node.getAttribute?.("id");
       if (id) replacementById.set(id, node);
     }
-    const candidates = Array.from(mountTarget.querySelectorAll('canvas.color-sheet-wheel[id], input[type="range"][id]'));
+    const candidates = [];
+    if (mountTarget.matches?.('canvas.color-sheet-wheel[id], input[type="range"][id]')) {
+      candidates.push(mountTarget);
+    }
+    candidates.push(...mountTarget.querySelectorAll('canvas.color-sheet-wheel[id], input[type="range"][id]'));
+    const preservedEntries = [];
     for (const oldEl of candidates) {
       const id = oldEl.getAttribute?.("id");
       if (!id) continue;
@@ -2478,48 +2485,148 @@ export class FrameApplicator {
       if (!isWheel && !isRange) continue;
       const newEl = replacementById.get(id);
       if (!newEl || newEl.tagName !== oldEl.tagName) continue;
-      const hadFocus = oldEl === this.document.activeElement;
-      const oldId = Number(oldEl.getAttribute("primal-id"));
-      const newId = Number(newEl.getAttribute("primal-id"));
-      for (const attr of Array.from(oldEl.attributes ?? [])) {
-        if (attr.name.startsWith("primal:on") && !newEl.hasAttribute(attr.name)) {
-          oldEl.removeAttribute(attr.name);
-          dispatcher?.off?.(oldEl, attr.name.slice("primal:on".length));
+      preservedEntries.push({ oldEl, newEl, isWheel, isRange, hadFocus: oldEl === this.document.activeElement });
+    }
+    if (!preservedEntries.length) return null;
+
+    // Build an in-place ancestor spine so preserved controls never disconnect from the document.
+    const spineMap = new Map();
+    const preservedInfo = new Map();
+    let canPatchInPlace = true;
+    for (const entry of preservedEntries) {
+      preservedInfo.set(entry.oldEl, entry);
+      let o = entry.oldEl;
+      let n = entry.newEl;
+      while (o && n) {
+        if (o.tagName !== n.tagName) { canPatchInPlace = false; break; }
+        if (spineMap.has(o) && spineMap.get(o) !== n) { canPatchInPlace = false; break; }
+        spineMap.set(o, n);
+        if (o === mountTarget && n === mountReplacement) break;
+        if (o === mountTarget || n === mountReplacement) { canPatchInPlace = false; break; }
+        o = o.parentNode;
+        n = n.parentNode;
+      }
+      if (!o || !n || !canPatchInPlace) { canPatchInPlace = false; break; }
+    }
+
+    const syncPreservedNode = (oldNode, newNode, info) => {
+      const oldId = Number(this.nodeIds.get(oldNode) ?? oldNode.getAttribute?.("primal-id"));
+      const newId = Number(newNode.getAttribute?.("primal-id"));
+      for (const attr of Array.from(oldNode.attributes ?? [])) {
+        if (info?.isWheel && (attr.name === "data-wheel-x" || attr.name === "data-wheel-y")) continue;
+        if (info?.isRange && attr.name === "value") continue;
+        if (!newNode.hasAttribute(attr.name)) {
+          oldNode.removeAttribute(attr.name);
+          if (attr.name.startsWith("primal:on")) {
+            dispatcher?.off?.(oldNode, attr.name.slice("primal:on".length));
+          }
         }
       }
-      for (const attr of Array.from(newEl.attributes ?? [])) {
-        if (isWheel && (attr.name === "data-wheel-x" || attr.name === "data-wheel-y")) continue;
-        if (isRange && attr.name === "value") continue;
-        oldEl.setAttribute(attr.name, attr.value);
+      for (const attr of Array.from(newNode.attributes ?? [])) {
+        if (info?.isWheel && (attr.name === "data-wheel-x" || attr.name === "data-wheel-y")) continue;
+        if (info?.isRange && attr.name === "value") continue;
+        if (oldNode.getAttribute(attr.name) !== attr.value) {
+          oldNode.setAttribute(attr.name, attr.value);
+        }
       }
-      if (isRange) {
+      if (info?.isRange) {
         for (const prop of ["--ewe-hsla-h", "--ewe-hsla-s", "--ewe-hsla-l"]) {
-          const val = newEl.style?.getPropertyValue?.(prop);
-          if (val) oldEl.style?.setProperty?.(prop, val);
-          else oldEl.style?.removeProperty?.(prop);
+          const val = newNode.style?.getPropertyValue?.(prop);
+          if (val) oldNode.style?.setProperty?.(prop, val);
+          else oldNode.style?.removeProperty?.(prop);
         }
-        oldEl.disabled = newEl.disabled;
+        oldNode.disabled = newNode.disabled;
       }
-      if (Number.isFinite(oldId) && this.registry.get(oldId) === oldEl) {
+      if (Number.isFinite(oldId) && this.registry.get(oldId) === oldNode) {
         this.registry.unregister(oldId);
       }
       if (Number.isFinite(newId)) {
-        this.registry.register(newId, oldEl);
-        this.nodeIds.set(oldEl, newId);
+        this.registry.register(newId, oldNode);
+        this.nodeIds.set(oldNode, newId);
       }
-      this.drawingTargets = this.drawingTargets.filter(([target]) => target !== newEl);
-      dispatcher?.scanAndWire?.(oldEl);
-      newEl.replaceWith(oldEl);
-      this.discard(newEl);
-      if (hadFocus) preserved.push(oldEl);
-    }
-    return () => {
-      for (const el of preserved) {
+      if (this.sharedKinds.has(newNode)) {
+        this.sharedKinds.set(oldNode, this.sharedKinds.get(newNode));
+      }
+      if (utilityClasses.has(newNode)) {
+        utilityClasses.set(oldNode, utilityClasses.get(newNode));
+      }
+      for (const binding of this.bindings) {
+        if (binding.node === newNode) binding.node = oldNode;
+      }
+      for (let i = 0; i < this.pendingFocus.length; i++) {
+        if (this.pendingFocus[i] === newNode) this.pendingFocus[i] = oldNode;
+      }
+      if (info) {
+        this.drawingTargets = this.drawingTargets.filter(([target]) => target !== newNode);
+      }
+      dispatcher?.scanAndWire?.(oldNode);
+    };
+
+    const preservedFocus = preservedEntries.filter(e => e.hadFocus).map(e => e.oldEl);
+    const restoreFocus = () => {
+      for (const el of preservedFocus) {
         if (el.isConnected && !el.disabled && this.document.activeElement !== el) {
           el.focus({ preventScroll: true });
         }
       }
     };
+
+    if (canPatchInPlace) {
+      const patchSpine = (oldNode, newNode) => {
+        const info = preservedInfo.get(oldNode) ?? null;
+        syncPreservedNode(oldNode, newNode, info);
+        if (info) {
+          this.discard(newNode);
+          return;
+        }
+        const newToOld = new Map();
+        for (const oc of Array.from(oldNode.childNodes)) {
+          if (spineMap.has(oc)) newToOld.set(spineMap.get(oc), oc);
+        }
+        let oldCursor = oldNode.firstChild;
+        for (const nc of Array.from(newNode.childNodes)) {
+          if (newToOld.has(nc)) {
+            const oc = newToOld.get(nc);
+            while (oldCursor && oldCursor !== oc) {
+              const next = oldCursor.nextSibling;
+              if (!spineMap.has(oldCursor)) {
+                this.discard(oldCursor);
+                oldCursor.remove();
+              }
+              oldCursor = next;
+            }
+            oldCursor = oc.nextSibling;
+            patchSpine(oc, nc);
+          } else {
+            while (oldCursor && !spineMap.has(oldCursor)) {
+              const next = oldCursor.nextSibling;
+              this.discard(oldCursor);
+              oldCursor.remove();
+              oldCursor = next;
+            }
+            oldNode.insertBefore(nc, oldCursor);
+          }
+        }
+        while (oldCursor) {
+          const next = oldCursor.nextSibling;
+          if (!spineMap.has(oldCursor)) {
+            this.discard(oldCursor);
+            oldCursor.remove();
+          }
+          oldCursor = next;
+        }
+        this.discard(newNode);
+      };
+      patchSpine(mountTarget, mountReplacement);
+      return { patchedInPlace: true, restoreFocus };
+    }
+
+    for (const entry of preservedEntries) {
+      syncPreservedNode(entry.oldEl, entry.newEl, entry);
+      entry.newEl.replaceWith(entry.oldEl);
+      this.discard(entry.newEl);
+    }
+    return { patchedInPlace: false, restoreFocus };
   }
   applyPlacement(reader, index) {
     const kind = wire.PlacementKind[reader.kind()];
@@ -2558,11 +2665,13 @@ export class FrameApplicator {
       const restoreInlineScroll = preserveInlineScroll(target, replacement);
       const mountTarget = mountedNode(target);
       const mountReplacement = mountedNode(replacement);
-      const restorePreservedFocus = this.preserveInteractiveControls(mountTarget, mountReplacement);
-      this.discard(mountTarget);
-      mountTarget.replaceWith(mountReplacement);
+      const preserved = this.preserveInteractiveControls(mountTarget, mountReplacement);
+      if (!preserved?.patchedInPlace) {
+        this.discard(mountTarget);
+        mountTarget.replaceWith(mountReplacement);
+      }
       restoreInlineScroll?.();
-      restorePreservedFocus?.();
+      preserved?.restoreFocus?.();
       if (this.document.activeElement === this.document.body && nextFocus?.tagName === "BUTTON" &&
           nextFocus.getAttribute("role") === focused.getAttribute("role") &&
           !nextFocus.matches(":disabled") && !nextFocus.closest("[hidden], [inert]")) {
@@ -2595,8 +2704,13 @@ export class FrameApplicator {
         el.className = kind?.cls ?? "ewe-unknown";
         if (m.kind === wire.NodeKind.DRAWING_SURFACE) this.drawingTargets.push([el, m.nodeId]);
         if (m.kind === wire.NodeKind.SLIDER && typeof el.addEventListener === "function") {
-          el.addEventListener("pointerdown", () => { el.__eweRangeActive = true; });
+          const win = d.defaultView ?? globalThis;
           const clearRange = () => { el.__eweRangeActive = false; };
+          el.addEventListener("pointerdown", () => {
+            el.__eweRangeActive = true;
+            win.addEventListener?.("pointerup", clearRange, { once: true });
+            win.addEventListener?.("pointercancel", clearRange, { once: true });
+          });
           el.addEventListener("pointerup", clearRange);
           el.addEventListener("pointercancel", clearRange);
         }

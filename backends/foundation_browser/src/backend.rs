@@ -203,6 +203,18 @@ pub(crate) trait Backend {
     /// Trusted left click (press + release) at viewport `(x, y)`.
     fn click_at(&self, x: f64, y: f64) -> Result<()>;
 
+    /// Trusted left mouse button press at viewport `(x, y)`.
+    fn mouse_down_at(&self, x: f64, y: f64) -> Result<()>;
+
+    /// Trusted pointer move to viewport `(x, y)` with a bitmask of held buttons (`1` = primary).
+    fn mouse_move_at(&self, x: f64, y: f64, buttons: u32) -> Result<()>;
+
+    /// Trusted left mouse button release at viewport `(x, y)`.
+    fn mouse_up_at(&self, x: f64, y: f64) -> Result<()>;
+
+    /// Trusted mouse wheel event at viewport `(x, y)` with scroll deltas `(delta_x, delta_y)`.
+    fn mouse_wheel_at(&self, x: f64, y: f64, delta_x: f64, delta_y: f64) -> Result<()>;
+
     /// Trusted pointer move to viewport `(x, y)`.
     fn hover_at(&self, x: f64, y: f64) -> Result<()>;
 

@@ -12,6 +12,10 @@
 | L7 | Portable `foundation_auth` server core on Wasm via `default-features = false` on `foundation_http` and pure-Rust `shared::webauthn` | wave-2 | 2026-12-30 |
 | L8 | Turso lock re-entry on open `AsyncQueryStream` and Cedar `policy_text` vs `entities_json` storage | wave-3 | 2026-12-30 |
 | L9 | Full `foundation_auth` + `foundation_cedar` + `foundation_email` + `foundation_db` stack runs natively on Cloudflare Workers D1 in 4 ms | wave-4 | 2026-12-30 |
+| L10 | `foundation_secrets` per-environment vaults, `foundation_secrets::worker` DO isolation, Cloudflare Access via `ewe_sandbox`, and non-destructive `import-env` | wave-5 | 2026-12-31 |
+| L11 | Story 00 setup drift: fail-closed owner config, `/setup` web gate, vault pointers, and `ewe_sandbox` deployment | wave-8 | 2026-12-31 |
+| L12 | Scanner-safe `GET /auth/v1/magic-link/verify` redirects and built-in Google, Facebook, and X OAuth presets | wave-9 | 2026-12-31 |
+| L13 | `SecretBag` Service Binding-first precedence forcing local co-deployed `foundation_secrets` beside services | wave-9 | 2026-12-31 |
 
 See the [imported research findings](#research-findings) section below for prior decisions from `98-foundation-auth-platform`.
 Add new non-obvious findings as `## L1`, `## L2`, and so on using `cause -> effect` format.
@@ -138,3 +142,34 @@ Holding an open `AsyncQueryStream` across a nested `foundation_cedar::load_from_
 ## L9
 
 `IdpHandlerCore`, `foundation_cedar`, `foundation_email`, and all 31 `foundation_db` `DB_CORE` migrations compile into one standalone Cloudflare Workers WebAssembly (Wasm) bundle (`cf-multitenant-auth-app`) and start in 4 ms on live Cloudflare D1 -> use `D1KvStore` with atomic `DELETE ... RETURNING` and `D1CapturedEmailSender` for demo inbox inspection, and always add `[hidden] { display: none !important; }` whenever badge classes set explicit `display: inline-flex`.
+
+## L10
+
+Shared vault tables, account-wide Durable Object (DO) vaults, multi-vault pulls, and `.env` writes weaken isolation -> isolate each environment in one named vault. Give each vault its own Structured Query Language (SQL) table, Key Encryption Key (KEK), and `environment` lock. Embed `VaultRegistryDo`, `SecretsVaultDo`, and `SecretsEdgeRouter` from `foundation_secrets::worker` (`features = ["worker"]`, matching `foundation_promise::worker`) inside each project crate so projects share zero `DO` namespaces. Restrict runtime callers to single-vault pulls and use `foundation-secrets vault copy` for explicit template promotion. Deploy behind Cloudflare Access via `ewe_sandbox` (`workers_dev = false`), connect `foundation-secrets --url` using bearer tokens plus Cloudflare Access flags, and run `import-env` read-only.
+
+## L11
+
+Story 00 drifted from owner intent because three layers omitted explicit setup boundaries -> unclaimed deployments broke fail-closed ownership.
+First, backend-only Gherkin scenarios missed the `/setup` web gate, so unclaimed apps showed login and registration pages.
+Second, `multitenancy.rs` fell back to `else { user.email.clone() }` when `platform_owner_email` was unset, letting any signed-in email claim ownership.
+Third, `cf-multitenant-auth-app` placed `PLATFORM_SETUP_SECRET` in `wrangler.toml` with a hardcoded Rust default fallback.
+
+Permanent rule for every instance:
+- Fail closed (`Forbidden` or `ServiceUnavailable`) when `PLATFORM_OWNER_EMAIL` or `PLATFORM_SETUP_SECRET` is missing.
+- Reject any signed-in email that differs from `PLATFORM_OWNER_EMAIL` in both `start_setup` and `establish_owner`.
+- Redirect `/`, `/login`, `/register`, and `/dashboard` to `/setup` while `super_admin` is absent.
+- Close `/setup` permanently after ownership closes and redirect to `/dashboard` or `/login`.
+- Store only non-secret `foundation_secrets` vault pointers (`SECRETS_ENVIRONMENT`, `SECRETS_VAULT_NAME`, `SECRETS_SETUP_SECRET_KEY`, `SECRETS_OWNER_EMAIL_KEY`) in config.
+- Never place secret values or hardcoded defaults in `wrangler.toml`, Rust code, or the main database.
+- Restrict `/api/demo/outbox` to an authenticated `SuperAdmin` (`401` unauthenticated, `403` non-SuperAdmin, `200` `SuperAdmin`).
+- Deploy Cloudflare Workers exclusively through `ewe_sandbox` (`Sandboxfile` and `Sandboxfile.wrangler`), not direct `wrangler deploy`.
+
+## L12
+
+Email clients and security scanners open magic-link Uniform Resource Locators (URLs) with `GET`, and `routes.rs` registered only `POST /auth/v1/magic-link/verify` (Issue `#3086`) -> register `GET /auth/v1/magic-link/verify` in `foundation_auth` and intercept browser `GET` clicks in the web edge Worker with a scanner-safe `302` redirect to `/setup?magic_token=` or `/login?magic_token=` so the browser explicitly submits `POST`.
+Replacing `NoopIdentityProvider` with `UpstreamIdentityProvider` plus built-in Google, Facebook, and X OAuth 2.0 and OpenID Connect (OIDC) presets enables secret-free provider discovery (`GET /auth/v1/social/providers`) and loopback end-to-end verification without hardcoding secrets in config.
+
+## L13
+
+Allowing Cloudflare services to default to remote token pulls encourages shared cross-project vaults and extra network hops -> make `foundation_secrets::SecretBag` resolve through a Cloudflare Service Binding (`SECRETS_VAULT`) first so every Cloudflare project deploys a local `foundation_secrets` Durable Object (DO) beside its services.
+Use a scoped vault token over authenticated Hypertext Transfer Protocol Secure (HTTPS) as the fallback for non-Cloudflare hosts or environments without Service Bindings, and let `ewe_sandbox deploy` auto-discover `secrets.toml` or `secrets.yaml` beside `Sandboxfile`.

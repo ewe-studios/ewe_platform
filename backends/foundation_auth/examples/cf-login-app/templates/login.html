@@ -3,120 +3,1130 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Login</title>
+    <title>Sign in — Foundation Auth</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        *, *::before, *::after { box-sizing: border-box; margin: 0; }
-        body { font-family: system-ui, -apple-system, sans-serif; background: #f5f5f5; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-        .card { background: white; padding: 2rem; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); width: 100%; max-width: 400px; }
-        h1 { font-size: 1.5rem; margin-bottom: 1rem; }
-        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; padding: 0.25rem; background: #f1f5f9; border-radius: 6px; margin-bottom: 0.75rem; }
-        .tab-btn { padding: 0.5rem 0.75rem; background: transparent; color: #475569; border: none; border-radius: 4px; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
-        .tab-btn:hover { background: rgba(255,255,255,0.65); color: #0f172a; }
-        .tab-btn[aria-selected="true"] { background: #ffffff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
-        .tab-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-        [hidden] { display: none !important; }
-        label { display: block; font-size: 0.875rem; font-weight: 500; margin-top: 1rem; margin-bottom: 0.25rem; }
-        input { display: block; width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
-        input:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
-        .submit-btn { margin-top: 1.5rem; width: 100%; padding: 0.625rem; background: #2563eb; color: white; border: none; border-radius: 4px; font-size: 1rem; cursor: pointer; }
-        .submit-btn:hover { background: #1d4ed8; }
-        .submit-btn:disabled { opacity: 0.65; cursor: not-allowed; }
-        .submit-btn.passkey-btn { background: #0f172a; }
-        .submit-btn.passkey-btn:hover { background: #1e293b; }
-        .error { color: #dc2626; font-size: 0.875rem; min-height: 1.25rem; margin-top: 0.25rem; }
-        .status { color: #16a34a; font-size: 0.875rem; min-height: 1.25rem; margin-top: 0.25rem; }
-        .link { text-align: center; margin-top: 1rem; font-size: 0.875rem; }
-        .link a { color: #2563eb; text-decoration: none; }
-        .link a:hover { text-decoration: underline; }
+        :root {
+            --surface-pure: #FFFFFF;
+            --surface-showcase: #F8F9FB;
+            --surface-hover: #F9FAFB;
+            --border-subtle: #ECEEF2;
+            --border-control: #E5E7EB;
+            --ink-primary: #111827;
+            --ink-cta: #0F172A;
+            --ink-cta-hover: #1E293B;
+            --ink-label: #374151;
+            --ink-accessible: #4B5563;
+            --ink-secondary: #525B6B;
+            --accent-teal: #0D9488;
+            --badge-active-bg: #DCFCE7;
+            --badge-active-fg: #15803D;
+            --badge-neutral-bg: #F3F4F6;
+            --badge-neutral-fg: #374151;
+            --error-inline: #DC2626;
+            --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        ::selection {
+            background: rgba(13, 148, 136, 0.16);
+            color: var(--ink-primary);
+        }
+
+        html, body {
+            min-height: 100%;
+            overflow-x: clip;
+            font-family: var(--font-sans);
+            background: var(--surface-pure);
+            color: var(--ink-primary);
+            -webkit-font-smoothing: antialiased;
+            line-height: 1.5;
+            caret-color: var(--ink-cta);
+        }
+
+        .auth-shell {
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            background: var(--surface-pure);
+        }
+
+        .auth-pane {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 32px;
+            background: var(--surface-pure);
+        }
+
+        .auth-column {
+            width: 100%;
+            max-width: 390px;
+        }
+
+        .brand-mark {
+            width: 40px;
+            height: 40px;
+            margin: 0 auto 20px;
+            border-radius: 10px;
+            background: var(--ink-cta);
+            color: var(--surface-pure);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+        }
+
+        .auth-heading {
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            line-height: 1.25;
+            letter-spacing: -0.025em;
+            color: var(--ink-primary);
+            text-wrap: balance;
+        }
+
+        .auth-subtitle {
+            text-align: center;
+            font-size: 0.875rem;
+            color: var(--ink-secondary);
+            margin-top: 6px;
+            margin-bottom: 24px;
+        }
+
+        .field {
+            margin-bottom: 14px;
+        }
+
+        .field-label {
+            display: block;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            line-height: 1.3;
+            color: var(--ink-label);
+            margin-bottom: 6px;
+        }
+
+        .input-wrap {
+            position: relative;
+        }
+
+        .text-input {
+            display: block;
+            width: 100%;
+            height: 40px;
+            padding: 0 12px;
+            font-family: inherit;
+            font-size: 0.875rem;
+            color: var(--ink-primary);
+            background: var(--surface-pure);
+            border: 1px solid var(--border-control);
+            border-radius: 8px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .text-input.has-toggle {
+            padding-right: 40px;
+        }
+
+        .text-input::placeholder {
+            color: var(--ink-secondary);
+            opacity: 0.85;
+        }
+
+        .text-input:focus {
+            outline: none;
+            border-color: var(--ink-cta);
+            box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.08);
+        }
+
+        .text-input.otp-input {
+            height: 46px;
+            font-family: var(--font-mono);
+            font-size: 1.125rem;
+            font-weight: 600;
+            letter-spacing: 0.28em;
+            text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .eye-toggle {
+            position: absolute;
+            top: 50%;
+            right: 8px;
+            transform: translateY(-50%);
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--ink-accessible);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .eye-toggle:hover {
+            background: var(--surface-hover);
+            color: var(--ink-primary);
+        }
+
+        .eye-toggle:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+        }
+
+        .method-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin: 16px 0 18px;
+        }
+
+        .method-btn {
+            appearance: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            min-height: 40px;
+            padding: 8px 11px;
+            background: var(--surface-pure);
+            color: var(--ink-accessible);
+            border: 1px solid var(--border-control);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            line-height: 1.25;
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .method-btn:hover {
+            background: var(--surface-hover);
+            border-color: #D1D5DB;
+            color: var(--ink-primary);
+        }
+
+        .method-btn[aria-selected="true"] {
+            border-color: var(--ink-cta);
+            background: var(--surface-showcase);
+            color: var(--ink-primary);
+            font-weight: 600;
+            box-shadow: inset 0 0 0 0.5px var(--ink-cta);
+        }
+
+        .method-btn:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+        }
+
+        .method-btn svg {
+            flex-shrink: 0;
+        }
+
+        .method-note {
+            font-size: 0.8125rem;
+            color: var(--ink-secondary);
+            margin-bottom: 14px;
+            line-height: 1.45;
+        }
+
+        .password-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 10px 0 16px;
+            font-size: 0.8125rem;
+        }
+
+        .remember-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--ink-label);
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .remember-label input {
+            width: 15px;
+            height: 15px;
+            accent-color: var(--ink-cta);
+            cursor: pointer;
+        }
+
+        .text-action {
+            appearance: none;
+            border: none;
+            background: transparent;
+            padding: 0;
+            font-family: inherit;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: var(--ink-primary);
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .text-action:hover {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .text-action:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+            border-radius: 4px;
+        }
+
+        .feedback-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 7px;
+            margin: 0 0 14px;
+            font-size: 0.8125rem;
+            line-height: 1.4;
+        }
+
+        .feedback-row.error {
+            color: var(--error-inline);
+        }
+
+        .feedback-row.status {
+            color: var(--badge-active-fg);
+        }
+
+        .feedback-row svg {
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .cta-btn {
+            appearance: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            height: 44px;
+            padding: 0 16px;
+            border: none;
+            border-radius: 8px;
+            background: var(--ink-cta);
+            color: var(--surface-pure);
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+        }
+
+        .cta-btn:hover {
+            background: var(--ink-cta-hover);
+        }
+
+        .cta-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .cta-btn:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+        }
+
+        .sub-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+
+        .auth-footer-link {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 0.875rem;
+            color: var(--ink-secondary);
+        }
+
+        .auth-footer-link a {
+            color: var(--ink-primary);
+            font-weight: 600;
+            text-decoration: none;
+            margin-left: 4px;
+        }
+
+        .auth-footer-link a:hover {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .auth-footer-link a:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+            border-radius: 4px;
+        }
+
+        .inbox-toggle-wrap {
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        .inbox-toggle-btn {
+            appearance: none;
+            width: 100%;
+            height: 36px;
+            padding: 0 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--surface-pure);
+            color: var(--ink-accessible);
+            border: 1px solid var(--border-control);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .inbox-toggle-btn:hover {
+            background: var(--surface-hover);
+            color: var(--ink-primary);
+        }
+
+        .inbox-toggle-btn:focus-visible {
+            outline: 2px solid var(--ink-cta);
+            outline-offset: 2px;
+        }
+
+        .inbox-toggle-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .inbox-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 22px;
+            height: 20px;
+            padding: 0 7px;
+            border-radius: 9999px;
+            background: var(--badge-neutral-bg);
+            color: var(--badge-neutral-fg);
+            font-size: 0.75rem;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .inbox-pill.has-items {
+            background: var(--badge-active-bg);
+            color: var(--badge-active-fg);
+        }
+
+        .inbox-drawer {
+            margin-top: 10px;
+            padding: 12px;
+            background: var(--surface-showcase);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+        }
+
+        .inbox-drawer-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .inbox-drawer-title {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--ink-primary);
+        }
+
+        .inbox-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 240px;
+            overflow-y: auto;
+        }
+
+        .inbox-empty {
+            font-size: 0.8125rem;
+            color: var(--ink-secondary);
+            padding: 8px 2px;
+        }
+
+        .inbox-item {
+            padding: 10px 0;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        .inbox-item:first-child {
+            border-top: none;
+            padding-top: 2px;
+        }
+
+        .inbox-item-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .inbox-recipient {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--ink-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .inbox-kind {
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 9999px;
+            background: var(--badge-neutral-bg);
+            color: var(--badge-neutral-fg);
+            flex-shrink: 0;
+        }
+
+        .inbox-subject {
+            font-size: 0.78rem;
+            color: var(--ink-secondary);
+            margin-bottom: 8px;
+        }
+
+        .inbox-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .inbox-code {
+            font-family: var(--font-mono);
+            font-size: 0.875rem;
+            font-weight: 700;
+            letter-spacing: 0.14em;
+            color: var(--ink-primary);
+            background: var(--surface-pure);
+            border: 1px solid var(--border-control);
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .inbox-action-btn {
+            appearance: none;
+            height: 28px;
+            padding: 0 10px;
+            border-radius: 6px;
+            border: 1px solid var(--ink-cta);
+            background: var(--ink-cta);
+            color: var(--surface-pure);
+            font-family: inherit;
+            font-size: 0.75rem;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .inbox-action-btn:hover {
+            background: var(--ink-cta-hover);
+        }
+
+        .inbox-action-btn.secondary {
+            background: var(--surface-pure);
+            color: var(--ink-primary);
+            border-color: var(--border-control);
+        }
+
+        .inbox-action-btn.secondary:hover {
+            background: var(--surface-hover);
+        }
+
+        /* Right Showcase Pane */
+        .showcase-outer {
+            padding: 16px;
+            background: var(--surface-pure);
+            display: flex;
+        }
+
+        .showcase-panel {
+            flex: 1;
+            border-radius: 16px;
+            border: 1px solid var(--border-subtle);
+            background-color: var(--surface-showcase);
+            background-image: radial-gradient(#D1D5DB 1px, transparent 1px);
+            background-size: 16px 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 56px 36px 36px;
+            position: relative;
+        }
+
+        .showcase-header {
+            text-align: center;
+            max-width: 380px;
+        }
+
+        .showcase-title {
+            font-size: 1.375rem;
+            font-weight: 700;
+            line-height: 1.25;
+            letter-spacing: -0.025em;
+            color: var(--ink-primary);
+            text-wrap: balance;
+        }
+
+        .showcase-subtitle {
+            margin-top: 8px;
+            font-size: 0.875rem;
+            color: var(--ink-secondary);
+        }
+
+        .constellation-wrap {
+            position: relative;
+            width: 280px;
+            height: 280px;
+            margin: 24px 0;
+        }
+
+        .constellation-lines {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .constellation-grid {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            place-items: center;
+        }
+
+        .node-tile {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: var(--surface-pure);
+            border: 1px solid var(--border-subtle);
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--ink-primary);
+        }
+
+        .node-tile.center {
+            width: 64px;
+            height: 64px;
+            border-radius: 14px;
+            background: var(--ink-cta);
+            border-color: var(--ink-cta);
+            color: var(--surface-pure);
+            box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+        }
+
+        .node-tile.teal { color: #0D9488; }
+        .node-tile.indigo { color: #6366F1; }
+        .node-tile.amber { color: #D97706; }
+
+        .carousel-dots {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 9999px;
+            background: var(--surface-pure);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .carousel-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 9999px;
+            background: #D1D5DB;
+        }
+
+        .carousel-dot.active {
+            width: 16px;
+            background: var(--ink-cta);
+        }
+
+        @media (max-width: 960px) {
+            .auth-shell {
+                grid-template-columns: 1fr;
+            }
+            .auth-pane {
+                padding: 36px 24px;
+            }
+            .showcase-outer {
+                display: none;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .auth-pane {
+                padding: 24px 16px;
+            }
+            .method-grid {
+                gap: 6px;
+            }
+            .method-btn {
+                padding: 8px 9px;
+                gap: 6px;
+                font-size: 0.78rem;
+                min-width: 0;
+            }
+        }
     </style>
 </head>
 <body>
-    <div class="card">
-        <h1>Login</h1>
-        <div class="tabs" role="tablist" aria-label="Sign-in method">
-            <button type="button" role="tab" id="tab-passkey" class="tab-btn" aria-selected="{% if password_tab %}false{% else %}true{% endif %}" aria-controls="panel-passkey" tabindex="{% if password_tab %}-1{% else %}0{% endif %}">Passkey</button>
-            <button type="button" role="tab" id="tab-password" class="tab-btn" aria-selected="{% if password_tab %}true{% else %}false{% endif %}" aria-controls="panel-password" tabindex="{% if password_tab %}0{% else %}-1{% endif %}">Password</button>
-        </div>
-        <p id="feedback" class="{% if notice and not error %}status{% else %}error{% endif %}" aria-live="polite">{% if error %}{{ error }}{% elif notice %}{{ notice }}{% endif %}</p>
-        <div id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey"{% if password_tab %} hidden{% endif %}>
-            <form id="passkey-login-form">
-                <label for="passkey-email">Email</label>
-                <input type="email" id="passkey-email" required placeholder="you@example.com" autocomplete="email webauthn">
-                <button type="submit" id="passkey-login-btn" class="submit-btn passkey-btn">Sign in with Passkey</button>
-            </form>
-        </div>
-        <div id="panel-password" role="tabpanel" aria-labelledby="tab-password"{% if not password_tab %} hidden{% endif %}>
-            <form method="POST" action="/login" id="password-login-form">
-                <label for="email">Email</label>
-                <input type="email" id="email" name="email" required autocomplete="email">
-                <label for="password">Password</label>
-                <input type="password" id="password" name="password" required autocomplete="current-password">
-                <button type="submit" class="submit-btn">Sign in</button>
-            </form>
-        </div>
-        <p class="link">Don't have an account? <a href="/register">Register</a></p>
+    <div class="auth-shell">
+        <main class="auth-pane">
+            <div class="auth-column">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="M9.5 12l1.75 1.75L15 10"/>
+                    </svg>
+                </div>
+
+                <h1 class="auth-heading">Sign in to Foundation Auth</h1>
+                <p class="auth-subtitle">Choose your sign-in method to continue.</p>
+
+                <div class="field">
+                    <label class="field-label" for="shared-email">Email</label>
+                    <input
+                        type="email"
+                        id="shared-email"
+                        class="text-input"
+                        placeholder="you@example.com"
+                        autocomplete="email webauthn"
+                        required
+                    >
+                </div>
+
+                <div class="method-grid" role="tablist" aria-label="Sign-in method">
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tab-password"
+                        class="method-btn"
+                        aria-selected="{% if active_tab == 'password' %}true{% else %}false{% endif %}"
+                        aria-controls="panel-password"
+                        tabindex="{% if active_tab == 'password' %}0{% else %}-1{% endif %}"
+                    >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="4" y="11" width="16" height="10" rx="2"/>
+                            <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                        </svg>
+                        <span>Password</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tab-passkey"
+                        class="method-btn"
+                        aria-selected="{% if active_tab == 'passkey' %}true{% else %}false{% endif %}"
+                        aria-controls="panel-passkey"
+                        tabindex="{% if active_tab == 'passkey' %}0{% else %}-1{% endif %}"
+                    >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="8" cy="15" r="4"/>
+                            <path d="M10.85 12.15 19 4"/>
+                            <path d="M18 5l2 2"/>
+                            <path d="M15 8l2 2"/>
+                        </svg>
+                        <span>Passkeys</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tab-magic-link"
+                        class="method-btn"
+                        aria-selected="{% if active_tab == 'magic-link' %}true{% else %}false{% endif %}"
+                        aria-controls="panel-magic-link"
+                        tabindex="{% if active_tab == 'magic-link' %}0{% else %}-1{% endif %}"
+                    >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                        </svg>
+                        <span>Email magic link</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        role="tab"
+                        id="tab-email-otp"
+                        class="method-btn"
+                        aria-selected="{% if active_tab == 'email-otp' %}true{% else %}false{% endif %}"
+                        aria-controls="panel-email-otp"
+                        tabindex="{% if active_tab == 'email-otp' %}0{% else %}-1{% endif %}"
+                    >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="4" y1="9" x2="20" y2="9"/>
+                            <line x1="4" y1="15" x2="20" y2="15"/>
+                            <line x1="10" y1="3" x2="8" y2="21"/>
+                            <line x1="16" y1="3" x2="14" y2="21"/>
+                        </svg>
+                        <span>Email magic code</span>
+                    </button>
+                </div>
+
+                <!-- Password Panel -->
+                <div id="panel-password" role="tabpanel" aria-labelledby="tab-password"{% if active_tab != 'password' %} hidden{% endif %}>
+                    <form method="POST" action="/login" id="password-login-form">
+                        <input type="hidden" name="email" id="password-email-hidden">
+                        <div class="field">
+                            <label class="field-label" for="password">Password</label>
+                            <div class="input-wrap">
+                                <input
+                                    type="password"
+                                    id="password"
+                                    name="password"
+                                    class="text-input has-toggle"
+                                    placeholder="Enter your password"
+                                    autocomplete="current-password"
+                                    required
+                                >
+                                <button type="button" class="eye-toggle" id="toggle-password" aria-label="Show password">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="feedback-password" class="feedback-row {% if error and active_tab == 'password' %}error{% elif notice %}status{% endif %}" role="alert" aria-live="polite"{% if not ((error and active_tab == 'password') or notice) %} hidden{% endif %}>
+                            {% if error and active_tab == 'password' %}
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"/>
+                                <line x1="12" y1="8" x2="12" y2="12"/>
+                                <line x1="12" y1="16" x2="12.01" y2="16"/>
+                            </svg>
+                            <span>{{ error }}</span>
+                            {% elif notice %}
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"/>
+                                <path d="M9 12l2 2 4-4"/>
+                            </svg>
+                            <span>{{ notice }}</span>
+                            {% endif %}
+                        </div>
+
+                        <div class="password-meta">
+                            <label class="remember-label">
+                                <input type="checkbox" name="remember" value="1" checked>
+                                <span>Remember me</span>
+                            </label>
+                            <button type="button" class="text-action" id="forgot-password-btn">Forgot password?</button>
+                        </div>
+
+                        <button type="submit" class="cta-btn">Sign in</button>
+                    </form>
+                </div>
+
+                <!-- Passkeys Panel -->
+                <div id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey"{% if active_tab != 'passkey' %} hidden{% endif %}>
+                    <form id="passkey-login-form">
+                        <p class="method-note">Verify your identity using a registered passkey on this device.</p>
+                        <div id="feedback-passkey" class="feedback-row error" role="alert" aria-live="polite" hidden></div>
+                        <button type="submit" id="passkey-login-btn" class="cta-btn">Sign in with Passkey</button>
+                    </form>
+                </div>
+
+                <!-- Email Magic Link Panel -->
+                <div id="panel-magic-link" role="tabpanel" aria-labelledby="tab-magic-link"{% if active_tab != 'magic-link' %} hidden{% endif %}>
+                    <form id="magic-link-form">
+                        <p class="method-note">We send a single-use sign-in link to your email and capture it in the demo inbox below.</p>
+                        <div id="feedback-magic-link" class="feedback-row {% if error and active_tab == 'magic-link' %}error{% endif %}" role="alert" aria-live="polite"{% if not (error and active_tab == 'magic-link') %} hidden{% endif %}>
+                            {% if error and active_tab == 'magic-link' %}
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"/>
+                                <line x1="12" y1="8" x2="12" y2="12"/>
+                                <line x1="12" y1="16" x2="12.01" y2="16"/>
+                            </svg>
+                            <span>{{ error }}</span>
+                            {% endif %}
+                        </div>
+                        <button type="submit" id="magic-link-btn" class="cta-btn">Send magic link</button>
+                    </form>
+                </div>
+
+                <!-- Email Magic Code Panel -->
+                <div id="panel-email-otp" role="tabpanel" aria-labelledby="tab-email-otp"{% if active_tab != 'email-otp' %} hidden{% endif %}>
+                    <form id="email-otp-request-form">
+                        <p class="method-note">Request a single-use 6-digit verification code captured in the demo inbox below.</p>
+                        <div id="feedback-email-otp-req" class="feedback-row error" role="alert" aria-live="polite" hidden></div>
+                        <button type="submit" id="email-otp-send-btn" class="cta-btn">Send 6-digit code</button>
+                        <div class="sub-actions">
+                            <button type="button" class="text-action" id="otp-already-have-btn">Already have a code?</button>
+                        </div>
+                    </form>
+
+                    <form id="email-otp-verify-form" hidden>
+                        <div class="field">
+                            <label class="field-label" for="otp-code-input">6-digit verification code</label>
+                            <input
+                                type="text"
+                                id="otp-code-input"
+                                class="text-input otp-input"
+                                inputmode="numeric"
+                                autocomplete="one-time-code"
+                                maxlength="6"
+                                placeholder="000000"
+                                required
+                            >
+                        </div>
+                        <div id="feedback-email-otp-verify" class="feedback-row error" role="alert" aria-live="polite" hidden></div>
+                        <button type="submit" id="email-otp-verify-btn" class="cta-btn">Verify &amp; sign in</button>
+                        <div class="sub-actions">
+                            <button type="button" class="text-action" id="otp-resend-btn">Resend code</button>
+                        </div>
+                    </form>
+                </div>
+
+                <p class="auth-footer-link">New to Foundation Auth?<a href="/register">Create an account</a></p>
+
+                <div class="inbox-toggle-wrap">
+                    <button type="button" id="inbox-toggle-btn" class="inbox-toggle-btn" aria-expanded="false" aria-controls="inbox-drawer">
+                        <span class="inbox-toggle-left">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
+                                <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+                            </svg>
+                            <span>Captured Email Inbox</span>
+                        </span>
+                        <span id="inbox-count-pill" class="inbox-pill">0</span>
+                    </button>
+
+                    <div id="inbox-drawer" class="inbox-drawer" hidden>
+                        <div class="inbox-drawer-head">
+                            <span class="inbox-drawer-title">Recent Captured Emails</span>
+                            <button type="button" id="inbox-refresh-btn" class="text-action">Refresh</button>
+                        </div>
+                        <div id="inbox-list" class="inbox-list">
+                            <p class="inbox-empty">No captured emails yet. Request a magic link or 6-digit code to see it here.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <aside class="showcase-outer" aria-label="Platform capabilities">
+            <div class="showcase-panel">
+                <div class="showcase-header">
+                    <h2 class="showcase-title">Secure Access Across Every Tenant.</h2>
+                    <p class="showcase-subtitle">Password, passkey, and email sign-in in one unified flow.</p>
+                </div>
+
+                <div class="constellation-wrap" aria-hidden="true">
+                    <svg class="constellation-lines" viewBox="0 0 280 280" fill="none">
+                        <line x1="47" y1="47" x2="233" y2="47" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+                        <line x1="47" y1="233" x2="233" y2="233" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+                        <line x1="47" y1="47" x2="47" y2="233" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+                        <line x1="233" y1="47" x2="233" y2="233" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+                        <line x1="47" y1="47" x2="233" y2="233" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+                        <line x1="233" y1="47" x2="47" y2="233" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+                        <line x1="140" y1="47" x2="140" y2="233" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+                        <line x1="47" y1="140" x2="233" y2="140" stroke="#D1D5DB" stroke-width="1" stroke-dasharray="3 4"/>
+                    </svg>
+
+                    <div class="constellation-grid">
+                        <div class="node-tile indigo">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="8" cy="15" r="4"/><path d="M10.85 12.15 19 4"/><path d="M18 5l2 2"/>
+                            </svg>
+                        </div>
+                        <div class="node-tile">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+                            </svg>
+                        </div>
+                        <div class="node-tile teal">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                            </svg>
+                        </div>
+                        <div class="node-tile">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/>
+                            </svg>
+                        </div>
+                        <div class="node-tile center">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                <path d="M9.5 12l1.75 1.75L15 10"/>
+                            </svg>
+                        </div>
+                        <div class="node-tile">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/>
+                            </svg>
+                        </div>
+                        <div class="node-tile teal">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/>
+                                <line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>
+                            </svg>
+                        </div>
+                        <div class="node-tile">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                            </svg>
+                        </div>
+                        <div class="node-tile amber">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 2v4"/><path d="M12 18v4"/><path d="M4.93 4.93l2.83 2.83"/>
+                                <path d="M16.24 16.24l2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="carousel-dots" aria-hidden="true">
+                    <span class="carousel-dot"></span>
+                    <span class="carousel-dot active"></span>
+                    <span class="carousel-dot"></span>
+                </div>
+            </div>
+        </aside>
     </div>
+
     <script>
-        function base64urlToArrayBuffer(input) {
-            const padded = input.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(input.length / 4) * 4, '=');
-            const binary = atob(padded);
-            const bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i++) {
-                bytes[i] = binary.charCodeAt(i);
+        const sharedEmail = document.getElementById('shared-email');
+        const hiddenPasswordEmail = document.getElementById('password-email-hidden');
+
+        function syncEmail() {
+            hiddenPasswordEmail.value = sharedEmail.value.trim();
+        }
+        sharedEmail.addEventListener('input', syncEmail);
+
+        function createFeedbackSvg(isOk) {
+            const ns = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(ns, 'svg');
+            svg.setAttribute('width', '15');
+            svg.setAttribute('height', '15');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('fill', 'none');
+            svg.setAttribute('stroke', 'currentColor');
+            svg.setAttribute('stroke-width', '1.75');
+            svg.setAttribute('stroke-linecap', 'round');
+            svg.setAttribute('stroke-linejoin', 'round');
+            const circle = document.createElementNS(ns, 'circle');
+            circle.setAttribute('cx', '12');
+            circle.setAttribute('cy', '12');
+            circle.setAttribute('r', '10');
+            svg.appendChild(circle);
+            if (isOk) {
+                const path = document.createElementNS(ns, 'path');
+                path.setAttribute('d', 'M9 12l2 2 4-4');
+                svg.appendChild(path);
+            } else {
+                const l1 = document.createElementNS(ns, 'line');
+                l1.setAttribute('x1', '12'); l1.setAttribute('y1', '8');
+                l1.setAttribute('x2', '12'); l1.setAttribute('y2', '12');
+                const l2 = document.createElementNS(ns, 'line');
+                l2.setAttribute('x1', '12'); l2.setAttribute('y1', '16');
+                l2.setAttribute('x2', '12.01'); l2.setAttribute('y2', '16');
+                svg.appendChild(l1);
+                svg.appendChild(l2);
             }
-            return bytes.buffer;
+            return svg;
         }
 
-        function arrayBufferToBase64url(buffer) {
-            const bytes = new Uint8Array(buffer);
-            let binary = '';
-            for (let i = 0; i < bytes.length; i++) {
-                binary += String.fromCharCode(bytes[i]);
+        function showFeedback(elId, message, isOk) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            el.textContent = '';
+            if (!message) {
+                el.hidden = true;
+                return;
             }
-            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        }
-
-        function setFeedback(message, isOk) {
-            const el = document.getElementById('feedback');
-            el.textContent = message;
-            el.className = isOk ? 'status' : 'error';
+            el.className = 'feedback-row ' + (isOk ? 'status' : 'error');
+            el.appendChild(createFeedbackSvg(isOk));
+            const span = document.createElement('span');
+            span.textContent = message;
+            el.appendChild(span);
+            el.hidden = false;
         }
 
         const tabs = [
-            { tab: document.getElementById('tab-passkey'), panel: document.getElementById('panel-passkey') },
-            { tab: document.getElementById('tab-password'), panel: document.getElementById('panel-password') },
+            { id: 'password', tab: document.getElementById('tab-password'), panel: document.getElementById('panel-password') },
+            { id: 'passkey', tab: document.getElementById('tab-passkey'), panel: document.getElementById('panel-passkey') },
+            { id: 'magic-link', tab: document.getElementById('tab-magic-link'), panel: document.getElementById('panel-magic-link') },
+            { id: 'email-otp', tab: document.getElementById('tab-email-otp'), panel: document.getElementById('panel-email-otp') },
         ];
 
-        function activateTab(index, moveFocus, preserveFeedback) {
+        function activateTab(index, moveFocus) {
             tabs.forEach((entry, i) => {
                 const selected = i === index;
                 entry.tab.setAttribute('aria-selected', selected ? 'true' : 'false');
                 entry.tab.tabIndex = selected ? 0 : -1;
                 entry.panel.hidden = !selected;
             });
-            if (!preserveFeedback) {
-                setFeedback('', false);
-            }
             if (moveFocus) {
                 tabs[index].tab.focus();
             }
         }
 
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('tab') === 'password') {
-            activateTab(1, false, true);
-        }
-        if (params.get('registered') === '1') {
-            setFeedback('Account created. Sign in with your email and password.', true);
-        }
-
         tabs.forEach((entry, index) => {
             entry.tab.addEventListener('click', () => activateTab(index, false));
             entry.tab.addEventListener('keydown', (e) => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
                     e.preventDefault();
-                    const next = e.key === 'ArrowRight' ? (index + 1) % tabs.length : (index - 1 + tabs.length) % tabs.length;
-                    activateTab(next, true);
+                    activateTab((index + 1) % tabs.length, true);
+                } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    activateTab((index - 1 + tabs.length) % tabs.length, true);
                 } else if (e.key === 'Home') {
                     e.preventDefault();
                     activateTab(0, true);
@@ -127,22 +1137,58 @@
             });
         });
 
+        document.getElementById('forgot-password-btn').addEventListener('click', () => {
+            activateTab(2, false);
+            showFeedback('feedback-magic-link', 'Use a single-use magic link to sign in without your password.', true);
+        });
+
+        document.getElementById('toggle-password').addEventListener('click', () => {
+            const pwInput = document.getElementById('password');
+            const isHidden = pwInput.type === 'password';
+            pwInput.type = isHidden ? 'text' : 'password';
+        });
+
+        document.getElementById('password-login-form').addEventListener('submit', (e) => {
+            syncEmail();
+            if (!hiddenPasswordEmail.value) {
+                e.preventDefault();
+                showFeedback('feedback-password', 'Enter your email address first.', false);
+                sharedEmail.focus();
+            }
+        });
+
+        function base64urlToArrayBuffer(input) {
+            const padded = input.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(input.length / 4) * 4, '=');
+            const binary = atob(padded);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            return bytes.buffer;
+        }
+
+        function arrayBufferToBase64url(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+            return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        // Passkey Sign-In
         document.getElementById('passkey-login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const email = document.getElementById('passkey-email').value.trim();
-            const submitBtn = document.getElementById('passkey-login-btn');
+            const email = sharedEmail.value.trim();
+            const btn = document.getElementById('passkey-login-btn');
             if (!email) {
-                setFeedback('Enter your email first.', false);
+                showFeedback('feedback-passkey', 'Enter your email address first.', false);
+                sharedEmail.focus();
                 return;
             }
             if (!window.PublicKeyCredential || !navigator.credentials) {
-                setFeedback('Passkeys are not supported in this browser.', false);
+                showFeedback('feedback-passkey', 'Passkeys are not supported in this browser.', false);
                 return;
             }
-
-            submitBtn.disabled = true;
+            btn.disabled = true;
             try {
-                setFeedback('Starting passkey sign-in...', true);
+                showFeedback('feedback-passkey', 'Waiting for your passkey authenticator...', true);
                 const startRes = await fetch('/api/passkey/login/start', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -150,10 +1196,9 @@
                 });
                 const startData = await startRes.json();
                 if (!startRes.ok) {
-                    setFeedback(startData.error || 'Failed to start passkey sign-in.', false);
+                    showFeedback('feedback-passkey', startData.error || 'Failed to start passkey sign-in.', false);
                     return;
                 }
-
                 const options = startData.options;
                 const publicKey = {
                     challenge: base64urlToArrayBuffer(options.challenge),
@@ -165,13 +1210,11 @@
                         id: base64urlToArrayBuffer(item.id),
                     })),
                 };
-
                 const cred = await navigator.credentials.get({ publicKey });
                 if (!cred) {
-                    setFeedback('Passkey sign-in was cancelled.', false);
+                    showFeedback('feedback-passkey', 'Passkey sign-in was cancelled.', false);
                     return;
                 }
-
                 const credential = {
                     id: cred.id,
                     rawId: arrayBufferToBase64url(cred.rawId),
@@ -180,12 +1223,9 @@
                         clientDataJSON: arrayBufferToBase64url(cred.response.clientDataJSON),
                         authenticatorData: arrayBufferToBase64url(cred.response.authenticatorData),
                         signature: arrayBufferToBase64url(cred.response.signature),
-                        userHandle: cred.response.userHandle
-                            ? arrayBufferToBase64url(cred.response.userHandle)
-                            : null,
+                        userHandle: cred.response.userHandle ? arrayBufferToBase64url(cred.response.userHandle) : null,
                     },
                 };
-
                 const finishRes = await fetch('/api/passkey/login/finish', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -193,17 +1233,250 @@
                 });
                 const finishData = await finishRes.json();
                 if (!finishRes.ok) {
-                    setFeedback(finishData.error || 'Failed to finish passkey sign-in.', false);
+                    showFeedback('feedback-passkey', finishData.error || 'Failed to verify passkey.', false);
+                    return;
+                }
+                window.location.href = '/dashboard';
+            } catch (err) {
+                showFeedback('feedback-passkey', err.message || 'Passkey sign-in failed.', false);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // Email Magic Link Request
+        document.getElementById('magic-link-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = sharedEmail.value.trim();
+            const btn = document.getElementById('magic-link-btn');
+            if (!email) {
+                showFeedback('feedback-magic-link', 'Enter your email address first.', false);
+                sharedEmail.focus();
+                return;
+            }
+            btn.disabled = true;
+            try {
+                const res = await fetch('/auth/magic-link/request', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showFeedback('feedback-magic-link', data.error || 'Could not send magic link.', false);
+                    return;
+                }
+                showFeedback('feedback-magic-link', data.message || 'Magic link sent. Check Captured Email Inbox.', true);
+                openInboxDrawer();
+            } catch (err) {
+                showFeedback('feedback-magic-link', err.message || 'Request failed.', false);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // Email Magic Code Request & Verify
+        const otpRequestForm = document.getElementById('email-otp-request-form');
+        const otpVerifyForm = document.getElementById('email-otp-verify-form');
+
+        document.getElementById('otp-already-have-btn').addEventListener('click', () => {
+            otpRequestForm.hidden = true;
+            otpVerifyForm.hidden = false;
+            document.getElementById('otp-code-input').focus();
+        });
+
+        document.getElementById('otp-resend-btn').addEventListener('click', () => {
+            otpVerifyForm.hidden = true;
+            otpRequestForm.hidden = false;
+            showFeedback('feedback-email-otp-verify', '', false);
+        });
+
+        otpRequestForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = sharedEmail.value.trim();
+            const btn = document.getElementById('email-otp-send-btn');
+            if (!email) {
+                showFeedback('feedback-email-otp-req', 'Enter your email address first.', false);
+                sharedEmail.focus();
+                return;
+            }
+            btn.disabled = true;
+            try {
+                const res = await fetch('/auth/email-otp/request', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showFeedback('feedback-email-otp-req', data.error || 'Could not send verification code.', false);
+                    return;
+                }
+                otpRequestForm.hidden = true;
+                otpVerifyForm.hidden = false;
+                showFeedback('feedback-email-otp-verify', data.message || '6-digit code sent. Check Captured Email Inbox.', true);
+                openInboxDrawer();
+                document.getElementById('otp-code-input').focus();
+            } catch (err) {
+                showFeedback('feedback-email-otp-req', err.message || 'Request failed.', false);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        otpVerifyForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = sharedEmail.value.trim();
+            const code = document.getElementById('otp-code-input').value.trim();
+            const btn = document.getElementById('email-otp-verify-btn');
+            if (!email) {
+                showFeedback('feedback-email-otp-verify', 'Enter your email address above.', false);
+                sharedEmail.focus();
+                return;
+            }
+            btn.disabled = true;
+            try {
+                const res = await fetch('/auth/email-otp/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, code }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showFeedback('feedback-email-otp-verify', data.error || 'Invalid verification code.', false);
+                    return;
+                }
+                window.location.href = data.redirect || '/dashboard';
+            } catch (err) {
+                showFeedback('feedback-email-otp-verify', err.message || 'Verification failed.', false);
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // Captured Email Inbox Drawer
+        const inboxToggleBtn = document.getElementById('inbox-toggle-btn');
+        const inboxDrawer = document.getElementById('inbox-drawer');
+        const inboxList = document.getElementById('inbox-list');
+        const inboxCountPill = document.getElementById('inbox-count-pill');
+
+        function openInboxDrawer() {
+            inboxDrawer.hidden = false;
+            inboxToggleBtn.setAttribute('aria-expanded', 'true');
+            loadInbox();
+        }
+
+        inboxToggleBtn.addEventListener('click', () => {
+            const willOpen = inboxDrawer.hidden;
+            inboxDrawer.hidden = !willOpen;
+            inboxToggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (willOpen) loadInbox();
+        });
+
+        document.getElementById('inbox-refresh-btn').addEventListener('click', loadInbox);
+
+        async function verifyMagicTokenNow(token) {
+            const res = await fetch('/auth/magic-link/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                activateTab(2, false);
+                showFeedback('feedback-magic-link', data.error || 'Invalid or expired magic link.', false);
+                return;
+            }
+            window.location.href = data.redirect || '/dashboard';
+        }
+
+        async function loadInbox() {
+            try {
+                const res = await fetch('/api/demo/outbox');
+                const data = await res.json();
+                const emails = data.emails || [];
+                inboxCountPill.textContent = String(emails.length);
+                inboxCountPill.className = emails.length ? 'inbox-pill has-items' : 'inbox-pill';
+                inboxList.textContent = '';
+
+                if (!emails.length) {
+                    const empty = document.createElement('p');
+                    empty.className = 'inbox-empty';
+                    empty.textContent = 'No captured emails yet. Request a magic link or 6-digit code to see it here.';
+                    inboxList.appendChild(empty);
                     return;
                 }
 
-                window.location.href = '/dashboard';
-            } catch (err) {
-                setFeedback(err.message || 'Passkey sign-in failed.', false);
-            } finally {
-                submitBtn.disabled = false;
+                for (const item of emails.slice(0, 8)) {
+                    const row = document.createElement('div');
+                    row.className = 'inbox-item';
+
+                    const top = document.createElement('div');
+                    top.className = 'inbox-item-top';
+                    const rec = document.createElement('span');
+                    rec.className = 'inbox-recipient';
+                    rec.textContent = item.recipient;
+                    const kind = document.createElement('span');
+                    kind.className = 'inbox-kind';
+                    kind.textContent = item.kind === 'magic_link' ? 'Magic Link' : '6-Digit Code';
+                    top.appendChild(rec);
+                    top.appendChild(kind);
+
+                    const subj = document.createElement('div');
+                    subj.className = 'inbox-subject';
+                    subj.textContent = item.subject;
+
+                    const actions = document.createElement('div');
+                    actions.className = 'inbox-actions';
+
+                    if (item.kind === 'magic_link' && item.token_or_code) {
+                        const signBtn = document.createElement('button');
+                        signBtn.type = 'button';
+                        signBtn.className = 'inbox-action-btn';
+                        signBtn.textContent = 'Sign in with link';
+                        signBtn.addEventListener('click', () => verifyMagicTokenNow(item.token_or_code));
+                        actions.appendChild(signBtn);
+
+                        if (item.action_url) {
+                            const openLink = document.createElement('a');
+                            openLink.className = 'inbox-action-btn secondary';
+                            openLink.href = item.action_url;
+                            openLink.textContent = 'Open URL';
+                            actions.appendChild(openLink);
+                        }
+                    } else if (item.kind === 'email_otp' && item.token_or_code) {
+                        const codePill = document.createElement('span');
+                        codePill.className = 'inbox-code';
+                        codePill.textContent = item.token_or_code;
+                        actions.appendChild(codePill);
+
+                        const useBtn = document.createElement('button');
+                        useBtn.type = 'button';
+                        useBtn.className = 'inbox-action-btn';
+                        useBtn.textContent = 'Use code';
+                        useBtn.addEventListener('click', () => {
+                            sharedEmail.value = item.recipient;
+                            syncEmail();
+                            activateTab(3, false);
+                            otpRequestForm.hidden = true;
+                            otpVerifyForm.hidden = false;
+                            document.getElementById('otp-code-input').value = item.token_or_code;
+                            document.getElementById('email-otp-verify-btn').focus();
+                        });
+                        actions.appendChild(useBtn);
+                    }
+
+                    row.appendChild(top);
+                    row.appendChild(subj);
+                    row.appendChild(actions);
+                    inboxList.appendChild(row);
+                }
+            } catch (_) {
+                // Silent background refresh failure.
             }
-        });
+        }
+
+        loadInbox();
     </script>
 </body>
 </html>

@@ -1,7 +1,10 @@
 //! Render the five Kit `TimeField` sections and size selector with Local and Server parity.
 
 use super::{action, sample_actions::with_class, Button, Document, Html, Radio, Site};
-use crate::components::fields::{HourCycle, Time, TimeField, TimeFieldLabels, TimeFieldSize};
+use crate::components::{
+    fields::{HourCycle, Time, TimeField, TimeFieldLabels, TimeFieldSize},
+    menus::{MenuEntry, MenuPopupPlacement, ToolbarMenu},
+};
 use foundation_ui_runtime::action::Interaction;
 
 const SIZES: &[(TimeFieldSize, &str, &str)] = &[
@@ -122,42 +125,39 @@ impl Gallery {
             .iter()
             .find(|(sz, _, _)| *sz == self.size)
             .map_or("Medium", |(_, label, _)| *label);
-        let size_trigger = with_class(
-            Button::new(
-                "time-field-size",
-                format!("Size: {size_label}"),
-                action::<SERVER>(),
-            )
-            .with_value("time-field-size")
-            .render(true),
-            "kit-alert-trigger",
-        );
-        let size_menu = self.menu_open.then(|| {
-            let options = SIZES
-                .iter()
-                .map(|&(sz, label, cmd)| {
-                    let mut radio = Radio::new(
-                        format!("time-field-{cmd}"),
-                        label,
-                        cmd,
-                        action::<SERVER>(),
-                    )
-                    .with_property_updates();
-                    if SERVER {
-                        radio = radio.with_action_state();
-                    }
-                    with_class(radio.render(sz == self.size, true), "kit-alert-choice")
-                })
-                .collect::<Vec<_>>();
-            foundation_ui_runtime::html! {
-                <Stack id="time-field-size-choices" class="menu-entries kit-alert-menu popup-anchor-time-field-size popup-top-right">
-                    {options}
-                </Stack>
-            }
-        });
+        let mut size_trigger = Button::new(
+            "time-field-size",
+            format!("Size: {size_label}"),
+            action::<SERVER>(),
+        )
+        .with_value("time-field-size")
+        .with_utility_classes("kit-alert-trigger");
+        if SERVER {
+            size_trigger = size_trigger.with_action_state();
+        }
+        let entries = SIZES
+            .iter()
+            .map(|&(sz, label, cmd)| {
+                let mut radio =
+                    Radio::new(format!("time-field-{cmd}"), label, cmd, action::<SERVER>())
+                        .with_property_updates();
+                if SERVER {
+                    radio = radio.with_action_state();
+                }
+                MenuEntry::Custom(with_class(
+                    radio.render(sz == self.size, true),
+                    "kit-alert-choice",
+                ))
+            })
+            .collect();
+        let size_menu = ToolbarMenu::new("time-field-size-menu", "Size", size_trigger, entries)
+            .with_popup_id("time-field-size-choices")
+            .with_popup_placement(MenuPopupPlacement::TopRight)
+            .with_popup_classes("kit-alert-menu")
+            .render(self.menu_open);
         foundation_ui_runtime::html! {
             <Stack class="example-toolbar" axis="horizontal">
-                <Stack>{size_trigger}{size_menu}</Stack>
+                {size_menu}
             </Stack>
         }
     }

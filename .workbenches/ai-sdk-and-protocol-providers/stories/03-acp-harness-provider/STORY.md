@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2026-12-31
+---
+
 # Run subscription coding harnesses through Agent Client Protocol
 
 ## Product goals

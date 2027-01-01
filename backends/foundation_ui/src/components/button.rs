@@ -3,7 +3,10 @@ use core::f32::consts::{FRAC_PI_2, TAU};
 
 use foundation_ui_traits::{Html, HtmlText};
 
-use super::visuals::{DrawingCommand, DrawingMark, Icon};
+use super::{
+    fields::FOCUS_ON_UPDATE_CLASS,
+    visuals::{DrawingCommand, DrawingMark, Icon},
+};
 
 /// A named button with an optional activation action.
 ///
@@ -104,6 +107,14 @@ impl Button {
         self
     }
 
+    pub(super) fn prepend_class(mut self, class: &'static str) -> Self {
+        self.utility_classes = Some(match self.utility_classes {
+            Some(classes) if !classes.is_empty() => format!("{class} {classes}").into(),
+            _ => class.into(),
+        });
+        self
+    }
+
     /// Expose a persistent selected state on hosts that support pressed buttons.
     #[must_use]
     pub fn with_selected(mut self, selected: bool) -> Self {
@@ -146,6 +157,12 @@ impl Button {
     pub fn with_action_state(mut self) -> Self {
         self.attach_state = true;
         self
+    }
+
+    /// Request host focus on this button when its enclosing view updates.
+    #[must_use]
+    pub fn with_focus_on_update(self) -> Self {
+        self.append_class(FOCUS_ON_UPDATE_CLASS)
     }
 
     /// Render the button and enable activation when `enabled` is true.

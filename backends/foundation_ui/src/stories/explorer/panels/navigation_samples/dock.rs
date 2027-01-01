@@ -1,16 +1,13 @@
 //! Render the `Dock` Kit parity workspace with multi-group splits, options, and save/restore.
 
+use std::borrow::Cow;
+
 use super::{button, sample_actions, ActionError, ErrorTrace, Html};
-use crate::{
-    components::{
-        dock::{
-            DockEdge, DockGroupPlacement, DockPanelStyle, DockTabGroup, DockWorkspace,
-            DockWorkspaceSnapshot,
-        },
-        menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
-        Button, Tab,
+use crate::components::{
+    dock::{
+        DockChrome, DockEdge, DockPanelStyle, DockTabGroup, DockWorkspace, DockWorkspaceSnapshot,
     },
-    shared::layout::DOCK_PANEL_DRAG_CLASS,
+    menus::{Menu, MenuCommand, MenuEntry, MenuPopupPlacement},
 };
 
 struct PanelSpec {
@@ -69,7 +66,6 @@ pub(in crate::stories::explorer::panels) struct Gallery {
     workspace: DockWorkspace,
     options_open: bool,
     panel_style_open: bool,
-    group_menu: Option<String>,
 }
 
 impl Default for Gallery {
@@ -94,7 +90,6 @@ impl Default for Gallery {
             workspace: DockWorkspace::new(initial),
             options_open: false,
             panel_style_open: false,
-            group_menu: None,
         }
     }
 }
@@ -107,39 +102,34 @@ impl Gallery {
         if let Some(panel) = command.strip_prefix("tab-") {
             self.options_open = false;
             self.panel_style_open = false;
-            self.group_menu = None;
             let _ = self.workspace.select_tab(panel);
             return Ok(());
         }
         if let Some(panel) = command.strip_prefix("close-") {
             self.options_open = false;
             self.panel_style_open = false;
-            self.group_menu = None;
             let _ = self.workspace.close_panel(panel);
             return Ok(());
         }
         if let Some(group_id) = command.strip_prefix("menu-") {
             self.options_open = false;
             self.panel_style_open = false;
-            let next = (self.group_menu.as_deref() != Some(group_id)).then(|| group_id.to_owned());
-            self.group_menu = next;
+            self.workspace.toggle_group_menu(group_id);
             return Ok(());
         }
         match command {
             "save-layout" => {
                 self.options_open = false;
                 self.panel_style_open = false;
-                self.group_menu = None;
                 self.workspace.save_layout();
             }
             "restore-layout" => {
                 self.options_open = false;
                 self.panel_style_open = false;
-                self.group_menu = None;
                 let _ = self.workspace.restore_layout();
             }
             "options" => {
-                self.group_menu = None;
+                self.workspace.close_group_menu();
                 self.options_open = !self.options_open;
                 if !self.options_open {
                     self.panel_style_open = false;
@@ -175,17 +165,14 @@ impl Gallery {
             }
             "toggle-left" => {
                 self.options_open = false;
-                self.group_menu = None;
                 self.workspace.toggle_edge(DockEdge::Left);
             }
             "toggle-right" => {
                 self.options_open = false;
-                self.group_menu = None;
                 self.workspace.toggle_edge(DockEdge::Right);
             }
             "toggle-bottom" => {
                 self.options_open = false;
-                self.group_menu = None;
                 self.workspace.toggle_edge(DockEdge::Bottom);
             }
             "reset" => *self = Self::default(),
@@ -228,7 +215,6 @@ impl Gallery {
             if let Some(panel) = source.strip_prefix("dock-tab-") {
                 self.options_open = false;
                 self.panel_style_open = false;
-                self.group_menu = None;
                 let _ = self.workspace.select_tab(panel);
                 return Ok(());
             }
@@ -263,6 +249,15 @@ impl Gallery {
             || source.starts_with("dock-tab-")
     }
 
+    fn chrome<const SERVER: bool>() -> DockChrome {
+        DockChrome::new(
+            super::gesture_action::<SERVER>(),
+            sample_actions::action::<SERVER, super::Navigation>(),
+        )
+        .with_command_value_prefix("Dock/")
+        .with_attach_state(SERVER)
+    }
+
     pub(in crate::stories::explorer::panels) fn render<const SERVER: bool>(
         &self,
         detail: bool,
@@ -271,10 +266,12 @@ impl Gallery {
             return self.render_preview::<SERVER>();
         }
         let toolbar = self.render_toolbar::<SERVER>();
-        let action = super::gesture_action::<SERVER>();
-        let workspace = self.workspace.render_workspace(&action, SERVER, &|group, placement| {
-            self.render_group::<SERVER>(group, placement)
-        });
+        let chrome = Self::chrome::<SERVER>();
+        let workspace = self.workspace.render_workspace(
+            &chrome,
+            &|panel| Cow::Borrowed(panel_spec(panel).title),
+            &render_panel_body,
+        );
         foundation_ui_runtime::html! {
             <Stack id="dock-demo" class="kit-dock-page" spacing="0">
                 {toolbar}
@@ -286,8 +283,13 @@ impl Gallery {
     }
 
     fn render_preview<const SERVER: bool>(&self) -> Html {
-        let explorer = self.render_tab_button::<SERVER>("explorer", true, false);
-        let search = self.render_tab_button::<SERVER>("search", false, false);
+        let chrome = Self::chrome::<SERVER>();
+        let explorer = self
+            .workspace
+            .render_tab_button(&chrome, "explorer", "Explorer", true, false);
+        let search = self
+            .workspace
+            .render_tab_button(&chrome, "search", "Search", false, false);
         foundation_ui_runtime::html! {
             <Stack id="dock-preview" class="kit-dock-preview" spacing="0">
                 <Stack class="kit-dock-tab-bar" axis="horizontal" spacing="0">
@@ -357,11 +359,7 @@ impl Gallery {
             MenuEntry::Submenu(panel_style_menu, self.panel_style_open),
             option_item::<SERVER>("opt-lock-layout", "Lock layout", opts.lock_layout),
             MenuEntry::Separator,
-            option_item::<SERVER>(
-                "opt-tab-close",
-                "Tab close buttons",
-                opts.tab_close_buttons,
-            ),
+            option_item::<SERVER>("opt-tab-close", "Tab close buttons", opts.tab_close_buttons),
             option_item::<SERVER>(
                 "opt-collapsed-bottom",
                 "Collapsed bottom tab bar",
@@ -394,301 +392,15 @@ impl Gallery {
         .with_separator_prefix("dock-opt-rule")
         .render(self.options_open)
     }
-
-    fn render_group<const SERVER: bool>(
-        &self,
-        group: &DockTabGroup,
-        placement: DockGroupPlacement,
-    ) -> Html {
-        let opts = self.workspace.options;
-        let state = self.workspace.state();
-        let is_tab_bar = group.tabs.len() > 1 || opts.panel_style == DockPanelStyle::TabBar;
-
-        let left_toggle = (placement.is_first_center && opts.dock_toggle_buttons).then(|| {
-            let asset = if state.left_open {
-                "/explorer-media/panel-left.svg"
-            } else {
-                "/explorer-media/panel-left-open.svg"
-            };
-            let label = if state.left_open {
-                "Collapse left dock"
-            } else {
-                "Expand left dock"
-            };
-            edge_toggle::<SERVER>("left", label, asset, is_tab_bar)
-        });
-        let right_toggle = (placement.is_last_center && opts.dock_toggle_buttons).then(|| {
-            let asset = if state.right_open {
-                "/explorer-media/panel-right.svg"
-            } else {
-                "/explorer-media/panel-right-open.svg"
-            };
-            let label = if state.right_open {
-                "Collapse right dock"
-            } else {
-                "Expand right dock"
-            };
-            edge_toggle::<SERVER>("right", label, asset, false)
-        });
-        let bottom_toggle = (group.id == "bottom" && opts.dock_toggle_buttons).then(|| {
-            let asset = if state.bottom_open {
-                "/explorer-media/panel-bottom.svg"
-            } else {
-                "/explorer-media/panel-bottom-open.svg"
-            };
-            let label = if state.bottom_open {
-                "Collapse bottom dock"
-            } else {
-                "Expand bottom dock"
-            };
-            edge_toggle::<SERVER>("bottom", label, asset, true)
-        });
-
-        let ellipsis_wrap = self.render_group_ellipsis::<SERVER>(group);
-        let leading = left_toggle.or(bottom_toggle);
-        let header = if is_tab_bar {
-            self.render_tab_bar_header::<SERVER>(group, leading, right_toggle, ellipsis_wrap)
-        } else {
-            Self::render_single_title_header::<SERVER>(
-                group,
-                opts.lock_layout,
-                opts.tab_close_buttons,
-                leading,
-                right_toggle,
-                ellipsis_wrap,
-            )
-        };
-
-        let body = (!placement.collapsed_bottom).then(|| {
-            let active = group.active.as_str();
-            let spec = panel_spec(active);
-            foundation_ui_runtime::html! {
-                <Stack id={format!("dock-body-{active}")} class="kit-dock-body">
-                    <Text id={format!("dock-body-{active}-text")} class="kit-dock-body-text">{spec.body}</Text>
-                </Stack>
-            }
-        });
-
-        foundation_ui_runtime::html! {
-            <Stack id={format!("dock-group-{}", group.id)} class="kit-dock-group" spacing="0">
-                {header}
-                {body}
-            </Stack>
-        }
-    }
-
-    fn render_group_ellipsis<const SERVER: bool>(&self, group: &DockTabGroup) -> Html {
-        let menu_id = format!("menu-{}", group.id);
-        let menu_icon = Button::icon_asset(
-            format!("dock-menu-{}-icon", group.id),
-            "/explorer-media/ellipsis.svg",
-            14,
-            "icon-tint kit-dock-icon",
-        );
-        let active_panel = group.active.as_str();
-        let entries = if active_panel == "editor" {
-            Vec::new()
-        } else {
-            let cmd = format!("close-{active_panel}");
-            let close = MenuCommand::new(
-                sample_actions::name("Dock", &cmd),
-                "Close",
-                sample_actions::action::<SERVER, super::Navigation>(),
-                sample_actions::value("Dock", &cmd),
-            )
-            .with_utility_classes("kit-dock-menu-row selected-face");
-            vec![MenuEntry::Command(if SERVER {
-                close.with_action_state()
-            } else {
-                close
-            })]
-        };
-        Menu::new(
-            format!("dock-menu-wrap-{}", group.id),
-            "Panel menu",
-            button::<SERVER>("Dock", &menu_id, "Panel menu")
-                .with_utility_classes("kit-dock-icon-btn selected-face"),
-            entries,
-        )
-        .with_container_spacing("0")
-        .with_trigger_content(menu_icon)
-        .with_popup_id(format!("dock-group-menu-{}", group.id))
-        .with_popup_anchor(format!("dock-menu-{}", group.id))
-        .with_popup_placement(MenuPopupPlacement::TopRight)
-        .with_popup_classes("kit-dock-group-menu")
-        .render(self.group_menu.as_deref() == Some(group.id.as_str()))
-    }
-
-    fn render_tab_bar_header<const SERVER: bool>(
-        &self,
-        group: &DockTabGroup,
-        leading: Option<Html>,
-        right_toggle: Option<Html>,
-        ellipsis_wrap: Html,
-    ) -> Html {
-        let show_close = self.workspace.options.tab_close_buttons;
-        let tabs: Vec<Html> = group
-            .tabs
-            .iter()
-            .map(|panel| {
-                let active = panel == &group.active;
-                self.render_tab_button::<SERVER>(panel, active, show_close)
-            })
-            .collect();
-        let strip = Tab::render_strip(
-            format!("dock-tabs-{}", group.id),
-            "kit-dock-tabs-row",
-            "0",
-            tabs,
-        );
-        let leading_cell = leading.map(|btn| {
-            foundation_ui_runtime::html! {
-                <Stack class="kit-dock-strip-leading" axis="horizontal">{btn}</Stack>
-            }
-        });
-        let trailing_cell = foundation_ui_runtime::html! {
-            <Stack class="kit-dock-strip-trailing" axis="horizontal" spacing="2">
-                {ellipsis_wrap}
-                {right_toggle}
-            </Stack>
-        };
-        foundation_ui_runtime::html! {
-            <Stack id={format!("dock-header-{}", group.id)} class="kit-dock-tab-bar" axis="horizontal" spacing="0">
-                {leading_cell}
-                {strip}
-                <Stack class="kit-dock-grow"/>
-                {trailing_cell}
-            </Stack>
-        }
-    }
-
-    fn render_single_title_header<const SERVER: bool>(
-        group: &DockTabGroup,
-        lock_layout: bool,
-        tab_close_buttons: bool,
-        leading: Option<Html>,
-        right_toggle: Option<Html>,
-        ellipsis_wrap: Html,
-    ) -> Html {
-        let panel = group.active.as_str();
-        let spec = panel_spec(panel);
-        let title_tab = Tab::new(
-            format!("dock-tab-{panel}"),
-            spec.title,
-            super::gesture_action::<SERVER>(),
-        );
-        let title_tab = if SERVER {
-            title_tab.with_action_state()
-        } else {
-            title_tab
-        };
-        let title_classes = if lock_layout {
-            "kit-dock-single-title selected-face"
-        } else {
-            "kit-dock-single-title selected-face dock-panel-drag"
-        };
-        let title_btn = sample_actions::with_class(
-            title_tab.render(panel.to_owned(), false),
-            title_classes,
-        );
-        let close_btn = (tab_close_buttons && panel != "editor").then(|| {
-            let icon = Button::icon_asset(
-                format!("dock-close-{panel}-icon"),
-                "/explorer-media/close.svg",
-                12,
-                "icon-tint kit-dock-close-icon",
-            );
-            button::<SERVER>("Dock", &format!("close-{panel}"), format!("Close {}", spec.title))
-                .with_utility_classes("kit-dock-close-btn")
-                .render_with_content(icon, true)
-        });
-        foundation_ui_runtime::html! {
-            <Stack id={format!("dock-header-{}", group.id)} class="kit-dock-title-row" axis="horizontal" spacing="4">
-                {leading}
-                <Stack id={format!("dock-title-{panel}")} class="kit-dock-title-wrap" axis="horizontal">
-                    {title_btn}
-                </Stack>
-                <Stack class="kit-dock-grow"/>
-                {close_btn}
-                {ellipsis_wrap}
-                {right_toggle}
-            </Stack>
-        }
-    }
-
-    fn render_tab_button<const SERVER: bool>(
-        &self,
-        panel: &str,
-        active: bool,
-        show_close: bool,
-    ) -> Html {
-        let spec = panel_spec(panel);
-        let state_class = if active {
-            "kit-dock-tab kit-dock-tab-active"
-        } else {
-            "kit-dock-tab kit-dock-tab-inactive"
-        };
-        let btn_classes = match (active, self.workspace.options.lock_layout) {
-            (true, true) => "kit-dock-tab kit-dock-tab-active selected-face".to_owned(),
-            (true, false) => {
-                format!("kit-dock-tab kit-dock-tab-active selected-face {DOCK_PANEL_DRAG_CLASS}")
-            }
-            (false, true) => "kit-dock-tab kit-dock-tab-inactive selected-face".to_owned(),
-            (false, false) => {
-                format!("kit-dock-tab kit-dock-tab-inactive selected-face {DOCK_PANEL_DRAG_CLASS}")
-            }
-        };
-        let tab = Tab::new(
-            format!("dock-tab-{panel}"),
-            spec.title,
-            super::gesture_action::<SERVER>(),
-        );
-        let tab = if SERVER {
-            tab.with_action_state()
-        } else {
-            tab
-        };
-        let tab_btn = sample_actions::with_class(tab.render(panel.to_owned(), active), &btn_classes);
-        let close_btn = (show_close && panel != "editor").then(|| {
-            let icon = Button::icon_asset(
-                format!("dock-close-{panel}-icon"),
-                "/explorer-media/close.svg",
-                12,
-                "icon-tint kit-dock-close-icon",
-            );
-            button::<SERVER>("Dock", &format!("close-{panel}"), format!("Close {}", spec.title))
-                .with_utility_classes("kit-dock-close-btn")
-                .render_with_content(icon, true)
-        });
-        foundation_ui_runtime::html! {
-            <Stack id={format!("dock-tab-wrap-{panel}")} class={state_class} axis="horizontal" spacing="0">
-                {tab_btn}
-                {close_btn}
-            </Stack>
-        }
-    }
 }
 
-fn edge_toggle<const SERVER: bool>(
-    edge: &str,
-    label: &str,
-    asset: &str,
-    in_strip: bool,
-) -> Html {
-    let icon = Button::icon_asset(
-        format!("dock-toggle-{edge}-icon"),
-        asset.to_owned(),
-        14,
-        "icon-tint kit-dock-icon",
-    );
-    let class = if in_strip {
-        "kit-dock-icon-btn kit-dock-strip-toggle"
-    } else {
-        "kit-dock-icon-btn"
-    };
-    button::<SERVER>("Dock", &format!("toggle-{edge}"), label.to_owned())
-        .with_utility_classes(class)
-        .render_with_content(icon, true)
+fn render_panel_body(active: &str) -> Html {
+    let spec = panel_spec(active);
+    foundation_ui_runtime::html! {
+        <Stack id={format!("dock-body-{active}")} class="kit-dock-body">
+            <Text id={format!("dock-body-{active}-text")} class="kit-dock-body-text">{spec.body}</Text>
+        </Stack>
+    }
 }
 
 fn option_item<const SERVER: bool>(command: &str, label: &str, checked: bool) -> MenuEntry {

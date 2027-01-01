@@ -97,5 +97,7 @@ Hosted named publication still needs its acceptance checks.
 
 [Deploy Artificial Intelligence JavaScript providers on Cloudflare](how-to-deploy-ai-js-providers-cloudflare.md). The [Cloudflare Worker example](../../../foundation_ai_js_providers/examples/cloudflare_worker/README.md) passes local Cloudflare `workerd` tests ([worker.test.mjs](../../../foundation_ai_js_providers/examples/cloudflare_worker/test/worker.test.mjs)) and `wrangler deploy --dry-run` on Apple Silicon macOS. Live Cloudflare deployment remains pending.
 
+[Deploy a secrets vault Worker on Cloudflare](how-to-deploy-secrets-vault-cloudflare.md). Local Miniflare tests verify Durable Object and Service-Binding isolation in [test_service_binding.mjs](../../../foundation_secrets/examples/cf-private-secrets-worker/test_service_binding.mjs). Live `ewe_sandbox` Cloudflare Edge deployment runs in Wave 7 and operator verification.
+
 [Provision and verify two personal agent Workers](how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers).
 This check uses two approved identities and verifies cross-owner denial before the model call.

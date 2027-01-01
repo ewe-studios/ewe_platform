@@ -48,9 +48,9 @@ pub use accessibility::{
     AccessibilityTree, AxStabilityConfig, DomNodeMetadata, PartialAxNode,
 };
 pub use browser::{
-    BrowserConsoleError, BrowserDialogEvent, BrowserDriver, BrowserRequest, BrowserScriptError,
-    CollectionElement, CollectionObservation, DocumentObservation, ElementObservation,
-    ImageObservation, Page, RequestRecording,
+    interpolate_drag_points, BrowserConsoleError, BrowserDialogEvent, BrowserDriver,
+    BrowserRequest, BrowserScriptError, CollectionElement, CollectionObservation,
+    DocumentObservation, ElementObservation, ImageObservation, Page, RequestRecording,
 };
 pub use cdp::backend::{
     handle_javascript_dialog_opening, parse_console_api_error, parse_javascript_dialog_event,

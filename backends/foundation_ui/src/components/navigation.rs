@@ -6,6 +6,10 @@ mod status_bar;
 mod welcome;
 
 pub use reveal_tab_focus::RevealTabFocusField;
+pub use shell::{
+    CardListPresentation, MasterDetailShell, NativeCardList, NativeDetailStyle, ShellLayoutMode,
+    SplitView,
+};
 pub use welcome::{
     WELCOME_ECOSYSTEM_ROWS, WELCOME_FEATURES, WELCOME_LAYER_COLUMNS, WELCOME_LAYER_ROWS,
     WELCOME_LINKS, WelcomeLinkSpec,
@@ -29,7 +33,7 @@ use foundation_ui_traits::{Html, HtmlText};
 
 use super::{
     Button, Slider, Tab,
-    overlays::{Popover, Tooltip, TooltipPlacement},
+    overlays::{Popover, Sheet, SheetEdge, Tooltip, TooltipPlacement},
     visuals::Icon,
 };
 use crate::shared::{
@@ -609,6 +613,56 @@ enum AccordionIconDisplay {
     Tiled,
 }
 
+/// How accordion icon keys resolve into rendered asset sources.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub enum AccordionIconAssets {
+    /// Pass bare icon keys directly to the host icon registry.
+    #[default]
+    BareKeys,
+    /// Wrap each icon key with a prefix and suffix such as `"/explorer-media/"` and `".svg"`.
+    Affixed {
+        /// Prefix prepended before the icon key.
+        prefix: Cow<'static, str>,
+        /// Suffix appended after the icon key.
+        suffix: Cow<'static, str>,
+    },
+}
+
+impl AccordionIconAssets {
+    /// Build an affixed asset resolver with the given prefix and suffix.
+    #[must_use]
+    pub fn affixed(
+        prefix: impl Into<Cow<'static, str>>,
+        suffix: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        Self::Affixed {
+            prefix: prefix.into(),
+            suffix: suffix.into(),
+        }
+    }
+
+    /// Choose affixed asset paths for web surfaces and bare keys for native surfaces.
+    #[must_use]
+    pub fn for_web_assets(
+        use_web_assets: bool,
+        prefix: impl Into<Cow<'static, str>>,
+        suffix: impl Into<Cow<'static, str>>,
+    ) -> Self {
+        if use_web_assets {
+            Self::affixed(prefix, suffix)
+        } else {
+            Self::BareKeys
+        }
+    }
+
+    fn resolve(&self, key: &str) -> String {
+        match self {
+            Self::BareKeys => key.to_string(),
+            Self::Affixed { prefix, suffix } => alloc::format!("{prefix}{key}{suffix}"),
+        }
+    }
+}
+
 /// An accordion with either single or multiple expansion.
 #[derive(Clone, Debug)]
 pub struct Accordion {
@@ -620,8 +674,7 @@ pub struct Accordion {
     style: AccordionStyle,
     icon_display: AccordionIconDisplay,
     tone: AccordionTone,
-    icon_prefix: Cow<'static, str>,
-    icon_suffix: Cow<'static, str>,
+    icon_assets: AccordionIconAssets,
 }
 
 impl Accordion {
@@ -637,8 +690,7 @@ impl Accordion {
             style: AccordionStyle::Plain,
             icon_display: AccordionIconDisplay::Hidden,
             tone: AccordionTone::default(),
-            icon_prefix: Cow::Borrowed(""),
-            icon_suffix: Cow::Borrowed(""),
+            icon_assets: AccordionIconAssets::BareKeys,
         }
     }
 
@@ -731,16 +783,21 @@ impl Accordion {
         self
     }
 
+    /// Configure how icon keys resolve into rendered asset sources.
+    #[must_use]
+    pub fn with_icon_asset_mode(mut self, mode: AccordionIconAssets) -> Self {
+        self.icon_assets = mode;
+        self
+    }
+
     /// Set a prefix and suffix applied to icon asset keys, such as `"/explorer-media/"` and `".svg"`.
     #[must_use]
     pub fn with_icon_assets(
-        mut self,
+        self,
         prefix: impl Into<Cow<'static, str>>,
         suffix: impl Into<Cow<'static, str>>,
     ) -> Self {
-        self.icon_prefix = prefix.into();
-        self.icon_suffix = suffix.into();
-        self
+        self.with_icon_asset_mode(AccordionIconAssets::affixed(prefix, suffix))
     }
 
     /// Toggle an available row and report whether its expansion changed.
@@ -870,16 +927,14 @@ impl Accordion {
             (AccordionIconDisplay::Plain, Some(asset)) => Some(accordion_glyph(
                 alloc::format!("{id}-icon"),
                 asset,
-                &self.icon_prefix,
-                &self.icon_suffix,
+                &self.icon_assets,
                 false,
             )),
             (AccordionIconDisplay::Tiled, Some(asset)) => {
                 let glyph = accordion_glyph(
                     alloc::format!("{id}-icon"),
                     asset,
-                    &self.icon_prefix,
-                    &self.icon_suffix,
+                    &self.icon_assets,
                     false,
                 );
                 let mut icon_tile = node(
@@ -896,8 +951,7 @@ impl Accordion {
             accordion_glyph(
                 alloc::format!("{id}-chevron"),
                 if open { "chevron-up" } else { "chevron-down" },
-                &self.icon_prefix,
-                &self.icon_suffix,
+                &self.icon_assets,
                 true,
             )
         });
@@ -1035,8 +1089,8 @@ impl Accordion {
     }
 }
 
-fn accordion_glyph(id: String, key: &str, prefix: &str, suffix: &str, chevron: bool) -> Html {
-    let path = alloc::format!("{prefix}{key}{suffix}");
+fn accordion_glyph(id: String, key: &str, assets: &AccordionIconAssets, chevron: bool) -> Html {
+    let path = assets.resolve(key);
     let class = if chevron {
         "icon-tint accordion-glyph accordion-muted accordion-chevron"
     } else {
@@ -3284,6 +3338,9 @@ pub struct Sidebar {
     compact_footer: Option<Html>,
     body_classes: Option<Cow<'static, str>>,
     compact_tooltips: bool,
+    drawer_close: Option<Button>,
+    drawer_classes: Option<Cow<'static, str>>,
+    drawer_label: Option<HtmlText>,
 }
 
 impl Sidebar {
@@ -3300,6 +3357,9 @@ impl Sidebar {
             compact_footer: None,
             body_classes: None,
             compact_tooltips: false,
+            drawer_close: None,
+            drawer_classes: None,
+            drawer_label: None,
         }
     }
 
@@ -3343,6 +3403,143 @@ impl Sidebar {
     pub const fn with_compact_tooltips(mut self) -> Self {
         self.compact_tooltips = true;
         self
+    }
+
+    /// Set the close button rendered inside the mobile floating drawer header.
+    ///
+    /// Native Android and iPhone Operating System (iOS) hosts also invoke this
+    /// cancel control when the user taps the scrim backdrop.
+    #[must_use]
+    pub fn with_drawer_close(mut self, close: Button) -> Self {
+        self.drawer_close = Some(close);
+        self
+    }
+
+    /// Add utility classes to the mobile floating drawer `Sheet`.
+    #[must_use]
+    pub fn with_drawer_classes(mut self, classes: impl Into<Cow<'static, str>>) -> Self {
+        self.drawer_classes = Some(classes.into());
+        self
+    }
+
+    /// Set the accessible label of the mobile floating drawer `Sheet`.
+    #[must_use]
+    pub fn with_drawer_label(mut self, label: impl Into<HtmlText>) -> Self {
+        self.drawer_label = Some(label.into());
+        self
+    }
+
+    /// Render the leading hamburger toggle button for a mobile top app bar.
+    #[must_use]
+    pub fn render_mobile_toggle(&self, open: bool) -> Html {
+        self.toggle
+            .clone()
+            .with_selected(open)
+            .render_with_content(sidebar_symbol("☰".into()), true)
+    }
+
+    /// Render a full-width mobile page with a floating edge drawer `Sheet` over a scrim.
+    ///
+    /// The page `content` always stays mounted at full width behind the drawer.
+    /// When `open` is true, the sidebar floats in from `self.side` inside a native
+    /// edge `Sheet` (`SheetEdge::Left` or `SheetEdge::Right`) with a translucent
+    /// scrim backdrop and a cancel control that dismisses the drawer.
+    #[must_use]
+    pub fn render_mobile_drawer(
+        &self,
+        open: bool,
+        selected: &str,
+        entries: &[SidebarEntry],
+        header: Option<Html>,
+        footer: Option<Html>,
+        content: Html,
+    ) -> Html {
+        let workspace_id = Cow::Owned(format!("{}-mobile-workspace", self.name));
+        let mut workspace = node("Stack", workspace_id, "sidebar-mobile-workspace");
+        workspace.attributes.push(("spacing".into(), "0".into()));
+        workspace.children.push(content);
+
+        if open {
+            let edge = match self.side {
+                SidebarSide::Left => SheetEdge::Left,
+                SidebarSide::Right => SheetEdge::Right,
+            };
+            let drawer_id = format!("{}-drawer", self.name);
+            let drawer_label = self
+                .drawer_label
+                .clone()
+                .unwrap_or_else(|| "Navigation".into());
+            let drawer_classes = match self.drawer_classes.as_ref() {
+                Some(extra) if !extra.is_empty() => format!("sidebar-mobile-drawer {extra}"),
+                _ => "sidebar-mobile-drawer".to_string(),
+            };
+            let mut sheet = Sheet::new(drawer_id, drawer_label, edge)
+                .with_overlay(true)
+                .with_overlay_closable(true)
+                .with_utility_classes(drawer_classes);
+            sheet.open();
+
+            let mut drawer_body = node(
+                "Stack",
+                Cow::Owned(format!("{}-drawer-content", self.name)),
+                "sidebar-mobile-drawer-content",
+            );
+            drawer_body.attributes.push(("spacing".into(), "8".into()));
+
+            let close_control = self
+                .drawer_close
+                .clone()
+                .unwrap_or_else(|| {
+                    Button::passive(format!("{}-drawer-close", self.name), "Close sidebar")
+                })
+                .as_cancel()
+                .append_class("kit-sheet-close-button")
+                .render_with_content(sidebar_symbol("×".into()), true);
+
+            let mut top_row = Html::view_element(
+                "Stack",
+                vec![
+                    ("class".into(), "sidebar-drawer-header kit-sidebar-drawer-header".into()),
+                    ("axis".into(), "horizontal".into()),
+                    ("align".into(), "center".into()),
+                    ("spacing".into(), "8".into()),
+                ],
+                false,
+            );
+            if let Some(header_node) = header {
+                top_row.children.push(header_node);
+            }
+            top_row.children.push(close_control);
+            drawer_body.children.push(top_row);
+
+            let rendered_entries: Vec<Html> = entries
+                .iter()
+                .map(|entry| entry.render(selected, false, None))
+                .collect();
+            if let Some(body_classes) = self.body_classes.as_ref() {
+                let mut body = Html::view_element(
+                    "Stack",
+                    vec![(
+                        "class".into(),
+                        format!("sidebar-body {body_classes}").into(),
+                    )],
+                    false,
+                );
+                body.children = rendered_entries;
+                drawer_body.children.push(body);
+            } else {
+                drawer_body.children.extend(rendered_entries);
+            }
+            if let Some(footer_node) = footer {
+                drawer_body.children.push(footer_node);
+            }
+
+            if let Some(sheet_view) = sheet.render(drawer_body) {
+                workspace.children.push(sheet_view);
+            }
+        }
+
+        workspace
     }
 
     /// Render the routes that remain available in the current mode.

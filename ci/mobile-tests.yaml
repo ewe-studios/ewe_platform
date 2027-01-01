@@ -144,7 +144,8 @@ groups:
     - table
     - tree
     - picker
-  tier3: []
+  tier3:
+    - skeleton
   all:
     - diff
     - editor
@@ -179,3 +180,4 @@ groups:
     - table
     - tree
     - picker
+    - skeleton

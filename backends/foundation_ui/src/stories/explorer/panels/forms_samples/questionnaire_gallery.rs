@@ -162,7 +162,7 @@ impl Gallery {
         let sec6 = self.render_sec_card_dialog::<SERVER>();
         let sec7 = self.render_sec_custom::<SERVER>();
 
-        let mut page = foundation_ui_runtime::html! {
+        foundation_ui_runtime::html! {
             <Stack id="questionnaire-gallery" spacing="16" class="q-page">
                 {toolbar}
                 <Stack spacing="40" class="q-sections">
@@ -175,9 +175,7 @@ impl Gallery {
                     {sec7}
                 </Stack>
             </Stack>
-        };
-        allow_full_column_input(&mut page);
-        page
+        }
     }
 
     fn render_toolbar<const SERVER: bool>(&self) -> Html {
@@ -234,6 +232,7 @@ impl Gallery {
                 SERVER,
                 &QuestionnaireRenderOptions {
                     narrow_column: true,
+                    full_column_input: true,
                     value_prefix: "flow:".into(),
                     ..QuestionnaireRenderOptions::default()
                 },
@@ -245,6 +244,7 @@ impl Gallery {
         let internal_step = self.internal.render_step(
             SERVER,
             &QuestionnaireRenderOptions {
+                full_column_input: true,
                 value_prefix: "internal:".into(),
                 ..QuestionnaireRenderOptions::default()
             },
@@ -252,6 +252,7 @@ impl Gallery {
         let external_step = self.external.render_step(
             SERVER,
             &QuestionnaireRenderOptions {
+                full_column_input: true,
                 value_prefix: "external:".into(),
                 ..QuestionnaireRenderOptions::default()
             },
@@ -374,6 +375,7 @@ impl Gallery {
         let letters_step = self.letters.render_step(
             SERVER,
             &QuestionnaireRenderOptions {
+                full_column_input: true,
                 value_prefix: "letters:".into(),
                 focus_group_header: Some(("questionnaire-letters-focus".into(), "Letters".into())),
                 ..QuestionnaireRenderOptions::default()
@@ -382,6 +384,7 @@ impl Gallery {
         let numbers_step = self.numbers.render_step(
             SERVER,
             &QuestionnaireRenderOptions {
+                full_column_input: true,
                 value_prefix: "numbers:".into(),
                 focus_group_header: Some(("questionnaire-numbers-focus".into(), "Numbers".into())),
                 ..QuestionnaireRenderOptions::default()
@@ -446,6 +449,7 @@ impl Gallery {
         let controlled_step = self.controlled.render_step(
             SERVER,
             &QuestionnaireRenderOptions {
+                full_column_input: true,
                 value_prefix: "controlled:".into(),
                 ..QuestionnaireRenderOptions::default()
             },
@@ -471,6 +475,7 @@ impl Gallery {
         let card_step = self.card.render_step(
             SERVER,
             &QuestionnaireRenderOptions {
+                full_column_input: true,
                 value_prefix: "card:".into(),
                 ..QuestionnaireRenderOptions::default()
             },
@@ -500,6 +505,7 @@ impl Gallery {
             let dialog_step = self.dialog.render_step(
                 SERVER,
                 &QuestionnaireRenderOptions {
+                    full_column_input: true,
                     value_prefix: "dialog:".into(),
                     cancel_button: Some((
                         "questionnaire-dialog-cancel".into(),
@@ -542,6 +548,7 @@ impl Gallery {
             SERVER,
             &QuestionnaireRenderOptions {
                 show_progress: false,
+                full_column_input: true,
                 value_prefix: "custom:".into(),
                 custom_choice_layout: true,
                 ..QuestionnaireRenderOptions::default()
@@ -556,25 +563,6 @@ impl Gallery {
             "Customize indicator, content, shortcut renderers, and style seams while preserving Questionnaire state and behavior.",
             body,
         )
-    }
-}
-
-fn allow_full_column_input(node: &mut Html) {
-    // Explorer prepends explorer-detail-field (400px cap), so let q-input expand to 100%.
-    if let Some((_, classes)) = node
-        .attributes
-        .iter_mut()
-        .find(|(key, _)| key.name() == Some("class"))
-    {
-        if classes
-            .split_ascii_whitespace()
-            .any(|class| class == "q-input")
-        {
-            *classes = format!("{classes} kit-textarea-col").into();
-        }
-    }
-    for child in &mut node.children {
-        allow_full_column_input(child);
     }
 }
 

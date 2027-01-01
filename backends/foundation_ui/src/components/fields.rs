@@ -1,6 +1,7 @@
 //! Named controls for dates, time, colors, verification codes, and questions.
 
 mod color_select;
+mod color_sheet;
 mod date_picker;
 mod month;
 mod questionnaire;
@@ -8,6 +9,10 @@ pub use color_select::{
     ColorCardLabels, ColorChannels, ColorPalette, ColorPickerChannelLabels, ColorPickerPanel,
     ColorPickerPanelConfig, ColorPickerPopup, ColorPickerSize, ColorPickerTab, ColorSelect,
     ColorSelectOptions, ColorSwatch, ColorSwatchRow,
+};
+pub use color_sheet::{
+    hsv_to_rgba, parse_channel_value, parse_wheel_color, render_color_wheel, render_sheet_swatches,
+    rgb_to_hsl, rgb_to_hsv, ColorPickerSheet, SheetReadoutMode, RECENT_SHEET_COLORS,
 };
 pub use date_picker::{
     DatePicker, DatePickerDropdownLabels, DatePickerLabels, DatePickerPreset, DatePickerSize,

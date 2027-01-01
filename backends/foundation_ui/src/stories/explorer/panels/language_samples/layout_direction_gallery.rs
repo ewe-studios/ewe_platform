@@ -20,7 +20,7 @@ use crate::{
         ui_base::{CheckState, SwitchState},
     },
     stories::explorer::{
-        document::{input_error, render_context, with_state, Appearance, Document},
+        document::{input_error, refresh_catalog_shell, with_state, Document},
         panels::Site,
     },
 };
@@ -105,25 +105,7 @@ fn refresh_catalog_direction(
     document: &mut Document,
     direction: LayoutDirection,
 ) -> ActionResult {
-    let is_desktop = ctx.platform() == foundation_ui_wire::Platform::Desktop;
-    if is_desktop && document.mount.is_some() {
-        let class = if matches!(document.appearance, Appearance::Inverted) {
-            "gallery-shell gallery-opposite"
-        } else {
-            "gallery-shell"
-        };
-        let shell = direction.apply(
-            foundation_ui_runtime::html! {
-                <Stack id="component-catalog" class={class}/>
-            },
-            document.locale().tag(),
-        );
-        let render = render_context(ctx, document);
-        document
-            .mounted_view()?
-            .refresh(&render, ctx.receiver(), &shell, &["component-catalog"])?;
-    }
-    Ok(())
+    refresh_catalog_shell(ctx, document, Some(direction))
 }
 
 fn handle_change<const SERVER: bool, T>(

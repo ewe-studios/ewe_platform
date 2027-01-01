@@ -57,21 +57,15 @@ pub(super) fn take_plot(sample: &mut Html, pixels: &str) -> Html {
 
 pub(super) fn chart_card(
     key: &str,
-    mut sample: Html,
+    sample: Html,
     cash: Option<(&str, super::chart_replay::cash::CashFlow)>,
 ) -> Html {
-    let drawing = take_plot(&mut sample, if cash.is_some() { "212" } else { "264" });
     let title = ChartCard::summary_title(&sample)
         .expect("A summary starts with the chart title")
         .to_owned();
     let caption = caption(key, &title, cash.as_ref().map(|(finding, _)| *finding));
     let legend = cash.as_ref().map(|_| super::chart_replay::cash::legend());
     let annual = matches!(key, "flows" | "flows-2024");
-    let drawing = match cash {
-        Some((_, field)) => field.field(drawing),
-        None if annual => super::sample_actions::with_class(drawing, "chart-statement-plot"),
-        None => super::sample_actions::with_class(drawing, "chart-flex-plot"),
-    };
     let mut card = ChartCard::new(
         format!("chart-{key}-card"),
         format!("chart-{key}-heading"),
@@ -85,7 +79,15 @@ pub(super) fn chart_card(
     )
     .with_card_classes("explorer-chart-case")
     .with_header_width("100%")
-    .with_body_classes("chart-body");
+    .with_body_classes("chart-body")
+    .with_plot_height(if cash.is_some() { "212" } else { "264" });
+    if cash.is_none() {
+        card = card.with_plot_classes(if annual {
+            "chart-statement-plot"
+        } else {
+            "chart-flex-plot"
+        });
+    }
     if let Some(legend) = legend {
         card = card.with_legend(legend);
     }
@@ -101,16 +103,22 @@ pub(super) fn chart_card(
             )
             .with_edge_spacer_class("chart-statement-edge");
     }
-    card.render(sample, drawing)
+    match cash {
+        Some((_, field)) => card
+            .render_chart_with_plot(sample, |drawing| field.field(drawing))
+            .expect("A gallery chart has a drawing"),
+        None => card
+            .render_chart(sample)
+            .expect("A gallery chart has a drawing"),
+    }
 }
 
 pub(super) fn daily(
-    mut sample: Html,
+    sample: Html,
     dates: impl Iterator<Item = String>,
     trend: String,
     note: String,
 ) -> Html {
-    let drawing = super::sample_actions::with_class(take_plot(&mut sample, "234"), "visitor-plot");
     let ticks = dates
         .enumerate()
         .flat_map(|(index, date)| {
@@ -160,18 +168,16 @@ pub(super) fn daily(
     .with_header_align("center")
     .with_period_classes("chart-card-note visitor-period")
     .with_note_classes("chart-card-note visitor-note")
+    .with_plot_height("234")
+    .with_plot_classes("visitor-plot")
     .with_legend(legend)
     .with_axis(axis)
     .with_finding_icon(trend_icon)
-    .render(sample, drawing)
+    .render_chart(sample)
+    .expect("A gallery chart has a drawing")
 }
 
-pub(super) fn device_card(mut sample: Html, ticks: Vec<Html>, headline: String) -> Html {
-    let mut drawing = take_plot(&mut sample, "220");
-    drawing.attributes.push((
-        "class".into(),
-        "column-guide device-bands chart-flex-plot".into(),
-    ));
+pub(super) fn device_card(sample: Html, ticks: Vec<Html>, headline: String) -> Html {
     let legend_items = ["Desktop", "Mobile", "Tablet", "Watch"]
         .into_iter()
         .map(|label| {
@@ -206,22 +212,24 @@ pub(super) fn device_card(mut sample: Html, ticks: Vec<Html>, headline: String) 
     .with_header_layout(ChartCardHeaderLayout::Stacked)
     .with_header_classes("visitor-header")
     .with_header_title_group_classes("round-item")
+    .with_plot_height("220")
+    .with_plot_classes("column-guide device-bands chart-flex-plot")
     .with_legend(legend)
     .with_axis(axis)
-    .render(sample, drawing)
+    .render_chart(sample)
+    .expect("A gallery chart has a drawing")
 }
 
 /// Keep axis labels in the plot inset and away from the hover surface.
 pub(super) fn labelled_bars(
     key: &str,
     title: &str,
-    mut sample: Html,
+    sample: Html,
     months: [&str; 12],
     signups: Option<&[i64; 12]>,
 ) -> Html {
     let caption = caption(key, title, None);
     let id = format!("chart-{key}");
-    let drawing = take_plot(&mut sample, "264");
     let (icon, tint) = if signups.is_some() {
         (
             "/explorer-media/trending-down.svg",
@@ -234,9 +242,6 @@ pub(super) fn labelled_bars(
         )
     };
     let labels = bar_labels(&id, months, signups);
-    let plot = foundation_ui_runtime::html! {
-        <Stack class="solid-field metric-plot">{drawing}{labels}</Stack>
-    };
     let trend_icon = foundation_ui_runtime::html! {
         <Image id={format!("{id}-trend")} class={tint} source={icon} width="16" height="16"/>
     };
@@ -254,10 +259,16 @@ pub(super) fn labelled_bars(
     .with_card_classes("explorer-chart-case")
     .with_header_layout(ChartCardHeaderLayout::Plain)
     .with_body_classes("chart-body")
+    .with_plot_height("264")
     .with_before_finding(foundation_ui_runtime::html! {<Stack class="metric-trend"/>})
     .with_finding_icon(trend_icon)
     .with_before_note(foundation_ui_runtime::html! {<Stack class="metric-note"/>})
-    .render(sample, plot)
+    .render_chart_with_plot(sample, |drawing| {
+        foundation_ui_runtime::html! {
+            <Stack class="solid-field metric-plot">{drawing}{labels}</Stack>
+        }
+    })
+    .expect("A gallery chart has a drawing")
 }
 
 fn bar_labels(id: &str, months: [&str; 12], signups: Option<&[i64; 12]>) -> Html {

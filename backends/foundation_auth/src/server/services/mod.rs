@@ -13,6 +13,7 @@ pub mod session_service;
 pub mod tenant_cedar;
 pub mod token_service;
 pub mod tos_service;
+pub mod upstream_identity_provider;
 pub mod user_service;
 pub mod webauthn_service;
 
@@ -32,6 +33,7 @@ pub use security_events_service::{
 pub use session_service::{SessionService, SessionServiceError};
 pub use token_service::{TokenPair, TokenService, TokenServiceError};
 pub use tos_service::{TosAcceptError, TosChallenge, TosService};
+pub use upstream_identity_provider::UpstreamIdentityProvider;
 pub use user_service::{hash_password, validate_password, verify_password, UserServiceError};
 pub use webauthn_service::{
     PasskeyLoginFinishRequest, PasskeyLoginStartRequest, WebAuthnAuthFinishRequest,

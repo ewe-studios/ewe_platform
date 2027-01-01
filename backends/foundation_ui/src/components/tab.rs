@@ -1,4 +1,9 @@
-use alloc::{borrow::Cow, vec, vec::Vec};
+use alloc::{
+    borrow::Cow,
+    string::{String, ToString},
+    vec,
+    vec::Vec,
+};
 
 use foundation_ui_traits::{Html, HtmlText};
 
@@ -299,5 +304,210 @@ impl SegmentedControl {
             self.spacing.clone(),
             items,
         )
+    }
+}
+
+/// Reusable state for tab selection, overflow menus, drag reorder, close, and context actions.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct TabBarState {
+    keys: Vec<String>,
+    selected: Option<String>,
+    next_id: usize,
+    more_open: bool,
+    context_target: Option<String>,
+}
+
+impl TabBarState {
+    /// Create tab bar state from an ordered list of stable tab keys.
+    #[must_use]
+    pub fn new(keys: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        let keys: Vec<String> = keys.into_iter().map(Into::into).collect();
+        let selected = keys.first().cloned();
+        let next_id = keys.len();
+        Self {
+            keys,
+            selected,
+            next_id,
+            more_open: false,
+            context_target: None,
+        }
+    }
+
+    /// Return the ordered tab keys.
+    #[must_use]
+    pub fn keys(&self) -> &[String] {
+        &self.keys
+    }
+
+    /// Return the currently selected tab key.
+    #[must_use]
+    pub fn selected(&self) -> Option<&str> {
+        self.selected.as_deref()
+    }
+
+    /// Set the selected tab key directly.
+    pub fn set_selected(&mut self, key: Option<String>) {
+        self.selected = key;
+    }
+
+    /// Select the tab at `index`, clearing selection if `index` is out of bounds, and close overflow.
+    pub fn select_at(&mut self, index: usize) {
+        self.selected = self.keys.get(index).cloned();
+        self.more_open = false;
+    }
+
+    /// Return true when the overflow menu is open.
+    #[must_use]
+    pub const fn is_more_open(&self) -> bool {
+        self.more_open
+    }
+
+    /// Close the overflow menu.
+    pub const fn close_more(&mut self) {
+        self.more_open = false;
+    }
+
+    /// Toggle the overflow menu open state.
+    pub const fn toggle_more(&mut self) {
+        self.more_open = !self.more_open;
+    }
+
+    /// Return the tab key that currently owns the context menu, if any.
+    #[must_use]
+    pub fn context_target(&self) -> Option<&str> {
+        self.context_target.as_deref()
+    }
+
+    /// Return the index of the tab that currently owns the context menu, if any.
+    #[must_use]
+    pub fn context_index(&self) -> Option<usize> {
+        self.keys
+            .iter()
+            .position(|key| Some(key) == self.context_target.as_ref())
+    }
+
+    /// Close any active tab context menu.
+    pub fn close_context(&mut self) {
+        self.context_target = None;
+    }
+
+    /// Append a new sequential tab key, select it, and return the new key.
+    pub fn add_tab(&mut self) -> String {
+        let key = self.next_id.to_string();
+        self.next_id += 1;
+        self.keys.push(key.clone());
+        self.selected = Some(key.clone());
+        self.context_target = None;
+        key
+    }
+
+    /// Handle drag-reorder (`before`, `after`), keyboard reorder (`previous`, `next`), and `context`.
+    pub fn move_tab(
+        &mut self,
+        command: &str,
+        key: &str,
+        owns_target: impl Fn(&str) -> bool,
+        is_enabled: impl Fn(&str) -> bool,
+    ) -> bool {
+        let Some(from) = self
+            .keys
+            .iter()
+            .position(|item| item == key && is_enabled(item))
+        else {
+            return false;
+        };
+        let Some(target) = self
+            .keys
+            .iter()
+            .position(|item| owns_target(item) && is_enabled(item))
+        else {
+            return false;
+        };
+        let to = match command {
+            "before" | "after" if from != target => {
+                target + usize::from(command == "after") - usize::from(from < target)
+            }
+            "previous" if from == target && from > 0 => from - 1,
+            "next" if from == target && from + 1 < self.keys.len() => from + 1,
+            "context" if from == target => {
+                self.context_target = Some(key.to_string());
+                return true;
+            }
+            _ => return false,
+        };
+        let moved = self.keys.remove(from);
+        self.keys.insert(to, moved);
+        self.context_target = None;
+        true
+    }
+
+    /// Apply a tab-bar edit command (`add`, `remove`, `menu`, `close`, `close-others`, `close-right`).
+    pub fn edit(&mut self, command: &str) -> bool {
+        let active = self
+            .keys
+            .iter()
+            .position(|key| Some(key) == self.selected.as_ref())
+            .unwrap_or_default();
+        match command {
+            "add" => {
+                self.add_tab();
+                return true;
+            }
+            "remove" if self.keys.len() > 1 => {
+                self.keys.pop();
+            }
+            "menu" if self.context_target.is_some() => self.context_target = None,
+            _ => {
+                let Some(index) = self.context_index() else {
+                    return false;
+                };
+                match command {
+                    "close" if self.keys.len() > 1 => {
+                        self.keys.remove(index);
+                    }
+                    "close-others" if self.keys.len() > 1 => {
+                        self.keys = vec![self.keys[index].clone()];
+                    }
+                    "close-right" if index + 1 < self.keys.len() => {
+                        self.keys.truncate(index + 1);
+                    }
+                    _ => return false,
+                }
+            }
+        }
+        self.selected = self.keys.get(active).or_else(|| self.keys.last()).cloned();
+        self.context_target = None;
+        true
+    }
+
+    /// Apply a tab selection, overflow, reorder, or edit action when owned by this tab bar.
+    pub fn apply(
+        &mut self,
+        value: &str,
+        editable: bool,
+        owns_key: impl Fn(&str) -> bool,
+        owns_menu_key: impl Fn(&str) -> bool,
+        is_enabled: impl Fn(&str) -> bool,
+    ) -> bool {
+        if let Some((command, key)) = value.split_once(':') {
+            return editable && self.move_tab(command, key, owns_key, is_enabled);
+        }
+        if is_enabled(value)
+            && self.keys.iter().any(|key| key == value)
+            && (owns_key(value) || (self.more_open && owns_menu_key(value)))
+        {
+            self.selected = Some(value.to_string());
+            self.more_open = false;
+            self.context_target = None;
+            return true;
+        }
+        if !owns_key(value) {
+            return false;
+        }
+        if value == "more" {
+            self.toggle_more();
+            return true;
+        }
+        editable && self.edit(value)
     }
 }

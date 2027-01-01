@@ -239,6 +239,8 @@ async fn check_public_deploy(
                     kernel: "client/vmlinux".into(),
                     recipe: Some("client/Sandboxfile".into()),
                 },
+                worker_options: foundation_sandbox::native::workload::WorkerDeployOptions::default(
+                ),
             },
             limits.clone(),
             Arc::new(|_| {}),

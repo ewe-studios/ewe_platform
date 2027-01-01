@@ -3,6 +3,7 @@
 #[path = "deploy_project.rs"]
 mod project;
 
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
@@ -10,13 +11,17 @@ use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem as _, VfsFileType};
 
 use clap::{Args, Subcommand};
-use foundation_deployment_cloudflare::deploy::ContainerImage;
+use foundation_deployment_cloudflare::deploy::{
+    ContainerImage, DeployError, DeployFuture, SecretSource, SecretStore,
+};
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskError, TaskResult, TaskSet};
 use futures::StreamExt as _;
 
 use crate::host_client::HostName;
 use crate::native::deploy::{cloudflare_on_native_host, CloudflareAccount, CloudflareDeployment};
-use crate::native::workload::{DeployFiles, DeployInput, DeployProgress, DeployRequest};
+use crate::native::workload::{
+    DeployFiles, DeployInput, DeployProgress, DeployRequest, WorkerDeployOptions,
+};
 use crate::shared::ids::SlaveName;
 use crate::shared::personal_host::PersonalHostKey;
 use crate::shared::task_history::{TaskEvidence, TaskOperation, TaskStep};
@@ -53,6 +58,24 @@ pub struct DeployArgs {
     /// Total time in seconds for remote transfer and activation.
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
     timeout: Option<u64>,
+    /// Declare a Worker secret name to bind from the local environment.
+    #[arg(
+        long = "secret",
+        value_name = "NAME",
+        conflicts_with_all = ["rootfs", "preset"]
+    )]
+    secrets: Vec<String>,
+    /// Protect a published Cloudflare Worker workload with Cloudflare Access.
+    #[arg(long, conflicts_with_all = ["rootfs", "preset"])]
+    with_cf_access: bool,
+    /// Allow an exact email address in the workload Cloudflare Access policy.
+    #[arg(
+        long = "allow-email",
+        value_name = "EMAIL",
+        requires = "with_cf_access",
+        conflicts_with_all = ["rootfs", "preset"]
+    )]
+    allow_emails: Vec<String>,
     #[command(subcommand)]
     target: Option<DeployTarget>,
 }
@@ -451,6 +474,26 @@ pub async fn workload_storage(
         .map(WorkloadStorage)
 }
 
+fn prepare_worker_options(
+    secrets: Vec<String>,
+    with_cf_access: bool,
+    allow_emails: Vec<String>,
+) -> Result<(WorkerDeployOptions, Option<Arc<dyn SecretStore>>), TaskError> {
+    let options = WorkerDeployOptions {
+        secrets,
+        with_cf_access,
+        allow_emails,
+    }
+    .normalized()
+    .map_err(TaskError::operation)?;
+    let store: Option<Arc<dyn SecretStore>> = if options.secrets.is_empty() {
+        None
+    } else {
+        Some(Arc::new(WorkloadEnvSecrets::from_env(&options.secrets)?))
+    };
+    Ok((options, store))
+}
+
 async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
     let workload = match (args.input, args.rootfs, args.kernel, args.preset) {
         (project, None, None, Some(selector)) => DeployInput::Preset {
@@ -469,6 +512,9 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
             ));
         }
     };
+    let (worker_options, secret_store) =
+        prepare_worker_options(args.secrets, args.with_cf_access, args.allow_emails)?;
+    let redacted_env = worker_options.secrets.clone();
     let files = task.require::<NativeFs>()?;
     let (workload, source) = client_source(&files, workload).await?;
     let request = DeployRequest {
@@ -480,6 +526,7 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         } else {
             crate::shared::spec::FirecrackerLaunch::HostDefault
         },
+        worker_options,
     };
     let limits = crate::shared::limits::SandboxLimits::default().with_create_timeout_seconds(
         None,
@@ -499,11 +546,12 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         .map_err(TaskError::operation)?;
     let staging = task.require::<WorkloadStorage>()?.0.clone();
     context.store(task.cancellation().clone());
-    install_worker_deployer(&context, &limits);
+    install_worker_deployer_with_secrets(&context, &limits, secret_store);
     context.store(worker_builder(
         source.root().to_path_buf(),
         staging.root().to_path_buf(),
         limits.clone(),
+        redacted_env,
     ));
     #[cfg(all(target_os = "linux", feature = "images", feature = "artifacts-remote"))]
     context.store(guest_builder(source.root().to_path_buf()).map_err(TaskError::operation)?);
@@ -545,6 +593,14 @@ pub(super) fn install_worker_deployer(
     ctx: &foundation_context::Ctx,
     limits: &crate::shared::limits::SandboxLimits,
 ) {
+    install_worker_deployer_with_secrets(ctx, limits, None);
+}
+
+fn install_worker_deployer_with_secrets(
+    ctx: &foundation_context::Ctx,
+    limits: &crate::shared::limits::SandboxLimits,
+    secrets: Option<Arc<dyn SecretStore>>,
+) {
     use crate::host_client::NamedHostError;
     use crate::native::workload::WorkerLocalDeployment;
     use crate::project_deploy::workload_provider::WorkerWorkloadDeployer;
@@ -553,7 +609,7 @@ pub(super) fn install_worker_deployer(
 
     let http = crate::native::deploy::deployment_http_client(limits);
     let deployer = WorkerWorkloadDeployer::new(http, WranglerOutputLimits::default());
-    ctx.store(WorkerLocalDeployment::new(deployer, |_| {
+    let mut local = WorkerLocalDeployment::new(deployer, |_| {
         required_env("CLOUDFLARE_API_TOKEN")
             .map(Secret::new)
             .map_err(|_| {
@@ -562,18 +618,67 @@ pub(super) fn install_worker_deployer(
                     message: "CLOUDFLARE_API_TOKEN is required".into(),
                 })
             })
-    }));
+    });
+    if let Some(store) = secrets {
+        local = local.with_secrets(store);
+    }
+    ctx.store(local);
+}
+
+struct WorkloadEnvSecrets(BTreeMap<String, Secret>);
+
+impl WorkloadEnvSecrets {
+    fn from_env(names: &[String]) -> Result<Self, TaskError> {
+        let mut values = BTreeMap::new();
+        for name in names {
+            if name.eq_ignore_ascii_case("CLOUDFLARE_API_TOKEN") {
+                return Err(input(
+                    "the account management token cannot be a Worker secret",
+                ));
+            }
+            let value = std::env::var(name)
+                .ok()
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| {
+                    input(format!(
+                        "Worker secret {name} is missing or empty in the local environment"
+                    ))
+                })?;
+            values.insert(name.clone(), Secret::new(value));
+        }
+        Ok(Self(values))
+    }
+}
+
+impl SecretStore for WorkloadEnvSecrets {
+    fn get(
+        &self,
+        name: &str,
+        source: &SecretSource,
+    ) -> DeployFuture<'_, Result<Secret, DeployError>> {
+        let value = (*source == SecretSource::WorkerSecret)
+            .then(|| self.0.get(name).cloned())
+            .flatten();
+        let name = name.to_owned();
+        Box::pin(async move {
+            value.ok_or_else(|| DeployError::Auth {
+                message: format!("declared Worker secret {name} is unavailable"),
+            })
+        })
+    }
 }
 
 fn worker_builder(
     root: PathBuf,
     staging: PathBuf,
     limits: crate::shared::limits::SandboxLimits,
+    redacted_env: Vec<String>,
 ) -> crate::native::workload::WorkerBuild {
     use crate::native::workload::WorkerBuild;
     use crate::shared::error::SandboxError;
     let runner = Arc::new(WorkerCommands {
         output_limit: limits.max_error_message,
+        redacted_env,
     });
     WorkerBuild::new(move |ctx, project, target| {
         let runner = runner.clone();
@@ -597,6 +702,7 @@ fn worker_builder(
 
 struct WorkerCommands {
     output_limit: usize,
+    redacted_env: Vec<String>,
 }
 
 impl foundation_deployment_cloudflare::deploy::CommandRunner for WorkerCommands {
@@ -615,6 +721,7 @@ impl foundation_deployment_cloudflare::deploy::CommandRunner for WorkerCommands 
         use std::process::{Command, Stdio};
 
         let limit = self.output_limit as u64;
+        let redacted_env = self.redacted_env.clone();
         Box::pin(async move {
             crate::native::workload::background(move || {
                 if spec.stdin.is_some() {
@@ -632,6 +739,9 @@ impl foundation_deployment_cloudflare::deploy::CommandRunner for WorkerCommands 
                     .stdin(Stdio::null())
                     .stdout(Stdio::piped())
                     .stderr(Stdio::null());
+                for name in &redacted_env {
+                    command.env_remove(name);
+                }
                 if let Some(directory) = spec.cwd {
                     command.current_dir(directory);
                 }

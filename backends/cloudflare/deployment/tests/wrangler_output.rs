@@ -377,3 +377,79 @@ fn routes_stay_at_the_top_level_when_the_plan_builds_its_entry() {
     );
     assert!(config["build"].get("routes").is_none());
 }
+
+#[test]
+fn accepts_send_email_bindings_in_wrangler_metadata_and_renders_toml() {
+    let mut plan = plan();
+    plan.bindings.extend([
+        Binding::SendEmail {
+            name: "SEND_EMAIL".to_string(),
+            destination_address: None,
+            allowed_destination_addresses: Vec::new(),
+        },
+        Binding::SendEmail {
+            name: "ALERT_EMAIL".to_string(),
+            destination_address: Some("alerts@example.com".to_string()),
+            allowed_destination_addresses: Vec::new(),
+        },
+        Binding::SendEmail {
+            name: "TEAM_EMAIL".to_string(),
+            destination_address: None,
+            allowed_destination_addresses: vec![
+                "alice@example.com".to_string(),
+                "bob@example.com".to_string(),
+            ],
+        },
+    ]);
+
+    let config: toml::Table =
+        toml::from_str(&wrangler_toml(&plan)).expect("parse generated send_email wrangler.toml");
+    let send_email = config["send_email"]
+        .as_array()
+        .expect("send_email array in wrangler.toml");
+    assert_eq!(send_email.len(), 3);
+    assert_eq!(send_email[0]["name"].as_str(), Some("SEND_EMAIL"));
+    assert!(send_email[0].get("destination_address").is_none());
+    assert!(send_email[0].get("allowed_destination_addresses").is_none());
+    assert_eq!(send_email[1]["name"].as_str(), Some("ALERT_EMAIL"));
+    assert_eq!(
+        send_email[1]["destination_address"].as_str(),
+        Some("alerts@example.com")
+    );
+    assert!(send_email[1].get("allowed_destination_addresses").is_none());
+    assert_eq!(send_email[2]["name"].as_str(), Some("TEAM_EMAIL"));
+    assert!(send_email[2].get("destination_address").is_none());
+    assert_eq!(
+        send_email[2]["allowed_destination_addresses"]
+            .as_array()
+            .expect("allowed_destination_addresses array")
+            .iter()
+            .filter_map(toml::Value::as_str)
+            .collect::<Vec<_>>(),
+        vec!["alice@example.com", "bob@example.com"]
+    );
+
+    let mut wire_metadata = metadata();
+    wire_metadata["bindings"]
+        .as_array_mut()
+        .expect("the fixture bindings")
+        .extend([
+            json!({"name": "SEND_EMAIL", "type": "send_email"}),
+            json!({
+                "name": "ALERT_EMAIL",
+                "type": "send_email",
+                "destination_address": "alerts@example.com"
+            }),
+            json!({
+                "name": "TEAM_EMAIL",
+                "type": "send_email",
+                "allowed_destination_addresses": ["alice@example.com", "bob@example.com"]
+            }),
+        ]);
+    let fixture = Fixture::new(&dry_run(&wire_metadata));
+    let bundle = fixture
+        .prepare_for(plan, WranglerOutputLimits::default())
+        .expect("accept send_email bindings in Wrangler metadata");
+    assert_eq!(bundle.main_module, ENTRY);
+    fixture.clean();
+}

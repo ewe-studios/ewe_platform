@@ -422,3 +422,205 @@ async fn http_routes_cover_ownership_tenants_invitations_members_and_authorizati
         .expect("authorize after suspend");
     assert_eq!(auth_after.body["decision"], "denied");
 }
+
+#[valtron_test(threads = 4, timeout = 60000)]
+async fn ownership_routes_fail_closed_when_owner_email_is_missing_or_mismatched() {
+    // 1. Missing platform_owner_email fails closed on start and claim.
+    let (store_missing, ctx_missing, _clock_m, _dir_m) = new_migrated_store(900).await;
+    let email_stub_m = EmailStub::new();
+    let config_missing = Arc::new(
+        IdpConfig::new(ISSUER.to_string(), &ctx_missing)
+            .expect("config")
+            .with_dev_mode(true)
+            .with_platform_setup_secret(SETUP_SECRET),
+    );
+    let storage_missing = Arc::new(HandlerStorage::new(
+        Arc::clone(&store_missing),
+        MemoryStorage::new(),
+        ctx_missing.clone(),
+    ));
+    let core_missing = IdpHandlerCore::new(config_missing, storage_missing, ctx_missing.clone())
+        .with_email_sender(email_stub_m.sender());
+
+    let reg_m = core_missing
+        .dispatch(
+            &ctx_missing,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/dev/register",
+                Some(&serde_json::json!({
+                    "email": "anybody@platform.test",
+                    "password": PASSWORD,
+                })),
+                None,
+            ),
+        )
+        .await
+        .expect("register");
+    assert_eq!(reg_m.status, 200);
+    let login_m = core_missing
+        .dispatch(
+            &ctx_missing,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/oidc/authorize",
+                Some(&serde_json::json!({
+                    "email": "anybody@platform.test",
+                    "password": PASSWORD,
+                })),
+                None,
+            ),
+        )
+        .await
+        .expect("login");
+    let cookie_m = extract_session_cookie(&login_m);
+
+    let start_missing = core_missing
+        .dispatch(
+            &ctx_missing,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/start",
+                Some(&serde_json::json!({ "secret": SETUP_SECRET })),
+                Some(&cookie_m),
+            ),
+        )
+        .await;
+    assert!(matches!(
+        start_missing,
+        Err(IdpError::Forbidden(ref msg)) if msg.contains("owner email is not configured")
+    ));
+
+    let claim_missing = core_missing
+        .dispatch(
+            &ctx_missing,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/claim",
+                Some(&serde_json::json!({ "token": "any-token" })),
+                Some(&cookie_m),
+            ),
+        )
+        .await;
+    assert!(matches!(
+        claim_missing,
+        Err(IdpError::Forbidden(ref msg)) if msg.contains("owner email is not configured")
+    ));
+
+    // 2. Configured owner email rejects mismatched signed-in user on both start and claim.
+    let (store_cfg, ctx_cfg, _clock_c, _dir_c) = new_migrated_store(900).await;
+    let email_stub_c = EmailStub::new();
+    let config_cfg = Arc::new(
+        IdpConfig::new(ISSUER.to_string(), &ctx_cfg)
+            .expect("config")
+            .with_dev_mode(true)
+            .with_platform_setup_secret(SETUP_SECRET)
+            .with_platform_owner_email("owner@platform.test"),
+    );
+    let storage_cfg = Arc::new(HandlerStorage::new(
+        Arc::clone(&store_cfg),
+        MemoryStorage::new(),
+        ctx_cfg.clone(),
+    ));
+    let core_cfg = IdpHandlerCore::new(config_cfg, storage_cfg, ctx_cfg.clone())
+        .with_email_sender(email_stub_c.sender());
+
+    for email in ["owner@platform.test", "intruder@platform.test"] {
+        let reg = core_cfg
+            .dispatch(
+                &ctx_cfg,
+                &build_request(
+                    SimpleMethod::POST,
+                    "/auth/v1/dev/register",
+                    Some(&serde_json::json!({
+                        "email": email,
+                        "password": PASSWORD,
+                    })),
+                    None,
+                ),
+            )
+            .await
+            .expect("register");
+        assert_eq!(reg.status, 200);
+    }
+    let intruder_login = core_cfg
+        .dispatch(
+            &ctx_cfg,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/oidc/authorize",
+                Some(&serde_json::json!({
+                    "email": "intruder@platform.test",
+                    "password": PASSWORD,
+                })),
+                None,
+            ),
+        )
+        .await
+        .expect("intruder login");
+    let intruder_cookie = extract_session_cookie(&intruder_login);
+
+    let intruder_start = core_cfg
+        .dispatch(
+            &ctx_cfg,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/start",
+                Some(&serde_json::json!({ "secret": SETUP_SECRET })),
+                Some(&intruder_cookie),
+            ),
+        )
+        .await;
+    assert!(matches!(
+        intruder_start,
+        Err(IdpError::Forbidden(ref msg)) if msg.contains("does not match configured owner email")
+    ));
+
+    let owner_login = core_cfg
+        .dispatch(
+            &ctx_cfg,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/oidc/authorize",
+                Some(&serde_json::json!({
+                    "email": "owner@platform.test",
+                    "password": PASSWORD,
+                })),
+                None,
+            ),
+        )
+        .await
+        .expect("owner login");
+    let owner_cookie = extract_session_cookie(&owner_login);
+
+    let owner_start = core_cfg
+        .dispatch(
+            &ctx_cfg,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/start",
+                Some(&serde_json::json!({ "secret": SETUP_SECRET })),
+                Some(&owner_cookie),
+            ),
+        )
+        .await
+        .expect("owner start");
+    assert_eq!(owner_start.status, 200);
+    let token = email_stub_c.last_setup_token().expect("setup token");
+
+    let intruder_claim = core_cfg
+        .dispatch(
+            &ctx_cfg,
+            &build_request(
+                SimpleMethod::POST,
+                "/auth/v1/platform/ownership/claim",
+                Some(&serde_json::json!({ "token": token })),
+                Some(&intruder_cookie),
+            ),
+        )
+        .await;
+    assert!(matches!(
+        intruder_claim,
+        Err(IdpError::Forbidden(ref msg)) if msg.contains("does not match configured owner email")
+    ));
+}

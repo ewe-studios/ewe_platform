@@ -35,7 +35,7 @@ use foundation_ui_runtime::{
         typed_action_reference,
     },
 };
-use foundation_ui_wire::MountSurface;
+use foundation_ui_wire::{MountSurface, Platform};
 
 use super::{
     Category, Panel, Site,
@@ -181,6 +181,26 @@ impl Family for Navigation {
         }
         Ok(Update::Replace)
     }
+
+    fn change_mobile(
+        doc: &mut Document,
+        key: &str,
+        command: &str,
+    ) -> Result<Update, ErrorTrace<ActionError>> {
+        if key == "Sidebar" {
+            doc.panel_state.navigation.sidebar.change_mobile(command)?;
+            return Ok(Update::Replace);
+        }
+        Self::change(doc, key, command)
+    }
+}
+
+pub(super) fn render_sidebar<const SERVER: bool>(
+    doc: &Document,
+    ctx: &Ctx,
+    platform: Platform,
+) -> Html {
+    sidebar::render_for_platform::<SERVER>(&doc.panel_state.navigation.sidebar, ctx, platform)
 }
 
 fn b<const SERVER: bool>(key: &str, command: &str, label: impl Into<HtmlText>) -> Html {
@@ -503,6 +523,7 @@ fn apply_gesture<const SERVER: bool, S>(
     ctx: &Context,
     token: &str,
     event: &Interaction<S>,
+    mobile: bool,
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |doc, _| {
         if let Ok(site) = Site::for_panel(doc, "Sidebar") {
@@ -547,6 +568,8 @@ fn apply_gesture<const SERVER: bool, S>(
                     let sidebar = &mut doc.panel_state.navigation.sidebar;
                     if context {
                         sidebar.context = Some(route);
+                    } else if mobile {
+                        sidebar.change_mobile(route)?;
                     } else {
                         sidebar.change(route)?;
                     }
@@ -567,7 +590,23 @@ impl RenderPlatform for LocalGesture {
         reason = "The action queues its named update immediately"
     )]
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
-        apply_gesture::<false, _>(ctx, "", &event)
+        apply_gesture::<false, _>(ctx, "", &event, false)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named mobile update immediately"
+    )]
+    async fn mobile(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        apply_gesture::<false, _>(ctx, "", &event, true)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named desktop update immediately"
+    )]
+    async fn desktop(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
+        apply_gesture::<false, _>(ctx, "", &event, false)
     }
 }
 impl RenderPlatform for ServerGesture {
@@ -582,7 +621,23 @@ impl RenderPlatform for ServerGesture {
         reason = "The action queues its named update immediately"
     )]
     async fn web(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
-        apply_gesture::<true, _>(ctx, &event.state, &event)
+        apply_gesture::<true, _>(ctx, &event.state, &event, false)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named mobile update immediately"
+    )]
+    async fn mobile(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        apply_gesture::<true, _>(ctx, &event.state, &event, true)
+    }
+
+    #[expect(
+        clippy::unused_async_trait_impl,
+        reason = "The action queues its named desktop update immediately"
+    )]
+    async fn desktop(&self, ctx: &Context, event: Interaction<String>) -> ActionResult {
+        apply_gesture::<true, _>(ctx, &event.state, &event, false)
     }
 }
 

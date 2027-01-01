@@ -79,6 +79,43 @@ impl Default for ProviderMapping {
     }
 }
 
+impl ProviderMapping {
+    /// Claim mapping for Facebook Graph API `/me?fields=id,name,email`.
+    #[must_use]
+    pub fn facebook() -> Self {
+        Self {
+            email_field: "email".into(),
+            email_verified_field: "email_verified".into(),
+            name_field: "name".into(),
+            subject_field: "id".into(),
+            username_field: None,
+        }
+    }
+
+    /// Claim mapping for X API v2 `/2/users/me` responses wrapped in `data`.
+    #[must_use]
+    pub fn x() -> Self {
+        Self {
+            email_field: "data.email".into(),
+            email_verified_field: "data.email_verified".into(),
+            name_field: "data.name".into(),
+            subject_field: "data.id".into(),
+            username_field: Some("data.username".into()),
+        }
+    }
+}
+
+/// Default Google `OpenID` Connect (OIDC) issuer URL.
+pub const GOOGLE_DEFAULT_ISSUER: &str = "https://accounts.google.com";
+/// Default Facebook OAuth 2.0 dialog endpoint.
+pub const FACEBOOK_DEFAULT_AUTH_URL: &str = "https://www.facebook.com/v21.0/dialog/oauth";
+/// Default Facebook Graph API base URL.
+pub const FACEBOOK_DEFAULT_GRAPH_BASE: &str = "https://graph.facebook.com/v21.0";
+/// Default X OAuth 2.0 authorization endpoint.
+pub const X_DEFAULT_AUTH_URL: &str = "https://x.com/i/oauth2/authorize";
+/// Default X API base URL.
+pub const X_DEFAULT_API_BASE: &str = "https://api.x.com";
+
 /// A configured upstream identity provider.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpstreamProvider {
@@ -121,6 +158,149 @@ impl UpstreamProvider {
     pub fn has_endpoints(&self) -> bool {
         self.discovery_url.is_some()
             || (self.authorization_url.is_some() && self.token_url.is_some())
+    }
+
+    /// Build a Google OIDC provider preset using Google's production issuer.
+    #[must_use]
+    pub fn google(client_id: impl Into<String>) -> Self {
+        Self::google_with_issuer(client_id, GOOGLE_DEFAULT_ISSUER)
+    }
+
+    /// Build a Google OIDC provider preset using a custom issuer base URL.
+    #[must_use]
+    pub fn google_with_issuer(client_id: impl Into<String>, issuer_base: impl AsRef<str>) -> Self {
+        let base = issuer_base.as_ref().trim_end_matches('/');
+        Self {
+            id: "google".into(),
+            name: "Google".into(),
+            provider_type: ProviderType::Oidc,
+            client_id: client_id.into(),
+            client_secret_ciphertext: None,
+            encryption_key_id: "default".into(),
+            authorization_url: None,
+            token_url: None,
+            userinfo_url: None,
+            discovery_url: Some(format!("{base}/.well-known/openid-configuration")),
+            scopes: vec!["openid".into(), "email".into(), "profile".into()],
+            is_active: true,
+            mapping_config: ProviderMapping::default(),
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    /// Build a Facebook OAuth 2.0 provider preset using Facebook's production endpoints.
+    #[must_use]
+    pub fn facebook(client_id: impl Into<String>) -> Self {
+        let graph = FACEBOOK_DEFAULT_GRAPH_BASE.trim_end_matches('/');
+        Self {
+            id: "facebook".into(),
+            name: "Facebook".into(),
+            provider_type: ProviderType::Oauth2,
+            client_id: client_id.into(),
+            client_secret_ciphertext: None,
+            encryption_key_id: "default".into(),
+            authorization_url: Some(FACEBOOK_DEFAULT_AUTH_URL.into()),
+            token_url: Some(format!("{graph}/oauth/access_token")),
+            userinfo_url: Some(format!("{graph}/me?fields=id,name,email")),
+            discovery_url: None,
+            scopes: vec!["email".into(), "public_profile".into()],
+            is_active: true,
+            mapping_config: ProviderMapping::facebook(),
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    /// Build a Facebook OAuth 2.0 provider preset using a custom API base URL.
+    #[must_use]
+    pub fn facebook_with_base_url(client_id: impl Into<String>, api_base: impl AsRef<str>) -> Self {
+        let base = api_base.as_ref().trim_end_matches('/');
+        Self {
+            id: "facebook".into(),
+            name: "Facebook".into(),
+            provider_type: ProviderType::Oauth2,
+            client_id: client_id.into(),
+            client_secret_ciphertext: None,
+            encryption_key_id: "default".into(),
+            authorization_url: Some(format!("{base}/dialog/oauth")),
+            token_url: Some(format!("{base}/oauth/access_token")),
+            userinfo_url: Some(format!("{base}/me?fields=id,name,email")),
+            discovery_url: None,
+            scopes: vec!["email".into(), "public_profile".into()],
+            is_active: true,
+            mapping_config: ProviderMapping::facebook(),
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    /// Build an X OAuth 2.0 provider preset with mandatory PKCE S256.
+    #[must_use]
+    pub fn x(client_id: impl Into<String>) -> Self {
+        let api = X_DEFAULT_API_BASE.trim_end_matches('/');
+        Self {
+            id: "x".into(),
+            name: "X".into(),
+            provider_type: ProviderType::Oauth2,
+            client_id: client_id.into(),
+            client_secret_ciphertext: None,
+            encryption_key_id: "default".into(),
+            authorization_url: Some(X_DEFAULT_AUTH_URL.into()),
+            token_url: Some(format!("{api}/2/oauth2/token")),
+            userinfo_url: Some(format!(
+                "{api}/2/users/me?user.fields=id,name,username,confirmed_email"
+            )),
+            discovery_url: None,
+            scopes: vec!["users.read".into(), "tweet.read".into()],
+            is_active: true,
+            mapping_config: ProviderMapping::x(),
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    /// Build an X OAuth 2.0 provider preset using a custom API base URL.
+    #[must_use]
+    pub fn x_with_base_url(client_id: impl Into<String>, api_base: impl AsRef<str>) -> Self {
+        let base = api_base.as_ref().trim_end_matches('/');
+        Self {
+            id: "x".into(),
+            name: "X".into(),
+            provider_type: ProviderType::Oauth2,
+            client_id: client_id.into(),
+            client_secret_ciphertext: None,
+            encryption_key_id: "default".into(),
+            authorization_url: Some(format!("{base}/i/oauth2/authorize")),
+            token_url: Some(format!("{base}/2/oauth2/token")),
+            userinfo_url: Some(format!(
+                "{base}/2/users/me?user.fields=id,name,username,confirmed_email"
+            )),
+            discovery_url: None,
+            scopes: vec!["users.read".into(), "tweet.read".into()],
+            is_active: true,
+            mapping_config: ProviderMapping::x(),
+            created_at: 0,
+            updated_at: 0,
+        }
+    }
+
+    /// Build a legacy `twitter` alias preset backed by X OAuth 2.0 endpoints.
+    #[must_use]
+    pub fn twitter(client_id: impl Into<String>) -> Self {
+        let mut provider = Self::x(client_id);
+        provider.id = "twitter".into();
+        provider.name = "X".into();
+        provider
+    }
+
+    /// Build a legacy `twitter` alias preset using a custom API base URL.
+    #[must_use]
+    pub fn twitter_with_base_url(client_id: impl Into<String>, api_base: impl AsRef<str>) -> Self {
+        let mut provider = Self::x_with_base_url(client_id, api_base);
+        provider.id = "twitter".into();
+        provider.name = "X".into();
+        provider
     }
 }
 

@@ -129,7 +129,11 @@ impl<'a> From<&'a EmailAddress> for CfAddress<'a> {
     fn from(value: &'a EmailAddress) -> Self {
         Self {
             address: &value.email,
-            name: value.name.as_deref(),
+            name: value
+                .name
+                .as_deref()
+                .map(str::trim)
+                .filter(|name| !name.is_empty()),
         }
     }
 }

@@ -885,7 +885,7 @@ fn personal_project_checks_the_saved_access_app_and_policy_before_upload() {
                 plan,
                 worker_upload: scratch.path().join("no-worker-upload"),
                 secrets: Arc::new(NoSecrets),
-                engine,
+                engine: Some(engine),
                 http: api.client(),
                 limits: &SandboxLimits::default(),
             },

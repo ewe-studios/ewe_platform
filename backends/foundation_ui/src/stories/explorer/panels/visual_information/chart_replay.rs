@@ -4,7 +4,7 @@ use super::{
     chart_card, sample_actions, BarChart, BarFill, BarOrigin, BarValue, CartesianChart,
     ChartCategory, ChartSeries, Ctx, Html, Visuals,
 };
-use crate::components::charts::ChartReplayState;
+use crate::components::charts::{ChartEntrance, ChartReplayState};
 
 pub(crate) fn chart_toolbar<const SERVER: bool>(ctx: &Ctx) -> Html {
     let label = foundation_i18n::text!(ctx, "Replay");
@@ -20,40 +20,9 @@ pub(crate) fn chart_toolbar<const SERVER: bool>(ctx: &Ctx) -> Html {
 
 // Keep resting charts populated at generation zero and animate only after Replay.
 pub(super) fn animate(tree: &mut Html, generation: u64) {
-    ChartReplayState::with_generation(generation).animate(tree);
-    if generation == 0 {
-        strip_entrance(tree);
-    }
-}
-
-fn strip_entrance(node: &mut Html) {
-    if let Some((_, classes)) = node
-        .attributes
-        .iter_mut()
-        .find(|(key, _)| key.name() == Some("class"))
-    {
-        let filtered: Vec<&str> = classes
-            .as_ref()
-            .split_ascii_whitespace()
-            .filter(|class| {
-                !matches!(
-                    *class,
-                    "draw-cycle-0"
-                        | "draw-bottom"
-                        | "draw-top"
-                        | "draw-left"
-                        | "draw-right"
-                        | "draw-sweep"
-                        | "draw-radial"
-                        | "draw-reveal"
-                )
-            })
-            .collect();
-        *classes = filtered.join(" ").into();
-    }
-    for child in &mut node.children {
-        strip_entrance(child);
-    }
+    ChartReplayState::with_generation(generation)
+        .with_entrance(ChartEntrance::OnReplay)
+        .animate(tree);
 }
 
 pub(super) fn monthly(key: &str) -> Html {

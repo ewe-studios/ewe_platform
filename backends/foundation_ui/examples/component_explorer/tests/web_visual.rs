@@ -1,11 +1,9 @@
 //! Verify generated web theme Cascading Style Sheets (CSS) and headless browser captures.
 
-#[path = "../web/theme_css.rs"]
-mod theme_css;
-
 use std::collections::BTreeMap;
 
 use component_explorer::NATIVE_THEME_JSON;
+use foundation_ui::theme::css as theme_css;
 
 const SHELL_CSS: &str = include_str!("../web/shell.css");
 const EXPLORER_CSS: &str = include_str!("../web/explorer.css");
@@ -22,10 +20,10 @@ fn theme_manifest_parser_matches_serde_json() {
 #[test]
 fn explorer_css_matches_native_theme_generator() {
     let generated = theme_css::generate_explorer_css(NATIVE_THEME_JSON, SHELL_CSS)
-        .expect("Generate explorer.css from NATIVE_THEME_JSON and shell.css");
+        .expect("Generate explorer.css from NATIVE_THEME_JSON, components.css, and shell.css");
     assert_eq!(
         EXPLORER_CSS, generated,
-        "web/explorer.css drifted from NATIVE_THEME_JSON + web/shell.css"
+        "web/explorer.css drifted from NATIVE_THEME_JSON + web/shell.css + components.css"
     );
 }
 

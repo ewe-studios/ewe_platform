@@ -1,9 +1,12 @@
 //! Compare the project summary with different spacing and label positions.
 use super::{
-    input_error, sample_actions, ActionError, Ctx, DescriptionList, ErrorTrace, Html, Menu,
-    MenuCommand, MenuEntry, NonZeroUsize, Update, Visuals,
+    input_error, sample_actions, ActionError, Ctx, DescriptionList, ErrorTrace, Html, MenuCommand,
+    MenuEntry, NonZeroUsize, Update, Visuals,
 };
-use crate::components::visuals::DescriptionItem;
+use crate::components::{
+    menus::{MenuPopupPlacement, ToolbarMenu, ToolbarMenuState},
+    visuals::DescriptionItem,
+};
 
 const KEY: &str = "DescriptionList";
 const REPOSITORY: &str = "https://github.com/longbridge/gpui-kit";
@@ -25,10 +28,8 @@ impl Size {
         }
     }
 }
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Popup {
-    #[default]
-    Closed,
     Size,
     Options,
 }
@@ -38,35 +39,32 @@ pub(super) struct Gallery {
     vertical: bool,
     plain: bool,
     size: Size,
-    open: Popup,
+    open: ToolbarMenuState<Popup>,
 }
 
 impl Gallery {
     pub(super) fn change(&mut self, command: &str) -> Result<Update, ErrorTrace<ActionError>> {
-        let toggle = |choice| {
-            if self.open == choice {
-                Popup::Closed
-            } else {
-                choice
+        match command {
+            "size" => {
+                self.open.toggle(Popup::Size);
             }
-        };
-        self.open = match command {
-            "size" => toggle(Popup::Size),
-            "options" => toggle(Popup::Options),
+            "options" => {
+                self.open.toggle(Popup::Options);
+            }
             "repository-value" => return Ok(Update::None),
             _ => {
-                match (self.open, command) {
-                    (Popup::Options, "vertical") => self.vertical = !self.vertical,
-                    (Popup::Options, "bordered") => self.plain = !self.plain,
-                    (Popup::Size, "size-xsmall") => self.size = Size::XSmall,
-                    (Popup::Size, "size-small") => self.size = Size::Small,
-                    (Popup::Size, "size-medium") => self.size = Size::Medium,
-                    (Popup::Size, "size-large") => self.size = Size::Large,
+                match (self.open.open(), command) {
+                    (Some(Popup::Options), "vertical") => self.vertical = !self.vertical,
+                    (Some(Popup::Options), "bordered") => self.plain = !self.plain,
+                    (Some(Popup::Size), "size-xsmall") => self.size = Size::XSmall,
+                    (Some(Popup::Size), "size-small") => self.size = Size::Small,
+                    (Some(Popup::Size), "size-medium") => self.size = Size::Medium,
+                    (Some(Popup::Size), "size-large") => self.size = Size::Large,
                     _ => return Err(input_error("Choose a visible summary option")),
                 }
-                Popup::Closed
+                self.open.close();
             }
-        };
+        }
         Ok(Update::Replace)
     }
     fn menu<const SERVER: bool>(
@@ -93,7 +91,8 @@ impl Gallery {
                     sample_actions::action::<SERVER, Visuals>(),
                     sample_actions::value(KEY, command),
                 )
-                .with_checked(checked);
+                .with_checked(checked)
+                .with_utility_classes("accordion-option avatar-choice");
                 MenuEntry::Command(if SERVER {
                     item.with_action_state()
                 } else {
@@ -101,23 +100,15 @@ impl Gallery {
                 })
             })
             .collect();
-        let mut menu = Menu::new(
+        ToolbarMenu::new(
             format!("description-list-{key}-menu"),
             label,
             trigger,
             choices,
         )
-        .render(self.open == kind);
-        if let Some(entries) = menu.children.get_mut(1) {
-            for entry in &mut entries.children {
-                crate::stories::explorer::catalog::sample_class(entry, "accordion-option avatar-choice");
-            }
-            crate::stories::explorer::catalog::sample_class(
-                entries,
-                &format!("accordion-menu popup-anchor-description-list-{key} popup-top-right"),
-            );
-        }
-        menu
+        .with_popup_placement(MenuPopupPlacement::TopRight)
+        .with_popup_classes("accordion-menu")
+        .render(self.open.is_open(kind))
     }
     pub(super) fn render<const SERVER: bool>(&self, ctx: &Ctx) -> Html {
         let size_title = foundation_i18n::text!(ctx, "Size");

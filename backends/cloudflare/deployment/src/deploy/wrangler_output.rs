@@ -460,13 +460,40 @@ impl WranglerMetadata {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum WranglerBinding {
-    DurableObjectNamespace { name: String, class_name: String },
-    D1 { name: String, id: String },
-    KvNamespace { name: String, namespace_id: String },
-    R2Bucket { name: String, bucket_name: String },
-    Ai { name: String },
-    Service { name: String, service: String },
-    PlainText { name: String, text: String },
+    DurableObjectNamespace {
+        name: String,
+        class_name: String,
+    },
+    D1 {
+        name: String,
+        id: String,
+    },
+    KvNamespace {
+        name: String,
+        namespace_id: String,
+    },
+    R2Bucket {
+        name: String,
+        bucket_name: String,
+    },
+    Ai {
+        name: String,
+    },
+    Service {
+        name: String,
+        service: String,
+    },
+    PlainText {
+        name: String,
+        text: String,
+    },
+    SendEmail {
+        name: String,
+        #[serde(default)]
+        destination_address: Option<String>,
+        #[serde(default)]
+        allowed_destination_addresses: Option<Vec<String>>,
+    },
 }
 
 impl From<WranglerBinding> for Binding {
@@ -484,6 +511,15 @@ impl From<WranglerBinding> for Binding {
             WranglerBinding::Ai { name } => Self::Ai { name },
             WranglerBinding::Service { name, service } => Self::Service { name, service },
             WranglerBinding::PlainText { name, text } => Self::PlainText { name, value: text },
+            WranglerBinding::SendEmail {
+                name,
+                destination_address,
+                allowed_destination_addresses,
+            } => Self::SendEmail {
+                name,
+                destination_address,
+                allowed_destination_addresses: allowed_destination_addresses.unwrap_or_default(),
+            },
         }
     }
 }

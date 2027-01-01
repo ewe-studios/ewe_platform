@@ -11,6 +11,7 @@
 //!
 //! All async handlers call D1 JS Promises directly without valtron streams.
 
+use std::cell::RefCell;
 use std::sync::Arc;
 
 use argon2::{
@@ -25,7 +26,9 @@ use foundation_db::{
     core::storage_provider::{DataValue, SqlRow},
     D1WasmStorage, KeyValueStore, QueryStore, StorageBackend, StorageProvider,
 };
+use foundation_email::{CloudflareBindingEmailSender, EmailAddress, EmailMessage, EmailSender};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use url::Url;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
@@ -36,14 +39,119 @@ use web_sys;
 // ===========================================================================
 
 const SIGNING_KEY: &[u8; 32] = b"CHANGE-ME-TO-32-RANDOM-BYTES!!!!";
-const RP_NAME: &str = "CF Login App";
+const RP_NAME: &str = "Foundation Auth";
+const DEFAULT_EMAIL_FROM: &str = "auth@ewetumo.com";
 const DEFAULT_PASSKEY_NAME: &str = "Passkey";
-const CHALLENGE_ID_BYTES: usize = 32;
-const MIN_PASSWORD_LEN: usize = 6;
 const PASSKEY_REG_PREFIX: &str = "pk:reg:";
 const PASSKEY_AUTH_PREFIX: &str = "pk:auth:";
+const MAGIC_LINK_PREFIX: &str = "auth:ml:";
+const EMAIL_OTP_PREFIX: &str = "auth:otp:";
 const NOTICE_PASSWORD_SAVED: &str = "Password saved. You can sign in with email and password.";
 const NOTICE_ACCOUNT_CREATED: &str = "Account created. Sign in with your email and password.";
+
+/// Configuration for authentication token lengths, expiry times, and inbox limits.
+#[derive(Debug, Clone)]
+struct AppAuthConfig {
+    /// Minimum required password length for password accounts.
+    min_password_len: usize,
+    /// Number of random bytes used for WebAuthn challenge identifiers.
+    challenge_id_bytes: usize,
+    /// Number of random bytes used for single-use magic link tokens.
+    magic_link_token_bytes: usize,
+    /// Magic link lifetime in milliseconds (default: 15 minutes).
+    magic_link_ttl_ms: i64,
+    /// Six-digit email verification code lifetime in milliseconds (default: 10 minutes).
+    email_otp_ttl_ms: i64,
+    /// Maximum wrong verification attempts before a 6-digit code is invalidated.
+    email_otp_max_attempts: u32,
+    /// Maximum number of recent captured emails returned by the demo outbox endpoint.
+    outbox_max_items: i64,
+}
+
+impl Default for AppAuthConfig {
+    fn default() -> Self {
+        Self {
+            min_password_len: 6,
+            challenge_id_bytes: 32,
+            magic_link_token_bytes: 32,
+            magic_link_ttl_ms: 15 * 60 * 1000,
+            email_otp_ttl_ms: 10 * 60 * 1000,
+            email_otp_max_attempts: 5,
+            outbox_max_items: 50,
+        }
+    }
+}
+
+// ===========================================================================
+// Per-request Cloudflare SEND_EMAIL binding scope (single-threaded Wasm)
+// ===========================================================================
+
+thread_local! {
+    static CURRENT_SEND_EMAIL: RefCell<Option<JsValue>> = const { RefCell::new(None) };
+}
+
+/// Clears or restores the thread-local `SEND_EMAIL` binding when a request ends.
+struct SendEmailBindingGuard {
+    previous: Option<JsValue>,
+}
+
+impl SendEmailBindingGuard {
+    fn enter(binding: Option<JsValue>) -> Self {
+        let previous = CURRENT_SEND_EMAIL.with(|slot| slot.replace(binding));
+        Self { previous }
+    }
+}
+
+impl Drop for SendEmailBindingGuard {
+    fn drop(&mut self) {
+        let previous = self.previous.take();
+        CURRENT_SEND_EMAIL.with(|slot| {
+            *slot.borrow_mut() = previous;
+        });
+    }
+}
+
+fn extract_send_email_binding(env: &worker::Env) -> Option<JsValue> {
+    let env_js: &JsValue = env.as_ref();
+    let binding = js_sys::Reflect::get(env_js, &JsValue::from_str("SEND_EMAIL")).ok()?;
+    if binding.is_null() || binding.is_undefined() || !binding.is_object() {
+        return None;
+    }
+    Some(binding)
+}
+
+fn current_send_email_binding() -> Option<JsValue> {
+    CURRENT_SEND_EMAIL.with(|slot| slot.borrow().clone())
+}
+
+fn env_string(env: &worker::Env, name: &str) -> Option<String> {
+    env.secret(name)
+        .ok()
+        .map(|v| v.to_string())
+        .or_else(|| env.var(name).ok().map(|v| v.to_string()))
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+}
+
+async fn ensure_demo_outbox_column(
+    storage: &D1WasmStorage,
+    column_def: &str,
+) -> Result<(), String> {
+    let sql = format!("ALTER TABLE demo_outbox ADD COLUMN {column_def}");
+    match storage.execute(&sql, &[]).await {
+        Ok(_) => Ok(()),
+        Err(e) => {
+            let msg = e.to_string().to_ascii_lowercase();
+            if msg.contains("duplicate column") {
+                Ok(())
+            } else {
+                Err(format!(
+                    "demo_outbox column migration failed ({column_def}): {e}"
+                ))
+            }
+        }
+    }
+}
 
 // ===========================================================================
 // Lazy app initialization — runs once on first request (async).
@@ -53,11 +161,16 @@ struct LazyApp {
     session_mgr: Arc<SessionManager<CredentialStorage>>,
     storage: Arc<D1WasmStorage>,
     ctx: Ctx,
+    config: AppAuthConfig,
+    email_from: String,
 }
 
 static LAZY_APP: std::sync::OnceLock<Arc<LazyApp>> = std::sync::OnceLock::new();
 
-async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, String> {
+async fn get_or_init_app(
+    db: foundation_db::D1Database,
+    email_from: String,
+) -> Result<Arc<LazyApp>, String> {
     if let Some(app) = LAZY_APP.get() {
         return Ok(app.clone());
     }
@@ -71,6 +184,33 @@ async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, 
         .run_async(&foundation_db::EmptyFs::new(), &*storage)
         .await
         .map_err(|e| format!("migration failed: {e:?}"))?;
+
+    // Create the demo outbox table for captured magic links and 6-digit codes.
+    storage
+        .execute(
+            "CREATE TABLE IF NOT EXISTS demo_outbox ( \
+                id TEXT PRIMARY KEY, \
+                recipient TEXT NOT NULL, \
+                kind TEXT NOT NULL, \
+                subject TEXT NOT NULL, \
+                text_body TEXT NOT NULL, \
+                action_url TEXT, \
+                token_or_code TEXT, \
+                delivery_status TEXT NOT NULL DEFAULT 'captured', \
+                delivery_error TEXT, \
+                created_at INTEGER NOT NULL \
+            )",
+            &[],
+        )
+        .await
+        .map_err(|e| format!("demo_outbox init failed: {e:?}"))?;
+
+    ensure_demo_outbox_column(
+        storage.as_ref(),
+        "delivery_status TEXT NOT NULL DEFAULT 'captured'",
+    )
+    .await?;
+    ensure_demo_outbox_column(storage.as_ref(), "delivery_error TEXT").await?;
 
     // All SessionManager async calls go through StorageProvider to the D1 JS API.
     let provider = StorageProvider::new(StorageBackend::D1Wasm {
@@ -90,18 +230,23 @@ async fn get_or_init_app(db: foundation_db::D1Database) -> Result<Arc<LazyApp>, 
 
     // Build the host context once so ceremonies use injected clock and entropy.
     let ctx = Ctx::try_host().map_err(|e| format!("host context failed: {e:?}"))?;
-    let session_mgr = SessionManager::new(cred_storage, Default::default(), SIGNING_KEY, ctx.clone())
-        .map_err(|e| format!("session manager init failed: {e:?}"))?;
+    let session_mgr =
+        SessionManager::new(cred_storage, Default::default(), SIGNING_KEY, ctx.clone())
+            .map_err(|e| format!("session manager init failed: {e:?}"))?;
 
     let app = Arc::new(LazyApp {
         session_mgr: Arc::new(session_mgr),
         storage,
         ctx,
+        config: AppAuthConfig::default(),
+        email_from,
     });
 
-    LAZY_APP
-        .set(Arc::clone(&app))
-        .map_err(|_| "concurrent init".to_string())?;
+    if LAZY_APP.set(Arc::clone(&app)).is_err() {
+        if let Some(existing) = LAZY_APP.get() {
+            return Ok(Arc::clone(existing));
+        }
+    }
     Ok(app)
 }
 
@@ -146,6 +291,46 @@ struct StoredPendingAuthentication {
     user_id: String,
     email: String,
     pending: webauthn::PendingAuthentication,
+}
+
+#[derive(Debug, Deserialize)]
+struct PasskeyDeleteRequest {
+    id: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct MagicLinkRequestPayload {
+    email: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct MagicLinkVerifyPayload {
+    token: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct EmailOtpRequestPayload {
+    email: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct EmailOtpVerifyPayload {
+    email: String,
+    code: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct StoredMagicLink {
+    email: String,
+    expires_at_ms: i64,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct StoredEmailOtp {
+    email: String,
+    code_hash: String,
+    expires_at_ms: i64,
+    attempts: u32,
 }
 
 #[derive(Debug)]
@@ -195,7 +380,9 @@ fn html_response(body: &str, status: u16) -> web_sys::Response {
     let init = web_sys::ResponseInit::new();
     init.set_status(status);
     let headers = web_sys::Headers::new().unwrap();
-    headers.set("Content-Type", "text/html; charset=utf-8").unwrap();
+    headers
+        .set("Content-Type", "text/html; charset=utf-8")
+        .unwrap();
     init.set_headers(&headers);
     web_sys::Response::new_with_opt_str_and_init(Some(body), &init).unwrap()
 }
@@ -237,15 +424,70 @@ fn build_webauthn_config(req_url: &Url) -> Result<webauthn::WebAuthnConfig, Stri
     Ok(config)
 }
 
-fn random_challenge_id(ctx: &Ctx) -> Result<String, String> {
+fn random_token(ctx: &Ctx, byte_len: usize) -> Result<String, String> {
     let env = ctx
         .require_env()
         .map_err(|e| format!("missing entropy context: {e}"))?;
-    let mut bytes = [0u8; CHALLENGE_ID_BYTES];
+    let mut bytes = vec![0u8; byte_len];
     env.entropy()
         .fill(&mut bytes)
         .map_err(|e| format!("entropy fill failed: {e}"))?;
     Ok(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+fn random_six_digit_code(ctx: &Ctx) -> Result<String, String> {
+    let env = ctx
+        .require_env()
+        .map_err(|e| format!("missing entropy context: {e}"))?;
+    let limit = u32::MAX - (u32::MAX % 1_000_000);
+    loop {
+        let mut bytes = [0u8; 4];
+        env.entropy()
+            .fill(&mut bytes)
+            .map_err(|e| format!("entropy fill failed: {e}"))?;
+        let raw = u32::from_be_bytes(bytes);
+        if raw < limit {
+            return Ok(format!("{:06}", raw % 1_000_000));
+        }
+    }
+}
+
+fn sha256_hex(input: &[u8]) -> String {
+    let digest = Sha256::digest(input);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}
+
+fn normalize_email(raw: &str) -> Option<String> {
+    let email = raw.trim().to_lowercase();
+    if email.is_empty() || !email.contains('@') || email.starts_with('@') || email.ends_with('@') {
+        return None;
+    }
+    Some(email)
+}
+
+fn redirect_response_with_cookies(
+    location: &str,
+    body: &str,
+    set_cookies: &[String],
+) -> web_sys::Response {
+    let init = web_sys::ResponseInit::new();
+    init.set_status(302);
+    let headers = web_sys::Headers::new().unwrap();
+    headers.set("Location", location).unwrap();
+    for cookie in set_cookies {
+        headers.append("Set-Cookie", cookie).unwrap();
+    }
+    init.set_headers(&headers);
+    web_sys::Response::new_with_opt_str_and_init(Some(body), &init).unwrap()
+}
+
+fn random_challenge_id(ctx: &Ctx, byte_len: usize) -> Result<String, String> {
+    random_token(ctx, byte_len)
 }
 
 fn random_uuid(ctx: &Ctx) -> Result<String, String> {
@@ -309,7 +551,10 @@ fn row_to_passkey(row: &SqlRow) -> Result<PasskeyRecord, String> {
 
 async fn user_exists_async(storage: &D1WasmStorage, email: &str) -> Result<bool, String> {
     let rows = storage
-        .query("SELECT 1 FROM users WHERE email = ?", &[DataValue::Text(email.to_string())])
+        .query(
+            "SELECT 1 FROM users WHERE email = ?",
+            &[DataValue::Text(email.to_string())],
+        )
         .await
         .map_err(|e| format!("query failed: {e:?}"))?
         .collect_all()
@@ -318,7 +563,10 @@ async fn user_exists_async(storage: &D1WasmStorage, email: &str) -> Result<bool,
     Ok(!rows.is_empty())
 }
 
-async fn find_user_id_by_email(storage: &D1WasmStorage, email: &str) -> Result<Option<String>, String> {
+async fn find_user_id_by_email(
+    storage: &D1WasmStorage,
+    email: &str,
+) -> Result<Option<String>, String> {
     let rows = storage
         .query(
             "SELECT id FROM users WHERE email = ?",
@@ -551,21 +799,45 @@ fn render_html_template(source: &str, ctx: minijinja::Value) -> String {
     tmpl.render(ctx).unwrap()
 }
 
-fn render_register(error: Option<&str>, password_tab: bool) -> String {
+fn resolve_auth_tab(req_url: &Url) -> &'static str {
+    match query_param(req_url, "tab").as_deref() {
+        Some("passkey" | "passkeys") => "passkey",
+        Some("magic-link" | "magic_link") => "magic-link",
+        Some("email-otp" | "email_otp" | "otp" | "code") => "email-otp",
+        _ => "password",
+    }
+}
+
+fn render_register(error: Option<&str>, active_tab: &str) -> String {
     let ctx = minijinja::context! {
         error => error.unwrap_or(""),
-        password_tab => password_tab || error.is_some(),
+        active_tab => active_tab,
     };
     render_html_template(REGISTER_HTML, ctx)
 }
 
-fn render_login(error: Option<&str>, notice: Option<&str>, password_tab: bool) -> String {
+fn render_login(error: Option<&str>, notice: Option<&str>, active_tab: &str) -> String {
     let ctx = minijinja::context! {
         error => error.unwrap_or(""),
         notice => notice.unwrap_or(""),
-        password_tab => password_tab || error.is_some(),
+        active_tab => active_tab,
     };
     render_html_template(LOGIN_HTML, ctx)
+}
+
+fn compute_user_initials(email: &str) -> String {
+    let initials: String = email
+        .trim()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .take(2)
+        .collect::<String>()
+        .to_uppercase();
+    if initials.is_empty() {
+        "FA".to_string()
+    } else {
+        initials
+    }
 }
 
 fn render_dashboard(
@@ -574,8 +846,10 @@ fn render_dashboard(
     password_error: Option<&str>,
     password_notice: Option<&str>,
 ) -> String {
+    let user_initials = compute_user_initials(user);
     let ctx = minijinja::context! {
         user => user,
+        user_initials => user_initials,
         has_password => has_password,
         password_error => password_error.unwrap_or(""),
         password_notice => password_notice.unwrap_or(""),
@@ -731,6 +1005,10 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
     console_error_panic_hook::set_once();
     console_log::init_with_level(log::Level::Debug).ok();
 
+    let send_email_binding = extract_send_email_binding(&env);
+    let email_binding_configured = send_email_binding.is_some();
+    let _send_email_guard = SendEmailBindingGuard::enter(send_email_binding);
+
     let d1_db = match env.d1("DB") {
         Ok(db) => db,
         Err(e) => {
@@ -739,8 +1017,10 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
         }
     };
     let db: foundation_db::D1Database = d1_db.into();
+    let email_from =
+        env_string(&env, "EMAIL_FROM").unwrap_or_else(|| DEFAULT_EMAIL_FROM.to_string());
 
-    let app = match get_or_init_app(db).await {
+    let app = match get_or_init_app(db, email_from).await {
         Ok(a) => a,
         Err(e) => {
             log::error!("App init failed: {:?}", e);
@@ -760,26 +1040,45 @@ pub async fn fetch(req: web_sys::Request, env: worker::Env) -> web_sys::Response
     let method = req.method();
 
     match (method.as_str(), path) {
-        ("GET", "/") => handle_home(&app, &req),
+        ("GET", "/") => handle_home(&app, &req).await,
         ("GET", "/register") => handle_get_register(&req_url),
         ("POST", "/register") => handle_post_register(&app, &req).await,
-        ("GET", "/login") => handle_get_login(&req_url),
+        ("GET", "/login") => handle_get_login(&app, &req_url).await,
         ("POST", "/login") => handle_post_login(&app, &req).await,
         ("GET", "/dashboard") => handle_dashboard(&app, &req, &req_url).await,
         ("POST", "/account/password") => handle_post_account_password(&app, &req, &req_url).await,
+        ("POST", "/auth/magic-link/request") => {
+            handle_magic_link_request(&app, &req, &req_url).await
+        }
+        ("POST", "/auth/magic-link/verify") => handle_magic_link_verify(&app, &req).await,
+        ("POST", "/auth/email-otp/request") => handle_email_otp_request(&app, &req).await,
+        ("POST", "/auth/email-otp/verify") => handle_email_otp_verify(&app, &req).await,
+        ("GET", "/api/demo/health") => handle_demo_health(&app, email_binding_configured),
+        ("GET", "/api/demo/outbox") => handle_demo_outbox(&app, &req_url).await,
         ("POST", "/api/note") => handle_save_note(&app, &req).await,
         ("GET", "/api/note") => handle_get_note(&app, &req).await,
-        ("POST", "/api/passkey/register/start") => {
-            handle_passkey_register_start(&app, &req, &req_url).await
-        }
-        ("POST", "/api/passkey/register/finish") => {
-            handle_passkey_register_finish(&app, &req, &req_url).await
-        }
-        ("POST", "/api/passkey/login/start") => {
+        (
+            "POST",
+            "/api/passkey/register/start"
+            | "/passkey/register/start"
+            | "/api/passkey/add/start"
+            | "/passkey/add/start",
+        ) => handle_passkey_register_start(&app, &req, &req_url).await,
+        (
+            "POST",
+            "/api/passkey/register/finish"
+            | "/passkey/register/finish"
+            | "/api/passkey/add/finish"
+            | "/passkey/add/finish",
+        ) => handle_passkey_register_finish(&app, &req, &req_url).await,
+        ("POST", "/api/passkey/login/start" | "/passkey/login/start") => {
             handle_passkey_login_start(&app, &req, &req_url).await
         }
-        ("POST", "/api/passkey/login/finish") => {
+        ("POST", "/api/passkey/login/finish" | "/passkey/login/finish") => {
             handle_passkey_login_finish(&app, &req, &req_url).await
+        }
+        ("POST", "/api/passkey/delete" | "/passkey/delete") => {
+            handle_passkey_delete(&app, &req, &req_url).await
         }
         ("GET", "/api/passkeys") => handle_list_passkeys(&app, &req).await,
         ("GET", "/logout") => handle_logout(&app, &req).await,
@@ -800,7 +1099,10 @@ async fn handle_passkey_register_start(
     let payload: PasskeyRegisterStartRequest = match serde_json::from_str(&body_text) {
         Ok(p) => p,
         Err(e) => {
-            return json_response(&serde_json::json!({ "error": format!("invalid JSON: {e}") }), 400);
+            return json_response(
+                &serde_json::json!({ "error": format!("invalid JSON: {e}") }),
+                400,
+            );
         }
     };
 
@@ -869,15 +1171,16 @@ async fn handle_passkey_register_start(
         name: email.clone(),
         display_name: email.clone(),
     };
-    let (options, pending) = match webauthn::start_registration(&config, &user, &exclude_ids, &app.ctx) {
-        Ok(result) => result,
-        Err(e) => {
-            log::error!("start_registration failed: {}", e);
-            return json_response(&serde_json::json!({ "error": e.to_string() }), 400);
-        }
-    };
+    let (options, pending) =
+        match webauthn::start_registration(&config, &user, &exclude_ids, &app.ctx) {
+            Ok(result) => result,
+            Err(e) => {
+                log::error!("start_registration failed: {}", e);
+                return json_response(&serde_json::json!({ "error": e.to_string() }), 400);
+            }
+        };
 
-    let challenge_id = match random_challenge_id(&app.ctx) {
+    let challenge_id = match random_challenge_id(&app.ctx, app.config.challenge_id_bytes) {
         Ok(id) => id,
         Err(e) => return json_response(&serde_json::json!({ "error": e }), 500),
     };
@@ -891,7 +1194,10 @@ async fn handle_passkey_register_start(
     };
     if let Err(e) = KeyValueStore::set(app.storage.as_ref(), &kv_key, stored).await {
         log::error!("Failed to store pending registration: {:?}", e);
-        return json_response(&serde_json::json!({ "error": "failed to store challenge" }), 500);
+        return json_response(
+            &serde_json::json!({ "error": "failed to store challenge" }),
+            500,
+        );
     }
 
     json_response(
@@ -912,32 +1218,41 @@ async fn handle_passkey_register_finish(
     let payload: PasskeyRegisterFinishRequest = match serde_json::from_str(&body_text) {
         Ok(p) => p,
         Err(e) => {
-            return json_response(&serde_json::json!({ "error": format!("invalid JSON: {e}") }), 400);
+            return json_response(
+                &serde_json::json!({ "error": format!("invalid JSON: {e}") }),
+                400,
+            );
         }
     };
 
     let challenge_id = payload.challenge_id.trim();
     if challenge_id.is_empty() {
-        return json_response(&serde_json::json!({ "error": "challenge_id is required" }), 400);
+        return json_response(
+            &serde_json::json!({ "error": "challenge_id is required" }),
+            400,
+        );
     }
 
     // Consume the challenge atomically before verification to stop replays.
     let kv_key = format!("{PASSKEY_REG_PREFIX}{challenge_id}");
-    let stored_pending = match KeyValueStore::take::<StoredPendingRegistration>(
-        app.storage.as_ref(),
-        &kv_key,
-    )
-    .await
-    {
-        Ok(Some(value)) => value,
-        Ok(None) => {
-            return json_response(&serde_json::json!({ "error": "invalid or expired challenge" }), 401);
-        }
-        Err(e) => {
-            log::error!("Failed to consume pending registration: {:?}", e);
-            return json_response(&serde_json::json!({ "error": "challenge lookup failed" }), 500);
-        }
-    };
+    let stored_pending =
+        match KeyValueStore::take::<StoredPendingRegistration>(app.storage.as_ref(), &kv_key).await
+        {
+            Ok(Some(value)) => value,
+            Ok(None) => {
+                return json_response(
+                    &serde_json::json!({ "error": "invalid or expired challenge" }),
+                    401,
+                );
+            }
+            Err(e) => {
+                log::error!("Failed to consume pending registration: {:?}", e);
+                return json_response(
+                    &serde_json::json!({ "error": "challenge lookup failed" }),
+                    500,
+                );
+            }
+        };
 
     let config = match build_webauthn_config(req_url) {
         Ok(c) => c,
@@ -985,7 +1300,10 @@ async fn handle_passkey_register_finish(
         Ok(result) => result,
         Err(e) => {
             log::error!("Session creation failed: {:?}", e);
-            return json_response(&serde_json::json!({ "error": "session creation failed" }), 500);
+            return json_response(
+                &serde_json::json!({ "error": "session creation failed" }),
+                500,
+            );
         }
     };
 
@@ -1012,7 +1330,10 @@ async fn handle_passkey_login_start(
     let payload: PasskeyLoginStartRequest = match serde_json::from_str(&body_text) {
         Ok(p) => p,
         Err(e) => {
-            return json_response(&serde_json::json!({ "error": format!("invalid JSON: {e}") }), 400);
+            return json_response(
+                &serde_json::json!({ "error": format!("invalid JSON: {e}") }),
+                400,
+            );
         }
     };
 
@@ -1024,7 +1345,10 @@ async fn handle_passkey_login_start(
     let user_id = match find_user_id_by_email(&app.storage, &email).await {
         Ok(Some(id)) => id,
         Ok(None) => {
-            return json_response(&serde_json::json!({ "error": "no passkeys found for email" }), 404);
+            return json_response(
+                &serde_json::json!({ "error": "no passkeys found for email" }),
+                404,
+            );
         }
         Err(e) => {
             log::error!("User lookup failed: {}", e);
@@ -1040,7 +1364,10 @@ async fn handle_passkey_login_start(
         }
     };
     if passkeys.is_empty() {
-        return json_response(&serde_json::json!({ "error": "no passkeys found for email" }), 404);
+        return json_response(
+            &serde_json::json!({ "error": "no passkeys found for email" }),
+            404,
+        );
     }
 
     let config = match build_webauthn_config(req_url) {
@@ -1057,7 +1384,7 @@ async fn handle_passkey_login_start(
         }
     };
 
-    let challenge_id = match random_challenge_id(&app.ctx) {
+    let challenge_id = match random_challenge_id(&app.ctx, app.config.challenge_id_bytes) {
         Ok(id) => id,
         Err(e) => return json_response(&serde_json::json!({ "error": e }), 500),
     };
@@ -1070,7 +1397,10 @@ async fn handle_passkey_login_start(
     };
     if let Err(e) = KeyValueStore::set(app.storage.as_ref(), &kv_key, stored).await {
         log::error!("Failed to store pending authentication: {:?}", e);
-        return json_response(&serde_json::json!({ "error": "failed to store challenge" }), 500);
+        return json_response(
+            &serde_json::json!({ "error": "failed to store challenge" }),
+            500,
+        );
     }
 
     json_response(
@@ -1091,32 +1421,42 @@ async fn handle_passkey_login_finish(
     let payload: PasskeyLoginFinishRequest = match serde_json::from_str(&body_text) {
         Ok(p) => p,
         Err(e) => {
-            return json_response(&serde_json::json!({ "error": format!("invalid JSON: {e}") }), 400);
+            return json_response(
+                &serde_json::json!({ "error": format!("invalid JSON: {e}") }),
+                400,
+            );
         }
     };
 
     let challenge_id = payload.challenge_id.trim();
     if challenge_id.is_empty() {
-        return json_response(&serde_json::json!({ "error": "challenge_id is required" }), 400);
+        return json_response(
+            &serde_json::json!({ "error": "challenge_id is required" }),
+            400,
+        );
     }
 
     // Consume the challenge atomically before verification to stop replays.
     let kv_key = format!("{PASSKEY_AUTH_PREFIX}{challenge_id}");
-    let stored_pending = match KeyValueStore::take::<StoredPendingAuthentication>(
-        app.storage.as_ref(),
-        &kv_key,
-    )
-    .await
-    {
-        Ok(Some(value)) => value,
-        Ok(None) => {
-            return json_response(&serde_json::json!({ "error": "invalid or expired challenge" }), 401);
-        }
-        Err(e) => {
-            log::error!("Failed to consume pending authentication: {:?}", e);
-            return json_response(&serde_json::json!({ "error": "challenge lookup failed" }), 500);
-        }
-    };
+    let stored_pending =
+        match KeyValueStore::take::<StoredPendingAuthentication>(app.storage.as_ref(), &kv_key)
+            .await
+        {
+            Ok(Some(value)) => value,
+            Ok(None) => {
+                return json_response(
+                    &serde_json::json!({ "error": "invalid or expired challenge" }),
+                    401,
+                );
+            }
+            Err(e) => {
+                log::error!("Failed to consume pending authentication: {:?}", e);
+                return json_response(
+                    &serde_json::json!({ "error": "challenge lookup failed" }),
+                    500,
+                );
+            }
+        };
 
     let cred_id_b64 = payload
         .credential
@@ -1126,7 +1466,10 @@ async fn handle_passkey_login_finish(
     let credential_id = match URL_SAFE_NO_PAD.decode(cred_id_b64) {
         Ok(bytes) => bytes,
         Err(_) => {
-            return json_response(&serde_json::json!({ "error": "invalid credential id" }), 401);
+            return json_response(
+                &serde_json::json!({ "error": "invalid credential id" }),
+                401,
+            );
         }
     };
 
@@ -1151,7 +1494,10 @@ async fn handle_passkey_login_finish(
         Ok(key) => key,
         Err(e) => {
             log::error!("Stored passkey key parse failed: {}", e);
-            return json_response(&serde_json::json!({ "error": "stored passkey is invalid" }), 500);
+            return json_response(
+                &serde_json::json!({ "error": "stored passkey is invalid" }),
+                500,
+            );
         }
     };
     let stored_cred = webauthn::StoredCredential {
@@ -1181,7 +1527,9 @@ async fn handle_passkey_login_finish(
     };
 
     let used_at_ms = now_millis(&app.ctx);
-    if let Err(e) = update_passkey_usage(&app.storage, &passkey.id, verified.sign_count, used_at_ms).await {
+    if let Err(e) =
+        update_passkey_usage(&app.storage, &passkey.id, verified.sign_count, used_at_ms).await
+    {
         log::error!("Failed to update passkey counter: {}", e);
         return json_response(&serde_json::json!({ "error": e }), 500);
     }
@@ -1194,7 +1542,10 @@ async fn handle_passkey_login_finish(
         Ok(result) => result,
         Err(e) => {
             log::error!("Session creation failed: {:?}", e);
-            return json_response(&serde_json::json!({ "error": "session creation failed" }), 500);
+            return json_response(
+                &serde_json::json!({ "error": "session creation failed" }),
+                500,
+            );
         }
     };
 
@@ -1248,29 +1599,574 @@ async fn handle_list_passkeys(app: &LazyApp, req: &web_sys::Request) -> web_sys:
     }
 }
 
+async fn handle_passkey_delete(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    req_url: &Url,
+) -> web_sys::Response {
+    if !is_same_origin(req, req_url) {
+        return json_response(
+            &serde_json::json!({ "error": "cross-origin request rejected" }),
+            403,
+        );
+    }
+
+    let Some(session) = authenticate_session(app, req).await else {
+        return json_response(&serde_json::json!({ "error": "not authenticated" }), 401);
+    };
+
+    let body_text = read_body_text(req).await;
+    let payload: PasskeyDeleteRequest = match serde_json::from_str(&body_text) {
+        Ok(p) => p,
+        Err(e) => {
+            return json_response(
+                &serde_json::json!({ "error": format!("invalid JSON: {e}") }),
+                400,
+            );
+        }
+    };
+
+    let passkey_id = payload.id.trim();
+    if passkey_id.is_empty() {
+        return json_response(
+            &serde_json::json!({ "error": "passkey id is required" }),
+            400,
+        );
+    }
+
+    let Some(user_id) = (match find_user_id_by_email(&app.storage, &session.user_id).await {
+        Ok(id) => id,
+        Err(e) => {
+            log::error!("User lookup failed: {}", e);
+            return json_response(&serde_json::json!({ "error": e }), 500);
+        }
+    }) else {
+        return json_response(&serde_json::json!({ "error": "passkey not found" }), 404);
+    };
+
+    match app
+        .storage
+        .execute(
+            "DELETE FROM passkeys WHERE id = ? AND user_id = ?",
+            &[
+                DataValue::Text(passkey_id.to_string()),
+                DataValue::Text(user_id),
+            ],
+        )
+        .await
+    {
+        Ok(affected) if affected > 0 => json_response(
+            &serde_json::json!({
+                "ok": true,
+                "deleted_id": passkey_id,
+            }),
+            200,
+        ),
+        Ok(_) => json_response(&serde_json::json!({ "error": "passkey not found" }), 404),
+        Err(e) => {
+            log::error!("Delete passkey failed: {:?}", e);
+            json_response(
+                &serde_json::json!({ "error": "failed to delete passkey" }),
+                500,
+            )
+        }
+    }
+}
+
+// ===========================================================================
+// Demo Outbox, Magic Link, and Email OTP handlers (async)
+// ===========================================================================
+
+fn handle_demo_health(app: &LazyApp, email_binding_configured: bool) -> web_sys::Response {
+    json_response(
+        &serde_json::json!({
+            "status": "ok",
+            "database": "d1",
+            "email_binding_configured": email_binding_configured,
+            "email_from": app.email_from,
+        }),
+        200,
+    )
+}
+
+async fn insert_demo_outbox_email(
+    app: &LazyApp,
+    recipient: &str,
+    kind: &str,
+    subject: &str,
+    text_body: &str,
+    action_url: Option<&str>,
+    token_or_code: Option<&str>,
+) -> Result<String, String> {
+    let id = random_uuid(&app.ctx)?;
+    let created_at = now_millis(&app.ctx);
+    let action_val = match action_url {
+        Some(url) => DataValue::Text(url.to_string()),
+        None => DataValue::Null,
+    };
+    let token_val = match token_or_code {
+        Some(val) => DataValue::Text(val.to_string()),
+        None => DataValue::Null,
+    };
+    app.storage
+        .execute(
+            "INSERT INTO demo_outbox (id, recipient, kind, subject, text_body, action_url, token_or_code, delivery_status, delivery_error, created_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'captured', NULL, ?)",
+            &[
+                DataValue::Text(id.clone()),
+                DataValue::Text(recipient.to_string()),
+                DataValue::Text(kind.to_string()),
+                DataValue::Text(subject.to_string()),
+                DataValue::Text(text_body.to_string()),
+                action_val,
+                token_val,
+                DataValue::Integer(created_at),
+            ],
+        )
+        .await
+        .map_err(|e| format!("demo_outbox insert failed: {e:?}"))?;
+
+    let cf_sender = current_send_email_binding().map(CloudflareBindingEmailSender::new);
+    if let Some(cf_sender) = cf_sender {
+        let message = EmailMessage::new(
+            EmailAddress::new(app.email_from.clone()),
+            [EmailAddress::new(recipient.to_string())],
+            subject.to_string(),
+        )
+        .with_text(text_body.to_string());
+        let (delivery_status, delivery_error) = match cf_sender.send(&message, &app.ctx).await {
+            Ok(_) => ("sent", DataValue::Null),
+            Err(err) => {
+                let err_msg = err.to_string();
+                log::warn!(
+                    "Cloudflare SEND_EMAIL forward failed (outbox still captured): {err_msg}"
+                );
+                ("failed", DataValue::Text(err_msg))
+            }
+        };
+        if let Err(err) = app
+            .storage
+            .execute(
+                "UPDATE demo_outbox SET delivery_status = ?, delivery_error = ? WHERE id = ?",
+                &[
+                    DataValue::Text(delivery_status.to_string()),
+                    delivery_error,
+                    DataValue::Text(id.clone()),
+                ],
+            )
+            .await
+        {
+            log::warn!("Failed to record delivery status in demo_outbox for {id}: {err}");
+        }
+    }
+
+    Ok(id)
+}
+
+async fn handle_demo_outbox(app: &LazyApp, req_url: &Url) -> web_sys::Response {
+    let email_filter = query_param(req_url, "email").and_then(|raw| normalize_email(&raw));
+    let stream = match email_filter {
+        Some(ref email) => {
+            app.storage
+                .query(
+                    "SELECT id, recipient, kind, subject, text_body, action_url, token_or_code, delivery_status, delivery_error, created_at \
+                     FROM demo_outbox WHERE recipient = ? ORDER BY created_at DESC, id DESC LIMIT ?",
+                    &[
+                        DataValue::Text(email.clone()),
+                        DataValue::Integer(app.config.outbox_max_items),
+                    ],
+                )
+                .await
+        }
+        None => {
+            app.storage
+                .query(
+                    "SELECT id, recipient, kind, subject, text_body, action_url, token_or_code, delivery_status, delivery_error, created_at \
+                     FROM demo_outbox ORDER BY created_at DESC, id DESC LIMIT ?",
+                    &[DataValue::Integer(app.config.outbox_max_items)],
+                )
+                .await
+        }
+    };
+
+    let rows = match stream {
+        Ok(s) => match s.collect_all().await {
+            Ok(r) => r,
+            Err(e) => {
+                log::error!("Outbox collect failed: {:?}", e);
+                return json_response(
+                    &serde_json::json!({ "error": "failed to read outbox" }),
+                    500,
+                );
+            }
+        },
+        Err(e) => {
+            log::error!("Outbox query failed: {:?}", e);
+            return json_response(
+                &serde_json::json!({ "error": "failed to query outbox" }),
+                500,
+            );
+        }
+    };
+
+    let emails: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|row| {
+            serde_json::json!({
+                "id": row.get_by_name::<String>("id").unwrap_or_default(),
+                "recipient": row.get_by_name::<String>("recipient").unwrap_or_default(),
+                "kind": row.get_by_name::<String>("kind").unwrap_or_default(),
+                "subject": row.get_by_name::<String>("subject").unwrap_or_default(),
+                "text_body": row.get_by_name::<String>("text_body").unwrap_or_default(),
+                "action_url": row.get_by_name::<Option<String>>("action_url").ok().flatten(),
+                "token_or_code": row.get_by_name::<Option<String>>("token_or_code").ok().flatten(),
+                "delivery_status": row
+                    .get_by_name::<Option<String>>("delivery_status")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| "captured".to_string()),
+                "delivery_error": row.get_by_name::<Option<String>>("delivery_error").ok().flatten(),
+                "created_at": row.get_by_name::<i64>("created_at").unwrap_or(0),
+            })
+        })
+        .collect();
+
+    json_response(&serde_json::json!({ "emails": emails }), 200)
+}
+
+async fn handle_magic_link_request(
+    app: &LazyApp,
+    req: &web_sys::Request,
+    req_url: &Url,
+) -> web_sys::Response {
+    let body_text = read_body_text(req).await;
+    let payload: MagicLinkRequestPayload = match serde_json::from_str(&body_text) {
+        Ok(p) => p,
+        Err(e) => {
+            return json_response(
+                &serde_json::json!({ "error": format!("invalid JSON: {e}") }),
+                400,
+            );
+        }
+    };
+
+    let Some(email) = normalize_email(&payload.email) else {
+        return json_response(
+            &serde_json::json!({ "error": "Enter a valid email address." }),
+            400,
+        );
+    };
+
+    let raw_token = match random_token(&app.ctx, app.config.magic_link_token_bytes) {
+        Ok(t) => t,
+        Err(e) => return json_response(&serde_json::json!({ "error": e }), 500),
+    };
+    let token_hash = sha256_hex(raw_token.as_bytes());
+    let expires_at_ms = now_millis(&app.ctx).saturating_add(app.config.magic_link_ttl_ms);
+
+    let kv_key = format!("{MAGIC_LINK_PREFIX}{token_hash}");
+    let stored = StoredMagicLink {
+        email: email.clone(),
+        expires_at_ms,
+    };
+    if let Err(e) = KeyValueStore::set(app.storage.as_ref(), &kv_key, stored).await {
+        log::error!("Failed to store magic link token: {:?}", e);
+        return json_response(
+            &serde_json::json!({ "error": "failed to store magic link" }),
+            500,
+        );
+    }
+
+    let origin = req_url.origin().ascii_serialization();
+    let magic_link_url = format!("{origin}/login?magic_token={raw_token}");
+    let text_body = format!(
+        "Sign in to Foundation Auth with this single-use link:\n{magic_link_url}\n\nThis link expires in 15 minutes."
+    );
+    if let Err(e) = insert_demo_outbox_email(
+        app,
+        &email,
+        "magic_link",
+        "Your Foundation Auth sign-in link",
+        &text_body,
+        Some(&magic_link_url),
+        Some(&raw_token),
+    )
+    .await
+    {
+        log::error!("Failed to capture magic link email: {}", e);
+        return json_response(
+            &serde_json::json!({ "error": "failed to record demo email" }),
+            500,
+        );
+    }
+
+    json_response(
+        &serde_json::json!({
+            "ok": true,
+            "message": "Magic link sent. Open the Captured Email Inbox to continue.",
+        }),
+        200,
+    )
+}
+
+async fn consume_magic_link_token(
+    app: &LazyApp,
+    raw_token: &str,
+) -> Result<(String, Session, Vec<String>), (u16, String)> {
+    let token = raw_token.trim();
+    if token.is_empty() {
+        return Err((400, "Magic link token is required.".to_string()));
+    }
+
+    let token_hash = sha256_hex(token.as_bytes());
+    let kv_key = format!("{MAGIC_LINK_PREFIX}{token_hash}");
+    let stored = match KeyValueStore::take::<StoredMagicLink>(app.storage.as_ref(), &kv_key).await {
+        Ok(Some(value)) => value,
+        Ok(None) => return Err((401, "Invalid or expired magic link.".to_string())),
+        Err(e) => {
+            log::error!("Magic link lookup failed: {:?}", e);
+            return Err((500, "Magic link lookup failed.".to_string()));
+        }
+    };
+
+    if now_millis(&app.ctx) > stored.expires_at_ms {
+        return Err((401, "Invalid or expired magic link.".to_string()));
+    }
+
+    if let Err(e) = find_or_create_passkey_user(&app.storage, &app.ctx, &stored.email).await {
+        log::error!("Magic link user provisioning failed: {}", e);
+        return Err((500, "Failed to load account.".to_string()));
+    }
+
+    let (session, cookies) = app
+        .session_mgr
+        .create_session(&stored.email, None, None)
+        .await
+        .map_err(|e| {
+            log::error!("Session creation failed: {:?}", e);
+            (500, "Session creation failed.".to_string())
+        })?;
+
+    let set_cookies: Vec<String> = cookies.iter().map(|c| c.to_set_cookie_string()).collect();
+    Ok((stored.email, session, set_cookies))
+}
+
+async fn handle_magic_link_verify(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
+    let body_text = read_body_text(req).await;
+    let payload: MagicLinkVerifyPayload = match serde_json::from_str(&body_text) {
+        Ok(p) => p,
+        Err(e) => {
+            return json_response(
+                &serde_json::json!({ "error": format!("invalid JSON: {e}") }),
+                400,
+            );
+        }
+    };
+
+    match consume_magic_link_token(app, &payload.token).await {
+        Ok((email, session, set_cookies)) => json_response_with_cookies(
+            &serde_json::json!({
+                "ok": true,
+                "email": email,
+                "session_id": session.id,
+                "redirect": "/dashboard",
+            }),
+            200,
+            &set_cookies,
+        ),
+        Err((status, msg)) => json_response(&serde_json::json!({ "error": msg }), status),
+    }
+}
+
+async fn handle_email_otp_request(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
+    let body_text = read_body_text(req).await;
+    let payload: EmailOtpRequestPayload = match serde_json::from_str(&body_text) {
+        Ok(p) => p,
+        Err(e) => {
+            return json_response(
+                &serde_json::json!({ "error": format!("invalid JSON: {e}") }),
+                400,
+            );
+        }
+    };
+
+    let Some(email) = normalize_email(&payload.email) else {
+        return json_response(
+            &serde_json::json!({ "error": "Enter a valid email address." }),
+            400,
+        );
+    };
+
+    let code = match random_six_digit_code(&app.ctx) {
+        Ok(c) => c,
+        Err(e) => return json_response(&serde_json::json!({ "error": e }), 500),
+    };
+    let email_hash = sha256_hex(email.as_bytes());
+    let code_hash = sha256_hex(format!("{email}:{code}").as_bytes());
+    let expires_at_ms = now_millis(&app.ctx).saturating_add(app.config.email_otp_ttl_ms);
+
+    let kv_key = format!("{EMAIL_OTP_PREFIX}{email_hash}");
+    let stored = StoredEmailOtp {
+        email: email.clone(),
+        code_hash,
+        expires_at_ms,
+        attempts: 0,
+    };
+    if let Err(e) = KeyValueStore::set(app.storage.as_ref(), &kv_key, stored).await {
+        log::error!("Failed to store email OTP: {:?}", e);
+        return json_response(
+            &serde_json::json!({ "error": "failed to store verification code" }),
+            500,
+        );
+    }
+
+    let text_body = format!(
+        "Your Foundation Auth 6-digit verification code is: {code}\n\nThis code expires in 10 minutes."
+    );
+    if let Err(e) = insert_demo_outbox_email(
+        app,
+        &email,
+        "email_otp",
+        "Your Foundation Auth 6-digit code",
+        &text_body,
+        None,
+        Some(&code),
+    )
+    .await
+    {
+        log::error!("Failed to capture OTP email: {}", e);
+        return json_response(
+            &serde_json::json!({ "error": "failed to record demo email" }),
+            500,
+        );
+    }
+
+    json_response(
+        &serde_json::json!({
+            "ok": true,
+            "message": "6-digit code sent. Open the Captured Email Inbox to view it.",
+        }),
+        200,
+    )
+}
+
+async fn handle_email_otp_verify(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
+    let body_text = read_body_text(req).await;
+    let payload: EmailOtpVerifyPayload = match serde_json::from_str(&body_text) {
+        Ok(p) => p,
+        Err(e) => {
+            return json_response(
+                &serde_json::json!({ "error": format!("invalid JSON: {e}") }),
+                400,
+            );
+        }
+    };
+
+    let Some(email) = normalize_email(&payload.email) else {
+        return json_response(
+            &serde_json::json!({ "error": "Enter a valid email address." }),
+            400,
+        );
+    };
+
+    let code = payload.code.trim();
+    if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
+        return json_response(
+            &serde_json::json!({ "error": "Enter the 6-digit verification code." }),
+            400,
+        );
+    }
+
+    let email_hash = sha256_hex(email.as_bytes());
+    let kv_key = format!("{EMAIL_OTP_PREFIX}{email_hash}");
+    let mut stored =
+        match KeyValueStore::take::<StoredEmailOtp>(app.storage.as_ref(), &kv_key).await {
+            Ok(Some(value)) => value,
+            Ok(None) => {
+                return json_response(
+                    &serde_json::json!({ "error": "Invalid or expired verification code." }),
+                    401,
+                );
+            }
+            Err(e) => {
+                log::error!("Email OTP lookup failed: {:?}", e);
+                return json_response(
+                    &serde_json::json!({ "error": "verification code lookup failed" }),
+                    500,
+                );
+            }
+        };
+
+    if now_millis(&app.ctx) > stored.expires_at_ms {
+        return json_response(
+            &serde_json::json!({ "error": "Invalid or expired verification code." }),
+            401,
+        );
+    }
+
+    let candidate_hash = sha256_hex(format!("{email}:{code}").as_bytes());
+    if candidate_hash != stored.code_hash {
+        stored.attempts = stored.attempts.saturating_add(1);
+        if stored.attempts < app.config.email_otp_max_attempts {
+            let _ = KeyValueStore::set(app.storage.as_ref(), &kv_key, stored).await;
+        }
+        return json_response(
+            &serde_json::json!({ "error": "Invalid verification code." }),
+            401,
+        );
+    }
+
+    if let Err(e) = find_or_create_passkey_user(&app.storage, &app.ctx, &stored.email).await {
+        log::error!("Email OTP user provisioning failed: {}", e);
+        return json_response(
+            &serde_json::json!({ "error": "failed to load account" }),
+            500,
+        );
+    }
+
+    let (session, cookies) = match app
+        .session_mgr
+        .create_session(&stored.email, None, None)
+        .await
+    {
+        Ok(result) => result,
+        Err(e) => {
+            log::error!("Session creation failed: {:?}", e);
+            return json_response(
+                &serde_json::json!({ "error": "session creation failed" }),
+                500,
+            );
+        }
+    };
+
+    let set_cookies: Vec<String> = cookies.iter().map(|c| c.to_set_cookie_string()).collect();
+    json_response_with_cookies(
+        &serde_json::json!({
+            "ok": true,
+            "email": stored.email,
+            "session_id": session.id,
+            "redirect": "/dashboard",
+        }),
+        200,
+        &set_cookies,
+    )
+}
+
 // ===========================================================================
 // Existing page and note route handlers (async)
 // ===========================================================================
 
-fn handle_home(_app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
-    let cookie_values = get_cookie_header(req);
-    let logged_in = if let Some(ref cookies) = cookie_values {
-        let token = extract_session_token_from_cookie(&[cookies.clone()]);
-        token.is_some()
-    } else {
-        false
-    };
-
-    if logged_in {
+async fn handle_home(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
+    if authenticate_session(app, req).await.is_some() {
         redirect_response("/dashboard", "Redirecting to dashboard...")
     } else {
-        redirect_response("/register", "Redirecting to registration...")
+        redirect_response("/login", "Redirecting to login...")
     }
 }
 
 fn handle_get_register(req_url: &Url) -> web_sys::Response {
-    let password_tab = query_param(req_url, "tab").as_deref() == Some("password");
-    html_response(&render_register(None, password_tab), 200)
+    let active_tab = resolve_auth_tab(req_url);
+    html_response(&render_register(None, active_tab), 200)
 }
 
 async fn handle_post_register(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
@@ -1279,13 +2175,13 @@ async fn handle_post_register(app: &LazyApp, req: &web_sys::Request) -> web_sys:
 
     if email.is_empty() || password.is_empty() {
         return html_response(
-            &render_register(Some("Email and password required"), true),
+            &render_register(Some("Email and password required"), "password"),
             400,
         );
     }
-    if password.len() < MIN_PASSWORD_LEN {
+    if password.len() < app.config.min_password_len {
         return html_response(
-            &render_register(Some("Password must be at least 6 characters"), true),
+            &render_register(Some("Password must be at least 6 characters"), "password"),
             400,
         );
     }
@@ -1295,14 +2191,17 @@ async fn handle_post_register(app: &LazyApp, req: &web_sys::Request) -> web_sys:
             return html_response(
                 &render_register(
                     Some("An account with this email already exists. Sign in first, then add a password or passkey on your dashboard."),
-                    true,
+                    "password",
                 ),
                 400,
             );
         }
         Err(e) => {
             log::error!("User check failed: {:?}", e);
-            return html_response(&render_register(Some("Internal server error"), true), 500);
+            return html_response(
+                &render_register(Some("Internal server error"), "password"),
+                500,
+            );
         }
         Ok(false) => {}
     }
@@ -1311,7 +2210,10 @@ async fn handle_post_register(app: &LazyApp, req: &web_sys::Request) -> web_sys:
         Ok(h) => h,
         Err(e) => {
             log::error!("{}", e);
-            return html_response(&render_register(Some("Internal server error"), true), 500);
+            return html_response(
+                &render_register(Some("Internal server error"), "password"),
+                500,
+            );
         }
     };
 
@@ -1322,19 +2224,35 @@ async fn handle_post_register(app: &LazyApp, req: &web_sys::Request) -> web_sys:
         ),
         Err(e) => {
             log::error!("Create user failed: {:?}", e);
-            html_response(&render_register(Some("Failed to create account"), true), 500)
+            html_response(
+                &render_register(Some("Failed to create account"), "password"),
+                500,
+            )
         }
     }
 }
 
-fn handle_get_login(req_url: &Url) -> web_sys::Response {
-    let password_tab = query_param(req_url, "tab").as_deref() == Some("password");
+async fn handle_get_login(app: &LazyApp, req_url: &Url) -> web_sys::Response {
+    if let Some(magic_token) = query_param(req_url, "magic_token") {
+        return match consume_magic_link_token(app, &magic_token).await {
+            Ok((_email, _session, set_cookies)) => redirect_response_with_cookies(
+                "/dashboard",
+                "Signed in with magic link. Redirecting to dashboard...",
+                &set_cookies,
+            ),
+            Err((status, msg)) => {
+                html_response(&render_login(Some(&msg), None, "magic-link"), status)
+            }
+        };
+    }
+
+    let active_tab = resolve_auth_tab(req_url);
     let notice = if query_param(req_url, "registered").as_deref() == Some("1") {
         Some(NOTICE_ACCOUNT_CREATED)
     } else {
         None
     };
-    html_response(&render_login(None, notice, password_tab), 200)
+    html_response(&render_login(None, notice, active_tab), 200)
 }
 
 async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Response {
@@ -1344,7 +2262,7 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
 
     if email.is_empty() || password.is_empty() {
         return html_response(
-            &render_login(Some("Email and password required"), None, true),
+            &render_login(Some("Email and password required"), None, "password"),
             400,
         );
     }
@@ -1360,7 +2278,7 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
                 Err(e) => {
                     log::error!("User check failed: {:?}", e);
                     return html_response(
-                        &render_login(Some("Internal server error"), None, true),
+                        &render_login(Some("Internal server error"), None, "password"),
                         500,
                     );
                 }
@@ -1371,18 +2289,21 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
                     &render_login(
                         Some("Invalid credentials. This account does not have a password yet. Sign in with your passkey and set a password on your dashboard."),
                         None,
-                        true,
+                        "password",
                     ),
                     401,
                 );
             }
             log::info!("User not found");
-            return html_response(&render_login(Some("Invalid credentials"), None, true), 401);
+            return html_response(
+                &render_login(Some("Invalid credentials"), None, "password"),
+                401,
+            );
         }
         Err(e) => {
             log::error!("User lookup failed: {:?}", e);
             return html_response(
-                &render_login(Some("Internal server error"), None, true),
+                &render_login(Some("Internal server error"), None, "password"),
                 500,
             );
         }
@@ -1390,7 +2311,10 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
 
     if !verify_password(&password, &password_hash) {
         log::info!("Argon2 verify failed for password");
-        return html_response(&render_login(Some("Invalid credentials"), None, true), 401);
+        return html_response(
+            &render_login(Some("Invalid credentials"), None, "password"),
+            401,
+        );
     }
     log::info!("Argon2 verify OK");
 
@@ -1399,7 +2323,7 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
         Err(e) => {
             log::error!("Session creation failed: {:?}", e);
             return html_response(
-                &render_login(Some("Internal server error"), None, true),
+                &render_login(Some("Internal server error"), None, "password"),
                 500,
             );
         }
@@ -1410,11 +2334,16 @@ async fn handle_post_login(app: &LazyApp, req: &web_sys::Request) -> web_sys::Re
     let headers = web_sys::Headers::new().unwrap();
     headers.set("Location", "/dashboard").unwrap();
     for cookie in cookies {
-        headers.append("Set-Cookie", &cookie.to_set_cookie_string()).unwrap();
+        headers
+            .append("Set-Cookie", &cookie.to_set_cookie_string())
+            .unwrap();
     }
     init.set_headers(&headers);
     web_sys::Response::new_with_opt_str_and_init(
-        Some(&format!(r#"{{"status":"ok","session_id":"{}"}}"#, session.id)),
+        Some(&format!(
+            r#"{{"status":"ok","session_id":"{}"}}"#,
+            session.id
+        )),
         &init,
     )
     .unwrap()
@@ -1461,7 +2390,11 @@ async fn handle_post_account_password(
 
     let Some(session) = authenticate_session(app, req).await else {
         return html_response(
-            &render_login(Some("Sign in before updating your password."), None, true),
+            &render_login(
+                Some("Sign in before updating your password."),
+                None,
+                "password",
+            ),
             401,
         );
     };
@@ -1514,7 +2447,7 @@ async fn handle_post_account_password(
             400,
         );
     }
-    if password.len() < MIN_PASSWORD_LEN {
+    if password.len() < app.config.min_password_len {
         return html_response(
             &render_dashboard(
                 &session.user_id,
@@ -1580,11 +2513,17 @@ async fn handle_logout(app: &LazyApp, req: &web_sys::Request) -> web_sys::Respon
     headers
         .append(
             "Set-Cookie",
-            &format!("{}=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax", config.token_cookie_name),
+            &format!(
+                "{}=; Path=/; HttpOnly; Max-Age=0; SameSite=Lax",
+                config.token_cookie_name
+            ),
         )
         .unwrap();
     headers
-        .append("Set-Cookie", &format!("{}=; Path=/; Max-Age=0", config.data_cookie_name))
+        .append(
+            "Set-Cookie",
+            &format!("{}=; Path=/; Max-Age=0", config.data_cookie_name),
+        )
         .unwrap();
     init.set_headers(&headers);
     web_sys::Response::new_with_opt_str_and_init(Some("Logged out. Redirecting..."), &init).unwrap()
@@ -1601,7 +2540,10 @@ async fn handle_save_note(app: &LazyApp, req: &web_sys::Request) -> web_sys::Res
 
     let body = read_body_text(req).await;
     let note = if let Ok(json) = serde_json::from_str::<serde_json::Value>(&body) {
-        json.get("note").and_then(|v| v.as_str()).unwrap_or("").to_string()
+        json.get("note")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string()
     } else {
         String::new()
     };
@@ -1618,7 +2560,10 @@ async fn handle_save_note(app: &LazyApp, req: &web_sys::Request) -> web_sys::Res
         }
         Err(e) => {
             log::error!("Note set failed: {:?}", e);
-            json_response(&serde_json::json!({"error": format!("storage failed: {e}")}), 500)
+            json_response(
+                &serde_json::json!({"error": format!("storage failed: {e}")}),
+                500,
+            )
         }
     }
 }
@@ -1637,7 +2582,10 @@ async fn handle_get_note(app: &LazyApp, req: &web_sys::Request) -> web_sys::Resp
         Ok(None) => json_response(&serde_json::json!({"note": ""}), 200),
         Err(e) => {
             log::error!("Note get failed: {:?}", e);
-            json_response(&serde_json::json!({"error": format!("storage failed: {e}")}), 500)
+            json_response(
+                &serde_json::json!({"error": format!("storage failed: {e}")}),
+                500,
+            )
         }
     }
 }

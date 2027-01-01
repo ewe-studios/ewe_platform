@@ -10,8 +10,8 @@ use foundation_context::Ctx;
 use foundation_core::valtron::block_on_future;
 use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
 use foundation_deployment_cloudflare::deploy::{
-    CommandOutput, CommandRunner, CommandSpec, DeployError, DeployFuture, DeploymentPlan,
-    FoundationCloudflareDeployer, WorkerDeployment,
+    Binding, CommandOutput, CommandRunner, CommandSpec, DeployError, DeployFuture, DeploymentPlan,
+    FoundationCloudflareDeployer, SecretSource, SecretStore, WorkerDeployment,
 };
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_netio::shared::client::body_reader::collect_bytes_async;
@@ -30,7 +30,9 @@ use foundation_netio::websocket::shared::{
 };
 use foundation_sandbox::host_client::HostIdentity;
 use foundation_sandbox::project_deploy::workload_build::prepare_ewe_project;
-use foundation_sandbox::project_deploy::workload_provider::WorkerWorkloadDeployer;
+use foundation_sandbox::project_deploy::workload_provider::{
+    WorkerPublishOptions, WorkerWorkloadDeployer,
+};
 use foundation_sandbox::shared::ids::SandboxId;
 use foundation_sandbox::shared::personal_host::PersonalHostKey;
 use foundation_sandbox::shared::sandboxfile::WorkerBase;
@@ -49,6 +51,7 @@ const WASM: &[u8] = b"\0asm\x01\0\0\0";
 pub(crate) struct Provider {
     exchanges: Mutex<VecDeque<(String, SimpleResponse<SendSafeBody>)>>,
     on_deployment_read: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    captured_bodies: Mutex<Vec<(String, Vec<u8>)>>,
 }
 
 impl Provider {
@@ -139,6 +142,10 @@ impl Provider {
     pub(crate) fn assert_idle(&self) {
         assert!(self.exchanges.lock().unwrap().is_empty());
     }
+
+    pub(crate) fn take_captured_bodies(&self) -> Vec<(String, Vec<u8>)> {
+        std::mem::take(&mut *self.captured_bodies.lock().unwrap())
+    }
 }
 
 #[async_trait::async_trait]
@@ -161,18 +168,24 @@ impl HttpClient for Provider {
             format!("{} {}", request.method, request.url.path()),
             expected
         );
-        if expected.starts_with("PUT ") {
+        if expected.starts_with("PUT ") || expected.starts_with("POST ") {
             let mut incoming = request.into_simple_incoming_request()?;
-            let data = collect_bytes_async(incoming.take_async_body().unwrap())
-                .await
-                .unwrap();
-            assert!(data
-                .windows(JAVASCRIPT.len())
-                .any(|part| part == JAVASCRIPT));
-            assert!(data.windows(WASM.len()).any(|part| part == WASM));
-            assert!(!data
-                .windows(TOKEN.len())
-                .any(|part| part == TOKEN.as_bytes()));
+            if let Some(body) = incoming.take_async_body() {
+                let data = collect_bytes_async(body).await.unwrap();
+                if expected.starts_with("PUT ") && expected.contains("/workers/scripts/") {
+                    assert!(data
+                        .windows(JAVASCRIPT.len())
+                        .any(|part| part == JAVASCRIPT));
+                    assert!(data.windows(WASM.len()).any(|part| part == WASM));
+                }
+                assert!(!data
+                    .windows(TOKEN.len())
+                    .any(|part| part == TOKEN.as_bytes()));
+                self.captured_bodies
+                    .lock()
+                    .unwrap()
+                    .push((expected.clone(), data));
+            }
         }
         if expected.starts_with("GET ") && expected.ends_with("/deployments") {
             let action = self.on_deployment_read.lock().unwrap().take();
@@ -472,6 +485,11 @@ fn named_publication_verifies_the_candidate_and_uses_scoped_cleanup() {
 
         for status in [Status::OK, Status::NotFound] {
             provider.expect(subdomain.clone(), Status::OK, r#"{"subdomain":"example"}"#);
+            provider.expect(
+                format!("GET /client/v4/accounts/{ACCOUNT}/access/apps"),
+                Status::OK,
+                "[]",
+            );
             provider.expect(format!("DELETE {script}"), status, "null");
             deployer
                 .cleanup(
@@ -485,6 +503,288 @@ fn named_publication_verifies_the_candidate_and_uses_scoped_cleanup() {
                 .await
                 .unwrap();
         }
+        provider.assert_idle();
+    });
+}
+
+struct MapSecretStore(std::collections::BTreeMap<String, Secret>);
+
+impl SecretStore for MapSecretStore {
+    fn get(
+        &self,
+        name: &str,
+        source: &SecretSource,
+    ) -> DeployFuture<'_, Result<Secret, DeployError>> {
+        let value = (*source == SecretSource::WorkerSecret)
+            .then(|| self.0.get(name).cloned())
+            .flatten();
+        let name = name.to_owned();
+        Box::pin(async move {
+            value.ok_or_else(|| DeployError::Auth {
+                message: format!("missing secret {name}"),
+            })
+        })
+    }
+}
+
+#[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "verifies vars, secrets, Access creation, and Access cleanup for one workload"
+)]
+fn publish_with_options_binds_vars_secrets_and_scoped_cloudflare_access() {
+    let _pool = foundation_core::valtron::initialize_pool(63, Some(2));
+    block_on_future(async {
+        let ctx = Ctx::host();
+        let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
+        let files = NativeFs::for_host(root.path()).unwrap();
+        ctx.store(files.clone());
+        let provider = Arc::new(Provider::default());
+        let deployer =
+            WorkerWorkloadDeployer::new(provider.clone(), WranglerOutputLimits::default());
+        let host = PersonalHostKey::new(ACCOUNT, "owner@example.com", "dev").unwrap();
+        let plane = format!("ewe-ph-{}", &host.digest()[..56]);
+        let project = HostIdentity::new(
+            Sha256::new()
+                .chain_update(ACCOUNT)
+                .chain_update([0])
+                .chain_update(&plane)
+                .finalize()
+                .into(),
+        );
+        let endpoint = format!("https://{plane}.example.workers.dev");
+        let receipt: SandboxId = "0123456789ab".parse().unwrap();
+        let destination =
+            WorkerPublicationDestination::for_receipt(&host, &project, &endpoint, &receipt)
+                .unwrap();
+        let version = FoundationCloudflareDeployer::VERSION;
+        let plan = DeploymentPlan {
+            worker: WorkerDeployment {
+                name: "web".into(),
+                main: "build/index.js".into(),
+                compatibility_date: "2026-05-12".into(),
+                cpu_ms: None,
+            },
+            bindings: vec![Binding::PlainText {
+                name: "ALLOWED_EMAILS".into(),
+                value: "owner@example.com,guest@example.com".into(),
+            }],
+            migrations: vec![],
+            containers: vec![],
+            routes: vec![],
+            secrets: vec![],
+        };
+        let modules = prepare_ewe_project(
+            &ctx,
+            &BuildFixture,
+            root.path(),
+            root.path(),
+            &plan,
+            version,
+            WranglerOutputLimits::default(),
+        )
+        .await
+        .unwrap();
+        let work = modules
+            .describe(
+                &files,
+                WorkerPublicationTarget {
+                    project: project.clone(),
+                    tool: WorkerBase::Ewe(version.into()),
+                    name: "web".parse().unwrap(),
+                },
+                "a".repeat(64),
+                format!("FROM ewe/Cloudflare:{version}\n").as_bytes(),
+                WranglerOutputLimits::default(),
+            )
+            .await
+            .unwrap()
+            .manifest;
+
+        let store = Arc::new(MapSecretStore(std::collections::BTreeMap::from([
+            ("OPENAI_API_KEY".into(), Secret::new("sk-openai-test")),
+            ("GEMINI_API_KEY".into(), Secret::new("gm-gemini-test")),
+        ])));
+
+        // Validation failures reject before any network call.
+        for bad in [
+            WorkerPublishOptions {
+                secrets: vec!["CLOUDFLARE_API_TOKEN".into()],
+                secret_store: Some(store.clone()),
+                ..Default::default()
+            },
+            WorkerPublishOptions {
+                secrets: vec![String::new()],
+                secret_store: Some(store.clone()),
+                ..Default::default()
+            },
+            WorkerPublishOptions {
+                secrets: vec!["ALLOWED_EMAILS".into()],
+                secret_store: Some(store.clone()),
+                ..Default::default()
+            },
+            WorkerPublishOptions {
+                secrets: vec!["OPENAI_API_KEY".into()],
+                secret_store: None,
+                ..Default::default()
+            },
+            WorkerPublishOptions {
+                with_cf_access: false,
+                allow_emails: vec!["guest@example.com".into()],
+                ..Default::default()
+            },
+            WorkerPublishOptions {
+                with_cf_access: true,
+                allow_emails: vec!["not-an-email".into()],
+                ..Default::default()
+            },
+        ] {
+            let err = deployer
+                .publish_with_options(
+                    &ctx,
+                    &host,
+                    &endpoint,
+                    &receipt,
+                    &destination,
+                    &work,
+                    &modules,
+                    Secret::new(TOKEN),
+                    &bad,
+                )
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    DeployError::InvalidPlan { .. } | DeployError::HostNotConfigured { .. }
+                ),
+                "unexpected error: {err}"
+            );
+        }
+        provider.assert_idle();
+
+        let account = format!("/client/v4/accounts/{ACCOUNT}/workers");
+        let script = format!("{account}/scripts/{}", destination.script);
+        let access_apps = format!("/client/v4/accounts/{ACCOUNT}/access/apps");
+        let app_result = serde_json::json!({
+            "id": "wl-access-app",
+            "aud": "wl-access-aud",
+            "type": "self_hosted",
+            "destinations": [{ "type": "worker", "worker_id": "wl-tag-abc" }],
+            "oauth_configuration": { "enabled": true }
+        });
+
+        provider.expect_publication(&account, &script, "first");
+        provider.expect(
+            format!("GET {account}/scripts"),
+            Status::OK,
+            &serde_json::json!([{ "id": destination.script, "tag": "wl-tag-abc" }]).to_string(),
+        );
+        provider.expect(format!("GET {access_apps}"), Status::OK, "[]");
+        provider.expect(
+            format!("POST {access_apps}"),
+            Status::OK,
+            &app_result.to_string(),
+        );
+        provider.expect(
+            format!("GET {access_apps}/wl-access-app"),
+            Status::OK,
+            &app_result.to_string(),
+        );
+
+        let options = WorkerPublishOptions {
+            secrets: vec![
+                "GEMINI_API_KEY".into(),
+                "OPENAI_API_KEY".into(),
+                "OPENAI_API_KEY".into(),
+            ],
+            secret_store: Some(store),
+            with_cf_access: true,
+            allow_emails: vec!["  Guest@Example.COM ".into(), "owner@example.com".into()],
+        };
+        let published = deployer
+            .publish_with_options(
+                &ctx,
+                &host,
+                &endpoint,
+                &receipt,
+                &destination,
+                &work,
+                &modules,
+                Secret::new(TOKEN),
+                &options,
+            )
+            .await
+            .expect("publish with vars, secrets, and Access succeeds");
+        assert_eq!(published.address, destination.address);
+        assert_eq!(published.deployment, "first");
+
+        let bodies = provider.take_captured_bodies();
+        let (_, upload_body) = bodies
+            .iter()
+            .find(|(path, _)| path == &format!("PUT {script}"))
+            .expect("captured Worker upload body");
+        let upload_text = String::from_utf8_lossy(upload_body);
+        assert!(upload_text.contains(r#""type":"plain_text""#));
+        assert!(upload_text.contains(r#""name":"ALLOWED_EMAILS""#));
+        assert!(upload_text.contains(r#""text":"owner@example.com,guest@example.com""#));
+        assert!(upload_text.contains(r#""type":"secret_text""#));
+        assert!(upload_text.contains(r#""name":"OPENAI_API_KEY""#));
+        assert!(upload_text.contains(r#""text":"sk-openai-test""#));
+        assert!(upload_text.contains(r#""name":"GEMINI_API_KEY""#));
+        assert!(upload_text.contains(r#""text":"gm-gemini-test""#));
+
+        let (_, access_body) = bodies
+            .iter()
+            .find(|(path, _)| path == &format!("POST {access_apps}"))
+            .expect("captured Access creation body");
+        let access_json: serde_json::Value = serde_json::from_slice(access_body).unwrap();
+        assert_eq!(access_json["name"], destination.script);
+        assert_eq!(
+            access_json["destinations"],
+            serde_json::json!([{ "type": "worker", "worker_id": "wl-tag-abc" }])
+        );
+        assert_eq!(
+            access_json["policies"][0]["include"],
+            serde_json::json!([
+                { "email": { "email": "guest@example.com" } },
+                { "email": { "email": "owner@example.com" } },
+            ])
+        );
+
+        // Cleanup deletes the Access application before deleting the Worker script.
+        provider.expect(
+            format!("GET {account}/subdomain"),
+            Status::OK,
+            r#"{"subdomain":"example"}"#,
+        );
+        provider.expect(
+            format!("GET {access_apps}"),
+            Status::OK,
+            &serde_json::json!([app_result]).to_string(),
+        );
+        provider.expect(
+            format!("GET {account}/scripts"),
+            Status::OK,
+            &serde_json::json!([{ "id": destination.script, "tag": "wl-tag-abc" }]).to_string(),
+        );
+        provider.expect(
+            format!("DELETE {access_apps}/wl-access-app"),
+            Status::OK,
+            r#"{"id":"wl-access-app"}"#,
+        );
+        provider.expect(format!("DELETE {script}"), Status::OK, "null");
+        deployer
+            .cleanup(
+                &host,
+                &project,
+                &endpoint,
+                &receipt,
+                &destination,
+                Secret::new(TOKEN),
+            )
+            .await
+            .expect("cleanup deletes Access app and Worker script");
         provider.assert_idle();
     });
 }

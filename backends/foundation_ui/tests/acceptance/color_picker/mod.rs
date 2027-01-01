@@ -3,8 +3,10 @@
 use foundation_ui::{
     components::{
         fields::{
-            ColorCardLabels, ColorChannels, ColorPicker, ColorPickerPanelConfig, ColorPickerSize,
-            ColorPickerTab, ColorSelect, ColorSelectOptions, RgbColor,
+            hsv_to_rgba, parse_channel_value, parse_wheel_color, render_color_wheel,
+            render_sheet_swatches, rgb_to_hsl, rgb_to_hsv, ColorCardLabels, ColorChannels,
+            ColorPicker, ColorPickerPanelConfig, ColorPickerSheet, ColorPickerSize, ColorPickerTab,
+            ColorSelect, ColorSelectOptions, RgbColor, SheetReadoutMode, RECENT_SHEET_COLORS,
         },
         Button,
     },
@@ -131,6 +133,128 @@ fn color_select_typing_eight_and_four_digit_hex_parses_alpha() {
     let picker = ColorPicker::new("accent", "Accent", indigo, "host:pick").with_opacity(50);
     assert_eq!(picker.opacity(), 50);
     let _ = SliderRange::new(0, 100, core::num::NonZeroU32::MIN);
+}
+
+#[test]
+fn color_picker_sheet_renders_and_updates_directly_from_foundation_ui() {
+    let coral = RgbColor::new(0xFF_5D_30);
+    let mut sheet = ColorPickerSheet::new(coral).with_alpha(78);
+
+    assert_eq!(sheet.color(), coral);
+    assert_eq!(sheet.alpha(), 78);
+    assert_eq!(sheet.mode(), SheetReadoutMode::Hsla);
+    assert_eq!(sheet.hex(), "#FF5D30C7");
+    assert_eq!(sheet.recent_colors().len(), RECENT_SHEET_COLORS.len());
+
+    let view = sheet.render("my-sheet", "host:color");
+    assert!(find_by_id(&view, "my-sheet-card").is_some());
+    assert_eq!(
+        text_content(find_by_id(&view, "my-sheet-hex").expect("Hex digits")),
+        Some("FF5D30C7")
+    );
+    assert_eq!(
+        text_content(find_by_id(&view, "my-sheet-percent").expect("Opacity percent")),
+        Some("78%")
+    );
+    assert_eq!(
+        attr(
+            find_by_id(&view, "my-sheet-alpha").expect("Opacity slider"),
+            "value"
+        ),
+        Some("78")
+    );
+    let wheel = find_by_id(&view, "my-sheet-wheel").expect("Color wheel");
+    assert_eq!(attr(wheel, "class"), Some("color-sheet-wheel"));
+    assert_eq!(attr(wheel, "ewe:on:change"), Some("host:color"));
+    assert!(attr(wheel, "drawing").is_some());
+    assert!(find_by_id(&view, "my-sheet-val-h").is_some());
+    assert!(find_by_id(&view, "my-sheet-mode-prev").is_some());
+    assert!(find_by_id(&view, "my-sheet-mode-next").is_some());
+    assert!(find_by_id(&view, "my-sheet-swatch-0").is_some());
+    assert!(find_by_id(&view, "my-sheet-swatch-11").is_some());
+
+    // Step through HSLA -> RGBA -> HEX -> HSLA.
+    sheet.next_mode();
+    assert_eq!(sheet.mode(), SheetReadoutMode::Rgba);
+    let rgba_view = sheet.render("my-sheet", "host:color");
+    assert_eq!(
+        text_content(find_by_id(&rgba_view, "my-sheet-val-r").expect("Red value")),
+        Some("255")
+    );
+    assert_eq!(
+        text_content(find_by_id(&rgba_view, "my-sheet-val-g").expect("Green value")),
+        Some("93")
+    );
+    assert_eq!(
+        text_content(find_by_id(&rgba_view, "my-sheet-val-b").expect("Blue value")),
+        Some("48")
+    );
+
+    sheet.next_mode();
+    assert_eq!(sheet.mode(), SheetReadoutMode::Hex);
+    let hex_view = sheet.render("my-sheet", "host:color");
+    assert_eq!(
+        text_content(find_by_id(&hex_view, "my-sheet-val-hex").expect("Hex readout")),
+        Some("#FF5D30C7")
+    );
+
+    sheet.prev_mode();
+    assert_eq!(sheet.mode(), SheetReadoutMode::Rgba);
+    sheet.prev_mode();
+    assert_eq!(sheet.mode(), SheetReadoutMode::Hsla);
+
+    // Update opacity via slider input parsing.
+    assert!(sheet.set_alpha_from_input("50.4"));
+    assert_eq!(sheet.alpha(), 50);
+    assert_eq!(sheet.hex(), "#FF5D3080");
+    assert!(!sheet.set_alpha_from_input("not-a-number"));
+
+    // Update color via wheel payload and recent swatch index.
+    assert!(sheet.select_wheel("120,100"));
+    assert_eq!(sheet.color(), RgbColor::new(0x00_FF_00));
+    assert!(!sheet.select_wheel("invalid"));
+
+    assert!(sheet.select_swatch(1));
+    assert_eq!(sheet.color(), RgbColor::new(RECENT_SHEET_COLORS[1].1));
+    assert!(!sheet.select_swatch(99));
+}
+
+#[test]
+fn color_sheet_math_and_render_helpers_are_reexported_from_foundation_ui() {
+    let royal_blue = RgbColor::new(0x34_6A_E0);
+    let (h, s, l) = rgb_to_hsl(royal_blue);
+    assert_eq!((h, s, l), (221, 74, 54));
+
+    let (hsv_h, hsv_s) = rgb_to_hsv(RgbColor::new(0xFF_00_00));
+    assert!((hsv_h - 0.0).abs() < 0.01);
+    assert!((hsv_s - 100.0).abs() < 0.01);
+
+    assert_eq!(hsv_to_rgba(0.0, 1.0, 1.0), 0xFF00_00FF);
+    assert_eq!(hsv_to_rgba(120.0, 1.0, 1.0), 0x00FF_00FF);
+    assert_eq!(hsv_to_rgba(240.0, 1.0, 1.0), 0x0000_FFFF);
+    assert_eq!(
+        parse_wheel_color("240,100"),
+        Some(RgbColor::new(0x00_00_FF))
+    );
+    assert_eq!(parse_channel_value("42.6"), Some(43));
+
+    let wheel = render_color_wheel("standalone-wheel", royal_blue, 221.0, 77.0, "host:wheel");
+    assert_eq!(attr(&wheel, "id"), Some("standalone-wheel"));
+    assert_eq!(attr(&wheel, "ewe:on:change"), Some("host:wheel"));
+
+    let recent: Vec<_> = RECENT_SHEET_COLORS
+        .iter()
+        .map(|&(name, rgb)| (std::borrow::Cow::Borrowed(name), RgbColor::new(rgb)))
+        .collect();
+    let swatches = render_sheet_swatches("standalone", royal_blue, &recent, |idx, name| {
+        Button::new(
+            format!("standalone-swatch-{idx}"),
+            name.to_owned(),
+            "host:swatch",
+        )
+    });
+    assert!(find_by_id(&swatches, "standalone-recent").is_some());
+    assert!(find_by_id(&swatches, "standalone-swatch-1").is_some());
 }
 
 #[cfg(feature = "stories")]

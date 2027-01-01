@@ -19,6 +19,7 @@ foundation_db = { path = "../../../foundation_db", version = "0.0.15", default-f
 foundation_core = { path = "../../../foundation_core", version = "0.0.28", features = ["js-wasmbindgen"] }
 foundation_context = { path = "../../../foundation_context", version = "0.0.6" }
 foundation_auth = { path = "../..", version = "0.0.20", default-features = false, features = ["wasm", "wasm-bindgen-session", "webauthn"] }
+foundation_email = { path = "../../../foundation_email", version = "0.0.1", default-features = false, features = ["wasm-cf-binding"] }
 
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
