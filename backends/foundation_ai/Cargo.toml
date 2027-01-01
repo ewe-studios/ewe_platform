@@ -185,7 +185,7 @@ path = "tests/units/decision_types_tests.rs"
 
 [[test]]
 name = "jev_provider_integration"
-path = "tests/integration/jev_provider_integration.rs"
+path = "tests/jev_provider_integration.rs"
 
 [[test]]
 name = "clef_qwen_decision_acceptance"
@@ -196,6 +196,14 @@ required-features = ["testing-mock"]
 name = "clef_qwen_decision_tests"
 path = "tests/units/clef_qwen_decision_tests.rs"
 required-features = ["testing-mock"]
+
+[[test]]
+name = "llamacpp_qwen_decision_acceptance"
+path = "tests/llamacpp_qwen_decision_acceptance.rs"
+
+[[test]]
+name = "llamacpp_qwen_decision_tests"
+path = "tests/units/llamacpp_qwen_decision_tests.rs"
 
 [features]
 default = ["llamacpp", "candle", "multi"]

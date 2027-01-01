@@ -44,9 +44,14 @@ use crate::backends::anthropic_messages_provider::AnthropicMessagesProvider;
 #[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
 use crate::backends::huggingface_gguf_provider::{HuggingFaceGGUFConfig, HuggingFaceGGUFProvider};
 #[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
-use crate::backends::llamacpp::SpeculativeConfig;
+use crate::backends::llamacpp::{LlamaBackendConfig, LlamaBackendKind, SpeculativeConfig};
+use crate::backends::llamacpp_decision::LlamaCppDecisionConfig;
+#[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
+use crate::backends::llamacpp_decision::LlamaCppDecisionProvider;
 use crate::backends::openai_provider::OpenAIProvider;
 use crate::backends::openai_responses_provider::ResponsesProvider;
+#[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
+use crate::types::decision_types::DecisionResult;
 
 // ===========================================================================
 // Quantization presets
@@ -341,5 +346,79 @@ impl CloudPresets {
         ctx: Ctx,
     ) -> Result<ResponsesProvider, ErrorTrace<AgenticError>> {
         Ok(ResponsesProvider::api_key(api_key, ctx))
+    }
+}
+
+// ===========================================================================
+// Local Qwen / Clef GGUF decision model presets
+// ===========================================================================
+
+/// Local Clef-Flash Qwen GGUF decision model preset.
+pub struct ClefFlashGguf;
+
+impl ClefFlashGguf {
+    /// Canonical local decision model identifier for Clef-Flash Qwen GGUF.
+    pub const MODEL_ID: &str = "clef-flash-qwen-gguf";
+
+    /// Build a default [`LlamaCppDecisionConfig`] for Clef-Flash Qwen GGUF.
+    #[must_use]
+    pub fn decision_config(model_path: Option<String>) -> LlamaCppDecisionConfig {
+        let mut config = LlamaCppDecisionConfig::new().with_model_id(Self::MODEL_ID);
+        if let Some(path) = model_path {
+            config = config.with_model_path(path);
+        }
+        config
+    }
+
+    /// Build a [`LlamaCppDecisionProvider`] backed by a local Clef-Flash GGUF file.
+    #[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
+    pub fn from_gguf_path(
+        model_path: impl Into<PathBuf>,
+        backend_kind: LlamaBackendKind,
+        backend_config: LlamaBackendConfig,
+        ctx: Ctx,
+    ) -> DecisionResult<LlamaCppDecisionProvider> {
+        LlamaCppDecisionProvider::from_gguf_path(
+            Self::MODEL_ID,
+            model_path,
+            backend_kind,
+            backend_config,
+            ctx,
+        )
+    }
+}
+
+/// Local Qwen 2.5 / Qwen 3 GGUF decision model preset.
+pub struct QwenDecisionGguf;
+
+impl QwenDecisionGguf {
+    /// Canonical local decision model identifier for Qwen GGUF decision checkpoints.
+    pub const MODEL_ID: &str = "qwen-decision-gguf";
+
+    /// Build a default [`LlamaCppDecisionConfig`] for Qwen GGUF decision checkpoints.
+    #[must_use]
+    pub fn decision_config(model_path: Option<String>) -> LlamaCppDecisionConfig {
+        let mut config = LlamaCppDecisionConfig::new().with_model_id(Self::MODEL_ID);
+        if let Some(path) = model_path {
+            config = config.with_model_path(path);
+        }
+        config
+    }
+
+    /// Build a [`LlamaCppDecisionProvider`] backed by a local Qwen decision GGUF file.
+    #[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
+    pub fn from_gguf_path(
+        model_path: impl Into<PathBuf>,
+        backend_kind: LlamaBackendKind,
+        backend_config: LlamaBackendConfig,
+        ctx: Ctx,
+    ) -> DecisionResult<LlamaCppDecisionProvider> {
+        LlamaCppDecisionProvider::from_gguf_path(
+            Self::MODEL_ID,
+            model_path,
+            backend_kind,
+            backend_config,
+            ctx,
+        )
     }
 }

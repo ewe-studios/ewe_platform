@@ -1,10 +1,5 @@
 //! Integration tests for `JevDecisionProvider` over local `TestHttpServer`.
 
-#![allow(clippy::disallowed_methods)]
-
-#[path = "../infra/fixtures/jev_decision.rs"]
-mod jev_fixture;
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -15,7 +10,7 @@ use foundation_ai::types::{
 };
 use foundation_core::valtron::valtron_test;
 
-use jev_fixture::{
+use crate::infra::fixtures::jev_decision::{
     configured_jev_provider, default_jev_model_id, deterministic_ctx, json_response,
     local_http_client, sample_png_asset, simple_noul_request, MockJevServer,
 };

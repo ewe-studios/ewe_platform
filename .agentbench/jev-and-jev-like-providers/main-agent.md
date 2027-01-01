@@ -43,3 +43,11 @@ Reviewed story01-parity-align report. Committing and pushing Story 01 now.
 ## 9 · active
 
 Reviewed Story 02 results. Committing Story 02 and moving to Story 03 (local Qwen llamacpp decision provider).
+
+## 10 · active
+
+Reviewed typesafe-source-audit report. Will apply all upstream wire parity fixes right after story03-llamacpp-qwen-impl finishes.
+
+## 11 · active
+
+Reviewed Story 03 results. Committing Story 03 now, then applying upstream TypeSafe wire fixes and live integration test.

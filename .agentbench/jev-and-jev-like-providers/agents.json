@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 34,
+  "revision": 42,
   "workbench": "jev-and-jev-like-providers",
   "status": "active",
   "agents": {
@@ -238,6 +238,65 @@
       "branch": "jev-and-jev-like-providers",
       "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
       "harness": "antigravity"
+    },
+    "story03-llamacpp-qwen-impl": {
+      "name": "story03-llamacpp-qwen-impl",
+      "record": "workers/story03-llamacpp-qwen-impl.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 03 in backends/foundation_ai: LlamaCppDecisionProvider, LlamaDecisionExecutor, real #[cfg(feature = llamacpp)] LlamaCppEngineExecutor, Qwen/Clef GGUF presets, ewe_specs acceptance suite, unit tests, and validate with --features llamacpp.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "c346b48c-8f92-4315-a266-c8aa41f5c018",
+      "resume_id": null,
+      "story": "03-local-qwen-llamacpp-decision-provider",
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
+    },
+    "typesafe-source-audit": {
+      "name": "typesafe-source-audit",
+      "record": "workers/typesafe-source-audit.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Pull latest upstream repos in /Volumes/MacSSD/GitSources/src.typesafe and audit Story 01/02 Jev wire schema against official TypeSafe Jev SDK/API code.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "04f69859-b289-4f2a-9359-f5b4455f3204",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -252,9 +311,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 16,
-    "last_event": 8,
-    "reviewed_through": 8,
+    "sequence": 20,
+    "last_event": 10,
+    "reviewed_through": 10,
     "remaining_work": "ready",
     "events": []
   },
@@ -265,7 +324,7 @@
     "role": "main-agent",
     "assignment": "Coordinate jev-and-jev-like-providers.",
     "status": "active",
-    "revision": 9,
+    "revision": 11,
     "resume_required": true,
     "pending": false,
     "history": [],
