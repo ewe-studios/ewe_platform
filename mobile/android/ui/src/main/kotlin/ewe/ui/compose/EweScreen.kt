@@ -141,6 +141,7 @@ private val ABSOLUTE_POSITIONS = setOf(
 private val LocalSuppressNegativeStartOffset = compositionLocalOf { false }
 private val LocalInsidePickerDialog = compositionLocalOf { false }
 private val LocalInsideMenuPopup = compositionLocalOf { false }
+private val LocalTextChangeSettledTick = compositionLocalOf { 0 }
 
 data class ScreenStyle(
     val colors: (UInt) -> Color?,
@@ -177,7 +178,16 @@ fun EweScreen(
             graphics,
         )
     val screenModifier = if (LocalInsideVerticalScroll.current) modifier.fillMaxWidth() else modifier.fillMaxSize()
-    NodeView(store, bridge, rootId, style, screenModifier)
+    var textSettledTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(bridge) {
+        bridge.onTextChangeSettled = { textSettledTick += 1 }
+        onDispose {
+            bridge.onTextChangeSettled = null
+        }
+    }
+    CompositionLocalProvider(LocalTextChangeSettledTick provides textSettledTick) {
+        NodeView(store, bridge, rootId, style, screenModifier)
+    }
 }
 
 internal fun NodeRecord.flag(key: UShort, fallback: Boolean = false) =
@@ -408,14 +418,16 @@ private fun RenderContent(
         record.kind == NodeKind.TOGGLE_BUTTON
     val isButtonWithContentStack = record.kind == NodeKind.STACK && "button-with-content" in classes
     val insideMenuPopup = LocalInsideMenuPopup.current
-    val isMenuPopup = record.kind == NodeKind.STACK && !insideMenuPopup && (
+    val popupParentClasses = parent?.props?.get(PropId.UTILITY_CLASSES)?.label?.split(' ').orEmpty()
+    val isTabsInlineMenu = "tabs" in popupParentClasses && "menu-entries" in classes
+    val isMenuPopup = record.kind == NodeKind.STACK && !insideMenuPopup && !isTabsInlineMenu && (
         "menu-entries" in classes ||
             "accordion-menu" in classes ||
             "button-demo-menu" in classes ||
             ("kit-menu-popup" in classes && "diff-frame-surface" !in classes)
         )
     val isComboboxPopup = record.kind == NodeKind.STACK && !insideMenuPopup && "kit-combo-popup" in classes
-    val isFloatingPopup = record.kind == NodeKind.STACK && !insideMenuPopup && !isComboboxPopup && (
+    val isFloatingPopup = record.kind == NodeKind.STACK && !insideMenuPopup && !isComboboxPopup && !isTabsInlineMenu && (
         isMenuPopup ||
             "popover" in classes ||
             "picker-popover" in classes ||
@@ -557,6 +569,7 @@ private fun RenderContent(
                             "editor-tabs" in classes ||
                                 "editor-toolbar" in classes
                             )
+                        val isFlexibleTabsTrack = "kit-tabs-segmented-track" in classes
                         m = if (isListRow) {
                             m.heightIn(min = maxOf(h.dp, 36.dp))
                         } else if (isFlexibleCombo) {
@@ -566,8 +579,8 @@ private fun RenderContent(
                                 h.dp
                             }
                             m.heightIn(min = minH)
-                        } else if (isFlexibleEditorBar || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack))) {
-                            m.heightIn(min = h.dp)
+                        } else if (isFlexibleEditorBar || isFlexibleTabsTrack || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack))) {
+                            m.heightIn(min = if (insideMenuPopup && isButtonWithContentStack) maxOf(h.dp, 44.dp) else h.dp)
                         } else if (record.kind == NodeKind.TEXT_INPUT &&
                             ("text-input-large" in classes || "kit-form-h-lg" in classes)
                         ) {
@@ -592,18 +605,34 @@ private fun RenderContent(
     ) {
         m = m.commandFocus(record, name, enabled)
     }
-    val label = record.props[PropId.A11Y_LABEL]?.label
+    val buttonFallbackLabel = when {
+        isButtonKind && !appearance.buttonSymbol.isNullOrEmpty() ->
+            record.text?.takeIf { it.isNotBlank() }
+                ?: record.children.mapNotNull { store.record(it)?.text?.takeIf { t -> t.isNotBlank() } }.firstOrNull()
+        isButtonKind && "select-trigger" in classes ->
+            record.text?.takeIf { it.isNotBlank() }
+        else -> null
+    }
+    val label = record.props[PropId.A11Y_LABEL]?.label?.takeIf { it.isNotBlank() }
+        ?: buttonFallbackLabel
     if (record.kind != NodeKind.TOGGLE && record.kind != NodeKind.CHECKBOX && record.kind != NodeKind.RADIO) {
-        if (name != null) m = m.testTag(name).semantics { testTagsAsResourceId = true }
         // A duplicate plain description hides the language span on the spoken button text.
         val localizedTextNamesButton = record.kind == NodeKind.BUTTON && record.children.isEmpty() &&
+            appearance.buttonSymbol.isNullOrEmpty() &&
+            "select-trigger" !in classes &&
             LocalRenderLanguage.current != null && !label.isNullOrEmpty() && label == record.text
-        if (label != null && record.kind != NodeKind.DRAWING_SURFACE && !localizedTextNamesButton) {
+        val applyContentDesc = label != null && record.kind != NodeKind.DRAWING_SURFACE && !localizedTextNamesButton
+        if (name != null) {
+            m = m.testTag(name).semantics {
+                testTagsAsResourceId = true
+                if (applyContentDesc) contentDescription = label
+            }
+        } else if (applyContentDesc) {
             m = m.semantics { contentDescription = label }
         }
     }
     if (appearance.visuallyHidden) {
-        m = m.size(0.dp).alpha(0f)
+        m = m.size(1.dp).alpha(0.01f)
     } else if (record.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("animate-pulse") == true) {
         val opacity = if (ValueAnimator.areAnimatorsEnabled()) {
             val transition = rememberInfiniteTransition(label = "Pulse")
@@ -1463,10 +1492,36 @@ private fun RenderContent(
                                 crossAlign?.lowercase() == "end" -> Alignment.End
                                 else -> Alignment.Start
                             }
+                            val isSubpanel = "kit-menu-subpanel" in classes
+                            val siblingMenuRoot = if (isSubpanel) {
+                                parent?.children
+                                    ?.mapNotNull(store::record)
+                                    ?.any { sibling ->
+                                        sibling.id != id &&
+                                            sibling.props[PropId.UTILITY_CLASSES]?.label
+                                                ?.split(' ')?.contains("menu-root") == true
+                                    } == true
+                            } else {
+                                false
+                            }
+                            val siblingSubpanels = if ("menu-root" in classes) {
+                                parent?.children
+                                    ?.mapNotNull(store::record)
+                                    ?.filter { sibling ->
+                                        sibling.id != id &&
+                                            sibling.props[PropId.UTILITY_CLASSES]?.label
+                                                ?.split(' ')?.contains("kit-menu-subpanel") == true
+                                    }
+                                    .orEmpty()
+                            } else {
+                                emptyList()
+                            }
+                            if (!siblingMenuRoot) {
                             Dialog(
                                 onDismissRequest = dismissPopup,
                                 properties = androidx.compose.ui.window.DialogProperties(
                                     usePlatformDefaultWidth = false,
+                                    decorFitsSystemWindows = false,
                                     dismissOnBackPress = true,
                                     dismissOnClickOutside = true,
                                 ),
@@ -1680,6 +1735,18 @@ private fun RenderContent(
                                                     }
                                                 }
                                                 NamedForm(record) { children() }
+                                                if (siblingSubpanels.isNotEmpty()) {
+                                                    HorizontalDivider(
+                                                        modifier = Modifier.padding(vertical = 6.dp),
+                                                        thickness = 1.dp,
+                                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                                    )
+                                                    siblingSubpanels.forEach { subpanel ->
+                                                        key(subpanel.renderIdentity) {
+                                                            RenderNode(store, bridge, subpanel.id, style)
+                                                        }
+                                                    }
+                                                }
                                                 if (isMaterial && "kit-dp-popup" in classes) {
                                                     Row(
                                                         modifier = Modifier
@@ -1706,6 +1773,7 @@ private fun RenderContent(
                                         }
                                     }
                                 }
+                            }
                             }
                         } else if (isComboboxPopup) {
                             val popupShape = if (isMaterial) RoundedCornerShape(12.dp) else RoundedCornerShape(8.dp)
@@ -1859,8 +1927,14 @@ private fun RenderContent(
                                                 )
                                             )
                                         )
-                                    val useHorizontalScroll = appearance.scrollHorizontal || needsNarrowHorizontalScroll
+                                    val isTabsBarRow = "kit-tabs-standard-bar" in classes || "kit-tabs-folder-bar" in classes
+                                    val useHorizontalScroll = !isTabsBarRow && (
+                                        appearance.scrollHorizontal ||
+                                            "tab-scroll-strip" in classes ||
+                                            needsNarrowHorizontalScroll
+                                        )
                                     val skipAutoWrap = insideHorizontalScroll ||
+                                        isTabsBarRow ||
                                         appearance.flexShrink == 0f ||
                                         appearance.width != null ||
                                         isCarouselControlsX ||
@@ -1889,7 +1963,7 @@ private fun RenderContent(
                                     }
                                     val narrowFormRow = LocalConfiguration.current.screenWidthDp < 500 &&
                                         "form-row" in classes && flowNodes.size >= 3
-                                    val wrapIntoSingleColumn = narrowFormRow || (
+                                    val wrapIntoSingleColumn = narrowFormRow || (narrow && "kit-slider-hsl-row" in classes) || (
                                         narrow && appearance.flexWrap && !useHorizontalScroll && !skipAutoWrap && (
                                             "explorer-chart-cases" in classes ||
                                                 flowNodes.any { (NodeAppearance(it, style, dark, narrow).flexBasis ?: 0f) >= 200f }
@@ -2029,6 +2103,12 @@ private fun RenderContent(
                                                             val childMod = when {
                                                                 isSwatchRow -> Modifier.weight(1f).aspectRatio(1f)
                                                                 isPickerHexRow && childRecord.kind == NodeKind.TEXT_INPUT -> Modifier.weight(1f)
+                                                                isTabsBarRow && (
+                                                                    "tabs" in childClasses ||
+                                                                        "tab-scroll-strip" in childClasses ||
+                                                                        childRecord.kind == NodeKind.SEGMENTED_CONTROL
+                                                                    ) -> Modifier.weight(1f)
+                                                                isTabsBarRow && "kit-tabs-grow" in childClasses -> Modifier
                                                                 !useHorizontalScroll && grow != null && grow > 0f -> Modifier.weight(grow)
                                                                 !useHorizontalScroll && ("form-row" in classes || "kit-radio-billing-row" in classes) -> Modifier.weight(1f)
                                                                 isCarouselControlsX && "carousel-viewport" in childClasses -> Modifier.weight(1f, fill = false)
@@ -2511,8 +2591,20 @@ private fun RenderContent(
                     val name = record.props[PropId.ID]?.label
                     val serverValue = record.props[PropId.VALUE]?.label.orEmpty()
                     val placeholderText = record.props[PropId.PLACEHOLDER]?.label.orEmpty()
-                    var value by remember(record.renderIdentity, serverValue) {
+                    val settledTick = LocalTextChangeSettledTick.current
+                    var value by remember(record.renderIdentity) {
                         mutableStateOf(formInputs?.draft(name) ?: serverValue)
+                    }
+                    var lastServerValue by remember(record.renderIdentity) {
+                        mutableStateOf(serverValue)
+                    }
+                    LaunchedEffect(serverValue, settledTick) {
+                        if (!bridge.hasPendingTextChange(name) && serverValue != lastServerValue) {
+                            lastServerValue = serverValue
+                            if (value != serverValue) {
+                                value = serverValue
+                            }
+                        }
                     }
                     DisposableEffect(formInputs, record, serverValue) {
                         formInputs?.fields?.set(record) { value }

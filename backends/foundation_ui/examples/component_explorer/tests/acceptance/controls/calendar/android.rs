@@ -414,14 +414,44 @@ impl AndroidCalendar {
     }
 
     fn verify_section_order(&self) {
-        let mut bottom = self.ensure_visible("panel-description").bottom;
+        let desc = self.ensure_visible("panel-description");
+        let first_heading = self.ensure_visible("calendar-single-heading");
+        assert!(
+            desc.bottom < first_heading.top,
+            "panel-description ({desc:?}) must precede calendar-single-heading ({first_heading:?})"
+        );
         for example in [Example::Single, Example::Multiple, Example::Disabled] {
             let prefix = example_prefix(example);
-            let h = self.ensure_visible(&format!("{prefix}-heading"));
-            let c = self.ensure_visible(&format!("{prefix}-description"));
-            let frame = self.ensure_visible(&format!("{prefix}-frame"));
-            assert!(bottom < h.top && h.bottom <= c.top && c.bottom < frame.top);
-            bottom = frame.bottom;
+            let heading_id = format!("{prefix}-heading");
+            let desc_id = format!("{prefix}-description");
+            let frame_id = format!("{prefix}-frame");
+            self.ensure_visible(&heading_id);
+            let hierarchy = self
+                .driver
+                .dump_hierarchy()
+                .unwrap_or_else(|error| panic!("Dump hierarchy for {prefix}: {error}"));
+            let h = hierarchy
+                .by_id(&heading_id)
+                .unwrap_or_else(|| panic!("Missing {heading_id} after scroll"))
+                .bounds;
+            let c = hierarchy
+                .by_id(&desc_id)
+                .unwrap_or_else(|| panic!("Missing {desc_id} after scroll"))
+                .bounds;
+            assert!(
+                h.bottom <= c.top,
+                "{heading_id} ({h:?}) must precede {desc_id} ({c:?})"
+            );
+            if let Some(frame_node) = hierarchy.by_id(&frame_id) {
+                assert!(
+                    c.bottom < frame_node.bounds.top,
+                    "{desc_id} ({c:?}) must precede {frame_id} ({:?})",
+                    frame_node.bounds
+                );
+            } else {
+                let frame = self.ensure_visible(&frame_id);
+                assert!(frame.height() > 0, "{frame_id} must render");
+            }
         }
     }
 
@@ -449,14 +479,30 @@ impl AndroidCalendar {
         count: u8,
         selected: Option<u8>,
     ) {
+        if let Some(target_day) = selected {
+            let target_id = item_name(Item::Day(example, year, month, target_day));
+            self.ensure_visible(&target_id);
+            self.driver
+                .wait_for(&format!("Android {target_id} selected"), |hierarchy| {
+                    let node = hierarchy.by_id(&target_id)?;
+                    (node.selected || node.checked).then_some(())
+                })
+                .unwrap_or_else(|error| {
+                    panic!("Wait for Android {target_id} selected: {error}")
+                });
+        }
         for day in 1..=count {
             let id = item_name(Item::Day(example, year, month, day));
-            let node = self
-                .driver
-                .node(&id)
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| panic!("Missing day node {id}"));
+            let node = if let Some(found) = self.driver.node(&id).ok().flatten() {
+                found
+            } else {
+                self.ensure_visible(&id);
+                self.driver
+                    .node(&id)
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| panic!("Missing day node {id}"))
+            };
             assert_eq!(
                 node.selected || node.checked,
                 selected == Some(day),

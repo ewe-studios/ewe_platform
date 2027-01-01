@@ -839,14 +839,20 @@ impl AndroidExplorerDriver {
         })
     }
 
-    /// Wait until element `id` reports `expected` effective text.
+    /// Wait until element `id` reports `expected` effective text or content description.
     pub(crate) fn wait_for_text(&self, id: &str, expected: &str) -> Result<(), String> {
         self.wait_for(
             &format!("element {id:?} text == {expected:?}"),
             |hierarchy| {
                 hierarchy
                     .by_id(id)
-                    .is_some_and(|node| node.effective_text().trim() == expected)
+                    .is_some_and(|node| {
+                        node.effective_text().trim() == expected
+                            || (!node.content_desc.is_empty()
+                                && node.content_desc.trim() == expected)
+                            || (!node.descendant_content_desc.is_empty()
+                                && node.descendant_content_desc.trim() == expected)
+                    })
                     .then_some(())
             },
         )

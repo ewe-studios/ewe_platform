@@ -902,7 +902,7 @@ internal fun RangeSliderControl(
                 }
             }
         },
-        modifier = modifier,
+        modifier = modifier.semantics { if (!enabled) disabled() },
         enabled = enabled,
         colors = sliderColors,
     )
