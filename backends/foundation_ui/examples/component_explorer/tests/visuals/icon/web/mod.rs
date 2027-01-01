@@ -137,3 +137,67 @@ fn icon_web_semantic_colors_and_geometry_styling() {
         );
     });
 }
+
+fn count_matching_pixels(png_bytes: &[u8], predicate: impl Fn([u8; 4]) -> bool) -> usize {
+    let image = image::load_from_memory(png_bytes)
+        .expect("Decode captured Web icon PNG")
+        .to_rgba8();
+    image.pixels().filter(|pixel| predicate(pixel.0)).count()
+}
+
+fn is_green_stroke([r, g, b, a]: [u8; 4]) -> bool {
+    a > 128 && g > r.saturating_add(25) && g > b.saturating_add(25)
+}
+
+fn is_red_stroke([r, g, b, a]: [u8; 4]) -> bool {
+    a > 128 && r > g.saturating_add(25) && r > b.saturating_add(25)
+}
+
+#[test]
+fn icon_web_colored_icons_render_target_hues_light_and_dark() {
+    let config = VisualCaptureConfig::default().with_viewport(1141, 900);
+    with_web_session(config, |page| {
+        page.open_component_route("icon", "Icon");
+
+        for theme in ["light", "dark"] {
+            page.set_theme(theme);
+            page.assert_no_errors(&format!("icon-web-hues-{theme}"));
+
+            let max_png = page
+                .capture_element("#icon-color-maximize")
+                .unwrap_or_else(|err| panic!("Capture #icon-color-maximize ({theme}): {err}"));
+            let max_green = count_matching_pixels(&max_png, is_green_stroke);
+            assert!(
+                max_green >= 10,
+                "#icon-color-maximize must render green pixels in {theme} mode (found {max_green})"
+            );
+
+            let min_png = page
+                .capture_element("#icon-color-minimize")
+                .unwrap_or_else(|err| panic!("Capture #icon-color-minimize ({theme}): {err}"));
+            let min_red = count_matching_pixels(&min_png, is_red_stroke);
+            assert!(
+                min_red >= 10,
+                "#icon-color-minimize must render red pixels in {theme} mode (found {min_red})"
+            );
+
+            let danger_png = page
+                .capture_element("#icon-btn-danger-glyph")
+                .unwrap_or_else(|err| panic!("Capture #icon-btn-danger-glyph ({theme}): {err}"));
+            let danger_red = count_matching_pixels(&danger_png, is_red_stroke);
+            assert!(
+                danger_red >= 10,
+                "#icon-btn-danger-glyph must render red pixels in {theme} mode (found {danger_red})"
+            );
+
+            let success_png = page
+                .capture_element("#icon-btn-success-glyph")
+                .unwrap_or_else(|err| panic!("Capture #icon-btn-success-glyph ({theme}): {err}"));
+            let success_green = count_matching_pixels(&success_png, is_green_stroke);
+            assert!(
+                success_green >= 10,
+                "#icon-btn-success-glyph must render green pixels in {theme} mode (found {success_green})"
+            );
+        }
+    });
+}

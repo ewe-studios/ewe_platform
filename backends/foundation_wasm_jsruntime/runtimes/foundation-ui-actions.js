@@ -1,7 +1,7 @@
 // Route browser actions through the negotiated frame protocol.
 import * as wire from "./foundation-ui-wire.js";
 import { VOCABULARY_VERSION, STRUCTURED_INPUT_VERSION } from "./foundation-ui-vocab.js";
-import { base64urlDecode, base64urlEncode, readFrames, sheetSubmitField, installFrameRuntime, readViewResponse } from "./foundation-ui-frames.js";
+import { base64urlDecode, base64urlEncode, readFrames, sheetSubmitField, installFrameRuntime, readViewResponse, syncTintedIconMask } from "./foundation-ui-frames.js";
 import * as ui from "./foundation-wasm-ui.js";
 import * as behaviours from "./foundation-ui-behaviours.js";
 
@@ -115,7 +115,8 @@ function encodeAction(name, el, event, type, state, stream, sequence, json, clic
   const id = element => Number(element?.getAttribute("primal-id") ?? 0);
   const b = new wire.Builder();
   const mods = Number(!!event.altKey) | Number(!!event.ctrlKey) << 1 | Number(!!event.shiftKey) << 2 | Number(!!event.metaKey) << 3;
-  let value = type === "viewport" ? event.detail : clickValue ?? el?.value;
+  const elementValue = el?.__eweFormattedInput ? (el.__eweRawValue ?? "") : el?.value;
+  let value = type === "viewport" ? event.detail : clickValue ?? elementValue;
   if (event.type === "click") value = sheetSubmitField(el)?.value ?? value;
   if (isCheckedControlChange(el, type)) value = String(el.checked);
   const input = new wire.ActionInputT(type, json === null ? String(value ?? "") : null, !!el?.checked, event.keyCode ?? 0, mods, id(el?.parentElement), json).pack(b);
@@ -367,13 +368,19 @@ export class WebActionManager {
       if (prior) clearTimer(prior.timer);
       const icon = doc.getElementById(config.iconName);
       const originalSrc = prior?.originalSrc ?? icon?.getAttribute("src") ?? "";
-      if (icon) icon.setAttribute("src", config.confirmIcon);
+      if (icon) {
+        icon.setAttribute("src", config.confirmIcon);
+        syncTintedIconMask(icon);
+      }
       const timer = setTimer(() => {
         const current = this.#clipboardActive.get(key);
         if (current?.timer !== timer) return;
         this.#clipboardActive.delete(key);
         const liveIcon = doc.getElementById(config.iconName);
-        if (liveIcon && originalSrc) liveIcon.setAttribute("src", originalSrc);
+        if (liveIcon && originalSrc) {
+          liveIcon.setAttribute("src", originalSrc);
+          syncTintedIconMask(liveIcon);
+        }
       }, config.confirmMs);
       this.#clipboardActive.set(key, {
         until: now + config.confirmMs,
@@ -457,6 +464,7 @@ export class WebActionManager {
       const root = el?.closest("[data-ewe-root]") ?? el;
       const continuous = !delivery && (
         type === "input"
+        || type === "viewport"
         || (type === "change" && (el?.tagName === "INPUT" || el?.tagName === "TEXTAREA"))
         || (el?.tagName === "INPUT" && el?.type === "range")
         || el?.classList?.contains?.("color-sheet-wheel")
@@ -472,6 +480,8 @@ export class WebActionManager {
               event,
               type,
               value: el?.value,
+              formatted: Boolean(el?.__eweFormattedInput),
+              rawValue: el?.__eweRawValue,
             });
             return;
           }
@@ -558,6 +568,11 @@ export class WebActionManager {
             : queued.id && queued.doc?.getElementById?.(queued.id)) ?? queued.el;
           if (target && queued.value !== undefined && target.value !== queued.value) {
             target.value = queued.value;
+          }
+          if (target && queued.formatted && queued.rawValue !== undefined) {
+            target.__eweFormattedInput = true;
+            target.__eweRawValue = queued.rawValue;
+            target.__eweLastDisplay = queued.value;
           }
           if (target?.isConnected !== false) {
             const nextRef = target?.getAttribute?.("primal:on" + queued.type) ?? queued.reference;

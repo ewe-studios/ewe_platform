@@ -57,6 +57,9 @@ mod color_picker_sheet;
 #[path = "controls/combobox/mod.rs"]
 mod combobox;
 #[cfg(feature = "server")]
+#[path = "controls/datatable/live.rs"]
+mod datatable;
+#[cfg(feature = "server")]
 #[path = "controls/date_picker/live.rs"]
 mod date_picker;
 #[cfg(feature = "server")]
@@ -68,6 +71,9 @@ mod dialog;
 #[cfg(feature = "server")]
 #[path = "controls/diff/live.rs"]
 mod diff;
+#[cfg(feature = "server")]
+#[path = "controls/dock/live.rs"]
+mod dock;
 #[cfg(feature = "server")]
 #[path = "controls/dropdown_button/live.rs"]
 mod dropdown_button;
@@ -86,8 +92,14 @@ mod focus_fixture;
 #[path = "controls/form/live.rs"]
 mod form;
 #[cfg(feature = "server")]
+#[path = "controls/grid_layout/live.rs"]
+mod grid_layout;
+#[cfg(feature = "server")]
 #[path = "controls/group_box/live.rs"]
 mod group_box;
+#[cfg(feature = "server")]
+#[path = "controls/hover_card/live.rs"]
+mod hover_card;
 #[cfg(feature = "server")]
 #[path = "controls/icon/live.rs"]
 mod icon;

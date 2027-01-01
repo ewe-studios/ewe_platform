@@ -161,6 +161,7 @@ groups:
     - input_group
     - otp_input
     - number_input
+    - hover_card
   all:
     - diff
     - editor
@@ -211,3 +212,4 @@ groups:
     - input_group
     - otp_input
     - number_input
+    - hover_card

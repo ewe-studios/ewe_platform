@@ -10,7 +10,9 @@ use super::{
     protocol::{Action, DialogPanel, Key as ProtocolKey, Layout, Target},
     spec::{dialog_examples, DialogSpec},
 };
-use crate::browser::{click, read, run_browser, wait_until_ready, POLL, TIMEOUT};
+use crate::browser::{
+    assert_rendered_control, click, read, run_browser, wait_until_ready, POLL, TIMEOUT,
+};
 
 const VIEWPORT_HEIGHT: u32 = 720;
 
@@ -604,3 +606,49 @@ macro_rules! register_web_modes {
 }
 
 dialog_examples!(register_web_modes);
+
+#[test]
+fn section_trigger_buttons_are_horizontally_centered() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        page.goto(&format!("{address}/components/dialog")).unwrap();
+        wait_until_ready(page);
+        read(page, "panel-title", "Dialog");
+
+        for button_id in [
+            "dialog-open",
+            "dialog-custom",
+            "dialog-scroll",
+            "dialog-table",
+            "dialog-untitled",
+            "dialog-padding",
+            "dialog-style",
+            "dialog-width",
+            "dialog-text",
+        ] {
+            let frame_id = format!("{button_id}-frame");
+            assert_rendered_control(page, &format!("#{button_id}"));
+            let delta = page
+                .eval(&format!(
+                    "(() => {{ \
+                        const frame = document.getElementById('{frame_id}'); \
+                        const btn = document.getElementById('{button_id}'); \
+                        if (!frame || !btn) return 9999; \
+                        const fr = frame.getBoundingClientRect(); \
+                        const br = btn.getBoundingClientRect(); \
+                        const frameCenter = fr.left + fr.width / 2; \
+                        const btnCenter = br.left + br.width / 2; \
+                        return Math.abs(btnCenter - frameCenter); \
+                    }})()"
+                ))
+                .unwrap()
+                .as_f64()
+                .unwrap_or(9999.0);
+            assert!(
+                delta <= 4.0,
+                "Expected #{button_id} to be horizontally centered in #{frame_id} (|dx| = {delta:.1}px)"
+            );
+        }
+    });
+}

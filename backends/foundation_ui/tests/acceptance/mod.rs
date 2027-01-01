@@ -28,6 +28,7 @@ mod explorer_ownership_gate;
 mod explorer_stories;
 mod form;
 mod group_box;
+mod hover_card;
 mod icon;
 mod image;
 mod input;

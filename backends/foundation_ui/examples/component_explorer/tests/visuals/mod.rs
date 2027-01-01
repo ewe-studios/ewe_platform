@@ -29,6 +29,7 @@ mod empty;
 mod form;
 mod group_box;
 mod harness;
+mod hover_card;
 mod icon;
 mod image;
 mod input;
