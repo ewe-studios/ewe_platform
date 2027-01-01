@@ -6,7 +6,7 @@ Use one Linux control plane and one enrollment to run a Docker container and a F
 
 - Install matching preview `ewe_sandbox` commands on the Mac and Linux host.
 - Use an AMD64 Linux host with Docker Engine and Kernel-based Virtual Machine (KVM) access.
-- Use the checked guest and kernel from [Install staged release artifacts](how-to-install-staged-release-artifacts.md).
+- Use the checked guest and kernel from [Install staged release artifacts](../release/how-to-install-staged-release-artifacts.md).
 - Allow the Mac to reach the host port. Use a trusted Secure Shell (SSH) administration account.
 
 The preview check uses a staged catalog. The public v0.0.8 release does not provide these named artifacts.
@@ -55,4 +55,4 @@ A Mac uses one saved registration for both real drivers on the same Linux host.
 The staged Firecracker guest reports Linux `6.1.155`. Both sandboxes stop cleanly.
 A separate Linux check verifies the versioned names shown above.
 It reports Linux `6.1.155` and Alpine `3.22.8` from the installed guest.
-See the [acceptance record](README.md#named-linux-hosts).
+See the [acceptance record](../README.md#named-linux-hosts).

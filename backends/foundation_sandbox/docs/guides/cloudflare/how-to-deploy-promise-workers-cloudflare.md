@@ -2,7 +2,7 @@
 
 Use this guide to deploy the `cf-promise` durable promise server and dynamic worker Durable Objects (DOs) to a personal Cloudflare control plane.
 
-The example source lives in [cf-promise](../../../foundation_durables/examples/cf-promise/README.md).
+The example source lives in [cf-promise](../../../../foundation_durables/examples/cf-promise/README.md).
 
 ## Prerequisites
 

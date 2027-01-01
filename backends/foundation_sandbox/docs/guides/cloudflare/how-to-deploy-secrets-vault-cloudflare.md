@@ -8,11 +8,11 @@ The reusable Durable Object (`DO`) and Worker types (`VaultRegistryDo`, `Secrets
 This layout matches `foundation_promise::worker`.
 Any project crate that enables `foundation_secrets` with `features = ["worker"]` embeds its own per-project `DO` instances directly.
 
-[backends/foundation_secrets/worker/](../../../foundation_secrets/worker/src/lib.rs) is the thin deployable Worker crate that delegates straight to `foundation_secrets::worker`.
+[backends/foundation_secrets/worker/](../../../../foundation_secrets/worker/src/lib.rs) is the thin deployable Worker crate that delegates straight to `foundation_secrets::worker`.
 Deploying it directly creates your personal secret vault (for example `ewe-studios-dev`), never a shared multi-project secret store.
 
-See the [Personal Cloudflare Vault Deployment Guide](../../../foundation_secrets/docs/deploy-personal-vault-cloudflare.md) for the complete step-by-step operator walkthrough.
-See the [Thinking and Deployment Guide](../../../foundation_secrets/docs/thinking-and-deployment-guide.md) and the [foundation_secrets README](../../../foundation_secrets/README.md) for per-project binding rules.
+See the [Personal Cloudflare Vault Deployment Guide](../../../../foundation_secrets/docs/deploy-personal-vault-cloudflare.md) for the complete step-by-step operator walkthrough.
+See the [Thinking and Deployment Guide](../../../../foundation_secrets/docs/thinking-and-deployment-guide.md) and the [foundation_secrets README](../../../../foundation_secrets/README.md) for per-project binding rules.
 
 ## Prerequisites
 
@@ -27,7 +27,7 @@ Run all commands on your local workstation (macOS or Linux) unless a step names 
 
 ## Pathway A: Deploy with the Foundation Cloudflare Deployer
 
-This pathway uses [Sandboxfile](../../../foundation_secrets/worker/Sandboxfile) (`FROM ewe/Cloudflare:0.5.0`) and builds the Rust Worker locally with `worker-build`.
+This pathway uses [Sandboxfile](../../../../foundation_secrets/worker/Sandboxfile) (`FROM ewe/Cloudflare:0.5.0`) and builds the Rust Worker locally with `worker-build`.
 The default `Sandboxfile` declares the Worker settings inline and requires no `wrangler.toml`:
 
 ```dockerfile
@@ -61,11 +61,11 @@ The deployed Worker reads these encrypted Worker secret bindings at runtime:
 - `VAULT_DEFAULT_KEK_ID`: Optional `KEK` identifier for keys derived from `VAULT_DEFAULT_KEK_HEX` (defaults to `"kek-default-v1"`).
 
 Generate random values and upload them to the deployed Worker via standard input (`wrangler secret put <NAME> --name "<deployed-worker-name>"`).
-Read the [Personal Cloudflare Vault Deployment Guide](../../../foundation_secrets/docs/deploy-personal-vault-cloudflare.md#step-4-generate-and-set-encrypted-worker-secrets) for exact copyable commands.
+Read the [Personal Cloudflare Vault Deployment Guide](../../../../foundation_secrets/docs/deploy-personal-vault-cloudflare.md#step-4-generate-and-set-encrypted-worker-secrets) for exact copyable commands.
 
 ## Pathway B: Deploy with Wrangler
 
-This pathway uses [Sandboxfile.wrangler](../../../foundation_secrets/worker/Sandboxfile.wrangler) (`FROM Cloudflare/wrangler:4.170.0`) together with [wrangler.toml](../../../foundation_secrets/worker/wrangler.toml).
+This pathway uses [Sandboxfile.wrangler](../../../../foundation_secrets/worker/Sandboxfile.wrangler) (`FROM Cloudflare/wrangler:4.170.0`) together with [wrangler.toml](../../../../foundation_secrets/worker/wrangler.toml).
 `wrangler.toml` sets `workers_dev = false`, zero D1 bindings, and SQLite `DO` migrations (`new_sqlite_classes = ["VaultRegistryDo", "SecretsVaultDo"]`).
 
 1. Verify that the version in `Sandboxfile.wrangler` matches `wrangler --version`.
@@ -138,7 +138,7 @@ ewe_sandbox stop --host cf-secrets --name cf-secrets
 
 ## Verification status
 
-- Verified locally in Miniflare: [test_do_vault.mjs](../../../foundation_secrets/worker/test_do_vault.mjs) passed `9 of 9` SQLite `DO` tests. It verifies Service Binding, External `DO` Binding, cross-vault denial, environment locks, owner audit, revocation, and independent `KEK` rotation.
+- Verified locally in Miniflare: [test_do_vault.mjs](../../../../foundation_secrets/worker/test_do_vault.mjs) passed `9 of 9` SQLite `DO` tests. It verifies Service Binding, External `DO` Binding, cross-vault denial, environment locks, owner audit, revocation, and independent `KEK` rotation.
 - Verified locally in Rust: `cargo test -p foundation_secrets --features cli` passed `29 of 29` tests. The suite covers `CLI`, manifest, vault, redactor, and service checks.
-- Verified locally in Miniflare: [test_service_binding.mjs](../../../foundation_secrets/examples/cf-private-secrets-worker/test_service_binding.mjs) verifies the separate D1 Service-Binding example.
+- Verified locally in Miniflare: [test_service_binding.mjs](../../../../foundation_secrets/examples/cf-private-secrets-worker/test_service_binding.mjs) verifies the separate D1 Service-Binding example.
 - Live `ewe_sandbox` deployment to Cloudflare Edge remains pending Wave 7 operator verification.

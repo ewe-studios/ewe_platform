@@ -54,9 +54,9 @@ ewe_sandbox image build --guest-disk-size-mib 512 --tag app .
 A build from a stored image keeps that disk's existing capacity. Import the base with enough room before building it.
 Automatic sizing accounts for files available when the disk is created. It cannot predict files added by later build commands.
 
-The [command tests](../../tests/cli/mod.rs) cover the option and its alias.
-The [import checks](../../tests/images/import.rs) cover the reserve, capacity ceiling, and cache identity.
-The [directory checks](../../tests/images/directory.rs) read the formatted disk and check free blocks, free inodes, and symbolic links.
+The [command tests](../../../tests/cli/mod.rs) cover the option and its alias.
+The [import checks](../../../tests/images/import.rs) cover the reserve, capacity ceiling, and cache identity.
+The [directory checks](../../../tests/images/directory.rs) read the formatted disk and check free blocks, free inodes, and symbolic links.
 On Dark Tower Linux AMD64, the test leaves 35,696,640 free bytes and 10,722 free inodes with a 16 MiB reserve.
 
 Remove the test image tags when you finish.
@@ -94,8 +94,8 @@ A failed check keeps the previous verification record.
 Export checks the staged copy before it replaces the exported disk.
 If this check fails, the previous export remains in place.
 
-On Dark Tower Linux AMD64, four [verification checks](../../tests/images/store.rs) pass.
-They include repeated default cache hits, the [manual command](../../tests/cli/entry.rs), and staged export cleanup.
+On Dark Tower Linux AMD64, four [verification checks](../../../tests/images/store.rs) pass.
+They include repeated default cache hits, the [manual command](../../../tests/cli/entry.rs), and staged export cleanup.
 
 Remove the test image after the check when you no longer need it.
 
@@ -141,7 +141,7 @@ In the Sandboxfile, use `FROM oci:<registry>/<image>@sha256:<digest>` for an ima
 The build imports the registry layers into the local guest disk.
 The simulation check serves a valid tar layer from a local test registry.
 It checks that the build publishes an ext4 image and keeps the command and port from the Sandboxfile.
-[Verification record](../../../../specifications/completed/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification)
+[Verification record](../../../../../specifications/completed/77-foundation-platform-sandbox/progress.md#registry-base-fixture-verification)
 
 ## Boot the image on Linux
 
@@ -257,8 +257,8 @@ The removal command removes the shared disk and every tag that selects it.
 
 Dark Tower Linux x86-64 verified both commands through separate operator invocations against the same disk.
 It verified cache reuse, unchanged disk and manifest digests, and removal of all aliases.
-The [image import tests](../../tests/images/import.rs) check one export, reopened defaults, and the configured record limit.
-The [command-line test](../../tests/images/import/cli_flow.rs) uses a simulated guest.
+The [image import tests](../../../tests/images/import.rs) check one export, reopened defaults, and the configured record limit.
+The [command-line test](../../../tests/images/import/cli_flow.rs) uses a simulated guest.
 It checks both tag defaults and an explicit override for one run, followed by the unchanged tag default.
 
 ## Import a Docker image without a default command
@@ -292,7 +292,7 @@ Neither import starts the temporary container.
 
 ## Run Python on Linux
 
-Use the signed 0.0.10 operator on a Linux host with Docker and the [linked Firecracker setup](how-to-run-linked-firecracker.md).
+Use the signed 0.0.10 operator on a Linux host with Docker and the [linked Firecracker setup](../release/how-to-run-linked-firecracker.md).
 Use a local `python:3.12-slim` image for the host architecture.
 Set `KERNEL` to the verified kernel path. Choose an unused sandbox image tag.
 
@@ -348,7 +348,7 @@ The guests print `640 1000 1000` and `4755`. The Docker source remains available
 On 16 December 2026, all three checks passed on Dark Tower Linux with the signed 0.0.10 operator.
 The test removed its temporary Docker tag and preserved the existing images.
 Docker must be available for the Docker import. After import, the guest can use the stored image without Docker.
-The [Linux check](../../tests/e2e_images/required-linux.sh) verifies this by running the guest with an unavailable Docker socket.
+The [Linux check](../../../tests/e2e_images/required-linux.sh) verifies this by running the guest with an unavailable Docker socket.
 
 ## Verification
 
@@ -361,7 +361,7 @@ Dark Tower Linux passes all three checks at `c0d9b7abc` with a simulated guest.
 The release tag and master contain the same test file.
 On 16 December 2026, all three command tests and the separate importer cleanup test passed on Apple silicon.
 
-[Operator image flow test](../../tests/images/import/cli_flow.rs)
+[Operator image flow test](../../../tests/images/import/cli_flow.rs)
 
 
 The focused image importer tests passed on macOS 27.2.1 with the host builder, private staging, independent ext4 read-back, cache hit, invalid archive cleanup, and Docker stream cancellation. The tests use a fake Docker Engine and do not start a guest.
@@ -390,5 +390,5 @@ Candidate `1217d48b6` boots Alpine version `3.22.8` through libkrun on the Apple
 The native builder comparison completes three runs.
 The fixed-source guest baseline at revision `00b57f359` completes three imports with the five-second unpack call limit.
 Each guest image passes the filesystem and payload checks.
-The [disk image verification record](../../../../.workbenches/foundation-diskimage/verification.md) lists the source-built binary, timings, and results.
+The [disk image verification record](../../../../../.workbenches/foundation-diskimage/verification.md) lists the source-built binary, timings, and results.
 The `RUN` step in a Sandboxfile still runs inside an isolated guest.

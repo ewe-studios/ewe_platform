@@ -426,7 +426,7 @@ Follow these five safety rules across every runtime host:
 ## Related guides
 
 - [Production Guide](./production-guide.md) — API routes, storage schema, `KEK` custody options, and error codes.
-- [Cloudflare Secrets Vault Sandbox Guide](../../foundation_sandbox/docs/guides/how-to-deploy-secrets-vault-cloudflare.md) — Deploy `backends/foundation_secrets/worker/` with `ewe_sandbox` and copy `~/.userenv` non-destructively.
+- [Cloudflare Secrets Vault Sandbox Guide](../../foundation_sandbox/docs/guides/cloudflare/how-to-deploy-secrets-vault-cloudflare.md) — Deploy `backends/foundation_secrets/worker/` with `ewe_sandbox` and copy `~/.userenv` non-destructively.
 - [Deployable SQLite DO Worker](../worker/src/lib.rs) — Thin crate delegating to `foundation_secrets::worker` with [Sandboxfile](../worker/Sandboxfile) and [wrangler.toml](../worker/wrangler.toml).
 - [Private D1 Worker Example](../examples/cf-private-secrets-worker/src/lib.rs) — Alternative D1 Service-Binding example (`test_service_binding.mjs`).
 - [README](../README.md) — Crate overview, Cargo features, and module index.

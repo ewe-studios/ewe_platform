@@ -5,7 +5,7 @@
 All 12 requirements pass. The December 16 installation and publication records close the December 15 packaging gap.
 The [version 6 installation](../77-foundation-platform-sandbox/progress.md#linux-version-6-installation-on-16-december-2026) verifies the catalog and the Firecracker guest response.
 The [signed release](../77-foundation-platform-sandbox/progress.md#published-version-0010-on-16-december-2026) includes both Linux operator packages and both guest executables.
-See the [installation guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#verify-the-installed-agent-preset).
+See the [installation guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#verify-the-installed-agent-preset).
 
 ## 2026-12-07
 
@@ -725,7 +725,7 @@ All 32 signed installer tests pass, including the new Linux and macOS inventorie
 
 ### Verify the private macOS installation
 
-Use the [Apple Silicon installation guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host).
+Use the [Apple Silicon installation guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host).
 The Apple M5 check uses macOS 27.2.1 and a clean home directory.
 It uses the signed staged operator from `59bcec757` and the runner built at `8172c7dd3`.
 The runner links libkrun 1.19.8 and uses firmware 5.6.4.
@@ -755,11 +755,11 @@ After the package moves, the standalone operator boots jailed Firecracker and li
 The libkrun child opens firmware from the active private directory and has no loader environment variables.
 The doctor reports a removed firmware file and returns status 125.
 Repair restores the original digest and the next guest boots successfully.
-See the [linked Firecracker guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md).
+See the [linked Firecracker guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-run-linked-firecracker.md).
 
 Apple M5 builds the full macOS archive and verifies all package file digests.
 The staged operator reports static libkrun and passes the ordinary install and repeat install checks.
-See the [Apple Silicon installation guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host).
+See the [Apple Silicon installation guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host).
 
 All eight release tools tests pass with the canonical standalone guest asset name.
 The owner accepts the earlier Debian Arm64 boot on Apple M5 with nested virtualization.
@@ -786,14 +786,14 @@ The test preserves the installed version after an interrupted update and after a
 It removes one firmware file, repairs the runtime from the private copy, and boots the guest again.
 The filesystem boundary check fails on the previous code and passes with the fixture key injected.
 
-[Staged release guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) · [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)
+[Staged release guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) · [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)
 
 ### Signed preview package
 
 All 39 signed package tests pass on macOS.
 Dark Tower installs the exact AMD64 preview archive from the failed hosted boot job.
 The installed operator digest matches the hosted archive member.
-[Installed preview guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#install-the-signed-preview-package) · [Hosted boot failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150761265740) · [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146)
+[Installed preview guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#install-the-signed-preview-package) · [Hosted boot failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150761265740) · [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146)
 
 ### Virtualized Arm64 Linux release package boot
 
@@ -826,7 +826,7 @@ Install and doctor checks pass. The installed catalog matches the local version 
 The libkrun guest reports Linux 6.12.62 and Alpine 3.22.8. The agent program runs and the disk digest is unchanged.
 With getent absent, the packaged install uses the verified bundled firmware and local catalog.
 The [artifact-only workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated hosted package and installed boot.
-[Installation guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)
+[Installation guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)
 
 ## Linked dependency maintenance on Dark Tower
 
@@ -835,7 +835,7 @@ The static AMD64 operator digest is `48a3b6e19e717269b0ee0b637e5764dd34096c958b5
 The executable has no ELF interpreter or dynamic library dependency.
 It verifies private firmware and passes the libkrun check. The guest prints Alpine 3.22.8 and Linux 6.12.62.
 The read-only guest disk keeps its original checksum. The test uses the verified release guest executable.
-[Linked package guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#447](https://github.com/ewe-studios/ewe_platform/issues/447)
+[Linked package guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#447](https://github.com/ewe-studios/ewe_platform/issues/447)
 
 ### Artifact-only workflow from master
 
@@ -872,7 +872,7 @@ The replay places the verified package in a protected private mount for the root
 The original home fails. The protected home passes both driver installations and the exact catalog comparison.
 The host boots the two drivers. The Firecracker Sandboxfile build prints the example greeting.
 The proof finds no stale guest records, jail entries, or control groups.
-[Boot job](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975/job/151002780087) · [Installation guide](../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194)
+[Boot job](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975/job/151002780087) · [Installation guide](../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194)
 
 ## Current acceptance review on 15 December 2026
 

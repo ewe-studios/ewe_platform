@@ -66,9 +66,9 @@ The signed installer selects the archive for the host.
 
 Use the signed installer to keep the verified package and its runtime files
 together. For a preview package from a workflow run, follow the
-[staged release guide](../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md).
+[staged release guide](../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md).
 To build the Linux operator from source, follow the
-[linked Firecracker guide](../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md).
+[linked Firecracker guide](../backends/foundation_sandbox/docs/guides/release/how-to-run-linked-firecracker.md).
 
 ## Prepare a Linux KVM host
 

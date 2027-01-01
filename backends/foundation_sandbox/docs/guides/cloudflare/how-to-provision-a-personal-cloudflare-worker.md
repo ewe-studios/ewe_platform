@@ -161,7 +161,7 @@ Ask the account administrator to identify the resource by its immutable identifi
 Keep the receipt and the existing resources during this check.
 If a receipt write fails, the operator reports the confirmed identifier when the provider returned one.
 Never remove a Worker or container application based on its name alone.
-Use the [registration steps](how-to-deploy-a-remote-workload.md) to connect another client to the verified deployment.
+Use the [registration steps](../hosts/how-to-deploy-a-remote-workload.md) to connect another client to the verified deployment.
 
 If the first deployment read fails after the bootstrap upload, keep the local upload receipt.
 Run the same command again on the original client after the read becomes available.
@@ -169,7 +169,7 @@ The client verifies the saved Worker identity and the active deployment before i
 If the receipt identifies a version, that version must receive all traffic in the active deployment.
 The bootstrap check leaves traffic and the disabled public and preview addresses unchanged.
 
-The [macOS retry checks](../../tests/deploy/preset_engine/provisioning_resume.rs) use simulated provider responses.
+The [macOS retry checks](../../../tests/deploy/preset_engine/provisioning_resume.rs) use simulated provider responses.
 They cover a failed deployment read after upload and a later Access creation denial.
 A retry with a different active version stops before Access creation.
 A retry with the saved active version creates the Access application without another Worker upload.
@@ -199,9 +199,9 @@ The confirmation applies once. Use the original command without this option for 
 Complete sign-in on the original client. Successful verification prints the protected Worker address.
 Keep the Worker, application, and local receipts. Recovery has no cleanup step.
 
-The [command check](../../tests/cli/entry.rs) verifies the confirmation argument.
-The [provisioning check](../../tests/deploy/preset_engine/provisioning_resume.rs) verifies that recovery requires the original Worker.
-The [provider checks](../../../cloudflare/deployment/tests/container_api.rs) use simulated Cloudflare responses.
+The [command check](../../../tests/cli/entry.rs) verifies the confirmation argument.
+The [provisioning check](../../../tests/deploy/preset_engine/provisioning_resume.rs) verifies that recovery requires the original Worker.
+The [provider checks](../../../../cloudflare/deployment/tests/container_api.rs) use simulated Cloudflare responses.
 
 The 19 December 2026 live macOS check confirms both container applications and registers both owners with separate clients.
 The operator uses the single-use recovery confirmation once for each deployment in issue #2656.
@@ -213,7 +213,7 @@ If the command confirms the container but cannot discover the managed sign-in ch
 On the original client, repeat the original command without the recovery confirmation after the challenge is available.
 Complete sign-in as the original owner to finish registration.
 
-See the [sandbox guide index](README.md) for related deployment and verification guides.
+See the [sandbox guide index](../README.md) for related deployment and verification guides.
 
 ## Give another user access
 
@@ -275,7 +275,7 @@ ewe_sandbox stop --host bob-lab --name build
 
 ## Check personal Worker identity locally
 
-Run the [local Access fixture](../../../../infrastructure/sandbox_worker/test/access-workload.mjs) on the Mac with Node.js and Wrangler 4.170.0.
+Run the [local Access fixture](../../../../../infrastructure/sandbox_worker/test/access-workload.mjs) on the Mac with Node.js and Wrangler 4.170.0.
 Use the built preview Worker module. The fixture uses synthetic sign-ins and does not deploy a Worker.
 Two Workers with the same plane name return different verified account and owner fields.
 A token for the other Access application fails. A Worker with no account binding fails before it returns an identity.
@@ -286,7 +286,7 @@ The fixture closes both local Workers and the invalid binding fixture when it fi
 On the Mac, build the preview Worker with both entry and agent features.
 Set `EWE_WORKER_MODULE_DIR` to the built module directory.
 Set `EWE_WRANGLER_BIN` to the pinned Wrangler executable.
-Run the [local owner check](../../../../infrastructure/sandbox_worker/test/personal-agent-owner.mjs) from the repository root.
+Run the [local owner check](../../../../../infrastructure/sandbox_worker/test/personal-agent-owner.mjs) from the repository root.
 
 ```sh
 node infrastructure/sandbox_worker/test/personal-agent-owner.mjs
@@ -332,7 +332,7 @@ Verify that neither application or Worker remains. Remove the two local credenti
 ## Verify an agent session after a restart
 
 Use the Mac with Node.js, the project version of Wrangler, and the local preview Worker build.
-The [migration check](../../../../infrastructure/sandbox_worker/test/agent_migration.mjs) uses synthetic credentials and a local Durable Object.
+The [migration check](../../../../../infrastructure/sandbox_worker/test/agent_migration.mjs) uses synthetic credentials and a local Durable Object.
 From `infrastructure/sandbox_worker`, run the following command. Set `EWE_WRANGLER_BIN` to the Wrangler JavaScript entry file.
 
 ```sh

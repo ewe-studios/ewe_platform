@@ -1,6 +1,6 @@
 //! Proves the transfer boundary with separate virtual filesystems.
 //!
-//! The [remote deployment guide](../../docs/guides/how-to-deploy-a-remote-workload.md)
+//! The [remote deployment guide](../../docs/guides/hosts/how-to-deploy-a-remote-workload.md)
 //! describes the separate acceptance test that boots a real guest.
 
 mod transport;

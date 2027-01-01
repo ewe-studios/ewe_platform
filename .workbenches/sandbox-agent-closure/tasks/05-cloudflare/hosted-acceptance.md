@@ -11,13 +11,13 @@ Put the text `primary-fixture` in `/class-reply` in the primary image.
 Put the text `alternate-fixture` in the same file in the alternate image.
 Record the two distinct registry manifest digests. Use each full digest reference in its container configuration and image variable.
 Keep `SandboxDo` and add `AlternateSandboxDo` in the next migration. See the [Worker configuration](../../../../infrastructure/sandbox_worker/README.md#use-two-pinned-container-images).
-Use the [operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) to create, inspect and stop both sandboxes.
+Use the [operator guide](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) to create, inspect and stop both sandboxes.
 For each sandbox, record its identifier, the provider's image digest and the output of `cat /class-reply`.
 Submit an unknown digest. Expect a typed root filesystem error and no additional container.
 
 ## Private service, issue 954
 
-Use the [example program and Sandboxfile](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md).
+Use the [example program and Sandboxfile](../../../../backends/foundation_sandbox/docs/guides/hosts/how-to-deploy-a-remote-workload.md).
 The default service listens on port 8021. Keep the port private to the sandbox.
 Use the two approved Access identities. Use each identity with its own client registry and project.
 Use the fixture name `verified` in both projects. Change the response body in the second project to `cloudflare-project-b-python`.
@@ -35,7 +35,7 @@ Register each project under a distinct name in its client's registry.
 Use a separate publication scope and a compatible Python container for each project.
 Use the existing local Deployer for Worker publication. Keep provider credentials on the native client.
 [Feature 05 publication plan](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#personal-deployment-through-the-existing-control-plane)
-Prepare and run the [four-format check](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects).
+Prepare and run the [four-format check](../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects).
 The check uses the ordinary named command for Python, JavaScript, JavaScript with WebAssembly, and Rust.
 Record the two distinct replies for each format and the second project's reply after the first workload stops.
 Record both final workload lists and the provider readback for both publication scopes.

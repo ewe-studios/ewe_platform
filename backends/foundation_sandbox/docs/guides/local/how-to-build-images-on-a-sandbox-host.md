@@ -46,7 +46,7 @@ ewe_sandbox image build-cancel --connect unix:/path/to/control.sock \
 The service removes the staged input when the build ends.
 Use `ewe_sandbox image rm <image-key>` on the build host when you no longer need the image.
 The local `ewe_sandbox image build` command keeps its caller-owned lifetime.
-See the [controlled service test](../../tests/sandboxfile/service.rs).
+See the [controlled service test](../../../tests/sandboxfile/service.rs).
 
 The controlled listener test passes on Dark Tower Linux and Apple Silicon macOS.
 It verifies reconnect, retry, explicit cancellation, execution timeout, and service restart.

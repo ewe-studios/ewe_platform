@@ -6,7 +6,7 @@ Prepare the required kernel and guest files before you start a sandbox.
 
 ## Start a Firecracker Python guest
 
-Use the [Firecracker demo recipes](../../examples/firecracker-sandbox-demo/README.md) to prepare `vmlinux` and `rootfs.ext4`.
+Use the [Firecracker demo recipes](../../../examples/firecracker-sandbox-demo/README.md) to prepare `vmlinux` and `rootfs.ext4`.
 Run from the directory that contains these two files.
 
 To run a downloaded demo bundle on the Linux host, use the documented `run.sh` command.
@@ -50,7 +50,7 @@ The recorded demo check uses a managed control plane and verifies the additional
 
 ## Start an agent guest
 
-On the Linux host, use the [agent demo recipes](../../examples/sandbox-agent-demo/README.md) from a clean checkout.
+On the Linux host, use the [agent demo recipes](../../../examples/sandbox-agent-demo/README.md) from a clean checkout.
 Install Docker and the Linux kernel build tools. On Ubuntu, install `libseccomp-dev` for the linked operator.
 Enable read and write access to `/dev/kvm`.
 The preview build uses the committed source for the Docker images.
@@ -61,7 +61,7 @@ cd backends/foundation_sandbox/examples/sandbox-agent-demo
 ./build.sh
 ```
 
-Use the [linked Firecracker guide](how-to-run-linked-firecracker.md) to configure the protected host operator and its control group.
+Use the [linked Firecracker guide](../release/how-to-run-linked-firecracker.md) to configure the protected host operator and its control group.
 Use the matching `builds/tools/ewe_sandbox` as the operator in that protected location.
 Keep the separate guest program available on the host.
 The guest returns predictable replies without a model account.
@@ -123,8 +123,8 @@ ewe_sandbox image list
 
 The list omits both images. Remove the example directory when you finish with the exported files.
 On an Apple M5, the preview build passes this sequence with no registered driver.
-The check verifies the checksum, file contents, file system, and image cleanup. [Worker check record](../../../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
-On Dark Tower Linux, a separate offline build checks both automatic sizing and an exact 32 MiB override. [Build capacity check](../../tests/cli/mod.rs)
+The check verifies the checksum, file contents, file system, and image cleanup. [Worker check record](../../../../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
+On Dark Tower Linux, a separate offline build checks both automatic sizing and an exact 32 MiB override. [Build capacity check](../../../tests/cli/mod.rs)
 
 ## Build a sandbox image from a local Docker image
 
@@ -160,13 +160,13 @@ Use a preview build with `BuildStream` cancellation support.
 On the execution host, drop the stream from `ImageBuilder::build_with_progress` to cancel your build.
 The builder stops active guest work and removes the current work disk.
 The image cache keeps snapshots from completed steps.
-The [blocked command test](../../tests/sandboxfile/sim.rs) verifies cleanup on Linux Arm64 and Apple Silicon.
+The [blocked command test](../../../tests/sandboxfile/sim.rs) verifies cleanup on Linux Arm64 and Apple Silicon.
 
 ## Start a named sandbox on a remote host
 
 With `ewe_sandbox create --kernel PATH`, the client sends the pathname without the file bytes.
 The execution host resolves that path on its own filesystem.
-For the catalog workflow, enroll the host and [install the staged catalog](how-to-install-staged-release-artifacts.md) there.
+For the catalog workflow, enroll the host and [install the staged catalog](../release/how-to-install-staged-release-artifacts.md) there.
 In the client terminal, replace `baremetal` with the saved host name.
 
 ```sh
@@ -178,13 +178,13 @@ ewe_sandbox stop --host baremetal --name alpine-demo
 
 The guest reports kernel `6.1.155`. This example uses the verified preview catalog.
 Guest file uploads write into an already running sandbox.
-[Project deployment](../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/04-project-deployment/feature.md)
+[Project deployment](../../../../../specifications/completed/100-sandbox-hosts-and-deployment/features/04-project-deployment/feature.md)
 plans one transfer of a client-local kernel and matching guest disk.
 The planned path supports any authenticated client, including another control plane through the public library.
 The client streams the files. The execution host verifies and stores them before it boots the guest.
 That transfer is pending.
 
-See the [release and build acceptance record](README.md#release-and-builds) for the scope of each proof.
+See the [release and build acceptance record](../README.md#release-and-builds) for the scope of each proof.
 
 ## Published package check
 

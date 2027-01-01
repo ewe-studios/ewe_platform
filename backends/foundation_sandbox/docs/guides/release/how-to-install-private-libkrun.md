@@ -66,12 +66,12 @@ This removes the private runtime files for that account.
 
 ## Verification
 
-The [signed runtime fixture](../../tests/install/private_runtime_download.py) checks install, reuse, upgrade, rollback, repair, and guest boot.
+The [signed runtime fixture](../../../tests/install/private_runtime_download.py) checks install, reuse, upgrade, rollback, repair, and guest boot.
 It also checks signed shared dependencies and rejects a missing dependency.
 The test starts a loopback release service and uses a temporary signing key.
 Use the commands above for a normal installation.
 
-The [local sandbox guide](how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos) lists the guest and kernel requirements.
+The [local sandbox guide](../local/how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos) lists the guest and kernel requirements.
 
 ### Linux shared runtime verification
 
@@ -82,4 +82,4 @@ The guest prints `ready` after the original extracted package moves out of the i
 
 A signed loopback fixture checks a shared library that needs a private sibling.
 Diagnosis names the missing sibling. Offline repair restores it.
-See the [Task 01 verification record](../../../../.workbenches/sandbox-agent-closure/tasks/01-private-libkrun/task.md#dark-tower-shared-runtime-verification) for revisions and checksums.
+See the [Task 01 verification record](../../../../../.workbenches/sandbox-agent-closure/tasks/01-private-libkrun/task.md#dark-tower-shared-runtime-verification) for revisions and checksums.

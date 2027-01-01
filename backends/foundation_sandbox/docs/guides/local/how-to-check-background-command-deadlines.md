@@ -57,7 +57,7 @@ cargo test --locked --profile uat -p foundation_sandbox --no-default-features \
 The checks cover request deadlines, concurrent reads, owner isolation, cancellation, truncation, and expiry.
 Dark Tower Linux passes all nine checks with the native Linux guest.
 The fixture stops the guest and removes the temporary files when it ends.
-See the [regression tests](../../tests/slave/exec.rs).
+See the [regression tests](../../../tests/slave/exec.rs).
 
 ## Check cancellation during launch and completion
 
@@ -67,7 +67,7 @@ Read the result by its execution identifier as shown above.
 If cancellation wins, the result reports the signal and the guest reaps the process.
 If the process already exited, the result keeps its original exit status.
 
-Run the [controlled race checks](../../tests/slave/exec.rs) on a Linux development host.
+Run the [controlled race checks](../../../tests/slave/exec.rs) on a Linux development host.
 
 ```sh
 cargo test --locked --profile uat -p foundation_sandbox --no-default-features \
@@ -84,7 +84,7 @@ The fixture releases its gates, stops the guest, and removes its files.
 ## Run the local Cloudflare check
 
 On Apple Silicon, use Kiri and build the Worker and a Linux AMD64 guest from the same source.
-Follow the [local Cloudflare fixture setup](how-to-run-a-cloudflare-sandbox.md#private-services).
+Follow the [local Cloudflare fixture setup](../cloudflare/how-to-run-a-cloudflare-sandbox.md#private-services).
 Set the Worker module, Wrangler, and private service image variables from that setup.
 From the repository root, run:
 

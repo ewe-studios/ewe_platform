@@ -1,5 +1,5 @@
 //! Check two authorized personal `AgentService` routes.
-//! See the sandbox guide `how-to-verify-paired-personal-agent-workers.md`.
+//! See the sandbox guide `cloudflare/how-to-verify-paired-personal-agent-workers.md`.
 
 mod registration;
 

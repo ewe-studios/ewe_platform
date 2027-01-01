@@ -140,7 +140,7 @@ The private virtualization control group peaks at 671,113,216 bytes.
 The four-gibibyte portable disk passes all five read-only file system checks.
 The disk digest is `cac8362c0887ff91600284be8884aefb7b883a17163871a0065da8f78e81d212`.
 The image removal succeeds. The original Docker image remains available. The private control group is gone.
-[Build guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#build-a-sandbox-image-from-a-local-docker-image) · [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685)
+[Build guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#build-a-sandbox-image-from-a-local-docker-image) · [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685)
 
 Tower checks tracks the new output path issue independently of the inherited audit.
 [Low-severity output path issue](https://github.com/ewe-studios/ewe_platform/issues/2168)
@@ -151,7 +151,7 @@ The signed preview installs and boots on Dark Tower Arch Linux. The static opera
 An isolated check without getent preserves local installation with verified firmware and catalog.
 The same Arch-built operator installs and boots with Debian 13 GNU C Library 2.41 and Dark Tower virtualization.
 The local version 6 preset catalog installs with its checked archives and disposable signature.
-The [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) gives the install commands.
+The [staged release guide](../../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md) gives the install commands.
 The first hosted package fails on a stale linked Firecracker dependency lock.
 The fixed linked graph passes Cargo metadata verification with `--locked`.
 The artifact-only workflow starts from master revision `60469ec6c`.
@@ -217,7 +217,7 @@ It tests the change on master baseline `11ac769c1`.
 The 19 simulation tests pass. They verify creation time on launch and attach, stopped and paused states, and a daemon error.
 The live test starts and stops an Alpine sandbox. It verifies a current state read and the typed error after the Docker removal.
 The records are in `docker-info-11ac769c/sim-final.log` and `docker-info-11ac769c/docker-e2e.log` in the assigned Tower workspace.
-[Container inspection guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#read-a-docker-containers-current-state) · [Issue 945](https://github.com/ewe-studios/ewe_platform/issues/945)
+[Container inspection guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#read-a-docker-containers-current-state) · [Issue 945](https://github.com/ewe-studios/ewe_platform/issues/945)
 
 ## Current work
 
@@ -243,7 +243,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - These runs use the default five-second remote procedure call (RPC) limit and 64-kibibyte requests. The work disk is 256 mebibytes.
 - The first diagnostic guest build rejects the existing `slave` argument. The probe uses the argument handling already present in `978046a77`.
 - The diagnostic guest completes the eight-mebibyte prefix with the combined operator. The original archive still times out.
-- The historical `fix-stop-dropped-future` worktree keeps the operator and console records in `.tmp/issue-1637/evidence`. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos)
+- The historical `fix-stop-dropped-future` worktree keeps the operator and console records in `.tmp/issue-1637/evidence`. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos)
 - At offset 851,968, the paired trace records a host connection and flush and a guest virtual socket accept. The guest handler starts about five seconds later.
 - The delayed request writes all 65,536 bytes immediately and emits a reply. The combined operator repeats this pattern at offset 13,565,952.
 - At offset 29,491,200, the guest parses the request header and reads 32,768 body bytes. The next read parks for 4.995 seconds.
@@ -264,13 +264,13 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - A process sample confirms the host hashes the disk after the transfer. The proof harness uses a 360-second process cap.
 - `image list` and `image rm` verify publication and cleanup. Failed transfers and the stopped proof leave no active guests.
 - The packaged two- and sixteen-mebibyte controls commit and pass the file checks. The truncated archive returns a request error and leaves no state.
-- Reproduce the workflow with the staged package on Apple Silicon. [Import guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+- Reproduce the workflow with the staged package on Apple Silicon. [Import guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md)
 
 ### Image phase checks
 
 - The checks use pull request 2121 baseline `c91d48b5f` and the existing Apple M5 archive replay.
 - After the 2 MiB replay stops its guest, the 256 MiB work disk begins commit at 28.183 seconds. The command ends at 170.537 seconds.
-- A host process sample records the SHA-256 compression function in the commit hash. [Import guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+- A host process sample records the SHA-256 compression function in the commit hash. [Import guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md)
 - The historical #1685 record describes guest writes after 17 minutes. The Docker export comparison reads a merged archive without writing a guest disk.
 - Dark Tower no longer has the original log. Its Docker tag is present. The exported archive size is unverified.
 - The hosted job at the historical revision stops at the Firecracker access check before import. [Hosted job](https://github.com/ewe-studios/ewe_platform/actions/runs/48126279843/job/147690026811)
@@ -281,7 +281,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The two attached physical external drives use Apple File System (APFS). A mounted HFS Plus disk image exercises the copy fallback on internal storage.
 - The APFS control accepts the clone call. The HFS Plus disk image rejects clone and extent seeking. The native copy code then uses a full stream copy.
 - Nine store tests pass on each control volume. The disk image unmounts, and its file is removed.
-- On APFS, 75 image tests and 28 Sandboxfile tests pass. These tests use local fixtures and simulated guests. [Guest image guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md)
+- On APFS, 75 image tests and 28 Sandboxfile tests pass. These tests use local fixtures and simulated guests. [Guest image guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md)
 - For #1799, time the clone and copy on a disposable physical HFS Plus drive. Check the source and published disks after a failed copy.
 - For #980, `ImageStore::resolve` checks the manifest format and architecture. Portable export also hashes the staged disk and rejects changed bytes.
 - A verified public resolve reads the entire image. The default disk is four gibibytes. A build can resolve a base image more than once.
@@ -293,7 +293,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - `SandboxSpec::validate` accepts the exact limit and rejects a larger request before driver preparation.
 - The Apple M5 passes 11 contract and 110 control tests after the repair.
 - The prior socket changes `48c3028d9` and `6d949f0f6` restrict removal to a refused connection and the original socket identity.
-- Five Unix control socket tests pass on the Apple M5. They include stale, live, regular file, and replacement file cases. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)
+- Five Unix control socket tests pass on the Apple M5. They include stale, live, regular file, and replacement file cases. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md)
 - Commit `783268f36` removes the nested host and its acceptance test. The associated #1616 and #1667 checks are retired with feature 11.
 
 ### Guest command deadline
@@ -302,7 +302,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The existing guest lets a three-second command exit normally after a 100-millisecond request deadline.
 - The repaired guest stops the process group at the request deadline and reaps the command.
 - The connected caller receives a terminal `ExecTimeout` error. The host keeps its timer for older guests.
-- All 18 guest execution tests and all 18 host execution tests pass on Linux Arm64. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#set-a-command-deadline-from-rust)
+- All 18 guest execution tests and all 18 host execution tests pass on Linux Arm64. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#set-a-command-deadline-from-rust)
 
 ### Host timeout events and Linux test order
 
@@ -320,7 +320,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - With equal timestamps, the old eviction order depends on the file system directory order.
 - The same fixture fails on Linux Arm64 before the repair and passes on the Apple File System.
 - Eviction orders equal timestamps by the snapshot key. It keeps the original timestamp format and cache protection rules.
-- The 29 Sandboxfile tests pass on each platform. [Guest image guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md)
+- The 29 Sandboxfile tests pass on each platform. [Guest image guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md)
 
 ### Sandboxfile metadata and error messages
 
@@ -328,7 +328,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - Driver selection starts at the first uncached step that writes the guest disk.
 - The Apple M5 preview creates a real sixteen-mebibyte base and builds it with an empty driver registry.
 - The portable output contains the kernel name and the original file. Its checksum and read-only file system check pass.
-- Listing and removal confirm publication and cleanup. [Metadata build guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image)
+- Listing and removal confirm publication and cleanup. [Metadata build guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image)
 - `UnsupportedNetwork` and `ArtifactHashMismatch` keep their types. The full error message prints the step line attachment.
 
 ### Sandboxfile cancellation
@@ -336,14 +336,14 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - A gated RUN keeps its guest after the caller drops the progress stream on the old path.
 - Dropping the stream now wakes the active build step. The build kills a live guest and removes its work file.
 - The test confirms that only the original base remains. The build keeps snapshots from earlier completed steps.
-- All 31 Sandboxfile tests pass on Linux Arm64 and macOS. [Build cancellation guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#cancel-a-build-from-rust)
+- All 31 Sandboxfile tests pass on Linux Arm64 and macOS. [Build cancellation guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#cancel-a-build-from-rust)
 
 ### Image guards and formatter setup
 
 - The Alpine error names both supported versions. The Apple M5 rejection test fails before the fix and passes afterward.
 - A direct commit uses the first 32 characters of the disk digest. The test checks the stored key for known bytes.
 - Imports use the source key and also record the disk digest.
-- The Homebrew package contains `sbin/mkfs.ext4`. The Apple M5 build proof uses its staged formatter. [Image import guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+- The Homebrew package contains `sbin/mkfs.ext4`. The Apple M5 build proof uses its staged formatter. [Image import guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md)
 - `ImageLimits.format_timeout` supplies the existing independent format deadline.
 - Native file operations apply archive modes and remove the downloaded archive before publication. The test checks both results.
 - The artifact feature now links to the native streaming fetch code. Its tests check the status and bounded reads.
@@ -352,7 +352,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 ### Container execution checks
 
 - The Docker fixture returns process identifier 42 from Exec Inspect. The handle reports zero before the fix and 42 afterward.
-- All 16 Docker simulation tests pass on Apple Silicon. [Docker guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#docker-on-linux)
+- All 16 Docker simulation tests pass on Apple Silicon. [Docker guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#docker-on-linux)
 - Docker Engine signals the container main process. Per-command signaling needs a separate command owner. [Docker signal operation](https://docs.docker.com/reference/api/engine/version/v1.57/operations/ContainerKill/)
 - The stream projection comment now names its pinned field contract. The local fetch stream test passes.
 - The existing execution service forwards the request identifier. The local test uses that identifier to signal the scripted guest.
@@ -362,7 +362,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - One host setting controls the wait from `SIGTERM` to `SIGKILL` for Firecracker and libkrun.
 - The existing sandbox shutdown grace remains the earlier wait before `SIGTERM`.
 - The driver fixtures record the requested waits of 10 and 20 milliseconds.
-- Linux Arm64 passes 31 Firecracker driver tests. Apple Silicon passes 13 libkrun driver tests. [Stop guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#set-the-wait-before-a-forced-stop)
+- Linux Arm64 passes 31 Firecracker driver tests. Apple Silicon passes 13 libkrun driver tests. [Stop guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#set-the-wait-before-a-forced-stop)
 - The slave test client uses a fixed 60-second default and accepts `EWE_SANDBOX_TEST_RPC_TIMEOUT_SECONDS` on a slow test host.
 - The 120-second override passes all 18 Linux Arm64 execution tests. An emulated Linux AMD64 run has 65 passes and three separate confinement failures.
 - The emulated run reports no deadline failure. Current confinement failures remain visible.

@@ -101,8 +101,8 @@ The guest prints `6.1.155` and `3.22.8`. The one-shot command stops the guest on
 On 16 December 2026, the signed operator prints both versions with networking disabled on Dark Tower Linux.
 For the recorded named-host workflow, use the create, execute, and stop commands in the next guide.
 
-Use these same artifact names in the [Mac-to-Linux named two-driver guide](how-to-run-two-drivers-from-macos.md).
-The staged boot check covers AMD64 Firecracker. See the [acceptance record](README.md#release-and-builds) for other platforms.
+Use these same artifact names in the [Mac-to-Linux named two-driver guide](../hosts/how-to-run-two-drivers-from-macos.md).
+The staged boot check covers AMD64 Firecracker. See the [acceptance record](../README.md#release-and-builds) for other platforms.
 
 ## Apple Silicon execution host
 
@@ -137,7 +137,7 @@ The one-shot guest stops on exit. Keep the private runtime to run more guests.
 A standalone `ewe_sandbox` from a compatible release can also fetch the signed operator archive.
 Run `ewe_sandbox install` from the standalone operator.
 The executable verifies the archive and copies the firmware into private storage.
-The [loopback release check](../../tests/install/private_runtime_download.py) exercises this path on Apple Silicon.
+The [loopback release check](../../../tests/install/private_runtime_download.py) exercises this path on Apple Silicon.
 
 ### Install the local signed version 0.0.11 package
 
@@ -158,7 +158,7 @@ Remove the temporary profile after the check. For runtime setup, use the operato
 
 On Apple M5 with macOS 27.2.1, installation passes with the production release key.
 The installed operator probes its packaged libkrun firmware. A changed archive fails verification.
-[Release trust and local installation](../../../../docs/release-signing.md#install-a-local-signed-archive)
+[Release trust and local installation](../../../../../docs/release-signing.md#install-a-local-signed-archive)
 
 ### Tagged macOS package verification
 
@@ -219,7 +219,7 @@ ewe_sandbox doctor --driver libkrun
 ```
 
 The installer verifies the [published release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) and prepares libkrun with the version 6 catalog.
-For an optional independent check, see [Release signing](../../../../docs/release-signing.md#install-order).
+For an optional independent check, see [Release signing](../../../../../docs/release-signing.md#install-order).
 
 On Apple M5 with macOS 27.2.1, the public install and a second operator install succeed in a fresh profile.
 Doctor reports `libkrun: ok`.
@@ -398,7 +398,7 @@ ewe_sandbox --help
 ```
 
 The installer reports the installed command path and selects the verified preview package.
-Use the [release installer options](../../../../docs/release-signing.md) to select a separate installation directory.
+Use the [release installer options](../../../../../docs/release-signing.md) to select a separate installation directory.
 Dark Tower verifies this command with the AMD64 archive from workflow run 49004728114 and a disposable signing key.
 Dark Tower also verifies the signed static GNU candidate on Arch Linux with GNU C Library (glibc) 2.44.
 The installed candidate resolves the release server, installs the staged catalog, and boots a libkrun guest.

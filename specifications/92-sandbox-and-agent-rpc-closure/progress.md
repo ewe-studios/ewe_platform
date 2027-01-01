@@ -3074,7 +3074,7 @@ Both Firecracker agents stream two text events each. The second agent answers ag
 Both run directories disappear. The disk checksum stays the same.
 The hosted two-agent check for #1686 remains open.
 
-[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
 
 ## Linux libkrun and stable Cargo on 16 December 2026
 
@@ -3084,7 +3084,7 @@ Both run directories disappear. The original disk checksum stays unchanged.
 The hosted job now installs the pinned protocol compiler without the nightly Cargo environment.
 The hosted kernel builds still need verification.
 
-[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
 
 ## Catalog registry on 16 December 2026
 
@@ -3114,7 +3114,7 @@ No package is published. [Issue 2586](https://github.com/ewe-studios/ewe_platfor
 
 The [hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707957120) reaches Firecracker and fails to link the system call filter library.
 The two-agent job now installs the release prerequisites and checks both library forms for [issue 2591](https://github.com/ewe-studios/ewe_platform/issues/2591).
-Workflow and shell checks pass. The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.
+Workflow and shell checks pass. The [operator guide](../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.
 
 ## Cloudflare deployment feature checks on 16 December 2026
 
@@ -3283,7 +3283,7 @@ Both owners create the same name. Their model routes return distinct text, and e
 The repeated turn includes only the first owner's earlier prompt and reply. Both owner lists are empty after teardown.
 Keep existing personal project bindings intact. [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) tracks agent owner authorization.
 
-[Named workload verification](../completed/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Paired agent verification](../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+[Named workload verification](../completed/100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026) · [Paired agent verification](../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-verify-paired-personal-agent-workers.md)
 
 ### Hosted agent sign-in attempt on 20 December 2026
 
@@ -3784,7 +3784,7 @@ Feature 11 still requires a successful full master run.
 ## Feature 17 public guide review
 
 On 21 December 2026, [pull request 3](https://github.com/ewe-studios/ewe-sandbox/pull/3) separates local setup from optional remote settings.
-The merged guide identifies the driver checks and links to the [task recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md).
+The merged guide identifies the driver checks and links to the [task recovery guide](../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md).
 Task recovery requires a preview operator.
 All 106 local references across seven pages pass.
 Browser checks cover direct links and the old task redirect at widths of 375 and 1280 pixels.
@@ -3797,7 +3797,7 @@ All four installer files remain unchanged.
 
 ## Local readiness repairs
 
-On 21 December 2026, the preview changes the [default driver check](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator).
+On 21 December 2026, the preview changes the [default driver check](../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator).
 [Issue 2825](https://github.com/ewe-studios/ewe_platform/issues/2825) covers local readiness.
 [Issue 2826](https://github.com/ewe-studios/ewe_platform/issues/2826) covers the Windows instruction.
 Nine macOS tests pass with the installer and images features.

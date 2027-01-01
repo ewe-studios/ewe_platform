@@ -3,7 +3,7 @@
 The linked Linux package runs Firecracker in a separate process of the installed
 `ewe_sandbox` executable. The package uses Firecracker 1.18.0, revision
 `eaf83bb718a559d324613d566eaf776b31a62340`. The version and source digests are in
-[the release pin](../../specs/firecracker-release.toml).
+[the release pin](../../../specs/firecracker-release.toml).
 
 ## Run the operator
 
@@ -78,9 +78,9 @@ ewe_sandbox list
 ```
 
 The other guests must keep their original identifiers.
-The [driver checks](../../tests/firecracker/driver.rs) cover recovery and rejection.
+The [driver checks](../../../tests/firecracker/driver.rs) cover recovery and rejection.
 On 14 December 2026, Linux Arm64 passes the simulated restart and real socket ownership checks.
-The [live restart check](../../tests/firecracker/e2e.rs) runs in the existing Sandbox E2E workflow.
+The [live restart check](../../../tests/firecracker/e2e.rs) runs in the existing Sandbox E2E workflow.
 It uses two direct guests without host networking.
 The check confirms that both original guests answer after restart and that stopping one leaves the other running.
 The test passes on Linux AMD64 in continuous integration and on Dark Tower.
@@ -97,7 +97,7 @@ This check needs a Linux AMD64 host with Kernel-based Virtual Machine (KVM), `/d
 Use a Linux preview `ewe_sandbox` build that includes the recovery change for issue #1580.
 The host must allow unjailed Firecracker launch.
 Set `EWE_SANDBOX_ALLOW_UNJAILED=1` only when the host administrator permits direct launch.
-Build the `firecracker-python` image and named kernel with the [Firecracker demo recipe](../../examples/firecracker-sandbox-demo/README.md).
+Build the `firecracker-python` image and named kernel with the [Firecracker demo recipe](../../../examples/firecracker-sandbox-demo/README.md).
 The guest image must contain `/opt/firecracker-demo/server.py` and Python 3.
 Run the operator and all commands on the same Linux host.
 Reserve loopback ports 18081 and 18082 for this check.
@@ -154,7 +154,7 @@ printf '%s\n%s\n' "$first_reply" "$second_reply"
 ```
 
 The replies must be `first` and `second`.
-The automated [published-service check](../../tests/firecracker/e2e.rs) also checks guest DNS.
+The automated [published-service check](../../../tests/firecracker/e2e.rs) also checks guest DNS.
 One guest uses a configured DNS server. The other uses an explicit UDP forward on port 53.
 Both guests must name the private link address in `/etc/resolv.conf` before and after recovery.
 Stop the operator with a hard kill, then start it again with the same address and state directory.
@@ -210,7 +210,7 @@ wait "$operator_pid" || true
 
 After stopping the first guest, port 18081 must accept a new listener.
 The second guest must keep its identifier and reply until you stop it.
-Run the [live two-service recovery test](../../tests/firecracker/e2e.rs) on a Linux KVM host with `EWE_SANDBOX_E2E_REQUIRED=1`.
+Run the [live two-service recovery test](../../../tests/firecracker/e2e.rs) on a Linux KVM host with `EWE_SANDBOX_E2E_REQUIRED=1`.
 
 ### Automated verification on 15 December 2026
 
@@ -303,7 +303,7 @@ monitor. The linked product has a separate workspace lockfile. If Cargo reports 
 `source/firecracker/src/firecracker/Cargo.toml` or
 `source/vmm-sys-util-0.15.0/Cargo.toml` is missing, run the source preparation task.
 
-For a test on an Apple silicon Mac, see the [nested Arm64 Linux host guide](../../../../ci/sandbox-agent-demo/nested-arm64.md).
+For a test on an Apple silicon Mac, see the [nested Arm64 Linux host guide](../../../../../ci/sandbox-agent-demo/nested-arm64.md).
 That guide prepares the Linux test host. Run the ordinary operator commands above
 inside the prepared Linux host.
 

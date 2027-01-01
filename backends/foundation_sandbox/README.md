@@ -63,7 +63,7 @@ Install `mkfs.ext4` on the host that creates or imports disk images.
 - On Debian, run `sudo apt-get install e2fsprogs`. [Debian package](https://packages.debian.org/bookworm/e2fsprogs)
 
 Use `EWE_MKFS_EXT4` to select an absolute formatter path.
-The [image import guide](docs/guides/how-to-import-a-sandbox-image.md) shows the verified Apple Silicon workflow.
+The [image import guide](docs/guides/local/how-to-import-a-sandbox-image.md) shows the verified Apple Silicon workflow.
 
 ## Build an image from a Sandboxfile
 

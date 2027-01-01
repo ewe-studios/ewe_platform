@@ -4,7 +4,7 @@ Use a preview operator and a staged release catalog that includes the agent serv
 The preset starts the packaged agent with the manifest in your project.
 Install the same verified catalog on the client and the execution host.
 Use the installation command for Docker or Firecracker.
-See [Install staged release artifacts](how-to-install-staged-release-artifacts.md).
+See [Install staged release artifacts](../release/how-to-install-staged-release-artifacts.md).
 
 ## Authorize startup on the execution host
 
@@ -54,7 +54,7 @@ Create `agent-serve.json` in your project directory.
 ```
 
 Use the typed object for `api_key_secret`. See the
-[model secret migration guide](../../../foundation_ai_agentrpc/README.md#migrate-model-secret-references).
+[model secret migration guide](../../../../foundation_ai_agentrpc/README.md#migrate-model-secret-references).
 
 Replace `provider/model` with an approved model identifier.
 If you declare a provider address, use the exact address in the policy.
@@ -94,7 +94,7 @@ The stopped workload no longer appears in the list.
 ## Deploy the preset on a registered Cloudflare project
 
 Use a registered Cloudflare project deployment.
-See [Register project deployments](../../../../docs/sandbox.md#register-project-deployments).
+See [Register project deployments](../../../../../docs/sandbox.md#register-project-deployments).
 Install the release that holds the `cloudflareworker` preset.
 The release assets include the Worker modules archive and the digest-pinned image.
 

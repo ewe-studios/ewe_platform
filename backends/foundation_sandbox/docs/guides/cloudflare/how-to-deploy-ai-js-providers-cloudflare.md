@@ -1,6 +1,6 @@
 # Deploy Artificial Intelligence JavaScript Providers on Cloudflare
 
-This guide deploys the [Cloudflare Worker example](../../../foundation_ai_js_providers/examples/cloudflare_worker/README.md) with `ewe_sandbox` and Cloudflare Access.
+This guide deploys the [Cloudflare Worker example](../../../../foundation_ai_js_providers/examples/cloudflare_worker/README.md) with `ewe_sandbox` and Cloudflare Access.
 The Worker runs the bundled official JavaScript (JS) Software Development Kit (SDK) adapters for OpenAI and Google Gemini.
 It streams Server-Sent Events (SSE) from `gpt-6.3-astra`, `gemini-4-neon`, and `antigravity-preview-09-2026`.
 The Worker never reads local Command Line Interface (CLI) credential stores or operating system keychains.
@@ -154,7 +154,7 @@ cd backends/foundation_ai_js_providers/examples/cloudflare_worker && wrangler de
 - Platform: Apple Silicon macOS (`workerd` via `miniflare`, Wrangler `4.144.0`, `ewe_sandbox` built with `--features operator-cli`).
 - Operator build and CLI check (`./target/debug/ewe_sandbox`): Passes; confirms `create cloudflare`, `cloudflare grant`, `hosts`, `deploy`, and `stop` commands.
 - Registered hosts check (`./target/debug/ewe_sandbox hosts`): Finds `dark-tower` (HTTPS bearer, unreachable) and `promise-demo` (HTTPS bearer personal Cloudflare host, running). No Cloudflare Access personal control plane exists for `trinoxf@gmail.com`.
-- Local `workerd` check ([worker.test.mjs](../../../foundation_ai_js_providers/examples/cloudflare_worker/test/worker.test.mjs)): Passes all 9 cases against a local stub upstream.
+- Local `workerd` check ([worker.test.mjs](../../../../foundation_ai_js_providers/examples/cloudflare_worker/test/worker.test.mjs)): Passes all 9 cases against a local stub upstream.
 - Local cases cover HTTP `403` Access rejection, `/health`, `gpt-6.3-astra`, `gemini-4-neon`, `antigravity-preview-09-2026`, dual streaming, HTTP `503` missing secrets, and secret redaction.
 - Wrangler dry-run check (`wrangler deploy --dry-run`): Packages `index.js` and `providers.bundle.mjs` (`1723.01 KiB` / `324.86 KiB` gzip) with exit code `0`.
 - Live Cloudflare Access deployment: Blocked on owner prerequisites.
@@ -164,4 +164,4 @@ cd backends/foundation_ai_js_providers/examples/cloudflare_worker && wrangler de
   - Local Wrangler is `4.144.0`, while `Sandboxfile` pins `4.170.0`.
   - Published `ewe-wl-<56-hex>` Workers need post-deploy secrets and a Cloudflare Access application on their hostname.
 
-See the [sandbox guide index](README.md) for other Cloudflare deployment workflows.
+See the [sandbox guide index](../README.md) for other Cloudflare deployment workflows.

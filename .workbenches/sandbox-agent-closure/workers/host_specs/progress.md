@@ -135,7 +135,7 @@ The pinned formatter and strict Linux Clippy profiles pass after the crate clean
 For #2195, the old guest exits before its error reaches the serial console.
 Dark Tower verifies the rebuilt static guest with the hosted Firecracker version, kernel, and root file system.
 Saved receipts show all 16 invalid-listener trials passing. The invalid CLI argument and ordinary guest command checks also pass. The hosted replay runs at `511340bb8`.
-See the [Firecracker guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
+See the [Firecracker guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
 
 ## Verified and merged on 13 December 2026
 
@@ -183,7 +183,7 @@ The producer and catalog remain unverified until that hosted run succeeds.
 Keep the draft release private. Do not issue a token or push an image.
 
 The then-draft #2121 contained the package fixes for #2118 and #2120. Both issues are closed. All eight release tool tests pass on Dark Tower.
-The full Apple Silicon package check passes with the Cloudflare command included for #2120. The later release rehearsal is tracked under #2076 and #2194. See the [sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md).
+The full Apple Silicon package check passes with the Cloudflare command included for #2120. The later release rehearsal is tracked under #2076 and #2194. See the [sandbox guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md).
 
 ## Release checks on 13 December 2026
 
@@ -194,7 +194,7 @@ The owner accepts Debian Arm64 with nested virtualization on Apple M5. Verify th
 The public v0.0.9 release has 32 assets. Its version 3 catalog has no preset namespaces.
 The Worker archive, signed manifest, and named host example archive are absent. The three preset repository variables are absent.
 A rehearsal needs a producer artifact with its run identifier, Docker image, and Worker image.
-See the [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md).
+See the [staged release guide](../../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md).
 
 The Pages installer returns HTTP 404. The master script accepts a read-only token for official GitHub metadata.
 The released script passes the token by standard input and disables redirects on authenticated metadata requests.
@@ -246,7 +246,7 @@ The checksum-verified v0.0.9 installer keeps the metadata token off curl argumen
 Dark Tower verifies the v0.0.9 package checksums. The operator creates an Alpine base and commits the Sandboxfile output.
 Firecracker boots the result and reads the added file. The test removes both tags and the temporary jail.
 The successful replay uses the configured local developer mode with its explicit launch option.
-See [the selected kernel guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#published-package-check).
+See [the selected kernel guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#published-package-check).
 
 Default jailed Docker import fails the private disk ownership check before unpack. The current static linked candidate reproduces it.
 The Sandboxfile replay does not require that import path. The writable import disk lease was tracked separately in #2135. The later protected import verification closed that issue.
@@ -302,14 +302,14 @@ Dark Tower observes the monitor as non-root with a mode-0600 work disk.
 The startup fault, cancellation, replacement, symlink, hard link, mode, and identity checks pass.
 The work disk, control group, and identity reservation disappear during cleanup.
 The protected Sandboxfile build and readback pass. Apple Silicon passes 12 importer tests.
-[Linux import guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host)
+[Linux import guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host)
 
 ## Image verification on 13 December 2026
 
 The Mac passes 92 image tests and the command test for #980.
 The default uses a verified receipt for unchanged disks. Explicit verification rejects corrupt bytes under the manual policy.
 The portable export check rejects a corrupt cached disk before publication.
-See the [verification guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image).
+See the [verification guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#verify-a-stored-image).
 
 ## Windows and operator version on 13 December 2026
 
@@ -319,7 +319,7 @@ Unix-only descriptor imports and `TcpListener::as_raw_fd` remain unavailable for
 The Windows test exclusion remains necessary.
 
 On Apple Silicon, `ewe_sandbox --version` exits successfully and prints the package version for #1848.
-See the [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md).
+See the [staged release guide](../../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md).
 
 ## Arm64 package and dependency audits on 13 December 2026
 
@@ -340,7 +340,7 @@ The workspace now requires Rust 1.98. Current findings still require package upd
 All 69 guest tests pass on native Linux Arm64 and emulated AMD64 for #2144.
 The original three link tests still run. A new test distinguishes guest bytes from a matching outside file.
 Forcing the kernel call to fail verifies the fallback. Removing the process descriptor view verifies its refusal.
-[Guest link guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#run-a-program-through-a-guest-link)
+[Guest link guide](../../../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#run-a-program-through-a-guest-link)
 
 ## Storage boundary check on 13 December 2026
 
@@ -364,7 +364,7 @@ Dark Tower links the static Linux operator with the updated independent lock.
 The operator loads private firmware, passes the driver checks, and boots the checked Alpine and agent disk.
 The workspace audit falls from 48 to 29 findings. The linked Linux audit falls from 11 to two. The property list update removes two more workspace findings.
 The remaining linked findings require elliptic-curve and WireGuard dependency updates for #447.
-[Linked release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host)
+[Linked release guide](../../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#linux-execution-host)
 
 ## Evidence log
 

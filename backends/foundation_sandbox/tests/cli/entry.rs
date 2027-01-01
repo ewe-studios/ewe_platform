@@ -458,7 +458,7 @@ fn personal_cloudflare_create_requires_an_owner_email_in_both_modes() {
     assert!(String::from_utf8_lossy(&access.stderr).contains("provisioning needs --email"));
 }
 
-/// [Recover a failed container read](../../docs/guides/how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
+/// [Recover a failed container read](../../docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
 #[cfg(feature = "deploy-cloudflare-cli")]
 #[test]
 fn personal_cloudflare_recovery_requires_access_and_an_application_name() {
@@ -957,7 +957,7 @@ fn hosts_add_rejects_mixed_registration_modes() {
     }
 }
 
-/// See the [local server log guide](../../docs/guides/how-to-run-local-sandboxes.md).
+/// See the [local server log guide](../../docs/guides/local/how-to-run-local-sandboxes.md).
 #[test]
 fn serve_opens_private_logs_for_startup_failures_and_appends_on_restart() {
     let home = tempfile::Builder::new()
@@ -1806,7 +1806,7 @@ fn cloudflare_refresh_refuses_legacy_and_missing_refresh_credentials() {
     std::fs::remove_dir_all(fixture).unwrap();
 }
 
-// See ../../docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
+// See ../../docs/guides/release/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
 #[test]
 fn doctor_keeps_optional_drivers_separate_from_default_readiness() {
     use foundation_sandbox::native::doctor::ready;

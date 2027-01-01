@@ -312,7 +312,7 @@ fn concurrent_initialization_leaves_one_complete_binding() {
     });
 }
 
-/// See the [native storage upgrade guide](../docs/guides/how-to-migrate-native-storage.md).
+/// See the [native storage upgrade guide](../docs/guides/local/how-to-migrate-native-storage.md).
 #[test]
 fn migration_preserves_distinct_registry_and_enrollment_identities() {
     use foundation_sandbox::native::storage::NativeStorageMigration;
@@ -379,7 +379,7 @@ fn migration_preserves_distinct_registry_and_enrollment_identities() {
     });
 }
 
-/// See the [native storage upgrade guide](../docs/guides/how-to-migrate-native-storage.md).
+/// See the [native storage upgrade guide](../docs/guides/local/how-to-migrate-native-storage.md).
 #[test]
 fn enrollment_only_preview_is_read_only_and_pending_binding_recovers() {
     crate::pool::block_on(async {
@@ -438,7 +438,7 @@ fn enrollment_only_preview_is_read_only_and_pending_binding_recovers() {
     });
 }
 
-// See ../../docs/guides/how-to-deploy-a-remote-workload.md#read-a-native-upload-receipt.
+// See ../../docs/guides/hosts/how-to-deploy-a-remote-workload.md#read-a-native-upload-receipt.
 #[cfg(feature = "workload-delivery")]
 #[test]
 fn permanent_workload_receipt_reservation_has_one_winner_and_survives_reopen() {

@@ -97,7 +97,7 @@ fn managed_enrollment_keeps_the_saved_certificate_after_directory_migration() {
     });
 }
 
-/// See the [native storage upgrade guide](../../docs/guides/how-to-migrate-native-storage.md).
+/// See the [native storage upgrade guide](../../docs/guides/local/how-to-migrate-native-storage.md).
 #[cfg(feature = "workload-delivery")]
 #[test]
 fn migrated_host_preserves_enrolled_clients_and_the_ordinary_listener_identity() {

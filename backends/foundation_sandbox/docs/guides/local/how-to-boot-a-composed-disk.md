@@ -2,11 +2,11 @@
 
 Use a checkout that contains the `foundation_diskimage` preview example.
 On the execution host, install `ewe_sandbox` and the runtime assets for its driver.
-Use [staged installation](how-to-install-staged-release-artifacts.md) to prepare these assets.
+Use [staged installation](../release/how-to-install-staged-release-artifacts.md) to prepare these assets.
 
 Give the builder a Linux userland archive for the execution host's architecture.
 Use a userland archive that contains `/workspace`, `/run`, and `/tmp`.
-Prepare the [143-file comparison archive](../../../../.workbenches/foundation-diskimage/RELEASE.md).
+Prepare the [143-file comparison archive](../../../../../.workbenches/foundation-diskimage/RELEASE.md).
 Install the fourth extended filesystem (ext4) tools for the read-only image check.
 
 ## Build the image
@@ -72,12 +72,12 @@ The recorded Windows run also checks automatic sizing and a layered boot image.
 
 The production import guide records the same candidate's Mac import and cache check.
 The same candidate boots Alpine 3.22.8 through libkrun on the Apple M5 and Firecracker on Dark Tower Linux.
-The boot receipts are recorded in the [disk image verification record](../../../../.workbenches/foundation-diskimage/verification.md).
+The boot receipts are recorded in the [disk image verification record](../../../../../.workbenches/foundation-diskimage/verification.md).
 
 ## Clean up
 
 The `run` command stops the guest when its program exits.
 On the execution host, remove `rootfs.ext4` when you finish with the disk.
 
-See the [native image check](../../../../.workbenches/foundation-diskimage/stories/01-build-image/checks/01-native-image/check.md)
+See the [native image check](../../../../../.workbenches/foundation-diskimage/stories/01-build-image/checks/01-native-image/check.md)
 for cross-platform and guest-extraction verification.

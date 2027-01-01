@@ -41,4 +41,4 @@ agent_sandbox list --connect "$address"
 The guest prints `private socket guest`. The stopped sandbox is absent from the list.
 Press Ctrl-C in the tunnel and listener terminals. Remove the sockets and any disposable directories you created.
 
-See the [local acceptance record](README.md#local-operations) for the Mac-to-Linux socket check.
+See the [local acceptance record](../README.md#local-operations) for the Mac-to-Linux socket check.

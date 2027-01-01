@@ -8,7 +8,7 @@ use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 
 use super::support;
 
-/// See the [native storage guide](../../docs/guides/how-to-migrate-native-storage.md).
+/// See the [native storage guide](../../docs/guides/local/how-to-migrate-native-storage.md).
 #[cfg(feature = "artifacts")]
 #[test]
 fn image_and_artifact_caches_require_the_configured_native_pair() {

@@ -371,7 +371,7 @@ foundation_ai_js_providers = { path = "../foundation_ai_js_providers", default-f
 On edge targets, pass `EdgeWorkerBackend` into `JsProviderRuntime::new(config, backend, ctx)` and call `generate_async()` or `stream()`.
 Synchronous `generate()` fails on `wasm32` because single-threaded WebAssembly runtimes must park asynchronously.
 See [examples/cloudflare_worker/README.md](examples/cloudflare_worker/README.md) for a Cloudflare Worker serving `/health` and `/v1/stream` with Cloudflare Access checks.
-Read the [Cloudflare deployment guide](../foundation_sandbox/docs/guides/how-to-deploy-ai-js-providers-cloudflare.md) for live deployment steps.
+Read the [Cloudflare deployment guide](../foundation_sandbox/docs/guides/cloudflare/how-to-deploy-ai-js-providers-cloudflare.md) for live deployment steps.
 
 ## Examples, Development, and Testing
 
@@ -445,4 +445,4 @@ cargo check -p foundation_ai_js_providers --no-default-features --target wasm32-
 ## Related Documentation
 
 - [Cloudflare Worker example README](examples/cloudflare_worker/README.md)
-- [How to deploy AI JS providers to Cloudflare](../foundation_sandbox/docs/guides/how-to-deploy-ai-js-providers-cloudflare.md)
+- [How to deploy AI JS providers to Cloudflare](../foundation_sandbox/docs/guides/cloudflare/how-to-deploy-ai-js-providers-cloudflare.md)

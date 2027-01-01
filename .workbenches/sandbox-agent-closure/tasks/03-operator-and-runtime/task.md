@@ -32,7 +32,7 @@ Report unsupported cancellation explicitly when the runtime cannot target one in
 
 ## Firecracker recovery checks for #1580
 
-Follow the [Linux recovery guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest).
+Follow the [Linux recovery guide](../../../../backends/foundation_sandbox/docs/guides/release/how-to-run-linked-firecracker.md#recover-a-surviving-guest).
 The [driver tests](../../../../backends/foundation_sandbox/tests/firecracker/driver.rs) check two separate boundaries.
 
 * Reopen a saved record. Reject a different monitor, a paused monitor, a changed endpoint and an invalid process identifier.

@@ -219,4 +219,4 @@ A separate query confirms the cleanup. The deleted Worker endpoint returns HTTP 
 
 The local Workerd check also passes against a real Linux guest on Apple Silicon macOS.
 The same check restarts the Worker after a stored lifetime expires.
-[Local verification](../../progress.md#local-worker-command-deadline-and-lifetime) · [Operator guide](../../../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime)
+[Local verification](../../progress.md#local-worker-command-deadline-and-lifetime) · [Operator guide](../../../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-the-command-deadline-and-sandbox-lifetime)

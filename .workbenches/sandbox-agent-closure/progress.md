@@ -70,7 +70,7 @@ The provider confirms removal of both temporary workloads.
 
 Both checks use separate temporary workloads. The service returns the expected reply after recovery.
 The local Worker test covers competing claims. A hosted check with independent clients needs a second registration for the same owner.
-[Recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md)
+[Recovery guide](../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md)
 
 ### Cloudflare release packages
 
@@ -207,7 +207,7 @@ One revision must supply the following files and evidence.
 - Firecracker and libkrun disks and kernels for x86_64 and aarch64, with checksums.
 - Both Docker platform digests, the combined Docker digest and the Cloudflare image digest.
 - The Worker archive and checksum, source record, native manifest and seven preset entries.
-- The verified version 6 catalog, signatures, packages and [installation checks](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md).
+- The verified version 6 catalog, signatures, packages and [installation checks](../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md).
 - A clean installation with the cached catalog, guest startup and an agent reply.
 
 ### Task 06 sandbox dependency review
@@ -233,7 +233,7 @@ It skips a newer package with firmware ABI 999 and selects the compatible packag
 It rejects an invalid signature and keeps the active package. It installs and verifies a shared dependency inventory.
 The fixture reports a missing private dependency, restores it offline, and passes diagnosis after repair.
 It boots the Alpine guest after static installation and repair.
-The new [private libkrun guide](../../backends/foundation_sandbox/docs/guides/how-to-install-private-libkrun.md) covers prerequisites, commands, repair, and cleanup.
+The new [private libkrun guide](../../backends/foundation_sandbox/docs/guides/release/how-to-install-private-libkrun.md) covers prerequisites, commands, repair, and cleanup.
 The guide index and signed fixture link to it. The local sandbox guide also links to this workflow guide.
 
 Issue [#2305](https://github.com/ewe-studios/ewe_platform/issues/2305) is closed on master `673cf2719`.
@@ -490,14 +490,14 @@ On Dark Tower Linux, the candidate uses a statically linked libkrun runner and p
 Two default installs reuse the verified generation. The operator still boots after its source package moves.
 The doctor reports the exact missing firmware path. Install repairs it without the source package.
 The repaired runtime passes doctor and Alpine guest boot. Tracing shows no loader environment variables.
-See the [local sandbox guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos)
+See the [local sandbox guide](../../backends/foundation_sandbox/docs/guides/local/how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos)
 and [packaged runtime regression](../../backends/foundation_sandbox/tests/install/private_runtime.rs).
 
 On an Apple M5 with macOS 27.2.1, the signed candidate install succeeds and reuses its generation.
 The standalone operator works after its source package moves. The Alpine guest prints `ready`.
 Doctor reports a missing firmware path with status 125. Install repairs the runtime without the source package.
 Doctor and guest boot pass after repair. The process maps private firmware and has no loader variables.
-See the [Apple Silicon guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host)
+See the [Apple Silicon guide](../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host)
 and [Spec 99 proof record](../../specifications/completed/99-vendored-firecracker-host/progress.md).
 
 The earlier [workflow dispatch](https://github.com/ewe-studios/ewe_platform/actions/runs/48981815511) failed its plan and skipped the Windows matrix.
@@ -759,7 +759,7 @@ The manager reopens the record, checks guest readiness and stops the selected gu
 Kiri on Linux Arm64 passes 33 Firecracker driver tests and seven manager restore tests.
 The driver tests include a real socket ownership check and a simulated monitor with a file record store.
 The published port test checks release on stop. It does not prove a live restart.
-The container lacks `/dev/kvm`. Verify the [guide](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md#recover-a-surviving-guest) on a host that preserves a guest.
+The container lacks `/dev/kvm`. Verify the [guide](../../backends/foundation_sandbox/docs/guides/release/how-to-run-linked-firecracker.md#recover-a-surviving-guest) on a host that preserves a guest.
 
 A two-guest restart test now uses the existing Sandbox E2E workflow.
 The replacement operator reads both original guest markers and stops one guest.
@@ -902,7 +902,7 @@ The named workload check still needs two approved Cloudflare Access users.
 ## Native upgrade on 16 December 2026
 
 [Pull request #2518](https://github.com/ewe-studios/ewe_platform/pull/2518) replaces path-only native sandbox storage.
-The [upgrade guide](../../backends/foundation_sandbox/docs/guides/how-to-migrate-native-storage.md) covers existing hosts and new installations.
+The [upgrade guide](../../backends/foundation_sandbox/docs/guides/local/how-to-migrate-native-storage.md) covers existing hosts and new installations.
 The [verification record](../../specifications/completed/100-sandbox-hosts-and-deployment/progress.md#native-migration-verification-on-16-december-2026) covers Linux, Windows and macOS.
 
 ## Task 04 on 16 December 2026
@@ -1075,7 +1075,7 @@ Issue #2287 closes after all three image command tests pass on Dark Tower.
 The [registry check](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#registry-package-verification-on-16-december-2026) closes #2292 and #2293. The register has 183 closed and 55 open entries.
 
 The [live website](https://ewe-studios.github.io/ewe-sandbox/) passes installation on macOS. The Linux check needs #2583.
-The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-run-linked-firecracker.md) uses the verified private socket for #2582.
+The [recovery guide](../../backends/foundation_sandbox/docs/guides/release/how-to-run-linked-firecracker.md) uses the verified private socket for #2582.
 
 The [registry consumer review](../../specifications/92-sandbox-and-agent-rpc-closure/progress.md#registry-consumers-on-16-december-2026) closes eight issues. GitHub confirms 191 closed and 47 open register entries.
 
@@ -1098,7 +1098,7 @@ Both Firecracker agents stream two text events each. The second agent answers ag
 Both run directories disappear. The disk checksum stays the same.
 The hosted two-agent check for #1686 remains open.
 
-[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2585](https://github.com/ewe-studios/ewe_platform/issues/2585)
 
 ## Linux libkrun and stable Cargo on 16 December 2026
 
@@ -1108,7 +1108,7 @@ Both run directories disappear. The original disk checksum stays unchanged.
 The hosted job now installs the pinned protocol compiler without the nightly Cargo environment.
 The hosted kernel builds still need verification.
 
-[Agent guest guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
+[Agent guest guide](../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) · [Issue 2587](https://github.com/ewe-studios/ewe_platform/issues/2587)
 
 ## Registry checks on 16 December 2026
 
@@ -1133,7 +1133,7 @@ The local compile, workflow lint and shell syntax checks pass. Hosted verificati
 
 ## Rejected Worker uploads on 16 December 2026
 
-The [local Worker check](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
+The [local Worker check](../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-a-rejected-upload) accepts a 64 kibibyte part on macOS.
 Oversized, corrupt and short uploads return one error and no receipt. The same name accepts a valid retry.
 Dark Tower passes all 13 workload tests, including the paired storage tests for [issue 2590](https://github.com/ewe-studios/ewe_platform/issues/2590).
 The first part reaches storage before the source supplies the next part.
@@ -1143,7 +1143,7 @@ The service removes rejected parts and receipts. A disconnected transfer cannot 
 
 The [hosted build](https://github.com/ewe-studios/ewe_platform/actions/runs/49707957120) reaches Firecracker and fails to link the system call filter library.
 The two-agent job now installs the release prerequisites and checks both library forms for [issue 2591](https://github.com/ewe-studios/ewe_platform/issues/2591).
-Workflow and shell checks pass. The [operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.
+Workflow and shell checks pass. The [operator guide](../../backends/foundation_sandbox/docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#start-an-agent-guest) lists the Ubuntu package. Hosted verification remains open.
 
 ## Native R2 on 16 December 2026
 
@@ -1301,7 +1301,7 @@ The shared check uses each owner's own project. It requires no cross-owner sign-
 
 ## Operation recovery checks on 20 December 2026
 
-The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) describes the new commands.
+The [recovery guide](../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md) describes the new commands.
 The Mac passes 214 tests. The run excludes four network tests.
 A separate test confirms that a replacement client restores a cancellation request.
 The local Worker retains its history after a restart. Two concurrent recovery requests produce one claim.
@@ -1314,7 +1314,7 @@ The Mac passes 217 tests. Four external network tests stay outside this run.
 The focused project and fetch tests pass after the final fixture change. Strict lint passes.
 The project test rejects a plan and confirms that the task store saves safe input details before provider changes.
 The fetch test uses a simulated control plane. Recovery verifies the caller and selected deployment before it streams the response.
-The [guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) lists the commands that need original inputs.
+The [guide](../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md) lists the commands that need original inputs.
 
 ## Paired live deployment on 20 December 2026
 
@@ -1338,7 +1338,7 @@ The original sandbox projects retain their registrations and policies. The owner
 
 The full Mac image suite passes 534 tests. Four external tests stay outside the run.
 The restart test starts the ignored child helper twice. The helper has no separate test case.
-The [image build guide](../../backends/foundation_sandbox/docs/guides/how-to-build-images-on-a-sandbox-host.md) covers recovery by receipt.
+The [image build guide](../../backends/foundation_sandbox/docs/guides/local/how-to-build-images-on-a-sandbox-host.md) covers recovery by receipt.
 Task history still needs the remaining timing and tool version fields and hosted verification.
 
 ## Task timing after the master merge
@@ -1346,7 +1346,7 @@ Task history still needs the remaining timing and tool version fields and hosted
 [Pull request #2722](https://github.com/ewe-studios/ewe_platform/pull/2722) merges at `27d4eeb94`.
 The follow-up records observed request deadlines, retry times and sandbox build versions.
 The Mac passes 19 focused checks. A controlled clock confirms that reopening the store preserves the original retry time.
-The [recovery guide](../../backends/foundation_sandbox/docs/guides/how-to-recover-a-sandbox-task.md) explains the two timing summaries.
+The [recovery guide](../../backends/foundation_sandbox/docs/guides/local/how-to-recover-a-sandbox-task.md) explains the two timing summaries.
 
 ## Final available checks on 20 December 2026
 

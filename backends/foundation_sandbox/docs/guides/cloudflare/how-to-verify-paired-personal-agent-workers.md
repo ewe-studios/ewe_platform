@@ -27,7 +27,7 @@ On the operator machine, use two dedicated agent-enabled projects in the approve
 Use separate Worker storage, Access applications, exact-email policies, and model routes.
 Each model route must serve the `pair-fixture` model and return its own deterministic reply.
 Use the [personal provisioning guide](how-to-provision-a-personal-cloudflare-worker.md) to create the disposable resources.
-Use the [deterministic model fixture](../../../../infrastructure/sandbox_worker/test/fixtures/paired-agent-model/README.md) for each model route.
+Use the [deterministic model fixture](../../../../../infrastructure/sandbox_worker/test/fixtures/paired-agent-model/README.md) for each model route.
 Keep the provider's management credential on the operator machine.
 
 On the verification machine, register each verified Worker in a separate native client registry directory.
@@ -62,5 +62,5 @@ A request without credentials to each public origin returns status 401 and its A
 Provider inventory confirms removal of the four disposable Workers, both Access applications, both container applications, six namespaces, and both image tags.
 The operator removes both temporary registries and both model secret files.
 The owner excludes cross-owner sign-ins from the hosted check.
-The [local synthetic authorization test](../../../../infrastructure/sandbox_worker/test/personal-agent-owner.mjs) checks caller rejection before agent dispatch.
-[Hosted proof](../../../../specifications/completed/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)
+The [local synthetic authorization test](../../../../../infrastructure/sandbox_worker/test/personal-agent-owner.mjs) checks caller rejection before agent dispatch.
+[Hosted proof](../../../../../specifications/completed/83-agent-rpc-serving-system/progress.md#hosted-positive-agent-check-on-20-december-2026)

@@ -703,7 +703,7 @@ mod real {
         }
     }
 
-    /// [Check archive size and file ownership on Linux](../../docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux).
+    /// [Check archive size and file ownership on Linux](../../docs/guides/local/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux).
     #[test]
     #[ignore = "requires a Linux Docker engine and the Alpine base image"]
     fn owner_image_fixture_removes_only_its_temporary_tag() {

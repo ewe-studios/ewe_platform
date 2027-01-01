@@ -191,16 +191,16 @@ async function exec(base: string, token: string, id: string): Promise<void> {
 |---|---|---|
 | One sandbox = one DO and its container | One sandbox = one control-plane DO and its container (feature 07) | equal |
 | `container.start({ enableInternet })` | `SandboxSpec.network` (`None` or `Host`) | equal |
-| `container.start({ image })`, more than one image for each class | [Select a pinned class](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) in the Worker. | Each class has one fixed image. |
+| `container.start({ image })`, more than one image for each class | [Select a pinned class](../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) in the Worker. | Each class has one fixed image. |
 | `container.exec(argv, { cwd, env })` and `process.output()` | `SandboxHandle::exec`, `SandboxHandle::run` through the slave | equal |
-| `exec` with a terminal (`pty`) | [Terminal sessions](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#interactive-terminals) | Requires a terminal provider. The stock Worker reports an unsupported capability. |
+| `exec` with a terminal (`pty`) | [Terminal sessions](../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#interactive-terminals) | Requires a terminal provider. The stock Worker reports an unsupported capability. |
 | `Files.readFile`, `writeFile`, with Linux error names | `read_file`, `write_file`; errors of feature 00 | equal for read and write; the other `Files` calls are done with `exec` |
 | Inactivity time-out | The idle alarm of feature 07 | equal |
 | `container.destroy()` | `SandboxHandle::stop` | equal |
-| `getTcpPort(port).fetch` to a program in the sandbox | [Private service fetch](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services) | The owner can reach the configured service port. |
-| `snapshotContainer` | [Filesystem snapshots](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#filesystem-snapshots) | Runtime state is unavailable. |
-| `interceptOutboundHttp` | [Outbound policy](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#outbound-destinations) | Requires a provider that intercepts traffic. |
-| `S3Mount`, `DirectoryBackup` | [Private bucket backups](../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#bucket-backups) | The library streams directory archives. Filesystem mounts remain unavailable. |
+| `getTcpPort(port).fetch` to a program in the sandbox | [Private service fetch](../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#private-services) | The owner can reach the configured service port. |
+| `snapshotContainer` | [Filesystem snapshots](../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#filesystem-snapshots) | Runtime state is unavailable. |
+| `interceptOutboundHttp` | [Outbound policy](../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#outbound-destinations) | Requires a provider that intercepts traffic. |
+| `S3Mount`, `DirectoryBackup` | [Private bucket backups](../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#bucket-backups) | The library streams directory archives. Filesystem mounts remain unavailable. |
 
 Each gap is a line in requirements section 7.3 and becomes a GitHub issue.
 

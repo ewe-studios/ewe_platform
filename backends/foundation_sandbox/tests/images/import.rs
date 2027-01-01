@@ -464,7 +464,7 @@ fn import_sim_ok() {
     assert_eq!(harness.driver.launch_calls(), 0, "the host builds the disk");
 }
 
-/// See the [commandless Docker import guide](../../docs/guides/how-to-import-a-sandbox-image.md#import-a-docker-image-without-a-default-command).
+/// See the [commandless Docker import guide](../../docs/guides/local/how-to-import-a-sandbox-image.md#import-a-docker-image-without-a-default-command).
 #[test]
 fn docker_export_of_an_image_without_a_command_preserves_the_manifest() {
     let _serial = crate::control::support::serial();
@@ -576,7 +576,7 @@ fn import_cache_hit() {
     );
 }
 
-/// [Keep a different default command for each local tag](../../docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
+/// [Keep a different default command for each local tag](../../docs/guides/local/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
 #[test]
 fn cached_import_preserves_independent_commands_for_two_tags() {
     let _serial = crate::control::support::serial();
@@ -681,7 +681,7 @@ fn cached_import_preserves_independent_commands_for_two_tags() {
     });
 }
 
-/// [Keep a different default command for each local tag](../../docs/guides/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
+/// [Keep a different default command for each local tag](../../docs/guides/local/how-to-import-a-sandbox-image.md#keep-a-different-default-command-for-each-local-tag).
 #[test]
 fn oversized_tag_record_keeps_the_previous_tag_readable() {
     let _serial = crate::control::support::serial();
@@ -757,7 +757,7 @@ fn import_arch_mismatch() {
     assert_eq!(harness.export_calls(), 0, "nothing is exported");
 }
 
-/// See [Import a sandbox image](../../docs/guides/how-to-import-a-sandbox-image.md).
+/// See [Import a sandbox image](../../docs/guides/local/how-to-import-a-sandbox-image.md).
 #[test]
 fn import_streams() {
     let _serial = crate::control::support::serial();
@@ -923,7 +923,7 @@ fn import_cancels_while_docker_body_is_stalled() {
     );
 }
 
-/// See the [image import guide](../../docs/guides/how-to-import-a-sandbox-image.md#observe-an-import).
+/// See the [image import guide](../../docs/guides/local/how-to-import-a-sandbox-image.md#observe-an-import).
 #[test]
 fn import_disconnect_discards_incomplete_docker_input() {
     let _serial = crate::control::support::serial();
@@ -957,7 +957,7 @@ fn import_disconnect_discards_incomplete_docker_input() {
     assert_eq!(harness.export_calls(), 1);
 }
 
-/// See the [image import guide](../../docs/guides/how-to-import-a-sandbox-image.md#observe-an-import).
+/// See the [image import guide](../../docs/guides/local/how-to-import-a-sandbox-image.md#observe-an-import).
 #[test]
 fn import_disconnect_keeps_complete_docker_input() {
     let _serial = crate::control::support::serial();
@@ -1195,7 +1195,7 @@ fn import_tar_source() {
     assert_eq!(harness.export_calls(), 0);
 }
 
-/// See [Import an archive on macOS](../../docs/guides/how-to-import-a-sandbox-image.md#import-an-archive-on-macos).
+/// See [Import an archive on macOS](../../docs/guides/local/how-to-import-a-sandbox-image.md#import-an-archive-on-macos).
 #[test]
 fn automatic_import_preserves_reserve_and_separates_cache_keys() {
     use std::io::{Read as _, Seek as _, SeekFrom};
@@ -1257,7 +1257,7 @@ fn automatic_import_preserves_reserve_and_separates_cache_keys() {
     assert_ne!(keys[0], keys[1]);
 }
 
-/// See [Import an archive on macOS](../../docs/guides/how-to-import-a-sandbox-image.md#import-an-archive-on-macos).
+/// See [Import an archive on macOS](../../docs/guides/local/how-to-import-a-sandbox-image.md#import-an-archive-on-macos).
 #[test]
 fn automatic_import_rejects_capacity_over_the_configured_limit() {
     let _serial = crate::control::support::serial();

@@ -39,7 +39,7 @@ agent_sandbox run --driver docker --image alpine:3.22 -- /bin/echo hello
 The guest prints `hello`. The one-shot command stops the container on exit.
 
 In Rust, `ContainerHandle::exec` reports the process identifier from the Docker Engine when it is available.
-The [Docker simulation](../../tests/docker/sim.rs) verifies the identifier and output on Apple Silicon.
+The [Docker simulation](../../../tests/docker/sim.rs) verifies the identifier and output on Apple Silicon.
 
 ### Read a Docker container's current state
 
@@ -57,8 +57,8 @@ if let Some(container) = sandbox.container() {
 `info()` reads the saved information without a Docker request. The time is in milliseconds since the Unix epoch.
 `inspect()` asks Docker Engine for the current state. It returns the engine error if the request fails.
 Stop the sandbox with its existing handle when your work ends.
-The [Docker acceptance test](../../tests/docker/e2e.rs) checks both reads and the error after removal.
-The [Docker simulation](../../tests/docker/sim.rs) checks stopped and paused states.
+The [Docker acceptance test](../../../tests/docker/e2e.rs) checks both reads and the error after removal.
+The [Docker simulation](../../../tests/docker/sim.rs) checks stopped and paused states.
 
 ## Firecracker on AMD64 Linux
 
@@ -72,7 +72,7 @@ ewe_sandbox run --driver firecracker -- /bin/echo 'Hello from a Firecracker gues
 
 The driver reports `firecracker: ok`. The guest prints the exact line and stops.
 The guest reports an invalid listen address on its serial console and powers off.
-The [bad-listener startup test](../../tests/firecracker/e2e.rs#L511) verifies the diagnostic on Linux.
+The [bad-listener startup test](../../../tests/firecracker/e2e.rs#L511) verifies the diagnostic on Linux.
 
 ## libkrun on Linux and Apple Silicon macOS
 
@@ -99,11 +99,11 @@ It checks the staged runtime before it activates the replacement.
 To remove the infrastructure from a disposable account, first stop all its libkrun guests.
 Remove only that account's `infra` directory.
 
-The [signed download check](../../tests/install/private_runtime_download.py) starts with only the operator in a disposable home.
+The [signed download check](../../../tests/install/private_runtime_download.py) starts with only the operator in a disposable home.
 It serves prebuilt runtime data from a signed loopback fixture and checks compatibility, reuse, rollback, repair, and boot.
 On Apple Silicon, firmware repair and guest boot passed while both release services refused requests.
-Follow [Install private libkrun](how-to-install-private-libkrun.md) for prerequisites, commands, expected results, and cleanup.
-The [local package check](../../tests/install/private_runtime.rs) verifies an existing package and repairs its runtime after relocation.
+Follow [Install private libkrun](../release/how-to-install-private-libkrun.md) for prerequisites, commands, expected results, and cleanup.
+The [local package check](../../../tests/install/private_runtime.rs) verifies an existing package and repairs its runtime after relocation.
 For a root directory or a custom kernel, see [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md).
 
 ## Named host processes on Linux
@@ -125,7 +125,7 @@ ewe_sandbox stop --name local-builder --require-clean
 The command prints the Linux machine name. The host driver runs with the service account's permissions.
 The final command stops the owned process. Press Ctrl-C in the control-plane terminal.
 
-See the [local acceptance record](README.md#local-operations) for verified release and preview paths.
+See the [local acceptance record](../README.md#local-operations) for verified release and preview paths.
 
 ## Set a command deadline from Rust
 
@@ -141,7 +141,7 @@ let result = execution.wait().await;
 
 An overdue command returns `SandboxError::ExecTimeout`. The guest stops and reaps it.
 Stop the sandbox when no other command needs it.
-The [Linux Arm64 check](../../tests/slave/exec.rs) verifies expiry with the response stream open.
+The [Linux Arm64 check](../../../tests/slave/exec.rs) verifies expiry with the response stream open.
 
 ## Cancel one command in a managed sandbox
 
@@ -164,7 +164,7 @@ An authenticated sandbox client can set `background` on its scoped `Exec` reques
 A background invocation continues when its response stream disconnects.
 Use the same sandbox and execution identifier in `ExecSignal` to cancel it.
 The guest retains recent terminal results within its session limit.
-The [guest executor tests](../../tests/slave/exec.rs) check these paths on Linux.
+The [guest executor tests](../../../tests/slave/exec.rs) check these paths on Linux.
 
 ## Set the wait before a forced stop
 
@@ -216,7 +216,7 @@ A second control plane needs a different configuration directory and socket.
 An occupied local endpoint stops startup. Use a different configuration directory for a second private listener.
 On Windows, `ewe_sandbox list` selects the private pipe. Use `--local-transport https` to select an authorized network entry.
 
-The [separate-process fixture](../../tests/cli/entry.rs) checks both local discovery transports and orderly removal.
+The [separate-process fixture](../../../tests/cli/entry.rs) checks both local discovery transports and orderly removal.
 
 The default configuration directory is `$HOME/config/ewe_sandbox`.
 Set `EWE_SANDBOX_CONFIG_DIR` in both processes to use another directory.
@@ -255,4 +255,4 @@ The guest file service also resolves absolute links inside the same guest root.
 A runtime that cannot enforce this boundary refuses the file request.
 
 The Linux Arm64 and emulated AMD64 guest tests cover valid links, refusal, and a matching file outside the guest.
-See the [executable checks](../../tests/slave/exec.rs) and [file checks](../../tests/slave/files.rs).
+See the [executable checks](../../../tests/slave/exec.rs) and [file checks](../../../tests/slave/files.rs).

@@ -566,7 +566,7 @@ The Worker database contains zero instance rows after the test.
 
 The two personal Worker check verifies distinct Access applications and identity denials.
 It needs two approved sign-ins and independently provisioned model routes for the hosted run.
-[Personal Worker proof](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers)
+[Personal Worker proof](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers)
 
 
 ## December 12 Worker storage modes
@@ -600,7 +600,7 @@ The identity provider list is empty.
 This check has no two approved owner sign-ins or separate model route credentials.
 The two-owner test remains open. The check creates no personal Worker or Access policy.
 
-[Personal Worker guide](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md)
+[Personal Worker guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md)
 
 ### Scoped test reset
 
@@ -706,7 +706,7 @@ The earlier Kiri run on Apple Silicon left zero containers and tags.
 The updated fixture adds a random suffix for each run. Three Node.js tests pass, including repeated process numbers.
 The updated fixture passes the syntax check and the [Kiri rerun](#local-creation-recovery-on-16-december-2026).
 [#2329](https://github.com/ewe-studios/ewe_platform/issues/2329)
-See [the local user guide](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
+See [the local user guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes).
 
 ### Reconcile accepted Cloudflare creation after restart
 
@@ -782,14 +782,14 @@ and [session teardown issue #2549](https://github.com/ewe-studios/ewe_platform/i
 
 ## Personal Agent storage on 16 December 2026
 
-Both [migration checks](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart) pass on Apple Silicon with Wrangler 4.170.0.
+Both [migration checks](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#verify-an-agent-session-after-a-restart) pass on Apple Silicon with Wrangler 4.170.0.
 The test removes the pair metadata from a disposable current session. The original session survives pairing and restart.
 A changed owner at the same object receives status 503. Restoring the owner restores access to the same session.
 This test checks the session and the file table. The service has no deployment file command.
 
 ## Local creation recovery on 16 December 2026
 
-The [two-class test](../../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) passes on macOS with Kiri and Wrangler 4.170.0.
+The [two-class test](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#check-two-pinned-container-classes) passes on macOS with Kiri and Wrangler 4.170.0.
 The Worker uses source `f5e4090d2`. The WebAssembly digest is `9328e6e6ebc09946f6b2f7638013d5c078a2a7974b4b1ad459dadfef8fff2095`.
 Both classes return the expected replies. The Worker rejects an unknown image and a retry with the wrong class.
 The original sandbox identifier survives a lost response, two retries and cancellation of a different request.
@@ -821,7 +821,7 @@ Both agent lists are empty after teardown. All four local Workers close.
 The hosted check uses two disposable agent-enabled projects, two approved owner sign-ins, and two independent model routes.
 Keep the binding configurations of the existing sandbox projects intact.
 
-[Personal agent guide](../../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md) · [Named workload proof](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026)
+[Personal agent guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-verify-paired-personal-agent-workers.md) · [Named workload proof](../100-sandbox-hosts-and-deployment/progress.md#hosted-publication-check-on-20-december-2026)
 
 ### Hosted owner sign-in attempt on 20 December 2026
 
@@ -856,7 +856,7 @@ A synthetic owner reads agent capabilities. A synthetic grantee receives status 
 Token mode accepts the valid bearer and rejects an invalid bearer.
 The committed Access workload fixture also passes.
 [Issue #2737](https://github.com/ewe-studios/ewe_platform/issues/2737) records this check.
-The [local agent guide](../../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#check-personal-agent-owner-authorization-locally) gives the command.
+The [local agent guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-provision-a-personal-cloudflare-worker.md#check-personal-agent-owner-authorization-locally) gives the command.
 
 ## Acceptance review on 20 December 2026
 

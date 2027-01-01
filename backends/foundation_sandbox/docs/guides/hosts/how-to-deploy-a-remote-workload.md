@@ -15,8 +15,8 @@ A program deployment does not build or select a new container image.
 
 ### Prepare the project runtime
 
-Follow the [control plane provisioning guide](../../../../docs/sandbox.md#deploy-a-cloudflare-control-plane).
-Build the [sandbox Worker and Linux guest command](../../../../infrastructure/sandbox_worker/README.md)
+Follow the [control plane provisioning guide](../../../../../docs/sandbox.md#deploy-a-cloudflare-control-plane).
+Build the [sandbox Worker and Linux guest command](../../../../../infrastructure/sandbox_worker/README.md)
 from the same preview revision as the client. In a provisioning directory, put
 the Linux AMD64 guest command at `agent_sandbox` and write this `Dockerfile`.
 
@@ -70,7 +70,7 @@ Use a client and Worker build that support the current account, owner, and plane
 
 ### Register an Access control plane
 
-Use a [personal Cloudflare Worker](how-to-provision-a-personal-cloudflare-worker.md) with an approved owner.
+Use a [personal Cloudflare Worker](../cloudflare/how-to-provision-a-personal-cloudflare-worker.md) with an approved owner.
 Register its HTTPS endpoint on the client and complete the browser sign-in.
 
 ```sh
@@ -206,7 +206,7 @@ It includes your other files in that directory. Use the explicit disk and kernel
 ### Use the staged Python base
 
 For the release preview, install the staged catalog on a Linux Firecracker builder.
-[Install the staged release artifacts](how-to-install-staged-release-artifacts.md)
+[Install the staged release artifacts](../release/how-to-install-staged-release-artifacts.md)
 Use this line in the project's `Sandboxfile`.
 
 ```Dockerfile
@@ -259,7 +259,7 @@ All inputs are paths on the client. The host stages and verifies the uploaded
 bytes in its own filesystem. For this workflow, a host must have a compatible
 driver and permission to start it.
 
-Rust applications can call the [async deploy operation](../../src/native/workload.rs).
+Rust applications can call the [async deploy operation](../../../src/native/workload.rs).
 Provide the client input filesystem and private staging filesystem to this call.
 
 ## Check an activation after the client stops waiting
@@ -286,7 +286,7 @@ Stop the workload by its listed identifier when you finish.
 ewe_sandbox stop --host baremetal <sandbox-id>
 ```
 
-The [native activation tests](../../tests/serve/create_progress.rs) pass on Apple Silicon macOS.
+The [native activation tests](../../../tests/serve/create_progress.rs) pass on Apple Silicon macOS.
 They cover a lost connection and a caller deadline through a native socket.
 The fresh client verifies the name, sandbox identifier, and deployment digest in its list response.
 A second client cannot reuse the receipt during startup or after activation fails.
@@ -309,12 +309,12 @@ After an interruption, the host checks the saved guest identifier against its de
 If an interrupted request did not publish a guest, the host reports failure.
 The command-line procedure above uses `ewe_sandbox list` after a lost response.
 
-The [native receipt test](../../tests/serve/workload_staging.rs) uses a simulated guest driver.
+The [native receipt test](../../../tests/serve/workload_staging.rs) uses a simulated guest driver.
 It checks repeated owner reads, foreign rejection, and a stopped workload after listener restart.
 It also checks recovery when the host saved the guest selection without a final receipt response.
 On macOS, the test also replaces one program with another in the same guest.
 The first receipt reports inactive. The second reports ready. Neither lookup runs a command.
-The [repository test](../../tests/native_storage/mod.rs) checks concurrent reservation and storage reopen.
+The [repository test](../../../tests/native_storage/mod.rs) checks concurrent reservation and storage reopen.
 
 ## Replace a named workload
 
@@ -330,7 +330,7 @@ ewe_sandbox deploy fetch --host baremetal --name my-app /
 
 ## Verification
 
-The [virtual filesystem test](../../tests/workload_client/mod.rs) checks transfer
+The [virtual filesystem test](../../../tests/workload_client/mod.rs) checks transfer
 between separate client and host roots through the public deployment operation.
 It compares staged guest bytes with their original digests. It also checks an
 incompatible target, a corrupt upload, and an incomplete upload.
@@ -339,11 +339,11 @@ A service that starts the native listener can set its upload filesystem with
 `NativeWorkloads::with_staging`. Program archives stream from that filesystem.
 A guest disk and kernel get native paths only when the driver needs them.
 
-The [native listener test](../../tests/serve/workload_staging.rs) sends an upload to an in-memory host filesystem.
+The [native listener test](../../../tests/serve/workload_staging.rs) sends an upload to an in-memory host filesystem.
 It checks the staged digests and verifies that native files appear during activation.
 It also checks cleanup after an interrupted upload and a failed driver launch.
 
-The [paired native staging test](../../tests/project_deploy/storage.rs)
+The [paired native staging test](../../../tests/project_deploy/storage.rs)
 uses separate client and host storage directories for one verified identity.
 It uploads a compressed bundle larger than one mebibyte in 32-kibibyte chunks.
 The receiver writes each chunk before it requests the next one.
@@ -391,7 +391,7 @@ Two separate fixture applications stage the same name with independently signed 
 Missing, malformed, expired, and foreign assertions fail. A supplied private header cannot change the owner.
 Neither fixture can activate the other fixture's receipt. Both local Workers stop after the check.
 Both approved owners sign in and register their personal Workers on macOS.
-See the [live provisioning check](how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
+See the [live provisioning check](../cloudflare/how-to-provision-a-personal-cloudflare-worker.md#recover-a-failed-container-read).
 The live macOS check uses two isolated clients to deploy the same Python service name to their registered hosts.
 Each client fetches `/version` and receives its own distinct reply.
 Each client rejects the other host's unsaved alias.
@@ -402,7 +402,7 @@ The first project’s exact-email allow policy excludes the second owner. That o
 The same owner completes sign-in to the second project. Cloudflare enforces code delivery before the Worker receives a signed request.
 The hosted check sends no signed cross-owner request. The local signed fixture verifies Worker authorization.
 
-[Local Worker check](../../../../infrastructure/sandbox_worker/README.md#verify-personal-workload-authority-locally)
+[Local Worker check](../../../../../infrastructure/sandbox_worker/README.md#verify-personal-workload-authority-locally)
 
 ### Check Worker publication authorization locally
 
@@ -423,7 +423,7 @@ The route check retries only the recognized provider propagation responses.
 The service fetch returns an application status 404 with its original body.
 A pending replacement expires at its activation deadline. The current service stays selected.
 The check then claims and acknowledges cleanup for the inactive candidate.
-The check stops its local Worker on exit. [Publication fixture](../../../../infrastructure/sandbox_worker/test/local-worker-publication.mjs)
+The check stops its local Worker on exit. [Publication fixture](../../../../../infrastructure/sandbox_worker/test/local-worker-publication.mjs)
 
 ### Check the central Worker client contract locally
 
@@ -465,7 +465,7 @@ The fixture checks the same launch and route results inside Workerd.
 It also checks the affected-row count for indexed inserts, a zero-row update, and a multiple-row update.
 The runner blocks external requests and removes the temporary Worker and database on exit.
 The Workerd check passes on Apple silicon macOS.
-[Workerd fixture](../../../../infrastructure/sandbox_worker/test/central-client-worker.mjs) · [Runtime issue](https://github.com/ewe-studios/ewe_platform/issues/2766) · [Affected-row issue](https://github.com/ewe-studios/ewe_platform/issues/2770)
+[Workerd fixture](../../../../../infrastructure/sandbox_worker/test/central-client-worker.mjs) · [Runtime issue](https://github.com/ewe-studios/ewe_platform/issues/2766) · [Affected-row issue](https://github.com/ewe-studios/ewe_platform/issues/2770)
 
 ### Two-machine preview
 

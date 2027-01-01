@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check registry and credential selection with synthetic values.
-# See ../../../docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects.
+# See ../../../docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects.
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

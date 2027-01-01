@@ -10,7 +10,7 @@ plane.
 - To recover a remote task, register the same control plane and sign in as the
   caller that started the task.
 - To recover a Worker publication, use the approved provider credential on the
-  operator machine. See the [Worker deployment guide](how-to-deploy-worker-to-project.md).
+  operator machine. See the [Worker deployment guide](../cloudflare/how-to-deploy-worker-to-project.md).
 
 ## Find the last confirmed step
 
@@ -226,24 +226,24 @@ The local Workerd fixture also checks competing claims from independent clients.
 
 On `b701efb0d`, 19 focused tests pass on macOS and 19 pass on Linux in Kiri.
 Strict sandbox Clippy and the locked WebAssembly build check pass on macOS.
-The [operator and store tests](../../tests/task_history/mod.rs) check filtered
+The [operator and store tests](../../../tests/task_history/mod.rs) check filtered
 listing, inspection, local cancellation, caller scope, metadata across
-restart, and duplicate delivery. The [recovery tests](../../tests/workload_client/worker/deployment.rs)
+restart, and duplicate delivery. The [recovery tests](../../../tests/workload_client/worker/deployment.rs)
 use a mock provider and control plane. They check an interrupted upload,
 replacement cleanup, and cancellation without another upload. The
-[provider tests](../../tests/deploy/workload_provider.rs) check matching,
+[provider tests](../../../tests/deploy/workload_provider.rs) check matching,
 conflicting, and missing evidence. The
-[project task test](../../tests/project_deploy/mod.rs) checks saved intent and
-safe metadata. The [fetch test](../../tests/workload_client/worker.rs) checks
+[project task test](../../../tests/project_deploy/mod.rs) checks saved intent and
+safe metadata. The [fetch test](../../../tests/workload_client/worker.rs) checks
 the original scope, selected generation, and streamed response.
-The [image build service test](../../tests/sandboxfile/service.rs) uses a real
+The [image build service test](../../../tests/sandboxfile/service.rs) uses a real
 Unix socket and a separate bearer listener on macOS. It checks list, show,
 resume, cancellation, and receipt verification after a lost response.
 
-The [native RPC test](../../tests/control/task_operations.rs) checks verified
+The [native RPC test](../../../tests/control/task_operations.rs) checks verified
 create, list, command, and kill events. It checks repeated reads and rejects
 a mismatched operation or sandbox. The
-[Worker runtime check](../../../../infrastructure/sandbox_worker/test/task-history.mjs)
+[Worker runtime check](../../../../../infrastructure/sandbox_worker/test/task-history.mjs)
 uses prepared modules and a pinned Wrangler binary on macOS. It checks a restart,
 caller scope, list results, cleanup acknowledgments, and exact candidate
 cancellation. The hosted interruption, resume, cancellation, and same-client contention checks pass. Independent-client hosted claim contention remains separate.

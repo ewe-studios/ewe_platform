@@ -40,7 +40,7 @@ fn confirmation(approval: &NativeStorageMigration) -> [OsString; 6] {
     ]
 }
 
-/// See the [native migration guide](../../docs/guides/how-to-migrate-native-storage.md).
+/// See the [native migration guide](../../docs/guides/local/how-to-migrate-native-storage.md).
 #[test]
 fn native_migration_confirms_both_paths_and_preserves_files() {
     let root = tempfile::tempdir().expect("create fixture root");
@@ -105,7 +105,7 @@ fn native_migration_confirms_both_paths_and_preserves_files() {
     );
 }
 
-/// See the [native migration guide](../../docs/guides/how-to-migrate-native-storage.md).
+/// See the [native migration guide](../../docs/guides/local/how-to-migrate-native-storage.md).
 #[test]
 fn native_migration_reports_fresh_roots_without_binding_them() {
     let root = tempfile::tempdir().expect("create fixture root");
@@ -137,7 +137,7 @@ fn native_migration_requires_all_three_explicit_values() {
     assert!(SandboxCli::try_parse_from(args).is_err());
 }
 
-/// See the [native migration guide](../../docs/guides/how-to-migrate-native-storage.md).
+/// See the [native migration guide](../../docs/guides/local/how-to-migrate-native-storage.md).
 #[test]
 fn native_serve_rejects_a_foreign_listener_identity_before_binding() {
     let root = tempfile::tempdir().expect("create fixture root");
@@ -167,7 +167,7 @@ fn native_serve_rejects_a_foreign_listener_identity_before_binding() {
         .exists());
 }
 
-/// See the [native migration guide](../../docs/guides/how-to-migrate-native-storage.md).
+/// See the [native migration guide](../../docs/guides/local/how-to-migrate-native-storage.md).
 #[test]
 fn native_migration_requires_the_distinct_enrollment_identity() {
     use foundation_sandbox::host_client::FileHostRegistry;

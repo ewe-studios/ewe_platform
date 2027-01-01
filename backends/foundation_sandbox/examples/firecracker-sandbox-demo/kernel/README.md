@@ -1,6 +1,6 @@
 # Build the Firecracker guest kernel
 
-See the [operator how-to](../../../docs/guides/how-to-run-guests-with-a-selected-kernel.md) for direct commands and expected results.
+See the [operator how-to](../../../docs/guides/local/how-to-run-guests-with-a-selected-kernel.md) for direct commands and expected results.
 
 ## Build a named kernel
 
