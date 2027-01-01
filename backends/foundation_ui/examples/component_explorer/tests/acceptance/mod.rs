@@ -118,6 +118,9 @@ mod notification;
 #[cfg(feature = "server")]
 mod order;
 #[cfg(feature = "server")]
+#[path = "controls/otp_input/live.rs"]
+mod otp_input;
+#[cfg(feature = "server")]
 #[path = "controls/pagination/live.rs"]
 mod pagination;
 #[cfg(feature = "server")]

@@ -38,6 +38,7 @@ mod link;
 mod menu;
 mod message;
 mod notification;
+mod otp_input;
 mod pagination;
 mod picker;
 mod platform_extractions;

@@ -159,6 +159,7 @@ groups:
     - shimmer
     - description_list
     - input_group
+    - otp_input
   all:
     - diff
     - editor
@@ -207,3 +208,4 @@ groups:
     - shimmer
     - description_list
     - input_group
+    - otp_input
