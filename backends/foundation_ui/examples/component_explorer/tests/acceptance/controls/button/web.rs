@@ -32,6 +32,21 @@ struct WebButton<'a> {
 }
 
 impl WebButton<'_> {
+    fn frame_seq(&self) -> u64 {
+        self.page
+            .eval("window.__primalFrames?.seq ?? 0")
+            .ok()
+            .and_then(|value| value.as_u64())
+            .unwrap_or(0)
+    }
+
+    fn wait_for_frame_after(&self, before: u64, label: &str) {
+        block_on_future_scoped(self.page.wait_for_observation(label, TIMEOUT, POLL, || {
+            Ok((self.frame_seq() > before).then_some(()))
+        }))
+        .unwrap_or_else(|error| panic!("Expected frame update for {label}: {error}"));
+    }
+
     fn settle(&self) {
         let _ = self.page.wait_for_reactive(25, 2_000);
     }
@@ -60,10 +75,12 @@ impl WebButton<'_> {
 
     fn click_id(&self, id: &str) {
         self.scroll_into_view(id);
+        let before = self.frame_seq();
         let locator = self.page.locator(&format!("#{id}"));
         locator
             .click()
             .unwrap_or_else(|error| panic!("Click #{id}: {error}"));
+        self.wait_for_frame_after(before, &format!("click #{id}"));
         self.settle();
     }
 
