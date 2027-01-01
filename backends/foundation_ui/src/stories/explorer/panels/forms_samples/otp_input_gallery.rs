@@ -483,7 +483,7 @@ fn handle<const SERVER: bool, T>(
             .find(|row| site.owns(document, row.field_name(), event));
 
         if let Some(row) = row {
-            if event.event_name != "change" {
+            if !matches!(event.event_name.as_str(), "input" | "change") {
                 return Err(input_error("Edit an enabled OTP field"));
             }
             let action = action_ref::<SERVER>();

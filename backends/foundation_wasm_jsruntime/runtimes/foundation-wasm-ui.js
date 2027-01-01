@@ -526,6 +526,7 @@ export class EventDispatcher {
   #buildListener(el, eventType, handlerRef) {
     if (/^(server|host):/.test(String(handlerRef))) {
       return event => {
+        if (eventType === "click") event.stopPropagation?.();
         if (EventDispatcher.actionHook) return EventDispatcher.actionHook(String(handlerRef), el, event, eventType);
         console.warn("No action runtime for", handlerRef);
       };

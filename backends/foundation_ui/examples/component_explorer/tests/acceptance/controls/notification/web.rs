@@ -96,6 +96,24 @@ impl WebNotification<'_> {
             .hover()
             .unwrap_or_else(|error| panic!("Hover #{card_id}: {error}"));
         self.wait_for_element(close_id);
+        block_on_future_scoped(self.page.wait_for_observation(
+            &format!("revealed #{close_id}"),
+            TIMEOUT,
+            POLL,
+            || {
+                self.page
+                    .eval(&format!(
+                        "(() => {{ \
+                            const el = document.getElementById('{close_id}'); \
+                            if (!el) return false; \
+                            const cs = getComputedStyle(el); \
+                            return parseFloat(cs.opacity) > 0.5 && cs.pointerEvents !== 'none'; \
+                        }})()"
+                    ))
+                    .map(|value| (value.as_bool() == Some(true)).then_some(()))
+            },
+        ))
+        .unwrap_or_else(|error| panic!("Wait for revealed #{close_id}: {error}"));
         let before = self.frame_seq();
         self.page
             .locator(&format!("#{close_id}"))

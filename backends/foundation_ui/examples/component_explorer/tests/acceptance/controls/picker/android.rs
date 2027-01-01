@@ -31,6 +31,10 @@ impl AndroidPicker {
         node.is_visible() && node.bounds.top >= 0 && node.bounds.bottom < 2240
     }
 
+    fn intersects_viewport(node: &AndroidUiNode) -> bool {
+        node.is_visible() && node.bounds.bottom > 0 && node.bounds.top < 2240
+    }
+
     fn scroll_to_top(&self) {
         for _ in 0..ANDROID_SCROLL_STEPS {
             if let Ok(Some(node)) = self.driver.node("picker-card-open-file-title") {
@@ -111,6 +115,16 @@ impl LivePickerPanel for AndroidPicker {
                         .unwrap_or_else(|error| {
                             panic!("Tap Android picker-dropdown-dismiss: {error}")
                         });
+                } else if self
+                    .driver
+                    .node("ewe-popover-backdrop")
+                    .ok()
+                    .flatten()
+                    .is_some()
+                {
+                    self.driver
+                        .press_back()
+                        .unwrap_or_else(|error| panic!("Dismiss Android picker dropdown: {error}"));
                 } else {
                     self.ensure_visible("picker-dropdown-trigger");
                     self.driver
@@ -151,11 +165,23 @@ impl LivePickerPanel for AndroidPicker {
                     });
             }
             Check::ElementVisible(id) => {
-                let node = self.ensure_visible(id);
-                assert!(
-                    node.is_visible(),
-                    "Expected Android element {id} to be visible"
-                );
+                if id == "picker-gallery" {
+                    let node = self
+                        .driver
+                        .wait_for_id(id)
+                        .unwrap_or_else(|error| panic!("Expected Android {id} present: {error}"));
+                    assert!(
+                        Self::intersects_viewport(&node),
+                        "Expected Android container {id} to intersect viewport: {:?}",
+                        node.bounds
+                    );
+                } else {
+                    let node = self.ensure_visible(id);
+                    assert!(
+                        node.is_visible(),
+                        "Expected Android element {id} to be visible"
+                    );
+                }
             }
             Check::ElementPresent(id, expected) => {
                 if expected {

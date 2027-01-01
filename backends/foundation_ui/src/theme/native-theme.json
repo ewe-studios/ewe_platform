@@ -18188,16 +18188,16 @@
   },
   "example-filled-danger": {
     "background": [
-      "#FEE2E2",
-      "#450A0A"
+      "#C62828",
+      "#B91C1C"
     ],
     "color": [
-      "#991B1B",
-      "#FECACA"
+      "#ffffff",
+      "#ffffff"
     ],
     "border-color": [
-      "#991B1B",
-      "#FECACA"
+      "#C62828",
+      "#B91C1C"
     ]
   },
   "example-outline-danger": {
@@ -18220,16 +18220,16 @@
   },
   "example-filled-success": {
     "background": [
-      "#DCFCE7",
-      "#14532D"
+      "#15803D",
+      "#166534"
     ],
     "color": [
-      "#166534",
-      "#BBF7D0"
+      "#ffffff",
+      "#ffffff"
     ],
     "border-color": [
-      "#166534",
-      "#BBF7D0"
+      "#15803D",
+      "#166534"
     ]
   },
   "example-outline-success": {
@@ -18252,16 +18252,16 @@
   },
   "example-filled-warning": {
     "background": [
-      "#FEF3C7",
-      "#451A03"
+      "#9A5B00",
+      "#854D0E"
     ],
     "color": [
-      "#92400E",
-      "#FDE68A"
+      "#ffffff",
+      "#ffffff"
     ],
     "border-color": [
-      "#92400E",
-      "#FDE68A"
+      "#9A5B00",
+      "#854D0E"
     ]
   },
   "example-outline-warning": {
@@ -18284,16 +18284,16 @@
   },
   "example-filled-info": {
     "background": [
-      "#CFFAFE",
-      "#164E63"
+      "#0E7490",
+      "#0369A1"
     ],
     "color": [
-      "#0E7490",
-      "#A5F3FC"
+      "#ffffff",
+      "#ffffff"
     ],
     "border-color": [
       "#0E7490",
-      "#A5F3FC"
+      "#0369A1"
     ]
   },
   "example-outline-info": {

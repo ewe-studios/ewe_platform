@@ -35,10 +35,12 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
@@ -139,6 +141,7 @@ private val ABSOLUTE_POSITIONS = setOf(
 private val LocalSuppressNegativeStartOffset = compositionLocalOf { false }
 private val LocalInsidePickerDialog = compositionLocalOf { false }
 private val LocalInsideMenuPopup = compositionLocalOf { false }
+private val LocalTextChangeSettledTick = compositionLocalOf { 0 }
 
 data class ScreenStyle(
     val colors: (UInt) -> Color?,
@@ -175,7 +178,16 @@ fun EweScreen(
             graphics,
         )
     val screenModifier = if (LocalInsideVerticalScroll.current) modifier.fillMaxWidth() else modifier.fillMaxSize()
-    NodeView(store, bridge, rootId, style, screenModifier)
+    var textSettledTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(bridge) {
+        bridge.onTextChangeSettled = { textSettledTick += 1 }
+        onDispose {
+            bridge.onTextChangeSettled = null
+        }
+    }
+    CompositionLocalProvider(LocalTextChangeSettledTick provides textSettledTick) {
+        NodeView(store, bridge, rootId, style, screenModifier)
+    }
 }
 
 internal fun NodeRecord.flag(key: UShort, fallback: Boolean = false) =
@@ -406,14 +418,16 @@ private fun RenderContent(
         record.kind == NodeKind.TOGGLE_BUTTON
     val isButtonWithContentStack = record.kind == NodeKind.STACK && "button-with-content" in classes
     val insideMenuPopup = LocalInsideMenuPopup.current
-    val isMenuPopup = record.kind == NodeKind.STACK && !insideMenuPopup && (
+    val popupParentClasses = parent?.props?.get(PropId.UTILITY_CLASSES)?.label?.split(' ').orEmpty()
+    val isTabsInlineMenu = "tabs" in popupParentClasses && "menu-entries" in classes
+    val isMenuPopup = record.kind == NodeKind.STACK && !insideMenuPopup && !isTabsInlineMenu && (
         "menu-entries" in classes ||
             "accordion-menu" in classes ||
             "button-demo-menu" in classes ||
             ("kit-menu-popup" in classes && "diff-frame-surface" !in classes)
         )
     val isComboboxPopup = record.kind == NodeKind.STACK && !insideMenuPopup && "kit-combo-popup" in classes
-    val isFloatingPopup = record.kind == NodeKind.STACK && !insideMenuPopup && !isComboboxPopup && (
+    val isFloatingPopup = record.kind == NodeKind.STACK && !insideMenuPopup && !isComboboxPopup && !isTabsInlineMenu && (
         isMenuPopup ||
             "popover" in classes ||
             "picker-popover" in classes ||
@@ -555,6 +569,7 @@ private fun RenderContent(
                             "editor-tabs" in classes ||
                                 "editor-toolbar" in classes
                             )
+                        val isFlexibleTabsTrack = "kit-tabs-segmented-track" in classes
                         m = if (isListRow) {
                             m.heightIn(min = maxOf(h.dp, 36.dp))
                         } else if (isFlexibleCombo) {
@@ -564,8 +579,8 @@ private fun RenderContent(
                                 h.dp
                             }
                             m.heightIn(min = minH)
-                        } else if (isFlexibleEditorBar || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack))) {
-                            m.heightIn(min = h.dp)
+                        } else if (isFlexibleEditorBar || isFlexibleTabsTrack || (!fixedSizeButton && (hasVisibleButtonText || isButtonWithContentStack))) {
+                            m.heightIn(min = if (insideMenuPopup && isButtonWithContentStack) maxOf(h.dp, 44.dp) else h.dp)
                         } else if (record.kind == NodeKind.TEXT_INPUT &&
                             ("text-input-large" in classes || "kit-form-h-lg" in classes)
                         ) {
@@ -590,18 +605,38 @@ private fun RenderContent(
     ) {
         m = m.commandFocus(record, name, enabled)
     }
-    val label = record.props[PropId.A11Y_LABEL]?.label
+    val buttonFallbackLabel = when {
+        isButtonKind && !appearance.buttonSymbol.isNullOrEmpty() ->
+            record.text?.takeIf { it.isNotBlank() }
+                ?: record.children.mapNotNull { store.record(it)?.text?.takeIf { t -> t.isNotBlank() } }.firstOrNull()
+        isButtonKind && "select-trigger" in classes ->
+            record.text?.takeIf { it.isNotBlank() }
+        else -> null
+    }
+    val label = record.props[PropId.A11Y_LABEL]?.label?.takeIf { it.isNotBlank() }
+        ?: buttonFallbackLabel
     if (record.kind != NodeKind.TOGGLE && record.kind != NodeKind.CHECKBOX && record.kind != NodeKind.RADIO) {
-        if (name != null) m = m.testTag(name).semantics { testTagsAsResourceId = true }
         // A duplicate plain description hides the language span on the spoken button text.
         val localizedTextNamesButton = record.kind == NodeKind.BUTTON && record.children.isEmpty() &&
+            appearance.buttonSymbol.isNullOrEmpty() &&
+            "select-trigger" !in classes &&
             LocalRenderLanguage.current != null && !label.isNullOrEmpty() && label == record.text
-        if (label != null && record.kind != NodeKind.DRAWING_SURFACE && !localizedTextNamesButton) {
-            m = m.semantics { contentDescription = label }
+        val applyContentDesc = label != null && record.kind != NodeKind.DRAWING_SURFACE && !localizedTextNamesButton
+        if (name != null) {
+            m = m.testTag(name).semantics {
+                testTagsAsResourceId = true
+                if (applyContentDesc) contentDescription = label
+                if (!enabled) disabled()
+            }
+        } else if (applyContentDesc || !enabled) {
+            m = m.semantics {
+                if (applyContentDesc) contentDescription = label
+                if (!enabled) disabled()
+            }
         }
     }
     if (appearance.visuallyHidden) {
-        m = m.size(0.dp).alpha(0f)
+        m = m.size(1.dp).alpha(0.01f)
     } else if (record.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("animate-pulse") == true) {
         val opacity = if (ValueAnimator.areAnimatorsEnabled()) {
             val transition = rememberInfiniteTransition(label = "Pulse")
@@ -702,6 +737,7 @@ private fun RenderContent(
         isMaterialTimeSegment -> RoundedCornerShape(8.dp)
         isMaterialDatePreset -> RoundedCornerShape(20.dp)
         insideMenuPopup && styledButton -> RoundedCornerShape(if (isMaterial) 12.dp else 6.dp)
+        isMaterial && "kit-tabs-tool-btn" in classes -> RoundedCornerShape(20.dp)
         joinedShape != null -> joinedShape
         !isMaterial || preserveExplicitRadius -> appearance.shape
         isInputWrapperStack -> RoundedCornerShape(4.dp)
@@ -735,6 +771,10 @@ private fun RenderContent(
         }
         insideMenuPopup && record.kind == NodeKind.STACK && !isButtonWithContentStack -> Color.Transparent
         !isMaterial -> appearance.background
+        isMaterial && "kit-tabs-tool-btn" in classes && record.props[PropId.ID]?.label == "tabs-dynamic-add" ->
+            MaterialTheme.colorScheme.secondaryContainer
+        isMaterial && "kit-tabs-tool-btn" in classes && record.props[PropId.ID]?.label == "tabs-dynamic-remove" ->
+            MaterialTheme.colorScheme.surface
         styledButton && isPrimaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.primary
         styledButton && isSecondaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.secondaryContainer
         keepPalette -> appearance.background
@@ -754,6 +794,15 @@ private fun RenderContent(
                     MaterialTheme.colorScheme.surfaceContainerLow
                 "bubble-muted" in classes || "msg-custom-surface" in classes ->
                     if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
+                "kit-tabs-frame" in classes || "kit-tabs-row-wrap" in classes ||
+                    "kit-tabs-underline-wrap" in classes || "kit-tabs-segmented-track" in classes ||
+                    "kit-tabs-dynamic-col" in classes ->
+                    Color.Transparent
+                "kit-tabs-standard-bar" in classes ||
+                    "kit-tabs-folder-box" in classes || "kit-tabs-folder-body" in classes ->
+                    MaterialTheme.colorScheme.surface
+                "kit-tabs-folder-bar" in classes ->
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 "example-frame" in classes || "kit-alert-frame" in classes || "att-frame" in classes ||
                     "att-file" in classes || "ms-chat-card" in classes || "ms-preview-box" in classes ||
                     "explorer-chart-case" in classes || "gallery-preview" in classes ||
@@ -790,6 +839,12 @@ private fun RenderContent(
         else -> BorderSpec.fromAppearance(appearance)?.let { spec ->
             if (insideMenuPopup && (styledButton || (record.kind == NodeKind.STACK && "menu-separator" !in classes && "kit-combo-search-bar" !in classes && "kit-combo-footer" !in classes))) null
             else if (!isMaterial) spec
+            else if ("kit-tabs-frame" in classes || "kit-tabs-standard-bar" in classes ||
+                "kit-tabs-segmented-track" in classes || "kit-tabs-folder-bar" in classes ||
+                "kit-tabs-row-wrap" in classes || "kit-tabs-underline-wrap" in classes) null
+            else if ("kit-tabs-tool-btn" in classes && record.props[PropId.ID]?.label == "tabs-dynamic-add") null
+            else if ("kit-tabs-tool-btn" in classes && record.props[PropId.ID]?.label == "tabs-dynamic-remove")
+                spec.copy(color = MaterialTheme.colorScheme.outline)
             else if (styledButton && (isPrimaryStyledButton || isSecondaryStyledButton) && !isCompactPaletteControl) null
             else if (keepPalette) spec
             else if (spec.color.isNeutral()) spec.copy(color = MaterialTheme.colorScheme.outlineVariant)
@@ -864,7 +919,9 @@ private fun RenderContent(
         stackChildNodes.any { forwardedChildLayout(it, store, style, dark, narrow).position in ABSOLUTE_POSITIONS }
     if (appearance.paddingInsets.isNonZero && !styledButton && !isModal && !hasAbsoluteOverlays &&
         record.kind != NodeKind.TEXT_INPUT && record.kind != NodeKind.TEXTAREA &&
-        !isStandaloneSearchNode && !hidePickerTabsChrome
+        !isStandaloneSearchNode && !hidePickerTabsChrome &&
+        !(isMaterial && ("kit-tabs-frame" in classes || "kit-tabs-segmented-track" in classes ||
+            "kit-tabs-standard-bar" in classes || "kit-tabs-folder-bar" in classes))
     ) {
         m = m.padding(appearance.paddingInsets.toPaddingValues())
     }
@@ -1026,9 +1083,14 @@ private fun RenderContent(
                                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                             ) {
+                                                val notificationIdMod = name?.let {
+                                                    Modifier
+                                                        .testTag(it)
+                                                        .semantics { testTagsAsResourceId = true }
+                                                } ?: Modifier
                                                 if (hasCardChildren) {
                                                     Column(
-                                                        modifier = Modifier
+                                                        modifier = notificationIdMod
                                                             .padding(horizontal = config.horizontalMarginDp.dp)
                                                             .widthIn(max = config.maxWidthDp.dp),
                                                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1037,50 +1099,52 @@ private fun RenderContent(
                                                         NamedForm(record) { children() }
                                                     }
                                                 } else {
-                                                    Surface(
-                                                        modifier = Modifier
-                                                            .padding(horizontal = config.horizontalMarginDp.dp)
-                                                            .widthIn(max = config.maxWidthDp.dp)
-                                                            .testTag("ewe-notification-card")
-                                                            .semantics { testTagsAsResourceId = true },
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                        contentColor = MaterialTheme.colorScheme.onSurface,
-                                                        tonalElevation = 6.dp,
-                                                        shadowElevation = 6.dp,
-                                                        border = BorderStroke(
-                                                            1.dp,
-                                                            MaterialTheme.colorScheme.outlineVariant,
-                                                        ),
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(
-                                                                start = 16.dp,
-                                                                top = 12.dp,
-                                                                bottom = 12.dp,
-                                                                end = 8.dp,
+                                                    Box(modifier = notificationIdMod) {
+                                                        Surface(
+                                                            modifier = Modifier
+                                                                .padding(horizontal = config.horizontalMarginDp.dp)
+                                                                .widthIn(max = config.maxWidthDp.dp)
+                                                                .testTag("ewe-notification-card")
+                                                                .semantics { testTagsAsResourceId = true },
+                                                            shape = RoundedCornerShape(12.dp),
+                                                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                            contentColor = MaterialTheme.colorScheme.onSurface,
+                                                            tonalElevation = 6.dp,
+                                                            shadowElevation = 6.dp,
+                                                            border = BorderStroke(
+                                                                1.dp,
+                                                                MaterialTheme.colorScheme.outlineVariant,
                                                             ),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                         ) {
-                                                            Box(modifier = Modifier.weight(1f, fill = false)) {
-                                                                NamedForm(record) { children() }
-                                                            }
-                                                            IconButton(
-                                                                onClick = { dismissed = true },
-                                                                modifier = Modifier
-                                                                    .size(32.dp)
-                                                                    .testTag("ewe-notification-dismiss")
-                                                                    .semantics {
-                                                                        testTagsAsResourceId = true
-                                                                        contentDescription = "Dismiss notification"
-                                                                    },
+                                                            Row(
+                                                                modifier = Modifier.padding(
+                                                                    start = 16.dp,
+                                                                    top = 12.dp,
+                                                                    bottom = 12.dp,
+                                                                    end = 8.dp,
+                                                                ),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                             ) {
-                                                                Text(
-                                                                    text = "×",
-                                                                    style = MaterialTheme.typography.titleMedium,
-                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                )
+                                                                Box(modifier = Modifier.weight(1f, fill = false)) {
+                                                                    NamedForm(record) { children() }
+                                                                }
+                                                                IconButton(
+                                                                    onClick = { dismissed = true },
+                                                                    modifier = Modifier
+                                                                        .size(32.dp)
+                                                                        .testTag("ewe-notification-dismiss")
+                                                                        .semantics {
+                                                                            testTagsAsResourceId = true
+                                                                            contentDescription = "Dismiss notification"
+                                                                        },
+                                                                ) {
+                                                                    Text(
+                                                                        text = "×",
+                                                                        style = MaterialTheme.typography.titleMedium,
+                                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    )
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -1404,8 +1468,16 @@ private fun RenderContent(
                                     }
                                 }
                             }
-                        } else if (record.kind == NodeKind.SEGMENTED_CONTROL && nodes.all { it.kind == NodeKind.BUTTON }) {
-                            SegmentedControl(nodes, bridge, style, dark, m)
+                        } else if (record.kind == NodeKind.SEGMENTED_CONTROL && nodes.isNotEmpty() && nodes.all { child ->
+                            child.kind == NodeKind.BUTTON || (
+                                child.kind == NodeKind.STACK &&
+                                    child.props[PropId.UTILITY_CLASSES]?.label
+                                        ?.split(' ')?.contains("button-with-content") == true
+                                )
+                        }) {
+                            SegmentedControl(record, nodes, store, bridge, style, dark, m) { childId ->
+                                RenderNode(store, bridge, childId, style)
+                            }
                         } else if (record.kind == NodeKind.CHECKLIST_ROW) {
                             ChecklistRow(record, nodes, bridge, m) { RenderNode(store, bridge, it.id, style) }
                         } else if (isFloatingPopup) {
@@ -1422,6 +1494,29 @@ private fun RenderContent(
                                     )
                                 }
                             }
+                            val popupDelayMs = classes
+                                .firstNotNullOfOrNull { it.removePrefix("popup-delay-ms-").takeIf { rest -> rest != it }?.toLongOrNull() }
+                            if (popupDelayMs != null && popupDelayMs > 0L) {
+                                LaunchedEffect(record.id, popupDelayMs) {
+                                    kotlinx.coroutines.delay(popupDelayMs)
+                                    val queue = ArrayDeque<NodeRecord>()
+                                    record.children.mapNotNull(store::record).forEach(queue::addLast)
+                                    var loadTrigger: NodeRecord? = null
+                                    while (queue.isNotEmpty() && loadTrigger == null) {
+                                        val current = queue.removeFirst()
+                                        val currentClasses = current.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+                                        if ("popup-load-trigger" in currentClasses) {
+                                            loadTrigger = current
+                                        } else {
+                                            current.children.mapNotNull(store::record).forEach(queue::addLast)
+                                        }
+                                    }
+                                    loadTrigger?.let { trigger ->
+                                        val raw = trigger.props[PropId.VALUE]?.label.orEmpty()
+                                        bridge.send(EventId.TAP, trigger.id, "loaded:$raw")
+                                    }
+                                }
+                            }
                             val centerContent = "picker-popover" in classes || "kit-dp-popup" in classes
                             val showCloseAffordance = "picker-popover" in classes || "kit-dp-popup" in classes
                             val crossAlign = align ?: appearance.alignItems
@@ -1431,10 +1526,36 @@ private fun RenderContent(
                                 crossAlign?.lowercase() == "end" -> Alignment.End
                                 else -> Alignment.Start
                             }
+                            val isSubpanel = "kit-menu-subpanel" in classes
+                            val siblingMenuRoot = if (isSubpanel) {
+                                parent?.children
+                                    ?.mapNotNull(store::record)
+                                    ?.any { sibling ->
+                                        sibling.id != id &&
+                                            sibling.props[PropId.UTILITY_CLASSES]?.label
+                                                ?.split(' ')?.contains("menu-root") == true
+                                    } == true
+                            } else {
+                                false
+                            }
+                            val siblingSubpanels = if ("menu-root" in classes) {
+                                parent?.children
+                                    ?.mapNotNull(store::record)
+                                    ?.filter { sibling ->
+                                        sibling.id != id &&
+                                            sibling.props[PropId.UTILITY_CLASSES]?.label
+                                                ?.split(' ')?.contains("kit-menu-subpanel") == true
+                                    }
+                                    .orEmpty()
+                            } else {
+                                emptyList()
+                            }
+                            if (!siblingMenuRoot) {
                             Dialog(
                                 onDismissRequest = dismissPopup,
                                 properties = androidx.compose.ui.window.DialogProperties(
                                     usePlatformDefaultWidth = false,
+                                    decorFitsSystemWindows = false,
                                     dismissOnBackPress = true,
                                     dismissOnClickOutside = true,
                                 ),
@@ -1648,6 +1769,18 @@ private fun RenderContent(
                                                     }
                                                 }
                                                 NamedForm(record) { children() }
+                                                if (siblingSubpanels.isNotEmpty()) {
+                                                    HorizontalDivider(
+                                                        modifier = Modifier.padding(vertical = 6.dp),
+                                                        thickness = 1.dp,
+                                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                                    )
+                                                    siblingSubpanels.forEach { subpanel ->
+                                                        key(subpanel.renderIdentity) {
+                                                            RenderNode(store, bridge, subpanel.id, style)
+                                                        }
+                                                    }
+                                                }
                                                 if (isMaterial && "kit-dp-popup" in classes) {
                                                     Row(
                                                         modifier = Modifier
@@ -1674,6 +1807,7 @@ private fun RenderContent(
                                         }
                                     }
                                 }
+                            }
                             }
                         } else if (isComboboxPopup) {
                             val popupShape = if (isMaterial) RoundedCornerShape(12.dp) else RoundedCornerShape(8.dp)
@@ -1791,13 +1925,16 @@ private fun RenderContent(
                             val flowContainer: @Composable (Modifier) -> Unit = { flowMod ->
                                 if (isHorizontalStack) {
                                     val crossAlign = align ?: appearance.alignItems
+                                    val isInsideButtonWithContent = parent?.props[PropId.UTILITY_CLASSES]?.label
+                                        ?.split(' ')?.contains("button-with-content") == true
                                     val verticalAlign = when (crossAlign?.lowercase()) {
                                         "start", "top" -> Alignment.Top
                                         "end", "bottom" -> Alignment.Bottom
                                         "center" -> Alignment.CenterVertically
-                                        else -> if (flowNodes.any {
+                                        else -> if (isInsideButtonWithContent || flowNodes.any {
                                             it.kind == NodeKind.BUTTON || it.kind == NodeKind.TOGGLE ||
-                                                it.kind == NodeKind.CHECKBOX || it.kind == NodeKind.RADIO
+                                                it.kind == NodeKind.CHECKBOX || it.kind == NodeKind.RADIO ||
+                                                it.kind == NodeKind.IMAGE
                                         }) Alignment.CenterVertically else Alignment.Top
                                     }
                                     val hasFlexGrow = flowNodes.any {
@@ -1827,8 +1964,14 @@ private fun RenderContent(
                                                 )
                                             )
                                         )
-                                    val useHorizontalScroll = appearance.scrollHorizontal || needsNarrowHorizontalScroll
+                                    val isTabsBarRow = "kit-tabs-standard-bar" in classes || "kit-tabs-folder-bar" in classes
+                                    val useHorizontalScroll = !isTabsBarRow && (
+                                        appearance.scrollHorizontal ||
+                                            "tab-scroll-strip" in classes ||
+                                            needsNarrowHorizontalScroll
+                                        )
                                     val skipAutoWrap = insideHorizontalScroll ||
+                                        isTabsBarRow ||
                                         appearance.flexShrink == 0f ||
                                         appearance.width != null ||
                                         isCarouselControlsX ||
@@ -1857,7 +2000,7 @@ private fun RenderContent(
                                     }
                                     val narrowFormRow = LocalConfiguration.current.screenWidthDp < 500 &&
                                         "form-row" in classes && flowNodes.size >= 3
-                                    val wrapIntoSingleColumn = narrowFormRow || (
+                                    val wrapIntoSingleColumn = narrowFormRow || (narrow && "kit-slider-hsl-row" in classes) || (
                                         narrow && appearance.flexWrap && !useHorizontalScroll && !skipAutoWrap && (
                                             "explorer-chart-cases" in classes ||
                                                 flowNodes.any { (NodeAppearance(it, style, dark, narrow).flexBasis ?: 0f) >= 200f }
@@ -1940,6 +2083,7 @@ private fun RenderContent(
                                             "kit-dp-nav-2" !in classes &&
                                             (!narrow || "kit-calendar-wide-nav" !in classes)
                                         val effectiveRowArrangement = when {
+                                            isMaterial && "kit-tabs-dynamic-tools" in classes -> Arrangement.spacedBy(10.dp)
                                             isMaterialCalendarNavRow -> Arrangement.SpaceBetween
                                             isMaterialCalendarSevenColRow -> Arrangement.spacedBy(0.dp)
                                             isSwatchRow -> Arrangement.spacedBy(2.dp)
@@ -1997,6 +2141,12 @@ private fun RenderContent(
                                                             val childMod = when {
                                                                 isSwatchRow -> Modifier.weight(1f).aspectRatio(1f)
                                                                 isPickerHexRow && childRecord.kind == NodeKind.TEXT_INPUT -> Modifier.weight(1f)
+                                                                isTabsBarRow && (
+                                                                    "tabs" in childClasses ||
+                                                                        "tab-scroll-strip" in childClasses ||
+                                                                        childRecord.kind == NodeKind.SEGMENTED_CONTROL
+                                                                    ) -> Modifier.weight(1f)
+                                                                isTabsBarRow && "kit-tabs-grow" in childClasses -> Modifier
                                                                 !useHorizontalScroll && grow != null && grow > 0f -> Modifier.weight(grow)
                                                                 !useHorizontalScroll && ("form-row" in classes || "kit-radio-billing-row" in classes) -> Modifier.weight(1f)
                                                                 isCarouselControlsX && "carousel-viewport" in childClasses -> Modifier.weight(1f, fill = false)
@@ -2191,8 +2341,19 @@ private fun RenderContent(
                                     }
                                 }
                             }
+                            val stackTapMod = if (EventId.TAP in record.actions && enabled) {
+                                m.clickable(enabled = enabled) {
+                                    bridge.send(
+                                        EventId.TAP,
+                                        record.id,
+                                        record.props[PropId.VALUE]?.label.orEmpty(),
+                                    )
+                                }
+                            } else {
+                                m
+                            }
                             if (overlayNodes.isNotEmpty()) {
-                                Box(m) {
+                                Box(stackTapMod) {
                                     val innerFlowMod = if (appearance.paddingInsets.isNonZero) {
                                         Modifier.padding(appearance.paddingInsets.toPaddingValues())
                                     } else {
@@ -2210,7 +2371,7 @@ private fun RenderContent(
                                     }
                                 }
                             } else {
-                                flowContainer(m)
+                                flowContainer(stackTapMod)
                             }
                         }
                     }
@@ -2403,12 +2564,30 @@ private fun RenderContent(
                         } else {
                             Alignment.Center
                         }
-                        Box(
+                        val clickableBoxMod = if ("context-trigger" in classes) {
+                            @OptIn(ExperimentalFoundationApi::class)
+                            buttonModifier
+                                .defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
+                                .clip(buttonClipShape)
+                                .combinedClickable(
+                                    enabled = enabled,
+                                    role = buttonRole,
+                                    onClick = onTap,
+                                    onLongClick = {
+                                        val rawValue = record.props[PropId.VALUE]?.label.orEmpty()
+                                        bridge.send(EventId.TAP, id, "context:$rawValue")
+                                    },
+                                )
+                                .padding(effectivePadding)
+                        } else {
                             buttonModifier
                                 .defaultMinSize(minWidth = minButtonWidth, minHeight = minButtonHeight)
                                 .clip(buttonClipShape)
                                 .clickable(enabled = enabled, role = buttonRole, onClick = onTap)
-                                .padding(effectivePadding),
+                                .padding(effectivePadding)
+                        }
+                        Box(
+                            clickableBoxMod,
                             contentAlignment = buttonAlign,
                         ) {
                             Row(
@@ -2450,8 +2629,20 @@ private fun RenderContent(
                     val name = record.props[PropId.ID]?.label
                     val serverValue = record.props[PropId.VALUE]?.label.orEmpty()
                     val placeholderText = record.props[PropId.PLACEHOLDER]?.label.orEmpty()
-                    var value by remember(record.renderIdentity, serverValue) {
+                    val settledTick = LocalTextChangeSettledTick.current
+                    var value by remember(record.renderIdentity) {
                         mutableStateOf(formInputs?.draft(name) ?: serverValue)
+                    }
+                    var lastServerValue by remember(record.renderIdentity) {
+                        mutableStateOf(serverValue)
+                    }
+                    LaunchedEffect(serverValue, settledTick) {
+                        if (!bridge.hasPendingTextChange(name) && serverValue != lastServerValue) {
+                            lastServerValue = serverValue
+                            if (value != serverValue) {
+                                value = serverValue
+                            }
+                        }
                     }
                     DisposableEffect(formInputs, record, serverValue) {
                         formInputs?.fields?.set(record) { value }
@@ -3889,6 +4080,18 @@ private fun BadgeContainerView(
         "badge-large" in indClasses -> 24.dp
         else -> 20.dp
     }
+    val indName = indicator.props[PropId.ID]?.label
+    val indLabel = indicator.props[PropId.A11Y_LABEL]?.label?.takeIf { it.isNotBlank() }
+    val indSemantics: Modifier = if (indName != null) {
+        Modifier.testTag(indName).semantics {
+            testTagsAsResourceId = true
+            if (indLabel != null) contentDescription = indLabel
+        }
+    } else if (indLabel != null) {
+        Modifier.semantics { contentDescription = indLabel }
+    } else {
+        Modifier
+    }
     if (isIcon && !isOverlayIcon) {
         Row(
             modifier,
@@ -3900,7 +4103,8 @@ private fun BadgeContainerView(
                 Modifier
                     .size(iconBadgeSize)
                     .background(badgeColor, CircleShape)
-                    .padding(3.dp),
+                    .padding(3.dp)
+                    .then(indSemantics),
                 contentAlignment = Alignment.Center,
             ) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -3920,7 +4124,8 @@ private fun BadgeContainerView(
                             .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                             .background(badgeColor, RoundedCornerShape(999.dp))
                             .border(1.5.dp, surfaceColor, RoundedCornerShape(999.dp))
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                            .then(indSemantics),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -3939,7 +4144,8 @@ private fun BadgeContainerView(
                             .offset(x = 2.dp, y = (-2).dp)
                             .size(dotSize)
                             .background(badgeColor, CircleShape)
-                            .border(1.5.dp, surfaceColor, CircleShape),
+                            .border(1.5.dp, surfaceColor, CircleShape)
+                            .then(indSemantics),
                     )
                 }
                 isOverlayIcon -> {
@@ -3950,7 +4156,8 @@ private fun BadgeContainerView(
                             .size(iconBadgeSize)
                             .background(badgeColor, CircleShape)
                             .border(1.5.dp, surfaceColor, CircleShape)
-                            .padding(3.dp),
+                            .padding(3.dp)
+                            .then(indSemantics),
                         contentAlignment = Alignment.Center,
                     ) {
                         CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -4271,9 +4478,10 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         "chevrons-up-down", "arrow-right", "arrow-left", "check", "x", "close",
         "plus", "minus", "search", "button-search", "user", "shield", "help-circle", "circle-help",
         "settings", "gear", "eye", "inbox", "moon", "sun", "info", "alert-circle", "triangle-alert", "lock",
-        "file-text", "refresh-cw", "ban", "loader", "spinner", "circle-check", "play", "maximize",
+        "file-text", "refresh-cw", "ban", "loader", "loader-circle", "spinner", "circle-check", "play", "maximize",
         "heart", "bell", "star", "asterisk",
         "copy", "ellipsis", "calendar", "globe", "folder", "folder-open", "file", "frame", "sdk",
+        "bot", "map", "book-open",
         "circle-user", "layout-dashboard", "palette", "square-terminal", "github",
         "external-link", "trending-up", "trending-down", "rotate-cw", "delete", "trash", "trash-2",
     )
@@ -4281,7 +4489,7 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         Spacer(modifier)
         return
     }
-    if (name == "spinner" || name == "loader") {
+    if (name == "spinner" || name == "loader" || name == "loader-circle") {
         SpinnerRingView(modifier, tint)
         return
     }
@@ -4786,6 +4994,55 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
                     moveTo(w * 0.80f, h * 0.18f)
                     lineTo(w * 0.80f, h * 0.38f)
                     lineTo(w * 0.60f, h * 0.38f)
+                }
+            }
+            "bot" -> {
+                // Robot antenna, head, side ears, and eyes.
+                seg(0.50f, 0.14f, 0.50f, 0.28f)
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.20f, h * 0.28f),
+                    size = Size(w * 0.60f, h * 0.52f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.12f, h * 0.12f),
+                    style = stroke,
+                )
+                seg(0.10f, 0.54f, 0.20f, 0.54f)
+                seg(0.80f, 0.54f, 0.90f, 0.54f)
+                seg(0.38f, 0.50f, 0.38f, 0.58f)
+                seg(0.62f, 0.50f, 0.62f, 0.58f)
+            }
+            "map" -> {
+                // Folded three-panel map outline and fold lines.
+                path {
+                    moveTo(w * 0.14f, h * 0.26f)
+                    lineTo(w * 0.38f, h * 0.18f)
+                    lineTo(w * 0.62f, h * 0.26f)
+                    lineTo(w * 0.86f, h * 0.18f)
+                    lineTo(w * 0.86f, h * 0.74f)
+                    lineTo(w * 0.62f, h * 0.82f)
+                    lineTo(w * 0.38f, h * 0.74f)
+                    lineTo(w * 0.14f, h * 0.82f)
+                    close()
+                }
+                seg(0.38f, 0.18f, 0.38f, 0.74f)
+                seg(0.62f, 0.26f, 0.62f, 0.82f)
+            }
+            "book-open" -> {
+                // Open book with left page, right page, and center spine.
+                path {
+                    moveTo(w * 0.50f, h * 0.28f)
+                    lineTo(w * 0.50f, h * 0.82f)
+                    moveTo(w * 0.14f, h * 0.22f)
+                    lineTo(w * 0.36f, h * 0.22f)
+                    lineTo(w * 0.50f, h * 0.28f)
+                    lineTo(w * 0.64f, h * 0.22f)
+                    lineTo(w * 0.86f, h * 0.22f)
+                    lineTo(w * 0.86f, h * 0.74f)
+                    lineTo(w * 0.64f, h * 0.74f)
+                    lineTo(w * 0.50f, h * 0.82f)
+                    lineTo(w * 0.36f, h * 0.74f)
+                    lineTo(w * 0.14f, h * 0.74f)
+                    close()
                 }
             }
             "delete", "trash", "trash-2" -> path {
