@@ -7086,6 +7086,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_deployment_baremetal"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "foundation_context",
+ "foundation_errstacks",
+ "foundation_sshkit",
+ "foundation_tasks",
+ "futures-lite",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
 name = "foundation_deployment_cloudflare"
 version = "0.5.0"
 dependencies = [
