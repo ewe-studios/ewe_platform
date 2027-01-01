@@ -146,6 +146,10 @@ groups:
     - picker
   tier3:
     - skeleton
+    - icon
+    - tag
+    - separator
+    - image
   all:
     - diff
     - editor
@@ -181,3 +185,7 @@ groups:
     - tree
     - picker
     - skeleton
+    - icon
+    - tag
+    - separator
+    - image

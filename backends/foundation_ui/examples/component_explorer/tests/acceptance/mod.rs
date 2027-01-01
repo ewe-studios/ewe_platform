@@ -80,6 +80,12 @@ mod focus_fixture;
 #[path = "controls/form/live.rs"]
 mod form;
 #[cfg(feature = "server")]
+#[path = "controls/icon/live.rs"]
+mod icon;
+#[cfg(feature = "server")]
+#[path = "controls/image/live.rs"]
+mod image;
+#[cfg(feature = "server")]
 #[path = "controls/input/live.rs"]
 mod input;
 #[cfg(feature = "server")]
@@ -115,6 +121,9 @@ mod radio;
 #[path = "controls/select/live.rs"]
 mod select;
 #[cfg(feature = "server")]
+#[path = "controls/separator/live.rs"]
+mod separator;
+#[cfg(feature = "server")]
 mod settings;
 #[cfg(feature = "server")]
 #[path = "controls/sheet/live.rs"]
@@ -149,6 +158,9 @@ mod table;
 #[cfg(feature = "server")]
 #[path = "controls/tabs/live.rs"]
 mod tabs;
+#[cfg(feature = "server")]
+#[path = "controls/tag/live.rs"]
+mod tag;
 #[cfg(feature = "server")]
 #[path = "controls/tooltip/live.rs"]
 mod tooltip;
