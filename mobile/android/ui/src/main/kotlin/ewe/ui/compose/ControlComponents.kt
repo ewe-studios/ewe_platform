@@ -147,6 +147,7 @@ private enum class TabVisualStyle {
     OUTLINE,
     SEGMENTED,
     FOLDER,
+    DYNAMIC,
 }
 
 private data class TabItemRecord(
@@ -188,6 +189,7 @@ private fun resolveTabVisualStyle(containerClasses: Set<String>, items: List<Tab
         items.forEach { addAll(it.classes) }
     }
     return when {
+        "tab-editable" in allClasses -> TabVisualStyle.DYNAMIC
         "tab-underline" in allClasses || "kit-tabs-gallery-underline" in allClasses -> TabVisualStyle.UNDERLINE
         "tab-pill" in allClasses || "kit-tabs-gallery-pill" in allClasses -> TabVisualStyle.PILL
         "tab-outline" in allClasses || "kit-tabs-gallery-outline" in allClasses -> TabVisualStyle.OUTLINE
@@ -340,13 +342,14 @@ private fun ScrollableTabsBar(
     }
     val isMaterialSegmented = isMaterial && visualStyle == TabVisualStyle.SEGMENTED
     val containerSurfaceBg = when {
-        !isMaterial -> if (visualStyle == TabVisualStyle.SEGMENTED) {
+        !isMaterial -> if (visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.DYNAMIC) {
             MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
         } else {
             Color.Transparent
         }
-        visualStyle == TabVisualStyle.FOLDER -> MaterialTheme.colorScheme.surfaceContainerLow
-        visualStyle == TabVisualStyle.SEGMENTED -> Color.Transparent
+        visualStyle == TabVisualStyle.FOLDER -> MaterialTheme.colorScheme.surfaceContainerHigh
+        visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.PILL ||
+            visualStyle == TabVisualStyle.OUTLINE || visualStyle == TabVisualStyle.DYNAMIC -> Color.Transparent
         else -> MaterialTheme.colorScheme.surface
     }
     val scrollState = rememberScrollState()
@@ -366,8 +369,8 @@ private fun ScrollableTabsBar(
 
     val itemSpacing = when {
         isMaterialSegmented -> 0.dp
-        isMaterial && (visualStyle == TabVisualStyle.STANDARD || visualStyle == TabVisualStyle.UNDERLINE) -> 0.dp
-        visualStyle == TabVisualStyle.PILL || visualStyle == TabVisualStyle.OUTLINE -> 8.dp
+        isMaterial && (visualStyle == TabVisualStyle.STANDARD || visualStyle == TabVisualStyle.UNDERLINE || visualStyle == TabVisualStyle.FOLDER) -> 0.dp
+        visualStyle == TabVisualStyle.PILL || visualStyle == TabVisualStyle.OUTLINE || visualStyle == TabVisualStyle.DYNAMIC -> 8.dp
         visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.FOLDER -> 4.dp
         else -> 4.dp
     }
@@ -384,7 +387,7 @@ private fun ScrollableTabsBar(
                         .padding(end = 24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val segShape = RoundedCornerShape(24.dp)
+                    val segShape = RoundedCornerShape(20.dp)
                     Row(
                         modifier = Modifier
                             .height(IntrinsicSize.Min)
@@ -422,14 +425,14 @@ private fun ScrollableTabsBar(
                     }
                 }
             } else {
-                val trackShape = if (!isMaterial && visualStyle == TabVisualStyle.SEGMENTED) {
+                val trackShape = if (!isMaterial && (visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.DYNAMIC)) {
                     RoundedCornerShape(10.dp)
                 } else {
                     RoundedCornerShape(0.dp)
                 }
-                val verticalPad = if (isMaterial && (visualStyle == TabVisualStyle.PILL || visualStyle == TabVisualStyle.OUTLINE)) {
-                    6.dp
-                } else if (!isMaterial && visualStyle == TabVisualStyle.SEGMENTED) {
+                val verticalPad = if (isMaterial && (visualStyle == TabVisualStyle.PILL || visualStyle == TabVisualStyle.OUTLINE || visualStyle == TabVisualStyle.DYNAMIC)) {
+                    4.dp
+                } else if (!isMaterial && (visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.DYNAMIC)) {
                     3.dp
                 } else {
                     0.dp
@@ -441,15 +444,23 @@ private fun ScrollableTabsBar(
                         .clip(trackShape)
                         .horizontalScroll(scrollState)
                         .padding(
-                            start = if (!isMaterial && visualStyle == TabVisualStyle.SEGMENTED) 3.dp else 0.dp,
-                            top = verticalPad,
+                            start = if (!isMaterial && (visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.DYNAMIC)) 3.dp else if (isMaterial && visualStyle == TabVisualStyle.FOLDER) 6.dp else 0.dp,
+                            top = if (isMaterial && visualStyle == TabVisualStyle.FOLDER) 6.dp else verticalPad,
                             bottom = verticalPad,
                             end = 24.dp,
                         ),
                     horizontalArrangement = Arrangement.spacedBy(itemSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items.forEach { item ->
+                    items.forEachIndexed { index, item ->
+                        if (isMaterial && visualStyle == TabVisualStyle.FOLDER && index > 0 && !item.selected && !items[index - 1].selected) {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(18.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant),
+                            )
+                        }
                         key(item.trigger.id) {
                             TabItemCell(
                                 item = item,
@@ -498,25 +509,27 @@ private fun TabItemCell(
     val isMaterialSecondary = isMaterial && visualStyle == TabVisualStyle.UNDERLINE
     val isMaterialSegmented = isMaterial && visualStyle == TabVisualStyle.SEGMENTED
     val isMaterialFolder = isMaterial && visualStyle == TabVisualStyle.FOLDER
+    val isMaterialDynamic = isMaterial && visualStyle == TabVisualStyle.DYNAMIC
     val showIndicator = isMaterialPrimary || isMaterialSecondary || (!isMaterial && visualStyle == TabVisualStyle.UNDERLINE)
 
     val tabShape = when {
         isMaterialSegmented -> RoundedCornerShape(0.dp)
         isMaterialPrimary || isMaterialSecondary -> RoundedCornerShape(0.dp)
         visualStyle == TabVisualStyle.PILL -> CircleShape
+        isMaterialDynamic -> RoundedCornerShape(10.dp)
         visualStyle == TabVisualStyle.OUTLINE -> RoundedCornerShape(8.dp)
-        visualStyle == TabVisualStyle.FOLDER -> RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
-        visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.STANDARD -> RoundedCornerShape(8.dp)
+        visualStyle == TabVisualStyle.FOLDER -> RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+        visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.DYNAMIC || visualStyle == TabVisualStyle.STANDARD -> RoundedCornerShape(8.dp)
         else -> RoundedCornerShape(0.dp)
     }
     val tabBg = when {
         isMaterialPrimary || isMaterialSecondary -> Color.Transparent
         isMaterialSegmented -> if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
-        isMaterial && visualStyle == TabVisualStyle.PILL -> if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-        isMaterial && visualStyle == TabVisualStyle.OUTLINE -> if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+        isMaterial && visualStyle == TabVisualStyle.PILL -> if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+        isMaterial && (visualStyle == TabVisualStyle.OUTLINE || isMaterialDynamic) -> if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
         isMaterialFolder -> if (selected) MaterialTheme.colorScheme.surface else Color.Transparent
         visualStyle == TabVisualStyle.PILL -> if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent
-        visualStyle == TabVisualStyle.OUTLINE || visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.FOLDER ->
+        visualStyle == TabVisualStyle.OUTLINE || visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.DYNAMIC || visualStyle == TabVisualStyle.FOLDER ->
             if (selected) MaterialTheme.colorScheme.surface else Color.Transparent
         visualStyle == TabVisualStyle.STANDARD -> if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
         else -> Color.Transparent
@@ -524,10 +537,10 @@ private fun TabItemCell(
     val labelColor = when {
         !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         isMaterialPrimary -> if (selected) MaterialTheme.colorScheme.primary else inactiveTextColor
-        isMaterialSecondary -> if (selected) MaterialTheme.colorScheme.onSurface else inactiveTextColor
+        isMaterialSecondary -> if (selected) MaterialTheme.colorScheme.primary else inactiveTextColor
         isMaterialSegmented -> if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
-        isMaterial && (visualStyle == TabVisualStyle.PILL || visualStyle == TabVisualStyle.OUTLINE) ->
-            if (selected) MaterialTheme.colorScheme.onSecondaryContainer else inactiveTextColor
+        isMaterial && (visualStyle == TabVisualStyle.PILL || visualStyle == TabVisualStyle.OUTLINE || isMaterialDynamic) ->
+            if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
         isMaterialFolder -> if (selected) MaterialTheme.colorScheme.onSurface else inactiveTextColor
         visualStyle == TabVisualStyle.PILL && selected -> MaterialTheme.colorScheme.surface
         selected -> MaterialTheme.colorScheme.onSurface
@@ -552,16 +565,20 @@ private fun TabItemCell(
                 base
             }
         }
-        .heightIn(min = 48.dp)
+        .heightIn(min = if (isMaterialSegmented) 40.dp else 44.dp)
         .clip(tabShape)
         .background(tabBg, tabShape)
-    if (isMaterial && visualStyle == TabVisualStyle.OUTLINE) {
+    if (isMaterial && visualStyle == TabVisualStyle.PILL && !selected) {
+        tabMod = tabMod.border(1.dp, MaterialTheme.colorScheme.outlineVariant, tabShape)
+    } else if (isMaterial && visualStyle == TabVisualStyle.OUTLINE) {
         val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
         tabMod = tabMod.border(1.dp, borderColor, tabShape)
+    } else if (isMaterialDynamic && !selected) {
+        tabMod = tabMod.border(1.dp, MaterialTheme.colorScheme.outlineVariant, tabShape)
     } else if (isMaterialFolder && selected) {
         tabMod = tabMod.eweBorder(
             BorderSpec(
-                color = MaterialTheme.colorScheme.outlineVariant,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                 top = 1f,
                 bottom = 0f,
                 left = 1f,

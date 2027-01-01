@@ -737,6 +737,7 @@ private fun RenderContent(
         isMaterialTimeSegment -> RoundedCornerShape(8.dp)
         isMaterialDatePreset -> RoundedCornerShape(20.dp)
         insideMenuPopup && styledButton -> RoundedCornerShape(if (isMaterial) 12.dp else 6.dp)
+        isMaterial && "kit-tabs-tool-btn" in classes -> RoundedCornerShape(20.dp)
         joinedShape != null -> joinedShape
         !isMaterial || preserveExplicitRadius -> appearance.shape
         isInputWrapperStack -> RoundedCornerShape(4.dp)
@@ -770,6 +771,10 @@ private fun RenderContent(
         }
         insideMenuPopup && record.kind == NodeKind.STACK && !isButtonWithContentStack -> Color.Transparent
         !isMaterial -> appearance.background
+        isMaterial && "kit-tabs-tool-btn" in classes && record.props[PropId.ID]?.label == "tabs-dynamic-add" ->
+            MaterialTheme.colorScheme.secondaryContainer
+        isMaterial && "kit-tabs-tool-btn" in classes && record.props[PropId.ID]?.label == "tabs-dynamic-remove" ->
+            MaterialTheme.colorScheme.surface
         styledButton && isPrimaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.primary
         styledButton && isSecondaryStyledButton && !isCompactPaletteControl -> MaterialTheme.colorScheme.secondaryContainer
         keepPalette -> appearance.background
@@ -789,14 +794,15 @@ private fun RenderContent(
                     MaterialTheme.colorScheme.surfaceContainerLow
                 "bubble-muted" in classes || "msg-custom-surface" in classes ->
                     if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
-                "kit-tabs-frame" in classes || "kit-tabs-standard-bar" in classes ||
-                    "kit-tabs-folder-box" in classes || "kit-tabs-folder-body" in classes ||
-                    "kit-tabs-underline-wrap" in classes || "kit-tabs-row-wrap" in classes ->
+                "kit-tabs-frame" in classes || "kit-tabs-row-wrap" in classes ||
+                    "kit-tabs-underline-wrap" in classes || "kit-tabs-segmented-track" in classes ||
+                    "kit-tabs-dynamic-col" in classes ->
+                    Color.Transparent
+                "kit-tabs-standard-bar" in classes ||
+                    "kit-tabs-folder-box" in classes || "kit-tabs-folder-body" in classes ->
                     MaterialTheme.colorScheme.surface
                 "kit-tabs-folder-bar" in classes ->
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                "kit-tabs-segmented-track" in classes ->
-                    Color.Transparent
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 "example-frame" in classes || "kit-alert-frame" in classes || "att-frame" in classes ||
                     "att-file" in classes || "ms-chat-card" in classes || "ms-preview-box" in classes ||
                     "explorer-chart-case" in classes || "gallery-preview" in classes ||
@@ -833,7 +839,12 @@ private fun RenderContent(
         else -> BorderSpec.fromAppearance(appearance)?.let { spec ->
             if (insideMenuPopup && (styledButton || (record.kind == NodeKind.STACK && "menu-separator" !in classes && "kit-combo-search-bar" !in classes && "kit-combo-footer" !in classes))) null
             else if (!isMaterial) spec
-            else if ("kit-tabs-standard-bar" in classes || "kit-tabs-segmented-track" in classes || "kit-tabs-folder-bar" in classes) null
+            else if ("kit-tabs-frame" in classes || "kit-tabs-standard-bar" in classes ||
+                "kit-tabs-segmented-track" in classes || "kit-tabs-folder-bar" in classes ||
+                "kit-tabs-row-wrap" in classes || "kit-tabs-underline-wrap" in classes) null
+            else if ("kit-tabs-tool-btn" in classes && record.props[PropId.ID]?.label == "tabs-dynamic-add") null
+            else if ("kit-tabs-tool-btn" in classes && record.props[PropId.ID]?.label == "tabs-dynamic-remove")
+                spec.copy(color = MaterialTheme.colorScheme.outline)
             else if (styledButton && (isPrimaryStyledButton || isSecondaryStyledButton) && !isCompactPaletteControl) null
             else if (keepPalette) spec
             else if (spec.color.isNeutral()) spec.copy(color = MaterialTheme.colorScheme.outlineVariant)
@@ -909,7 +920,8 @@ private fun RenderContent(
     if (appearance.paddingInsets.isNonZero && !styledButton && !isModal && !hasAbsoluteOverlays &&
         record.kind != NodeKind.TEXT_INPUT && record.kind != NodeKind.TEXTAREA &&
         !isStandaloneSearchNode && !hidePickerTabsChrome &&
-        !(isMaterial && ("kit-tabs-segmented-track" in classes || "kit-tabs-standard-bar" in classes || "kit-tabs-folder-bar" in classes))
+        !(isMaterial && ("kit-tabs-frame" in classes || "kit-tabs-segmented-track" in classes ||
+            "kit-tabs-standard-bar" in classes || "kit-tabs-folder-bar" in classes))
     ) {
         m = m.padding(appearance.paddingInsets.toPaddingValues())
     }
@@ -2071,6 +2083,7 @@ private fun RenderContent(
                                             "kit-dp-nav-2" !in classes &&
                                             (!narrow || "kit-calendar-wide-nav" !in classes)
                                         val effectiveRowArrangement = when {
+                                            isMaterial && "kit-tabs-dynamic-tools" in classes -> Arrangement.spacedBy(10.dp)
                                             isMaterialCalendarNavRow -> Arrangement.SpaceBetween
                                             isMaterialCalendarSevenColRow -> Arrangement.spacedBy(0.dp)
                                             isSwatchRow -> Arrangement.spacedBy(2.dp)

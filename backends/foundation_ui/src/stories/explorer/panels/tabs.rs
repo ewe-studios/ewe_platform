@@ -114,7 +114,16 @@ impl Row {
             "bot" => foundation_i18n::text!(ctx, "Assistant"),
             "calendar" => foundation_i18n::text!(ctx, "Calendar"),
             "map" => foundation_i18n::text!(ctx, "Map"),
-            _ => foundation_i18n::text!(ctx, "Tab {key}", key = key),
+            "0" => foundation_i18n::text!(ctx, "Overview"),
+            "1" => foundation_i18n::text!(ctx, "Notes"),
+            "2" => foundation_i18n::text!(ctx, "Tasks"),
+            _ => {
+                if let Ok(index) = key.parse::<usize>() {
+                    foundation_i18n::text!(ctx, "Draft {n}", n = index + 1)
+                } else {
+                    foundation_i18n::text!(ctx, "Tab {key}", key = key)
+                }
+            }
         }
     }
 
@@ -386,6 +395,19 @@ impl Row {
                     14,
                     "icon-tint kit-tabs-strip-icon",
                 );
+                let active_label = self
+                    .state
+                    .selected()
+                    .map(|key| self.label(key, ctx))
+                    .unwrap_or_else(|| foundation_i18n::text!(ctx, "Account"));
+                let workspace_text =
+                    foundation_i18n::text!(ctx, "{label} workspace", label = active_label);
+                let workspace_icon = Button::icon_asset(
+                    "tabs-folder-workspace-icon",
+                    "/explorer-media/layout-dashboard.svg",
+                    14,
+                    "icon-tint kit-tabs-strip-icon",
+                );
                 foundation_ui_runtime::html! {
                     <Stack class="kit-tabs-folder-box" spacing="0">
                         <Stack class="kit-tabs-folder-bar" axis="horizontal" align="center" spacing="4">
@@ -393,7 +415,10 @@ impl Row {
                             <Stack class="kit-tabs-grow"/>
                             <Stack class="kit-tabs-affix" axis="horizontal" align="center">{add}</Stack>
                         </Stack>
-                        <Stack class="kit-tabs-folder-body" height="80"/>
+                        <Stack class="kit-tabs-folder-body" axis="horizontal" align="center" spacing="8" padding="16" height="80">
+                            {workspace_icon}
+                            <Text id="tabs-folder-workspace" class="kit-tabs-section-desc">{workspace_text}</Text>
+                        </Stack>
                     </Stack>
                 }
             }

@@ -3,6 +3,9 @@ package ewe.ui.compose
 import android.content.res.AssetManager
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -25,6 +28,60 @@ enum class EweDesignStyle {
     MATERIAL,
     GPUIKIT,
 }
+
+/** Soft, low-glare off-white Material Design 3 light color scheme. */
+fun eweMaterialLightColorScheme(): ColorScheme = lightColorScheme(
+    primary = Color(0xFF6750A4),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFEADDFF),
+    onPrimaryContainer = Color(0xFF21005D),
+    secondary = Color(0xFF625B71),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE8DEF8),
+    onSecondaryContainer = Color(0xFF1D192B),
+    background = Color(0xFFF2EFF6),
+    onBackground = Color(0xFF1D1B20),
+    surface = Color(0xFFF9F7FB),
+    onSurface = Color(0xFF1D1B20),
+    surfaceVariant = Color(0xFFE8E3F0),
+    onSurfaceVariant = Color(0xFF49454F),
+    surfaceDim = Color(0xFFEBE7F1),
+    surfaceBright = Color(0xFFFAF8FC),
+    surfaceContainerLowest = Color(0xFFFAF8FC),
+    surfaceContainerLow = Color(0xFFF2EFF6),
+    surfaceContainer = Color(0xFFEEEAF4),
+    surfaceContainerHigh = Color(0xFFE8E3F0),
+    surfaceContainerHighest = Color(0xFFE2DCEB),
+    outline = Color(0xFF79747E),
+    outlineVariant = Color(0xFFCAC4D0),
+)
+
+/** Refined Material Design 3 dark color scheme with distinct tonal surfaces. */
+fun eweMaterialDarkColorScheme(): ColorScheme = darkColorScheme(
+    primary = Color(0xFFD0BCFF),
+    onPrimary = Color(0xFF381E72),
+    primaryContainer = Color(0xFF4F378B),
+    onPrimaryContainer = Color(0xFFEADDFF),
+    secondary = Color(0xFFCCC2DC),
+    onSecondary = Color(0xFF332D41),
+    secondaryContainer = Color(0xFF4A4458),
+    onSecondaryContainer = Color(0xFFE8DEF8),
+    background = Color(0xFF141218),
+    onBackground = Color(0xFFE6E0E9),
+    surface = Color(0xFF1D1B20),
+    onSurface = Color(0xFFE6E0E9),
+    surfaceVariant = Color(0xFF49454F),
+    onSurfaceVariant = Color(0xFFCAC4D0),
+    surfaceDim = Color(0xFF141218),
+    surfaceBright = Color(0xFF3B383E),
+    surfaceContainerLowest = Color(0xFF100E14),
+    surfaceContainerLow = Color(0xFF1D1B20),
+    surfaceContainer = Color(0xFF211F26),
+    surfaceContainerHigh = Color(0xFF2B2930),
+    surfaceContainerHighest = Color(0xFF36343B),
+    outline = Color(0xFF938F99),
+    outlineVariant = Color(0xFF49454F),
+)
 
 /** True when a color is neutral grayscale and can adapt to Material 3 surface or ink tokens. */
 internal fun Color.isNeutral(): Boolean {
