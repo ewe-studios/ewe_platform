@@ -1,6 +1,6 @@
 //! Run one deployment contract on both native record backends.
 //!
-//! [Task recovery guide](../../docs/guides/how-to-recover-a-sandbox-task.md)
+//! [Task recovery guide](../../docs/guides/local/how-to-recover-a-sandbox-task.md)
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 

@@ -304,7 +304,7 @@ fn container_wait_deadline() {
     ));
 }
 
-/// See [the operator guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md).
+/// See [the operator guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md).
 #[test]
 fn pinned_classes_start_and_reply_independently() {
     use foundation_sandbox::shared::cloudflare::CloudflareContainerClasses;
@@ -426,7 +426,7 @@ fn reject_ambiguous_or_unpinned_classes() {
     assert_eq!(duplicate.container.start_attempts(), 0);
 }
 
-/// See [the terminal guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#interactive-terminals).
+/// See [the terminal guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#interactive-terminals).
 #[test]
 fn terminal_stream_and_disconnect_policy() {
     use foundation_sandbox::shared::cloudflare::terminal::{
@@ -523,7 +523,7 @@ fn terminal_stream_and_disconnect_policy() {
     assert_eq!(provider.detached.lock().unwrap().len(), 1);
 }
 
-/// See [the private service guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#private-services).
+/// See [the private service guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#private-services).
 #[test]
 fn private_service_checks_saved_owner_before_fetch() {
     use foundation_sandbox::host_client::HostIdentity;
@@ -597,14 +597,14 @@ fn private_service_checks_saved_owner_before_fetch() {
 }
 
 #[cfg(all(unix, feature = "artifacts"))]
-/// See [the snapshot guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#filesystem-snapshots).
+/// See [the snapshot guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#filesystem-snapshots).
 #[test]
 fn filesystem_snapshot_preserves_ownership_permissions_and_contents() {
     directory_roundtrip(false);
 }
 
 #[cfg(all(unix, feature = "artifacts"))]
-/// See [the backup guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#bucket-backups).
+/// See [the backup guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#bucket-backups).
 #[test]
 fn bucket_backup_restores_only_for_its_owner() {
     directory_roundtrip(true);
@@ -692,7 +692,7 @@ fn directory_roundtrip(use_bucket: bool) {
     assert_eq!(std::fs::read(restored).unwrap(), b"hello");
 }
 
-/// See [the outbound guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md#outbound-destinations).
+/// See [the outbound guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md#outbound-destinations).
 #[test]
 fn outbound_checks_each_destination_before_transport() {
     use foundation_sandbox::shared::cloudflare::outbound::{OutboundPolicy, OutboundTransport};

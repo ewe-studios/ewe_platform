@@ -276,7 +276,7 @@ fn matching_digest_cannot_hide_another_identity_in_either_half() {
 
 // WHY: The client and execution host use separate storage for one verified key.
 // WHAT: Verify a large transfer, a short transfer, and staging cleanup on native files.
-/// [Deploy a workload to a named host](../../docs/guides/how-to-deploy-a-remote-workload.md).
+/// [Deploy a workload to a named host](../../docs/guides/hosts/how-to-deploy-a-remote-workload.md).
 #[cfg(feature = "workload-delivery")]
 #[test]
 fn paired_native_staging_bounds_and_cleans_large_uploads() {
@@ -305,7 +305,7 @@ fn paired_native_staging_bounds_and_cleans_large_uploads() {
 
 // WHY: The host must reject an oversized upload before it reads or stages data.
 // WHAT: Lower the limit below a stored archive size, then reopen both deployment stores.
-/// [Deploy a workload to a named host](../../docs/guides/how-to-deploy-a-remote-workload.md).
+/// [Deploy a workload to a named host](../../docs/guides/hosts/how-to-deploy-a-remote-workload.md).
 #[cfg(feature = "workload-delivery")]
 #[test]
 fn paired_native_staging_rejects_over_limit_uploads_without_residue() {

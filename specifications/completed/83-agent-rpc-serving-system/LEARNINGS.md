@@ -1760,4 +1760,4 @@ Read the capabilities first. The expected model must be present before the clien
 The first model requires its exact earlier prompt and answer on the repeat turn.
 The second model requires only its own prompt. This checks upstream state with the same agent name on both Workers.
 Check both lists after teardown and close each local model Worker.
-[Paired personal agent guide](../../../backends/foundation_sandbox/docs/guides/how-to-verify-paired-personal-agent-workers.md)
+[Paired personal agent guide](../../../backends/foundation_sandbox/docs/guides/cloudflare/how-to-verify-paired-personal-agent-workers.md)

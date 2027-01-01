@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check disposable registered Cloudflare projects with the ordinary operator.
-# See ../../../docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects.
+# See ../../../docs/guides/cloudflare/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects.
 set -euo pipefail
 
 : "${EWE_NAMED_HOST_A:?Set the first disposable registered host}"

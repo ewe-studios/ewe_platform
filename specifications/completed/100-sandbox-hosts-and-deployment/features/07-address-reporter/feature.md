@@ -95,5 +95,5 @@ The Linux adapter read Dark Tower's IPv4 default route and sent only the NAT-PMP
 The gateway returned a public IPv4 address. A controlled in-memory destination verified the address passed validation.
 The reporter tests cover packet sender and shape, timeout, IPv6 configuration, and no publication of a private address.
 Use `router_timeout_milliseconds` in `[service]` to change the two-second default.
-See [Report a changing router address](../../../../../backends/foundation_sandbox/docs/guides/how-to-report-a-router-address.md).
+See [Report a changing router address](../../../../../backends/foundation_sandbox/docs/guides/hosts/how-to-report-a-router-address.md).
 Production DNS and outside-network access were not exercised.

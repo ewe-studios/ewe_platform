@@ -163,7 +163,7 @@ The native image builder comparison completed three runs on the Mac.
 The exact timings and command receipts are in [verification.md](verification.md).
 
 The exact source, commands, output paths, and results are in [verification.md](verification.md).
-The user steps are in the [image import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
-and [disk boot guide](../../backends/foundation_sandbox/docs/guides/how-to-boot-a-composed-disk.md).
+The user steps are in the [image import guide](../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md)
+and [disk boot guide](../../backends/foundation_sandbox/docs/guides/local/how-to-boot-a-composed-disk.md).
 The user workflow proofs now pass on the same candidate.
 The Linux comparison now records three guest-baseline and three native-builder runs with memory, storage, and write-byte metrics.

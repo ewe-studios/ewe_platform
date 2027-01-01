@@ -1,6 +1,6 @@
 # cf-sandbox-demo
 
-See the [operator how-to](../../docs/guides/how-to-run-a-cloudflare-sandbox.md) for direct commands and expected results.
+See the [operator how-to](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md) for direct commands and expected results.
 
 The Cloudflare demo of spec 92 feature 06 is a persistent interactive control plane.
 An operator can use the page to create another sandbox instance.
@@ -47,7 +47,7 @@ node tests/control-replies.cjs ./build /path/to/node_modules/miniflare
 ```
 
 The check uses local Workerd and a fixture Durable Object. It tests a capped error and two successful status responses.
-[Sandbox operator guide](../../docs/guides/how-to-run-a-cloudflare-sandbox.md)
+[Sandbox operator guide](../../docs/guides/cloudflare/how-to-run-a-cloudflare-sandbox.md)
 
 ## Choose a separate name for a Wrangler deployment
 

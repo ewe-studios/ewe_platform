@@ -879,7 +879,7 @@ fn the_docker_install_caches_the_release_catalog() {
     assert!(verified.join(CATALOG_SUMS).is_file());
 }
 
-// See ../../docs/guides/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
+// See ../../docs/guides/release/how-to-install-staged-release-artifacts.md#check-local-readiness-with-the-preview-operator
 #[test]
 fn doctor_verifies_release_guests_presets_and_matching_kernel() {
     use foundation_sandbox::native::doctor::{diagnose, DoctorSelection};

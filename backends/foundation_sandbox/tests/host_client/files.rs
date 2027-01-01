@@ -284,7 +284,7 @@ mod routing {
         }
     }
 
-    /// The [central client fixture](../../docs/guides/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) uses separate host stores.
+    /// The [central client fixture](../../docs/guides/hosts/how-to-deploy-a-remote-workload.md#check-the-central-worker-client-contract-locally) uses separate host stores.
     #[cfg(feature = "host-registry-db-tests")]
     #[test]
     fn injected_central_client_stores_select_the_registered_plane() {

@@ -33,7 +33,7 @@ fn run_parses_a_program_after_two_hyphens() {
     );
 }
 
-/// The guide is `docs/guides/how-to-import-a-sandbox-image.md`.
+/// The guide is `docs/guides/local/how-to-import-a-sandbox-image.md`.
 #[cfg(all(unix, feature = "images"))]
 #[test]
 fn image_build_exports_under_relative_and_absolute_contexts() {
@@ -106,7 +106,7 @@ fn image_build_exports_under_relative_and_absolute_contexts() {
     }
 }
 
-/// See the [guest disk options](../../docs/guides/how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image).
+/// See the [guest disk options](../../docs/guides/local/how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image).
 #[cfg(all(unix, feature = "images"))]
 #[test]
 fn image_build_sizes_a_fresh_tar_base() {

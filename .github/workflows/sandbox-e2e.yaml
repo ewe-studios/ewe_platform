@@ -85,9 +85,68 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  ensure-runner:
+    name: Ensure bare-metal runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      linux_runner: ${{ steps.select.outputs.linux_runner }}
+      kvm_runner: ${{ steps.select.outputs.kvm_runner }}
+    steps:
+      - name: Authenticate to Google Cloud
+        id: gcp-auth
+        if: >-
+          vars.GCP_WIF_PROVIDER != '' &&
+          vars.GCP_RUNNER_SA != '' &&
+          vars.GCP_RUNNER_VM != '' &&
+          vars.GCP_RUNNER_ZONE != ''
+        continue-on-error: true
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_RUNNER_SA }}
+
+      - name: Set up gcloud
+        id: gcloud-setup
+        if: steps.gcp-auth.outcome == 'success'
+        continue-on-error: true
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Select runner labels
+        id: select
+        env:
+          GCLOUD_READY: ${{ steps.gcp-auth.outcome == 'success' && steps.gcloud-setup.outcome == 'success' && '1' || '0' }}
+          VM: ${{ vars.GCP_RUNNER_VM }}
+          ZONE: ${{ vars.GCP_RUNNER_ZONE }}
+        run: |
+          LINUX='["ubuntu-latest"]'
+          KVM='["ubuntu-latest"]'
+          if [ "$GCLOUD_READY" = "1" ]; then
+            STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+            echo "Runner VM $VM ($ZONE) status: $STATUS"
+            if [ "$STATUS" = "RUNNING" ]; then
+              LINUX='["self-hosted","linux","x64","ewe-linux"]'
+              KVM='["self-hosted","linux","x64","ewe-kvm"]'
+            elif [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
+              if gcloud compute instances start "$VM" --zone="$ZONE"; then
+                sleep 25
+                LINUX='["self-hosted","linux","x64","ewe-linux"]'
+                KVM='["self-hosted","linux","x64","ewe-kvm"]'
+              fi
+            fi
+          fi
+          echo "Selected linux_runner=$LINUX kvm_runner=$KVM"
+          echo "linux_runner=$LINUX" >> "$GITHUB_OUTPUT"
+          echo "kvm_runner=$KVM" >> "$GITHUB_OUTPUT"
+
   sandbox-e2e:
     if: ${{ !inputs.agent_demo_only && !inputs.demo_only && !inputs.stream_cap_only }}
-    runs-on: ubuntu-latest
+    needs: ensure-runner
+    environment: ci-kvm
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.kvm_runner) }}
     # The job builds the static slave and runs
     # the real microVM tests. It reached 90 minutes and was cancelled, not
     # failed, so allow 150 minutes.
@@ -363,7 +422,9 @@ jobs:
   # its Durable Objects and the Docker container on the runner.
   sandbox-cloudflare:
     if: ${{ !inputs.agent_demo_only && !inputs.demo_only && !inputs.krun_only }}
-    runs-on: ubuntu-latest
+    needs: ensure-runner
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     # The local runtime serves one container Durable Object per isolate
     # (issue #1409). The harness reruns a failed test on a fresh Worker, and a
     # product scenario that cannot pass alone prints the reason and returns.
@@ -449,7 +510,9 @@ jobs:
   firecracker-demo-build:
     if: ${{ !inputs.agent_demo_only && !inputs.stream_cap_only && !inputs.krun_only }}
     name: Build the Firecracker demo artifacts
-    runs-on: ubuntu-latest
+    needs: ensure-runner
+    environment: ci-linux
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.linux_runner) }}
     timeout-minutes: 60
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
@@ -545,8 +608,9 @@ jobs:
   firecracker-demo-kvm:
     if: ${{ !inputs.agent_demo_only && !inputs.demo_build_only && !inputs.krun_only }}
     name: Run the Firecracker demo from downloaded artifacts
-    needs: firecracker-demo-build
-    runs-on: ubuntu-latest
+    needs: [ensure-runner, firecracker-demo-build]
+    environment: ci-kvm
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.kvm_runner) }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4.4.0
@@ -588,7 +652,9 @@ jobs:
   sandbox-agent-demo:
     if: ${{ inputs.agent_demo_only }}
     name: Two agents on Linux AMD64
-    runs-on: ubuntu-latest
+    needs: ensure-runner
+    environment: ci-kvm
+    runs-on: ${{ fromJSON(needs.ensure-runner.outputs.kvm_runner) }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4.4.0

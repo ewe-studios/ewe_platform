@@ -26,9 +26,9 @@ pub struct BaremetalTarget {
     pub password: Option<String>,
     /// Public SSH keys to install in the remote `authorized_keys` file.
     pub authorized_public_keys: Vec<String>,
-    /// Prefix privileged commands with `sudo` when `true`.
-    /// Defaults to `false` for `root`.
-    pub use_sudo: bool,
+    /// Prefix privileged commands with `sudo -n` when enabled.
+    /// Defaults to `None`, which enables `sudo -n` when `user != "root"`.
+    pub use_sudo: Option<bool>,
     /// Maximum number of standard error bytes kept in command error messages.
     /// Defaults to `4096` bytes.
     pub max_error_stderr_bytes: usize,
@@ -45,7 +45,7 @@ impl BaremetalTarget {
             key_paths: Vec::new(),
             password: None,
             authorized_public_keys: Vec::new(),
-            use_sudo: false,
+            use_sudo: None,
             max_error_stderr_bytes: 4096,
         }
     }
@@ -85,11 +85,21 @@ impl BaremetalTarget {
         self
     }
 
-    /// Control whether privileged remote commands use `sudo`.
+    /// Explicitly enable or disable `sudo -n` for privileged remote commands.
     #[must_use]
     pub fn with_use_sudo(mut self, use_sudo: bool) -> Self {
-        self.use_sudo = use_sudo;
+        self.use_sudo = Some(use_sudo);
         self
+    }
+
+    /// Return `true` when privileged remote commands must run through `sudo -n`.
+    ///
+    /// Uses the explicit `use_sudo` override when set. Otherwise enables
+    /// `sudo -n` automatically whenever `user != "root"`.
+    #[must_use]
+    pub fn should_use_sudo(&self) -> bool {
+        self.use_sudo
+            .unwrap_or_else(|| self.user.trim() != "root")
     }
 
     /// Set the maximum standard error bytes kept in error messages.
@@ -211,6 +221,9 @@ pub struct SshHardeningConfig {
     /// Managed drop-in configuration path on the remote host.
     /// Defaults to `"/etc/ssh/sshd_config.d/99-ewe-hardening.conf"`.
     pub drop_in_path: String,
+    /// Managed systemd `ssh.socket` override path on hosts using socket activation.
+    /// Defaults to `"/etc/systemd/system/ssh.socket.d/override.conf"`.
+    pub ssh_socket_override_path: String,
 }
 
 impl Default for SshHardeningConfig {
@@ -223,6 +236,7 @@ impl Default for SshHardeningConfig {
             pubkey_authentication: true,
             max_auth_tries: 3,
             drop_in_path: "/etc/ssh/sshd_config.d/99-ewe-hardening.conf".to_owned(),
+            ssh_socket_override_path: "/etc/systemd/system/ssh.socket.d/override.conf".to_owned(),
         }
     }
 }
@@ -256,6 +270,13 @@ impl SshHardeningConfig {
         self
     }
 
+    /// Set the managed systemd `ssh.socket` override file path.
+    #[must_use]
+    pub fn with_ssh_socket_override_path(mut self, path: impl Into<String>) -> Self {
+        self.ssh_socket_override_path = path.into();
+        self
+    }
+
     /// Validate all OpenSSH hardening settings.
     ///
     /// # Errors
@@ -279,6 +300,13 @@ impl SshHardeningConfig {
         if self.drop_in_path.trim().is_empty() || !self.drop_in_path.starts_with('/') {
             return Err(BaremetalError::InvalidConfig {
                 reason: "drop_in_path must be an absolute path".to_owned(),
+            });
+        }
+        if self.ssh_socket_override_path.trim().is_empty()
+            || !self.ssh_socket_override_path.starts_with('/')
+        {
+            return Err(BaremetalError::InvalidConfig {
+                reason: "ssh_socket_override_path must be an absolute path".to_owned(),
             });
         }
         Ok(())

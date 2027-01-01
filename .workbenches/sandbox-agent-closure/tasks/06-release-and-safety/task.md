@@ -218,7 +218,7 @@ Use the assigned worktrees and the consolidated pull request. The owner retains 
 The [signed release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.10) completes the stable production check for #2076 at `4ccd0f2fd`.
 The [production run](https://github.com/ewe-studios/ewe_platform/actions/runs/49664915875) passes. The version 6 catalog contains seven verified entries.
 The Docker Hub images use `ewestudios/agent-rpc-preset`. The existing build image stays unchanged.
-The [installation guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) separates staged tests from public installations.
+The [installation guide](../../../../backends/foundation_sandbox/docs/guides/release/how-to-install-staged-release-artifacts.md) separates staged tests from public installations.
 
 ## Google Cloud ownership verification for issue 2363
 

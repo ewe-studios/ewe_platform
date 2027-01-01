@@ -123,7 +123,7 @@ async fn start_host(
     )
 }
 
-/// See [Connect to a host over `WireGuard`](../../docs/guides/how-to-connect-over-wireguard.md).
+/// See [Connect to a host over `WireGuard`](../../docs/guides/hosts/how-to-connect-over-wireguard.md).
 #[test]
 #[ignore = "manual WireGuard replay keeps the reported 120-second invitation lifetime"]
 fn fresh_operator_reopens_saved_wireguard_host_after_invitation_expiry() {

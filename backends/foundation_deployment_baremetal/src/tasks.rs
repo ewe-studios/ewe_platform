@@ -1,9 +1,10 @@
 //! `foundation_tasks` registration for bare-metal Linux host operations.
 
+use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use clap::{Args, ValueEnum};
-use foundation_tasks::{TaskContext, TaskError, TaskResult, TaskSet};
+use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskError, TaskResult, TaskSet};
 
 use crate::config::{
     BaremetalProvisionConfig, BaremetalTarget, FirewallBackend, FirewallConfig, FirewallRule,
@@ -23,26 +24,37 @@ pub struct TargetArgs {
     /// Remote SSH login user name.
     #[arg(long, default_value = "root")]
     pub user: String,
-    /// Remote SSH Transmission Control Protocol (TCP) port.
+    /// Initial remote SSH Transmission Control Protocol (TCP) connection port.
     #[arg(long, default_value_t = 22)]
     pub port: u16,
+    /// Desired hardened SSH TCP port (defaults to `--port`).
+    #[arg(long)]
+    pub target_ssh_port: Option<u16>,
     /// Private SSH key path for authentication.
     #[arg(long = "key")]
     pub key_paths: Vec<PathBuf>,
     /// Public SSH key line to install in `authorized_keys`.
     #[arg(long = "authorized-key")]
     pub authorized_public_keys: Vec<String>,
-    /// Prefix privileged remote commands with `sudo`.
-    #[arg(long, default_value_t = false)]
-    pub use_sudo: bool,
+    /// Override `sudo -n` usage for privileged commands (auto-enabled when `--user` is not `root`).
+    #[arg(long, num_args = 0..=1, default_missing_value = "true")]
+    pub use_sudo: Option<bool>,
 }
 
 impl TargetArgs {
+    /// Return the effective target SSH port (`--target-ssh-port` or `--port`).
+    #[must_use]
+    pub fn effective_target_ssh_port(&self) -> u16 {
+        self.target_ssh_port.unwrap_or(self.port)
+    }
+
     fn to_target(&self) -> BaremetalTarget {
         let mut target = BaremetalTarget::new(&self.host)
             .with_user(&self.user)
-            .with_port(self.port)
-            .with_use_sudo(self.use_sudo);
+            .with_port(self.port);
+        if let Some(use_sudo) = self.use_sudo {
+            target = target.with_use_sudo(use_sudo);
+        }
         for path in &self.key_paths {
             target = target.with_key_path(path);
         }
@@ -116,6 +128,9 @@ pub struct ProvisionArgs {
     /// Skip `/dev/kvm` requirement check.
     #[arg(long, default_value_t = false)]
     pub no_kvm: bool,
+    /// Print full diagnostic details in addition to the summary report.
+    #[arg(long, default_value_t = false)]
+    pub detailed: bool,
 }
 
 /// Arguments for the `baremetal:harden-ssh` task.
@@ -124,12 +139,21 @@ pub struct HardenSshArgs {
     /// Target host SSH connection flags.
     #[command(flatten)]
     pub target: TargetArgs,
+    /// Firewall backend used for anti-lockout port migration (`ufw` or `nftables`).
+    #[arg(long, value_enum, default_value_t = FirewallBackendArg::Ufw)]
+    pub firewall_backend: FirewallBackendArg,
+    /// Allowed CIDR ranges for SSH access during port migration.
+    #[arg(long = "allow-ssh-cidr")]
+    pub allowed_ssh_cidrs: Vec<String>,
     /// Root login policy for `sshd`.
     #[arg(long, value_enum, default_value_t = RootLoginPolicyArg::ProhibitPassword)]
     pub permit_root_login: RootLoginPolicyArg,
     /// Maximum authentication attempts per connection.
     #[arg(long, default_value_t = 3)]
     pub max_auth_tries: u8,
+    /// Print full step-by-step details in addition to the summary report.
+    #[arg(long, default_value_t = false)]
+    pub detailed: bool,
 }
 
 /// Arguments for the `baremetal:firewall` task.
@@ -147,6 +171,9 @@ pub struct FirewallArgs {
     /// Additional inbound port rules formatted as `<port>/<tcp|udp>`.
     #[arg(long = "allow-port")]
     pub allowed_ports: Vec<String>,
+    /// Print full firewall rules in addition to the summary report.
+    #[arg(long, default_value_t = false)]
+    pub detailed: bool,
 }
 
 /// Arguments for the `baremetal:prereqs` task.
@@ -168,10 +195,14 @@ pub struct PrereqsArgs {
     /// Skip `unattended-upgrades` setup.
     #[arg(long, default_value_t = false)]
     pub no_unattended_upgrades: bool,
+    /// Print full step-by-step details in addition to the summary report.
+    #[arg(long, default_value_t = false)]
+    pub detailed: bool,
 }
 
 /// Arguments for the `baremetal:verify` task.
 #[derive(Debug, Clone, Args)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct VerifyArgs {
     /// Target host SSH connection flags.
     #[command(flatten)]
@@ -188,6 +219,9 @@ pub struct VerifyArgs {
     /// Skip `/dev/net/tun` check.
     #[arg(long, default_value_t = false)]
     pub no_tun: bool,
+    /// Print full diagnostic details in addition to the summary report.
+    #[arg(long, default_value_t = false)]
+    pub detailed: bool,
 }
 
 /// Build the `foundation_tasks::TaskSet` under the `"baremetal"` namespace.
@@ -230,9 +264,12 @@ pub fn task_set() -> Result<TaskSet, TaskError> {
 
 async fn run_provision(ctx: TaskContext, args: ProvisionArgs) -> TaskResult {
     let target = args.target.to_target();
+    let connect_port = target.port;
+    let target_ssh_port = args.target.effective_target_ssh_port();
+
     let mut fw = FirewallConfig::default()
         .with_backend(args.firewall_backend.into())
-        .with_ssh_port(target.port);
+        .with_ssh_port(target_ssh_port);
     for cidr in args.allowed_ssh_cidrs {
         fw = fw.with_allowed_ssh_cidr(cidr);
     }
@@ -241,7 +278,7 @@ async fn run_provision(ctx: TaskContext, args: ProvisionArgs) -> TaskResult {
     }
 
     let ssh = SshHardeningConfig::default()
-        .with_port(target.port)
+        .with_port(target_ssh_port)
         .with_permit_root_login(args.permit_root_login.into());
     let prereqs_cfg = HostPrereqsConfig::default()
         .with_install_docker(!args.no_docker)
@@ -253,31 +290,161 @@ async fn run_provision(ctx: TaskContext, args: ProvisionArgs) -> TaskResult {
         .with_firewall(fw)
         .with_prereqs(prereqs_cfg);
 
-    provision::run(ctx.context(), &config, ctx.cancellation())
+    let report = provision::run(ctx.context(), &config, ctx.cancellation())
         .await
-        .map(|_| ())
-        .map_err(map_error)
+        .map_err(map_error)?;
+
+    let mut steps = vec![format!(
+        "Verified key-only SSH login on port {connect_port}"
+    )];
+    if target_ssh_port == connect_port {
+        steps.push(format!(
+            "Wrote sshd hardening drop-in for port {target_ssh_port}, validated with sshd -t, and reloaded SSH"
+        ));
+        steps.push(format!(
+            "Applied {} firewall rules for port {target_ssh_port}/tcp",
+            config.firewall.backend.as_str()
+        ));
+    } else {
+        steps.push(format!(
+            "Opened firewall port {target_ssh_port}/tcp while keeping {connect_port}/tcp open"
+        ));
+        steps.push(format!(
+            "Configured SSH to listen on ports {connect_port} and {target_ssh_port}, validated with sshd -t, and reloaded SSH"
+        ));
+        steps.push(format!(
+            "Verified fresh key-only SSH login on port {target_ssh_port}"
+        ));
+        steps.push(format!(
+            "Restricted SSH to port {target_ssh_port} only and closed previous port {connect_port}/tcp in firewall"
+        ));
+    }
+    steps.push("Configured host prerequisites (KVM udev, devices, packages, services)".to_owned());
+    steps.push(format!(
+        "Completed read-only host audit on port {target_ssh_port}"
+    ));
+
+    let rendered = report.format_report(args.detailed, &steps);
+    write_task_output(&ctx, &rendered).await
 }
 
 async fn run_harden_ssh(ctx: TaskContext, args: HardenSshArgs) -> TaskResult {
     let target = args.target.to_target();
+    let connect_port = target.port;
+    let target_ssh_port = args.target.effective_target_ssh_port();
+
     ssh_bootstrap::run(ctx.context(), &target, ctx.cancellation())
         .await
         .map_err(map_error)?;
+
     let ssh = SshHardeningConfig::default()
-        .with_port(target.port)
+        .with_port(target_ssh_port)
         .with_permit_root_login(args.permit_root_login.into())
         .with_max_auth_tries(args.max_auth_tries);
-    sshd_hardening::run(ctx.context(), &target, &ssh, ctx.cancellation())
+
+    let mut steps = vec![format!(
+        "Verified key-only SSH login on port {connect_port}"
+    )];
+
+    if target_ssh_port == connect_port {
+        sshd_hardening::run(ctx.context(), &target, &ssh, ctx.cancellation())
+            .await
+            .map_err(map_error)?;
+        steps.push(format!(
+            "Wrote {} for port {target_ssh_port}, validated with sshd -t, and reloaded SSH",
+            ssh.drop_in_path
+        ));
+    } else {
+        let mut fw = FirewallConfig::default()
+            .with_backend(args.firewall_backend.into())
+            .with_ssh_port(target_ssh_port);
+        for cidr in args.allowed_ssh_cidrs {
+            fw = fw.with_allowed_ssh_cidr(cidr);
+        }
+
+        firewall::allow_ssh_port(
+            ctx.context(),
+            &target,
+            &fw,
+            target_ssh_port,
+            ctx.cancellation(),
+        )
         .await
-        .map_err(map_error)
+        .map_err(map_error)?;
+        steps.push(format!(
+            "Opened firewall port {target_ssh_port}/tcp while keeping {connect_port}/tcp open"
+        ));
+
+        sshd_hardening::run_with_ports(
+            ctx.context(),
+            &target,
+            &ssh,
+            &[connect_port, target_ssh_port],
+            ctx.cancellation(),
+        )
+        .await
+        .map_err(map_error)?;
+        steps.push(format!(
+            "Wrote {} for ports {connect_port} and {target_ssh_port}, validated with sshd -t, and reloaded SSH",
+            ssh.drop_in_path
+        ));
+
+        let migrated_target = target.clone().with_port(target_ssh_port);
+        ssh_bootstrap::verify_key_login(ctx.context(), &migrated_target, ctx.cancellation())
+            .await
+            .map_err(map_error)?;
+        steps.push(format!(
+            "Verified fresh key-only SSH login on port {target_ssh_port}"
+        ));
+
+        sshd_hardening::run(ctx.context(), &migrated_target, &ssh, ctx.cancellation())
+            .await
+            .map_err(map_error)?;
+        steps.push(format!(
+            "Restricted {} to port {target_ssh_port} only and reloaded SSH",
+            ssh.drop_in_path
+        ));
+
+        firewall::remove_ssh_port(
+            ctx.context(),
+            &migrated_target,
+            &fw,
+            connect_port,
+            ctx.cancellation(),
+        )
+        .await
+        .map_err(map_error)?;
+        steps.push(format!(
+            "Closed previous SSH port {connect_port}/tcp in firewall"
+        ));
+    }
+
+    let mut out = String::new();
+    let _ = writeln!(out, "Bare-metal SSH Hardening Report: PASS");
+    let _ = writeln!(out, "  Host: {}", target.host);
+    let _ = writeln!(out, "  SSH Port: {target_ssh_port}");
+    let _ = writeln!(
+        out,
+        "  SSH Hardening: PasswordAuthentication=no, PermitRootLogin={}",
+        ssh.permit_root_login.as_sshd_value()
+    );
+    let _ = writeln!(out, "  Result: PASS");
+    if args.detailed {
+        write_step_details(&mut out, &steps);
+        let _ = writeln!(out, "  Managed Drop-In ({}):", ssh.drop_in_path);
+        for line in sshd_hardening::render_drop_in(&ssh).lines() {
+            let _ = writeln!(out, "    {line}");
+        }
+    }
+    write_task_output(&ctx, &out).await
 }
 
 async fn run_firewall(ctx: TaskContext, args: FirewallArgs) -> TaskResult {
     let target = args.target.to_target();
+    let ssh_port = args.target.effective_target_ssh_port();
     let mut fw = FirewallConfig::default()
         .with_backend(args.firewall_backend.into())
-        .with_ssh_port(target.port);
+        .with_ssh_port(ssh_port);
     for cidr in args.allowed_ssh_cidrs {
         fw = fw.with_allowed_ssh_cidr(cidr);
     }
@@ -286,7 +453,44 @@ async fn run_firewall(ctx: TaskContext, args: FirewallArgs) -> TaskResult {
     }
     firewall::run(ctx.context(), &target, &fw, ctx.cancellation())
         .await
-        .map_err(map_error)
+        .map_err(map_error)?;
+
+    let mut ports = vec![format!("{ssh_port}/tcp")];
+    for rule in &fw.allowed_ports {
+        ports.push(format!("{}/{}", rule.port, rule.protocol.as_str()));
+    }
+    let mut out = String::new();
+    let _ = writeln!(out, "Bare-metal Firewall Report: PASS");
+    let _ = writeln!(out, "  Host: {}", target.host);
+    let _ = writeln!(out, "  SSH Port: {ssh_port}");
+    let _ = writeln!(
+        out,
+        "  Firewall: {} (active) | Allowed ports: {}",
+        fw.backend.as_str(),
+        ports.join(", ")
+    );
+    let _ = writeln!(out, "  Result: PASS");
+    if args.detailed {
+        let steps = vec![format!(
+            "Applied {} firewall rules for SSH port {ssh_port}/tcp",
+            fw.backend.as_str()
+        )];
+        write_step_details(&mut out, &steps);
+        let _ = writeln!(out, "  Applied Rules:");
+        match fw.backend {
+            FirewallBackend::Ufw => {
+                for cmd in firewall::render_ufw_commands(&fw) {
+                    let _ = writeln!(out, "    {cmd}");
+                }
+            }
+            FirewallBackend::Nftables => {
+                for line in firewall::render_nftables_ruleset(&fw).lines() {
+                    let _ = writeln!(out, "    {line}");
+                }
+            }
+        }
+    }
+    write_task_output(&ctx, &out).await
 }
 
 async fn run_prereqs(ctx: TaskContext, args: PrereqsArgs) -> TaskResult {
@@ -299,13 +503,58 @@ async fn run_prereqs(ctx: TaskContext, args: PrereqsArgs) -> TaskResult {
         .with_enable_unattended_upgrades(!args.no_unattended_upgrades);
     prereqs::run(ctx.context(), &target, &cfg, ctx.cancellation())
         .await
-        .map_err(map_error)
+        .map_err(map_error)?;
+
+    let mut out = String::new();
+    let _ = writeln!(out, "Bare-metal Prerequisites Report: PASS");
+    let _ = writeln!(out, "  Host: {}", target.host);
+    let _ = writeln!(out, "  SSH Port: {}", target.port);
+    let _ = writeln!(
+        out,
+        "  Devices: /dev/kvm={}, /dev/net/tun={}",
+        if cfg.require_kvm { "checked" } else { "skipped" },
+        if cfg.require_tun { "checked" } else { "skipped" }
+    );
+    let _ = writeln!(
+        out,
+        "  Docker: {}",
+        if cfg.install_docker {
+            "enabled"
+        } else {
+            "skipped"
+        }
+    );
+    let _ = writeln!(out, "  Result: PASS");
+    if args.detailed {
+        let mut steps = Vec::new();
+        if cfg.configure_kvm_udev {
+            steps.push(format!("Installed KVM udev rule at {}", cfg.kvm_udev_rule_path));
+        }
+        if cfg.require_kvm {
+            steps.push("Verified /dev/kvm exists".to_owned());
+        }
+        if cfg.require_tun {
+            steps.push("Verified /dev/net/tun exists".to_owned());
+        }
+        if !cfg.apt_packages.is_empty() {
+            steps.push(format!("Installed packages: {}", cfg.apt_packages.join(", ")));
+        }
+        if cfg.install_docker {
+            steps.push("Enabled docker service".to_owned());
+        }
+        if cfg.enable_unattended_upgrades {
+            steps.push("Enabled unattended-upgrades".to_owned());
+        }
+        write_step_details(&mut out, &steps);
+    }
+    write_task_output(&ctx, &out).await
 }
 
 async fn run_verify(ctx: TaskContext, args: VerifyArgs) -> TaskResult {
     let target = args.target.to_target();
     let expectations = BaremetalAuditExpectations {
         firewall_backend: args.firewall_backend.into(),
+        expected_ssh_port: args.target.target_ssh_port,
         require_password_auth_disabled: true,
         require_firewall_active: true,
         require_kvm: !args.no_kvm,
@@ -315,7 +564,42 @@ async fn run_verify(ctx: TaskContext, args: VerifyArgs) -> TaskResult {
     let report = verify::run(ctx.context(), &target, &expectations, ctx.cancellation())
         .await
         .map_err(map_error)?;
-    verify::ensure_passed(&report).map_err(map_error)
+    verify::ensure_passed(&report).map_err(map_error)?;
+
+    let steps = vec![
+        format!("Queried effective sshd -T on {}:{}", target.host, target.port),
+        format!(
+            "Checked {} firewall status",
+            expectations.firewall_backend.as_str()
+        ),
+        "Checked /dev/kvm and /dev/net/tun devices and permissions".to_owned(),
+        "Checked docker service status and version".to_owned(),
+        "Collected CPU, RAM, and disk summaries".to_owned(),
+    ];
+    let rendered = report.format_report(args.detailed, &steps);
+    write_task_output(&ctx, &rendered).await
+}
+
+fn write_step_details(out: &mut String, steps: &[String]) {
+    let _ = writeln!(out);
+    let _ = writeln!(out, "Detailed Diagnostics:");
+    let _ = writeln!(out, "  Steps:");
+    for (index, step) in steps.iter().enumerate() {
+        let _ = writeln!(out, "    {}. {step}", index + 1);
+    }
+}
+
+async fn write_task_output(ctx: &TaskContext, text: &str) -> TaskResult {
+    if let Some(env) = ctx.context().get::<TaskEnv>() {
+        env.output
+            .write(OutputStream::Stdout, text.as_bytes())
+            .await
+            .map_err(TaskError::operation)?;
+        env.output.flush().await.map_err(TaskError::operation)?;
+    } else {
+        print!("{text}");
+    }
+    Ok(())
 }
 
 fn parse_port_rule(spec: &str) -> Result<FirewallRule, BaremetalError> {

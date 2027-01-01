@@ -37,6 +37,8 @@ pub(crate) struct VerifiedWorkload {
 pub(super) enum VerifiedInput {
     Guest(GuestInput),
     Program(ProgramInput),
+    #[cfg(feature = "systemd-deploy")]
+    Systemd(StagedWorkload<NativeFs>),
 }
 
 type GuestCopy = dyn FnOnce(
@@ -98,6 +100,13 @@ impl VerifiedInput {
             WorkloadKind::Worker { .. } => Err(super::worker_publication_unsupported()),
             WorkloadKind::Guest { .. } => Ok(Self::Guest(GuestInput::Native(stage))),
             WorkloadKind::Program { .. } => Ok(Self::program(stage)),
+            #[cfg(feature = "systemd-deploy")]
+            WorkloadKind::Systemd(_) => Ok(Self::Systemd(stage)),
+            #[cfg(not(feature = "systemd-deploy"))]
+            WorkloadKind::Systemd(_) => Err(SandboxError::UnsupportedCapability {
+                capability: "native systemd service deployment".to_string(),
+            }
+            .into()),
         }
     }
 
@@ -127,6 +136,10 @@ pub(super) fn with_injected_staging<F: AsyncVfsFileSystem + 'static>(
                     }),
                 ))),
                 WorkloadKind::Program { .. } => Ok(VerifiedInput::program(stage)),
+                WorkloadKind::Systemd(_) => Err(SandboxError::UnsupportedCapability {
+                    capability: "systemd deployment requires native host storage".to_string(),
+                }
+                .into()),
             }
         })
     })

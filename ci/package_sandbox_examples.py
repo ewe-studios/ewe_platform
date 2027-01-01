@@ -9,8 +9,8 @@ from pathlib import Path
 
 GUIDES = Path("backends/foundation_sandbox/docs/guides")
 EXAMPLES = (
-    "how-to-create-a-named-host-slave.md",
-    "how-to-register-a-named-host-slave.md",
+    ("how-to-create-a-named-host-slave.md", Path("local/how-to-create-a-named-host-slave.md")),
+    ("how-to-register-a-named-host-slave.md", Path("hosts/how-to-register-a-named-host-slave.md")),
 )
 ARCHIVE = "sandbox-named-host-slave-examples.tar.gz"
 
@@ -20,20 +20,22 @@ def package(dist):
     with archive.open("wb") as output, gzip.GzipFile(
         fileobj=output, filename="", mode="wb", mtime=0
     ) as compressed, tarfile.open(fileobj=compressed, mode="w", format=tarfile.USTAR_FORMAT) as tar:
-        for name in EXAMPLES:
-            with (GUIDES / name).open("rb") as guide:
+        for name, rel_path in EXAMPLES:
+            src = GUIDES / rel_path
+            with src.open("rb") as guide:
                 member = tarfile.TarInfo(name)
-                member.size = (GUIDES / name).stat().st_size
+                member.size = src.stat().st_size
                 if not member.size:
                     raise ValueError(f"Empty operator example: {name}")
                 tar.addfile(member, guide)
 
+    expected_names = [name for name, _ in EXAMPLES]
     with tarfile.open(archive) as tar:
-        if tar.getnames() != list(EXAMPLES):
+        if tar.getnames() != expected_names:
             raise ValueError("The archive has an unexpected example list")
-        for name in EXAMPLES:
+        for name, rel_path in EXAMPLES:
             member = tar.extractfile(name)
-            if member is None or member.read() != (GUIDES / name).read_bytes():
+            if member is None or member.read() != (GUIDES / rel_path).read_bytes():
                 raise ValueError(f"The archived example differs: {name}")
 
     with archive.open("rb") as source:

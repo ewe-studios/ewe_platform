@@ -1,7 +1,7 @@
 //! Check local provider publication. See the guide for the named Worker workflow.
 //!
-//! [Operator guide](../../docs/guides/how-to-deploy-worker-to-project.md)
-//! [Recovery guide](../../docs/guides/how-to-recover-a-sandbox-task.md)
+//! [Operator guide](../../docs/guides/cloudflare/how-to-deploy-worker-to-project.md)
+//! [Recovery guide](../../docs/guides/local/how-to-recover-a-sandbox-task.md)
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};

@@ -333,7 +333,7 @@ The same operator handlers run each command in order.
 | Remove the tag. | The operator returns zero and the image tag no longer resolves. |
 | Import a source without a supported prefix. | The command returns usage status 64 before it calls Docker. |
 
-Use the real command names in the [image guide](../../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md).
+Use the real command names in the [image guide](../../../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md).
 
 [Issue 997](https://github.com/ewe-studios/ewe_platform/issues/997)
 
@@ -366,7 +366,7 @@ Both execution paths use the same result and cleanup handling.
 
 ## Linux Python guest on 16 December 2026
 
-The [Python check](../../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#run-python-on-linux) passes on Dark Tower with the signed 0.0.10 package.
+The [Python check](../../../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#run-python-on-linux) passes on Dark Tower with the signed 0.0.10 package.
 Docker supplies a local alias of `python:3.12-slim` with image digest `sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`.
 The operator imports and lists the image. The jailed Firecracker guest prints `1` and exits successfully.
 Cleanup removes the temporary resources and retains the source image. The separate command test covers tag removal.
@@ -378,11 +378,11 @@ At each delivery, it subtracts the staging file length from the bytes supplied.
 At most 65,536 bytes await a write. The limit is less than 1 MiB.
 The test verifies the published file size, one container removal and an empty staging directory.
 The count excludes copies inside the disk builder and other process allocations.
-The [Linux checks](../../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) verify the disk limit, Alpine boot and file ownership.
+The [Linux checks](../../../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) verify the disk limit, Alpine boot and file ownership.
 
 ## Required Linux image checks
 
-The [operator guide](../../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) describes the user commands.
+The [operator guide](../../../../../backends/foundation_sandbox/docs/guides/local/how-to-import-a-sandbox-image.md#check-archive-size-and-file-ownership-on-linux) describes the user commands.
 The [Linux check](../../../../../backends/foundation_sandbox/tests/e2e_images/required-linux.sh) runs them with private storage.
 It exits with an error if the host lacks a prerequisite. A missing kernel fails before launch.
 

@@ -302,7 +302,7 @@ fn background_command_survives_disconnect() {
     wait_until(|| marker.is_file(), Duration::from_secs(5));
 }
 
-/// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).
+/// See the [background command guide](../../docs/guides/local/how-to-check-background-command-deadlines.md).
 #[test]
 fn background_command_keeps_its_execution_budget_after_request_deadline() {
     use std::os::unix::fs::PermissionsExt;
@@ -479,7 +479,7 @@ fn expect_background_request_deadline(
     );
 }
 
-/// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).
+/// See the [background command guide](../../docs/guides/local/how-to-check-background-command-deadlines.md).
 #[test]
 fn background_result_reports_truncation_and_expiry() {
     let slave = SlaveProcess::start("background-result-limit", None, 4);
@@ -515,7 +515,7 @@ fn background_result_reports_truncation_and_expiry() {
     );
 }
 
-/// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).
+/// See the [background command guide](../../docs/guides/local/how-to-check-background-command-deadlines.md).
 #[test]
 fn background_result_retains_its_owner_through_a_new_host_connection() {
     use foundation_connectrpc::Code;
@@ -689,7 +689,7 @@ impl Drop for ReleaseGate {
     }
 }
 
-/// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).
+/// See the [background command guide](../../docs/guides/local/how-to-check-background-command-deadlines.md).
 #[cfg(feature = "testing")]
 #[test]
 fn background_cancellation_during_launch_reaps_the_child() {
@@ -774,7 +774,7 @@ fn background_cancellation_during_launch_reaps_the_child() {
     });
 }
 
-/// See the [background command guide](../../docs/guides/how-to-check-background-command-deadlines.md).
+/// See the [background command guide](../../docs/guides/local/how-to-check-background-command-deadlines.md).
 #[test]
 fn background_cancellation_during_terminal_drain_preserves_normal_exit() {
     use super::support::{plain_prepare, take_events};

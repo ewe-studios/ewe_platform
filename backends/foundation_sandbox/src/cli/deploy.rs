@@ -114,6 +114,9 @@ enum DeployTarget {
         command: project::ProjectCommand,
     },
 
+    /// Deploy a native Linux `systemd` service archive to a registered host.
+    Systemd(SystemdDeployArgs),
+
     /// Publish a Worker and a container from prepared artifacts.
     Cloudflare {
         /// Name of the personal control plane.
@@ -138,6 +141,56 @@ enum DeployTarget {
         #[arg(long)]
         program_runtime: Option<PathBuf>,
     },
+}
+
+/// Arguments for deploying a native Linux `systemd` service to a registered host.
+#[derive(Debug, Args)]
+pub struct SystemdDeployArgs {
+    /// The registered host that runs the `systemd` service.
+    #[arg(long)]
+    pub host: HostName,
+    /// The service name used to render `ewe-<name>.service`.
+    #[arg(long)]
+    pub name: SlaveName,
+    /// Local directory or `.tar.gz` archive containing the service files.
+    #[arg(long)]
+    pub source: PathBuf,
+    /// Executable path inside the unpacked archive, or an absolute path on the host.
+    #[arg(long)]
+    pub exec: String,
+    /// Release version directory name under the host install root.
+    #[arg(long, default_value = "0.1.0")]
+    pub version: String,
+    /// Argument passed to the service executable (repeatable).
+    #[arg(long = "arg")]
+    pub args: Vec<String>,
+    /// Non-secret `KEY=VALUE` environment variable for the unit (repeatable).
+    #[arg(long = "env")]
+    pub env: Vec<String>,
+    /// Linux user that runs the service. Defaults to `ewe`.
+    #[arg(long)]
+    pub user: Option<String>,
+    /// Supplementary Linux group for `SupplementaryGroups=` (repeatable).
+    #[arg(long = "group")]
+    pub groups: Vec<String>,
+    /// Working directory for `WorkingDirectory=`.
+    #[arg(long)]
+    pub working_dir: Option<String>,
+    /// `systemd` `KillMode=` value, such as `process` or `control-group`.
+    #[arg(long)]
+    pub kill_mode: Option<String>,
+    /// Create a home directory when `useradd` creates the service user.
+    #[arg(long)]
+    pub create_home: bool,
+    /// Path to a private `0600` file referenced by `EnvironmentFile=`.
+    #[arg(long)]
+    pub env_file: Option<String>,
+    /// `systemd` `Restart=` policy: `no`, `on-success`, `on-failure`, or `always`.
+    #[arg(long)]
+    pub restart: Option<crate::shared::guest_deploy::SystemdRestartPolicy>,
+    /// Total time in seconds for remote transfer and activation.
+    #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
+    pub timeout: Option<u64>,
 }
 
 async fn read_program_runtime(
@@ -212,6 +265,7 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
                 program_runtime,
             ),
             Some(DeployTarget::Project { command }) => return deploy_project(task, command).await,
+            Some(DeployTarget::Systemd(args)) => return Box::pin(deploy_systemd(task, args)).await,
         };
     let account_id = match account_id {
         Some(id) => id,
@@ -492,6 +546,97 @@ fn prepare_worker_options(
         Some(Arc::new(WorkloadEnvSecrets::from_env(&options.secrets)?))
     };
     Ok((options, store))
+}
+
+async fn deploy_systemd(task: TaskContext, args: SystemdDeployArgs) -> TaskResult {
+    let mut env_map = BTreeMap::new();
+    for pair in args.env {
+        let Some((key, value)) = pair.split_once('=') else {
+            return Err(input("pass environment entries as KEY=VALUE"));
+        };
+        if key.is_empty() {
+            return Err(input("environment variable key cannot be empty"));
+        }
+        env_map.insert(key.to_owned(), value.to_owned());
+    }
+    let spec = crate::shared::guest_deploy::SystemdServiceSpec {
+        name: args.name.as_str().to_owned(),
+        version: args.version,
+        exec_path: args.exec,
+        args: args.args,
+        env: env_map,
+        user: args.user,
+        restart: args.restart,
+        working_dir: args.working_dir,
+        supplementary_groups: args.groups,
+        kill_mode: args.kill_mode,
+        create_home: args.create_home,
+        environment_file: args.env_file,
+    };
+    spec.validate().map_err(TaskError::operation)?;
+
+    let files = task.require::<NativeFs>()?;
+    let (workload, source) = client_source(
+        &files,
+        DeployInput::Systemd {
+            source: args.source,
+            spec,
+        },
+    )
+    .await?;
+    let request = DeployRequest {
+        host: Some(args.host),
+        name: args.name,
+        input: workload,
+        firecracker_launch: crate::shared::spec::FirecrackerLaunch::HostDefault,
+        worker_options: WorkerDeployOptions::default(),
+    };
+    let limits = crate::shared::limits::SandboxLimits::default().with_create_timeout_seconds(
+        None,
+        None,
+        args.timeout,
+    );
+    let context = super::task_history::start(
+        task.context(),
+        &limits,
+        request.host.as_ref(),
+        Some(&request.name),
+        crate::shared::task_history::TaskOperation::Deploy,
+    )
+    .await?;
+    let client = crate::cli::hosts::client(&context, &limits)
+        .await
+        .map_err(TaskError::operation)?;
+    let staging = task.require::<WorkloadStorage>()?.0.clone();
+    context.store(task.cancellation().clone());
+    let files = DeployFiles {
+        source: Arc::new(source),
+        staging: Arc::new(staging),
+    };
+    let progress = Arc::new(|progress| match progress {
+        DeployProgress::Accepted => eprintln!("ewe_sandbox: target accepted the systemd service"),
+        DeployProgress::Packaged { bytes } => eprintln!("ewe_sandbox: prepared {bytes} bytes"),
+        DeployProgress::Sending { bytes, total } if bytes == total => {
+            eprintln!("ewe_sandbox: sent {total} bytes, waiting for systemd activation");
+        }
+        DeployProgress::Activating(step) => eprintln!("ewe_sandbox: activation {step:?}"),
+        _ => {}
+    });
+    let result =
+        crate::native::workload::deploy(&context, &client, files, request, limits, progress)
+            .await
+            .map_err(TaskError::operation);
+    super::task_history::finish(&context, result.is_ok()).await?;
+    let result = result?;
+    let output = match result.service_address {
+        Some(address) => format!("{}\n{address}\n", result.id),
+        None => format!("{}\n", result.id),
+    };
+    task.require::<TaskEnv>()?
+        .output
+        .write(OutputStream::Stdout, output.as_bytes())
+        .await
+        .map_err(TaskError::operation)
 }
 
 async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
@@ -852,7 +997,8 @@ async fn client_source(
     let first = match &input {
         DeployInput::ProjectOrArchive(path)
         | DeployInput::Preset { project: path, .. }
-        | DeployInput::Guest { disk: path, .. } => path,
+        | DeployInput::Guest { disk: path, .. }
+        | DeployInput::Systemd { source: path, .. } => path,
     };
     let paths = ClientPaths::open(first)?;
     let filesystem = files
@@ -926,8 +1072,46 @@ async fn client_source(
                 recipe: Some(recipe),
             }
         }
+        DeployInput::Systemd { source, spec } => {
+            return client_systemd_source(files, &paths, filesystem, source, spec).await;
+        }
     };
     Ok((input, filesystem))
+}
+
+async fn client_systemd_source(
+    files: &NativeFs,
+    paths: &ClientPaths,
+    filesystem: NativeFs,
+    source: PathBuf,
+    spec: crate::shared::guest_deploy::SystemdServiceSpec,
+) -> Result<(DeployInput, NativeFs), TaskError> {
+    let path = paths.translate(&source)?;
+    let vfs_path = crate::native::workload::virtual_path(&path).map_err(TaskError::operation)?;
+    if filesystem
+        .exists_async(vfs_path.clone())
+        .await
+        .map_err(TaskError::operation)?
+        && filesystem
+            .stat_async(vfs_path)
+            .await
+            .map_err(TaskError::operation)?
+            .file_type
+            == VfsFileType::Directory
+    {
+        let dir_fs = files
+            .scope_directory_async(paths.root.join(path))
+            .await
+            .map_err(TaskError::operation)?;
+        return Ok((
+            DeployInput::Systemd {
+                source: PathBuf::new(),
+                spec,
+            },
+            dir_fs,
+        ));
+    }
+    Ok((DeployInput::Systemd { source: path, spec }, filesystem))
 }
 
 fn required_env(name: &str) -> Result<String, TaskError> {
