@@ -387,8 +387,7 @@ fn build_jev_catalog(
     if let Some(url) = base_url {
         jev_config = jev_config.with_base_url(url);
     }
-    let http = HttpClientBuilder::new().build();
-    let provider = JevDecisionProvider::with_http_client(http, ctx.clone())
+    let provider = JevDecisionProvider::new(ctx.clone())
         .create(Some(jev_config))
         .map_err(|err| AgentRpcError::Config(format!("decision model {id}: {err}")))?;
     let mut router = DecisionRouter::new();
@@ -404,6 +403,12 @@ fn build_clef_catalog(
     read_secret: &dyn Fn(&str) -> Option<String>,
     ctx: &Ctx,
 ) -> AgentRpcResult<Arc<dyn DecisionCatalog>> {
+    if account_id_secret == api_token_secret {
+        return Err(AgentRpcError::Config(format!(
+            "decision model {id}: account_id_secret and api_token_secret must be distinct"
+        ))
+        .into());
+    }
     let account_id = require_secret(read_secret, account_id_secret, &id)?;
     let api_token = require_secret(read_secret, api_token_secret, &id)?;
     let mut clef_config = WorkersAiClefConfig::new()
@@ -413,8 +418,7 @@ fn build_clef_catalog(
     if let Some(url) = base_url {
         clef_config = clef_config.with_base_url(url);
     }
-    let http = HttpClientBuilder::new().build();
-    let provider = WorkersAiClefProvider::with_http_client(http, ctx.clone())
+    let provider = WorkersAiClefProvider::new(ctx.clone())
         .create(Some(clef_config))
         .map_err(|err| AgentRpcError::Config(format!("decision model {id}: {err}")))?;
     let mut router = DecisionRouter::new();
@@ -440,8 +444,7 @@ fn build_qwen_jev_catalog(
         let api_key = require_secret(read_secret, secret_name, &id)?;
         qwen_config = qwen_config.with_api_key(api_key);
     }
-    let http = HttpClientBuilder::new().build();
-    let provider = QwenJevProvider::with_http_client(http, ctx.clone())
+    let provider = QwenJevProvider::new(ctx.clone())
         .create(Some(qwen_config))
         .map_err(|err| AgentRpcError::Config(format!("decision model {id}: {err}")))?;
     let mut router = DecisionRouter::new();
@@ -514,17 +517,27 @@ fn build_decision_catalog(
             vision_enabled,
         } => {
             use foundation_ai::backends::llamacpp::{LlamaBackendConfig, LlamaBackendKind};
-            use foundation_ai::backends::llamacpp_decision::LlamaCppDecisionProvider;
+            use foundation_ai::backends::llamacpp_decision::{
+                LlamaCppDecisionConfig, LlamaCppDecisionProvider, LlamaCppEngineExecutor,
+            };
 
-            let _ = vision_enabled;
-            let provider = LlamaCppDecisionProvider::from_gguf_path(
+            let executor = LlamaCppEngineExecutor::new(
                 id.clone(),
-                PathBuf::from(path),
+                PathBuf::from(&path),
                 LlamaBackendKind::Cpu,
                 LlamaBackendConfig::default(),
                 ctx.clone(),
             )
             .map_err(|err| AgentRpcError::Config(format!("decision model {id}: {err}")))?;
+            let mut config = LlamaCppDecisionConfig::new()
+                .with_model_id(id.clone())
+                .with_model_path(path);
+            if let Some(vision_enabled) = vision_enabled {
+                config.vision_enabled = vision_enabled;
+            }
+            let provider = LlamaCppDecisionProvider::with_executor(config, Arc::new(executor))
+                .create(None)
+                .map_err(|err| AgentRpcError::Config(format!("decision model {id}: {err}")))?;
             Ok(Arc::new(crate::host::native::LocalDecisionCatalog::new(
                 vec![(id, Device::Cpu, provider)],
             )))

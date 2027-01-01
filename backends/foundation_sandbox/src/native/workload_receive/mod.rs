@@ -12,13 +12,13 @@ mod verify;
 
 pub(crate) use activate::remember_selected_stop;
 pub use activate::NativeWorkloads;
-#[cfg(feature = "systemd-deploy")]
-pub use systemd::{install_systemd_runtime, SystemdDeployRuntime};
 pub(crate) use pending::{
     activation_events, observe_activation, save_receipt_status, ActivationBudget, PendingWorkloads,
     WorkloadCaller,
 };
-pub use preset::WorkloadStartupSecrets;
+pub use preset::{environment as resolve_preset_environment, WorkloadStartupSecrets};
+#[cfg(feature = "systemd-deploy")]
+pub use systemd::{install_systemd_runtime, SystemdDeployRuntime};
 
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
 pub(crate) use relay::PortReservations;

@@ -150,6 +150,7 @@ foundation_deployment = { path = "../foundation_deployment", version = "0.0.10" 
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+foundation_ai_agentrpc = { path = "../foundation_ai_agentrpc", default-features = false, features = ["deployment", "multi"] }
 foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.5.0", default-features = false, features = ["cloudflare"] }
 
 # The process control of the native side effects: `prctl` for the parent-death

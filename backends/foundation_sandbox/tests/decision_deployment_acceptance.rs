@@ -204,12 +204,9 @@ pub(crate) mod spec {
 }
 
 pub(crate) mod fixture {
-    use std::path::PathBuf;
-
     use ewe_specs::Fixture;
-    use foundation_deployment_cloudflare::{
-        validate, Binding, DeploymentPlan, DoMigration, WorkerDeployment,
-    };
+    use foundation_ai_agentrpc::cloudflare::plan::{agent_rpc_plan, AgentRpcConfig};
+    use foundation_deployment_cloudflare::{validate, Binding};
     use foundation_sandbox::shared::error::SandboxError;
     use foundation_sandbox::shared::preset_startup::PresetStartup;
     use serde_json::{json, Value};
@@ -248,6 +245,7 @@ pub(crate) mod fixture {
                 ManifestCase {
                     payload: json!({
                         "bind": "0.0.0.0:7443",
+                        "state_dir": "agent-state",
                         "token_policy": "ingress_bearer",
                         "ingress_token_secret": "INGRESS_KEY",
                         "model": {
@@ -263,11 +261,12 @@ pub(crate) mod fixture {
                 ManifestCase {
                     payload: json!({
                         "bind": "0.0.0.0:7443",
+                        "state_dir": "agent-state",
                         "token_policy": "ingress_bearer",
                         "ingress_token_secret": "INGRESS_KEY",
                         "model": {
                             "kind": "workers-ai-clef",
-                            "id": "@cf/qwen/qwen2.5-7b-instruct",
+                            "id": "@cf/cloudflare/clef-flash",
                             "account_id_secret": "CF_ACCOUNT_ID",
                             "api_token_secret": "CF_API_TOKEN"
                         }
@@ -279,11 +278,12 @@ pub(crate) mod fixture {
                 ManifestCase {
                     payload: json!({
                         "bind": "0.0.0.0:7443",
+                        "state_dir": "agent-state",
                         "token_policy": "ingress_bearer",
                         "ingress_token_secret": "INGRESS_KEY",
                         "model": {
                             "kind": "workers-ai-clef-binding",
-                            "id": "@cf/qwen/qwen2.5-7b-instruct",
+                            "id": "@cf/cloudflare/clef-flash",
                             "binding": "AI"
                         }
                     }),
@@ -294,6 +294,7 @@ pub(crate) mod fixture {
                 ManifestCase {
                     payload: json!({
                         "bind": "0.0.0.0:7443",
+                        "state_dir": "agent-state",
                         "token_policy": "ingress_bearer",
                         "ingress_token_secret": "INGRESS_KEY",
                         "model": {
@@ -311,6 +312,7 @@ pub(crate) mod fixture {
                 ManifestCase {
                     payload: json!({
                         "bind": "0.0.0.0:7443",
+                        "state_dir": "agent-state",
                         "token_policy": "ingress_bearer",
                         "ingress_token_secret": "INGRESS_KEY",
                         "model": {
@@ -428,41 +430,13 @@ pub(crate) mod fixture {
         }
 
         fn generate_cloudflare_plan(&mut self) -> PlanObservation {
-            let mut bindings = vec![
-                Binding::DurableObject {
-                    name: "AGENT_INSTANCES".into(),
-                    class_name: "AgentInstance".into(),
-                },
-                Binding::D1 {
-                    name: "AGENT_RPC_DB".into(),
-                    database_id: "db-decision-01".into(),
-                },
-                Binding::R2 {
-                    name: "AGENT_RPC_ARCHIVE".into(),
-                    bucket_name: "decision-archive".into(),
-                },
-            ];
+            let mut config = AgentRpcConfig::new("cf-agent-rpc", "build/worker/shim.mjs");
+            config.database_id = Some("db-decision-01".into());
+            config.archive_bucket = Some("decision-archive".into());
             if let Some(name) = self.ai_binding.clone() {
-                bindings.push(Binding::Ai { name });
+                config = config.with_ai_binding(name);
             }
-
-            let plan = DeploymentPlan {
-                worker: WorkerDeployment {
-                    name: "cf-agent-rpc".into(),
-                    main: PathBuf::from("build/worker/shim.mjs"),
-                    compatibility_date: "2025-09-01".into(),
-                    cpu_ms: None,
-                },
-                bindings,
-                migrations: vec![DoMigration {
-                    tag: "v1".into(),
-                    new_sqlite_classes: vec!["AgentInstance".into()],
-                    renamed_classes: Vec::new(),
-                }],
-                containers: Vec::new(),
-                routes: Vec::new(),
-                secrets: Vec::new(),
-            };
+            let plan = agent_rpc_plan(&config).expect("valid Cloudflare agent_rpc deployment plan");
 
             let plan_valid = validate(&plan).is_ok();
             let has_durable_object_binding = plan
@@ -525,3 +499,282 @@ use fixture::NativeDecisionDeploymentFixture;
 use spec::{decision_deployment_cases, DecisionDeploymentSpec};
 
 decision_deployment_cases!(native, NativeDecisionDeploymentFixture);
+
+#[test]
+fn preset_startup_and_serve_manifest_accept_same_decision_manifests() {
+    use foundation_ai_agentrpc::cli::serve::ServeManifest;
+    use foundation_sandbox::shared::preset_startup::PresetStartup;
+    use serde_json::json;
+
+    let valid_manifests = [
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "model": {
+                "kind": "jev",
+                "id": "jev-mini",
+                "api_key_secret": "JEV_API_KEY"
+            }
+        }),
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "model": {
+                "kind": "workers-ai-clef",
+                "id": "@cf/cloudflare/clef-flash",
+                "account_id_secret": "CF_ACCOUNT_ID",
+                "api_token_secret": "CF_API_TOKEN"
+            }
+        }),
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "model": {
+                "kind": "workers-ai-clef-binding",
+                "id": "@cf/cloudflare/clef-flash",
+                "binding": "AI"
+            }
+        }),
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "model": {
+                "kind": "qwen-jev",
+                "id": "qwen-decision-local",
+                "base_url": "http://127.0.0.1:8081",
+                "endpoint_path": "/v1/decisions",
+                "api_key_secret": "QWEN_API_KEY"
+            }
+        }),
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "model": {
+                "kind": "llamacpp-decision",
+                "id": "qwen-decision-gguf",
+                "path": "/models/qwen-decision.gguf",
+                "vision_enabled": false
+            }
+        }),
+    ];
+
+    for manifest in &valid_manifests {
+        let raw = manifest.to_string();
+        assert!(
+            PresetStartup::read(raw.as_bytes()).is_ok(),
+            "PresetStartup must accept valid manifest: {raw}"
+        );
+        assert!(
+            serde_json::from_str::<ServeManifest>(&raw).is_ok(),
+            "ServeManifest must accept valid manifest: {raw}"
+        );
+    }
+}
+
+#[test]
+fn preset_startup_rejects_unknown_irrelevant_typed_and_duplicate_decision_fields() {
+    use foundation_sandbox::shared::preset_startup::PresetStartup;
+    use serde_json::json;
+
+    let rejected_manifests = [
+        // Unknown top-level field
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "unexpected_top_level": true,
+            "model": {
+                "kind": "jev",
+                "id": "jev-mini",
+                "api_key_secret": "JEV_API_KEY"
+            }
+        }),
+        // Typed SecretRef object on decision model (ServeManifest rejects this)
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "model": {
+                "kind": "jev",
+                "id": "jev-mini",
+                "api_key_secret": {"kind": "worker_secret", "name": "JEV_API_KEY"}
+            }
+        }),
+        // Irrelevant field on workers-ai-clef-binding
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "model": {
+                "kind": "workers-ai-clef-binding",
+                "id": "@cf/cloudflare/clef-flash",
+                "binding": "AI",
+                "base_url": "https://example.invalid"
+            }
+        }),
+        // Irrelevant field on llamacpp-decision
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "model": {
+                "kind": "llamacpp-decision",
+                "id": "qwen-decision-gguf",
+                "path": "/models/qwen-decision.gguf",
+                "binding": "AI"
+            }
+        }),
+        // Irrelevant field on jev
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "model": {
+                "kind": "jev",
+                "id": "jev-mini",
+                "api_key_secret": "JEV_API_KEY",
+                "vision_enabled": true
+            }
+        }),
+        // Identical account_id_secret and api_token_secret on workers-ai-clef
+        json!({
+            "bind": "0.0.0.0:7443",
+            "state_dir": "agent-state",
+            "token_policy": "ingress_bearer",
+            "ingress_token_secret": "INGRESS_KEY",
+            "model": {
+                "kind": "workers-ai-clef",
+                "id": "@cf/cloudflare/clef-flash",
+                "account_id_secret": "SAME_SECRET",
+                "api_token_secret": "SAME_SECRET"
+            }
+        }),
+    ];
+
+    for manifest in &rejected_manifests {
+        let raw = manifest.to_string();
+        assert!(
+            PresetStartup::read(raw.as_bytes()).is_err(),
+            "PresetStartup must reject invalid manifest: {raw}"
+        );
+    }
+}
+
+#[cfg(all(unix, feature = "workload-delivery"))]
+#[foundation_core::valtron::valtron_test]
+async fn workers_ai_clef_two_secret_injection_and_grant_verification_work_end_to_end() {
+    use std::os::unix::fs::PermissionsExt;
+
+    use foundation_context::Ctx;
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::native::workload_receive::{
+        resolve_preset_environment, WorkloadStartupSecrets,
+    };
+    use foundation_sandbox::shared::error::SandboxError;
+    use foundation_sandbox::shared::ids::SlaveName;
+    use foundation_sandbox::shared::preset_startup::PresetStartup;
+    use serde_json::json;
+
+    let manifest = json!({
+        "bind": "0.0.0.0:7443",
+        "state_dir": "agent-state",
+        "token_policy": "ingress_bearer",
+        "ingress_token_secret": "INGRESS_KEY",
+        "model": {
+            "kind": "workers-ai-clef",
+            "id": "@cf/cloudflare/clef-flash",
+            "account_id_secret": "CF_ACCOUNT_ID",
+            "api_token_secret": "CF_API_TOKEN"
+        }
+    });
+    let startup = PresetStartup::read(manifest.to_string().as_bytes())
+        .expect("workers-ai-clef manifest parses");
+    assert_eq!(startup.extra_model_secrets, vec!["CF_ACCOUNT_ID"]);
+
+    let temp = tempfile::tempdir().expect("tempdir");
+    let presets_dir = temp.path().join("workload-presets");
+    let secrets_dir = presets_dir.join("secrets");
+    std::fs::create_dir_all(&secrets_dir).expect("create secrets dir");
+    std::fs::set_permissions(&presets_dir, std::fs::Permissions::from_mode(0o700))
+        .expect("chmod presets dir");
+    std::fs::set_permissions(&secrets_dir, std::fs::Permissions::from_mode(0o700))
+        .expect("chmod secrets dir");
+
+    for (name, value) in [
+        ("CF_ACCOUNT_ID", "acct-clef-01"),
+        ("CF_API_TOKEN", "tok-clef-secret"),
+        ("INGRESS_KEY", "ingress-bearer-01"),
+    ] {
+        let path = secrets_dir.join(name);
+        std::fs::write(&path, value).expect("write secret file");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+            .expect("chmod secret file");
+    }
+
+    let grants = json!([{
+        "name": "clef-agent",
+        "model": {
+            "provider": "workers-ai-clef",
+            "base_url": null,
+            "reference": "CF_API_TOKEN"
+        },
+        "extra_model_secrets": ["CF_ACCOUNT_ID"],
+        "ingress_secret": "INGRESS_KEY"
+    }]);
+    let grants_path = presets_dir.join("grants.json");
+    std::fs::write(&grants_path, grants.to_string()).expect("write grants.json");
+    std::fs::set_permissions(&grants_path, std::fs::Permissions::from_mode(0o600))
+        .expect("chmod grants.json");
+
+    let ctx = Ctx::host();
+    ctx.store(WorkloadStartupSecrets::project_files(
+        NativeFs::for_host(temp.path()).expect("host fs"),
+        temp.path().to_path_buf(),
+        4096,
+    ));
+
+    let workload: SlaveName = "clef-agent".parse().expect("valid slave name");
+    let env_vars = resolve_preset_environment(&ctx, workload.clone(), Some(&startup))
+        .await
+        .expect("two-secret workers-ai-clef environment resolves");
+    assert_eq!(
+        env_vars,
+        vec![
+            ("CF_API_TOKEN".to_string(), "tok-clef-secret".to_string()),
+            ("CF_ACCOUNT_ID".to_string(), "acct-clef-01".to_string()),
+            ("INGRESS_KEY".to_string(), "ingress-bearer-01".to_string()),
+        ]
+    );
+
+    // Tamper with grants.json by dropping extra_model_secrets and verify rejection.
+    let bad_grants = json!([{
+        "name": "clef-agent",
+        "model": {
+            "provider": "workers-ai-clef",
+            "base_url": null,
+            "reference": "CF_API_TOKEN"
+        },
+        "extra_model_secrets": [],
+        "ingress_secret": "INGRESS_KEY"
+    }]);
+    std::fs::write(&grants_path, bad_grants.to_string()).expect("write tampered grants.json");
+    let err = resolve_preset_environment(&ctx, workload, Some(&startup))
+        .await
+        .expect_err("mismatched extra_model_secrets grant must be rejected");
+    assert!(matches!(err.current_context(), SandboxError::Unauthorized));
+}

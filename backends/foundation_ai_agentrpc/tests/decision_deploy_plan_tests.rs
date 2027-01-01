@@ -254,3 +254,113 @@ fn agent_rpc_plan_rejects_blank_ai_binding() {
         AgentRpcConfig::new("cf-agent-rpc", "build/worker/shim.mjs").with_ai_binding("   ");
     assert!(agent_rpc_plan(&config).is_err());
 }
+
+#[test]
+fn serve_manifest_rejects_identical_clef_secret_names() {
+    let ctx = host_context();
+    let clef: ServeManifest = serde_json::from_value(manifest_with_model(&json!({
+        "kind": "workers-ai-clef",
+        "id": "@cf/cloudflare/clef-flash",
+        "account_id_secret": "SHARED_SECRET",
+        "api_token_secret": "SHARED_SECRET"
+    })))
+    .expect("workers-ai-clef manifest");
+    assert!(clef
+        .host_config(&|_| Some("secret-value".into()), &ctx)
+        .is_err());
+}
+
+#[foundation_core::valtron::valtron_test]
+async fn native_host_boots_remote_decision_model_without_local_backends_and_serves_rpc() {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use foundation_ai_agentrpc::host::native::NativeHost;
+    use foundation_ai_agentrpc::proto::v1 as pb;
+    use foundation_connectrpc::{ClientOptions, Code, H1Transport, Request, RpcCtx};
+    use foundation_netio::http::NativeHttpClient;
+
+    let state_dir = tempfile::tempdir().expect("tempdir");
+    let manifest: ServeManifest = serde_json::from_value(json!({
+        "bind": "127.0.0.1:0",
+        "state_dir": state_dir.path(),
+        "token_policy": "loopback_plaintext",
+        "model": {
+            "kind": "jev",
+            "id": "jev-mini",
+            "api_key_secret": "JEV_API_KEY"
+        }
+    }))
+    .expect("jev manifest");
+
+    let ctx = host_context();
+    let config = manifest
+        .host_config(
+            &|name| (name == "JEV_API_KEY").then(|| "test-jev-key".into()),
+            &ctx,
+        )
+        .expect("jev host config");
+    assert!(config.catalog.is_none());
+    assert!(config.decision_catalog.is_some());
+
+    let server = NativeHost::start(config, ctx)
+        .await
+        .expect("NativeHost starts with remote decision model and no local backend");
+
+    let client = pb::agent_service::AgentServiceClient::new(
+        Arc::new(H1Transport::new(Arc::new(NativeHttpClient::from_system()))),
+        server.base_url(),
+        ClientOptions::new().with_connect(),
+    )
+    .expect("client");
+
+    let caps = client
+        .get_capabilities(
+            RpcCtx::background().with_deadline(Duration::from_secs(10)),
+            Request::new(pb::GetCapabilitiesRequest::default()),
+        )
+        .await
+        .expect("get_capabilities succeeds")
+        .msg;
+    assert!(
+        caps.models.iter().any(|model| model.name == "jev-mini"),
+        "expected decision model jev-mini in capabilities: {:?}",
+        caps.models
+    );
+
+    // Calling Decide for an unregistered model must reach the wired DecisionCatalog
+    // and return NotFound (proving the Decide RPC route and catalog are live).
+    let err = client
+        .decide(
+            RpcCtx::background().with_deadline(Duration::from_secs(10)),
+            Request::new(pb::DecideRequest {
+                model: "unknown-decision-model".to_string(),
+                state: Some(pb::DecisionState {
+                    kind: Some(pb::__buffa::oneof::decision_state::Kind::Text(
+                        "ping".to_string(),
+                    )),
+                    ..Default::default()
+                })
+                .into(),
+                questions: std::iter::once((
+                    "q1".to_string(),
+                    pb::DecisionQuestion {
+                        kind: Some(pb::__buffa::oneof::decision_question::Kind::Noul(Box::new(
+                            pb::NoulQuestion {
+                                instructions: "Is this valid?".to_string(),
+                                ..Default::default()
+                            },
+                        ))),
+                        ..Default::default()
+                    },
+                ))
+                .collect(),
+                ..Default::default()
+            }),
+        )
+        .await
+        .expect_err("unknown decision model must return NotFound");
+    assert_eq!(err.current_context().code(), Code::NotFound);
+
+    server.graceful_shutdown().expect("graceful shutdown");
+}

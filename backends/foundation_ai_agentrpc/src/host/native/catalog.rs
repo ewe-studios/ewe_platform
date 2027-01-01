@@ -195,20 +195,30 @@ impl LocalCatalog {
         })
     }
 
-    /// A local catalog is unavailable without a local model backend.
+    /// A local catalog is unavailable for local model entries without a local model backend,
+    /// but an empty catalog is allowed when the host serves only remote or decision models.
     ///
     /// # Errors
-    /// [`AgentRpcError::Unsupported`] on every call.
+    /// [`AgentRpcError::Unsupported`] when `models` is non-empty.
     #[cfg(not(any(feature = "candle", feature = "gguf")))]
     pub fn new(
-        _models: &[ModelSource],
-        _loader: Arc<dyn ModelLoader>,
-        _ctx: Ctx,
+        models: &[ModelSource],
+        loader: Arc<dyn ModelLoader>,
+        ctx: Ctx,
     ) -> AgentRpcResult<Self> {
-        Err(AgentRpcError::Unsupported(
-            "no local model backend in this build; enable `candle` or `gguf`".to_string(),
-        )
-        .into())
+        if !models.is_empty() {
+            return Err(AgentRpcError::Unsupported(
+                "no local model backend in this build; enable `candle` or `gguf`".to_string(),
+            )
+            .into());
+        }
+        Ok(Self {
+            entries: Vec::new(),
+            by_name: HashMap::new(),
+            kinds: Vec::new(),
+            loader,
+            ctx,
+        })
     }
 
     /// Load every model now, so the first `CreateInstance` does not wait.

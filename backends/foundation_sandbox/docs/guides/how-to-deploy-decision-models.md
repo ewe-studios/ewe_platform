@@ -7,8 +7,8 @@ It covers TypeSafe Jev, Cloudflare Workers Artificial Intelligence (AI) Clef, Qw
 
 Install the `ewe_sandbox` operator on your control host.
 Install a verified release catalog that includes the `agent_rpc` preset.
-See [Install staged release artifacts](how-to-install-staged-release-artifacts.md) and
-[Deploy the versioned agent preset](how-to-deploy-agent-rpc-preset.md).
+See [Install staged release artifacts](release/how-to-install-staged-release-artifacts.md) and
+[Deploy the versioned agent preset](hosts/how-to-deploy-agent-rpc-preset.md).
 
 Create the required provider credentials in the host secret store or Cloudflare secret store.
 Keep secret values out of `agent-serve.json` and out of source control.
@@ -56,7 +56,7 @@ Choose one model block below that matches your provider.
   "ingress_token_secret": "INGRESS",
   "model": {
     "kind": "workers-ai-clef",
-    "id": "@cf/qwen/qwen2.5-7b-instruct",
+    "id": "@cf/cloudflare/clef-flash",
     "account_id_secret": "CF_ACCOUNT_ID",
     "api_token_secret": "CF_API_TOKEN"
   }
@@ -75,7 +75,7 @@ Use `workers-ai-clef-binding` on Cloudflare Workers with an `AI` binding configu
   "ingress_token_secret": "INGRESS",
   "model": {
     "kind": "workers-ai-clef-binding",
-    "id": "@cf/qwen/qwen2.5-7b-instruct",
+    "id": "@cf/cloudflare/clef-flash",
     "binding": "AI"
   }
 }

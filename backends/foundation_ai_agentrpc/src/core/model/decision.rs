@@ -245,5 +245,6 @@ pub fn map_decision_error(err: DecisionError) -> AgentRpcError {
         DecisionError::RuleMismatch { model, provider } => AgentRpcError::Config(format!(
             "decision routing rule references unregistered provider {provider} for model {model}"
         )),
+        DecisionError::Unsupported(msg) => AgentRpcError::Unsupported(msg),
     }
 }
