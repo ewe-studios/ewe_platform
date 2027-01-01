@@ -1,15 +1,23 @@
-use foundation_tasks::{task, TaskResult, TaskRunner};
+//! Command Line Interface (CLI) for `ewe_platform`.
+
+use std::process::ExitCode;
+
+use foundation_tasks::{TaskResult, TaskRunner};
 use foundation_ui_native::tasks::{self as native, NativeBuildEnv};
-mod generate;
-mod local;
-mod models;
-mod platform_tasks;
-mod tcp_capture;
 
-type BoxedError = Box<dyn std::error::Error + Send + Sync + 'static>;
+use crate::platform_tasks;
 
-#[task]
-async fn main(mut runner: TaskRunner) -> TaskResult {
+/// Run the `ewe_platform` command-line process with the default binary label.
+pub fn run_main() -> ExitCode {
+    run_main_for("ewe_platform")
+}
+
+/// Run the `ewe_platform` command-line process with an explicit binary label.
+pub fn run_main_for(label: &'static str) -> ExitCode {
+    foundation_tasks::run_entry(label, |runner| Box::pin(run(runner)))
+}
+
+async fn run(mut runner: TaskRunner) -> TaskResult {
     runner = runner.with_name("platform", "The Ewe platform toolset");
     runner.register(foundation_tasks::install::task_set(vec![
         foundation_tasks::install::Capability {

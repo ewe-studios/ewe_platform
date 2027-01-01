@@ -10,6 +10,7 @@
 //! `ewe-installer` binary builds the real ones.
 
 pub mod bootstrap;
+pub mod cli;
 pub mod config;
 pub mod context;
 pub mod deploy;

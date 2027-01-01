@@ -8,21 +8,23 @@ use std::sync::Arc;
 use clap::Parser;
 use foundation_core::valtron;
 use foundation_nativeapis::signal::{signal_task, SignalKind};
-use foundation_registrar::supervisor::{ServiceEnv, ServiceSupervisor};
-use foundation_registrar::supervisor_host::{ServiceHostConfig, UnixServiceHost};
-use foundation_registrar::{ManifestView, NetworkProber, RegistrarConfig, SystemCommandRunner};
+
+use crate::supervisor::{ServiceEnv, ServiceSupervisor};
+use crate::supervisor_host::{ServiceHostConfig, UnixServiceHost};
+use crate::{ManifestView, NetworkProber, RegistrarConfig, SystemCommandRunner};
 
 #[derive(Parser)]
 #[command(name = "ewe-registrar supervise")]
 struct Args {
-    /// The deployment manifest.
+    /// Path to the deployment manifest file.
     #[arg(long, env = "EWE_REGISTRAR_MANIFEST")]
     manifest: Option<PathBuf>,
-    /// The entry to supervise. Required when more than one entry has services.
+    /// Manifest entry name to supervise when multiple entries have services.
     #[arg(long)]
     entry: Option<String>,
 }
 
+/// Run the local supervisor loop until a stop signal arrives.
 pub async fn run() -> Result<(), Box<dyn Error + Send + Sync>> {
     let args = Args::parse_from(std::env::args_os().skip(1));
     let defaults = RegistrarConfig::default();

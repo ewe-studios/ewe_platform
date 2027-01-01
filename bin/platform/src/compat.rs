@@ -1,10 +1,5 @@
-#![allow(clippy::pedantic)]
-#![allow(clippy::cast_possible_truncation)]
-#![allow(clippy::cast_possible_wrap)]
-#![allow(clippy::cast_precision_loss)]
-#![allow(clippy::cast_sign_loss)]
-#![allow(clippy::too_many_lines)]
-#![allow(clippy::cognitive_complexity)]
-#![allow(clippy::type_complexity)]
+//! Compatibility Command Line Interface (CLI) entry point for `ewe_platform`.
 
-include!("entry.rs");
+fn main() -> std::process::ExitCode {
+    ewe_platform::cli::run_main_for(env!("CARGO_BIN_NAME"))
+}

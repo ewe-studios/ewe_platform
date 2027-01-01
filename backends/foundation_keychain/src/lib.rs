@@ -13,6 +13,9 @@
 //! `foundation_http`). All storage through `foundation_db` traits; all auth
 //! through `foundation_auth`.
 
+#![recursion_limit = "256"]
+
+pub mod cli;
 pub mod core;
 
 pub mod server;

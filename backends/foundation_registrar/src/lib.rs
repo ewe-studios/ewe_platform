@@ -14,6 +14,8 @@
 //! [`RegistrationClient`], assembles the discovery adapters, the prober and the
 //! metrics sources, and drives the [`Reconciler`].
 
+#[cfg(not(target_family = "wasm"))]
+pub mod cli;
 pub mod client;
 pub mod config;
 pub mod discovery;
