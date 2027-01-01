@@ -47,6 +47,7 @@ mod select;
 mod separator;
 mod sheet;
 mod shell;
+mod shimmer;
 mod skeleton;
 mod slider;
 mod spinner;

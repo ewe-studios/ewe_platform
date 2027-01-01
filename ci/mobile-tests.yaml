@@ -156,6 +156,7 @@ groups:
     - rating
     - group_box
     - pagination
+    - shimmer
   all:
     - diff
     - editor
@@ -201,3 +202,4 @@ groups:
     - rating
     - group_box
     - pagination
+    - shimmer

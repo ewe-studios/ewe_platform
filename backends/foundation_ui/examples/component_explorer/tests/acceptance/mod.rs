@@ -146,6 +146,9 @@ mod shell;
 #[cfg(feature = "android-acceptance")]
 mod shell_scroll_android;
 #[cfg(feature = "server")]
+#[path = "controls/shimmer/live.rs"]
+mod shimmer;
+#[cfg(feature = "server")]
 #[path = "controls/sidebar/live.rs"]
 mod sidebar;
 #[cfg(feature = "server")]
