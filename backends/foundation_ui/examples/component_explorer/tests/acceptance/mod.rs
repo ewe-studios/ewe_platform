@@ -207,6 +207,9 @@ mod tag;
 #[path = "controls/textarea/live.rs"]
 mod textarea;
 #[cfg(feature = "server")]
+#[path = "controls/time_field/live.rs"]
+mod time_field;
+#[cfg(feature = "server")]
 #[path = "controls/toggle/live.rs"]
 mod toggle;
 #[cfg(feature = "server")]

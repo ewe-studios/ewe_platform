@@ -163,6 +163,7 @@ groups:
     - number_input
     - hover_card
     - textarea
+    - time_field
   all:
     - diff
     - editor
@@ -215,3 +216,4 @@ groups:
     - number_input
     - hover_card
     - textarea
+    - time_field

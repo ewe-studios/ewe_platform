@@ -63,6 +63,7 @@ mod table;
 mod tabs;
 mod tag;
 mod textarea;
+mod time_field;
 mod toggle;
 mod tooltip;
 mod tree;
