@@ -24,6 +24,11 @@ pub trait Route {
     const METHOD: SimpleMethod;
     const PATH: &'static str;
     const ALIASES: &'static [&'static str] = &[];
+
+    /// Returns an optional Model Context Protocol (MCP) tool adapter for this route.
+    fn mcp_tool(&self) -> Option<std::sync::Arc<dyn foundation_mcp::McpTool>> {
+        None
+    }
 }
 
 /// Router with a root route segment tree, generic over handler type `S`.

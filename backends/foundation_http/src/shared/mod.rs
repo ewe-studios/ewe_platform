@@ -8,6 +8,7 @@ pub mod context {
     pub use foundation_context::Ctx;
 }
 pub mod handlers;
+pub mod mcp_http;
 pub mod middleware;
 pub mod openapi_docs;
 pub mod router;

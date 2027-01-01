@@ -19,6 +19,7 @@ foundation_context = { path = "../foundation_context", version = "0.0.6" }
 # window compiles and runs on both.
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
+foundation_mcp = { workspace = true }
 
 serde = { workspace = true }
 serde_json = { workspace = true }

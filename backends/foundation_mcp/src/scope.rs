@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 use crate::config::McpScopeConfig;
 use crate::error::{McpError, McpResult};
-use crate::tool::{McpTool, McpToolMeta, McpToolOutput};
+use crate::tool::{McpTool, McpToolOutput};
 
 const JSONRPC_INVALID_REQUEST: i64 = -32600;
 const JSONRPC_METHOD_NOT_FOUND: i64 = -32601;
@@ -38,16 +38,18 @@ pub struct McpToolDescriptor {
 
 struct RegisteredTool {
     tool: Arc<dyn McpTool>,
-    meta: McpToolMeta,
+    name: String,
+    description: String,
     input_schema_value: Value,
     output_schema_value: Option<Value>,
     validator: Validator,
 }
 
 /// In-memory registry and JSON-RPC 2.0 dispatcher for Model Context Protocol (MCP) tools.
+#[derive(Clone)]
 pub struct McpServiceScope {
     config: McpScopeConfig,
-    tools: BTreeMap<String, RegisteredTool>,
+    tools: BTreeMap<String, Arc<RegisteredTool>>,
 }
 
 impl core::fmt::Debug for McpServiceScope {
@@ -90,11 +92,6 @@ impl McpServiceScope {
                 message: String::from("tool name must not be empty"),
             }));
         }
-        if self.tools.contains_key(meta.name) {
-            return Err(ErrorTrace::new(McpError::DuplicateTool {
-                name: String::from(meta.name),
-            }));
-        }
 
         meta.input_schema.validate_definition().map_err(|err| {
             ErrorTrace::new(McpError::InvalidSchema {
@@ -103,15 +100,6 @@ impl McpServiceScope {
             })
         })?;
         let input_schema_value = meta.input_schema.to_value_for_draft(Draft::Draft202012);
-        let validator = ValidationOptions::new()
-            .with_draft(Draft::Draft202012)
-            .build(&input_schema_value)
-            .map_err(|err| {
-                ErrorTrace::new(McpError::InvalidSchema {
-                    tool: String::from(meta.name),
-                    message: err.to_string(),
-                })
-            })?;
 
         let output_schema_value = if let Some(output_schema) = meta.output_schema {
             output_schema.validate_definition().map_err(|err| {
@@ -125,23 +113,105 @@ impl McpServiceScope {
             None
         };
 
+        self.register_tool_with_schema(
+            meta.name,
+            meta.version,
+            meta.description,
+            input_schema_value,
+            output_schema_value,
+            tool,
+        )
+    }
+
+    /// Registers an [`McpTool`] with runtime metadata and a dynamic JSON Schema value.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`McpError::InvalidSchema`] when the tool name is empty or the schema does not
+    /// compile, or [`McpError::DuplicateTool`] when a tool with the same name is already present.
+    pub fn register_tool_with_schema(
+        &mut self,
+        name: impl Into<String>,
+        version: impl Into<String>,
+        description: impl Into<String>,
+        input_schema_value: Value,
+        output_schema_value: Option<Value>,
+        tool: Arc<dyn McpTool>,
+    ) -> McpResult<&mut Self> {
+        let name = name.into();
+        let version = version.into();
+        let description = description.into();
+
+        if name.trim().is_empty() {
+            return Err(ErrorTrace::new(McpError::InvalidSchema {
+                tool: name,
+                message: String::from("tool name must not be empty"),
+            }));
+        }
+        if self.tools.contains_key(&name) {
+            return Err(ErrorTrace::new(McpError::DuplicateTool { name }));
+        }
+
+        let validator = ValidationOptions::new()
+            .with_draft(Draft::Draft202012)
+            .build(&input_schema_value)
+            .map_err(|err| {
+                ErrorTrace::new(McpError::InvalidSchema {
+                    tool: name.clone(),
+                    message: err.to_string(),
+                })
+            })?;
+
+        if let Some(output_schema) = &output_schema_value {
+            let _ = ValidationOptions::new()
+                .with_draft(Draft::Draft202012)
+                .build(output_schema)
+                .map_err(|err| {
+                    ErrorTrace::new(McpError::InvalidSchema {
+                        tool: name.clone(),
+                        message: format!("invalid output schema: {err}"),
+                    })
+                })?;
+        }
+
         tracing::debug!(
-            tool = meta.name,
-            version = meta.version,
+            tool = name.as_str(),
+            version = version.as_str(),
             "registered MCP tool in scope"
         );
 
         self.tools.insert(
-            String::from(meta.name),
-            RegisteredTool {
+            name.clone(),
+            Arc::new(RegisteredTool {
                 tool,
-                meta,
+                name,
+                description,
                 input_schema_value,
                 output_schema_value,
                 validator,
-            },
+            }),
         );
 
+        Ok(self)
+    }
+
+    /// Copies all registered tools from `other` into this scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`McpError::DuplicateTool`] when `other` contains a tool name already registered
+    /// in this scope.
+    pub fn merge_from(&mut self, other: &Self) -> McpResult<&mut Self> {
+        for name in other.tools.keys() {
+            if self.tools.contains_key(name) {
+                return Err(ErrorTrace::new(McpError::DuplicateTool {
+                    name: name.clone(),
+                }));
+            }
+        }
+        for (name, entry) in &other.tools {
+            self.tools.insert(name.clone(), Arc::clone(entry));
+        }
         Ok(self)
     }
 
@@ -151,12 +221,24 @@ impl McpServiceScope {
         self.tools
             .values()
             .map(|entry| McpToolDescriptor {
-                name: String::from(entry.meta.name),
-                description: String::from(entry.meta.description),
+                name: entry.name.clone(),
+                description: entry.description.clone(),
                 input_schema: entry.input_schema_value.clone(),
                 output_schema: entry.output_schema_value.clone(),
             })
             .collect()
+    }
+
+    /// Handles one incoming JSON-RPC 2.0 single or batch payload.
+    ///
+    /// This method is an alias for [`Self::handle_jsonrpc`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`McpError::PayloadTooLarge`], [`McpError::Codec`], [`McpError::Protocol`],
+    /// or [`McpError::Serialization`] when the wire payload cannot be processed.
+    pub async fn handle_json_bytes(&self, ctx: Ctx, payload: &[u8]) -> McpResult<Option<Vec<u8>>> {
+        self.handle_jsonrpc(ctx, payload).await
     }
 
     /// Handles one incoming JSON-RPC 2.0 single or batch payload.
