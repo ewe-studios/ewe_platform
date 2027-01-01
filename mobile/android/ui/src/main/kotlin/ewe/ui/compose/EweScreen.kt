@@ -626,9 +626,13 @@ private fun RenderContent(
             m = m.testTag(name).semantics {
                 testTagsAsResourceId = true
                 if (applyContentDesc) contentDescription = label
+                if (!enabled) disabled()
             }
-        } else if (applyContentDesc) {
-            m = m.semantics { contentDescription = label }
+        } else if (applyContentDesc || !enabled) {
+            m = m.semantics {
+                if (applyContentDesc) contentDescription = label
+                if (!enabled) disabled()
+            }
         }
     }
     if (appearance.visuallyHidden) {
@@ -785,6 +789,14 @@ private fun RenderContent(
                     MaterialTheme.colorScheme.surfaceContainerLow
                 "bubble-muted" in classes || "msg-custom-surface" in classes ->
                     if (dark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
+                "kit-tabs-frame" in classes || "kit-tabs-standard-bar" in classes ||
+                    "kit-tabs-folder-box" in classes || "kit-tabs-folder-body" in classes ||
+                    "kit-tabs-underline-wrap" in classes || "kit-tabs-row-wrap" in classes ->
+                    MaterialTheme.colorScheme.surface
+                "kit-tabs-folder-bar" in classes ->
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                "kit-tabs-segmented-track" in classes ->
+                    Color.Transparent
                 "example-frame" in classes || "kit-alert-frame" in classes || "att-frame" in classes ||
                     "att-file" in classes || "ms-chat-card" in classes || "ms-preview-box" in classes ||
                     "explorer-chart-case" in classes || "gallery-preview" in classes ||
@@ -821,6 +833,7 @@ private fun RenderContent(
         else -> BorderSpec.fromAppearance(appearance)?.let { spec ->
             if (insideMenuPopup && (styledButton || (record.kind == NodeKind.STACK && "menu-separator" !in classes && "kit-combo-search-bar" !in classes && "kit-combo-footer" !in classes))) null
             else if (!isMaterial) spec
+            else if ("kit-tabs-standard-bar" in classes || "kit-tabs-segmented-track" in classes || "kit-tabs-folder-bar" in classes) null
             else if (styledButton && (isPrimaryStyledButton || isSecondaryStyledButton) && !isCompactPaletteControl) null
             else if (keepPalette) spec
             else if (spec.color.isNeutral()) spec.copy(color = MaterialTheme.colorScheme.outlineVariant)
@@ -895,7 +908,8 @@ private fun RenderContent(
         stackChildNodes.any { forwardedChildLayout(it, store, style, dark, narrow).position in ABSOLUTE_POSITIONS }
     if (appearance.paddingInsets.isNonZero && !styledButton && !isModal && !hasAbsoluteOverlays &&
         record.kind != NodeKind.TEXT_INPUT && record.kind != NodeKind.TEXTAREA &&
-        !isStandaloneSearchNode && !hidePickerTabsChrome
+        !isStandaloneSearchNode && !hidePickerTabsChrome &&
+        !(isMaterial && ("kit-tabs-segmented-track" in classes || "kit-tabs-standard-bar" in classes || "kit-tabs-folder-bar" in classes))
     ) {
         m = m.padding(appearance.paddingInsets.toPaddingValues())
     }
@@ -1442,8 +1456,16 @@ private fun RenderContent(
                                     }
                                 }
                             }
-                        } else if (record.kind == NodeKind.SEGMENTED_CONTROL && nodes.all { it.kind == NodeKind.BUTTON }) {
-                            SegmentedControl(nodes, bridge, style, dark, m)
+                        } else if (record.kind == NodeKind.SEGMENTED_CONTROL && nodes.isNotEmpty() && nodes.all { child ->
+                            child.kind == NodeKind.BUTTON || (
+                                child.kind == NodeKind.STACK &&
+                                    child.props[PropId.UTILITY_CLASSES]?.label
+                                        ?.split(' ')?.contains("button-with-content") == true
+                                )
+                        }) {
+                            SegmentedControl(record, nodes, store, bridge, style, dark, m) { childId ->
+                                RenderNode(store, bridge, childId, style)
+                            }
                         } else if (record.kind == NodeKind.CHECKLIST_ROW) {
                             ChecklistRow(record, nodes, bridge, m) { RenderNode(store, bridge, it.id, style) }
                         } else if (isFloatingPopup) {
@@ -1891,13 +1913,16 @@ private fun RenderContent(
                             val flowContainer: @Composable (Modifier) -> Unit = { flowMod ->
                                 if (isHorizontalStack) {
                                     val crossAlign = align ?: appearance.alignItems
+                                    val isInsideButtonWithContent = parent?.props[PropId.UTILITY_CLASSES]?.label
+                                        ?.split(' ')?.contains("button-with-content") == true
                                     val verticalAlign = when (crossAlign?.lowercase()) {
                                         "start", "top" -> Alignment.Top
                                         "end", "bottom" -> Alignment.Bottom
                                         "center" -> Alignment.CenterVertically
-                                        else -> if (flowNodes.any {
+                                        else -> if (isInsideButtonWithContent || flowNodes.any {
                                             it.kind == NodeKind.BUTTON || it.kind == NodeKind.TOGGLE ||
-                                                it.kind == NodeKind.CHECKBOX || it.kind == NodeKind.RADIO
+                                                it.kind == NodeKind.CHECKBOX || it.kind == NodeKind.RADIO ||
+                                                it.kind == NodeKind.IMAGE
                                         }) Alignment.CenterVertically else Alignment.Top
                                     }
                                     val hasFlexGrow = flowNodes.any {
@@ -4440,9 +4465,10 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         "chevrons-up-down", "arrow-right", "arrow-left", "check", "x", "close",
         "plus", "minus", "search", "button-search", "user", "shield", "help-circle", "circle-help",
         "settings", "gear", "eye", "inbox", "moon", "sun", "info", "alert-circle", "triangle-alert", "lock",
-        "file-text", "refresh-cw", "ban", "loader", "spinner", "circle-check", "play", "maximize",
+        "file-text", "refresh-cw", "ban", "loader", "loader-circle", "spinner", "circle-check", "play", "maximize",
         "heart", "bell", "star", "asterisk",
         "copy", "ellipsis", "calendar", "globe", "folder", "folder-open", "file", "frame", "sdk",
+        "bot", "map", "book-open",
         "circle-user", "layout-dashboard", "palette", "square-terminal", "github",
         "external-link", "trending-up", "trending-down", "rotate-cw", "delete", "trash", "trash-2",
     )
@@ -4450,7 +4476,7 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
         Spacer(modifier)
         return
     }
-    if (name == "spinner" || name == "loader") {
+    if (name == "spinner" || name == "loader" || name == "loader-circle") {
         SpinnerRingView(modifier, tint)
         return
     }
@@ -4955,6 +4981,55 @@ internal fun DefaultEweIcon(source: String, modifier: Modifier) {
                     moveTo(w * 0.80f, h * 0.18f)
                     lineTo(w * 0.80f, h * 0.38f)
                     lineTo(w * 0.60f, h * 0.38f)
+                }
+            }
+            "bot" -> {
+                // Robot antenna, head, side ears, and eyes.
+                seg(0.50f, 0.14f, 0.50f, 0.28f)
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.20f, h * 0.28f),
+                    size = Size(w * 0.60f, h * 0.52f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.12f, h * 0.12f),
+                    style = stroke,
+                )
+                seg(0.10f, 0.54f, 0.20f, 0.54f)
+                seg(0.80f, 0.54f, 0.90f, 0.54f)
+                seg(0.38f, 0.50f, 0.38f, 0.58f)
+                seg(0.62f, 0.50f, 0.62f, 0.58f)
+            }
+            "map" -> {
+                // Folded three-panel map outline and fold lines.
+                path {
+                    moveTo(w * 0.14f, h * 0.26f)
+                    lineTo(w * 0.38f, h * 0.18f)
+                    lineTo(w * 0.62f, h * 0.26f)
+                    lineTo(w * 0.86f, h * 0.18f)
+                    lineTo(w * 0.86f, h * 0.74f)
+                    lineTo(w * 0.62f, h * 0.82f)
+                    lineTo(w * 0.38f, h * 0.74f)
+                    lineTo(w * 0.14f, h * 0.82f)
+                    close()
+                }
+                seg(0.38f, 0.18f, 0.38f, 0.74f)
+                seg(0.62f, 0.26f, 0.62f, 0.82f)
+            }
+            "book-open" -> {
+                // Open book with left page, right page, and center spine.
+                path {
+                    moveTo(w * 0.50f, h * 0.28f)
+                    lineTo(w * 0.50f, h * 0.82f)
+                    moveTo(w * 0.14f, h * 0.22f)
+                    lineTo(w * 0.36f, h * 0.22f)
+                    lineTo(w * 0.50f, h * 0.28f)
+                    lineTo(w * 0.64f, h * 0.22f)
+                    lineTo(w * 0.86f, h * 0.22f)
+                    lineTo(w * 0.86f, h * 0.74f)
+                    lineTo(w * 0.64f, h * 0.74f)
+                    lineTo(w * 0.50f, h * 0.82f)
+                    lineTo(w * 0.36f, h * 0.74f)
+                    lineTo(w * 0.14f, h * 0.74f)
+                    close()
                 }
             }
             "delete", "trash", "trash-2" -> path {

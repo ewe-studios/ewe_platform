@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -25,6 +26,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -34,6 +36,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -135,145 +140,518 @@ internal data class SliderSpec(
     }
 }
 
+private enum class TabVisualStyle {
+    STANDARD,
+    UNDERLINE,
+    PILL,
+    OUTLINE,
+    SEGMENTED,
+    FOLDER,
+}
+
+private data class TabItemRecord(
+    val raw: NodeRecord,
+    val trigger: NodeRecord,
+    val faces: List<NodeRecord>,
+    val classes: Set<String>,
+) {
+    val selected: Boolean get() = trigger.flag(PropId.CHECKED)
+    val enabled: Boolean get() = trigger.flag(PropId.ENABLED, true)
+    val title: String get() = trigger.text ?: trigger.props[PropId.A11Y_LABEL]?.label.orEmpty()
+    val a11yLabel: String get() = trigger.props[PropId.A11Y_LABEL]?.label ?: trigger.text.orEmpty()
+    val isRich: Boolean get() = faces.isNotEmpty()
+}
+
+private fun unwrapTabItems(nodes: List<NodeRecord>, store: NodeStore): List<TabItemRecord> =
+    nodes.map { child ->
+        val childClasses = child.props[PropId.UTILITY_CLASSES]?.label
+            ?.split(' ')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+        if (child.kind == NodeKind.STACK && "button-with-content" in childClasses) {
+            val sub = child.children.mapNotNull(store::record)
+            val trigger = sub.firstOrNull { subNode ->
+                subNode.kind == NodeKind.BUTTON &&
+                    subNode.props[PropId.UTILITY_CLASSES]?.label
+                        ?.split(' ')?.contains("button-with-content-trigger") == true
+            } ?: sub.firstOrNull { it.kind == NodeKind.BUTTON } ?: child
+            val faces = sub.filter { it !== trigger }
+            val triggerClasses = trigger.props[PropId.UTILITY_CLASSES]?.label
+                ?.split(' ')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+            TabItemRecord(child, trigger, faces, triggerClasses)
+        } else {
+            TabItemRecord(child, child, emptyList(), childClasses)
+        }
+    }
+
+private fun resolveTabVisualStyle(containerClasses: Set<String>, items: List<TabItemRecord>): TabVisualStyle {
+    val allClasses = buildSet {
+        addAll(containerClasses)
+        items.forEach { addAll(it.classes) }
+    }
+    return when {
+        "tab-underline" in allClasses || "kit-tabs-gallery-underline" in allClasses -> TabVisualStyle.UNDERLINE
+        "tab-pill" in allClasses || "kit-tabs-gallery-pill" in allClasses -> TabVisualStyle.PILL
+        "tab-outline" in allClasses || "kit-tabs-gallery-outline" in allClasses -> TabVisualStyle.OUTLINE
+        "tab-folder" in allClasses -> TabVisualStyle.FOLDER
+        "tab-segmented" in allClasses -> TabVisualStyle.SEGMENTED
+        else -> TabVisualStyle.STANDARD
+    }
+}
+
+private fun shouldUseScrollableTabs(containerClasses: Set<String>, items: List<TabItemRecord>): Boolean {
+    if ("picker-tabs" in containerClasses) return false
+    val hasFillClass = "tab-fill-strip" in containerClasses || items.any { "tab-fill" in it.classes }
+    if (hasFillClass) return false
+    if (items.size > 3) return true
+    if ("tab-scroll" in containerClasses || "tab-scroll-strip" in containerClasses) return true
+    if (items.size == 3) {
+        if (items.any { it.isRich }) return true
+        if (items.any { it.title.length > 12 }) return true
+        if (items.sumOf { maxOf(it.title.length, 4) } > 28) return true
+    } else if (items.size == 2) {
+        if (items.any { it.title.length > 18 }) return true
+    }
+    return false
+}
+
 @Composable
 internal fun SegmentedControl(
-    nodes: List<NodeRecord>, bridge: EventBridge, style: ScreenStyle, dark: Boolean, m: Modifier,
+    record: NodeRecord,
+    nodes: List<NodeRecord>,
+    store: NodeStore,
+    bridge: EventBridge,
+    style: ScreenStyle,
+    dark: Boolean,
+    m: Modifier,
+    renderChild: @Composable (UInt) -> Unit,
 ) {
     val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
-    if (nodes.size > 3) {
-        ScrollableTabsBar(nodes, bridge, style, dark, isMaterial, m)
+    val containerClasses = record.props[PropId.UTILITY_CLASSES]?.label
+        ?.split(' ')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+    val items = unwrapTabItems(nodes, store)
+    val visualStyle = resolveTabVisualStyle(containerClasses, items)
+    if (shouldUseScrollableTabs(containerClasses, items)) {
+        ScrollableTabsBar(items, visualStyle, bridge, style, dark, isMaterial, m, renderChild)
         return
     }
-    SingleChoiceSegmentedButtonRow(m.fillMaxWidth()) {
-        nodes.forEachIndexed { index, child ->
-            key(child.id) {
-                val childSelected = child.flag(PropId.CHECKED)
-                val childTagMod = child.props[PropId.ID]?.label?.let { tag ->
-                    Modifier
-                        .testTag(tag)
-                        .semantics {
-                            testTagsAsResourceId = true
-                            selected = childSelected
-                        }
-                } ?: Modifier
-                SegmentedButton(
-                    selected = childSelected,
-                    onClick = { bridge.send(EventId.TAP, child.id, child.props[PropId.VALUE]?.label.orEmpty()) },
-                    modifier = childTagMod,
-                    enabled = child.flag(PropId.ENABLED, true),
-                    shape = SegmentedButtonDefaults.itemShape(index, nodes.size),
-                ) { StyledLabel(child, NodeAppearance(child, style, dark), child.flag(PropId.ENABLED, true), singleLine = true) }
+    if (items.none { it.isRich }) {
+        SingleChoiceSegmentedButtonRow(m.fillMaxWidth()) {
+            items.forEachIndexed { index, item ->
+                key(item.trigger.id) {
+                    val childSelected = item.selected
+                    val childTagMod = item.trigger.props[PropId.ID]?.label?.let { tag ->
+                        Modifier
+                            .testTag(tag)
+                            .semantics {
+                                testTagsAsResourceId = true
+                                selected = childSelected
+                            }
+                    } ?: Modifier
+                    SegmentedButton(
+                        selected = childSelected,
+                        onClick = {
+                            bridge.send(
+                                EventId.TAP,
+                                item.trigger.id,
+                                item.trigger.props[PropId.VALUE]?.label.orEmpty(),
+                            )
+                        },
+                        modifier = childTagMod.heightIn(min = 48.dp),
+                        enabled = item.enabled,
+                        shape = SegmentedButtonDefaults.itemShape(index, items.size),
+                    ) {
+                        StyledLabel(
+                            item.trigger,
+                            NodeAppearance(item.trigger, style, dark),
+                            item.enabled,
+                            singleLine = true,
+                        )
+                    }
+                }
             }
+        }
+        return
+    }
+    FixedRichTabsBar(items, visualStyle, bridge, style, dark, isMaterial, m, renderChild)
+}
+
+@Composable
+private fun FixedRichTabsBar(
+    items: List<TabItemRecord>,
+    visualStyle: TabVisualStyle,
+    bridge: EventBridge,
+    style: ScreenStyle,
+    dark: Boolean,
+    isMaterial: Boolean,
+    modifier: Modifier,
+    renderChild: @Composable (UInt) -> Unit,
+) {
+    val showUnderline = visualStyle == TabVisualStyle.UNDERLINE || visualStyle == TabVisualStyle.FOLDER
+    val trackBg = if (visualStyle == TabVisualStyle.SEGMENTED) {
+        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+    } else {
+        Color.Transparent
+    }
+    Column(modifier.fillMaxWidth().clipToBounds()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(trackBg)
+                .padding(if (visualStyle == TabVisualStyle.SEGMENTED) 3.dp else 0.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEach { item ->
+                key(item.trigger.id) {
+                    TabItemCell(
+                        item = item,
+                        visualStyle = visualStyle,
+                        scrollable = false,
+                        bridge = bridge,
+                        style = style,
+                        dark = dark,
+                        isMaterial = isMaterial,
+                        modifier = Modifier.weight(1f),
+                        renderChild = renderChild,
+                    )
+                }
+            }
+        }
+        if (showUnderline) {
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
 
 @Composable
 private fun ScrollableTabsBar(
-    nodes: List<NodeRecord>,
+    items: List<TabItemRecord>,
+    visualStyle: TabVisualStyle,
     bridge: EventBridge,
     style: ScreenStyle,
     dark: Boolean,
     isMaterial: Boolean,
     modifier: Modifier,
+    renderChild: @Composable (UInt) -> Unit,
 ) {
-    val activeIndicatorColor = if (isMaterial) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-    val activeTextColor = if (isMaterial) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-    val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val allClasses = nodes.flatMap { it.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty() }
-    val isPill = "kit-tabs-gallery-pill" in allClasses
-    val isOutline = "kit-tabs-gallery-outline" in allClasses
-    val showUnderline = !isPill && !isOutline
-    Column(modifier.fillMaxWidth().clipToBounds()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(if (isPill || isOutline || !isMaterial) 6.dp else 0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            nodes.forEach { child ->
-                key(child.id) {
-                    val selected = child.flag(PropId.CHECKED)
-                    val enabled = child.flag(PropId.ENABLED, true)
-                    val app = NodeAppearance(child, style, dark)
-                    val tabShape = when {
-                        isPill -> RoundedCornerShape(999.dp)
-                        isOutline -> RoundedCornerShape(6.dp)
-                        else -> RoundedCornerShape(0.dp)
-                    }
-                    val tabBg = when {
-                        isPill && selected -> if (isMaterial) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        }
-                        isOutline && selected -> MaterialTheme.colorScheme.surface
-                        else -> Color.Transparent
-                    }
-                    val labelColor = when {
-                        !enabled -> inactiveTextColor.copy(alpha = 0.38f)
-                        isPill && selected -> if (isMaterial) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        }
-                        selected -> activeTextColor
-                        else -> inactiveTextColor
-                    }
-                    val childTagMod = child.props[PropId.ID]?.label?.let { tag ->
-                        Modifier
-                            .testTag(tag)
-                            .semantics {
-                                testTagsAsResourceId = true
-                                this.selected = selected
-                            }
-                    } ?: Modifier
-                    var tabMod: Modifier = childTagMod
-                        .width(IntrinsicSize.Max)
-                        .clip(tabShape)
-                        .background(tabBg, tabShape)
-                    if (isOutline && selected) {
-                        tabMod = tabMod.border(1.dp, MaterialTheme.colorScheme.outlineVariant, tabShape)
-                    }
-                    tabMod = tabMod
-                        .clickable(enabled = enabled) {
-                            bridge.send(EventId.TAP, child.id, child.props[PropId.VALUE]?.label.orEmpty())
-                        }
-                        .padding(horizontal = 14.dp)
-                    Column(
-                        modifier = tabMod,
-                        horizontalAlignment = Alignment.CenterHorizontally,
+    val showBottomDivider = when {
+        isMaterial -> visualStyle == TabVisualStyle.STANDARD || visualStyle == TabVisualStyle.UNDERLINE
+        else -> visualStyle == TabVisualStyle.UNDERLINE || visualStyle == TabVisualStyle.FOLDER
+    }
+    val isMaterialSegmented = isMaterial && visualStyle == TabVisualStyle.SEGMENTED
+    val containerSurfaceBg = when {
+        !isMaterial -> if (visualStyle == TabVisualStyle.SEGMENTED) {
+            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+        } else {
+            Color.Transparent
+        }
+        visualStyle == TabVisualStyle.FOLDER -> MaterialTheme.colorScheme.surfaceContainerLow
+        visualStyle == TabVisualStyle.SEGMENTED -> Color.Transparent
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val scrollState = rememberScrollState()
+    var viewportWidth by remember { mutableIntStateOf(0) }
+    val itemBounds = remember { mutableStateMapOf<UInt, Pair<Int, Int>>() }
+    val selectedId = items.firstOrNull { it.selected }?.trigger?.id
+
+    LaunchedEffect(selectedId, viewportWidth) {
+        val targetId = selectedId ?: return@LaunchedEffect
+        val bounds = itemBounds[targetId] ?: return@LaunchedEffect
+        if (viewportWidth > 0 && scrollState.maxValue > 0) {
+            val targetScroll = (bounds.first + bounds.second / 2 - viewportWidth / 2)
+                .coerceIn(0, scrollState.maxValue)
+            scrollState.animateScrollTo(targetScroll)
+        }
+    }
+
+    val itemSpacing = when {
+        isMaterialSegmented -> 0.dp
+        isMaterial && (visualStyle == TabVisualStyle.STANDARD || visualStyle == TabVisualStyle.UNDERLINE) -> 0.dp
+        visualStyle == TabVisualStyle.PILL || visualStyle == TabVisualStyle.OUTLINE -> 8.dp
+        visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.FOLDER -> 4.dp
+        else -> 4.dp
+    }
+
+    Column(modifier.fillMaxWidth().clipToBounds().background(containerSurfaceBg)) {
+        CompositionLocalProvider(LocalInsideHorizontalScroll provides true) {
+            if (isMaterialSegmented) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { viewportWidth = it.width }
+                        .horizontalScroll(scrollState)
+                        .padding(vertical = 4.dp)
+                        .padding(end = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val segShape = RoundedCornerShape(24.dp)
+                    Row(
+                        modifier = Modifier
+                            .height(IntrinsicSize.Min)
+                            .clip(segShape)
+                            .background(MaterialTheme.colorScheme.surface, segShape)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, segShape),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier.padding(vertical = if (showUnderline) 10.dp else 7.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            StyledLabel(
-                                record = child,
-                                appearance = app,
-                                enabled = enabled,
-                                singleLine = true,
-                                overrideColor = labelColor,
-                            )
+                        items.forEachIndexed { index, item ->
+                            if (index > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.dp)
+                                        .fillMaxHeight()
+                                        .background(MaterialTheme.colorScheme.outline),
+                                )
+                            }
+                            key(item.trigger.id) {
+                                TabItemCell(
+                                    item = item,
+                                    visualStyle = visualStyle,
+                                    scrollable = true,
+                                    bridge = bridge,
+                                    style = style,
+                                    dark = dark,
+                                    isMaterial = isMaterial,
+                                    modifier = Modifier.onGloballyPositioned { coords ->
+                                        itemBounds[item.trigger.id] =
+                                            coords.positionInParent().x.toInt() to coords.size.width
+                                    },
+                                    renderChild = renderChild,
+                                )
+                            }
                         }
-                        if (showUnderline) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(3.dp)
-                                    .background(
-                                        color = if (selected) activeIndicatorColor else Color.Transparent,
-                                        shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp),
-                                    ),
+                    }
+                }
+            } else {
+                val trackShape = if (!isMaterial && visualStyle == TabVisualStyle.SEGMENTED) {
+                    RoundedCornerShape(10.dp)
+                } else {
+                    RoundedCornerShape(0.dp)
+                }
+                val verticalPad = if (isMaterial && (visualStyle == TabVisualStyle.PILL || visualStyle == TabVisualStyle.OUTLINE)) {
+                    6.dp
+                } else if (!isMaterial && visualStyle == TabVisualStyle.SEGMENTED) {
+                    3.dp
+                } else {
+                    0.dp
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { viewportWidth = it.width }
+                        .clip(trackShape)
+                        .horizontalScroll(scrollState)
+                        .padding(
+                            start = if (!isMaterial && visualStyle == TabVisualStyle.SEGMENTED) 3.dp else 0.dp,
+                            top = verticalPad,
+                            bottom = verticalPad,
+                            end = 24.dp,
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(itemSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items.forEach { item ->
+                        key(item.trigger.id) {
+                            TabItemCell(
+                                item = item,
+                                visualStyle = visualStyle,
+                                scrollable = true,
+                                bridge = bridge,
+                                style = style,
+                                dark = dark,
+                                isMaterial = isMaterial,
+                                modifier = Modifier.onGloballyPositioned { coords ->
+                                    itemBounds[item.trigger.id] =
+                                        coords.positionInParent().x.toInt() to coords.size.width
+                                },
+                                renderChild = renderChild,
                             )
                         }
                     }
                 }
             }
         }
-        if (showUnderline) {
+        if (showBottomDivider) {
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        }
+    }
+}
+
+@Composable
+private fun TabItemCell(
+    item: TabItemRecord,
+    visualStyle: TabVisualStyle,
+    scrollable: Boolean,
+    bridge: EventBridge,
+    style: ScreenStyle,
+    dark: Boolean,
+    isMaterial: Boolean,
+    modifier: Modifier,
+    renderChild: @Composable (UInt) -> Unit,
+) {
+    val activeIndicatorColor = if (isMaterial) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val selected = item.selected
+    val enabled = item.enabled
+    val app = NodeAppearance(item.trigger, style, dark)
+
+    val isMaterialPrimary = isMaterial && visualStyle == TabVisualStyle.STANDARD
+    val isMaterialSecondary = isMaterial && visualStyle == TabVisualStyle.UNDERLINE
+    val isMaterialSegmented = isMaterial && visualStyle == TabVisualStyle.SEGMENTED
+    val isMaterialFolder = isMaterial && visualStyle == TabVisualStyle.FOLDER
+    val showIndicator = isMaterialPrimary || isMaterialSecondary || (!isMaterial && visualStyle == TabVisualStyle.UNDERLINE)
+
+    val tabShape = when {
+        isMaterialSegmented -> RoundedCornerShape(0.dp)
+        isMaterialPrimary || isMaterialSecondary -> RoundedCornerShape(0.dp)
+        visualStyle == TabVisualStyle.PILL -> CircleShape
+        visualStyle == TabVisualStyle.OUTLINE -> RoundedCornerShape(8.dp)
+        visualStyle == TabVisualStyle.FOLDER -> RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
+        visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.STANDARD -> RoundedCornerShape(8.dp)
+        else -> RoundedCornerShape(0.dp)
+    }
+    val tabBg = when {
+        isMaterialPrimary || isMaterialSecondary -> Color.Transparent
+        isMaterialSegmented -> if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+        isMaterial && visualStyle == TabVisualStyle.PILL -> if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+        isMaterial && visualStyle == TabVisualStyle.OUTLINE -> if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
+        isMaterialFolder -> if (selected) MaterialTheme.colorScheme.surface else Color.Transparent
+        visualStyle == TabVisualStyle.PILL -> if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent
+        visualStyle == TabVisualStyle.OUTLINE || visualStyle == TabVisualStyle.SEGMENTED || visualStyle == TabVisualStyle.FOLDER ->
+            if (selected) MaterialTheme.colorScheme.surface else Color.Transparent
+        visualStyle == TabVisualStyle.STANDARD -> if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
+        else -> Color.Transparent
+    }
+    val labelColor = when {
+        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        isMaterialPrimary -> if (selected) MaterialTheme.colorScheme.primary else inactiveTextColor
+        isMaterialSecondary -> if (selected) MaterialTheme.colorScheme.onSurface else inactiveTextColor
+        isMaterialSegmented -> if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+        isMaterial && (visualStyle == TabVisualStyle.PILL || visualStyle == TabVisualStyle.OUTLINE) ->
+            if (selected) MaterialTheme.colorScheme.onSecondaryContainer else inactiveTextColor
+        isMaterialFolder -> if (selected) MaterialTheme.colorScheme.onSurface else inactiveTextColor
+        visualStyle == TabVisualStyle.PILL && selected -> MaterialTheme.colorScheme.surface
+        selected -> MaterialTheme.colorScheme.onSurface
+        else -> inactiveTextColor
+    }
+    val childTagMod = item.trigger.props[PropId.ID]?.label?.let { tag ->
+        Modifier
+            .testTag(tag)
+            .semantics {
+                testTagsAsResourceId = true
+                this.selected = selected
+                if (item.a11yLabel.isNotBlank()) contentDescription = item.a11yLabel
+                if (!enabled) disabled()
+            }
+    } ?: Modifier
+    var tabMod: Modifier = modifier
+        .then(childTagMod)
+        .let { base ->
+            if (scrollable) {
+                base.width(IntrinsicSize.Max).widthIn(min = 90.dp)
+            } else {
+                base
+            }
+        }
+        .heightIn(min = 48.dp)
+        .clip(tabShape)
+        .background(tabBg, tabShape)
+    if (isMaterial && visualStyle == TabVisualStyle.OUTLINE) {
+        val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        tabMod = tabMod.border(1.dp, borderColor, tabShape)
+    } else if (isMaterialFolder && selected) {
+        tabMod = tabMod.eweBorder(
+            BorderSpec(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                top = 1f,
+                bottom = 0f,
+                left = 1f,
+                right = 1f,
+                dashed = false,
+            ),
+            tabShape,
+        )
+    } else if (!isMaterial && (visualStyle == TabVisualStyle.OUTLINE || visualStyle == TabVisualStyle.FOLDER) && selected) {
+        tabMod = tabMod.border(1.dp, MaterialTheme.colorScheme.outlineVariant, tabShape)
+    } else if (!isMaterial && visualStyle == TabVisualStyle.OUTLINE) {
+        tabMod = tabMod.border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), tabShape)
+    }
+    tabMod = tabMod.clickable(enabled = enabled) {
+        bridge.send(
+            EventId.TAP,
+            item.trigger.id,
+            item.trigger.props[PropId.VALUE]?.label.orEmpty(),
+        )
+    }
+    Column(
+        modifier = tabMod,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .padding(
+                    horizontal = 16.dp,
+                    vertical = if (showIndicator) 12.dp else 10.dp,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (item.isRich) {
+                CompositionLocalProvider(LocalContentColor provides labelColor) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        item.faces.forEach { face ->
+                            key(face.renderIdentity) {
+                                renderChild(face.id)
+                            }
+                        }
+                    }
+                }
+            } else {
+                StyledLabel(
+                    record = item.trigger,
+                    appearance = app,
+                    enabled = enabled,
+                    singleLine = true,
+                    overrideColor = labelColor,
+                )
+            }
+        }
+        if (isMaterialPrimary) {
+            // M3 Primary Tab indicator: 3.dp tall rounded-top bar matching label width.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(3.dp)
+                    .background(
+                        color = if (selected) activeIndicatorColor else Color.Transparent,
+                        shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp),
+                    ),
+            )
+        } else if (isMaterialSecondary) {
+            // M3 Secondary Tab indicator: 2.dp tall full-tab-width bar.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(
+                        color = if (selected) activeIndicatorColor else Color.Transparent,
+                    ),
+            )
+        } else if (!isMaterial && visualStyle == TabVisualStyle.UNDERLINE) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .height(3.dp)
+                    .background(
+                        color = if (selected) activeIndicatorColor else Color.Transparent,
+                        shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp),
+                    ),
+            )
         }
     }
 }
@@ -396,6 +774,26 @@ internal fun RadioControl(
         bridge.send(EventId.TAP, record.id, record.props[PropId.VALUE]?.label.orEmpty())
     }
     val classes = record.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+    if ("rating-star" in classes) {
+        val selected = record.flag(PropId.CHECKED)
+        val starSemantics = semanticsModifier.semantics(mergeDescendants = true) {
+            if (!enabled) disabled()
+        }
+        Box(
+            modifier = modifier
+                .then(starSemantics)
+                .selectable(
+                    selected = selected,
+                    enabled = enabled,
+                    role = Role.RadioButton,
+                    onClick = onSelect,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            children()
+        }
+        return
+    }
     val isSelectOption = "select-option" in classes ||
         "kit-alert-choice" in classes ||
         appearance.menuCheckedSymbol != null
