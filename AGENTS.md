@@ -215,6 +215,29 @@ This file contains project rules. The shared agent configuration is in `.agents/
     Never add `&mut Html` post-processing walkers, hand-rolled floating dropdowns, or panel-level `Platform` and `MountSurface` workarounds in `stories/explorer/panels/`.
     The automated `explorer_ownership_gate` acceptance test in `backends/foundation_ui/tests/acceptance/explorer_ownership_gate.rs` enforces these rules on every test run and Continuous Integration (CI) build.
 
+25. **Enforce a zero-context adversarial visual, design, and test critic gate (Iron Law).**
+    Never declare a fix, component, or UI change complete until a zero-context adversarial critic agent inspects and passes it.
+    Run this mandatory gate on every UI fix, component change, and visual update across all platforms under test.
+    Enforce strict zero-context isolation when you invoke the critic:
+    - Give the critic zero implementation summary, zero commit diff explanation, and zero description of the worker fix.
+    - Give the critic only the target component or screen, the platforms under test, and the acceptance and visual test files.
+    - Give the critic full-page Light Mode and Dark Mode captures of every section and every interactive or open state.
+    - Each full-page capture must cover every section from top to bottom.
+    - Give the critic the audited references for each platform.
+      Use Apple HIG for iOS, Material Design 3 (M3) for Android, and Desktop GPUI for Desktop and Web.
+    The critic must execute these four mandatory checks on every run:
+    - **Built design visual audit**: Inspect every section, open overlay, modal, menu, and scrolled viewport top to bottom.
+      Check both Light Mode and Dark Mode captures.
+      Flag mismatched button shapes or sizes, double borders, missing container contrast, clipped or truncated text, and overlapping controls.
+      Flag desktop chrome on mobile, glaring pure-white surfaces, and violations of Apple HIG, Material Design 3, or GPUI guidelines.
+    - **Acceptance test audit**: Verify that acceptance tests assert real visible user behavior on the host.
+      Confirm that tests fail on broken layouts, hidden controls, or dead interactions rather than passing with fake or weak assertions.
+    - **Visual test audit**: Verify that visual tests check the full component and open states against true audited references (Rule 21).
+      Reject any test with cropped-away defects or top-viewport-only blind spots.
+    - **Adversarial verdict**: Force `FAIL` when even one visual defect, bad design pattern, guideline violation, or weak test exists.
+      On `FAIL`, return every defect to an implementer, rebuild, and capture every affected section again.
+      Then invoke a fresh zero-context critic until the critic returns `PASS`.
+
 ---
 
 ## Migration Notice
