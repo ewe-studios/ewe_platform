@@ -267,11 +267,9 @@ impl AgentService for AgentRpcService {
         _ctx: RpcCtx,
         _request: Request<DecideRequest>,
     ) -> impl std::future::Future<Output = ConnectResult<Response<DecideResponse>>> + Send {
-        async move {
-            Err(rpc_error(&AgentRpcError::Unsupported(
-                "decide is served by core::service::AgentRpcService".to_string(),
-            )))
-        }
+        std::future::ready(Err(rpc_error(&AgentRpcError::Unsupported(
+            "decide is served by core::service::AgentRpcService".to_string(),
+        ))))
     }
 }
 

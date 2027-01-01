@@ -63,3 +63,7 @@ Reviewed live Qwen GGUF llamacpp test PASS and llamacpp.rs fixes. Committing now
 ## 14 · active
 
 Reviewed Story 04 PASS results. Committing Story 04 now and starting Story 05 (ewe_sandbox deployment and user guide).
+
+## 15 · active
+
+Reviewed Story 05 implementation, acceptance tests, operator guide, and parity checks. All five stories are complete and verified.

@@ -80,6 +80,14 @@ impl std::fmt::Debug for RemoteCatalog {
                     .map(|(entry, _)| &entry.name)
                     .collect::<Vec<_>>(),
             )
+            .field(
+                "decision_models",
+                &self
+                    .decision_entries
+                    .iter()
+                    .map(|entry| &entry.name)
+                    .collect::<Vec<_>>(),
+            )
             .finish()
     }
 }

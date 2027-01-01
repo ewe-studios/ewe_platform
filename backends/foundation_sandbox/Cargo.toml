@@ -130,6 +130,8 @@ version = "0.1.9"
 optional = true
 
 [dev-dependencies]
+# Executable specification harness for acceptance tests.
+ewe_specs = { workspace = true }
 # The workspace holds one `proptest` version for every crate (spec 77 rule).
 proptest = { workspace = true }
 # Each test uses its own temporary directory and removes it when the test ends.
@@ -143,6 +145,9 @@ foundation_deployment = { path = "../foundation_deployment", version = "0.0.10" 
 # `SimulatedClock` for the deterministic identifier test. The feature is
 # test-only; it adds no code to the library build.
 foundation_core = { path = "../foundation_core", version = "0.0.28", features = ["test-clock"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.5.0", default-features = false, features = ["cloudflare"] }
 
 # The process control of the native side effects: `prctl` for the parent-death
 # signal and `kill` for a signal and a liveness check. The slave also uses it for
@@ -315,6 +320,10 @@ name = "unpack_child_probe"
 path = "tests/support/unpack_child_probe.rs"
 test = false
 required-features = ["slave"]
+
+[[test]]
+name = "decision_deployment_acceptance"
+path = "tests/decision_deployment_acceptance.rs"
 
 [lints]
 workspace = true

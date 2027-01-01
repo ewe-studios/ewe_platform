@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 54,
+  "revision": 58,
   "workbench": "jev-and-jev-like-providers",
   "status": "active",
   "agents": {
@@ -387,6 +387,36 @@
       "branch": "jev-and-jev-like-providers",
       "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
       "harness": "antigravity"
+    },
+    "story05-sandbox-deploy-impl": {
+      "name": "story05-sandbox-deploy-impl",
+      "record": "workers/story05-sandbox-deploy-impl.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 05: PresetStartup decision manifests, ServeManifest decision models, Cloudflare agent_rpc_plan Binding::Ai, how-to-deploy-decision-models.md user guide, ewe_specs acceptance tests, and passing checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "74a1a6a5-92f0-47e1-92dc-72979bba86b5",
+      "resume_id": null,
+      "story": "05-ewe-sandbox-deployment-and-guides",
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -401,10 +431,10 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 26,
-    "last_event": 13,
-    "reviewed_through": 13,
-    "remaining_work": "ready",
+    "sequence": 28,
+    "last_event": 14,
+    "reviewed_through": 14,
+    "remaining_work": "none",
     "events": []
   },
   "main_agent": {
@@ -414,7 +444,7 @@
     "role": "main-agent",
     "assignment": "Coordinate jev-and-jev-like-providers.",
     "status": "active",
-    "revision": 14,
+    "revision": 15,
     "resume_required": true,
     "pending": false,
     "history": [],

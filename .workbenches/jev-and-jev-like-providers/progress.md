@@ -4,12 +4,12 @@ Updated: 2027-01-01
 
 ## Active unit
 
-story-05 (`05-ewe-sandbox-deployment-and-guides`)
+All planned stories (01 through 05) are complete and verified.
 
 ## Current step
 
-Story 04 (`agentic_v2`, `foundation_ai_agentrpc`, `foundation_ai_agentrpc_dst`) is complete and verified.
-Committing and pushing Story 04, then executing Story 05 (`ewe_sandbox` deployment manifests, Cloudflare `Binding::Ai` plan wiring, and user guide).
+Story 05 (`05-ewe-sandbox-deployment-and-guides`) is complete and verified.
+Committing and pushing Story 05, verifying remote state, and reporting the full delivery to the owner.
 
 ## Done
 
@@ -18,12 +18,12 @@ Committing and pushing Story 04, then executing Story 05 (`ewe_sandbox` deployme
 - Story 03 (`aedb3063`): Local Qwen `llamacpp` decision provider + `#[path]` removal.
 - Wire parity + live TypeSafe SystemOne API verification (`058e4ca0`): `jev-1.14.0` text + 320x320 PNG image live tests passed.
 - Live Qwen2.5-1.5B-Instruct GGUF verification + 3 native `llamacpp.rs` bug fixes (`332ed903`).
-- Story 04: `agentic_v2` decision support, `foundation_ai_agentrpc` `Decide` RPC + catalogs, and `foundation_ai_agentrpc_dst` DST tests (0 warnings, 5 acceptance + 7 DST tests passed).
+- Story 04 (`91c95791`): `agentic_v2` decision support, `foundation_ai_agentrpc` `Decide` RPC + catalogs, and `foundation_ai_agentrpc_dst` DST tests (0 warnings, 5 acceptance + 7 DST tests passed).
+- Story 05: `foundation_sandbox` `PresetStartup` decision manifest validation, `foundation_ai_agentrpc` `ServeModel` and Cloudflare `Binding::Ai` plan wiring, `decision_deployment_acceptance` (4 tests), `decision_deploy_plan_tests` (6 tests), and `how-to-deploy-decision-models.md` user guide.
 
 ## Next
 
-- Commit, push, and verify Story 04 remote checkpoint.
-- Implement and verify Story 05 (`ewe_sandbox` manifests, `ServeManifest`, Cloudflare `Binding::Ai` plan, and `how-to-deploy-decision-models.md`).
+- Ask the owner whether to close the stories and workbench with `letsagent story close` and `letsagent close`.
 
 ## Blockers
 
@@ -31,6 +31,6 @@ Committing and pushing Story 04, then executing Story 05 (`ewe_sandbox` deployme
 
 ## Last check report
 
-- Check: story04-agentic-agentrpc-impl
+- Check: story05-sandbox-deploy-impl
 - Result: pass
-- Evidence: `03-scenario-parity` (0 problems), `fmt` (0), `clippy -D warnings` (0 on `foundation_ai` and `foundation_ai_agentrpc_dst`), 5 acceptance tests + 7 DST tests passed.
+- Evidence: `03-scenario-parity` across all 5 feature files (`0 problems`), `fmt` (0), `clippy -D warnings` (0 on `foundation_sandbox` and `foundation_ai_agentrpc`), 4 `foundation_sandbox` acceptance tests + 6 `foundation_ai_agentrpc` deployment plan tests passed.

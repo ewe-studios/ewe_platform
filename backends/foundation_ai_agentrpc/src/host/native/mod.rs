@@ -29,6 +29,8 @@ use crate::core::service::AgentRpcService;
 use crate::error::{AgentRpcError, AgentRpcResult};
 use crate::trust::TRUSTED_CLIENTS_DB_FILE;
 
+#[cfg(feature = "gguf")]
+pub use catalog::LocalDecisionCatalog;
 pub use catalog::{BackgroundLoader, LoadFuture, LocalCatalog, ModelLoader};
 pub use config::{
     NativeHostConfig, NativeSecurity, OperatorKeyConfig, ServerIdentityConfig, CA_KEY_ENV,
@@ -81,7 +83,7 @@ impl NativeHost {
         )?);
 
         let registry_trait: Arc<dyn crate::core::registry::InstanceRegistry> = registry.clone();
-        let service = AgentRpcService::new(
+        let mut service = AgentRpcService::new(
             registry_trait,
             catalog,
             config.registry.clone(),
@@ -101,6 +103,9 @@ impl NativeHost {
                     .into()
             })
         }));
+        if let Some(decision_catalog) = config.decision_catalog.clone() {
+            service = service.with_decision_catalog(decision_catalog);
+        }
         let service = Arc::new(service);
 
         let keys = match &config.security {
