@@ -1,25 +1,28 @@
 # Progress
 
-Updated: 2026-12-31
+Updated: 2027-01-01
 
 ## Active unit
 
-task-01
+story-01 (`01-jev-decision-provider`)
 
 ## Current step
 
-Initial workbench and session setup is complete. Wait for the owner to name the first story.
+Story 01 implementation and fresh independent verification pass on macOS.
+Commit, push, and verify the remote checkpoint on branch `jev-and-jev-like-providers`.
 
 ## Done
 
-- Create linked worktree `.worktrees/jev-and-jev-like-providers` on branch `jev-and-jev-like-providers`.
-- Initialize `.agentbench/jev-and-jev-like-providers/` with `letsagent begin`.
-- Create `.workbenches/jev-and-jev-like-providers/` and install shared and Rust checks.
+- Agree on `GOAL.md`, Valtron runtime, no UI design, and `DecisionProvider` + `DecisionModel` trait direction.
+- Complete fresh adversarial feature review and resolve all 15 findings.
+- Obtain explicit owner approval of Story 01 feature, data models, and core technical plan.
+- Implement `DecisionProvider`, `DecisionModel`, `DecisionRouter`, and `JevDecisionProvider` in `backends/foundation_ai`.
+- Build acceptance infrastructure, protocol driver, DSL, 19 executable Gherkin scenarios, 6 unit tests, and 4 integration tests.
+- Pass fresh independent verification (`story01-verify`): `fmt`, `clippy -- -D warnings`, `--no-default-features --features testing-mock`, and 29 live tests.
 
 ## Next
 
-- Publish initial workbench and session records and open a pull request to `master`.
-- Ask the owner which story to focus on first.
+- Confirm remote commit on `origin/jev-and-jev-like-providers` and ask the owner whether to close Story 01 and begin Story 02 (Cloudflare Workers AI Clef / `agentic_v2` / `foundation_ai_agentrpc`).
 
 ## Blockers
 
@@ -27,6 +30,6 @@ Initial workbench and session setup is complete. Wait for the owner to name the 
 
 ## Last check report
 
-- Check: none
-- Result: pending
-- Evidence: No unit check has run yet.
+- Check: story01-verify (fresh independent verification and telemetry check)
+- Result: pass
+- Evidence: `cargo fmt --check` (0), `cargo clippy -- -D warnings` (0), `cargo check --no-default-features --features testing-mock` (0), `cargo test` (0: 19 acceptance + 6 unit + 4 integration passed).

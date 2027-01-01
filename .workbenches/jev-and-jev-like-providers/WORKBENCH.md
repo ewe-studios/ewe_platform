@@ -9,13 +9,15 @@ stack: [rust]
 
 ## Purpose
 
-Deliver the `jev-and-jev-like-providers` workbench outcomes agreed with the owner in [GOAL.md](GOAL.md).
+Deliver the shared System One decision contract and providers for TypeSafe Artificial Intelligence (AI) Jev, Cloudflare Clef, and Qwen-backed Jev-compatible models in `foundation_ai`.
+See [GOAL.md](GOAL.md).
 
 ## Order
 
 | Step | Unit | Kind | Depends on | Checks |
 | --- | --- | --- | --- | --- |
 | 01 | Map the feature matrix | task | - | 01-feature-map |
+| 02 | Evaluate state with the TypeSafe Jev decision provider | story | 01 | 10-stack-rust, story checks 01-03 |
 
 Update this table when the order changes. The coordinator runs the first unit whose prerequisites are complete.
 
@@ -47,7 +49,7 @@ It gives an agent only the skills its task needs.
 
 ## Rust runtime
 
-Unconfirmed.
+Valtron (confirmed by the owner on 2027-01-01; matches `backends/foundation_ai`).
 
 ## Gates
 
@@ -63,9 +65,11 @@ Unconfirmed.
 
 ## Current focus
 
-Initial workbench setup is complete. Wait for the owner to choose the first story.
+Story 01 (`01-jev-decision-provider`): feature written and under fresh adversarial review and owner review.
 
 ## Notes
 
 - Assigned worktree: `.worktrees/jev-and-jev-like-providers` on branch `jev-and-jev-like-providers`.
 - Session directory: `.agentbench/jev-and-jev-like-providers`.
+- Story 01 requires no user interface (UI) design (`design/` omitted).
+- Confirmed trait surface direction: dedicated `DecisionProvider` and `DecisionModel` sibling traits with an object-safe router adapter, reusing shared `foundation_ai` primitives.

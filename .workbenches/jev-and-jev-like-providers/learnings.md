@@ -2,26 +2,21 @@
 
 ## Index
 
-| ID | Topic | Unit | Date |
-| --- | --- | --- | --- |
-| L1 | <one line> | <unit> | <YYYY-MM-DD> |
+- [Dedicated decision traits isolate System One models from chat traits](#dedicated-decision-traits-isolate-system-one-models-from-chat-traits)
+- [Linked worktrees require explicit feature flags when llama.cpp submodule is absent](#linked-worktrees-require-explicit-feature-flags-when-llamacpp-submodule-is-absent)
+- [Cloudflare Workers AI binding requires typed structs instead of JSON maps](#cloudflare-workers-ai-binding-requires-typed-structs-instead-of-json-maps)
 
-An agent reads the index first. It reads only the rows that the current unit needs.
+## Dedicated decision traits isolate System One models from chat traits
 
-## How to write a learning
+`ModelProvider` and `Model` in `backends/foundation_ai/src/types/base_types.rs` assume conversational inputs (`ModelInteraction`), sampling controls (`ModelParams`), streaming `Vec<Messages>`, and `ToolFormatter`.
+Defining sibling `DecisionProvider`, `DecisionModel`, and `DecisionRouter` traits reuses `AuthProvider`, `ModelId`, `ModelSpec`, `UsageReport`, `ImageContent`, `Ctx`, and `DynNetClient` with zero changes to chat contracts.
 
-Write only a non-obvious finding. If the code or a skill already says it, do not repeat it.
-Write one or two lines. State the cause and the effect. Use an arrow for cause → effect.
-Show a short example only when it makes the finding clearer.
-Link the source, the check, or the commit that proves it.
-Do not write a diary. A learning that does not help a later agent is noise.
+## Linked worktrees require explicit feature flags when llama.cpp submodule is absent
 
-Good: `The key store reads the KEK before it checks the key id → a rotated key can seal with the old KEK.`
+Default features on `foundation_ai` enable `llamacpp`, which fails in `infrastructure/llama-bindings/build.rs` when `tools/llama.cpp` is not initialized in a linked worktree.
+Running `--no-default-features --features multi` and `--no-default-features --features testing-mock` verifies cloud providers and preserves `foundation_ai_agentrpc_dst` compatibility (issue `#1383`).
 
-Bad: `We worked on the key store today.`
+## Cloudflare Workers AI binding requires typed structs instead of JSON maps
 
-## L1
-
-<What we learned. State the cause and the effect. One idea per paragraph.>
-
-<Link the source, the check, or the commit that proves it.>
+`serde_wasm_bindgen` converts `serde_json::Value` maps into JavaScript `Map` objects that Workers AI rejects.
+Story 02 (`BindingClefProvider`) must serialize a typed `ClefBindingInput` struct rather than untyped JSON maps.
