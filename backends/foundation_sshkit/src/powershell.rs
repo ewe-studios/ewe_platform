@@ -24,7 +24,7 @@ pub fn ps_exec(session: &ssh2::Session, script: &str) -> SshKitResult<(String, i
     // Encode as UTF-16LE + Base64 for -EncodedCommand
     let utf16le: Vec<u8> = script
         .encode_utf16()
-        .flat_map(|c| c.to_le_bytes())
+        .flat_map(u16::to_le_bytes)
         .collect();
     let encoded = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &utf16le);
 

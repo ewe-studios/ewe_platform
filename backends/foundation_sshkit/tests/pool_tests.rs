@@ -1,4 +1,6 @@
-//! Unit tests for ConnectionPool.
+//! Unit tests for `ConnectionPool`.
+
+#![cfg(feature = "ssh2")]
 
 use foundation_sshkit::{ConnectionPool, Host};
 use std::sync::Arc;
@@ -18,9 +20,9 @@ fn test_pool_creates_session() {
             // Should be able to get basic server info
             assert!(session.authenticated());
         }
-        Err(_e) => {
+        Err(err) => {
             // Network might be unavailable — test is informational
-            eprintln!("SSH to github.com failed (network?): {_e}");
+            eprintln!("SSH to github.com failed (network?): {err}");
         }
     }
 }
@@ -46,9 +48,7 @@ fn test_pool_get_same_host_twice() {
     let first = pool.get(&host);
     let second = pool.get(&host);
 
-    if first.is_ok() && second.is_ok() {
-        let s1 = first.unwrap();
-        let s2 = second.unwrap();
+    if let (Ok(s1), Ok(s2)) = (first, second) {
         // Both should be opened sessions
         assert!(s1.authenticated());
         assert!(s2.authenticated());
