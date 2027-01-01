@@ -31,6 +31,7 @@ mod group_box;
 mod icon;
 mod image;
 mod input;
+mod input_group;
 mod kbd;
 mod label;
 mod link;

@@ -98,6 +98,9 @@ mod image;
 #[path = "controls/input/live.rs"]
 mod input;
 #[cfg(feature = "server")]
+#[path = "controls/input_group/live.rs"]
+mod input_group;
+#[cfg(feature = "server")]
 #[path = "controls/kbd/live.rs"]
 mod kbd;
 #[cfg(feature = "server")]
