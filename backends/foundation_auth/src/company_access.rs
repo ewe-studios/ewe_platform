@@ -16,8 +16,9 @@ use tracing::{info, instrument, warn};
 
 use crate::server::services::tenant_cedar::{
     evaluate_tenant_policies, is_super_admin, load_active_members, load_tenant_status,
-    render_tenant_policies, sync_tenant_policies, tenant_namespace, upsert_policy_statement,
-    validate_tenant_policies, ActiveMemberPolicy, TENANT_CEDAR_SCHEMA,
+    local_rules_namespace, render_tenant_policies, report_namespace, sync_tenant_policies,
+    tenant_namespace, upsert_policy_statement, validate_tenant_policies, ActiveMemberPolicy,
+    TENANT_CEDAR_SCHEMA,
 };
 use crate::shared::clock::now_millis;
 
@@ -201,6 +202,24 @@ pub trait TenantRoleService: Send + Sync {
 
     /// Suspend a tenant so Cedar forbids tenant app access while preserving memberships.
     async fn suspend_tenant(&self, actor: &AccountId, tenant: &TenantId) -> Result<(), RoleError>;
+
+    /// Reactivate a suspended tenant as `SuperAdmin`.
+    async fn reactivate_tenant(
+        &self,
+        actor: &AccountId,
+        tenant: &TenantId,
+    ) -> Result<(), RoleError>;
+
+    /// Rename a tenant while preserving its immutable [`TenantId`] as `SuperAdmin`.
+    async fn rename_tenant(
+        &self,
+        actor: &AccountId,
+        tenant: &TenantId,
+        new_name: &str,
+    ) -> Result<TenantRecord, RoleError>;
+
+    /// Delete a tenant and automatically revoke any explicit `DelegatedAdmin` whose last tenant was deleted.
+    async fn delete_tenant(&self, actor: &AccountId, tenant: &TenantId) -> Result<(), RoleError>;
 
     /// Appoint the first sole `TenantOwner` for a tenant that has no owner.
     async fn appoint_tenant_owner(
@@ -475,6 +494,184 @@ impl<QS: QueryStore + ?Sized + 'static> TenantRoleService for SqlTenantRoleServi
             .map_err(|e| RoleError::Storage(e.to_string()))?;
 
         info!(tenant = %tenant.as_str(), "suspended tenant while preserving memberships");
+        Ok(())
+    }
+
+    #[instrument(skip(self), fields(actor = %actor.as_str(), tenant = %tenant.as_str()))]
+    async fn reactivate_tenant(
+        &self,
+        actor: &AccountId,
+        tenant: &TenantId,
+    ) -> Result<(), RoleError> {
+        self.require_super_admin(actor).await?;
+        let _ = self.require_tenant_status(tenant).await?;
+
+        let now = now_millis(&self.ctx);
+        let members = load_active_members(self.store.as_ref(), tenant)
+            .await
+            .map_err(RoleError::Storage)?;
+        let policy_text = render_tenant_policies(tenant, TenantStatus::Active, &members);
+        validate_tenant_policies(&policy_text).map_err(|e| RoleError::Storage(e.to_string()))?;
+
+        let version = now.to_string();
+        let ns = tenant_namespace(tenant);
+        let (policy_sql, policy_params) =
+            upsert_policy_statement(&ns, &policy_text, TENANT_CEDAR_SCHEMA, None, &version);
+
+        let statements = vec![
+            (
+                "UPDATE tenants SET status = 'active', updated_at = ? WHERE id = ?".to_string(),
+                vec![
+                    DataValue::Integer(now),
+                    DataValue::Text(tenant.as_str().to_string()),
+                ],
+            ),
+            (policy_sql, policy_params),
+        ];
+
+        self.store
+            .execute_batch_statements(&statements)
+            .await
+            .map_err(|e| RoleError::Storage(e.to_string()))?;
+
+        info!(tenant = %tenant.as_str(), "reactivated tenant");
+        Ok(())
+    }
+
+    #[instrument(skip(self), fields(actor = %actor.as_str(), tenant = %tenant.as_str()))]
+    async fn rename_tenant(
+        &self,
+        actor: &AccountId,
+        tenant: &TenantId,
+        new_name: &str,
+    ) -> Result<TenantRecord, RoleError> {
+        self.require_super_admin(actor).await?;
+        let _ = self.require_tenant_status(tenant).await?;
+
+        let trimmed = new_name.trim();
+        let now = now_millis(&self.ctx);
+        self.store
+            .execute(
+                "UPDATE tenants SET name = ?, updated_at = ? WHERE id = ?",
+                &[
+                    DataValue::Text(trimmed.to_string()),
+                    DataValue::Integer(now),
+                    DataValue::Text(tenant.as_str().to_string()),
+                ],
+            )
+            .await
+            .map_err(|e| RoleError::Storage(e.to_string()))?;
+
+        let mut stream = self
+            .store
+            .query(
+                "SELECT id, subdomain, name, status, created_at, updated_at FROM tenants WHERE id = ?",
+                &[DataValue::Text(tenant.as_str().to_string())],
+            )
+            .await
+            .map_err(|e| RoleError::Storage(e.to_string()))?;
+
+        let Some(row) = stream.next().await else {
+            return Err(RoleError::TenantNotFound);
+        };
+        let row = row.map_err(|e| RoleError::Storage(e.to_string()))?;
+        let id: String = row
+            .get_by_name("id")
+            .map_err(|e| RoleError::Storage(e.to_string()))?;
+        let subdomain: String = row
+            .get_by_name("subdomain")
+            .map_err(|e| RoleError::Storage(e.to_string()))?;
+        let name: String = row
+            .get_by_name("name")
+            .map_err(|e| RoleError::Storage(e.to_string()))?;
+        let status_raw: String = row
+            .get_by_name("status")
+            .map_err(|e| RoleError::Storage(e.to_string()))?;
+        let status = TenantStatus::from_db_str(&status_raw)
+            .ok_or_else(|| RoleError::Storage(format!("unknown status: {status_raw}")))?;
+        let created_at: i64 = row
+            .get_by_name("created_at")
+            .map_err(|e| RoleError::Storage(e.to_string()))?;
+        let updated_at: i64 = row
+            .get_by_name("updated_at")
+            .map_err(|e| RoleError::Storage(e.to_string()))?;
+
+        info!(tenant = %tenant.as_str(), new_name = trimmed, "renamed tenant");
+        Ok(TenantRecord {
+            id: TenantId::new(&id),
+            subdomain,
+            name,
+            status,
+            created_at,
+            updated_at,
+        })
+    }
+
+    #[instrument(skip(self), fields(actor = %actor.as_str(), tenant = %tenant.as_str()))]
+    async fn delete_tenant(&self, actor: &AccountId, tenant: &TenantId) -> Result<(), RoleError> {
+        self.require_super_admin(actor).await?;
+        let _ = self.require_tenant_status(tenant).await?;
+
+        let tid = tenant.as_str().to_string();
+        let ns_tenant = tenant_namespace(tenant);
+        let ns_reports = report_namespace(tenant);
+        let ns_local_rules = local_rules_namespace(tenant);
+
+        let statements = vec![
+            (
+                "DELETE FROM delegated_admin_tenants WHERE tenant_id = ?".to_string(),
+                vec![DataValue::Text(tid.clone())],
+            ),
+            (
+                "DELETE FROM delegated_admins \
+                 WHERE scope_kind = 'tenants' \
+                 AND NOT EXISTS ( \
+                     SELECT 1 FROM delegated_admin_tenants dat \
+                     WHERE dat.user_id = delegated_admins.user_id \
+                 )"
+                .to_string(),
+                Vec::new(),
+            ),
+            (
+                "DELETE FROM tenant_apps WHERE tenant_id = ?".to_string(),
+                vec![DataValue::Text(tid.clone())],
+            ),
+            (
+                "DELETE FROM tenant_invitations WHERE tenant_id = ?".to_string(),
+                vec![DataValue::Text(tid.clone())],
+            ),
+            (
+                "DELETE FROM tenant_memberships WHERE tenant_id = ?".to_string(),
+                vec![DataValue::Text(tid.clone())],
+            ),
+            (
+                "DELETE FROM tenant_owner WHERE tenant_id = ?".to_string(),
+                vec![DataValue::Text(tid.clone())],
+            ),
+            (
+                "DELETE FROM tenant_user_links WHERE tenant_id = ?".to_string(),
+                vec![DataValue::Text(tid.clone())],
+            ),
+            (
+                "DELETE FROM cedar_policies WHERE namespace IN (?, ?, ?)".to_string(),
+                vec![
+                    DataValue::Text(ns_tenant),
+                    DataValue::Text(ns_reports),
+                    DataValue::Text(ns_local_rules),
+                ],
+            ),
+            (
+                "DELETE FROM tenants WHERE id = ?".to_string(),
+                vec![DataValue::Text(tid)],
+            ),
+        ];
+
+        self.store
+            .execute_batch_statements(&statements)
+            .await
+            .map_err(|e| RoleError::Storage(e.to_string()))?;
+
+        info!(tenant = %tenant.as_str(), "deleted tenant and auto-revoked empty explicit delegated admins");
         Ok(())
     }
 

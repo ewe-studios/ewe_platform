@@ -83,6 +83,46 @@ action "view_linked_methods" appliesTo {
     resource: [Tenant]
 };
 
+action "view_members" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
+action "remove_member" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
+action "manage_member_role" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
+action "read_tenant_app" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
+action "create_tenant_app" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
+action "update_tenant_app" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
+action "delete_tenant_app" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
+action "edit_local_rules" appliesTo {
+    principal: [User],
+    resource: [Tenant]
+};
+
 action "access_tenant_app" appliesTo {
     principal: [User],
     resource: [Service]
@@ -110,6 +150,12 @@ pub fn tenant_namespace(tenant: &TenantId) -> String {
 #[must_use]
 pub fn report_namespace(tenant: &TenantId) -> String {
     format!("tenant_reports:{}", tenant.as_str())
+}
+
+/// Cedar namespace prefix for local tenant access rules.
+#[must_use]
+pub fn local_rules_namespace(tenant: &TenantId) -> String {
+    format!("tenant_local_rules:{}", tenant.as_str())
 }
 
 /// Escape a string for safe inclusion inside a Cedar string literal.
@@ -321,7 +367,13 @@ pub async fn sync_tenant_policies<QS: QueryStore + ?Sized>(
         .await?
         .ok_or_else(|| format!("tenant '{}' not found", tenant.as_str()))?;
     let members = load_active_members(store, tenant).await?;
-    let policy_text = render_tenant_policies(tenant, status, &members);
+    let local_rules = load_tenant_local_rules(store, tenant).await?;
+    let mut policy_text = render_tenant_policies(tenant, status, &members);
+    if !local_rules.trim().is_empty() {
+        policy_text.push('\n');
+        policy_text.push_str(&local_rules);
+        policy_text.push('\n');
+    }
     validate_tenant_policies(&policy_text).map_err(|e| e.to_string())?;
 
     let ns = tenant_namespace(tenant);
@@ -592,4 +644,124 @@ pub async fn is_super_admin<QS: QueryStore + ?Sized>(
         Some(Err(e)) => Err(e.to_string()),
         None => Ok(false),
     }
+}
+
+/// Return `true` when `account` is the sole `TenantOwner` of `tenant`.
+///
+/// # Errors
+///
+/// Returns a storage error description if the query fails.
+pub async fn is_tenant_owner<QS: QueryStore + ?Sized>(
+    store: &QS,
+    tenant: &TenantId,
+    account: &AccountId,
+) -> Result<bool, String> {
+    let mut stream = store
+        .query(
+            "SELECT account_id FROM tenant_owner WHERE tenant_id = ?",
+            &[DataValue::Text(tenant.as_str().to_string())],
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+
+    match stream.next().await {
+        Some(Ok(row)) => {
+            let owner_id: String = row.get_by_name("account_id").map_err(|e| e.to_string())?;
+            Ok(owner_id == account.as_str())
+        }
+        Some(Err(e)) => Err(e.to_string()),
+        None => Ok(false),
+    }
+}
+
+/// Load custom local Cedar access rules for `tenant`.
+///
+/// # Errors
+///
+/// Returns a storage error description if the query fails.
+pub async fn load_tenant_local_rules<QS: QueryStore + ?Sized>(
+    store: &QS,
+    tenant: &TenantId,
+) -> Result<String, String> {
+    let ns = local_rules_namespace(tenant);
+    load_existing_policy_text(store, &ns).await
+}
+
+/// Validate and persist custom local Cedar access rules for `tenant`.
+///
+/// # Errors
+///
+/// Returns an error description if validation or persistence fails.
+pub async fn save_tenant_local_rules<QS: QueryStore + ?Sized>(
+    store: &QS,
+    tenant: &TenantId,
+    policy_text: &str,
+    version: &str,
+) -> Result<(), String> {
+    validate_tenant_policies(policy_text).map_err(|e| e.to_string())?;
+    let ns = local_rules_namespace(tenant);
+    let (sql, params) =
+        upsert_policy_statement(&ns, policy_text, TENANT_CEDAR_SCHEMA, None, version);
+    store
+        .execute(&sql, &params)
+        .await
+        .map_err(|e| e.to_string())?;
+    sync_tenant_policies(store, tenant, version).await
+}
+
+/// Render the base Cedar permit policy for an in-scope `DelegatedAdmin` in `tenant`.
+#[must_use]
+pub fn render_delegated_admin_base_policy(tenant: &TenantId, actor: &AccountId) -> String {
+    let uid = escape_cedar_str(actor.as_str());
+    let tid = escape_cedar_str(tenant.as_str());
+    format!(
+        "permit(principal == User::\"{uid}\", action in [\
+         Action::\"view_members\", \
+         Action::\"invite_member\", \
+         Action::\"invite_admin\", \
+         Action::\"remove_member\", \
+         Action::\"manage_member_role\", \
+         Action::\"read_tenant_app\", \
+         Action::\"create_tenant_app\", \
+         Action::\"update_tenant_app\", \
+         Action::\"delete_tenant_app\", \
+         Action::\"view_linked_methods\"], \
+         resource == Tenant::\"{tid}\");\n"
+    )
+}
+
+/// Evaluate whether an in-scope `DelegatedAdmin` may perform `action` on `tenant`
+/// under `tenant`'s local Cedar access rules.
+///
+/// Cedar forbid-overrides-permit semantics ensure any local tenant `forbid` rule
+/// denies the `DelegatedAdmin` action.
+///
+/// # Errors
+///
+/// Returns an error description if loading or evaluating Cedar policies fails.
+#[instrument(skip(store), fields(tenant = %tenant.as_str(), actor = %actor.as_str(), action))]
+pub async fn is_delegated_admin_action_allowed<QS: QueryStore + ?Sized>(
+    store: &QS,
+    tenant: &TenantId,
+    actor: &AccountId,
+    action: &str,
+) -> Result<bool, String> {
+    let mut policy_text = render_delegated_admin_base_policy(tenant, actor);
+    let local_rules = load_tenant_local_rules(store, tenant).await?;
+    if !local_rules.trim().is_empty() {
+        policy_text.push_str(&local_rules);
+        policy_text.push('\n');
+    }
+    let engine = CedarEngine::from_str(TENANT_CEDAR_SCHEMA, &policy_text)
+        .map_err(|e| e.to_string())?;
+    let request = CedarRequest::builder()
+        .principal_str("User", actor.as_str())
+        .map_err(|e| e.to_string())?
+        .action_str("Action", action)
+        .map_err(|e| e.to_string())?
+        .resource_str("Tenant", tenant.as_str())
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(engine.is_authorized(&request).is_allowed())
 }

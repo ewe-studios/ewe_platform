@@ -1,18 +1,18 @@
 # Progress
 
-Updated: 2026-12-31
+Updated: 2027-01-01
 
 ## Active unit
 
 This workbench jointly owns `foundation_auth` and `foundation_secrets`.
 Waves 1 through 4 are merged into `master` via Pull Request (PR) `#3064`.
 Waves 5 through 9 are merged into `origin/foundation_auth` and open in PR `#3090`.
-Wave 10 local implementation, issue `#3080`, and Wave 11 scenario parity and documentation checks are complete on `origin/foundation_auth`.
+Wave 10 local implementation, issue `#3080`, Wave 11 scenario parity and documentation checks, and `DelegatedAdmin` (Gap C) are complete on `origin/foundation_auth`.
 
 ## Current step
 
-Local implementation and verification for Wave 10 and Wave 11 checks are complete.
-The workbench waits on owner decisions for Gap C and Gap D and live Cloudflare deployment inputs.
+`DelegatedAdmin` (Gap C) implementation and live verification are complete (`142/142` live `multitenancy_specs`, `7/7` parity feature files, `0` doc problems).
+The workbench waits on live Cloudflare deployment inputs.
 
 ## What we were working on
 
@@ -39,10 +39,17 @@ The workbench waits on owner decisions for Gap C and Gap D and live Cloudflare d
   - Never modify or delete `~/.userenv`; `foundation-secrets import-env` reads it in read-only mode only.
   - Active Cloudflare Account ID is `88ed2dbb1a668225d78a1fac7fc34d40`, and active Cloudflare Email Sending sender is `auth@ewetumo.com`.
 
+- **Gap C — Delegated multi-tenant administrator (`DelegatedAdmin`) (approved)**:
+  - **Scope**: `SuperAdmin` assigns `DelegatedAdmin` to one tenant, several tenants, or all tenants, and updates, lists, or revokes assignments.
+  - **Tenant boundary**: Inside assigned active tenants, `DelegatedAdmin` views members, invites or removes `Member` and `Admin`, manages `Member` and `Admin` roles, and reads, creates, updates, or deletes tenant apps while each tenant's local access rules govern actions inside that tenant.
+  - **Denials and boundaries**: Denied outside assigned scope and inside suspended tenants. Cannot self-escalate, edit local tenant access rules, access the instance administration app, grant, update, list, or revoke `DelegatedAdmin` or `SuperAdmin`, harm `TenantOwner`, `SuperAdmin`, or a peer `DelegatedAdmin`, or perform `SuperAdmin`-only actions (platform setup, signing keys, secrets vault, global identity providers, create, delete, suspend, or reactivate tenants, or appoint or transfer `TenantOwner`). Non-`SuperAdmin` users cannot grant, update, list, or revoke `DelegatedAdmin`.
+  - **Release placement**: Release 01 (Story `02-company-access`), implemented with Cedar policies plus local tenant memberships.
+- **Gap D — Release 02 boundary (approved)**:
+  - Phone sign-in and enterprise compliance evidence move to Release 02 (outside Release 01).
+
 ## Open decisions (confirm with owner before implementing)
 
-- **Gap C (Delegated multi-tenant administrator, `GOAL.md#L20-L23`)**: Confirm whether delegated administrator scope (one tenant, several tenants, or `all_tenants`) uses Cedar policies plus local tenant memberships and ships in Release 01.
-- **Gap D (Release boundary)**: Confirm release placement for phone sign-in and enterprise compliance evidence.
+None.
 
 ## Done
 
@@ -102,12 +109,14 @@ The workbench waits on owner decisions for Gap C and Gap D and live Cloudflare d
   - Fixed all broken links in `checks/03-scenario-parity/check.md` and `research/01-external-auth-and-secrets-research.md`: `checks/02-docs/check.py` passes (`55` files, `0` problems).
   - Removed `Background:` blocks and inline `rust` code fences from Stories `02` and `03` feature files, removed `Deref` usage from multitenancy specs, split Stories `02` and `03` into per-feature acceptance sources, and added all 9 missing Story `00` `#[scenario]` methods: `checks/03-scenario-parity/check.py` passes (`6` feature files, `0` problems).
   - Verified live `multitenancy_specs` (`72/72` passing) and `cargo clippy -p foundation_auth --features server-test --all-targets -- -D warnings` (zero warnings).
+- Gap C (`DelegatedAdmin` multi-tenant administration):
+  - Added database migration `032` (`0025` SQLite, `0005` PostgreSQL) creating `delegated_admins`, `delegated_admin_tenants`, and `tenant_apps`.
+  - Implemented `DelegatedAdminService` and `SqlDelegatedAdminService`, tenant lifecycle rename, delete auto-revocation, and reactivation, local Cedar access rules, and Hypertext Transfer Protocol (HTTP) routes.
+  - Added all 70 executable `#[scenario]` tests in `backends/foundation_auth/tests/multitenancy/story_02_delegated_admin.rs` backed by real SQLite, Cedar, and `SimulatedClock`.
+  - Verified `142/142` live `multitenancy_specs`, `7/7` parity feature files (`0` problems), `57` documentation files (`0` problems), Clippy zero warnings, WebAssembly (Wasm) check, and `foundation_db` migration suites.
+  - Logged pre-existing `foundation_db` test warning as issue `#3102` (`severity: low`).
 
 ## What is left to do and what we will do
-
-### Owner decisions
-1. Confirm Gap C (delegated multi-tenant administrator scope) with the owner and update affected stories and plans if included in Release 01.
-2. Confirm Gap D (release placement for phone sign-in and enterprise compliance) with the owner.
 
 ### Live Cloudflare deployment and verification
 1. Deploy the three-Worker hybrid stack via `ewe_sandbox deploy` once live deployment inputs are supplied: `PLATFORM_SETUP_SECRET`, `PLATFORM_OWNER_EMAIL`, `SESSION_SIGNING_SECRET`, `TOTP_ENCRYPTION_KEY`, real D1 `database_id`, deployed `auth-core` script and URL wiring, and social OAuth credentials for Google, Facebook, and X.
@@ -117,17 +126,18 @@ The workbench waits on owner decisions for Gap C and Gap D and live Cloudflare d
 
 ## Blockers
 
-- Owner confirmation on Gap C (delegated multi-tenant administrator scope) and Gap D (release placement for phone sign-in and enterprise compliance).
 - Live Cloudflare deployment inputs for `ewe_sandbox deploy`: `PLATFORM_SETUP_SECRET`, `PLATFORM_OWNER_EMAIL`, `SESSION_SIGNING_SECRET`, `TOTP_ENCRYPTION_KEY`, real D1 `database_id`, deployed `auth-core` script and URL wiring, and social OAuth credentials for Google, Facebook, and X.
 - Live Cloudflare Access inputs for `backends/foundation_ai_js_providers/examples/cloudflare_worker`: `OPENAI_API_KEY`, `GEMINI_API_KEY`, and `--host ai-providers` registration or target host choice.
 - Live desktop and mobile browser checks, live `auth@ewetumo.com` email check, and `letsagent story verify` and `story close --verified` for Stories `00`, `02`, and `03` (blocked until live deployment completes).
 
 ## Last check report
 
-- Check: Wave 11 documentation, scenario parity, Clippy, and live `multitenancy_specs` verification
+- Check: `DelegatedAdmin` (Gap C) documentation, scenario parity, Clippy, WebAssembly (Wasm), database migrations, and live `multitenancy_specs` verification
 - Result: pass
 - Evidence:
-  - `python3 -B .workbenches/foundation_auth/checks/02-docs/check.py .workbenches/foundation_auth` exits `0` (`checked 55 files; 0 problems`).
-  - `checks/03-scenario-parity/check.py .workbenches/foundation_auth` exits `0` (`checked 6 feature files; 0 problems`).
+  - `python3 -B .workbenches/foundation_auth/checks/02-docs/check.py .workbenches/foundation_auth` exits `0` (`checked 57 files; 0 problems`).
+  - `checks/03-scenario-parity/check.py .workbenches/foundation_auth` exits `0` (`checked 7 feature files; 0 problems`).
   - `cargo clippy -p foundation_auth --features server-test --all-targets -- -D warnings` exits `0` with zero warnings.
-  - `cargo test -p foundation_auth --test multitenancy_specs --features server-test` exits `0` (`72 passed; 0 failed; 0 ignored`).
+  - `cargo test -p foundation_auth --profile uat --test multitenancy_specs --features server-test` exits `0` (`142 passed; 0 failed; 0 ignored`).
+  - `cargo check -p foundation_auth --target wasm32-unknown-unknown --no-default-features --features "server,wasm,webauthn"` exits `0`.
+  - `cargo test -p foundation_db --test schema_migrations --test migration_tests --test migrations` exits `0`.

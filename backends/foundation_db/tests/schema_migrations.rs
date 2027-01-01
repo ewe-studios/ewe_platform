@@ -22,7 +22,7 @@ use foundation_db::{
 #[test]
 fn test_migrations_defined() {
     assert_ne!(MIGRATIONS.len(), 0);
-    assert_eq!(MIGRATIONS.len(), 31);
+    assert_eq!(MIGRATIONS.len(), 32);
     for migration in MIGRATIONS {
         assert!(
             !migration.sql.trim().is_empty(),
@@ -78,6 +78,10 @@ fn test_multitenancy_migration_present() {
     assert!(
         ids.contains(&"031_create_multitenancy_tables"),
         "031_create_multitenancy_tables must be registered"
+    );
+    assert!(
+        ids.contains(&"032_create_delegated_admins_tables"),
+        "032_create_delegated_admins_tables must be registered"
     );
 }
 
@@ -166,7 +170,7 @@ async fn db_core_applies_cleanly_on_turso() {
         .run_async(&EmptyFs, &store)
         .await
         .unwrap();
-    assert_eq!(summary.applied.len(), 31);
+    assert_eq!(summary.applied.len(), 32);
 
     let tables = store
         .query(
@@ -247,7 +251,7 @@ async fn multitenancy_tables_and_constraints_apply_on_turso() {
         .run_async(&EmptyFs, &store)
         .await
         .unwrap();
-    assert_eq!(summary.applied.len(), 31);
+    assert_eq!(summary.applied.len(), 32);
 
     let expected_tables = [
         "super_admin",
@@ -257,6 +261,9 @@ async fn multitenancy_tables_and_constraints_apply_on_turso() {
         "tenant_memberships",
         "tenant_invitations",
         "cedar_policies",
+        "delegated_admins",
+        "delegated_admin_tenants",
+        "tenant_apps",
     ];
     for table in expected_tables {
         let rows = store

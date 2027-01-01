@@ -29,6 +29,7 @@ async fn old_rate_limit_table_is_rebuilt() {
             && m.id != "029_create_passkeys"
             && m.id != "030_add_oauth_client_allowed_audiences"
             && m.id != "031_create_multitenancy_tables"
+            && m.id != "032_create_delegated_admins_tables"
     }) {
         if migration.id == "016_create_oauth_clients" {
             store.execute_batch(migration.sql).await.unwrap();
@@ -60,8 +61,8 @@ async fn old_rate_limit_table_is_rebuilt() {
         .unwrap();
     assert_eq!(
         summary.applied.len(),
-        5,
-        "only 027, 028, 029, 030, and 031 should be pending"
+        6,
+        "only 027, 028, 029, 030, 031, and 032 should be pending"
     );
 
     // The documented columns must now exist: an insert with all of them
