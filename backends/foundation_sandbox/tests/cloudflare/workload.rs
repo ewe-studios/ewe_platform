@@ -406,6 +406,7 @@ fn worker_receipt_verifies_module_boundaries_before_becoming_available() {
     request.manifest.worker = Some(WorkerWorkload {
         project: caller.project().clone(),
         name: request.requirements.name.clone(),
+        script_name: None,
         tool,
         source_sha256: "b".repeat(64),
         sandboxfile_sha256: request.manifest.sandboxfile_sha256.clone(),

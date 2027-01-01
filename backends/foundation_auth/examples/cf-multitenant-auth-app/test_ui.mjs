@@ -83,17 +83,17 @@ async function runUiTests() {
   }
 
   try {
-    // 0. Static check: wrangler.toml must never hold secret values and must define pointer vars.
-    const wranglerRaw = fs.readFileSync(path.join(__dirname, 'wrangler.toml'), 'utf8');
-    assert.ok(!/^\s*PLATFORM_SETUP_SECRET\s*=/m.test(wranglerRaw), 'wrangler.toml must not define PLATFORM_SETUP_SECRET');
-    assert.ok(!/^\s*PLATFORM_OWNER_EMAIL\s*=/m.test(wranglerRaw), 'wrangler.toml must not define PLATFORM_OWNER_EMAIL');
-    assert.ok(!wranglerRaw.includes(SETUP_SECRET), 'wrangler.toml must not contain hardcoded secret');
-    assert.ok(wranglerRaw.includes('SECRETS_ENVIRONMENT = "prod"'));
-    assert.ok(wranglerRaw.includes('SECRETS_VAULT_NAME = "auth-prod"'));
-    assert.ok(wranglerRaw.includes('SECRETS_SETUP_SECRET_KEY = "bootstrap/PLATFORM_SETUP_SECRET"'));
-    assert.ok(wranglerRaw.includes('SECRETS_OWNER_EMAIL_KEY = "bootstrap/PLATFORM_OWNER_EMAIL"'));
+    // 0. Static check: Sandboxfile must never hold secret values and must define pointer vars.
+    const sandboxfileRaw = fs.readFileSync(path.join(__dirname, 'Sandboxfile'), 'utf8');
+    assert.ok(!/^\s*(?:ENV|VAR)\s+PLATFORM_SETUP_SECRET\b/m.test(sandboxfileRaw), 'Sandboxfile must not define PLATFORM_SETUP_SECRET');
+    assert.ok(!/^\s*(?:ENV|VAR)\s+PLATFORM_OWNER_EMAIL\b/m.test(sandboxfileRaw), 'Sandboxfile must not define PLATFORM_OWNER_EMAIL');
+    assert.ok(!sandboxfileRaw.includes(SETUP_SECRET), 'Sandboxfile must not contain hardcoded secret');
+    assert.ok(sandboxfileRaw.includes('ENV SECRETS_ENVIRONMENT=prod'));
+    assert.ok(sandboxfileRaw.includes('ENV SECRETS_VAULT_NAME=auth-prod'));
+    assert.ok(sandboxfileRaw.includes('ENV SECRETS_SETUP_SECRET_KEY=bootstrap/PLATFORM_SETUP_SECRET'));
+    assert.ok(sandboxfileRaw.includes('ENV SECRETS_OWNER_EMAIL_KEY=bootstrap/PLATFORM_OWNER_EMAIL'));
     for (const forbiddenSecret of ['GOOGLE_CLIENT_SECRET', 'FACEBOOK_CLIENT_SECRET', 'X_CLIENT_SECRET']) {
-      assert.ok(!wranglerRaw.includes(forbiddenSecret), `wrangler.toml must not contain ${forbiddenSecret}`);
+      assert.ok(!sandboxfileRaw.includes(forbiddenSecret), `Sandboxfile must not contain ${forbiddenSecret}`);
     }
 
     // 0b. Before SuperAdmin exists: GET /auth/v1/magic-link/verify?token=abc -> 302 /setup?magic_token=abc (never 404).

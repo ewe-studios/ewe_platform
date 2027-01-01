@@ -1,1 +1,12 @@
 FROM ewe/Cloudflare:0.5.0
+NAME cf-hybrid-auth-core
+COMPATIBILITY_DATE 2026-05-12
+MAIN build/worker/shim.mjs
+ENV EMAIL_FROM=auth@ewetumo.com
+ENV SECRETS_ENVIRONMENT=prod
+BIND D1 DB d2b4bc04-bfa4-4ddf-934f-ddf3673d2507
+BIND SEND_EMAIL SEND_EMAIL
+BIND DO AUTH_STATE AuthStateDo
+BIND DO VAULT_REGISTRY VaultRegistryDo
+BIND DO SECRETS_VAULT_DO SecretsVaultDo
+MIGRATE v1 sqlite AuthStateDo VaultRegistryDo SecretsVaultDo

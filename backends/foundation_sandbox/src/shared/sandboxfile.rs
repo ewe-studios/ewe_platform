@@ -13,6 +13,7 @@
 //! `#` is a comment. A `RUN` line that ends with `<<WORD` takes the lines that
 //! follow, up to a line that is exactly `WORD`, as its script.
 
+use std::collections::BTreeMap;
 use std::num::NonZeroU16;
 use std::path::{Path, PathBuf};
 
@@ -138,10 +139,14 @@ pub enum EweCloudflareConfig {
 /// Inline `ewe/Cloudflare` directives extracted from a `Sandboxfile`.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct EweCloudflareInlineConfig {
+    /// The optional explicit Cloudflare Worker script name.
+    pub name: Option<String>,
     /// The declared compatibility date (`YYYY-MM-DD`).
     pub compatibility_date: Option<String>,
     /// The relative Worker entry path inside the build context.
     pub main: Option<PathBuf>,
+    /// Plain-text Worker variables from `ENV` and `VAR` instructions.
+    pub vars: BTreeMap<String, String>,
     /// All `BIND DO` directives in file order.
     pub bindings: Vec<DurableObjectBind>,
     /// All `BIND D1` directives in file order.
@@ -204,6 +209,8 @@ pub enum StepKind {
     Cmd(Vec<String>),
     /// A service port that deployment can publish.
     Expose(NonZeroU16),
+    /// The explicit Cloudflare Worker script name.
+    Name(String),
     /// The Cloudflare Worker compatibility date (`YYYY-MM-DD`).
     CompatibilityDate(String),
     /// The relative path of the Worker entry module inside the build context.
@@ -218,6 +225,13 @@ pub enum StepKind {
     BindSendEmail(SendEmailBind),
     /// One Durable Object migration for an `ewe/Cloudflare` Worker.
     Migrate(DurableObjectMigrate),
+    /// One plain-text variable for an `ewe/Cloudflare` Worker.
+    Var {
+        /// The variable name.
+        key: String,
+        /// The variable value.
+        value: String,
+    },
     /// The relative path of a Cloudflare configuration file inside the build context.
     Config(String),
 }
@@ -336,12 +350,23 @@ impl Sandboxfile {
                 StepKind::Config(path) => {
                     return Some(EweCloudflareConfig::ConfigFile(PathBuf::from(path)));
                 }
+                StepKind::Name(name) => {
+                    inline.name = Some(name.clone());
+                    has_inline = true;
+                }
                 StepKind::CompatibilityDate(date) => {
                     inline.compatibility_date = Some(date.clone());
                     has_inline = true;
                 }
                 StepKind::Main(path) => {
                     inline.main = Some(PathBuf::from(path));
+                    has_inline = true;
+                }
+                StepKind::Env { key, value } => {
+                    inline.vars.insert(key.clone(), value.clone());
+                }
+                StepKind::Var { key, value } => {
+                    inline.vars.insert(key.clone(), value.clone());
                     has_inline = true;
                 }
                 StepKind::BindDo(bind) => {
@@ -429,6 +454,7 @@ fn print_step(step: &Step) -> String {
             format!("CMD {json}\n")
         }
         StepKind::Expose(port) => format!("EXPOSE {port}\n"),
+        StepKind::Name(name) => format!("NAME {name}\n"),
         StepKind::CompatibilityDate(date) => format!("COMPATIBILITY_DATE {date}\n"),
         StepKind::Main(path) => format!("MAIN {}\n", quote_token(path)),
         StepKind::BindDo(bind) => match &bind.script_name {
@@ -480,6 +506,9 @@ fn print_step(step: &Step) -> String {
                 .collect::<Vec<_>>()
                 .join(" ");
             format!("MIGRATE {} {kind} {classes}\n", quote_token(&migration.tag))
+        }
+        StepKind::Var { key, value } => {
+            format!("VAR {key}={}\n", quote_value(value))
         }
         StepKind::Config(path) => format!("CONFIG {}\n", quote_token(path)),
     }
@@ -647,6 +676,7 @@ enum EweCloudflareMode {
     Unset,
     Config,
     Inline {
+        seen_name: bool,
         seen_compatibility_date: bool,
         seen_main: bool,
     },
@@ -669,6 +699,7 @@ impl EweCloudflareMode {
                 "a Worker receives requests on its declared route",
             )),
             "CONFIG" => self.parse_config_step(rest, line.number),
+            "NAME" => self.parse_name_step(rest, line.number),
             "COMPATIBILITY_DATE" => self.parse_compatibility_date_step(rest, line.number),
             "MAIN" => self.parse_main_step(rest, line.number),
             "BIND" => {
@@ -678,6 +709,10 @@ impl EweCloudflareMode {
             "MIGRATE" => {
                 self.enter_inline("MIGRATE", line.number)?;
                 parse_migrate(rest, line.number)
+            }
+            "VAR" => {
+                self.enter_inline("VAR", line.number)?;
+                parse_var(rest, line.number)
             }
             "ADD" => parse_add(rest, line.number, true),
             "ENV" => parse_env(rest, line.number),
@@ -694,6 +729,7 @@ impl EweCloudflareMode {
             )),
             Self::Unset => {
                 *self = Self::Inline {
+                    seen_name: false,
                     seen_compatibility_date: false,
                     seen_main: false,
                 };
@@ -715,6 +751,17 @@ impl EweCloudflareMode {
                 parse_config(rest, line)
             }
         }
+    }
+
+    fn parse_name_step(&mut self, rest: &str, line: u32) -> SandboxResult<StepKind> {
+        self.enter_inline("NAME", line)?;
+        if let Self::Inline { seen_name, .. } = self {
+            if *seen_name {
+                return Err(invalid(line, "the build file has more than one NAME"));
+            }
+            *seen_name = true;
+        }
+        parse_name(rest, line)
     }
 
     fn parse_compatibility_date_step(&mut self, rest: &str, line: u32) -> SandboxResult<StepKind> {
@@ -788,7 +835,7 @@ fn parse_wrangler_recipe(lines: &[LogicalLine], limits: &BuildLimits) -> Sandbox
                     "a Worker receives requests on its declared route",
                 ));
             }
-            "CONFIG" | "COMPATIBILITY_DATE" | "MAIN" | "BIND" | "MIGRATE" => {
+            "CONFIG" | "NAME" | "COMPATIBILITY_DATE" | "MAIN" | "BIND" | "MIGRATE" | "VAR" => {
                 return Err(invalid(
                     line.number,
                     format!("{upper} is only valid with FROM ewe/Cloudflare:<version>"),
@@ -841,7 +888,7 @@ fn parse_image_or_program_recipe(
                     "the build file has more than one FROM",
                 ));
             }
-            "CONFIG" | "COMPATIBILITY_DATE" | "MAIN" | "BIND" | "MIGRATE" => {
+            "CONFIG" | "NAME" | "COMPATIBILITY_DATE" | "MAIN" | "BIND" | "MIGRATE" | "VAR" => {
                 return Err(invalid(
                     line.number,
                     format!("{upper} is only valid with FROM ewe/Cloudflare:<version>"),
@@ -944,6 +991,35 @@ fn parse_cmd(rest: &str, line: u32) -> SandboxResult<StepKind> {
         ));
     }
     Ok(StepKind::Cmd(argv))
+}
+
+/// Checks that `value` is a valid Cloudflare Worker script name.
+pub(crate) fn is_valid_worker_script_name(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 63
+        && !value.starts_with('-')
+        && !value.ends_with('-')
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+}
+
+/// Parses a `NAME <script-name>` instruction.
+fn parse_name(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let mut words = Words::new(rest);
+    let Some(name) = words.next() else {
+        return Err(invalid(line, "NAME needs a Worker script name"));
+    };
+    if words.next().is_some() {
+        return Err(invalid(line, "NAME takes one Worker script name"));
+    }
+    if !is_valid_worker_script_name(&name) {
+        return Err(invalid(
+            line,
+            "NAME must use 1 to 63 lowercase letters, digits, or hyphens without outer hyphens",
+        ));
+    }
+    Ok(StepKind::Name(name))
 }
 
 /// Parses a `COMPATIBILITY_DATE <YYYY-MM-DD>` instruction.
@@ -1314,6 +1390,41 @@ fn parse_env(rest: &str, line: u32) -> SandboxResult<StepKind> {
     })
 }
 
+/// Parses a `VAR` instruction in `KEY=value` or `KEY value` form.
+fn parse_var(rest: &str, line: u32) -> SandboxResult<StepKind> {
+    let trimmed = rest.trim_start();
+    if trimmed.is_empty() {
+        return Err(invalid(line, "VAR needs KEY=value or KEY value"));
+    }
+    let eq_pos = trimmed.find('=');
+    let ws_pos = trimmed.find(char::is_whitespace);
+    let (key, raw_value) = match (eq_pos, ws_pos) {
+        (Some(eq), None) => (&trimmed[..eq], trimmed[eq + 1..].trim_end()),
+        (Some(eq), Some(ws)) if eq < ws => (&trimmed[..eq], trimmed[eq + 1..].trim_end()),
+        (_, Some(ws)) => {
+            let value = trimmed[ws..].trim();
+            if value.is_empty() {
+                return Err(invalid(line, "VAR needs KEY=value or KEY value"));
+            }
+            (&trimmed[..ws], value)
+        }
+        (None, None) => {
+            return Err(invalid(line, "VAR needs KEY=value or KEY value"));
+        }
+    };
+    if key.is_empty() {
+        return Err(invalid(line, "the VAR key is empty"));
+    }
+    if key.contains(char::is_whitespace) {
+        return Err(invalid(line, "the VAR key contains a space"));
+    }
+    let value = unquote_value(raw_value);
+    Ok(StepKind::Var {
+        key: key.to_string(),
+        value,
+    })
+}
+
 /// Parses an `ADD` instruction.
 fn parse_add(rest: &str, line: u32, worker_build: bool) -> SandboxResult<StepKind> {
     let mut words = Words::new(rest);
@@ -1590,13 +1701,13 @@ fn unescape(value: &str) -> String {
     out
 }
 
-/// The canonical `ENV` value: quoted only when it needs quotes.
+/// The canonical `ENV` or `VAR` value: quoted only when it needs quotes.
 fn quote_value(value: &str) -> String {
     let needs_quotes = value.is_empty()
         || value.trim() != value
-        || value
-            .chars()
-            .any(|character| matches!(character, '"' | '\\' | '#' | '\n' | '\r'));
+        || value.chars().any(|character| {
+            character.is_whitespace() || matches!(character, '"' | '\\' | '#' | '\n' | '\r')
+        });
     if needs_quotes {
         quote_token(value)
     } else {

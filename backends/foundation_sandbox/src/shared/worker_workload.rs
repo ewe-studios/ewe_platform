@@ -15,6 +15,9 @@ pub struct WorkerWorkload {
     pub project: HostIdentity,
     /// The workload name within the project's namespace.
     pub name: SlaveName,
+    /// The optional explicit Cloudflare Worker script name from the recipe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script_name: Option<String>,
     /// The recipe's exact build tool selection.
     pub tool: WorkerBase,
     /// The digest of the source snapshot used to prepare these modules.
@@ -121,6 +124,36 @@ impl WorkerPublicationDestination {
         Ok(Self {
             account: host.account().to_owned(),
             script,
+            address,
+        })
+    }
+
+    /// Derive a candidate for an explicit Worker script name, or fall back to the receipt-derived name.
+    ///
+    /// # Errors
+    /// Rejects an invalid script name or an endpoint or binding that does not match the plane.
+    pub fn for_receipt_with_name(
+        host: &PersonalHostKey,
+        project: &HostIdentity,
+        endpoint: &str,
+        receipt: &SandboxId,
+        script_name: Option<&str>,
+    ) -> crate::shared::error::SandboxResult<Self> {
+        let Some(script) = script_name else {
+            return Self::for_receipt(host, project, endpoint, receipt);
+        };
+        if !crate::shared::sandboxfile::is_valid_worker_script_name(script) {
+            return Err(crate::shared::error::SandboxError::InvalidSpec {
+                field: "worker.script_name".into(),
+                reason: "Worker script name must use 1 to 63 lowercase letters, digits, or hyphens without outer hyphens".into(),
+            }
+            .into());
+        }
+        let subdomain = Self::verify_plane(host, project, endpoint)?;
+        let address = format!("https://{script}.{subdomain}.workers.dev");
+        Ok(Self {
+            account: host.account().to_owned(),
+            script: script.to_owned(),
             address,
         })
     }

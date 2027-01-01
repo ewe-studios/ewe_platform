@@ -101,6 +101,7 @@ fn workload(bytes: &[u8], tool: WorkerBase) -> WorkerWorkload {
     WorkerWorkload {
         project: identity('a'),
         name: "web".parse().unwrap(),
+        script_name: None,
         tool,
         source_sha256: "c".repeat(64),
         sandboxfile_sha256: "d".repeat(64),

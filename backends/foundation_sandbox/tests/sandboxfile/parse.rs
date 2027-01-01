@@ -470,10 +470,12 @@ fn parses_and_prints_ewe_cloudflare_config_file_mode() {
 #[test]
 fn rejects_mixing_config_and_inline_ewe_cloudflare_directives() {
     let inline_lines = [
+        "NAME cf-multitenant-auth-app",
         "COMPATIBILITY_DATE 2025-05-01",
         "MAIN build/worker/shim.mjs",
         "BIND DO PROMISE_SERVER PromiseServerDo",
         "MIGRATE v1 sqlite PromiseServerDo",
+        "VAR APP_ENV=production",
     ];
     for directive in inline_lines {
         let config_first =
@@ -500,10 +502,12 @@ fn rejects_ewe_cloudflare_directives_on_other_bases() {
     ];
     let directives = [
         "CONFIG cloudflare.toml",
+        "NAME cf-multitenant-auth-app",
         "COMPATIBILITY_DATE 2025-05-01",
         "MAIN build/worker/shim.mjs",
         "BIND DO PROMISE_SERVER PromiseServerDo",
         "MIGRATE v1 sqlite PromiseServerDo",
+        "VAR APP_ENV=production",
     ];
     for base in bases {
         for directive in directives {
@@ -599,4 +603,93 @@ BIND SEND_EMAIL TEAM_EMAIL alice@example.com bob@example.com
     .contains("cannot be combined with CONFIG"));
     assert!(reason("FROM alpine:3.22\nBIND SEND_EMAIL SEND_EMAIL\n")
         .contains("only valid with FROM ewe/Cloudflare:<version>"));
+}
+
+#[test]
+fn parses_and_prints_ewe_cloudflare_inline_vars() {
+    use foundation_sandbox::shared::sandboxfile::EweCloudflareConfig;
+    use std::collections::BTreeMap;
+
+    let source = "\
+FROM ewe/Cloudflare:0.5.0
+COMPATIBILITY_DATE 2026-05-12
+MAIN build/worker/shim.mjs
+ENV APP_MODE=production
+ENV TENANT_NAME=\"Acme Corp\"
+VAR REGION=us-east
+VAR DISPLAY_NAME \"Auth Control Plane\"
+VAR EMPTY \"\"
+VAR EQUALS x=y
+";
+    let recipe = Sandboxfile::parse(source).expect("inline ENV and VAR recipe parses");
+    let printed = recipe.print();
+    assert_eq!(
+        printed,
+        "\
+FROM ewe/Cloudflare:0.5.0
+COMPATIBILITY_DATE 2026-05-12
+MAIN build/worker/shim.mjs
+ENV APP_MODE=production
+ENV TENANT_NAME=\"Acme Corp\"
+VAR REGION=us-east
+VAR DISPLAY_NAME=\"Auth Control Plane\"
+VAR EMPTY=\"\"
+VAR EQUALS=x=y
+"
+    );
+    let reparsed = Sandboxfile::parse(&printed).expect("canonical printed recipe reparses");
+    assert_eq!(reparsed, recipe);
+
+    let Some(EweCloudflareConfig::Inline(inline)) = recipe.ewe_cloudflare_config() else {
+        panic!("expected inline ewe/Cloudflare configuration");
+    };
+    let expected_vars = BTreeMap::from([
+        ("APP_MODE".to_string(), "production".to_string()),
+        ("DISPLAY_NAME".to_string(), "Auth Control Plane".to_string()),
+        ("EMPTY".to_string(), String::new()),
+        ("EQUALS".to_string(), "x=y".to_string()),
+        ("REGION".to_string(), "us-east".to_string()),
+        ("TENANT_NAME".to_string(), "Acme Corp".to_string()),
+    ]);
+    assert_eq!(inline.vars, expected_vars);
+
+    assert!(reason("FROM ewe/Cloudflare:0.5.0\nVAR\n").contains("KEY=value or KEY value"));
+    assert!(reason("FROM ewe/Cloudflare:0.5.0\nVAR NOVALUE\n").contains("KEY=value or KEY value"));
+    assert!(reason("FROM ewe/Cloudflare:0.5.0\nVAR =value\n").contains("VAR key is empty"));
+}
+
+#[test]
+fn parses_and_validates_ewe_cloudflare_name() {
+    use foundation_sandbox::shared::sandboxfile::EweCloudflareConfig;
+
+    let source = "\
+FROM ewe/Cloudflare:0.5.0
+NAME cf-multitenant-auth-app
+COMPATIBILITY_DATE 2026-05-12
+MAIN build/index.js
+";
+    let recipe = Sandboxfile::parse(source).expect("NAME recipe parses");
+    assert_eq!(recipe.print(), source);
+    let Some(EweCloudflareConfig::Inline(inline)) = recipe.ewe_cloudflare_config() else {
+        panic!("expected inline ewe/Cloudflare configuration");
+    };
+    assert_eq!(inline.name.as_deref(), Some("cf-multitenant-auth-app"));
+
+    assert!(
+        reason("FROM ewe/Cloudflare:0.5.0\nNAME a\nNAME b\n").contains("more than one NAME")
+    );
+    for invalid in [
+        "NAME",
+        "NAME a b",
+        "NAME UpperCase",
+        "NAME -leading",
+        "NAME trailing-",
+        "NAME bad_underscore",
+        &format!("NAME {}", "a".repeat(64)),
+    ] {
+        assert!(
+            Sandboxfile::parse(&format!("FROM ewe/Cloudflare:0.5.0\n{invalid}\n")).is_err(),
+            "expected invalid NAME to fail: {invalid}"
+        );
+    }
 }

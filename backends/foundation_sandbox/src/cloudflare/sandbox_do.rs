@@ -898,7 +898,13 @@ impl SandboxService for WorkloadStageService {
             {
                 return Err(SandboxError::Unauthorized.into());
             }
-            let destination = super::worker_destination(&self.env, self.owner.project(), &self.id)?;
+            let script_name = begin
+                .manifest
+                .worker
+                .as_ref()
+                .and_then(|manifest| manifest.script_name.as_deref());
+            let destination =
+                super::worker_destination(&self.env, self.owner.project(), &self.id, script_name)?;
             Ok::<_, foundation_errstacks::ErrorTrace<SandboxError>>(Some(destination))
         })
         .await
@@ -1178,7 +1184,12 @@ impl WorkloadActivationService {
         if &manifest.project != self.owner.project() {
             return Err(SandboxError::Unauthorized.into());
         }
-        let destination = super::worker_destination(&self.env, self.owner.project(), &self.id)?;
+        let destination = super::worker_destination(
+            &self.env,
+            self.owner.project(),
+            &self.id,
+            manifest.script_name.as_deref(),
+        )?;
         if publication.address != destination.address || publication.deployment.is_empty() {
             return Err(SandboxError::Unauthorized.into());
         }
@@ -1246,8 +1257,16 @@ impl WorkloadActivationService {
             match (&candidate, &publication) {
                 (None, None) if receipt.worker_destination.is_none() => {}
                 (Some(candidate), Some(publication)) => {
-                    let expected =
-                        super::worker_destination(&self.env, self.owner.project(), &self.id)?;
+                    let expected = super::worker_destination(
+                        &self.env,
+                        self.owner.project(),
+                        &self.id,
+                        receipt
+                            .worker_destination
+                            .as_ref()
+                            .map(|dest| dest.script.as_str())
+                            .filter(|script| !script.starts_with("ewe-wl-")),
+                    )?;
                     if candidate.receipt != self.id
                         || candidate.project != *self.owner.project()
                         || receipt.worker_destination.as_ref() != Some(&expected)

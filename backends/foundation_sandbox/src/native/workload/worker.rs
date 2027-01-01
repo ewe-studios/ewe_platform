@@ -96,16 +96,37 @@ impl<'a> PublicationScope<'a> {
         receipt: &SandboxId,
         supplied: &WorkerPublicationDestination,
     ) -> Result<(), NamedHostError> {
+        self.check_destination_for_script(receipt, supplied, None)
+    }
+
+    fn check_destination_for_script(
+        &self,
+        receipt: &SandboxId,
+        supplied: &WorkerPublicationDestination,
+        script_name: Option<&str>,
+    ) -> Result<(), NamedHostError> {
         let expected = WorkerPublicationDestination::for_receipt(
             self.host,
             self.project,
             self.endpoint,
             receipt,
         )?;
-        if supplied != &expected {
-            return Err(NamedHostError::Sandbox(SandboxError::Unauthorized));
+        if supplied == &expected {
+            return Ok(());
         }
-        Ok(())
+        if let Some(script) = script_name {
+            let named = WorkerPublicationDestination::for_receipt_with_name(
+                self.host,
+                self.project,
+                self.endpoint,
+                receipt,
+                Some(script),
+            )?;
+            if supplied == &named {
+                return Ok(());
+            }
+        }
+        Err(NamedHostError::Sandbox(SandboxError::Unauthorized))
     }
 }
 
@@ -247,7 +268,7 @@ pub(super) async fn deploy_worker(
         .as_ref()
         .filter(|_| receipt.worker_publication.is_none())
         .ok_or(NamedHostError::Sandbox(SandboxError::Unauthorized))?;
-    scope.check_destination(&id, destination)?;
+    scope.check_destination_for_script(&id, destination, prepared.modules.script_name())?;
     record_step(
         ctx,
         TaskStep::Publish,

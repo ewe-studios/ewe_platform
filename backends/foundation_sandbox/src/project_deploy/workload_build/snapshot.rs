@@ -16,8 +16,9 @@ use sha2::{Digest, Sha256};
 use crate::native::workload::PreparedWorkerUpload;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::sandboxfile::{
-    D1Bind, DurableObjectBind, DurableObjectMigrate, EweCloudflareConfig,
-    EweCloudflareInlineConfig, MigrationKind, Sandboxfile, SendEmailBind, ServiceBind, WorkerBase,
+    is_valid_worker_script_name, D1Bind, DurableObjectBind, DurableObjectMigrate,
+    EweCloudflareConfig, EweCloudflareInlineConfig, MigrationKind, Sandboxfile, SendEmailBind,
+    ServiceBind, WorkerBase,
 };
 use crate::shared::worker_workload::WorkerPublicationTarget;
 
@@ -28,10 +29,14 @@ use super::{
 
 #[derive(Deserialize)]
 struct CloudflareWorkerConfig {
+    #[serde(default)]
+    name: Option<String>,
     main: PathBuf,
     compatibility_date: String,
     #[serde(default)]
     cpu_ms: Option<u32>,
+    #[serde(default)]
+    vars: BTreeMap<String, toml::Value>,
     #[serde(default)]
     bindings: Vec<Binding>,
     #[serde(default)]
@@ -335,6 +340,23 @@ fn parse_inline_send_email_bindings(entries: Vec<SendEmailBind>) -> Vec<Binding>
         .collect()
 }
 
+fn parse_inline_var_bindings(
+    vars: BTreeMap<String, String>,
+) -> Result<Vec<Binding>, DeployError> {
+    let mut bindings = Vec::with_capacity(vars.len());
+    for (name, value) in vars {
+        if name.trim().is_empty() || name != name.trim() {
+            return Err(DeployError::InvalidPlan {
+                field: "vars".into(),
+                reason: "each Worker variable name must be non-empty without outer whitespace"
+                    .into(),
+            });
+        }
+        bindings.push(Binding::PlainText { name, value });
+    }
+    Ok(bindings)
+}
+
 fn parse_inline_bindings(entries: Vec<DurableObjectBind>) -> Result<Vec<Binding>, DeployError> {
     let mut bindings = Vec::with_capacity(entries.len());
     for entry in entries {
@@ -426,7 +448,7 @@ async fn load_ewe_config_file_plan(
     config_path: &Path,
     target: &WorkerPublicationTarget,
     limit: usize,
-) -> Result<DeploymentPlan, DeployError> {
+) -> Result<(DeploymentPlan, Option<String>), DeployError> {
     let bytes = read_small(files, snapshot.join(config_path), limit)
         .await
         .map_err(|_| DeployError::InvalidPlan {
@@ -442,14 +464,29 @@ async fn load_ewe_config_file_plan(
             field: config_path.display().to_string(),
             reason: format!("the Cloudflare configuration file is invalid: {error}"),
         })?;
+    let explicit_name = match config.name {
+        Some(name) => {
+            if !is_valid_worker_script_name(&name) {
+                return Err(DeployError::InvalidPlan {
+                    field: "name".into(),
+                    reason: "Worker script name must use 1 to 63 lowercase letters, digits, or hyphens without outer hyphens".into(),
+                });
+            }
+            Some(name)
+        }
+        None => None,
+    };
     let mut bindings = config.bindings;
     bindings.extend(parse_d1_bindings(config.d1_databases)?);
     bindings.extend(parse_service_bindings(config.services)?);
     bindings.extend(parse_send_email_bindings(config.send_email));
+    bindings.extend(parse_var_bindings(config.vars)?);
     let migrations = parse_migrations(config.migrations)?;
     let plan = DeploymentPlan {
         worker: WorkerDeployment {
-            name: target.name.to_string(),
+            name: explicit_name
+                .clone()
+                .unwrap_or_else(|| target.name.to_string()),
             main: config.main,
             compatibility_date: config.compatibility_date,
             cpu_ms: config.cpu_ms,
@@ -461,13 +498,25 @@ async fn load_ewe_config_file_plan(
         secrets: Vec::new(),
     };
     validate(&plan)?;
-    Ok(plan)
+    Ok((plan, explicit_name))
 }
 
 fn build_ewe_inline_plan(
     inline: EweCloudflareInlineConfig,
     target: &WorkerPublicationTarget,
-) -> Result<DeploymentPlan, DeployError> {
+) -> Result<(DeploymentPlan, Option<String>), DeployError> {
+    let explicit_name = match inline.name {
+        Some(name) => {
+            if !is_valid_worker_script_name(&name) {
+                return Err(DeployError::InvalidPlan {
+                    field: "Sandboxfile".into(),
+                    reason: "Worker script name must use 1 to 63 lowercase letters, digits, or hyphens without outer hyphens".into(),
+                });
+            }
+            Some(name)
+        }
+        None => None,
+    };
     let main = inline.main.ok_or_else(|| DeployError::InvalidPlan {
         field: "Sandboxfile".into(),
         reason: "inline ewe/Cloudflare configuration requires MAIN <relative-path>".into(),
@@ -483,10 +532,13 @@ fn build_ewe_inline_plan(
     bindings.extend(parse_inline_d1_bindings(inline.d1_bindings)?);
     bindings.extend(parse_inline_service_bindings(inline.service_bindings)?);
     bindings.extend(parse_inline_send_email_bindings(inline.send_email_bindings));
+    bindings.extend(parse_inline_var_bindings(inline.vars)?);
     let migrations = parse_inline_migrations(inline.migrations)?;
     let plan = DeploymentPlan {
         worker: WorkerDeployment {
-            name: target.name.to_string(),
+            name: explicit_name
+                .clone()
+                .unwrap_or_else(|| target.name.to_string()),
             main,
             compatibility_date,
             cpu_ms: None,
@@ -498,7 +550,7 @@ fn build_ewe_inline_plan(
         secrets: Vec::new(),
     };
     validate(&plan)?;
-    Ok(plan)
+    Ok((plan, explicit_name))
 }
 
 async fn load_ewe_plan(
@@ -507,7 +559,7 @@ async fn load_ewe_plan(
     recipe: &[u8],
     target: &WorkerPublicationTarget,
     limit: usize,
-) -> Result<DeploymentPlan, DeployError> {
+) -> Result<(DeploymentPlan, Option<String>), DeployError> {
     let text = std::str::from_utf8(recipe).map_err(|_| DeployError::InvalidPlan {
         field: "Sandboxfile".into(),
         reason: "the Sandboxfile is not valid UTF-8".into(),
@@ -527,7 +579,8 @@ async fn load_ewe_plan(
                 .await
                 .is_ok()
             {
-                load_wrangler_plan(files, snapshot, target, limit).await
+                let plan = load_wrangler_plan(files, snapshot, target, limit).await?;
+                Ok((plan, None))
             } else {
                 Err(DeployError::InvalidPlan {
                     field: "Sandboxfile".into(),
@@ -561,7 +614,7 @@ pub async fn build_project_worker(
         limits.max_message_bytes,
     )
     .await?;
-    let plan = match &target.tool {
+    let (plan, explicit_name) = match &target.tool {
         WorkerBase::Ewe(_) => {
             load_ewe_plan(
                 &files,
@@ -572,11 +625,12 @@ pub async fn build_project_worker(
             )
             .await?
         }
-        WorkerBase::Wrangler(_) => {
-            load_wrangler_plan(&files, &snapshot, &target, limits.max_message_bytes).await?
-        }
+        WorkerBase::Wrangler(_) => (
+            load_wrangler_plan(&files, &snapshot, &target, limits.max_message_bytes).await?,
+            None,
+        ),
     };
-    let prepared = match &target.tool {
+    let mut prepared = match &target.tool {
         WorkerBase::Ewe(version) => {
             resolve_relative_cargo_paths(&files, project, &snapshot, limits.max_message_bytes)
                 .await?;
@@ -604,6 +658,7 @@ pub async fn build_project_worker(
             .await?
         }
     };
+    prepared.script_name = explicit_name;
     let described = prepared
         .describe(&files, target, source_sha256, &recipe, build_limits)
         .await?;
