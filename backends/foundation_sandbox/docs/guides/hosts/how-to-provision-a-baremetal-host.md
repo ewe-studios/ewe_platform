@@ -44,7 +44,7 @@ When `--target-ssh-port` differs from `--port`, `ewe_sandbox` runs a dual-port m
 
 1. Verify key-based SSH login on port `22`.
 2. Open port `5600/tcp` in the host firewall while keeping port `22/tcp` open.
-3. Write the `sshd` drop-in `/etc/ssh/sshd_config.d/99-ewe-hardening.conf` for ports `22` and `5600`.
+3. Write the `sshd` drop-in `/etc/ssh/sshd_config.d/00-ewe-hardening.conf` for ports `22` and `5600`.
    If `ssh.socket` is active, also write `/etc/systemd/system/ssh.socket.d/override.conf` for `0.0.0.0` and `[::]` on both ports.
 4. Validate the configuration with `sshd -t` and reload or restart SSH.
 5. Verify a fresh key-only SSH login on port `5600` before closing port `22`.
@@ -224,12 +224,12 @@ gcloud compute snapshots delete ewe-github-runner-spot-clean --quiet
 
 ## Cleanup and rollback
 
-If `sshd -t` fails during provisioning, `ewe_sandbox` removes `/etc/ssh/sshd_config.d/99-ewe-hardening.conf` and `/etc/systemd/system/ssh.socket.d/override.conf` automatically before reload.
+If `sshd -t` fails during provisioning, `ewe_sandbox` removes `/etc/ssh/sshd_config.d/00-ewe-hardening.conf` and `/etc/systemd/system/ssh.socket.d/override.conf` automatically before reload.
 
 To undo changes manually on the **target host**:
 
 ```sh
-sudo rm -f /etc/ssh/sshd_config.d/99-ewe-hardening.conf
+sudo rm -f /etc/ssh/sshd_config.d/00-ewe-hardening.conf
 sudo rm -f /etc/systemd/system/ssh.socket.d/override.conf
 sudo systemctl daemon-reload
 sudo sshd -t && sudo systemctl reload-or-restart ssh

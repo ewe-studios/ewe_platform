@@ -22,12 +22,15 @@ tracing.workspace = true
 ssh2-config = "0.10"
 dirs = "5"
 base64 = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+sha1 = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
 
 [features]
 default = ["ssh2", "cli"]
 ssh2 = ["dep:ssh2", "dep:base64"]
 cli = []
-sunset = ["dep:sunset", "dep:base64"]
+sunset = ["dep:sunset", "dep:base64", "dep:hmac", "dep:sha1", "dep:zeroize"]
 
 [dev-dependencies]
 tempfile.workspace = true

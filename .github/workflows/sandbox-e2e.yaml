@@ -125,17 +125,40 @@ jobs:
           LINUX='["ubuntu-latest"]'
           KVM='["ubuntu-latest"]'
           if [ "$GCLOUD_READY" = "1" ]; then
+            STARTED=0
             STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
-            echo "Runner VM $VM ($ZONE) status: $STATUS"
+            echo "Runner VM $VM ($ZONE) initial status: $STATUS"
+            if [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
+              STARTED=1
+              if gcloud compute instances start "$VM" --zone="$ZONE"; then
+                STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+                echo "Runner VM $VM ($ZONE) status after start: $STATUS"
+              else
+                echo "Failed to start runner VM $VM; falling back to ubuntu-latest"
+                STATUS="START_FAILED"
+              fi
+            fi
+            if [ "$STATUS" = "PROVISIONING" ] || [ "$STATUS" = "STAGING" ]; then
+              STARTED=1
+              deadline=$((SECONDS + 90))
+              while [ "$SECONDS" -lt "$deadline" ]; do
+                sleep 5
+                STATUS=$(gcloud compute instances describe "$VM" --zone="$ZONE" --format="value(status)" 2>/dev/null || echo "UNKNOWN")
+                echo "Runner VM $VM ($ZONE) status: $STATUS"
+                if [ "$STATUS" = "RUNNING" ]; then
+                  break
+                fi
+                if [ "$STATUS" != "PROVISIONING" ] && [ "$STATUS" != "STAGING" ]; then
+                  break
+                fi
+              done
+            fi
             if [ "$STATUS" = "RUNNING" ]; then
+              if [ "$STARTED" = "1" ]; then
+                sleep 20
+              fi
               LINUX='["self-hosted","linux","x64","ewe-linux"]'
               KVM='["self-hosted","linux","x64","ewe-kvm"]'
-            elif [ "$STATUS" = "TERMINATED" ] || [ "$STATUS" = "STOPPED" ]; then
-              if gcloud compute instances start "$VM" --zone="$ZONE"; then
-                sleep 25
-                LINUX='["self-hosted","linux","x64","ewe-linux"]'
-                KVM='["self-hosted","linux","x64","ewe-kvm"]'
-              fi
             fi
           fi
           echo "Selected linux_runner=$LINUX kvm_runner=$KVM"
@@ -158,6 +181,7 @@ jobs:
           submodules: false
 
       - name: Enable /dev/kvm and /dev/net/tun permissions
+        if: runner.environment == 'github-hosted'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -168,21 +192,30 @@ jobs:
             sudo mknod /dev/net/tun c 10 200
           fi
           sudo chmod 666 /dev/net/tun
+
+      - name: Verify /dev/kvm and /dev/net/tun readiness
+        run: |
           # The tests must open both devices. A missing device fails the job
           # here, before any build.
           test -c /dev/kvm
           test -r /dev/kvm
           test -w /dev/kvm
           test -c /dev/net/tun
+          test -r /dev/net/tun
+          test -w /dev/net/tun
           ls -l /dev/kvm /dev/net/tun
 
       # The Firecracker guest network makes a user and network namespace without
       # root (spec 92, feature 02, task T11). Ubuntu 24.04 restricts
-      # unprivileged user namespaces through AppArmor; the runner enables them.
+      # unprivileged user namespaces through AppArmor; hosted runners enable them.
       - name: Allow unprivileged user namespaces
+        if: runner.environment == 'github-hosted'
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
+
+      - name: Verify unprivileged user namespaces
+        run: |
           unshare -Urn true
           echo "unprivileged user and network namespaces work"
 
@@ -294,16 +327,19 @@ jobs:
         run: |
           version="${{ steps.firecracker.outputs.version }}"
           sha="${{ steps.firecracker.outputs.sha }}"
-          mkdir -p .cache
+          mkdir -p .cache "$RUNNER_TEMP/firecracker-unpack" "$RUNNER_TEMP/firecracker-bin"
           if [ ! -f .cache/firecracker.tgz ]; then
             url="https://github.com/firecracker-microvm/firecracker/releases/download/v${version}/firecracker-v${version}-x86_64.tgz"
             curl -fsSL "$url" -o .cache/firecracker.tgz
           fi
           echo "$sha  .cache/firecracker.tgz" | sha256sum -c -
-          tar -xzf .cache/firecracker.tgz -C /tmp
-          sudo install "/tmp/release-v${version}-x86_64/firecracker-v${version}-x86_64" \
-            /usr/local/bin/firecracker
-          firecracker --version
+          tar -xzf .cache/firecracker.tgz -C "$RUNNER_TEMP/firecracker-unpack"
+          install -m 0755 \
+            "$RUNNER_TEMP/firecracker-unpack/release-v${version}-x86_64/firecracker-v${version}-x86_64" \
+            "$RUNNER_TEMP/firecracker-bin/firecracker"
+          "$RUNNER_TEMP/firecracker-bin/firecracker" --version
+          echo "$RUNNER_TEMP/firecracker-bin" >> "$GITHUB_PATH"
+          echo "EWE_FIRECRACKER=$RUNNER_TEMP/firecracker-bin/firecracker" >> "$GITHUB_ENV"
 
       - name: Install mise
         uses: jdx/mise-action@v5.7.1
@@ -336,7 +372,6 @@ jobs:
           # Every microVM test must run. A skip fails the job.
           EWE_SANDBOX_E2E_REQUIRED: "1"
           EWE_SANDBOX_SLAVE: ${{ github.workspace }}/target/sandbox/agent_sandbox-x86_64
-          EWE_FIRECRACKER: /usr/local/bin/firecracker
           EWE_FIRECRACKER_NET: ${{ github.workspace }}/target/uat/agent_sandbox
         run: |
           set -euo pipefail
@@ -522,12 +557,23 @@ jobs:
         with:
           submodules: false
 
-      - name: Install build dependencies
+      - name: Install host build packages
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential ca-certificates curl debootstrap e2fsprogs \
             flex libelf-dev libssl-dev ubuntu-keyring wget xz-utils
+
+      - name: Verify host build packages
+        if: runner.environment != 'github-hosted'
+        run: |
+          for tool in bc bison curl debootstrap mke2fs flex gcc wget xz; do
+            command -v "$tool" >/dev/null || { echo "missing required host tool: $tool" >&2; exit 1; }
+          done
+
+      - name: Install the pinned toolchain
+        run: |
           toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
           rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
@@ -617,22 +663,27 @@ jobs:
         with:
           submodules: false
 
-      - name: Enable Linux guest devices
+      - name: Configure Linux guest devices
+        if: runner.environment == 'github-hosted'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          test -c /dev/kvm
-          test -r /dev/kvm && test -w /dev/kvm
           if [ ! -e /dev/net/tun ]; then
             sudo mkdir -p /dev/net
             sudo mknod /dev/net/tun c 10 200
           fi
           sudo chmod 666 /dev/net/tun
-          test -c /dev/net/tun
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
+
+      - name: Verify Linux guest devices
+        run: |
+          test -c /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          test -c /dev/net/tun
+          test -r /dev/net/tun && test -w /dev/net/tun
           unshare -Urn true
 
       - name: Download the exact build artifact
@@ -661,21 +712,27 @@ jobs:
         with:
           submodules: false
 
-      - name: Enable Linux guest devices
+      - name: Configure Linux guest devices
+        if: runner.environment == 'github-hosted'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           sudo udevadm settle
-          test -c /dev/kvm
-          python3 -c 'import os; os.close(os.open("/dev/kvm", os.O_RDWR))'
           if [[ ! -e /dev/net/tun ]]; then
             sudo mkdir -p /dev/net
             sudo mknod /dev/net/tun c 10 200
           fi
           sudo chmod a+rw /dev/net/tun
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Verify Linux guest devices
+        run: |
+          test -c /dev/kvm
+          python3 -c 'import os; os.close(os.open("/dev/kvm", os.O_RDWR))'
+          test -c /dev/net/tun
+          test -r /dev/net/tun && test -w /dev/net/tun
           unshare -Urn true
 
       - name: Install stable Rust and the pinned protoc
@@ -696,13 +753,24 @@ jobs:
           "$dir/bin/protoc" --version
           echo "$dir/bin" >> "$GITHUB_PATH"
 
-      - name: Build the reader example
-        id: guest-image
+      - name: Install host build packages
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc binutils bison clang cpio e2fsprogs flex gcc libelf-dev libseccomp-dev \
             libssl-dev lld make musl-tools uidmap xz-utils
+
+      - name: Verify host build packages
+        if: runner.environment != 'github-hosted'
+        run: |
+          for tool in bc bison clang cpio mke2fs flex gcc lld make musl-gcc newuidmap xz; do
+            command -v "$tool" >/dev/null || { echo "missing required host tool: $tool" >&2; exit 1; }
+          done
+
+      - name: Build the reader example
+        id: guest-image
+        run: |
           test -f "$(gcc -print-file-name=libseccomp.so)"
           test -f "$(gcc -print-file-name=libseccomp.a)"
           export EWE_SANDBOX_CONFIG_DIR="$RUNNER_TEMP/agent-demo/build-config"
@@ -723,6 +791,8 @@ jobs:
           docker run --rm -i \
             --mount "type=bind,source=$source,target=/repo,readonly" \
             --mount "type=bind,source=$bundle,target=/bundle" \
+            --env HOST_UID="$(id -u)" \
+            --env HOST_GID="$(id -g)" \
             --workdir /repo ewestudios/ewe-platform-ci@sha256:bd8be317652fdca5df0deb7b6d4e1c7768b75a2a220dfd9cf2fbce1c0f27e7f7 bash -s <<'BUILD'
           set -euo pipefail
           apt-get update
@@ -731,8 +801,8 @@ jobs:
           mkdir -p "$(dirname "$config")"
           printf '\n[build]\ntarget-dir = "/tmp/ewe-target"\n' >> "$config"
           ci/sandbox-agent-demo/build-kernel.sh libkrun x86_64 /bundle
+          chown -R "$HOST_UID:$HOST_GID" /bundle
           BUILD
-          sudo chown -R "$(id -u):$(id -g)" "$bundle"
 
       - name: Boot and check two Firecracker agent services
         run: |

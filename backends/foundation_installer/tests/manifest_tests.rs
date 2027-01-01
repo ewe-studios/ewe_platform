@@ -365,4 +365,52 @@ fn systemd_manifest_rejects_invalid_kill_mode_and_groups() {
         }
         other => panic!("expected parse error for supplementary_groups, got {other:?}"),
     }
+
+    let unknown_kill_mode = r#"{
+        "manifest_version": 1,
+        "entries": [{
+            "name": "github-runner",
+            "version": "2.323.0",
+            "source": { "kind": "cargo", "crate": "x" },
+            "deploy": { "kind": "systemd", "kill_mode": "unknown" }
+        }]
+    }"#;
+    match Manifest::parse(unknown_kill_mode) {
+        Err(InstallError::Parse(faults)) => {
+            assert_eq!(faults[0].path, "/entries/0/deploy/kill_mode");
+        }
+        other => panic!("expected parse error for unknown kill_mode, got {other:?}"),
+    }
+
+    let relative_working_dir = r#"{
+        "manifest_version": 1,
+        "entries": [{
+            "name": "github-runner",
+            "version": "2.323.0",
+            "source": { "kind": "cargo", "crate": "x" },
+            "deploy": { "kind": "systemd", "working_dir": "opt/runner" }
+        }]
+    }"#;
+    match Manifest::parse(relative_working_dir) {
+        Err(InstallError::Parse(faults)) => {
+            assert_eq!(faults[0].path, "/entries/0/deploy/working_dir");
+        }
+        other => panic!("expected parse error for relative working_dir, got {other:?}"),
+    }
+
+    let relative_env_file = r#"{
+        "manifest_version": 1,
+        "entries": [{
+            "name": "github-runner",
+            "version": "2.323.0",
+            "source": { "kind": "cargo", "crate": "x" },
+            "deploy": { "kind": "systemd", "environment_file": "etc/runner.env" }
+        }]
+    }"#;
+    match Manifest::parse(relative_env_file) {
+        Err(InstallError::Parse(faults)) => {
+            assert_eq!(faults[0].path, "/entries/0/deploy/environment_file");
+        }
+        other => panic!("expected parse error for relative environment_file, got {other:?}"),
+    }
 }

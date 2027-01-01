@@ -2,6 +2,8 @@
 //!
 //! Every limit and default sits on its configuration struct with builder methods.
 
+use std::fmt;
+use std::net::IpAddr;
 use std::path::PathBuf;
 
 use foundation_sshkit::Host;
@@ -10,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{BaremetalError, BaremetalResult};
 
 /// Connection settings for a target bare-metal Linux host.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct BaremetalTarget {
     /// Target hostname or Internet Protocol (IP) address.
     pub host: String,
@@ -23,6 +25,7 @@ pub struct BaremetalTarget {
     /// Private SSH identity file paths used for authentication.
     pub key_paths: Vec<PathBuf>,
     /// Optional initial password used only before key-based login is active.
+    #[serde(default, skip_serializing)]
     pub password: Option<String>,
     /// Public SSH keys to install in the remote `authorized_keys` file.
     pub authorized_public_keys: Vec<String>,
@@ -32,6 +35,21 @@ pub struct BaremetalTarget {
     /// Maximum number of standard error bytes kept in command error messages.
     /// Defaults to `4096` bytes.
     pub max_error_stderr_bytes: usize,
+}
+
+impl fmt::Debug for BaremetalTarget {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("BaremetalTarget")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("user", &self.user)
+            .field("key_paths", &self.key_paths)
+            .field("password", &self.password.as_ref().map(|_| "[REDACTED]"))
+            .field("authorized_public_keys", &self.authorized_public_keys)
+            .field("use_sudo", &self.use_sudo)
+            .field("max_error_stderr_bytes", &self.max_error_stderr_bytes)
+            .finish()
+    }
 }
 
 impl BaremetalTarget {
@@ -219,7 +237,8 @@ pub struct SshHardeningConfig {
     /// Defaults to `3` (Mozilla OpenSSH guidelines).
     pub max_auth_tries: u8,
     /// Managed drop-in configuration path on the remote host.
-    /// Defaults to `"/etc/ssh/sshd_config.d/99-ewe-hardening.conf"`.
+    /// Defaults to `"/etc/ssh/sshd_config.d/00-ewe-hardening.conf"` so it
+    /// precedes Ubuntu cloud-init drop-ins under OpenSSH first-match-wins rules.
     pub drop_in_path: String,
     /// Managed systemd `ssh.socket` override path on hosts using socket activation.
     /// Defaults to `"/etc/systemd/system/ssh.socket.d/override.conf"`.
@@ -235,7 +254,7 @@ impl Default for SshHardeningConfig {
             kbd_interactive_authentication: false,
             pubkey_authentication: true,
             max_auth_tries: 3,
-            drop_in_path: "/etc/ssh/sshd_config.d/99-ewe-hardening.conf".to_owned(),
+            drop_in_path: "/etc/ssh/sshd_config.d/00-ewe-hardening.conf".to_owned(),
             ssh_socket_override_path: "/etc/systemd/system/ssh.socket.d/override.conf".to_owned(),
         }
     }
@@ -457,9 +476,18 @@ pub struct FirewallConfig {
     /// Default outgoing policy.
     /// Defaults to [`FirewallDefault::Allow`].
     pub default_outgoing: FirewallDefault,
+    /// Default forwarding policy for `nftables` `chain forward`.
+    /// Defaults to [`FirewallDefault::Allow`] so Docker containers and microVM
+    /// bridges or TAP devices can forward traffic.
+    #[serde(default = "default_forward_policy")]
+    pub forward_policy: FirewallDefault,
     /// Managed nftables ruleset file path.
     /// Defaults to `"/etc/nftables.conf"`.
     pub nftables_config_path: String,
+}
+
+const fn default_forward_policy() -> FirewallDefault {
+    FirewallDefault::Allow
 }
 
 impl Default for FirewallConfig {
@@ -471,6 +499,7 @@ impl Default for FirewallConfig {
             allowed_ports: Vec::new(),
             default_incoming: FirewallDefault::Deny,
             default_outgoing: FirewallDefault::Allow,
+            forward_policy: FirewallDefault::Allow,
             nftables_config_path: "/etc/nftables.conf".to_owned(),
         }
     }
@@ -509,6 +538,13 @@ impl FirewallConfig {
     #[must_use]
     pub fn with_nftables_config_path(mut self, path: impl Into<String>) -> Self {
         self.nftables_config_path = path.into();
+        self
+    }
+
+    /// Set the default forwarding policy for `nftables` `chain forward`.
+    #[must_use]
+    pub fn with_forward_policy(mut self, policy: FirewallDefault) -> Self {
+        self.forward_policy = policy;
         self
     }
 
@@ -556,6 +592,10 @@ pub struct HostPrereqsConfig {
     /// Path to the managed KVM udev rules file.
     /// Defaults to `"/etc/udev/rules.d/99-kvm4all.rules"`.
     pub kvm_udev_rule_path: String,
+    /// Octal permission mode written to the managed KVM udev rule.
+    /// Defaults to `"0660"` with `GROUP="kvm"`.
+    #[serde(default = "default_kvm_udev_mode")]
+    pub kvm_udev_mode: String,
     /// Verify that `/dev/kvm` exists when `true`.
     /// Defaults to `true`.
     pub require_kvm: bool,
@@ -571,6 +611,38 @@ pub struct HostPrereqsConfig {
     /// Install and enable `unattended-upgrades` when `true`.
     /// Defaults to `true`.
     pub enable_unattended_upgrades: bool,
+    /// Install native C/Rust build toolchain packages when `true`.
+    /// Defaults to `false`.
+    #[serde(default)]
+    pub install_build_toolchain: bool,
+    /// Debian `apt-get` packages installed when `install_build_toolchain` is `true`.
+    #[serde(default = "default_build_toolchain_packages")]
+    pub build_toolchain_packages: Vec<String>,
+    /// Optional POSIX user name for whom to install `rustup` (minimal profile).
+    /// Defaults to `None`.
+    #[serde(default)]
+    pub install_rustup_for_user: Option<String>,
+}
+
+fn default_kvm_udev_mode() -> String {
+    "0660".to_owned()
+}
+
+fn default_build_toolchain_packages() -> Vec<String> {
+    vec![
+        "build-essential".to_owned(),
+        "pkg-config".to_owned(),
+        "protobuf-compiler".to_owned(),
+        "cmake".to_owned(),
+        "clang".to_owned(),
+        "libclang-dev".to_owned(),
+        "musl-tools".to_owned(),
+        "libssl-dev".to_owned(),
+        "git".to_owned(),
+        "python3".to_owned(),
+        "unzip".to_owned(),
+        "zip".to_owned(),
+    ]
 }
 
 impl Default for HostPrereqsConfig {
@@ -578,6 +650,7 @@ impl Default for HostPrereqsConfig {
         Self {
             configure_kvm_udev: true,
             kvm_udev_rule_path: "/etc/udev/rules.d/99-kvm4all.rules".to_owned(),
+            kvm_udev_mode: default_kvm_udev_mode(),
             require_kvm: true,
             require_tun: true,
             apt_packages: vec![
@@ -587,6 +660,9 @@ impl Default for HostPrereqsConfig {
             ],
             install_docker: true,
             enable_unattended_upgrades: true,
+            install_build_toolchain: false,
+            build_toolchain_packages: default_build_toolchain_packages(),
+            install_rustup_for_user: None,
         }
     }
 }
@@ -603,6 +679,13 @@ impl HostPrereqsConfig {
     #[must_use]
     pub fn with_kvm_udev_rule_path(mut self, path: impl Into<String>) -> Self {
         self.kvm_udev_rule_path = path.into();
+        self
+    }
+
+    /// Set the octal permission mode for the managed KVM udev rule (for example, `"0660"` or `"0666"`).
+    #[must_use]
+    pub fn with_kvm_udev_mode(mut self, mode: impl Into<String>) -> Self {
+        self.kvm_udev_mode = mode.into();
         self
     }
 
@@ -641,29 +724,57 @@ impl HostPrereqsConfig {
         self
     }
 
-    /// Validate prerequisite paths and package names.
+    /// Enable or disable installation of native build toolchain packages.
+    #[must_use]
+    pub fn with_install_build_toolchain(mut self, enabled: bool) -> Self {
+        self.install_build_toolchain = enabled;
+        self
+    }
+
+    /// Replace the configured native build toolchain `apt-get` package list.
+    #[must_use]
+    pub fn with_build_toolchain_packages(mut self, packages: Vec<String>) -> Self {
+        self.build_toolchain_packages = packages;
+        self
+    }
+
+    /// Configure an optional POSIX user name to install `rustup` (minimal profile) for.
+    #[must_use]
+    pub fn with_install_rustup_for_user(mut self, user: impl Into<String>) -> Self {
+        self.install_rustup_for_user = Some(user.into());
+        self
+    }
+
+    /// Validate prerequisite paths, package names, and user names.
     ///
     /// # Errors
-    /// Returns [`BaremetalError::InvalidConfig`] when a path or package name is invalid.
+    /// Returns [`BaremetalError::InvalidConfig`] when a path, package name, or user name is invalid.
     pub fn validate(&self) -> BaremetalResult<()> {
-        if self.configure_kvm_udev
-            && (self.kvm_udev_rule_path.trim().is_empty()
-                || !self.kvm_udev_rule_path.starts_with('/'))
-        {
-            return Err(BaremetalError::InvalidConfig {
-                reason: "kvm_udev_rule_path must be an absolute path".to_owned(),
-            });
-        }
-        for pkg in &self.apt_packages {
-            if pkg.is_empty()
-                || !pkg
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'+' | b'_'))
+        if self.configure_kvm_udev {
+            if self.kvm_udev_rule_path.trim().is_empty()
+                || !self.kvm_udev_rule_path.starts_with('/')
             {
                 return Err(BaremetalError::InvalidConfig {
-                    reason: format!("invalid apt package name: {pkg}"),
+                    reason: "kvm_udev_rule_path must be an absolute path".to_owned(),
                 });
             }
+            let mode = self.kvm_udev_mode.trim();
+            if !(3..=4).contains(&mode.len())
+                || !mode.bytes().all(|b| (b'0'..=b'7').contains(&b))
+            {
+                return Err(BaremetalError::InvalidConfig {
+                    reason: format!("invalid kvm_udev_mode: {}", self.kvm_udev_mode),
+                });
+            }
+        }
+        for pkg in &self.apt_packages {
+            validate_apt_package_name(pkg)?;
+        }
+        for pkg in &self.build_toolchain_packages {
+            validate_apt_package_name(pkg)?;
+        }
+        if let Some(user) = &self.install_rustup_for_user {
+            validate_posix_username(user)?;
         }
         Ok(())
     }
@@ -742,16 +853,65 @@ impl BaremetalProvisionConfig {
     }
 }
 
+fn validate_apt_package_name(pkg: &str) -> BaremetalResult<()> {
+    if pkg.is_empty()
+        || pkg.starts_with('-')
+        || !pkg
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'+' | b'_'))
+    {
+        return Err(BaremetalError::InvalidConfig {
+            reason: format!("invalid apt package name: {pkg}"),
+        });
+    }
+    Ok(())
+}
+
+fn validate_posix_username(user: &str) -> BaremetalResult<()> {
+    let bytes = user.as_bytes();
+    if bytes.is_empty()
+        || bytes.len() > 32
+        || !(bytes[0].is_ascii_alphabetic() || bytes[0] == b'_')
+        || !bytes
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+    {
+        return Err(BaremetalError::InvalidConfig {
+            reason: format!("invalid POSIX user name: {user}"),
+        });
+    }
+    Ok(())
+}
+
 fn validate_cidr_token(cidr: &str) -> BaremetalResult<()> {
     let trimmed = cidr.trim();
-    if trimmed.is_empty()
-        || !trimmed
-            .bytes()
-            .all(|b| b.is_ascii_hexdigit() || matches!(b, b'.' | b':' | b'/'))
-    {
+    if trimmed.is_empty() {
         return Err(BaremetalError::InvalidConfig {
             reason: format!("invalid CIDR address: {cidr}"),
         });
+    }
+    let (addr_str, prefix_opt) = match trimmed.split_once('/') {
+        Some((addr, prefix)) => (addr, Some(prefix)),
+        None => (trimmed, None),
+    };
+    let addr: IpAddr = addr_str.parse().map_err(|_| BaremetalError::InvalidConfig {
+        reason: format!("invalid CIDR address: {cidr}"),
+    })?;
+    if let Some(prefix_str) = prefix_opt {
+        let prefix: u8 = prefix_str
+            .parse()
+            .map_err(|_| BaremetalError::InvalidConfig {
+                reason: format!("invalid CIDR prefix length in: {cidr}"),
+            })?;
+        let max_prefix = match addr {
+            IpAddr::V4(_) => 32,
+            IpAddr::V6(_) => 128,
+        };
+        if prefix > max_prefix {
+            return Err(BaremetalError::InvalidConfig {
+                reason: format!("CIDR prefix length exceeds {max_prefix} in: {cidr}"),
+            });
+        }
     }
     Ok(())
 }

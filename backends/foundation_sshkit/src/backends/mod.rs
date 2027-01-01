@@ -54,6 +54,22 @@ pub trait Backend: Send + Sync {
     fn download(&self, host: &Host, remote: &Path, local: &Path) -> SshKitResult<()>;
 }
 
+#[cfg(any(feature = "cli", feature = "sunset"))]
+/// Quote a string safely with single quotes for Portable Operating System Interface (POSIX) shells.
+pub(crate) fn shell_quote(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('\'');
+    for ch in value.chars() {
+        if ch == '\'' {
+            out.push_str("'\\''");
+        } else {
+            out.push(ch);
+        }
+    }
+    out.push('\'');
+    out
+}
+
 #[cfg(feature = "cli")]
 pub mod cli;
 #[cfg(feature = "ssh2")]

@@ -8,13 +8,22 @@ use tracing::info;
 use crate::config::{BaremetalTarget, HostPrereqsConfig};
 use crate::error::BaremetalResult;
 use crate::service::BaremetalSshService;
-use crate::steps::{check_cancelled, privileged_command, shell_quote};
+use crate::steps::{check_cancelled, parent_dir_of, privileged_command, shell_quote};
 
 const STEP_NAME: &str = "prereqs";
 
-/// Managed udev rule granting non-root access to `/dev/kvm`.
+/// Default managed udev rule granting `kvm` group access to `/dev/kvm`.
 pub const KVM_UDEV_RULE: &str =
-    r#"KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm""#;
+    r#"KERNEL=="kvm", GROUP="kvm", MODE="0660", OPTIONS+="static_node=kvm""#;
+
+/// Render the managed udev rule for `/dev/kvm` with `GROUP="kvm"` and `mode`.
+#[must_use]
+pub fn render_kvm_udev_rule(mode: &str) -> String {
+    format!(
+        r#"KERNEL=="kvm", GROUP="kvm", MODE="{}", OPTIONS+="static_node=kvm""#,
+        mode.trim()
+    )
+}
 
 /// Configure KVM udev rules, verify devices, install packages, Docker, and unattended upgrades.
 ///
@@ -37,11 +46,13 @@ pub async fn run(
     let use_sudo = target.should_use_sudo();
 
     if config.configure_kvm_udev {
-        info!(host = %target.host, path = %config.kvm_udev_rule_path, "configuring kvm udev rule");
-        let rule_line = format!("{KVM_UDEV_RULE}\n");
+        info!(host = %target.host, path = %config.kvm_udev_rule_path, mode = %config.kvm_udev_mode, "configuring kvm udev rule");
+        let rule_line = format!("{}\n", render_kvm_udev_rule(&config.kvm_udev_mode));
+        let parent_dir = parent_dir_of(&config.kvm_udev_rule_path, "/etc/udev/rules.d");
         let path = shell_quote(&config.kvm_udev_rule_path);
         let write_script = format!(
-            "mkdir -p /etc/udev/rules.d && printf '%s' {} > {path} && chmod 644 {path}",
+            "mkdir -p {} && printf '%s' {} > {path} && chmod 644 {path}",
+            shell_quote(parent_dir),
             shell_quote(&rule_line)
         );
         service.execute_checked(
@@ -83,14 +94,7 @@ pub async fn run(
         )?;
     }
 
-    let mut packages = config.apt_packages.clone();
-    if config.enable_unattended_upgrades && !packages.iter().any(|p| p == "unattended-upgrades") {
-        packages.push("unattended-upgrades".to_owned());
-    }
-    if config.install_docker && !packages.iter().any(|p| p == "docker.io") {
-        packages.push("docker.io".to_owned());
-    }
-
+    let packages = collect_apt_packages(config);
     if !packages.is_empty() {
         check_cancelled(STEP_NAME, cancellation)?;
         info!(host = %target.host, packages = ?packages, "installing apt packages");
@@ -106,12 +110,43 @@ pub async fn run(
         )?;
     }
 
+    enable_host_services(service.as_ref(), target, &host, use_sudo, config, cancellation)?;
+
+    Ok(())
+}
+
+fn collect_apt_packages(config: &HostPrereqsConfig) -> Vec<String> {
+    let mut packages = config.apt_packages.clone();
+    if config.install_build_toolchain {
+        for pkg in &config.build_toolchain_packages {
+            if !packages.iter().any(|existing| existing == pkg) {
+                packages.push(pkg.clone());
+            }
+        }
+    }
+    if config.enable_unattended_upgrades && !packages.iter().any(|p| p == "unattended-upgrades") {
+        packages.push("unattended-upgrades".to_owned());
+    }
+    if config.install_docker && !packages.iter().any(|p| p == "docker.io") {
+        packages.push("docker.io".to_owned());
+    }
+    packages
+}
+
+fn enable_host_services(
+    service: &BaremetalSshService,
+    target: &BaremetalTarget,
+    host: &foundation_sshkit::Host,
+    use_sudo: bool,
+    config: &HostPrereqsConfig,
+    cancellation: &Cancellation,
+) -> BaremetalResult<()> {
     if config.install_docker {
         check_cancelled(STEP_NAME, cancellation)?;
         info!(host = %target.host, "enabling docker service");
         service.execute_checked(
             STEP_NAME,
-            &host,
+            host,
             &privileged_command(use_sudo, "systemctl enable --now docker"),
             target.max_error_stderr_bytes,
         )?;
@@ -122,11 +157,26 @@ pub async fn run(
         info!(host = %target.host, "enabling unattended-upgrades");
         service.execute_checked(
             STEP_NAME,
-            &host,
+            host,
             &privileged_command(
                 use_sudo,
                 "dpkg-reconfigure -f noninteractive unattended-upgrades && systemctl enable --now unattended-upgrades",
             ),
+            target.max_error_stderr_bytes,
+        )?;
+    }
+
+    if let Some(user) = &config.install_rustup_for_user {
+        check_cancelled(STEP_NAME, cancellation)?;
+        info!(host = %target.host, user = %user, "ensuring rustup minimal profile for user");
+        let rustup_script = format!(
+            "if [ ! -x ~{user}/.cargo/bin/rustup ]; then su - {} -c 'curl --proto \"=https\" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal'; fi",
+            shell_quote(user),
+        );
+        service.execute_checked(
+            STEP_NAME,
+            host,
+            &privileged_command(use_sudo, &rustup_script),
             target.max_error_stderr_bytes,
         )?;
     }

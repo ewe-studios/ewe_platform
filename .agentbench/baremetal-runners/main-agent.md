@@ -27,3 +27,7 @@ Reviewed ci-workflow-routing; committing and pushing to baremetal-runners.
 ## 5 · active
 
 All approved baremetal-runners tasks completed and verified; committing ensure-runner and guide to origin/baremetal-runners.
+
+## 6 · active
+
+All 4 adversarial-fix workers completed and verified; committing and pushing to origin/baremetal-runners.

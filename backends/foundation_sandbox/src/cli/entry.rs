@@ -148,12 +148,18 @@ fn run_with(runtime: Runtime) -> i32 {
         }
     }
 
-    #[cfg(all(feature = "control", feature = "baremetal"))]
-    if let Some(args) = match_baremetal_cli() {
-        return host_command(HostCommand::Baremetal(args), runtime);
-    }
-
-    let matches = Cli::command().get_matches();
+    let matches = match Cli::command().try_get_matches() {
+        Ok(matches) => matches,
+        Err(error) => {
+            #[cfg(feature = "baremetal")]
+            if error.kind() == clap::error::ErrorKind::DisplayHelp
+                && try_print_baremetal_help()
+            {
+                return 0;
+            }
+            error.exit();
+        }
+    };
     #[cfg(feature = "deploy-cloudflare-cli")]
     let runtime = {
         let owner = matches.get_one::<String>("host_owner").cloned();
@@ -506,34 +512,41 @@ async fn run_install(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i3
     run_task(ctx, &["install"], crate::cli::install::task_set, args).await
 }
 
-#[cfg(all(feature = "control", feature = "baremetal"))]
-fn match_baremetal_cli() -> Option<clap::ArgMatches> {
-    let raw: Vec<std::ffi::OsString> = std::env::args_os().collect();
-    let first = raw.get(1)?.to_str()?;
-    let mut argv = vec![std::ffi::OsString::from("ewe_sandbox baremetal")];
-    if first == "baremetal" {
-        argv.extend(raw.into_iter().skip(2));
-    } else if first == "help" && raw.get(2).and_then(|arg| arg.to_str()) == Some("baremetal") {
-        argv.extend(raw.into_iter().skip(3));
-        argv.push(std::ffi::OsString::from("--help"));
-    } else {
-        return None;
-    }
-    Some(crate::cli::baremetal::BaremetalCli::command().get_matches_from(argv))
+#[cfg(feature = "baremetal")]
+fn try_print_baremetal_help() -> bool {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some(pos) = args.iter().position(|arg| arg == "baremetal") else {
+        return false;
+    };
+    let subcommand = args[pos + 1..]
+        .iter()
+        .find(|arg| !arg.starts_with('-'))
+        .map(String::as_str);
+    let mut command = crate::cli::baremetal::BaremetalCli::command();
+    let target = match subcommand {
+        Some(name) => match command.find_subcommand_mut(name) {
+            Some(sub) => sub,
+            None => &mut command,
+        },
+        None => &mut command,
+    };
+    let _ = target.print_help();
+    println!();
+    true
 }
 
 #[cfg(feature = "baremetal")]
 async fn run_baremetal(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i32 {
     if let Err(error) = crate::cli::baremetal::install_ssh_service(&ctx) {
-        eprintln!("agent_sandbox baremetal: {error}");
+        eprintln!("ewe_sandbox baremetal: {error}");
         return 125;
     }
     let Some((subcommand, sub_args)) = args.subcommand() else {
-        eprintln!("agent_sandbox baremetal: missing subcommand");
+        eprintln!("ewe_sandbox baremetal: missing subcommand");
         return 64;
     };
     let Some(segment) = crate::cli::baremetal::subcommand_segment(subcommand) else {
-        eprintln!("agent_sandbox baremetal: unknown subcommand {subcommand}");
+        eprintln!("ewe_sandbox baremetal: unknown subcommand {subcommand}");
         return 64;
     };
     run_task(

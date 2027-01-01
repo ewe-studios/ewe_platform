@@ -2,15 +2,12 @@
 
 ## Completed on `baremetal-runners` (PR #3105)
 
-- `foundation_sshkit`: `CliBackend`, optional `ssh2`, and pure-Rust sans-I/O `SunsetBackend` (`4e67a55ab9`, `387a67f417`, zero `tokio`, zero `openssl-sys`).
-- `foundation_deployment_baremetal` and `ewe_sandbox baremetal`: anti-lockout dual-port SSH migration (`22 -> 5600`), UFW/nftables lockdown, auto-`sudo`, structured summary + `--detailed`, clean `--help` (`d5fba937bb`, `840f0bb02e`, `447f0e164f`).
-- Live GCP Spot VM proof (`35.209.59.195:5600`): dual-port migration `22 -> 5600`, `51820/udp`, `/dev/kvm`, `/dev/net/tun`, Docker 29.1.3, and online `ewe-linux-1` / `ewe-kvm-1` `systemd` runners.
-- Sandbox guides reorganized into `hosts/`, `local/`, `release/`, `cloudflare/` with 0 broken links across 257 links (`d251620fee` + new WIF/runner guide).
-- `foundation_installer` and `ewe_sandbox deploy systemd`: native Linux `systemd` service deploy target (`2f71a4ee64`, `ce30acb94c`).
-- Merged `origin/master` cleanly and fixed incoming `foundation_boringtun` `x25519-dalek` 3.0.0 build break (`a1d126aabf`).
-- Added `ensure-runner` GCP WIF auto-start and `ubuntu-latest` fallback to `sandbox-e2e.yaml` and `check.yaml` plus `hosts/how-to-run-github-actions-runners-on-baremetal.md`.
+- `foundation_sshkit`: `CliBackend`, optional `ssh2`, and pure-Rust sans-I/O `SunsetBackend` hardened for abrupt disconnects, POSIX upload verification, hashed `known_hosts`, `--` option separators, bounded output, and zeroized keys (58 `--all-features` tests, 30 `sunset` tests, 33 `cli` tests, zero `tokio` or `openssl-sys`).
+- `foundation_deployment_baremetal`: `00-ewe-hardening.conf` precedence, `nftables` forward allow + atomic temp validation, backup/restore rollback, IPv6 probe, password redaction, CIDR/apt validation, `--with-build-toolchain`, and `--install-rustup-user` (19 tests, Clippy clean).
+- `foundation_installer` and `foundation_sandbox`: `run_systemctl` exit checks, previous unit/version backup and rollback, PAX/long-path tarballs, quoted `WorkingDirectory=`/`EnvironmentFile=`, strict `kill_mode`, shared archive normalization, and unified `ewe_sandbox baremetal` dispatch (57 + 10 tests, Clippy clean, `slave-cli` clean).
+- Workflows and guides: gated host-mutating `sudo` and disk-cleanup steps to `github-hosted`, added `STAGING` polling to `ensure-runner`, moved `checks-passed` to `ubuntu-latest`, documented least-privilege `eweRunnerStarter` IAM role and `rustup` runner toolchain, scrubbed live IP addresses, and verified 257 guide links with 0 broken links.
 
 ## Next Action
 
-1. Watch PR #3105 checks run live via `ensure-runner` on `ewe-linux-1` and `ewe-kvm-1`.
+1. Watch PR #3105 checks run live on `ewe-linux-1` and `ewe-kvm-1` (now with `rustup`, `protoc`, `clang`, and `musl-tools` active on `ewe-github-runner-spot`).
 2. Provision OneProvider `PAR-919422` when delivered (`2027-01-06`).

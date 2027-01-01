@@ -241,7 +241,7 @@ async fn systemd_writes_optional_service_fields_when_set() {
     let unit_path = config.systemd_unit_dir.join("ewe-github-runner.service");
     let unit = std::fs::read_to_string(&unit_path).expect("the unit file exists");
     assert!(
-        unit.contains("WorkingDirectory=/opt/actions-runner\n"),
+        unit.contains("WorkingDirectory=\"/opt/actions-runner\"\n"),
         "unexpected unit:\n{unit}"
     );
     assert!(
@@ -253,7 +253,7 @@ async fn systemd_writes_optional_service_fields_when_set() {
         "unexpected unit:\n{unit}"
     );
     assert!(
-        unit.contains("EnvironmentFile=-/etc/ewe/runner.env\n"),
+        unit.contains("EnvironmentFile=-\"/etc/ewe/runner.env\"\n"),
         "unexpected unit:\n{unit}"
     );
 }
@@ -332,14 +332,32 @@ async fn systemd_rejects_invalid_kill_mode_and_supplementary_groups() {
     };
 
     let cases = [
-        (Some(String::new()), Vec::new()),
-        (Some("process\nExecStart=/evil".to_string()), Vec::new()),
-        (None, vec!["kvm docker".to_string()]),
-        (None, vec!["kvm\nExecStart=/evil".to_string()]),
-        (None, vec![String::new()]),
+        (None, None, Some(String::new()), Vec::new()),
+        (None, None, Some("invalid-mode".to_string()), Vec::new()),
+        (
+            None,
+            None,
+            Some("process\nExecStart=/evil".to_string()),
+            Vec::new(),
+        ),
+        (
+            Some(std::path::PathBuf::from("relative/dir")),
+            None,
+            None,
+            Vec::new(),
+        ),
+        (
+            None,
+            Some(std::path::PathBuf::from("relative.env")),
+            None,
+            Vec::new(),
+        ),
+        (None, None, None, vec!["kvm docker".to_string()]),
+        (None, None, None, vec!["kvm\nExecStart=/evil".to_string()]),
+        (None, None, None, vec![String::new()]),
     ];
 
-    for (kill_mode, supplementary_groups) in cases {
+    for (working_dir, environment_file, kill_mode, supplementary_groups) in cases {
         let ctx = fake_context(
             config.clone(),
             FakeHttpClient::ok(Vec::new()),
@@ -351,11 +369,11 @@ async fn systemd_rejects_invalid_kill_mode_and_supplementary_groups() {
             env: BTreeMap::new(),
             user: None,
             restart: None,
-            working_dir: None,
+            working_dir,
             supplementary_groups,
             kill_mode,
             create_home: false,
-            environment_file: None,
+            environment_file,
         };
         let item = entry("worker", "1.0.0", source_for_none(), deploy);
         let error = SystemdDeploy
@@ -528,6 +546,13 @@ async fn systemd_points_current_back_after_a_failed_start() {
     };
     std::fs::create_dir_all(config.install_root.join("agent-rpc").join("0.3.0"))
         .expect("the old version directory");
+    std::fs::create_dir_all(&config.systemd_unit_dir).expect("the unit directory");
+    let previous_unit = "[Unit]\nDescription=previous 0.3.0\n[Service]\nEnvironment=\"EWE_VERSION=0.3.0\"\n";
+    std::fs::write(
+        config.systemd_unit_dir.join("ewe-agent-rpc.service"),
+        previous_unit,
+    )
+    .expect("write previous unit");
 
     let error = SystemdDeploy
         .apply(&item, &artifact, Some(&previous), &ctx)
@@ -544,7 +569,97 @@ async fn systemd_points_current_back_after_a_failed_start() {
     );
     let unit = std::fs::read_to_string(config.systemd_unit_dir.join("ewe-agent-rpc.service"))
         .expect("the unit file");
-    assert!(unit.contains("Environment=\"EWE_VERSION=0.3.0\""));
+    assert_eq!(unit, previous_unit);
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn systemd_nonzero_systemctl_exit_fails_immediately_and_restores_previous_unit() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let config = test_config(directory.path());
+    let source_path = directory.path().join("downloaded");
+    std::fs::write(&source_path, b"new-binary").expect("the downloaded file");
+    let artifact = Artifact::File {
+        path: source_path,
+        sha256: "unused".to_string(),
+    };
+    let commands = FakeCommands::new();
+    commands.respond_with_stderr(
+        "systemctl",
+        &["restart", "ewe-agent-rpc.service"],
+        false,
+        "",
+        "Job for ewe-agent-rpc.service failed",
+    );
+    let ctx = fake_context(
+        config.clone(),
+        FakeHttpClient::ok(Vec::new()),
+        Arc::clone(&commands),
+        FakeDocker::new("sha256:x"),
+    );
+
+    let previous_unit =
+        "[Unit]\nDescription=previous 0.3.0\n[Service]\nUser=old-user\nKillMode=mixed\nEnvironment=\"EWE_VERSION=0.3.0\"\n";
+    std::fs::create_dir_all(config.install_root.join("agent-rpc").join("0.3.0"))
+        .expect("the old version directory");
+    std::fs::create_dir_all(&config.systemd_unit_dir).expect("the unit directory");
+    let unit_path = config.systemd_unit_dir.join("ewe-agent-rpc.service");
+    std::fs::write(&unit_path, previous_unit).expect("write previous unit");
+
+    let deploy = DeploySpec::Systemd {
+        args: vec!["--broken".to_string()],
+        env: BTreeMap::new(),
+        user: Some("new-user".to_string()),
+        restart: Some(SystemdRestart::Always),
+        working_dir: Some(std::path::PathBuf::from("/opt/new-dir")),
+        supplementary_groups: Vec::new(),
+        kill_mode: Some("process".to_string()),
+        create_home: false,
+        environment_file: None,
+    };
+    let item = entry("agent-rpc", "0.4.0", source_for_none(), deploy);
+    let previous = Deployed::Systemd {
+        unit: "ewe-agent-rpc.service".to_string(),
+        exec_path: config
+            .install_root
+            .join("agent-rpc")
+            .join("0.3.0")
+            .join("agent-rpc"),
+        version: "0.3.0".to_string(),
+    };
+
+    let error = SystemdDeploy
+        .apply(&item, &artifact, Some(&previous), &ctx)
+        .await
+        .expect_err("non-zero systemctl restart must fail immediately");
+    match error {
+        foundation_installer::InstallError::Apply { reason, .. } => {
+            assert!(
+                reason.contains("Job for ewe-agent-rpc.service failed"),
+                "expected stderr in error reason: {reason}"
+            );
+        }
+        other => panic!("expected InstallError::Apply, got {other:?}"),
+    }
+
+    // Failure on restart must not fall through to is-active polling.
+    assert!(
+        !commands
+            .calls()
+            .iter()
+            .any(|(program, args)| program == "systemctl"
+                && args.first().map(String::as_str) == Some("is-active")),
+        "unexpected is-active probe after restart failure"
+    );
+
+    // Rollback must restore the exact previous unit file text and symlink.
+    let restored = std::fs::read_to_string(&unit_path).expect("restored unit file");
+    assert_eq!(restored, previous_unit);
+    let current = config.install_root.join("agent-rpc").join("current");
+    assert_eq!(
+        std::fs::read_link(&current).expect("restored current symlink"),
+        config.install_root.join("agent-rpc").join("0.3.0")
+    );
 }
 
 fn source_for_none() -> foundation_installer::SourceSpec {

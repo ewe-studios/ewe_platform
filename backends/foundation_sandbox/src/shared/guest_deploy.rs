@@ -274,10 +274,10 @@ impl SystemdServiceSpec {
             }
         }
         if let Some(working_dir) = &self.working_dir {
-            if working_dir.is_empty() || working_dir.contains(['\0', '\n', '\r']) {
+            if !working_dir.starts_with('/') || working_dir.contains(['\0', '\n', '\r']) {
                 return Err(invalid(
                     "working_dir",
-                    "working directory must be non-empty without newlines",
+                    "working directory must be an absolute path without newlines",
                 )
                 .into());
             }
@@ -292,17 +292,22 @@ impl SystemdServiceSpec {
             }
         }
         if let Some(kill_mode) = &self.kill_mode {
-            if kill_mode.trim().is_empty() || kill_mode.contains(['\0', '\n', '\r']) {
-                return Err(
-                    invalid("kill_mode", "kill mode must be non-empty without newlines").into(),
-                );
+            if !matches!(
+                kill_mode.as_str(),
+                "control-group" | "mixed" | "process" | "none"
+            ) {
+                return Err(invalid(
+                    "kill_mode",
+                    "kill mode must be control-group, mixed, process, or none",
+                )
+                .into());
             }
         }
         if let Some(env_file) = &self.environment_file {
-            if env_file.is_empty() || env_file.contains(['\0', '\n', '\r']) {
+            if !env_file.starts_with('/') || env_file.contains(['\0', '\n', '\r']) {
                 return Err(invalid(
                     "environment_file",
-                    "environment file path must be non-empty without newlines",
+                    "environment file must be an absolute path without newlines",
                 )
                 .into());
             }

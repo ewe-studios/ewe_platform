@@ -42,3 +42,15 @@ pub(crate) fn privileged_command(use_sudo: bool, script: &str) -> Command {
         Command::new(script)
     }
 }
+
+/// Return the parent directory of an absolute Unix path, or `fallback` if none exists.
+#[must_use]
+pub(crate) fn parent_dir_of<'a>(path: &'a str, fallback: &'a str) -> &'a str {
+    path.rsplit_once('/').map_or(fallback, |(dir, _)| {
+        if dir.is_empty() {
+            "/"
+        } else {
+            dir
+        }
+    })
+}
