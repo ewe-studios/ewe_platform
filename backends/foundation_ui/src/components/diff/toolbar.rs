@@ -103,11 +103,17 @@ impl DiffToolbar {
     /// Render the complete toolbar row for the given [`DiffViewState`].
     #[must_use]
     pub fn render(&self, state: &DiffViewState) -> Html {
+        self.render_for_layout(state, state.doc.split, false)
+    }
+
+    /// Render the toolbar row with an explicit split state and optional mobile wrapping.
+    #[must_use]
+    pub fn render_for_layout(&self, state: &DiffViewState, split_mode: bool, mobile: bool) -> Html {
         let unified = self
             .actions
             .button("mode-unified", self.labels.unified.clone())
-            .with_selected(!state.doc.split)
-            .with_utility_classes(if state.doc.split {
+            .with_selected(!split_mode)
+            .with_utility_classes(if split_mode {
                 "toolbar-picker-trigger toolbar-item-small kit-diff-mode-btn joined-left selected-face"
             } else {
                 "toolbar-picker-trigger toolbar-item-small kit-diff-mode-btn joined-left selected-face color-fill-f5f5f5FF-262626FF"
@@ -117,8 +123,8 @@ impl DiffToolbar {
         let split = self
             .actions
             .button("mode-split", self.labels.split.clone())
-            .with_selected(state.doc.split)
-            .with_utility_classes(if state.doc.split {
+            .with_selected(split_mode)
+            .with_utility_classes(if split_mode {
                 "toolbar-picker-trigger toolbar-item-small kit-diff-mode-btn joined-right selected-face color-fill-f5f5f5FF-262626FF"
             } else {
                 "toolbar-picker-trigger toolbar-item-small kit-diff-mode-btn joined-right selected-face"
@@ -140,30 +146,7 @@ impl DiffToolbar {
             .with_utility_classes("toolbar-picker-trigger button-demo-small joined-right")
             .render_with_content(next_icon, has_changes);
 
-        let mut search_input =
-            TextInput::new(self.actions.id("search"), self.labels.search_label.clone())
-                .with_placeholder(self.labels.search_placeholder.clone())
-                .with_size(TextInputSize::XSmall)
-                .with_change(self.actions.field_action.clone())
-                .with_submit(self.actions.field_action.clone())
-                .with_clear_on_escape()
-                .with_local_selection()
-                .with_utility_classes("toolbar-search-input");
-        if self.actions.attach_state {
-            search_input = search_input.with_action_state();
-        }
-        let search_box = stack(
-            [
-                ("id", self.actions.id("search-box").into()),
-                ("class", "toolbar-search-box".into()),
-                ("axis", "horizontal".into()),
-                ("align", "center".into()),
-                ("width", "224".into()),
-                ("height", "24".into()),
-            ],
-            vec![search_input.render(state.query.clone())],
-        );
-
+        let search_box = self.render_search_box(state, mobile);
         let options_menu = self.render_options_menu(state);
         let mode_group = stack(
             [
@@ -182,15 +165,65 @@ impl DiffToolbar {
             vec![previous, next],
         );
 
+        if mobile {
+            let controls_row = stack(
+                [
+                    ("id", self.actions.id("toolbar-controls").into()),
+                    ("axis", "horizontal".into()),
+                    ("align", "center".into()),
+                    ("spacing", "8".into()),
+                    ("width", "100%".into()),
+                ],
+                vec![mode_group, nav_group, filler(), options_menu],
+            );
+            stack(
+                [
+                    ("id", self.actions.id("toolbar").into()),
+                    ("class", "example-block kit-diff-toolbar-mobile".into()),
+                    ("axis", "vertical".into()),
+                    ("spacing", "8".into()),
+                    ("width", "100%".into()),
+                ],
+                vec![controls_row, search_box],
+            )
+        } else {
+            stack(
+                [
+                    ("id", self.actions.id("toolbar").into()),
+                    ("class", "example-block".into()),
+                    ("axis", "horizontal".into()),
+                    ("align", "center".into()),
+                    ("spacing", "8".into()),
+                ],
+                vec![mode_group, nav_group, filler(), search_box, options_menu],
+            )
+        }
+    }
+
+    fn render_search_box(&self, state: &DiffViewState, mobile: bool) -> Html {
+        let mut search_input =
+            TextInput::new(self.actions.id("search"), self.labels.search_label.clone())
+                .with_placeholder(self.labels.search_placeholder.clone())
+                .with_size(TextInputSize::XSmall)
+                .with_change(self.actions.field_action.clone())
+                .with_submit(self.actions.field_action.clone())
+                .with_clear_on_escape()
+                .with_local_selection()
+                .with_utility_classes("toolbar-search-input");
+        if self.actions.attach_state {
+            search_input = search_input.with_action_state();
+        }
+        let search_width = if mobile { "100%" } else { "224" };
         stack(
             [
-                ("id", self.actions.id("toolbar").into()),
-                ("class", "example-block".into()),
+                ("id", self.actions.id("search-box").into()),
+                ("class", "toolbar-search-box".into()),
                 ("axis", "horizontal".into()),
                 ("align", "center".into()),
-                ("spacing", "8".into()),
+                ("width", search_width.into()),
+                ("height", "24".into()),
             ],
-            vec![mode_group, nav_group, filler(), search_box, options_menu],
+            vec![search_input.render(state.query.clone())],
         )
     }
 

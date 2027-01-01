@@ -38,6 +38,8 @@ mod label;
 mod link;
 mod menu;
 mod message;
+mod mobile_layout;
+mod mobile_layout_phase2b;
 mod notification;
 mod number_input;
 mod otp_input;

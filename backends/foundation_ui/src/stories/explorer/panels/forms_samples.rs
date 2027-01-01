@@ -512,7 +512,13 @@ fn stepper_section(id: &str, title: &str, body: Html) -> Html {
 }
 
 #[allow(clippy::too_many_lines)]
-fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action: &str) -> Html {
+fn stepper_sample<const SERVER: bool>(
+    state: &StepperSample,
+    ctx: &Ctx,
+    site: Site,
+    action: &str,
+) -> Html {
+    let mobile = crate::stories::explorer::document::is_mobile_platform(ctx);
     let step_size = match state.size.0 {
         "size-xsmall" => crate::components::RadioSize::XSmall,
         "size-small" => crate::components::RadioSize::Small,
@@ -536,8 +542,9 @@ fn stepper_sample<const SERVER: bool>(state: &StepperSample, site: Site, action:
                 step
             })
             .collect();
-        let mut stepper =
-            Stepper::new(group.name, group.title, action.to_owned(), steps).with_size(step_size);
+        let mut stepper = Stepper::new(group.name, group.title, action.to_owned(), steps)
+            .with_size(step_size)
+            .with_mobile_layout(mobile);
         if centered {
             stepper = stepper.with_text_center(true);
         }
@@ -694,7 +701,7 @@ fn render<const SERVER: bool>(
         }
         "Rating" => state.rating.render::<SERVER>(),
         "Speech" => state.speech_gallery.render::<SERVER>(site),
-        "Stepper" => stepper_sample::<SERVER>(&state.stepper, site, &action),
+        "Stepper" => stepper_sample::<SERVER>(&state.stepper, ctx, site, &action),
         "Textarea" => return state.textarea.render::<SERVER>(site),
         "TimeField" => {
             if let Some(gallery) = state.time_gallery.as_ref() {

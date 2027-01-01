@@ -192,6 +192,7 @@ impl Gallery {
         let hidden_controls = Self::render_hidden_controls::<SERVER>(ctx);
 
         let mut view = DiffView::new("diff-gallery", actions)
+            .with_mobile(crate::stories::explorer::document::is_mobile_platform(ctx))
             .with_toolbar_labels(labels)
             .with_custom_submenu(example_submenu)
             .with_header(example_title)

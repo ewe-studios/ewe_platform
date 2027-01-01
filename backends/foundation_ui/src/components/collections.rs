@@ -52,6 +52,17 @@ pub enum PaginationWindow {
     },
 }
 
+impl PaginationWindow {
+    /// Compact window for narrow mobile viewports so bars stay on one line.
+    #[must_use]
+    pub const fn mobile_compact() -> Self {
+        Self::Adaptive {
+            edge: NonZeroUsize::MIN,
+            middle: NonZeroUsize::MIN,
+        }
+    }
+}
+
 /// Visual control size for styled pagination buttons.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum PaginationSize {
@@ -100,10 +111,31 @@ pub struct PaginationOptions {
     pub compact: bool,
     /// Enable interactive controls when true.
     pub enabled: bool,
+    /// Use the compact mobile page window so pagination bars stay on one line.
+    pub mobile: bool,
     /// Asset path prefix prepended to icon names (`chevron-left`, `chevron-right`, `ellipsis`).
     pub icon_prefix: Cow<'static, str>,
     /// Asset path suffix appended to icon names (for example `".svg"`).
     pub icon_suffix: Cow<'static, str>,
+}
+
+impl PaginationOptions {
+    /// Enable or disable the compact mobile page window.
+    #[must_use]
+    pub const fn with_mobile_layout(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
+        self
+    }
+
+    /// Return the active page window for the configured platform layout.
+    #[must_use]
+    pub const fn effective_window(&self) -> PaginationWindow {
+        if self.mobile {
+            PaginationWindow::mobile_compact()
+        } else {
+            self.window
+        }
+    }
 }
 
 impl Default for PaginationOptions {
@@ -113,6 +145,7 @@ impl Default for PaginationOptions {
             window: PaginationWindow::Fixed(NonZeroUsize::new(3).expect("Non-zero default window")),
             compact: false,
             enabled: true,
+            mobile: false,
             icon_prefix: Cow::Borrowed("/explorer-media/"),
             icon_suffix: Cow::Borrowed(".svg"),
         }
@@ -309,7 +342,7 @@ impl Pagination {
         )];
         if !options.compact {
             let mut prior = 0;
-            for number in self.visible_pages(options.window) {
+            for number in self.visible_pages(options.effective_window()) {
                 if number > prior + 1 {
                     items.push(render_pagination_button(
                         prefix,

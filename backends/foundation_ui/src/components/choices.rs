@@ -1,6 +1,12 @@
 //! Named controls for committing an application choice.
 
-use alloc::{borrow::Cow, format, string::ToString, vec, vec::Vec};
+use alloc::{
+    borrow::Cow,
+    format,
+    string::{String, ToString},
+    vec,
+    vec::Vec,
+};
 
 use foundation_ui_traits::{Html, HtmlText};
 
@@ -609,6 +615,7 @@ pub struct Stepper {
     text_center: bool,
     attach_state: bool,
     utility_classes: Option<Cow<'static, str>>,
+    mobile: bool,
 }
 
 impl Stepper {
@@ -629,6 +636,7 @@ impl Stepper {
             text_center: false,
             attach_state: false,
             utility_classes: None,
+            mobile: false,
         }
     }
 
@@ -660,9 +668,17 @@ impl Stepper {
         self
     }
 
+    /// Render horizontal steppers vertically on narrow mobile viewports.
+    #[must_use]
+    pub const fn with_mobile_layout(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
+        self
+    }
+
     /// Keep the current step selected in either layout axis.
     #[must_use]
     pub fn render(&self, current: &str, vertical: bool) -> Html {
+        let vertical = vertical || self.mobile;
         let mut group = choice_group(self.name.clone(), &self.label, vertical);
         if let Some(extra) = self
             .utility_classes
@@ -697,6 +713,7 @@ impl Stepper {
     #[allow(clippy::too_many_lines)]
     #[must_use]
     pub fn render_steps(&self, current: &str, vertical: bool) -> Html {
+        let vertical = vertical || self.mobile;
         let size = self.size.unwrap_or(RadioSize::Medium);
         let size_suffix = match size {
             RadioSize::XSmall => "xs",

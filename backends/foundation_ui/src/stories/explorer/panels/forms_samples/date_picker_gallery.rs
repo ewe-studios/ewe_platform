@@ -355,12 +355,16 @@ impl Gallery {
 
     pub(in super::super) fn render<const SERVER: bool>(&self, ctx: &Ctx, site: Site) -> Html {
         let labels = Self::labels(ctx);
+        let mobile = crate::stories::explorer::document::is_mobile_platform(ctx);
         if matches!(site, Site::Preview) {
-            return self.pickers[PickerId::Range.index()].render_dropdown(&labels, self.today);
+            return self.pickers[PickerId::Range.index()]
+                .clone()
+                .with_mobile_layout(mobile)
+                .render_dropdown(&labels, self.today);
         }
 
         let toolbar = self.render_toolbar::<SERVER>();
-        let sections = self.render_sections(&labels);
+        let sections = self.render_sections(&labels, mobile);
 
         foundation_ui_runtime::html! {
             <Stack id="date-picker-gallery" spacing="12" class="kit-dp-page">
@@ -420,8 +424,13 @@ impl Gallery {
         }
     }
 
-    fn render_sections(&self, labels: &DatePickerDropdownLabels) -> Html {
-        let picker = |id: PickerId| self.pickers[id.index()].render_dropdown(labels, self.today);
+    fn render_sections(&self, labels: &DatePickerDropdownLabels, mobile: bool) -> Html {
+        let picker = |id: PickerId| {
+            self.pickers[id.index()]
+                .clone()
+                .with_mobile_layout(mobile)
+                .render_dropdown(labels, self.today)
+        };
 
         let default_sec = section(
             "date-picker-sec-default",
