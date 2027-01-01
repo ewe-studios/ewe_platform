@@ -17,7 +17,9 @@ use crate::network_client::DynNetClient;
 use crate::shared::client::cookie::{Cookie, CookieJar};
 use crate::shared::client::http_client::{BoxedSseFutureStream, BoxedSseIterator, HttpClient};
 use crate::shared::client::request::PreparedRequest;
-use crate::shared::client::request_task::HttpExchangeClientTask;
+use crate::shared::client::request_task::{
+    HttpExchange, HttpExchangeClientTask, HttpExchangePending,
+};
 use crate::shared::http::{
     HttpClientError, SendSafeBody, SimpleHeader, SimpleHeaders, SimpleMethod, SimpleResponse,
     Status,
@@ -90,7 +92,9 @@ impl ClientInterceptor for TraceClientInterceptor {
         req: &mut PreparedRequest,
     ) -> Result<(), HttpClientError> {
         if let Some(parent) = TraceContext::from_ctx(ctx) {
-            let child = parent.child_span(ctx);
+            let child = parent
+                .try_child_span(ctx)
+                .map_err(|err| HttpClientError::FailedWith(Box::new(err)))?;
             req.headers.insert(
                 SimpleHeader::custom("traceparent"),
                 vec![child.format_traceparent()],
@@ -348,8 +352,10 @@ impl RetryInterceptor {
     ) -> Duration {
         if self.config.honor_retry_after {
             if let Some(header_val) = resp.and_then(|r| r.header("retry-after")) {
-                if let Some(delay) = parse_retry_after(header_val, ctx.clock().wall_now()) {
-                    return delay.min(self.config.max_backoff);
+                if let Some(clock) = ctx.try_clock() {
+                    if let Some(delay) = parse_retry_after(header_val, clock.wall_now()) {
+                        return delay.min(self.config.max_backoff);
+                    }
                 }
             }
         }
@@ -466,14 +472,38 @@ impl InterceptedHttpClient {
         Ok(())
     }
 
-    async fn sleep_backoff(&self, delay: Duration) {
+    async fn sleep_backoff(&self, delay: Duration) -> Result<(), HttpClientError> {
         if delay.is_zero() {
-            return;
+            return Ok(());
         }
-        if let Ok(timer) = self.ctx.try_timer() {
-            let deadline = self.ctx.clock().now() + delay;
-            timer.sleep_until(self.ctx.clone(), deadline).await;
-        }
+        let clock = self.ctx.try_clock().ok_or_else(|| {
+            HttpClientError::Reason("missing clock in Ctx for retry backoff".to_string())
+        })?;
+        let timer = self
+            .ctx
+            .try_timer()
+            .map_err(|err| HttpClientError::FailedWith(Box::new(err)))?;
+        let deadline = clock.now() + delay;
+        timer.sleep_until(self.ctx.clone(), deadline).await;
+        Ok(())
+    }
+}
+
+struct FailedExchangeTask {
+    error: Option<Arc<dyn std::error::Error + Send + Sync + 'static>>,
+}
+
+impl foundation_core::valtron::TaskIterator for FailedExchangeTask {
+    type Ready = HttpExchange;
+    type Pending = HttpExchangePending;
+
+    fn next_status(
+        &mut self,
+        _ctx: Ctx,
+    ) -> Option<foundation_core::valtron::TaskStatus<Self::Ready, Self::Pending>> {
+        self.error
+            .take()
+            .map(|err| foundation_core::valtron::TaskStatus::Ready(HttpExchange::Failed(err)))
     }
 }
 
@@ -540,7 +570,7 @@ impl HttpClient for InterceptedHttpClient {
                     if should_retry {
                         if let Some(ref retry) = self.retry {
                             let delay = retry.retry_delay(attempt, Some(&resp), &self.ctx);
-                            self.sleep_backoff(delay).await;
+                            self.sleep_backoff(delay).await?;
                         }
                         continue;
                     }
@@ -557,7 +587,7 @@ impl HttpClient for InterceptedHttpClient {
                     if attempt + 1 < max_attempts && is_transient {
                         if let Some(ref retry) = self.retry {
                             let delay = retry.retry_delay(attempt, None, &self.ctx);
-                            self.sleep_backoff(delay).await;
+                            self.sleep_backoff(delay).await?;
                         }
                         continue;
                     }
@@ -587,7 +617,11 @@ impl HttpClient for InterceptedHttpClient {
     }
 
     fn open_exchange(&self, mut req: PreparedRequest) -> HttpExchangeClientTask {
-        let _ = futures_lite::future::block_on(self.run_on_request(&mut req));
+        if let Err(err) = futures_lite::future::block_on(self.run_on_request(&mut req)) {
+            return Box::new(FailedExchangeTask {
+                error: Some(Arc::new(err)),
+            });
+        }
         self.inner.open_exchange(req)
     }
 }

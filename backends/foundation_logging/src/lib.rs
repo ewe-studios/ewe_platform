@@ -36,6 +36,8 @@ pub use metrics::{
     CounterSample, GaugeSample, HistogramSample, HistogramSnapshot, MetricKey, MetricLabels,
     MetricsConfig, MetricsRegistry, MetricsSnapshot,
 };
+#[cfg(feature = "tracing")]
+pub use otlp::OtlpExportLayer;
 pub use otlp::{InMemoryOtlpTransport, MetricBatch, OtlpError, OtlpTransport, SpanBatch, SpanRecord};
 pub use trace::{TraceContext, TraceContextError};
 
