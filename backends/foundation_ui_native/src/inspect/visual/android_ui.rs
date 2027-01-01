@@ -941,6 +941,8 @@ pub struct AndroidUiNode {
     pub raw_descendant_text: String,
     /// Accessibility `content-desc` attribute on this node.
     pub content_desc: String,
+    /// Combined non-empty `content-desc` of descendant nodes, separated by spaces.
+    pub descendant_content_desc: String,
     /// Whether this node can be checked.
     pub checkable: bool,
     /// Whether this node is currently checked.
@@ -1001,6 +1003,10 @@ impl AndroidUiHierarchy {
     ///
     /// # Errors
     /// Returns an error when the XML document contains malformed bounds attributes.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "XML hierarchy parser propagates descendant text and content descriptions in one pass"
+    )]
     pub fn parse_xml(xml: &str, package_filter: Option<&str>) -> Result<Self, String> {
         let mut nodes: Vec<AndroidUiNode> = Vec::new();
         let mut open_stack: Vec<Option<usize>> = Vec::new();
@@ -1062,6 +1068,7 @@ impl AndroidUiHierarchy {
                 };
                 let resource_id = attr("resource-id").to_string();
                 let id = normalize_resource_id(&resource_id);
+                let content_desc = attr("content-desc").to_string();
                 let node = AndroidUiNode {
                     id,
                     resource_id,
@@ -1070,7 +1077,8 @@ impl AndroidUiHierarchy {
                     text: text.clone(),
                     descendant_text: String::new(),
                     raw_descendant_text: String::new(),
-                    content_desc: attr("content-desc").to_string(),
+                    content_desc: content_desc.clone(),
+                    descendant_content_desc: String::new(),
                     checkable: attr("checkable") == "true",
                     checked: attr("checked") == "true",
                     clickable: attr("clickable") == "true",
@@ -1092,6 +1100,15 @@ impl AndroidUiHierarchy {
                         }
                         target.push_str(&text);
                         nodes[*ancestor].raw_descendant_text.push_str(&text);
+                    }
+                }
+                if !content_desc.is_empty() {
+                    for ancestor in open_stack.iter().flatten() {
+                        let target = &mut nodes[*ancestor].descendant_content_desc;
+                        if !target.is_empty() {
+                            target.push(' ');
+                        }
+                        target.push_str(&content_desc);
                     }
                 }
                 Some(node_index)
@@ -1295,6 +1312,7 @@ fn android_node_from_mobile_control(node: &MobileControlNode) -> AndroidUiNode {
         descendant_text: String::new(),
         raw_descendant_text: String::new(),
         content_desc: label,
+        descendant_content_desc: String::new(),
         checkable,
         checked: node.checked.unwrap_or(false),
         clickable,
@@ -2409,6 +2427,7 @@ impl AndroidUiDriver {
         let mut last_fp = None;
         let mut last_summary = String::from("no hierarchy captured");
         let mut scroll_up_first = false;
+        let mut last_hierarchy = initial.clone();
         if let Some(hierarchy) = initial {
             if let Some(node) = hierarchy.by_id(id) {
                 if self.is_node_in_viewport(node, &hierarchy) {
@@ -2436,12 +2455,24 @@ impl AndroidUiDriver {
 
         for scroll_down in directions {
             let mut prev_fp = last_fp;
+            let mut retry_lane: u8 = 0;
             for _ in 0..self.config.max_scroll_steps {
-                if scroll_down {
-                    self.scroll_down(package_filter)?;
-                } else {
-                    self.scroll_up(package_filter)?;
+                let (mut x, start_y, end_y) = self.vertical_swipe_coords_for_hierarchy(
+                    package_filter,
+                    last_hierarchy.as_ref(),
+                    scroll_down,
+                );
+                let in_popup = last_hierarchy
+                    .as_ref()
+                    .is_some_and(|h| h.by_id("ewe-popover-backdrop").is_some());
+                if !in_popup {
+                    match retry_lane {
+                        1 => x = 140,
+                        2 => x = 940,
+                        _ => {}
+                    }
                 }
+                self.swipe(x, start_y, x, end_y, self.config.scroll_duration_ms)?;
                 steps_taken += 1;
                 thread::sleep(pause);
                 if let Ok(hierarchy) = self.dump_hierarchy(package_filter) {
@@ -2454,10 +2485,16 @@ impl AndroidUiDriver {
                     let fp = hierarchy.fingerprint();
                     last_fp = Some(fp);
                     last_summary = hierarchy.diagnostic_summary(self.config.diagnostic_id_limit);
+                    last_hierarchy = Some(hierarchy);
                     if prev_fp == Some(fp) {
+                        if !in_popup && retry_lane < 2 {
+                            retry_lane += 1;
+                            continue;
+                        }
                         // Viewport stopped moving in this direction; stop early.
                         break;
                     }
+                    retry_lane = 0;
                     prev_fp = Some(fp);
                 }
             }
@@ -2580,6 +2617,7 @@ impl AndroidUiDriver {
         self.press_key("KEYCODE_MOVE_END")?;
         let mut args = vec!["input", "keyevent"];
         args.extend(std::iter::repeat_n("KEYCODE_DEL", count));
+        args.extend(std::iter::repeat_n("KEYCODE_FORWARD_DEL", 4));
         self.shell(&args).map(|_| ())
     }
 
@@ -2776,6 +2814,49 @@ impl AndroidUiDriver {
         package_filter: Option<&str>,
         scroll_down: bool,
     ) -> (i32, i32, i32) {
+        self.vertical_swipe_coords_for_hierarchy(package_filter, None, scroll_down)
+    }
+
+    fn vertical_swipe_coords_for_hierarchy(
+        &self,
+        package_filter: Option<&str>,
+        hierarchy: Option<&AndroidUiHierarchy>,
+        scroll_down: bool,
+    ) -> (i32, i32, i32) {
+        if let Some(active) = hierarchy {
+            if let Some(backdrop_idx) = active
+                .nodes
+                .iter()
+                .position(|node| node.id.as_deref() == Some("ewe-popover-backdrop"))
+            {
+                let overlay_nodes = &active.nodes[backdrop_idx + 1..];
+                let popup_bounds = overlay_nodes
+                    .iter()
+                    .find(|node| {
+                        node.scrollable && node.is_visible() && node.bounds.height() >= 120
+                    })
+                    .or_else(|| {
+                        overlay_nodes
+                            .iter()
+                            .filter(|node| node.is_visible() && node.bounds.height() >= 120)
+                            .max_by_key(|node| {
+                                i64::from(node.bounds.width()) * i64::from(node.bounds.height())
+                            })
+                    })
+                    .map(|node| node.bounds);
+                if let Some(bounds) = popup_bounds {
+                    let x = i32::midpoint(bounds.left, bounds.right);
+                    let height = bounds.height().max(1);
+                    let top_y = bounds.top + (height * 22) / 100;
+                    let bottom_y = bounds.top + (height * 78) / 100;
+                    return if scroll_down {
+                        (x, bottom_y, top_y)
+                    } else {
+                        (x, top_y, bottom_y)
+                    };
+                }
+            }
+        }
         let cached = *self
             .cached_viewport
             .lock()

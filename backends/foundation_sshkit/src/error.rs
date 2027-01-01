@@ -26,6 +26,10 @@ pub enum SshKitError {
     /// The server's host key did not match `known_hosts`.
     #[display("ssh host key verification failed: {_0}")]
     HostKey(#[error(not(source))] String),
+
+    /// The caller context does not provide a required clock.
+    #[display("ssh context is missing required clock")]
+    MissingClock,
 }
 
 impl From<SshKitError> for ErrorTrace<SshKitError> {

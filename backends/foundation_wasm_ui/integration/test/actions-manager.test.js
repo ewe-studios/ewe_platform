@@ -256,3 +256,33 @@ test("a nested action uses its parent view and a fresh input", async () => {
   assert.equal(action.stateArray(), null);
   assert.deepEqual(JSON.parse(new TextDecoder().decode(action.input().jsonArray())), {title:"bread"});
 });
+
+test("rapid viewport scroll events coalesce to the latest range without Busy errors", async () => {
+  const sent = [];
+  let releaseFirst;
+  const firstDone = new Promise(resolve => { releaseFirst = resolve; });
+  const {manager, errors} = setup({
+    server: {
+      async send(bytes) {
+        const frame = wire.Frame.getRootAsFrame(new wire.ByteBuffer(bytes));
+        const value = frame.kind(new wire.FrameRequest()).action().input().value();
+        sent.push(value);
+        if (sent.length === 1) await firstDone;
+        return [];
+      },
+    },
+  });
+  const root = element(1);
+  const viewport = Object.assign(element(10, undefined, root), {
+    id: "kit-dt-viewport",
+    value: undefined,
+    isConnected: true,
+  });
+  const first = manager.trigger("server:save", viewport, {type: "viewport", detail: "1:34"}, "viewport");
+  const second = manager.trigger("server:save", viewport, {type: "viewport", detail: "4:37"}, "viewport");
+  const third = manager.trigger("server:save", viewport, {type: "viewport", detail: "9:42"}, "viewport");
+  releaseFirst();
+  await Promise.all([first, second, third]);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(sent, ["1:34", "9:42"]);
+});

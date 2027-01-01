@@ -10,6 +10,8 @@
 //!
 //! **HOW:** Unreachable-host tests are pure and synchronous.  No container needed.
 
+#![cfg(feature = "ssh2")]
+
 use std::sync::Arc;
 use std::time::Duration;
 

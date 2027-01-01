@@ -89,11 +89,8 @@ fn carousel_web_next_slide_motion() {
     });
 }
 
-#[test]
-fn carousel_web_gallery_layout_controls_and_golden_parity() {
-    let config = VisualCaptureConfig::default();
-    let root = visuals_root();
-    let golden_path = root
+fn load_desktop_basic_golden() -> image::RgbaImage {
+    let golden_path = visuals_root()
         .join("carousel")
         .join("desktop_gpui")
         .join("references")
@@ -106,8 +103,116 @@ fn carousel_web_gallery_layout_controls_and_golden_parity() {
     });
     let golden_basic_bytes = crop_png(&golden_bytes, DESKTOP_BASIC_FRAME_CROP)
         .expect("Crop audited Desktop GPUI Basic frame");
-    let golden_basic_img =
-        decode_non_uniform_rgba(&golden_basic_bytes, "desktop gpui basic frame golden");
+    decode_non_uniform_rgba(&golden_basic_bytes, "desktop gpui basic frame golden")
+}
+
+fn assert_carousel_section_controls(
+    page: &crate::harness::web::WebVisualPage<'_>,
+    id: &str,
+    is_vertical: bool,
+) {
+    page.scroll_into_view(&format!("{id}-frame"));
+    let check = page.eval(&format!(
+        r"(() => {{
+            const frame = document.getElementById('{id}-frame');
+            const track = document.getElementById('{id}');
+            const prev = document.getElementById('{id}-previous');
+            const next = document.getElementById('{id}-next');
+            if (!frame || !track || !prev || !next) {{
+                return {{ ok: false, reason: 'missing element' }};
+            }}
+            const f = frame.getBoundingClientRect();
+            const t = track.getBoundingClientRect();
+            const centeredDelta = Math.abs((t.left + t.width / 2) - (f.left + f.width / 2));
+            const inspectControl = (btn, isNext) => {{
+                btn.scrollIntoView({{ block: 'center', inline: 'nearest' }});
+                const fb = frame.getBoundingClientRect();
+                const tb = track.getBoundingClientRect();
+                const b = btn.getBoundingClientRect();
+                const nonZero = b.width > 0 && b.height > 0;
+                const insideFrame = b.left >= fb.left - 1 && b.right <= fb.right + 1
+                    && b.top >= fb.top - 1 && b.bottom <= fb.bottom + 1;
+                const separated = {is_vertical}
+                    ? (isNext ? b.top >= tb.bottom - 1 : b.bottom <= tb.top + 1)
+                    : (isNext ? b.left >= tb.right - 1 : b.right <= tb.left + 1);
+                const cx = b.left + b.width / 2;
+                const cy = b.top + b.height / 2;
+                const hit = document.elementFromPoint(cx, cy);
+                const wrapper = btn.closest('.button-with-content');
+                const hitOk = Boolean(hit) && (
+                    hit === btn
+                    || btn.contains(hit)
+                    || (wrapper && wrapper.contains(hit))
+                );
+                return {{
+                    nonZero,
+                    insideFrame,
+                    separated,
+                    hitOk,
+                    hitTag: hit ? hit.tagName : null,
+                    hitId: hit ? hit.id : null,
+                    rect: {{ left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height }},
+                    frame: {{ left: fb.left, right: fb.right, top: fb.top, bottom: fb.bottom }},
+                    track: {{ left: tb.left, right: tb.right, top: tb.top, bottom: tb.bottom }},
+                }};
+            }};
+            const prevInfo = inspectControl(prev, false);
+            const nextInfo = inspectControl(next, true);
+            const ok = centeredDelta <= 2
+                && prevInfo.nonZero && prevInfo.insideFrame && prevInfo.separated && prevInfo.hitOk
+                && nextInfo.nonZero && nextInfo.insideFrame && nextInfo.separated && nextInfo.hitOk;
+            return {{ ok, centeredDelta, prev: prevInfo, next: nextInfo }};
+        }})()"
+    ));
+    assert_eq!(
+        check.get("ok").and_then(serde_json::Value::as_bool),
+        Some(true),
+        "Web Carousel section {id} failed control layout or hit-test check: {check}"
+    );
+}
+
+fn assert_carousel_light_and_dark_parity(
+    page: &crate::harness::web::WebVisualPage<'_>,
+    golden_basic_img: &image::RgbaImage,
+) {
+    page.scroll_into_view("carousel-horizontal-frame");
+    page.settle_reactive();
+    let light_basic = page
+        .capture_element("#carousel-horizontal-frame")
+        .expect("Capture Web Carousel Basic frame in Light theme");
+    let web_basic_img = decode_non_uniform_rgba(&light_basic, "web carousel basic light");
+    if let Ok(path) = std::env::var("EWE_CAROUSEL_WEB_CAPTURE_PATH") {
+        let out = PathBuf::from(path);
+        if let Some(parent) = out.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        fs::write(&out, &light_basic).expect("Write Web Carousel capture artifact");
+    }
+
+    // Compare Light Basic frame luminance against the audited Desktop GPUI golden.
+    let golden_lum = mean_luminance(golden_basic_img);
+    let web_lum = mean_luminance(&web_basic_img);
+    assert!(
+        (golden_lum - web_lum).abs() <= 25.0,
+        "Web Light Basic frame luminance ({web_lum:.1}) diverges from audited Desktop GPUI golden ({golden_lum:.1})"
+    );
+
+    page.set_theme("dark");
+    page.assert_no_errors("carousel-web-gallery-dark");
+    let dark_basic = page
+        .capture_element("#carousel-horizontal-frame")
+        .expect("Capture Web Carousel Basic frame in Dark theme");
+    let _ = decode_non_uniform_rgba(&dark_basic, "web carousel basic dark");
+    assert_ne!(
+        light_basic, dark_basic,
+        "Carousel Basic frame must differ between Light and Dark themes"
+    );
+}
+
+#[test]
+fn carousel_web_gallery_layout_controls_and_golden_parity() {
+    let config = VisualCaptureConfig::default();
+    let golden_basic_img = load_desktop_basic_golden();
 
     with_web_session(config, |page| {
         page.goto_path("/components/carousel");
@@ -121,97 +226,8 @@ fn carousel_web_gallery_layout_controls_and_golden_parity() {
         page.assert_no_errors("carousel-web-gallery-light");
 
         for (id, is_vertical) in CAROUSEL_SECTIONS {
-            page.scroll_into_view(&format!("{id}-frame"));
-            let check = page.eval(&format!(
-                r"(() => {{
-                    const frame = document.getElementById('{id}-frame');
-                    const track = document.getElementById('{id}');
-                    const prev = document.getElementById('{id}-previous');
-                    const next = document.getElementById('{id}-next');
-                    if (!frame || !track || !prev || !next) {{
-                        return {{ ok: false, reason: 'missing element' }};
-                    }}
-                    const f = frame.getBoundingClientRect();
-                    const t = track.getBoundingClientRect();
-                    const centeredDelta = Math.abs((t.left + t.width / 2) - (f.left + f.width / 2));
-                    const inspectControl = (btn, isNext) => {{
-                        btn.scrollIntoView({{ block: 'center', inline: 'nearest' }});
-                        const fb = frame.getBoundingClientRect();
-                        const tb = track.getBoundingClientRect();
-                        const b = btn.getBoundingClientRect();
-                        const nonZero = b.width > 0 && b.height > 0;
-                        const insideFrame = b.left >= fb.left - 1 && b.right <= fb.right + 1
-                            && b.top >= fb.top - 1 && b.bottom <= fb.bottom + 1;
-                        const separated = {is_vertical}
-                            ? (isNext ? b.top >= tb.bottom - 1 : b.bottom <= tb.top + 1)
-                            : (isNext ? b.left >= tb.right - 1 : b.right <= tb.left + 1);
-                        const cx = b.left + b.width / 2;
-                        const cy = b.top + b.height / 2;
-                        const hit = document.elementFromPoint(cx, cy);
-                        const wrapper = btn.closest('.button-with-content');
-                        const hitOk = Boolean(hit) && (
-                            hit === btn
-                            || btn.contains(hit)
-                            || (wrapper && wrapper.contains(hit))
-                        );
-                        return {{
-                            nonZero,
-                            insideFrame,
-                            separated,
-                            hitOk,
-                            hitTag: hit ? hit.tagName : null,
-                            hitId: hit ? hit.id : null,
-                            rect: {{ left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height }},
-                            frame: {{ left: fb.left, right: fb.right, top: fb.top, bottom: fb.bottom }},
-                            track: {{ left: tb.left, right: tb.right, top: tb.top, bottom: tb.bottom }},
-                        }};
-                    }};
-                    const prevInfo = inspectControl(prev, false);
-                    const nextInfo = inspectControl(next, true);
-                    const ok = centeredDelta <= 2
-                        && prevInfo.nonZero && prevInfo.insideFrame && prevInfo.separated && prevInfo.hitOk
-                        && nextInfo.nonZero && nextInfo.insideFrame && nextInfo.separated && nextInfo.hitOk;
-                    return {{ ok, centeredDelta, prev: prevInfo, next: nextInfo }};
-                }})()"
-            ));
-            assert_eq!(
-                check.get("ok").and_then(serde_json::Value::as_bool),
-                Some(true),
-                "Web Carousel section {id} failed control layout or hit-test check: {check}"
-            );
+            assert_carousel_section_controls(page, id, is_vertical);
         }
-
-        page.scroll_into_view("carousel-horizontal-frame");
-        page.settle_reactive();
-        let light_basic = page
-            .capture_element("#carousel-horizontal-frame")
-            .expect("Capture Web Carousel Basic frame in Light theme");
-        let web_basic_img = decode_non_uniform_rgba(&light_basic, "web carousel basic light");
-        if let Ok(path) = std::env::var("EWE_CAROUSEL_WEB_CAPTURE_PATH") {
-            let out = PathBuf::from(path);
-            if let Some(parent) = out.parent() {
-                let _ = fs::create_dir_all(parent);
-            }
-            fs::write(&out, &light_basic).expect("Write Web Carousel capture artifact");
-        }
-
-        // Compare Light Basic frame luminance against the audited Desktop GPUI golden.
-        let golden_lum = mean_luminance(&golden_basic_img);
-        let web_lum = mean_luminance(&web_basic_img);
-        assert!(
-            (golden_lum - web_lum).abs() <= 25.0,
-            "Web Light Basic frame luminance ({web_lum:.1}) diverges from audited Desktop GPUI golden ({golden_lum:.1})"
-        );
-
-        page.set_theme("dark");
-        page.assert_no_errors("carousel-web-gallery-dark");
-        let dark_basic = page
-            .capture_element("#carousel-horizontal-frame")
-            .expect("Capture Web Carousel Basic frame in Dark theme");
-        let _ = decode_non_uniform_rgba(&dark_basic, "web carousel basic dark");
-        assert_ne!(
-            light_basic, dark_basic,
-            "Carousel Basic frame must differ between Light and Dark themes"
-        );
+        assert_carousel_light_and_dark_parity(page, &golden_basic_img);
     });
 }

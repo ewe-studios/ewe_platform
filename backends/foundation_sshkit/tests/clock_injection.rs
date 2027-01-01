@@ -11,6 +11,8 @@
 //! `evict_idle` used `Instant::elapsed`, so this test could not build the pool
 //! with a simulated clock.
 
+#![cfg(feature = "ssh2")]
+
 use std::sync::Arc;
 use std::time::Duration;
 

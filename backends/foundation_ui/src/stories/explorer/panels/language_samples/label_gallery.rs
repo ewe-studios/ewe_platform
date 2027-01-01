@@ -88,7 +88,7 @@ fn handle<const SERVER: bool, T>(
 ) -> ActionResult {
     with_state::<SERVER, _>(ctx, token, |document, _| {
         let site = Site::for_panel(document, "Label")?;
-        if matches!(event.event_name.as_str(), "change" | "submit")
+        if matches!(event.event_name.as_str(), "input" | "change" | "submit")
             && site.owns(document, "label-query", event)
         {
             document

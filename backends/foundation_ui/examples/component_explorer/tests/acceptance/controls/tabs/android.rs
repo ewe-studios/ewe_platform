@@ -9,7 +9,7 @@ use super::{
     live_protocol::{Check, Input, LiveTabsPanel},
     live_spec::{run_scenario, Scenario},
 };
-use crate::support::android::AndroidExplorerDriver;
+use crate::support::android::{AndroidExplorerConfig, AndroidExplorerDriver};
 
 const ANDROID_SCROLL_STEPS: usize = 6;
 
@@ -19,7 +19,9 @@ struct AndroidTabs {
 
 impl AndroidTabs {
     fn open(mode: VisualRenderMode) -> Self {
-        let mut driver = AndroidExplorerDriver::launch(mode)
+        let mut config = AndroidExplorerConfig::from_env();
+        config.ui.max_scroll_steps = 40;
+        let mut driver = AndroidExplorerDriver::launch_with_config(mode, config)
             .unwrap_or_else(|error| panic!("Launch Android explorer ({}): {error}", mode.slug()));
         driver
             .open_component("Tabs")
@@ -27,36 +29,83 @@ impl AndroidTabs {
         Self { driver }
     }
 
-    fn is_in_viewport(node: &AndroidUiNode) -> bool {
-        node.is_visible() && node.bounds.top >= 0 && node.bounds.bottom < 2240
+    fn is_in_viewport(id: &str, node: &AndroidUiNode) -> bool {
+        let min_top = if id == "mobile-theme-toggle" { 0 } else { 220 };
+        node.is_visible() && node.bounds.top >= min_top && node.bounds.bottom < 2240
+    }
+
+    fn strip_id_for(id: &str) -> Option<&'static str> {
+        for (prefix, strip_id) in [
+            ("tabs-standard-", "tabs-standard-strip"),
+            ("tabs-underline-", "tabs-underline-strip"),
+            ("tabs-pill-", "tabs-pill-strip"),
+            ("tabs-outline-", "tabs-outline-strip"),
+            ("tabs-segmented-", "tabs-segmented-strip"),
+            ("tabs-folder-", "tabs-folder-strip"),
+            ("tabs-dynamic-", "tabs-dynamic-strip"),
+            ("tabs-fill-", "tabs-fill-strip"),
+        ] {
+            if id.starts_with(prefix) && id != strip_id {
+                return Some(strip_id);
+            }
+        }
+        None
     }
 
     fn ensure_visible(&self, id: &str) -> AndroidUiNode {
         if let Ok(Some(node)) = self.driver.node(id) {
-            if Self::is_in_viewport(&node) {
+            if Self::is_in_viewport(id, &node) {
                 return node;
             }
-            if node.is_visible() && node.bounds.top < 0 {
+            if node.is_visible() && node.bounds.top < 220 {
                 for _ in 0..ANDROID_SCROLL_STEPS {
                     let _ = self.driver.scroll_up();
                     let _ = self.driver.wait_for_settled();
                     if let Ok(Some(updated)) = self.driver.node(id) {
-                        if Self::is_in_viewport(&updated) {
+                        if Self::is_in_viewport(id, &updated) {
                             return updated;
                         }
                     }
                 }
             }
         }
-        let mut node = self
-            .driver
-            .scroll_to(id)
-            .unwrap_or_else(|error| panic!("Scroll to Android {id}: {error}"));
+        let mut node = match self.driver.scroll_to(id) {
+            Ok(found) => found,
+            Err(error) => {
+                if let Some(strip_id) = Self::strip_id_for(id) {
+                    let strip = self.ensure_visible(strip_id);
+                    let y = strip.bounds.center().1;
+                    let left_x = (strip.bounds.left + 80).min(strip.bounds.center().0);
+                    let right_x = (strip.bounds.right - 80).max(strip.bounds.center().0);
+                    let mut found = None;
+                    for (from_x, to_x) in [(right_x, left_x), (left_x, right_x)] {
+                        for _ in 0..6 {
+                            let _ = self.driver.ui().swipe(from_x, y, to_x, y, 320);
+                            let _ = self.driver.wait_for_settled();
+                            if let Ok(Some(candidate)) = self.driver.node(id) {
+                                if Self::is_in_viewport(id, &candidate) {
+                                    found = Some(candidate);
+                                    break;
+                                }
+                            }
+                        }
+                        if found.is_some() {
+                            break;
+                        }
+                    }
+                    found.unwrap_or_else(|| {
+                        panic!("Scroll horizontally in {strip_id} to Android {id}: {error}")
+                    })
+                } else {
+                    panic!("Scroll to Android {id}: {error}");
+                }
+            }
+        };
         for _ in 0..3 {
-            if Self::is_in_viewport(&node) {
+            if Self::is_in_viewport(id, &node) {
                 break;
             }
-            let dy = if node.bounds.top < 0 {
+            let dy = if node.bounds.top < 220 {
                 -((340 - node.bounds.top).clamp(160, 800))
             } else {
                 (node.bounds.top - 340).clamp(160, 800)

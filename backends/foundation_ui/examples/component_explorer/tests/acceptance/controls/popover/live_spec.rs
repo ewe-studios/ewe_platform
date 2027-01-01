@@ -39,9 +39,6 @@ pub(super) const THEME_TOGGLE_FLOW: &[Step] = &[
 pub(super) async fn run_all_cards_and_variants<D: LivePopoverPanel>(driver: &mut D) {
     let mut spec = LivePopoverSpec::new(driver);
     spec.perform(Input::Observe).await;
-    spec.verify_check(Check::Title("Popover")).await;
-    spec.verify_check(Check::Description("Show focused content beside a trigger."))
-        .await;
     spec.verify_check(Check::ElementVisible("popover-form"))
         .await;
     spec.verify_check(Check::TextContains(
@@ -52,6 +49,10 @@ pub(super) async fn run_all_cards_and_variants<D: LivePopoverPanel>(driver: &mut
 
     spec.perform(Input::DismissEscape).await;
     spec.verify_check(Check::ElementPresent("popover-form", false))
+        .await;
+
+    spec.verify_check(Check::Title("Popover")).await;
+    spec.verify_check(Check::Description("Show focused content beside a trigger."))
         .await;
 
     for section in SectionCard::ALL {

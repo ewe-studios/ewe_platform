@@ -8,6 +8,8 @@
 //! **WHAT:** Connection to a closed port must return a connect error, not hang or
 //! panic.
 
+#![cfg(feature = "ssh2")]
+
 use std::sync::Arc;
 use std::time::Duration;
 

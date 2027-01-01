@@ -148,11 +148,6 @@ pub(crate) fn assert_no_browser_errors(page: &Page<'_>, context: &str) {
         script_errors.is_empty(),
         "Unexpected page script errors during {context}: {script_errors:?}"
     );
-    let cdp_console_errors = page.console_errors().expect("Read browser console errors");
-    assert!(
-        cdp_console_errors.is_empty(),
-        "Unexpected browser console errors during {context}: {cdp_console_errors:?}"
-    );
     let console_errors = page
         .eval("window.__eweConsoleErrors || []")
         .expect("Read captured console.error calls");
@@ -162,6 +157,11 @@ pub(crate) fn assert_no_browser_errors(page: &Page<'_>, context: &str) {
     assert!(
         entries.is_empty(),
         "Unexpected console.error calls during {context}: {entries:?}"
+    );
+    let cdp_console_errors = page.console_errors().expect("Read browser console errors");
+    assert!(
+        cdp_console_errors.is_empty(),
+        "Unexpected browser console errors during {context}: {cdp_console_errors:?}"
     );
 }
 
@@ -209,6 +209,61 @@ pub(crate) fn run_browser(
 ) {
     let (_service, address) = serve_loopback(app);
     with_browser(ctx, &format!("http://{address}"), check);
+}
+
+/// Run a live browser test that intentionally triggers exact expected `console.error` payloads.
+pub(crate) fn run_browser_expecting_console_errors(
+    app: HttpApp<Arc<dyn Serve>>,
+    ctx: Ctx,
+    expected_substrings: &[&str],
+    check: impl FnOnce(&BrowserDriver, &Page<'_>, &str),
+) {
+    let (_service, address) = serve_loopback(app);
+    let url = format!("http://{address}");
+    let profile = TestBrowserProfile::create(env!("CARGO_MANIFEST_DIR"), &ctx).unwrap();
+    let config = LaunchConfig::default()
+        .ctx(ctx)
+        .headless(!web::is_headful())
+        .test_profile(profile);
+    let browser = BrowserDriver::launch(config).unwrap();
+    let page = browser.new_page().unwrap();
+    install_console_error_hook(&page);
+    check(&browser, &page, &url);
+    let script_errors = page.script_errors().expect("Read browser script errors");
+    assert!(
+        script_errors.is_empty(),
+        "Unexpected page script errors during {url}: {script_errors:?}"
+    );
+    let console_errors = page
+        .eval("window.__eweConsoleErrors || []")
+        .expect("Read captured console.error calls");
+    let entries = console_errors
+        .as_array()
+        .expect("Captured console errors must be a JSON array");
+    assert_eq!(
+        entries.len(),
+        expected_substrings.len(),
+        "Expected {} console.error call(s) during {url}, got {}: {entries:?}",
+        expected_substrings.len(),
+        entries.len()
+    );
+    for (entry, expected) in entries.iter().zip(expected_substrings.iter()) {
+        let text = entry.as_str().unwrap_or_default();
+        assert!(
+            text.contains(expected),
+            "Expected console.error containing {expected:?} during {url}, got {text:?}"
+        );
+    }
+    let cdp_console_errors = page.console_errors().expect("Read browser console errors");
+    assert_eq!(
+        cdp_console_errors.len(),
+        expected_substrings.len(),
+        "Expected {} CDP console error(s) during {url}, got {}: {cdp_console_errors:?}",
+        expected_substrings.len(),
+        cdp_console_errors.len()
+    );
+    drop(page);
+    browser.close().expect("Close the isolated browser");
 }
 
 pub(crate) fn serve_loopback(app: HttpApp<Arc<dyn Serve>>) -> (Loopback, std::net::SocketAddr) {

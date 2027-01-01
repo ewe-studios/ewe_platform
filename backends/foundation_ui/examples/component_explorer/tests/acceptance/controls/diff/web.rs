@@ -12,7 +12,10 @@ use super::{
     protocol::{DiffPanel, Input, Rect},
     spec::DiffSpec,
 };
-use crate::browser::{click, read, run_browser, wait_until_ready, POLL, TIMEOUT};
+use crate::browser::{
+    assert_rendered_control, click, open_component_route, read, run_browser, wait_until_ready,
+    POLL, TIMEOUT,
+};
 
 const SETTLE_MS: u64 = 40;
 const REACTIVE_TIMEOUT_MS: u64 = 4_000;
@@ -79,6 +82,40 @@ impl WebDiff<'_> {
         self.settle();
     }
 
+    fn frame_seq(&self) -> u64 {
+        self.page
+            .eval("window.__primalFrames?.seq ?? 0")
+            .ok()
+            .and_then(|value| value.as_u64())
+            .unwrap_or(0)
+    }
+
+    fn wait_for_frame_after(&self, before: u64) {
+        let _ = block_on_future_scoped(self.page.wait_for_observation(
+            &format!("frame seq > {before}"),
+            TIMEOUT,
+            POLL,
+            || Ok((self.frame_seq() > before).then_some(())),
+        ));
+    }
+
+    fn is_visible(&self, id: &str) -> bool {
+        self.page
+            .eval(&format!(
+                "(() => {{ \
+                    const el = document.getElementById('{id}'); \
+                    if (!el) return false; \
+                    const style = getComputedStyle(el); \
+                    if (style.display === 'none' || style.visibility !== 'visible') return false; \
+                    const r = el.getBoundingClientRect(); \
+                    return r.width > 0 && r.height > 0; \
+                }})()"
+            ))
+            .ok()
+            .and_then(|value| value.as_bool())
+            .unwrap_or(false)
+    }
+
     fn click_and_wait(&self, id: &str) -> bool {
         if !self.wait_for_element(id) {
             return false;
@@ -94,8 +131,12 @@ impl DiffPanel for WebDiff<'_> {
     fn act(&mut self, input: Input) -> impl Future<Output = bool> {
         let ok = match input {
             Input::OpenDiff => {
-                let opened = self.click_and_wait("Diff");
-                opened && self.wait_for_element("diff-frame")
+                if self.is_visible("diff-frame") {
+                    true
+                } else {
+                    let opened = self.click_and_wait("Diff");
+                    opened && self.wait_for_element("diff-frame")
+                }
             }
             Input::Activate(id) => self.click_and_wait(id),
             Input::Focus(id) => {
@@ -120,28 +161,33 @@ impl DiffPanel for WebDiff<'_> {
             }
             Input::TypeSearch(query) => {
                 if self.wait_for_element("diff-search") {
-                    self.arm_mutation_watch();
                     let locator = self.page.locator("#diff-search");
                     let _ = locator.scroll_into_view();
-                    if query.is_empty() {
+                    let current_len = self
+                        .page
+                        .eval("document.getElementById('diff-search')?.value?.length ?? 0")
+                        .ok()
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0);
+                    let before = self.frame_seq();
+                    if current_len > 0 {
                         let _ = locator.click();
-                        let _ = locator.press("Meta+a");
-                        let _ = locator.press("Control+a");
-                        let _ = locator.press("Backspace");
                         let _ = self.page.eval(
                             "(() => { \
                                 const el = document.getElementById('diff-search'); \
-                                if (el) { \
-                                    el.value = ''; \
-                                    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' })); \
-                                    el.dispatchEvent(new Event('change', { bubbles: true })); \
-                                } \
+                                if (el) { el.focus(); el.setSelectionRange(0, el.value.length); } \
                             })()",
                         );
-                    } else {
-                        locator.fill(query).unwrap();
+                        let _ = locator.press("Backspace");
+                        self.wait_for_frame_after(before);
+                        self.settle();
                     }
-                    let _ = locator.press("Enter");
+                    if !query.is_empty() {
+                        let before_fill = self.frame_seq();
+                        locator.fill(query).unwrap();
+                        self.wait_for_frame_after(before_fill);
+                        self.settle();
+                    }
                     if query.is_empty() {
                         let _ = block_on_future_scoped(self.page.wait_for_observation(
                             "diff search cleared",
@@ -154,8 +200,18 @@ impl DiffPanel for WebDiff<'_> {
                             },
                         ));
                     } else {
-                        self.wait_for_mutation("diff search", Duration::from_millis(1500));
+                        let _ = block_on_future_scoped(self.page.wait_for_observation(
+                            "diff search matches rendered",
+                            Duration::from_millis(2000),
+                            POLL,
+                            || {
+                                self.page
+                                    .eval("document.querySelector('[id*=\"-match-0\"]') !== null")
+                                    .map(|v| (v.as_bool() == Some(true)).then_some(()))
+                            },
+                        ));
                     }
+                    self.settle();
                     true
                 } else {
                     false
@@ -421,5 +477,17 @@ fn diff_web_navigation_search_and_examples() {
             spec.description_change().await;
             spec.search_prompt_returns_after_clear().await;
         });
+    });
+}
+
+#[test]
+fn direct_diff_route_renders_controls() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        page.set_viewport(VIEWPORT_WIDTH, VIEWPORT_HEIGHT).unwrap();
+        open_component_route(page, address, "diff", "Diff");
+        assert_rendered_control(page, "#diff-frame");
+        assert_rendered_control(page, "#diff-search");
     });
 }

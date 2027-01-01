@@ -814,4 +814,53 @@ mod explorer_stories {
             }
         }
     }
+
+    #[test]
+    fn explorer_popover_async_menu_uses_single_rich_menu_popup_without_nested_popover() {
+        for server in [false, true] {
+            let mut app = if server {
+                ExplorerHarness::new::<true>()
+            } else {
+                ExplorerHarness::new::<false>()
+            };
+
+            app.tap("popover-close");
+            assert!(!app.has("popover-form"));
+
+            // Opening Async Menu must render one anchored Menu popup, never a Popover wrapping a Popover.
+            app.tap("popover-async");
+            assert!(app.has("popover-form"));
+            assert!(app.has_class("popover-form", "popover"));
+            assert!(app.has_class("popover-form", "popup-anchor-popover-async"));
+            assert!(app.has_class("popover-form", "menu-entries"));
+            assert!(app.has_class("popover-form", "kit-menu-popup"));
+            assert!(app.has_class("popover-form", "popup-dropdown"));
+            assert!(!app.has_class("popover-form", "picker-popover"));
+
+            // Inner entries container keeps its ID without duplicating floating popover classes.
+            assert!(app.has("popover-async-menu"));
+            assert!(!app.has_class("popover-async-menu", "popover"));
+            assert!(!app.has_class("popover-async-menu", "menu-entries"));
+
+            // Rich menu rows carry menu-item styling and the submenu trigger shows its chevron.
+            assert!(app.has_class("popover-copy", "menu-item"));
+            assert!(app.has_class("popover-copy", "kit-menu-row"));
+            assert!(app.has_class("popover-submenu", "menu-item"));
+            assert!(app.has_class("popover-submenu", "kit-menu-row"));
+            assert!(app.has_class("popover-submenu", "menu-submenu"));
+            assert!(app.has_class("popover-submenu", "popup-load-trigger"));
+            assert!(app.has("popover-submenu-arrow"));
+
+            // Triggering async load keeps loading metadata on the single popup and styles loaded rows.
+            app.tap("popover-submenu");
+            assert!(app.has("popover-loading"));
+            assert!(app.has_class("popover-form", "popup-loading"));
+            assert!(app.has_class("popover-form", "popup-delay-ms-1000"));
+            app.tap_with_value("popover-submenu", Some("loaded:popover-submenu"));
+            for loaded_id in ["popover-loaded-1", "popover-loaded-2", "popover-loaded-3"] {
+                assert!(app.has_class(loaded_id, "menu-item"));
+                assert!(app.has_class(loaded_id, "kit-menu-row"));
+            }
+        }
+    }
 }

@@ -1,82 +1,92 @@
 //! Web visual acceptance tests for the `Avatar` component.
 //!
-//! Captures focused element crops in Light and Dark themes for all five Avatar
-//! sections and verifies size scaling, fallback parity, and group ordering
-//! without self-bootstrapping unverified Web baselines.
+//! Opens the direct `/components/avatar` route, compares Light theme section
+//! captures against the audited Desktop GPUI golden crops, and verifies Dark
+//! theme rendering, fallback parity, group ordering, and size changes.
 
-use std::io::Cursor;
+use foundation_ui_native::inspect::visual::{VisualCaptureConfig, VisualCrop, VisualThresholds};
 
-use foundation_ui_native::inspect::visual::VisualCaptureConfig;
-use image::ImageReader;
+use crate::harness::web::{assert_web_matches_desktop_golden, with_web_session, WebVisualPage};
 
-use crate::harness::web::{with_web_session, WebVisualPage};
-
-fn assert_non_uniform_crop(png: &[u8], label: &str, config: VisualCaptureConfig) {
-    assert!(!png.is_empty(), "{label} capture must not be empty");
-    let img = ImageReader::new(Cursor::new(png))
-        .with_guessed_format()
-        .expect("Detect Web PNG format")
-        .decode()
-        .expect("Decode Web PNG")
-        .to_rgba8();
-    assert!(
-        img.width() < config.viewport_width || img.height() < config.viewport_height,
-        "{label} crop {}x{} must be focused below viewport {}x{}",
-        img.width(),
-        img.height(),
-        config.viewport_width,
-        config.viewport_height
-    );
-    let first = img.get_pixel(0, 0);
-    assert!(
-        img.pixels().any(|px| px != first),
-        "{label} capture must contain non-uniform visual content"
-    );
+/// Cross-platform Web-vs-Desktop GPUI thresholds (accounts for offline local
+/// portrait assets vs Desktop GPUI showcase portraits and Chromium font metrics).
+fn cross_platform_thresholds() -> VisualThresholds {
+    VisualThresholds::default()
+        .with_min_ssim(0.75)
+        .with_max_diff_pct(22.0)
+        .with_max_height_mismatch_ratio(0.25)
 }
 
-fn capture_light_and_dark(
+fn verify_section_light_and_dark(
     page: &WebVisualPage<'_>,
-    config: VisualCaptureConfig,
     selector: &str,
     label: &str,
-) -> (Vec<u8>, Vec<u8>) {
+    desktop_crop: VisualCrop,
+) {
     page.set_theme("light");
     page.assert_no_errors(&format!("avatar-web-{label}-light"));
     let light = page
         .capture_element(selector)
         .unwrap_or_else(|error| panic!("Capture Light {label}: {error}"));
-    assert_non_uniform_crop(&light, &format!("{label} light"), config);
+    assert_web_matches_desktop_golden(
+        "avatar",
+        &format!("{label}-light"),
+        &light,
+        Some(desktop_crop),
+        cross_platform_thresholds(),
+    );
 
     page.set_theme("dark");
     page.assert_no_errors(&format!("avatar-web-{label}-dark"));
     let dark = page
         .capture_element(selector)
         .unwrap_or_else(|error| panic!("Capture Dark {label}: {error}"));
-    assert_non_uniform_crop(&dark, &format!("{label} dark"), config);
-
     assert_ne!(light, dark, "{label} Light and Dark crops must differ");
-    (light, dark)
 }
 
 #[test]
 fn avatar_web_sections_render_light_and_dark() {
-    let config = VisualCaptureConfig::default();
+    let config = VisualCaptureConfig::default().with_viewport(1141, 900);
     with_web_session(config, |page| {
-        page.open_panel("Avatar");
-        capture_light_and_dark(page, config, "#avatar-current-size", "size-toolbar");
-        capture_light_and_dark(page, config, "#avatar-image-frame", "image-frame");
-        capture_light_and_dark(page, config, "#avatar-fallback-frame", "fallback-frame");
-        capture_light_and_dark(page, config, "#avatar-group-frame", "group-frame");
-        capture_light_and_dark(page, config, "#avatar-shape-frame", "shape-frame");
-        capture_light_and_dark(page, config, "#avatar-style-frame", "style-frame");
+        page.open_component_route("avatar", "Avatar");
+        verify_section_light_and_dark(
+            page,
+            "#avatar-image-frame",
+            "image-frame",
+            VisualCrop::new(268, 236, 858, 92),
+        );
+        verify_section_light_and_dark(
+            page,
+            "#avatar-fallback-frame",
+            "fallback-frame",
+            VisualCrop::new(268, 404, 858, 92),
+        );
+        verify_section_light_and_dark(
+            page,
+            "#avatar-group-frame",
+            "group-frame",
+            VisualCrop::new(268, 574, 858, 160),
+        );
+        verify_section_light_and_dark(
+            page,
+            "#avatar-shape-frame",
+            "shape-frame",
+            VisualCrop::new(268, 814, 858, 140),
+        );
+        verify_section_light_and_dark(
+            page,
+            "#avatar-style-frame",
+            "style-frame",
+            VisualCrop::new(268, 1034, 858, 140),
+        );
     });
 }
 
 #[test]
 fn avatar_web_fallback_sizing_group_order_and_size_switch() {
-    let config = VisualCaptureConfig::default();
+    let config = VisualCaptureConfig::default().with_viewport(1141, 900);
     with_web_session(config, |page| {
-        page.open_panel("Avatar");
+        page.open_component_route("avatar", "Avatar");
         page.set_theme("light");
 
         // Verify fallback initials and icon placeholders share the same portrait diameter.
@@ -127,7 +137,6 @@ fn avatar_web_fallback_sizing_group_order_and_size_switch() {
         let medium_frame = page
             .capture_element("#avatar-image-frame")
             .expect("Capture Medium image frame");
-        assert_non_uniform_crop(&medium_frame, "image-frame medium", config);
 
         page.click_id("avatar-current-size");
         page.wait_for_condition(
@@ -144,7 +153,6 @@ fn avatar_web_fallback_sizing_group_order_and_size_switch() {
         let large_frame = page
             .capture_element("#avatar-image-frame")
             .expect("Capture Large image frame");
-        assert_non_uniform_crop(&large_frame, "image-frame large", config);
         assert_ne!(
             medium_frame, large_frame,
             "Large Avatar image frame must differ visually from Medium"

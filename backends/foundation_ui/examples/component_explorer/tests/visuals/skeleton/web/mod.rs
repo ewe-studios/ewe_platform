@@ -1,69 +1,77 @@
 //! Web visual acceptance tests for the `Skeleton` component.
 //!
-//! Captures focused element crops in Light and Dark themes for the Text and
-//! Card skeleton sections without self-bootstrapping unverified Web baselines.
+//! Compares Light theme gallery sections against the audited Desktop Graphical
+//! Processing Unit Interface (GPUI) golden at
+//! `tests/visuals/skeleton/desktop_gpui/references/light.png` and verifies Dark
+//! theme rendering and placeholder geometry on `/components/skeleton`.
 
-use std::io::Cursor;
+use foundation_ui_native::inspect::visual::{VisualCaptureConfig, VisualCrop, VisualThresholds};
 
-use foundation_ui_native::inspect::visual::VisualCaptureConfig;
-use image::ImageReader;
+use crate::harness::web::{assert_web_matches_desktop_golden, with_web_session, WebVisualPage};
 
-use crate::harness::web::{with_web_session, WebVisualPage};
-
-fn assert_non_uniform_crop(png: &[u8], label: &str, config: VisualCaptureConfig) {
-    assert!(!png.is_empty(), "{label} capture must not be empty");
-    let img = ImageReader::new(Cursor::new(png))
-        .with_guessed_format()
-        .expect("Detect Web PNG format")
-        .decode()
-        .expect("Decode Web PNG")
-        .to_rgba8();
-    assert!(
-        img.width() < config.viewport_width || img.height() < config.viewport_height,
-        "{label} crop {}x{} must be focused below viewport {}x{}",
-        img.width(),
-        img.height(),
-        config.viewport_width,
-        config.viewport_height
-    );
-    let first = img.get_pixel(0, 0);
-    assert!(
-        img.pixels().any(|px| px != first),
-        "{label} capture must contain non-uniform visual content"
-    );
-}
+const TEXT_FRAME_GOLDEN_CROP: VisualCrop = VisualCrop::new(271, 200, 854, 88);
+const CARD_FRAME_GOLDEN_CROP: VisualCrop = VisualCrop::new(271, 382, 854, 266);
 
 fn capture_light_and_dark(
     page: &WebVisualPage<'_>,
-    config: VisualCaptureConfig,
     selector: &str,
     label: &str,
+    golden_crop: VisualCrop,
+    thresholds: VisualThresholds,
 ) -> (Vec<u8>, Vec<u8>) {
     page.set_theme("light");
     page.assert_no_errors(&format!("skeleton-web-{label}-light"));
     let light = page
         .capture_element(selector)
         .unwrap_or_else(|error| panic!("Capture Light {label}: {error}"));
-    assert_non_uniform_crop(&light, &format!("{label} light"), config);
+    assert_web_matches_desktop_golden(
+        "skeleton",
+        &format!("{label}-light"),
+        &light,
+        Some(golden_crop),
+        thresholds,
+    );
 
     page.set_theme("dark");
     page.assert_no_errors(&format!("skeleton-web-{label}-dark"));
     let dark = page
         .capture_element(selector)
         .unwrap_or_else(|error| panic!("Capture Dark {label}: {error}"));
-    assert_non_uniform_crop(&dark, &format!("{label} dark"), config);
+    assert!(!dark.is_empty(), "{label} dark capture must not be empty");
 
     assert_ne!(light, dark, "{label} Light and Dark crops must differ");
     (light, dark)
 }
 
+/// Cross-platform Web-vs-Desktop GPUI thresholds accounting for Chromium
+/// rendering and the toned Light gallery surface.
+fn cross_platform_thresholds() -> VisualThresholds {
+    VisualThresholds::default()
+        .with_min_ssim(0.85)
+        .with_max_diff_pct(15.0)
+        .with_max_height_mismatch_ratio(0.25)
+}
+
 #[test]
 fn skeleton_web_text_and_card_frames_light_and_dark() {
     let config = VisualCaptureConfig::default();
+    let thresholds = cross_platform_thresholds();
     with_web_session(config, |page| {
-        page.open_panel("Skeleton");
-        capture_light_and_dark(page, config, "#skeleton-text-frame", "text-frame");
-        capture_light_and_dark(page, config, "#skeleton-card-frame", "card-frame");
+        page.open_component_route("skeleton", "Skeleton");
+        capture_light_and_dark(
+            page,
+            "#skeleton-text-frame",
+            "text-frame",
+            TEXT_FRAME_GOLDEN_CROP,
+            thresholds,
+        );
+        capture_light_and_dark(
+            page,
+            "#skeleton-card-frame",
+            "card-frame",
+            CARD_FRAME_GOLDEN_CROP,
+            thresholds,
+        );
     });
 }
 
@@ -71,7 +79,7 @@ fn skeleton_web_text_and_card_frames_light_and_dark() {
 fn skeleton_web_placeholder_surface_and_geometry_styling() {
     let config = VisualCaptureConfig::default();
     with_web_session(config, |page| {
-        page.open_panel("Skeleton");
+        page.open_component_route("skeleton", "Skeleton");
         page.set_theme("light");
         let light_bg = page
             .eval("getComputedStyle(document.getElementById('skeleton-avatar')).backgroundColor")

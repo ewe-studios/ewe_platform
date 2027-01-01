@@ -9,7 +9,10 @@ use super::{
     live_protocol::{Check, Input, LiveSliderPanel, SliderKey},
     live_spec::{run_scenario, Scenario},
 };
-use crate::browser::{click, read, run_browser, wait_until_ready, POLL, TIMEOUT};
+use crate::browser::{
+    assert_rendered_control, click, open_component_route, read, run_browser, wait_until_ready,
+    POLL, TIMEOUT,
+};
 
 const OPTION_IDS: [&str; 1] = ["slider-disabled"];
 
@@ -72,42 +75,177 @@ impl WebSlider<'_> {
         self.settle();
     }
 
-    fn set_slider_value(&self, id: &str, value: u32) {
+    fn slider_meta(&self, id: &str) -> (f64, f64, f64, f64, f64, f64, f64, bool) {
         self.scroll_into_view(id);
-        let before = self.frame_seq();
-        let script = format!(
-            "(() => {{ \
-                const el = document.getElementById('{id}'); \
-                if (!el || el.disabled) return false; \
-                const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; \
-                setter.call(el, '{value}'); \
-                el.dispatchEvent(new Event('input', {{ bubbles: true }})); \
-                el.dispatchEvent(new Event('change', {{ bubbles: true }})); \
-                return true; \
-            }})()"
-        );
-        let updated = self
+        let val = self
             .page
-            .eval(&script)
+            .eval(&format!(
+                "(() => {{ \
+                    const el = document.getElementById('{id}'); \
+                    if (!el) return null; \
+                    el.scrollIntoView({{ block: 'center', inline: 'center' }}); \
+                    const r = el.getBoundingClientRect(); \
+                    return {{ \
+                        left: r.left, \
+                        top: r.top, \
+                        width: r.width, \
+                        height: r.height, \
+                        min: el.min === '' ? 0 : Number(el.min), \
+                        max: el.max === '' ? 100 : Number(el.max), \
+                        value: Number(el.value), \
+                        disabled: Boolean(el.disabled) \
+                    }}; \
+                }})()"
+            ))
+            .expect("Read slider geometry and range");
+        let obj = val
+            .as_object()
+            .unwrap_or_else(|| panic!("Missing slider #{id}"));
+        (
+            obj["left"].as_f64().expect("slider left"),
+            obj["top"].as_f64().expect("slider top"),
+            obj["width"].as_f64().expect("slider width"),
+            obj["height"].as_f64().expect("slider height"),
+            obj["min"].as_f64().expect("slider min"),
+            obj["max"].as_f64().expect("slider max"),
+            obj["value"].as_f64().expect("slider value"),
+            obj["disabled"].as_bool().expect("slider disabled"),
+        )
+    }
+
+    fn slider_number(&self, id: &str) -> i32 {
+        self.page
+            .eval(&format!(
+                "(() => {{ const el = document.getElementById('{id}'); return el ? Number(el.value) : null; }})()"
+            ))
             .ok()
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false);
-        assert!(updated, "Expected enabled range input #{id}");
+            .and_then(|v| v.as_f64())
+            .map_or_else(
+                || panic!("Missing slider value for #{id}"),
+                |v| {
+                    #[allow(clippy::cast_possible_truncation)]
+                    {
+                        v.round() as i32
+                    }
+                },
+            )
+    }
+
+    fn set_slider_value(&self, id: &str, value: u32, vertical: bool) {
+        let (left, top, width, height, min, max, current, disabled) = self.slider_meta(id);
+        assert!(!disabled, "Expected enabled range input #{id}");
+        let target = i32::try_from(value).expect("Slider target fits in i32");
+        #[allow(clippy::cast_possible_truncation)]
+        if current.round() as i32 == target {
+            return;
+        }
+        let before = self.frame_seq();
+        let span = (max - min).max(1.0);
+        let frac_for = |v: f64| ((v - min) / span).clamp(0.0, 1.0);
+
+        if vertical {
+            let mid_x = left + width * 0.5;
+            let thumb_half = 8.0_f64.min(height * 0.25);
+            let usable = (height - 2.0 * thumb_half).max(1.0);
+            let y_for = |v: f64| top + height - thumb_half - usable * frac_for(v);
+            let start_y = y_for(current);
+            let mut target_y = y_for(f64::from(value));
+
+            self.page
+                .mouse_move(mid_x, start_y)
+                .expect("Move pointer to vertical slider thumb");
+            self.page
+                .mouse_down(mid_x, start_y)
+                .expect("Press pointer on vertical slider thumb");
+            for step in 1..=6 {
+                let t = f64::from(step) / 6.0;
+                self.page
+                    .mouse_move_at(mid_x, start_y + (target_y - start_y) * t, 1)
+                    .expect("Drag vertical slider");
+            }
+            for _ in 0..20 {
+                let now = self.slider_number(id);
+                if now == target {
+                    break;
+                }
+                let diff = target - now;
+                let delta_px = (f64::from(diff) / span) * usable;
+                let nudge = if delta_px.abs() < 1.0 {
+                    delta_px.signum()
+                } else {
+                    delta_px * 0.75
+                };
+                target_y = (target_y - nudge).clamp(top - 4.0, top + height + 4.0);
+                self.page
+                    .mouse_move_at(mid_x, target_y, 1)
+                    .expect("Fine-tune vertical slider drag");
+            }
+            self.page
+                .mouse_up(mid_x, target_y)
+                .expect("Release vertical slider");
+        } else {
+            let mid_y = top + height * 0.5;
+            let thumb_half = 8.0_f64.min(width * 0.25);
+            let usable = (width - 2.0 * thumb_half).max(1.0);
+            let x_for = |v: f64| left + thumb_half + usable * frac_for(v);
+            let start_x = x_for(current);
+            let mut target_x = x_for(f64::from(value));
+
+            self.page
+                .mouse_move(start_x, mid_y)
+                .expect("Move pointer to horizontal slider thumb");
+            self.page
+                .mouse_down(start_x, mid_y)
+                .expect("Press pointer on horizontal slider thumb");
+            for step in 1..=6 {
+                let t = f64::from(step) / 6.0;
+                self.page
+                    .mouse_move_at(start_x + (target_x - start_x) * t, mid_y, 1)
+                    .expect("Drag horizontal slider");
+            }
+            for _ in 0..20 {
+                let now = self.slider_number(id);
+                if now == target {
+                    break;
+                }
+                let diff = target - now;
+                let delta_px = (f64::from(diff) / span) * usable;
+                let nudge = if delta_px.abs() < 1.0 {
+                    delta_px.signum()
+                } else {
+                    delta_px * 0.75
+                };
+                target_x = (target_x + nudge).clamp(left - 4.0, left + width + 4.0);
+                self.page
+                    .mouse_move_at(target_x, mid_y, 1)
+                    .expect("Fine-tune horizontal slider drag");
+            }
+            self.page
+                .mouse_up(target_x, mid_y)
+                .expect("Release horizontal slider");
+        }
+
+        assert_eq!(
+            self.slider_number(id),
+            target,
+            "Expected real pointer drag on #{id} to reach {target}"
+        );
         self.wait_for_frame_after(before);
         self.settle();
     }
 
     fn set_disabled_slider(&self, id: &str, value: u32) {
-        self.scroll_into_view(id);
-        let _ = self.page.eval(&format!(
-            "(() => {{ \
-                const el = document.getElementById('{id}'); \
-                if (!el) return; \
-                const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; \
-                setter.call(el, '{value}'); \
-                el.dispatchEvent(new Event('change', {{ bubbles: true }})); \
-            }})()"
-        ));
+        let (left, top, width, height, min, max, current, _) = self.slider_meta(id);
+        let mid_y = top + height * 0.5;
+        let thumb_half = 8.0_f64.min(width * 0.25);
+        let usable = (width - 2.0 * thumb_half).max(1.0);
+        let span = (max - min).max(1.0);
+        let start_x = left + thumb_half + usable * ((current - min) / span).clamp(0.0, 1.0);
+        let target_x =
+            left + thumb_half + usable * ((f64::from(value) - min) / span).clamp(0.0, 1.0);
+        self.page
+            .mouse_drag(start_x, mid_y, target_x, mid_y, 4)
+            .expect("Attempt real pointer drag on disabled slider");
         self.settle();
     }
 
@@ -221,7 +359,12 @@ impl LiveSliderPanel for WebSlider<'_> {
             Input::OpenOptions => self.click_id("slider-options"),
             Input::ToggleDisabled => self.click_id("slider-disabled"),
             Input::Tap(id) => self.click_id(id),
-            Input::SetSlider { id, value, .. } => self.set_slider_value(id, value),
+            Input::SetSlider {
+                id,
+                value,
+                vertical,
+                ..
+            } => self.set_slider_value(id, value, vertical),
             Input::SetDisabledSlider { id, value } => self.set_disabled_slider(id, value),
             Input::KeySlider { id, key } => self.press_slider_key(id, key),
             Input::ToggleTheme => self.click_id("catalog-theme"),
@@ -363,4 +506,15 @@ fn options_menu_and_disabled_state_lock_all_tracks() {
 #[test]
 fn theme_toggle_switches_appearance_and_restores() {
     run_web_case(Scenario::ThemeToggle);
+}
+
+#[test]
+fn direct_slider_route_renders_controls() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        open_component_route(page, address, "slider", "Slider");
+        assert_rendered_control(page, "#slider-options");
+        assert_rendered_control(page, "#slider-volume");
+    });
 }
