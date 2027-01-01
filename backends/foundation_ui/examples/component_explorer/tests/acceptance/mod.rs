@@ -149,6 +149,9 @@ mod slider;
 #[path = "controls/spinner/live.rs"]
 mod spinner;
 #[cfg(feature = "server")]
+#[path = "controls/stepper/live.rs"]
+mod stepper;
+#[cfg(feature = "server")]
 mod stories;
 #[cfg(feature = "server")]
 pub(crate) mod support;

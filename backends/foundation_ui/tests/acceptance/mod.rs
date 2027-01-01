@@ -47,6 +47,7 @@ mod shell;
 mod skeleton;
 mod slider;
 mod spinner;
+mod stepper;
 mod switch;
 mod table;
 mod tabs;
