@@ -16,13 +16,16 @@ pub mod auth_state_do;
 pub mod oidc;
 
 use std::cell::RefCell;
-use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
-use foundation_auth::company_access::{AccountId, TenantId};
+use foundation_auth::company_access::{AccountId, TenantId, TenantStatus};
 use foundation_auth::server::config::TotpKeyRing;
 use foundation_auth::server::handlers::{HandlerResponse, IdpError, IdpHandlerCore};
-use foundation_auth::server::services::tenant_cedar::{is_super_admin, is_tenant_action_allowed};
+use foundation_auth::server::services::tenant_cedar::{
+    is_super_admin, is_tenant_action_allowed, is_tenant_service_allowed, load_tenant_status,
+};
 use foundation_auth::server::services::{SessionService, SqlAuditSink};
 use foundation_auth::server::storage::{self, HandlerStorage};
 use foundation_auth::server::{IdpConfig, IdpServer};
@@ -224,7 +227,7 @@ impl EmailSender for D1CapturedEmailSender {
 }
 
 // ===========================================================================
-// Lazy Auth Core State
+// Per-request Auth Core State (fresh D1 binding + refreshable SecretBag)
 // ===========================================================================
 
 struct AuthCoreApp {
@@ -238,7 +241,83 @@ struct AuthCoreApp {
     secrets_source: SecretBagSource,
 }
 
-static AUTH_CORE_APP: OnceLock<Arc<AuthCoreApp>> = OnceLock::new();
+thread_local! {
+    static CACHED_SECRETS: RefCell<Option<SecretBag>> = const { RefCell::new(None) };
+}
+
+static MIGRATIONS_READY: AtomicBool = AtomicBool::new(false);
+
+struct ResolvedSecrets {
+    setup_secret: String,
+    owner_email: String,
+    session_secret: String,
+    totp_secret: String,
+    source: SecretBagSource,
+}
+
+async fn load_or_refresh_secrets(env: &Env, ctx: &Ctx) -> Result<ResolvedSecrets, String> {
+    let manifest = SecretManifest::parse_toml(SECRETS_MANIFEST_TOML)
+        .map_err(|err| format!("secrets.toml parse failed: {err}"))?;
+    let secrets_env = env_string(env, "SECRETS_ENVIRONMENT")
+        .unwrap_or_else(|| DEFAULT_SECRETS_ENVIRONMENT.to_string());
+
+    let cached = CACHED_SECRETS.with(|slot| slot.borrow_mut().take());
+    let mut secret_bag = match cached {
+        Some(mut bag) => {
+            if let Err(err) = bag
+                .refresh_if_stale_worker(&manifest, &secrets_env, env, ctx)
+                .await
+            {
+                CACHED_SECRETS.with(|slot| {
+                    *slot.borrow_mut() = Some(bag);
+                });
+                return Err(format!("secret refresh failed (fail-closed): {err}"));
+            }
+            bag
+        }
+        None => SecretBag::load_worker(
+            &manifest,
+            &secrets_env,
+            env,
+            SecretBagConfig::default(),
+            ctx,
+        )
+        .await
+        .map_err(|err| format!("required secrets unavailable (fail-closed): {err}"))?,
+    };
+
+    let setup_secret = secret_bag
+        .require("PLATFORM_SETUP_SECRET")
+        .map_err(|err| err.to_string())?
+        .to_string();
+    let owner_email = secret_bag
+        .require("PLATFORM_OWNER_EMAIL")
+        .map_err(|err| err.to_string())?
+        .to_string();
+    let session_secret = secret_bag
+        .require("SESSION_SIGNING_SECRET")
+        .map_err(|err| err.to_string())?
+        .to_string();
+    let totp_secret = secret_bag
+        .require("TOTP_ENCRYPTION_KEY")
+        .map_err(|err| err.to_string())?
+        .to_string();
+    let source = secret_bag.source();
+
+    // Keep the refreshed SecretBag in thread-local cache for subsequent requests.
+    let _ = &mut secret_bag;
+    CACHED_SECRETS.with(|slot| {
+        *slot.borrow_mut() = Some(secret_bag);
+    });
+
+    Ok(ResolvedSecrets {
+        setup_secret,
+        owner_email,
+        session_secret,
+        totp_secret,
+        source,
+    })
+}
 
 fn now_millis(ctx: &Ctx) -> i64 {
     foundation_compact::time::unix_millis(ctx.clock().wall_now())
@@ -289,81 +368,58 @@ fn redirect_response(location: &str) -> WResult<Response> {
 }
 
 #[instrument(skip_all)]
-async fn get_or_init_app(env: &Env, req_url: &Url) -> Result<Arc<AuthCoreApp>, String> {
-    if let Some(app) = AUTH_CORE_APP.get() {
-        return Ok(Arc::clone(app));
-    }
-
+async fn build_request_app(env: &Env, req_url: &Url) -> Result<AuthCoreApp, String> {
     let ctx = Ctx::try_host().map_err(|err| format!("host context init failed: {err}"))?;
-    let manifest = SecretManifest::parse_toml(SECRETS_MANIFEST_TOML)
-        .map_err(|err| format!("secrets.toml parse failed: {err}"))?;
-    let secrets_env = env_string(env, "SECRETS_ENVIRONMENT")
-        .unwrap_or_else(|| DEFAULT_SECRETS_ENVIRONMENT.to_string());
 
-    // Fail closed when any required secret is missing. Zero hardcoded fallbacks.
-    let secret_bag =
-        SecretBag::load_worker(&manifest, &secrets_env, env, SecretBagConfig::default(), &ctx)
-            .await
-            .map_err(|err| format!("required secrets unavailable (fail-closed): {err}"))?;
+    // Fail closed when any required secret is missing. Refresh when stale.
+    let secrets = load_or_refresh_secrets(env, &ctx).await?;
 
-    let setup_secret = secret_bag
-        .require("PLATFORM_SETUP_SECRET")
-        .map_err(|err| err.to_string())?
-        .to_string();
-    let owner_email = secret_bag
-        .require("PLATFORM_OWNER_EMAIL")
-        .map_err(|err| err.to_string())?
-        .to_string();
-    let session_secret = secret_bag
-        .require("SESSION_SIGNING_SECRET")
-        .map_err(|err| err.to_string())?
-        .to_string();
-    let totp_secret = secret_bag
-        .require("TOTP_ENCRYPTION_KEY")
-        .map_err(|err| err.to_string())?
-        .to_string();
-    let secrets_source = secret_bag.source();
-
+    // Bind D1 fresh on every request to avoid cross-request I/O errors in Workers.
     let d1_db = env
         .d1("DB")
         .map_err(|err| format!("D1 binding error: {err:?}"))?;
     let db = Arc::new(D1Database::from(d1_db));
     let storage = Arc::new(D1WasmStorage::new(Arc::clone(&db), "auth_core"));
 
-    let runner = MigrationRunner::from_static(&DB_CORE);
-    runner
-        .run_async(&foundation_db::EmptyFs::new(), storage.as_ref())
-        .await
-        .map_err(|err| format!("DB_CORE migration failed: {err:?}"))?;
+    if !MIGRATIONS_READY.load(Ordering::Acquire) {
+        let runner = MigrationRunner::from_static(&DB_CORE);
+        runner
+            .run_async(&foundation_db::EmptyFs::new(), storage.as_ref())
+            .await
+            .map_err(|err| format!("DB_CORE migration failed: {err:?}"))?;
 
-    storage
-        .execute(
-            "CREATE TABLE IF NOT EXISTS demo_outbox ( \
-                id TEXT PRIMARY KEY, \
-                recipient TEXT NOT NULL, \
-                subject TEXT NOT NULL, \
-                text_body TEXT NOT NULL, \
-                html_body TEXT, \
-                delivery_status TEXT NOT NULL DEFAULT 'captured', \
-                delivery_error TEXT, \
-                created_at INTEGER NOT NULL \
-            )",
-            &[],
-        )
-        .await
-        .map_err(|err| format!("demo_outbox schema init failed: {err:?}"))?;
+        storage
+            .execute(
+                "CREATE TABLE IF NOT EXISTS demo_outbox ( \
+                    id TEXT PRIMARY KEY, \
+                    recipient TEXT NOT NULL, \
+                    subject TEXT NOT NULL, \
+                    text_body TEXT NOT NULL, \
+                    html_body TEXT, \
+                    delivery_status TEXT NOT NULL DEFAULT 'captured', \
+                    delivery_error TEXT, \
+                    created_at INTEGER NOT NULL \
+                )",
+                &[],
+            )
+            .await
+            .map_err(|err| format!("demo_outbox schema init failed: {err:?}"))?;
 
-    storage
-        .execute(CREATE_HYBRID_OAUTH_CLIENTS_SQL, &[])
-        .await
-        .map_err(|err| format!("hybrid_oauth_clients schema init failed: {err:?}"))?;
+        storage
+            .execute(CREATE_HYBRID_OAUTH_CLIENTS_SQL, &[])
+            .await
+            .map_err(|err| format!("hybrid_oauth_clients schema init failed: {err:?}"))?;
 
+        MIGRATIONS_READY.store(true, Ordering::Release);
+    }
+
+    // Derive issuer_url per request when ISSUER_URL is unset so Host headers never poison global state.
     let issuer_url =
         env_string(env, "ISSUER_URL").unwrap_or_else(|| normalize_issuer_origin(req_url));
     let email_from =
         env_string(env, "EMAIL_FROM").unwrap_or_else(|| DEFAULT_EMAIL_FROM.to_string());
-    let session_key = derive_key_32(&session_secret);
-    let totp_key = derive_key_32(&totp_secret);
+    let session_key = derive_key_32(&secrets.session_secret);
+    let totp_key = derive_key_32(&secrets.totp_secret);
     let secure_cookies = issuer_url.starts_with("https://");
 
     let mut allowed_origins = vec![issuer_url.clone()];
@@ -383,10 +439,10 @@ async fn get_or_init_app(env: &Env, req_url: &Url) -> Result<Arc<AuthCoreApp>, S
         .with_totp_keys(TotpKeyRing::new("k1", totp_key))
         .with_secure_cookies(secure_cookies)
         .with_email_from(email_from)
-        .with_strict_csrf_headers(false)
+        .with_strict_csrf_headers(true)
         .with_allowed_origins(allowed_origins)
-        .with_platform_setup_secret(setup_secret)
-        .with_platform_owner_email(owner_email);
+        .with_platform_setup_secret(secrets.setup_secret)
+        .with_platform_owner_email(secrets.owner_email);
 
     let kv = DoAuthStateKvStore::new();
     let query_store: Arc<dyn foundation_db::QueryStore> = storage.clone();
@@ -416,15 +472,9 @@ async fn get_or_init_app(env: &Env, req_url: &Url) -> Result<Arc<AuthCoreApp>, S
         ctx.clone(),
     )
     .map_err(|err| format!("SessionService init failed: {err}"))?;
-    let signer = OidcSigner::from_secret(&session_secret);
+    let signer = OidcSigner::from_secret(&secrets.session_secret);
 
-    info!(
-        source = ?secrets_source,
-        issuer = %issuer_url,
-        "initialized Auth Core Worker with AuthStateDo and SecretBag"
-    );
-
-    let app = Arc::new(AuthCoreApp {
+    Ok(AuthCoreApp {
         core,
         storage,
         kv,
@@ -432,10 +482,8 @@ async fn get_or_init_app(env: &Env, req_url: &Url) -> Result<Arc<AuthCoreApp>, S
         signer,
         ctx,
         issuer_url,
-        secrets_source,
-    });
-    let _ = AUTH_CORE_APP.set(Arc::clone(&app));
-    Ok(app)
+        secrets_source: secrets.source,
+    })
 }
 
 async fn platform_has_owner(storage: &D1WasmStorage) -> Result<bool, String> {
@@ -487,52 +535,78 @@ async fn current_session_user(app: &AuthCoreApp, req: &Request) -> Option<(Strin
     Some((user.id, user.email, super_admin))
 }
 
+async fn resolve_tenant_account_id(
+    storage: &D1WasmStorage,
+    tenant_id: &str,
+    main_user_id: &str,
+) -> Result<String, String> {
+    let mut stream = storage
+        .query(
+            "SELECT local_account_id FROM tenant_user_links WHERE main_user_id = ? AND tenant_id = ?",
+            &[
+                DataValue::Text(main_user_id.to_string()),
+                DataValue::Text(tenant_id.to_string()),
+            ],
+        )
+        .await
+        .map_err(|err| format!("tenant_user_links query failed: {err}"))?;
+    match stream.next().await {
+        Some(Ok(row)) => row
+            .get_by_name::<String>("local_account_id")
+            .map_err(|err| format!("tenant_user_links read failed: {err}")),
+        Some(Err(err)) => Err(format!("tenant_user_links row error: {err}")),
+        None => Ok(main_user_id.to_string()),
+    }
+}
+
 async fn user_tenant_roles(
     storage: &D1WasmStorage,
     tenant_id: &str,
     user_id: &str,
-) -> Vec<String> {
-    let mut roles = Vec::new();
-    let Ok(mut stream) = storage
+) -> Result<Vec<String>, String> {
+    let account_id = resolve_tenant_account_id(storage, tenant_id, user_id).await?;
+    let mut stream = storage
         .query(
-            "SELECT role_name FROM tenant_role_assignments WHERE tenant_id = ? AND account_id = ?",
+            "SELECT role FROM tenant_memberships WHERE tenant_id = ? AND account_id = ? AND state = 'active'",
             &[
                 DataValue::Text(tenant_id.to_string()),
-                DataValue::Text(user_id.to_string()),
+                DataValue::Text(account_id),
             ],
         )
         .await
-    else {
-        return roles;
-    };
+        .map_err(|err| format!("tenant_memberships role query failed: {err}"))?;
+    let mut roles = Vec::new();
     while let Some(item) = stream.next().await {
-        if let Ok(row) = item {
-            if let Ok(role) = row.get_by_name::<String>("role_name") {
-                roles.push(role);
-            }
-        }
+        let row = item.map_err(|err| format!("tenant_memberships role row error: {err}"))?;
+        let role = row
+            .get_by_name::<String>("role")
+            .map_err(|err| format!("tenant_memberships role read failed: {err}"))?;
+        roles.push(role);
     }
-    roles
+    Ok(roles)
 }
 
 async fn user_is_tenant_member(
     storage: &D1WasmStorage,
     tenant_id: &str,
     user_id: &str,
-) -> bool {
-    let Ok(mut stream) = storage
+) -> Result<bool, String> {
+    let account_id = resolve_tenant_account_id(storage, tenant_id, user_id).await?;
+    let mut stream = storage
         .query(
-            "SELECT 1 FROM tenant_members WHERE tenant_id = ? AND account_id = ? LIMIT 1",
+            "SELECT 1 FROM tenant_memberships WHERE tenant_id = ? AND account_id = ? AND state = 'active' LIMIT 1",
             &[
                 DataValue::Text(tenant_id.to_string()),
-                DataValue::Text(user_id.to_string()),
+                DataValue::Text(account_id),
             ],
         )
         .await
-    else {
-        return false;
-    };
-    matches!(stream.next().await, Some(Ok(_)))
+        .map_err(|err| format!("tenant_memberships membership query failed: {err}"))?;
+    match stream.next().await {
+        Some(Ok(_)) => Ok(true),
+        Some(Err(err)) => Err(format!("tenant_memberships membership row error: {err}")),
+        None => Ok(false),
+    }
 }
 
 async fn to_simple_request(
@@ -685,14 +759,33 @@ async fn handle_register_client(app: &AuthCoreApp, req: &mut Request) -> WResult
         );
     }
 
-    let tenant_admin = is_tenant_action_allowed(
+    let caller_account_id =
+        match resolve_tenant_account_id(app.storage.as_ref(), &payload.tenant_id, &caller_id).await
+        {
+            Ok(id) => id,
+            Err(err) => {
+                return json_response(
+                    &serde_json::json!({ "error": "server_error", "error_description": err }),
+                    500,
+                );
+            }
+        };
+    let tenant_admin = match is_tenant_action_allowed(
         app.storage.as_ref(),
         &TenantId::new(&payload.tenant_id),
-        &AccountId::new(&caller_id),
+        &AccountId::new(&caller_account_id),
         "tenant_admin",
     )
     .await
-    .unwrap_or(false);
+    {
+        Ok(allowed) => allowed,
+        Err(err) => {
+            return json_response(
+                &serde_json::json!({ "error": "server_error", "error_description": err }),
+                500,
+            );
+        }
+    };
     if !super_admin && !tenant_admin {
         return json_response(
             &serde_json::json!({ "error": "access_denied", "error_description": "SuperAdmin or tenant administrator required." }),
@@ -787,6 +880,72 @@ async fn handle_oauth_authorize(
         }
     }
 
+    // Validate requested OAuth scopes against client.allowed_scopes and require openid.
+    let allowed_scopes: HashSet<&str> = client.allowed_scopes.split_whitespace().collect();
+    let requested_scopes: Vec<&str> = match params
+        .get("scope")
+        .map(String::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(raw) => raw.split_whitespace().collect(),
+        None => client.allowed_scopes.split_whitespace().collect(),
+    };
+    if !requested_scopes.contains(&"openid") {
+        return json_response(
+            &serde_json::json!({
+                "error": "invalid_scope",
+                "error_description": "OIDC authorization requests must include the openid scope",
+            }),
+            400,
+        );
+    }
+    for s in &requested_scopes {
+        if !allowed_scopes.contains(s) {
+            return json_response(
+                &serde_json::json!({
+                    "error": "invalid_scope",
+                    "error_description": format!("Scope '{s}' is not allowed for client '{}'", client.client_id),
+                }),
+                400,
+            );
+        }
+    }
+    let scope = requested_scopes.join(" ");
+
+    // Verify tenant is active before issuing any authorization code.
+    let tenant_id = TenantId::new(&client.tenant_id);
+    match load_tenant_status(app.storage.as_ref(), &tenant_id).await {
+        Ok(Some(TenantStatus::Active)) => {}
+        Ok(Some(TenantStatus::Suspended)) => {
+            return json_response(
+                &serde_json::json!({
+                    "error": "access_denied",
+                    "error_description": "Tenant is suspended",
+                }),
+                403,
+            );
+        }
+        Ok(None) => {
+            return json_response(
+                &serde_json::json!({
+                    "error": "access_denied",
+                    "error_description": "Tenant not found",
+                }),
+                403,
+            );
+        }
+        Err(err) => {
+            return json_response(
+                &serde_json::json!({
+                    "error": "server_error",
+                    "error_description": err,
+                }),
+                500,
+            );
+        }
+    }
+
     let Some((user_id, email, super_admin)) = current_session_user(app, req).await else {
         return json_response(
             &serde_json::json!({
@@ -799,18 +958,62 @@ async fn handle_oauth_authorize(
         );
     };
 
-    let mut roles = user_tenant_roles(app.storage.as_ref(), &client.tenant_id, &user_id).await;
-    let is_member = user_is_tenant_member(app.storage.as_ref(), &client.tenant_id, &user_id).await;
-    if !super_admin && !is_member && roles.is_empty() {
+    let account_id =
+        match resolve_tenant_account_id(app.storage.as_ref(), &client.tenant_id, &user_id).await {
+            Ok(id) => id,
+            Err(err) => {
+                return json_response(
+                    &serde_json::json!({ "error": "server_error", "error_description": err }),
+                    500,
+                );
+            }
+        };
+    let mut roles = match user_tenant_roles(app.storage.as_ref(), &client.tenant_id, &user_id).await
+    {
+        Ok(r) => r,
+        Err(err) => {
+            return json_response(
+                &serde_json::json!({ "error": "server_error", "error_description": err }),
+                500,
+            );
+        }
+    };
+    let is_member =
+        match user_is_tenant_member(app.storage.as_ref(), &client.tenant_id, &user_id).await {
+            Ok(m) => m,
+            Err(err) => {
+                return json_response(
+                    &serde_json::json!({ "error": "server_error", "error_description": err }),
+                    500,
+                );
+            }
+        };
+    let service_allowed = match is_tenant_service_allowed(
+        app.storage.as_ref(),
+        &tenant_id,
+        &AccountId::new(&account_id),
+        &client.tenant_id,
+    )
+    .await
+    {
+        Ok(allowed) => allowed,
+        Err(err) => {
+            return json_response(
+                &serde_json::json!({ "error": "server_error", "error_description": err }),
+                500,
+            );
+        }
+    };
+    if !super_admin && (!is_member || !service_allowed) {
         return json_response(
             &serde_json::json!({
                 "error": "access_denied",
-                "error_description": "User is not a member of the client tenant",
+                "error_description": "User is not an authorized active member of the client tenant",
             }),
             403,
         );
     }
-    if super_admin && !roles.iter().any(|r| r == "tenant_admin") {
+    if super_admin && !roles.iter().any(|r| r == "tenant_owner" || r == "administrator") {
         roles.push("platform_super_admin".to_string());
     }
 
@@ -818,11 +1021,6 @@ async fn handle_oauth_authorize(
         Ok(c) => c,
         Err(err) => return json_response(&serde_json::json!({ "error": err }), 500),
     };
-    let scope = params
-        .get("scope")
-        .cloned()
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "openid profile email".to_string());
     let nonce = params.get("nonce").cloned().filter(|s| !s.is_empty());
     let expires_at_secs = now_seconds(&app.ctx) + (oidc::AUTH_CODE_TTL_MS / 1000);
 
@@ -1059,7 +1257,7 @@ async fn fetch(mut req: Request, env: Env, _ctx: Context) -> WResult<Response> {
     };
     let _send_email_guard = SendEmailBindingGuard::enter(&env);
 
-    let app = match get_or_init_app(&env, &req_url).await {
+    let app = match build_request_app(&env, &req_url).await {
         Ok(a) => a,
         Err(err) => {
             error!(error = %err, "Auth Core initialization failed");

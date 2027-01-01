@@ -9,10 +9,38 @@
     <h1>Platform Owner Setup</h1>
     <p>Complete first-time platform owner bootstrap via Auth Core.</p>
     <form id="setup-form" method="post" action="/auth/v1/platform/ownership/start">
-      <label>Setup Secret <input type="password" name="setup_secret" required /></label>
-      <label>Owner Email <input type="email" name="email" required /></label>
+      <label>Setup Secret <input type="password" name="secret" required /></label>
       <button type="submit">Start Owner Bootstrap</button>
     </form>
+    <p id="setup-status" role="status"></p>
   </main>
+  <script>
+    document.getElementById('setup-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const statusEl = document.getElementById('setup-status');
+      const secret = form.elements.namedItem('secret').value;
+      statusEl.textContent = 'Submitting...';
+      try {
+        const res = await fetch('/auth/v1/platform/ownership/start', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'fetch',
+          },
+          body: JSON.stringify({ secret }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          statusEl.textContent = 'Verification email sent. Check your inbox to claim ownership.';
+        } else {
+          statusEl.textContent = data.error_description || data.error || `Setup failed (HTTP ${res.status})`;
+        }
+      } catch (err) {
+        statusEl.textContent = `Request failed: ${err.message}`;
+      }
+    });
+  </script>
 </body>
 </html>

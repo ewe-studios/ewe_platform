@@ -304,6 +304,7 @@ async function run() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Origin: CORE_ORIGIN,
         Cookie: cookieHeader(ownerCookies),
       },
       body: JSON.stringify({ secret: 'wrong-secret' }),
@@ -316,6 +317,7 @@ async function run() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Origin: CORE_ORIGIN,
         Cookie: cookieHeader(ownerCookies),
       },
       body: JSON.stringify({ secret: SETUP_SECRET }),
@@ -352,6 +354,7 @@ async function run() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Origin: CORE_ORIGIN,
         Cookie: cookieHeader(ownerCookies),
       },
       body: JSON.stringify({ token: proofToken }),
@@ -410,6 +413,7 @@ async function run() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Origin: CORE_ORIGIN,
           Cookie: cookieHeader(ownerCookies),
         },
         body: JSON.stringify({ name: tenant.name, subdomain: tenant.subdomain }),
@@ -507,6 +511,7 @@ async function run() {
     assert.ok(cbData.access_token, 'expected verified access_token');
     assert.ok(cbData.id_token, 'expected verified id_token');
     const acmeAccessToken = cbData.access_token;
+    const acmeIdToken = cbData.id_token;
     pass('cross-origin OIDC Authorization Code + PKCE + JWKS verification succeeded');
 
     // Call acme-app protected route with verified access_token
@@ -606,6 +611,188 @@ async function run() {
       `expected 401/403 on central /auth/v1/tenants with tenant bearer token, got ${tenantsAdminReject.status}`,
     );
     pass('tenant-acme JWT rejected on central admin endpoints');
+
+    // -------------------------------------------------------------------------
+    // 8. Non-SuperAdmin tenant member OIDC Authorization Code + PKCE flow
+    // -------------------------------------------------------------------------
+    console.log('\n[8] Testing non-SuperAdmin tenant member OIDC PKCE login...');
+    const MEMBER_EMAIL = 'member@acme.test';
+    const MEMBER_PASS = 'AcmeMemberPass123!';
+
+    const regMember = await fetch(`${CORE_ORIGIN}/auth/v1/users/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: CORE_ORIGIN },
+      body: JSON.stringify({
+        email: MEMBER_EMAIL,
+        password: MEMBER_PASS,
+        preferred_username: 'acme_member',
+      }),
+    });
+    assert.equal(regMember.status, 200, `member register failed: ${await regMember.clone().text()}`);
+
+    const memberLoginRes = await fetch(`${CORE_ORIGIN}/auth/v1/oidc/authorize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: CORE_ORIGIN },
+      body: JSON.stringify({ email: MEMBER_EMAIL, password: MEMBER_PASS }),
+    });
+    assert.ok(
+      memberLoginRes.status === 200 || memberLoginRes.status === 202,
+      `member login failed (${memberLoginRes.status}): ${await memberLoginRes.clone().text()}`,
+    );
+    const memberCookies = extractCookies(memberLoginRes);
+    assert.ok(Object.keys(memberCookies).length > 0, 'expected member session cookie');
+
+    const memberMeRes = await fetch(`${CORE_ORIGIN}/api/auth/me`, {
+      headers: { Cookie: cookieHeader(memberCookies) },
+    });
+    assert.equal(memberMeRes.status, 200);
+    const memberMe = await memberMeRes.json();
+    assert.equal(memberMe.is_super_admin, false);
+    const memberUserId = memberMe.user_id;
+
+    // Before membership grant, member cannot authorize for acme-app
+    const nonMemberLogin = await fetch(`${ACME_ORIGIN}/login`, { redirect: 'manual' });
+    assert.equal(nonMemberLogin.status, 302);
+    const nonMemberAuthz = await fetch(nonMemberLogin.headers.get('location'), {
+      headers: { Cookie: cookieHeader(memberCookies) },
+      redirect: 'manual',
+    });
+    assert.equal(
+      nonMemberAuthz.status,
+      403,
+      `expected 403 for non-member on /oauth/authorize, got ${nonMemberAuthz.status}`,
+    );
+
+    // Grant active ordinary_member role on acmeTenantId
+    const grantRoleRes = await fetch(`${CORE_ORIGIN}/auth/v1/tenants/${acmeTenantId}/roles`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: CORE_ORIGIN,
+        Cookie: cookieHeader(ownerCookies),
+      },
+      body: JSON.stringify({
+        account_id: memberUserId,
+        role: 'ordinary_member',
+        action: 'grant',
+      }),
+    });
+    assert.equal(
+      grantRoleRes.status,
+      200,
+      `grant role failed (${grantRoleRes.status}): ${await grantRoleRes.clone().text()}`,
+    );
+
+    // Now non-SuperAdmin member completes OIDC Authorization Code + PKCE end-to-end
+    const memberAcmeLogin = await fetch(`${ACME_ORIGIN}/login`, { redirect: 'manual' });
+    assert.equal(memberAcmeLogin.status, 302);
+    const memberTxCookies = extractCookies(memberAcmeLogin);
+    const memberAuthzRes = await fetch(memberAcmeLogin.headers.get('location'), {
+      headers: { Cookie: cookieHeader(memberCookies) },
+      redirect: 'manual',
+    });
+    assert.equal(
+      memberAuthzRes.status,
+      302,
+      `expected 302 for active tenant member, got ${memberAuthzRes.status}: ${await memberAuthzRes.clone().text()}`,
+    );
+    const memberCbRes = await fetch(memberAuthzRes.headers.get('location'), {
+      headers: { Cookie: cookieHeader(memberTxCookies) },
+      redirect: 'manual',
+    });
+    assert.equal(
+      memberCbRes.status,
+      200,
+      `member callback failed (${memberCbRes.status}): ${await memberCbRes.clone().text()}`,
+    );
+    const memberCbData = await memberCbRes.json();
+    assert.equal(memberCbData.authenticated, true);
+    assert.equal(memberCbData.email, MEMBER_EMAIL);
+    assert.equal(memberCbData.tenant_id, acmeTenantId);
+    assert.ok(
+      Array.isArray(memberCbData.roles) && memberCbData.roles.includes('ordinary_member'),
+      `expected ordinary_member role, got ${JSON.stringify(memberCbData.roles)}`,
+    );
+    const memberDataRes = await fetch(`${ACME_ORIGIN}/api/tenant/data`, {
+      headers: { Authorization: `Bearer ${memberCbData.access_token}` },
+    });
+    assert.equal(memberDataRes.status, 200);
+    pass('non-SuperAdmin tenant member completed OIDC PKCE login end-to-end');
+
+    // -------------------------------------------------------------------------
+    // 9. Disallowed OAuth scope returns HTTP 400 invalid_scope
+    // -------------------------------------------------------------------------
+    console.log('\n[9] Testing OAuth scope validation...');
+    const badScopeUrl = new URL(authorizeUrl);
+    badScopeUrl.searchParams.set('scope', 'openid admin:all');
+    const badScopeRes = await fetch(badScopeUrl.toString(), {
+      headers: { Cookie: cookieHeader(ownerCookies) },
+      redirect: 'manual',
+    });
+    assert.equal(badScopeRes.status, 400, `expected 400 for disallowed scope, got ${badScopeRes.status}`);
+    const badScopeBody = await badScopeRes.json();
+    assert.equal(badScopeBody.error, 'invalid_scope');
+
+    const missingOpenidUrl = new URL(authorizeUrl);
+    missingOpenidUrl.searchParams.set('scope', 'profile email');
+    const missingOpenidRes = await fetch(missingOpenidUrl.toString(), {
+      headers: { Cookie: cookieHeader(ownerCookies) },
+      redirect: 'manual',
+    });
+    assert.equal(missingOpenidRes.status, 400, `expected 400 when openid scope is omitted, got ${missingOpenidRes.status}`);
+    assert.equal((await missingOpenidRes.json()).error, 'invalid_scope');
+    pass('disallowed OAuth scope and missing openid scope rejected with HTTP 400 invalid_scope');
+
+    // -------------------------------------------------------------------------
+    // 10. Presenting id_token to acme-app /api/tenant/data returns HTTP 401
+    // -------------------------------------------------------------------------
+    console.log('\n[10] Testing id_token rejection on /api/tenant/data...');
+    const idTokenReject = await fetch(`${ACME_ORIGIN}/api/tenant/data`, {
+      headers: { Authorization: `Bearer ${acmeIdToken}` },
+    });
+    assert.equal(
+      idTokenReject.status,
+      401,
+      `expected 401 when presenting id_token to /api/tenant/data, got ${idTokenReject.status}`,
+    );
+    const idTokenRejectBody = await idTokenReject.json();
+    assert.equal(idTokenRejectBody.error, 'invalid_token');
+    pass('id_token rejected on acme-app /api/tenant/data with HTTP 401');
+
+    // -------------------------------------------------------------------------
+    // 11. Suspended tenant cannot mint OIDC authorization codes (HTTP 403)
+    // -------------------------------------------------------------------------
+    console.log('\n[11] Testing suspended tenant OIDC authorization denial...');
+    const suspendRes = await fetch(`${CORE_ORIGIN}/auth/v1/tenants/${betaTenantId}/suspend`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: CORE_ORIGIN,
+        Cookie: cookieHeader(ownerCookies),
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(
+      suspendRes.status,
+      200,
+      `tenant suspend failed (${suspendRes.status}): ${await suspendRes.clone().text()}`,
+    );
+
+    const betaLogin = await fetch(`${BETA_ORIGIN}/login`, { redirect: 'manual' });
+    assert.equal(betaLogin.status, 302);
+    const betaAuthzRes = await fetch(betaLogin.headers.get('location'), {
+      headers: { Cookie: cookieHeader(ownerCookies) },
+      redirect: 'manual',
+    });
+    assert.equal(
+      betaAuthzRes.status,
+      403,
+      `expected 403 for suspended tenant on /oauth/authorize, got ${betaAuthzRes.status}: ${await betaAuthzRes.clone().text()}`,
+    );
+    const betaAuthzBody = await betaAuthzRes.json();
+    assert.equal(betaAuthzBody.error, 'access_denied');
+    assert.match(betaAuthzBody.error_description, /suspended/i);
+    pass('suspended tenant denied OIDC authorization code minting with HTTP 403');
 
     console.log('\nALL HYBRID 3-WORKER E2E TESTS PASSED!');
   } finally {

@@ -265,6 +265,32 @@ fn verify_tenant_claim(
     }
 }
 
+fn verify_access_token_use(claims: &VerifiedClaims) -> std::result::Result<(), (u16, String)> {
+    match claims
+        .custom
+        .get("token_use")
+        .and_then(serde_json::Value::as_str)
+    {
+        Some("tenant_access") => Ok(()),
+        Some(other) => Err((
+            401,
+            format!("invalid token_use '{other}': expected 'tenant_access'"),
+        )),
+        None => Err((
+            401,
+            "invalid token: missing 'token_use' claim (expected 'tenant_access')".to_string(),
+        )),
+    }
+}
+
+fn secure_cookie_attr(config: &AppConfig) -> &'static str {
+    if config.app_base_url.starts_with("https://") {
+        "; Secure"
+    } else {
+        ""
+    }
+}
+
 async fn handle_login(config: &AppConfig, ctx: &Ctx) -> Result<Response> {
     let state = random_url_safe(ctx, 24).map_err(worker::Error::RustError)?;
     let nonce = random_url_safe(ctx, 24).map_err(worker::Error::RustError)?;
@@ -294,11 +320,12 @@ async fn handle_login(config: &AppConfig, ctx: &Ctx) -> Result<Response> {
         urlencoding::encode(&config.tenant_id),
     );
 
+    let secure = secure_cookie_attr(config);
     let headers = Headers::new();
     headers.set("Location", &authorize_url)?;
     headers.set(
         "Set-Cookie",
-        &format!("{OIDC_TX_COOKIE}={signed_cookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age={TX_TTL_SECS}"),
+        &format!("{OIDC_TX_COOKIE}={signed_cookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age={TX_TTL_SECS}{secure}"),
     )?;
     headers.set("Cache-Control", "no-store")?;
     debug!(tenant_id = %config.tenant_id, "starting cross-origin OIDC PKCE login");
@@ -422,6 +449,12 @@ async fn handle_callback(config: &AppConfig, req: &Request, req_url: &Url, ctx: 
             );
         }
     };
+    if let Err((status, msg)) = verify_access_token_use(&access_claims) {
+        return json_response(
+            &serde_json::json!({ "error": "access_token_invalid", "error_description": msg }),
+            status,
+        );
+    }
     if let Err((status, msg)) = verify_tenant_claim(&access_claims, &config.tenant_id) {
         return json_response(
             &serde_json::json!({ "error": "tenant_mismatch", "error_description": msg }),
@@ -435,16 +468,17 @@ async fn handle_callback(config: &AppConfig, req: &Request, req_url: &Url, ctx: 
         "verified OIDC callback tokens against issuer JWKS"
     );
 
+    let secure = secure_cookie_attr(config);
     let headers = Headers::new();
     headers.set("Content-Type", "application/json")?;
     headers.append(
         "Set-Cookie",
-        &format!("{OIDC_TX_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"),
+        &format!("{OIDC_TX_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure}"),
     )?;
     headers.append(
         "Set-Cookie",
         &format!(
-            "{SESSION_COOKIE}={}; Path=/; HttpOnly; SameSite=Lax; Max-Age={}",
+            "{SESSION_COOKIE}={}; Path=/; HttpOnly; SameSite=Lax; Max-Age={}{secure}",
             tokens.access_token,
             tokens.expires_in.max(60)
         ),
@@ -489,6 +523,13 @@ async fn handle_protected_tenant_data(
             );
         }
     };
+
+    if let Err((status, msg)) = verify_access_token_use(&claims) {
+        return json_response(
+            &serde_json::json!({ "error": "invalid_token", "error_description": msg }),
+            status,
+        );
+    }
 
     if let Err((status, msg)) = verify_tenant_claim(&claims, &config.tenant_id) {
         return json_response(

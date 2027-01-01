@@ -283,12 +283,21 @@ impl DurableObject for AuthStateDo {
                 .find(|(k, _)| k == "prefix")
                 .map(|(_, v)| v.into_owned());
             let (sql, params) = match prefix {
-                Some(p) if !p.is_empty() => (
-                    "SELECT key FROM auth_state_entries \
-                     WHERE key LIKE ? AND (expires_at_ms = 0 OR expires_at_ms > ?) \
-                     ORDER BY key",
-                    vec![DataValue::Text(format!("{p}%")), DataValue::Integer(now_ms)],
-                ),
+                Some(p) if !p.is_empty() => {
+                    let escaped = p
+                        .replace('\\', "\\\\")
+                        .replace('%', "\\%")
+                        .replace('_', "\\_");
+                    (
+                        "SELECT key FROM auth_state_entries \
+                         WHERE key LIKE ? ESCAPE '\\' AND (expires_at_ms = 0 OR expires_at_ms > ?) \
+                         ORDER BY key",
+                        vec![
+                            DataValue::Text(format!("{escaped}%")),
+                            DataValue::Integer(now_ms),
+                        ],
+                    )
+                }
                 _ => (
                     "SELECT key FROM auth_state_entries \
                      WHERE expires_at_ms = 0 OR expires_at_ms > ? \

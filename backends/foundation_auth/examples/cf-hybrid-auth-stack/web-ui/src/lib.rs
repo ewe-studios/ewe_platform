@@ -70,7 +70,17 @@ async fn call_auth_core(
     body: Option<Vec<u8>>,
 ) -> Result<Response> {
     let fwd_headers = Headers::new();
-    for header_name in ["Cookie", "Authorization", "Content-Type", "Accept", "Origin"] {
+    for header_name in [
+        "Cookie",
+        "Authorization",
+        "Content-Type",
+        "Accept",
+        "Origin",
+        "Referer",
+        "Sec-Fetch-Site",
+        "X-CSRF-Token",
+        "X-Requested-With",
+    ] {
         if let Ok(Some(val)) = headers.get(header_name) {
             fwd_headers.set(header_name, &val)?;
         }
