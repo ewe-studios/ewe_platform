@@ -12,7 +12,7 @@ use foundation_ui_wire::{MountSurface, NodeKind, Platform};
 
 use crate::stories::explorer::{
     catalog::{Section, refresh_panel, refresh_preview, replace_sample},
-    document::{Document, input_error},
+    document::{input_error, is_mobile_platform, Document},
 };
 
 mod button;
@@ -271,7 +271,7 @@ pub(super) fn render<const SERVER: bool>(
         Sample::Switch => switch::render::<SERVER>(&state.switch, render, surface),
         Sample::Button => button::detail::<SERVER>(&state.button, render, surface),
         Sample::Input => input::render::<SERVER>(&state.input, render, Site::Detail, surface),
-        Sample::Tabs => tabs::render::<SERVER>(&state.tabs, render),
+        Sample::Tabs => tabs::render::<SERVER>(&state.tabs, render, is_mobile_platform(render)),
         Sample::Dialog => dialog::render::<SERVER>(&state.dialog, render),
         Sample::Family { .. } if panel.key == "Sidebar" => {
             let mut view = navigation_samples::render_sidebar::<SERVER>(document, render, platform);
