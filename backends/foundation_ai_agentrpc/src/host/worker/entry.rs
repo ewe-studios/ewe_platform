@@ -34,13 +34,18 @@ use foundation_netio::HttpClientBuilder;
 use wasm_bindgen::JsValue;
 
 use foundation_ai::backends::workers_ai::{AiBinding, AiBindingInput, BindingAiProvider};
-use foundation_ai::types::{ModelId, ProviderRouter, RoutableProviderBox};
+use foundation_ai::backends::workers_ai_decision::{
+    BindingClefConfig, BindingClefProvider, ClefBindingInput, DecisionAiBinding,
+};
+use foundation_ai::types::{
+    BoxDecisionModel, DecisionProvider, ModelId, ProviderRouter, RoutableProviderBox,
+};
 
 use crate::core::cors::CorsConfig;
 use crate::core::local::local_auth_info;
 use crate::core::model::{
-    AgentRpcFuture, Device, KindSupport, LoadState, ModelCapabilities, ModelCatalog,
-    ModelDescriptor, ModelHandle, ModelKind, ModelRequest, RemoteCatalog,
+    AgentRpcFuture, DecisionCatalog, Device, KindSupport, LoadState, ModelCapabilities,
+    ModelCatalog, ModelDescriptor, ModelHandle, ModelKind, ModelRequest, RemoteCatalog,
 };
 use crate::core::registry::{InMemoryStores, InstanceRegistry, LocalInstanceRegistry};
 use crate::core::service::AgentRpcService;
@@ -440,6 +445,65 @@ impl ModelCatalog for BindingCatalog {
             return Box::pin(async move { Ok(handle) });
         }
         self.remote.resolve(request)
+    }
+}
+
+/// The small [`DecisionAiBinding`] adapter over one `worker::Ai`.
+struct WorkerDecisionAiBinding {
+    ai: worker::Ai,
+}
+
+#[async_trait::async_trait]
+impl DecisionAiBinding for WorkerDecisionAiBinding {
+    async fn run_decision(&self, model: &str, input: ClefBindingInput) -> Result<String, String> {
+        let output: serde_json::Value = self
+            .ai
+            .run(model, input)
+            .await
+            .map_err(|error| error.to_string())?;
+        serde_json::to_string(&output).map_err(|error| error.to_string())
+    }
+}
+
+/// Cloudflare Worker `AI` binding catalog for Clef decision models.
+pub struct BindingClefCatalog {
+    provider: BindingClefProvider<WorkerDecisionAiBinding>,
+    models: Vec<String>,
+}
+
+impl BindingClefCatalog {
+    /// Build a binding-backed Clef decision catalog over `ai`.
+    ///
+    /// # Errors
+    /// Returns [`AgentRpcError::Config`] when configuration validation fails.
+    pub fn new(ai: worker::Ai, models: Vec<String>) -> AgentRpcResult<Self> {
+        let config = BindingClefConfig::new().with_models(models.clone());
+        let provider = BindingClefProvider::new(Arc::new(WorkerDecisionAiBinding { ai }))
+            .create(Some(config))
+            .map_err(|err| AgentRpcError::Config(err.to_string()))?;
+        Ok(Self { provider, models })
+    }
+}
+
+impl DecisionCatalog for BindingClefCatalog {
+    fn resolve_decision(&self, model_id: &ModelId) -> AgentRpcResult<BoxDecisionModel> {
+        let model = self
+            .provider
+            .get_model(model_id.clone())
+            .map_err(|err| crate::core::model::decision::map_decision_error(err))?;
+        Ok(Box::new(model))
+    }
+
+    fn list_decision_models(&self) -> Vec<ModelDescriptor> {
+        self.models
+            .iter()
+            .map(|name| ModelDescriptor {
+                name: name.clone(),
+                kind: ModelKind::Decision,
+                device: Device::Remote,
+                state: LoadState::Loaded,
+            })
+            .collect()
     }
 }
 

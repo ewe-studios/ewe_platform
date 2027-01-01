@@ -21,6 +21,8 @@ use foundation_context::Ctx;
 use foundation_core::valtron;
 use foundation_errstacks::ErrorTrace;
 
+#[cfg(feature = "gguf")]
+use crate::core::model::DecisionCatalog;
 use crate::core::model::{
     select, AgentRpcFuture, CatalogEntry, KindSupport, LoadState, ModelCapabilities, ModelCatalog,
     ModelDescriptor, ModelHandle, ModelRequest, SelectionError,
@@ -334,4 +336,78 @@ fn add_kind(kinds: &mut Vec<KindSupport>, kind: ModelKind, device: Device) {
         kind,
         devices: vec![device],
     });
+}
+
+/// Local GGUF decision catalog backed by `LlamaCppDecisionProvider` when `gguf` is enabled.
+#[cfg(feature = "gguf")]
+pub struct LocalDecisionCatalog {
+    entries: Vec<(
+        String,
+        Device,
+        foundation_ai::backends::llamacpp_decision::LlamaCppDecisionProvider,
+    )>,
+}
+
+#[cfg(feature = "gguf")]
+impl std::fmt::Debug for LocalDecisionCatalog {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LocalDecisionCatalog")
+            .field(
+                "models",
+                &self
+                    .entries
+                    .iter()
+                    .map(|(name, _, _)| name)
+                    .collect::<Vec<_>>(),
+            )
+            .finish()
+    }
+}
+
+#[cfg(feature = "gguf")]
+impl LocalDecisionCatalog {
+    /// Create a local GGUF decision catalog from pre-built `LlamaCppDecisionProvider` entries.
+    #[must_use]
+    pub fn new(
+        entries: Vec<(
+            String,
+            Device,
+            foundation_ai::backends::llamacpp_decision::LlamaCppDecisionProvider,
+        )>,
+    ) -> Self {
+        Self { entries }
+    }
+}
+
+#[cfg(feature = "gguf")]
+impl DecisionCatalog for LocalDecisionCatalog {
+    fn resolve_decision(
+        &self,
+        model_id: &foundation_ai::types::ModelId,
+    ) -> AgentRpcResult<foundation_ai::types::BoxDecisionModel> {
+        use foundation_ai::types::DecisionProvider;
+
+        let requested = model_id.name();
+        for (name, _, provider) in &self.entries {
+            if name == requested {
+                let model = provider
+                    .get_model(model_id.clone())
+                    .map_err(|err| crate::core::model::decision::map_decision_error(err))?;
+                return Ok(Box::new(model));
+            }
+        }
+        Err(AgentRpcError::ModelNotFound(requested.to_string()).into())
+    }
+
+    fn list_decision_models(&self) -> Vec<ModelDescriptor> {
+        self.entries
+            .iter()
+            .map(|(name, device, _)| ModelDescriptor {
+                name: name.clone(),
+                kind: ModelKind::Decision,
+                device: *device,
+                state: LoadState::Loaded,
+            })
+            .collect()
+    }
 }

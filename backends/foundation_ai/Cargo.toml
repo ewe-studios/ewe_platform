@@ -205,6 +205,11 @@ path = "tests/llamacpp_qwen_decision_acceptance.rs"
 name = "llamacpp_qwen_decision_tests"
 path = "tests/units/llamacpp_qwen_decision_tests.rs"
 
+[[test]]
+name = "agentic_v2_decision_acceptance"
+path = "tests/agentic_v2_decision_acceptance.rs"
+required-features = ["testing-mock"]
+
 [features]
 default = ["llamacpp", "candle", "multi"]
 llamacpp = ["dep:infrastructure_llama_cpp", "dep:foundation_deployment_huggingface"]

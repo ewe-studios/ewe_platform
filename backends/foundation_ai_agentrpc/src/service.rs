@@ -35,10 +35,10 @@ use crate::error::AgentRpcError;
 use crate::instance::{InstanceConfig, InstanceHandle, InstanceMeta, InstanceRegistry, TurnGuard};
 use crate::proto::v1::agent_service::{register_agent_service, AgentService};
 use crate::proto::v1::{
-    self as pb, ChatRequest, ChatResponse, CreateInstanceRequest, DestroyInstanceRequest,
-    DestroyInstanceResponse, GetCapabilitiesRequest, GetCapabilitiesResponse, HealthRequest,
-    HealthResponse, InstanceInfo, InstanceLimits, ListInstancesRequest, ListInstancesResponse,
-    ModelDescriptor, ModelInfo,
+    self as pb, ChatRequest, ChatResponse, CreateInstanceRequest, DecideRequest, DecideResponse,
+    DestroyInstanceRequest, DestroyInstanceResponse, GetCapabilitiesRequest,
+    GetCapabilitiesResponse, HealthRequest, HealthResponse, InstanceInfo, InstanceLimits,
+    ListInstancesRequest, ListInstancesResponse, ModelDescriptor, ModelInfo,
 };
 
 type KvMemory = foundation_ai::agentic::KvMemoryStore<foundation_db::MemoryStorage>;
@@ -259,6 +259,18 @@ impl AgentService for AgentRpcService {
         async move {
             let running = start_turn(&registry, request.msg)?;
             Ok(Box::pin(TurnEvents::new(running, ctx)) as TurnEventStream)
+        }
+    }
+
+    fn decide(
+        &self,
+        _ctx: RpcCtx,
+        _request: Request<DecideRequest>,
+    ) -> impl std::future::Future<Output = ConnectResult<Response<DecideResponse>>> + Send {
+        async move {
+            Err(rpc_error(&AgentRpcError::Unsupported(
+                "decide is served by core::service::AgentRpcService".to_string(),
+            )))
         }
     }
 }

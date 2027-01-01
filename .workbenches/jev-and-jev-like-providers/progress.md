@@ -4,26 +4,26 @@ Updated: 2027-01-01
 
 ## Active unit
 
-story-03 (`03-local-qwen-llamacpp-decision-provider`)
+story-05 (`05-ewe-sandbox-deployment-and-guides`)
 
 ## Current step
 
-Story 03 is implemented and verified with real `llama.cpp` compilation and live tests (`03-scenario-parity` 0 problems, `fmt`/`clippy -D warnings`/`testing-mock` exit 0, 13 live tests passed).
-Committing Story 03 + `#[path]` removal, then applying upstream TypeSafe wire-parity fixes and running live `TYPESAFE_API_TOKEN` integration tests before Stories 04 and 05.
+Story 04 (`agentic_v2`, `foundation_ai_agentrpc`, `foundation_ai_agentrpc_dst`) is complete and verified.
+Committing and pushing Story 04, then executing Story 05 (`ewe_sandbox` deployment manifests, Cloudflare `Binding::Ai` plan wiring, and user guide).
 
 ## Done
 
-- Story 01 (`01-jev-decision-provider`): delivered (`834b6cf843c9e5bf5510030246d7cb20c0dc545f`).
-- Story 02 (`02-cloudflare-clef-and-qwen-http-providers`): delivered (`b47d097f40b4b9fe1e7a9a2ad9b6b8dfef793823`).
-- Story 03 (`03-local-qwen-llamacpp-decision-provider`): implemented `LlamaCppDecisionProvider`, `LlamaCppEngineExecutor`, Qwen/Clef GGUF presets, 6 acceptance tests, and 7 unit tests with real `--features llamacpp`.
-- Removed `#[path = "../infra/fixtures/jev_decision.rs"]` by adding top-level `tests/jev_provider_integration.rs`.
-- Audited `/Volumes/MacSSD/GitSources/src.typesafe` (`typesafe-sdk-python` v0.7.6).
+- Story 01 (`834b6cf8`): `DecisionProvider`, `DecisionModel`, `DecisionRouter`, `JevDecisionProvider`.
+- Story 02 (`b47d097f`): Cloudflare Workers AI Clef (HTTP and typed `AiBinding`), `QwenJevProvider`, `MockDecisionProvider`.
+- Story 03 (`aedb3063`): Local Qwen `llamacpp` decision provider + `#[path]` removal.
+- Wire parity + live TypeSafe SystemOne API verification (`058e4ca0`): `jev-1.14.0` text + 320x320 PNG image live tests passed.
+- Live Qwen2.5-1.5B-Instruct GGUF verification + 3 native `llamacpp.rs` bug fixes (`332ed903`).
+- Story 04: `agentic_v2` decision support, `foundation_ai_agentrpc` `Decide` RPC + catalogs, and `foundation_ai_agentrpc_dst` DST tests (0 warnings, 5 acceptance + 7 DST tests passed).
 
 ## Next
 
-- Commit, push, and verify Story 03 remote checkpoint.
-- Apply upstream TypeSafe wire-parity fixes (`Noul` `criteria`, `NoulAnswer.noul`, `BoxAnswer.box` + nullable `confidence`, `Asset` `type`/`data_base64`, default model `jev-latest`, nullable `usage`) and run live `TYPESAFE_API_TOKEN` integration tests.
-- Execute Story 04 (`agentic_v2`, `foundation_ai_agentrpc`, `_dst`) and Story 05 (`ewe_sandbox` deployment + guides).
+- Commit, push, and verify Story 04 remote checkpoint.
+- Implement and verify Story 05 (`ewe_sandbox` manifests, `ServeManifest`, Cloudflare `Binding::Ai` plan, and `how-to-deploy-decision-models.md`).
 
 ## Blockers
 
@@ -31,6 +31,6 @@ Committing Story 03 + `#[path]` removal, then applying upstream TypeSafe wire-pa
 
 ## Last check report
 
-- Check: story03-llamacpp-qwen-impl
+- Check: story04-agentic-agentrpc-impl
 - Result: pass
-- Evidence: `03-scenario-parity` (0 problems), `fmt` (0), `clippy --features multi,llamacpp -- -D warnings` (0), `testing-mock` check (0), 13 live tests passed (6 acceptance, 7 unit).
+- Evidence: `03-scenario-parity` (0 problems), `fmt` (0), `clippy -D warnings` (0 on `foundation_ai` and `foundation_ai_agentrpc_dst`), 5 acceptance tests + 7 DST tests passed.

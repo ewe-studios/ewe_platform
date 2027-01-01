@@ -15,9 +15,14 @@ use std::sync::Arc;
 use foundation_ai::backends::anthropic_messages_provider::{
     AnthropicConfig, AnthropicMessagesProvider,
 };
+use foundation_ai::backends::jev_provider::{JevConfig, JevDecisionProvider};
 use foundation_ai::backends::openai_provider::{OpenAIConfig, OpenAIProvider};
+use foundation_ai::backends::qwen_jev_provider::{QwenJevConfig, QwenJevProvider};
 use foundation_ai::backends::workers_ai::{WorkersAiConfig, WorkersAiProvider};
-use foundation_ai::types::{ModelId, ModelProvider, ProviderRouter};
+use foundation_ai::backends::workers_ai_decision::{WorkersAiClefConfig, WorkersAiClefProvider};
+use foundation_ai::types::{
+    BoxDecisionModel, DecisionProvider, DecisionRouter, ModelId, ModelProvider, ProviderRouter,
+};
 use foundation_context::Ctx;
 use foundation_netio::DynNetClient;
 use serde::Deserialize;
@@ -27,6 +32,7 @@ use crate::core::model::catalog::{
     AgentRpcFuture, CatalogEntry, KindSupport, LoadState, ModelCapabilities, ModelCatalog,
     ModelDescriptor,
 };
+use crate::core::model::decision::DecisionCatalog;
 use crate::core::model::{Device, ModelHandle, ModelKind, ModelRequest};
 use crate::error::{AgentRpcError, AgentRpcResult};
 
@@ -50,9 +56,17 @@ pub struct ApiModelConfig {
     pub account_id: Option<String>,
 }
 
+/// One configured remote decision model entry.
+struct DecisionEntry {
+    name: String,
+    model_id: ModelId,
+    router: DecisionRouter,
+}
+
 /// Remote models only. Nothing loads; `resolve` returns a stored handle.
 pub struct RemoteCatalog {
     entries: Vec<(CatalogEntry, ModelHandle)>,
+    decision_entries: Vec<DecisionEntry>,
 }
 
 impl std::fmt::Debug for RemoteCatalog {
@@ -88,6 +102,7 @@ impl RemoteCatalog {
             return Err(AgentRpcError::Config(SecretRef::INVALID.into()).into());
         }
         let mut entries = Vec::with_capacity(models.len());
+        let mut decision_entries = Vec::new();
         for model in models {
             let key = secrets(&model.api_key_secret).ok_or_else(|| {
                 AgentRpcError::Config(format!(
@@ -96,6 +111,15 @@ impl RemoteCatalog {
                     model.api_key_secret.binding()
                 ))
             })?;
+            if is_decision_provider(&model.provider) {
+                let router = decision_router_for(model, &key, Arc::clone(http), ctx)?;
+                decision_entries.push(DecisionEntry {
+                    name: model.name.clone(),
+                    model_id: ModelId::from(model.model_id.as_str()),
+                    router,
+                });
+                continue;
+            }
             let router = router_for(model, &key, Arc::clone(http), ctx)?;
             let entry = CatalogEntry {
                 name: model.name.clone(),
@@ -111,7 +135,10 @@ impl RemoteCatalog {
             );
             entries.push((entry, handle));
         }
-        Ok(Self { entries })
+        Ok(Self {
+            entries,
+            decision_entries,
+        })
     }
 
     /// The configured entries, in configuration order.
@@ -169,6 +196,103 @@ impl ModelCatalog for RemoteCatalog {
                 })
         })
     }
+}
+
+impl DecisionCatalog for RemoteCatalog {
+    fn resolve_decision(&self, model_id: &ModelId) -> AgentRpcResult<BoxDecisionModel> {
+        let requested = model_id.name();
+        if let Some(entry) = self
+            .decision_entries
+            .iter()
+            .find(|entry| entry.name == requested || entry.model_id.name() == requested)
+        {
+            return entry
+                .router
+                .get_model(entry.model_id.clone())
+                .map_err(|err| crate::core::model::decision::map_decision_error(err).into());
+        }
+        Err(AgentRpcError::ModelNotFound(requested.to_string()).into())
+    }
+
+    fn list_decision_models(&self) -> Vec<ModelDescriptor> {
+        self.decision_entries
+            .iter()
+            .map(|entry| ModelDescriptor {
+                name: entry.name.clone(),
+                kind: ModelKind::Decision,
+                device: Device::Remote,
+                state: LoadState::Remote,
+            })
+            .collect()
+    }
+}
+
+fn is_decision_provider(provider: &str) -> bool {
+    matches!(provider, "jev" | "workers-ai-clef" | "qwen-jev")
+}
+
+/// One decision router for one configured remote decision model.
+fn decision_router_for(
+    model: &ApiModelConfig,
+    key: &str,
+    http: DynNetClient,
+    ctx: &Ctx,
+) -> AgentRpcResult<DecisionRouter> {
+    let mut router = DecisionRouter::new();
+    match model.provider.as_str() {
+        "jev" => {
+            let mut config = JevConfig::new()
+                .with_api_key(key)
+                .with_models(vec![model.model_id.clone()]);
+            if let Some(base_url) = &model.base_url {
+                config = config.with_base_url(base_url);
+            }
+            let provider = JevDecisionProvider::with_http_client(http, ctx.clone())
+                .create(Some(config))
+                .map_err(|err| AgentRpcError::Config(format!("model {}: {err}", model.name)))?;
+            router.register(provider);
+        }
+        "workers-ai-clef" => {
+            let account_id = model.account_id.as_deref().ok_or_else(|| {
+                AgentRpcError::Config(format!(
+                    "model {}: workers-ai-clef needs an account_id",
+                    model.name
+                ))
+            })?;
+            let mut config = WorkersAiClefConfig::new()
+                .with_account_id(account_id)
+                .with_api_token(key)
+                .with_models(vec![model.model_id.clone()]);
+            if let Some(base_url) = &model.base_url {
+                config = config.with_base_url(base_url);
+            }
+            let provider = WorkersAiClefProvider::with_http_client(http, ctx.clone())
+                .create(Some(config))
+                .map_err(|err| AgentRpcError::Config(format!("model {}: {err}", model.name)))?;
+            router.register(provider);
+        }
+        "qwen-jev" => {
+            let base_url = model.base_url.as_deref().ok_or_else(|| {
+                AgentRpcError::Config(format!("model {}: qwen-jev needs a base_url", model.name))
+            })?;
+            let config = QwenJevConfig::new()
+                .with_base_url(base_url)
+                .with_api_key(key)
+                .with_models(vec![model.model_id.clone()]);
+            let provider = QwenJevProvider::with_http_client(http, ctx.clone())
+                .create(Some(config))
+                .map_err(|err| AgentRpcError::Config(format!("model {}: {err}", model.name)))?;
+            router.register(provider);
+        }
+        other => {
+            return Err(AgentRpcError::Config(format!(
+                "model {}: unknown decision provider {other}",
+                model.name
+            ))
+            .into());
+        }
+    }
+    Ok(router)
 }
 
 /// One provider router for one configured remote model.

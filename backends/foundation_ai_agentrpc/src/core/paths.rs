@@ -21,6 +21,7 @@ pub const SERVICE_PATHS: &[&str] = &[
     crate::proto::v1::agent_service::procedure::DESTROY_INSTANCE,
     crate::proto::v1::agent_service::procedure::CHAT,
     crate::proto::v1::agent_service::procedure::CHAT_STREAM,
+    crate::proto::v1::agent_service::procedure::DECIDE,
 ];
 
 /// The liveness path of the agent host.

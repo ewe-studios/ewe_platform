@@ -59,3 +59,7 @@ Reviewed live TypeSafe API test results. Committing wire-parity update now, then
 ## 13 · active
 
 Reviewed live Qwen GGUF llamacpp test PASS and llamacpp.rs fixes. Committing now, then starting Story 04.
+
+## 14 · active
+
+Reviewed Story 04 PASS results. Committing Story 04 now and starting Story 05 (ewe_sandbox deployment and user guide).

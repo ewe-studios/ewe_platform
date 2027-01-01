@@ -17,12 +17,16 @@ use std::sync::Arc;
 use ed25519_compact::{KeyPair, Seed};
 use foundation_ai::agentic::testing::{mock_text, MockModelProvider};
 use foundation_ai::agentic::KvMemoryStore;
-use foundation_ai::types::SessionId;
+use foundation_ai::types::decision_testing::MockDecisionProvider;
+use foundation_ai::types::{
+    BoxDecisionModel, DecisionProvider, DecisionResponse, DecisionResult, ModelId, SessionId,
+};
 use foundation_ai_agentrpc::core::config::{EnrollConfig, RegistryConfig, TurnLimits};
 use foundation_ai_agentrpc::core::enroll::EnrollmentService;
+use foundation_ai_agentrpc::core::model::decision::map_decision_error;
 use foundation_ai_agentrpc::core::model::{
-    select, AgentRpcFuture, CatalogEntry, Device, KindSupport, LoadState, ModelCapabilities,
-    ModelCatalog, ModelDescriptor, ModelHandle, ModelKind, ModelRequest,
+    select, AgentRpcFuture, CatalogEntry, DecisionCatalog, Device, KindSupport, LoadState,
+    ModelCapabilities, ModelCatalog, ModelDescriptor, ModelHandle, ModelKind, ModelRequest,
 };
 use foundation_ai_agentrpc::core::registry::{
     InMemoryStores, InstanceInfo, InstanceRegistry, LocalInstanceRegistry, SessionStores,
@@ -33,9 +37,10 @@ use foundation_ai_agentrpc::proto::v1::agent_service::{
     register_agent_service, AgentServiceClient,
 };
 use foundation_ai_agentrpc::proto::v1::{
-    ChatRequest, CreateInstanceRequest, DestroyInstanceRequest, EnrollRequest, EnrollResponse,
-    HealthRequest, HealthResponse, InstanceInfo as WireInstanceInfo, ListInstancesRequest,
-    ListInstancesResponse, TurnEvent,
+    ChatRequest, CreateInstanceRequest, DecideRequest, DecideResponse, DestroyInstanceRequest,
+    EnrollRequest, EnrollResponse, GetCapabilitiesRequest, GetCapabilitiesResponse, HealthRequest,
+    HealthResponse, InstanceInfo as WireInstanceInfo, ListInstancesRequest, ListInstancesResponse,
+    TurnEvent,
 };
 use foundation_ai_agentrpc::{AgentRpcError, AgentRpcResult};
 use foundation_auth::client_auth::{AccessPolicy, ClientAuth, SignedSecretAuth};
@@ -131,6 +136,65 @@ impl ModelCatalog for ScriptedCatalog {
     }
 }
 
+/// The default decision model name served by [`ScriptedDecisionCatalog`].
+pub const SCRIPTED_DECISION_MODEL: &str = "scripted-decision";
+
+/// Deterministic scripted [`DecisionCatalog`] backed by [`MockDecisionProvider`].
+#[derive(Debug, Clone)]
+pub struct ScriptedDecisionCatalog {
+    provider: MockDecisionProvider,
+    models: Vec<String>,
+}
+
+impl ScriptedDecisionCatalog {
+    /// Build a scripted decision catalog serving [`SCRIPTED_DECISION_MODEL`].
+    #[must_use]
+    pub fn new() -> Self {
+        let models = vec![SCRIPTED_DECISION_MODEL.to_string()];
+        let provider = MockDecisionProvider::new().with_models(models.clone());
+        Self { provider, models }
+    }
+
+    /// Enqueue one scripted decision outcome for the next `Decide` RPC call.
+    pub fn push_response(&self, response: DecisionResult<DecisionResponse>) {
+        self.provider.push_response(response);
+    }
+
+    /// Return the total number of decision evaluations executed so far.
+    #[must_use]
+    pub fn call_count(&self) -> usize {
+        self.provider.call_count()
+    }
+}
+
+impl Default for ScriptedDecisionCatalog {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DecisionCatalog for ScriptedDecisionCatalog {
+    fn resolve_decision(&self, model_id: &ModelId) -> AgentRpcResult<BoxDecisionModel> {
+        let model = self
+            .provider
+            .get_model(model_id.clone())
+            .map_err(map_decision_error)?;
+        Ok(Box::new(model))
+    }
+
+    fn list_decision_models(&self) -> Vec<ModelDescriptor> {
+        self.models
+            .iter()
+            .map(|name| ModelDescriptor {
+                name: name.clone(),
+                kind: ModelKind::Decision,
+                device: Device::Remote,
+                state: LoadState::Remote,
+            })
+            .collect()
+    }
+}
+
 /// The stores of the injected-fault world.
 ///
 /// `open` is the only step of the local registry that reports a storage fault
@@ -162,6 +226,7 @@ pub struct TestWorld<'a> {
     default_access: String,
     trust: Arc<TrustedClients>,
     service: Arc<AgentRpcService>,
+    decision_catalog: Arc<ScriptedDecisionCatalog>,
 }
 
 impl std::fmt::Debug for TestWorld<'_> {
@@ -198,6 +263,7 @@ impl<'a> TestWorld<'a> {
         let turns = TurnLimits::default();
 
         let catalog: Arc<dyn ModelCatalog> = Arc::new(ScriptedCatalog::new());
+        let decision_catalog = Arc::new(ScriptedDecisionCatalog::new());
         let registry: Arc<dyn InstanceRegistry> = Arc::new(
             LocalInstanceRegistry::new(
                 Arc::clone(&catalog),
@@ -208,15 +274,18 @@ impl<'a> TestWorld<'a> {
             )
             .expect("the in-memory registry"),
         );
-        let service = Arc::new(AgentRpcService::new(
-            Arc::clone(&registry),
-            catalog,
-            registry_config,
-            turns,
-            vec!["connect".into(), "grpc".into()],
-            vec!["bearer".into()],
-            "dst",
-        ));
+        let service = Arc::new(
+            AgentRpcService::new(
+                Arc::clone(&registry),
+                catalog,
+                registry_config,
+                turns,
+                vec!["connect".into(), "grpc".into()],
+                vec!["bearer".into()],
+                "dst",
+            )
+            .with_decision_catalog(Arc::clone(&decision_catalog) as Arc<dyn DecisionCatalog>),
+        );
 
         let (enrollment, client_auth, trust) = Self::auth(sim, &ctx, &url);
 
@@ -237,6 +306,7 @@ impl<'a> TestWorld<'a> {
             default_access: default.access_secret,
             trust,
             service,
+            decision_catalog,
         }
     }
 
@@ -347,6 +417,12 @@ impl<'a> TestWorld<'a> {
     #[must_use]
     pub fn trusted_clients(&self) -> &Arc<TrustedClients> {
         &self.trust
+    }
+
+    /// The scripted decision catalog for queueing `Decide` RPC responses.
+    #[must_use]
+    pub fn decision_catalog(&self) -> &Arc<ScriptedDecisionCatalog> {
+        &self.decision_catalog
     }
 
     /// Issue one enrollment secret, valid for `validity`.
@@ -492,6 +568,32 @@ impl TestClient<'_> {
             client
                 .health(rpc(), Request::new(HealthRequest::default()))
                 .await
+        })
+        .map(|reply| reply.msg)
+    }
+
+    /// `GetCapabilities`.
+    ///
+    /// # Errors
+    /// The call error.
+    pub fn get_capabilities(&self) -> ConnectResult<GetCapabilitiesResponse> {
+        let client = self.build();
+        drive(self.sim, async move {
+            client
+                .get_capabilities(rpc(), Request::new(GetCapabilitiesRequest::default()))
+                .await
+        })
+        .map(|reply| reply.msg)
+    }
+
+    /// `Decide`.
+    ///
+    /// # Errors
+    /// The call error.
+    pub fn decide(&self, request: DecideRequest) -> ConnectResult<DecideResponse> {
+        let client = self.build();
+        drive(self.sim, async move {
+            client.decide(rpc(), Request::new(request)).await
         })
         .map(|reply| reply.msg)
     }

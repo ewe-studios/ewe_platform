@@ -10,6 +10,7 @@ use crate::agentic_v2::state::{
     canonical_payload_bytes, AgenticSessionRecord, ApprovalBinding, BoundApprovalRequest,
     SessionVisibility, TurnDeadlinesConfig,
 };
+use crate::types::{DecisionRequest, DecisionResponse, ModelId};
 use foundation_auth::authorization::{
     ActionKind, Audience, AuthDecision, AuthPrincipal, AuthRequest, Authorizer,
 };
@@ -810,6 +811,160 @@ impl AgenticHandle {
             .await
             .map_err(map_promise_store_error)?;
         Ok(outcome.promise().id)
+    }
+
+    /// Evaluates a System One decision request through the configured [`crate::types::DecisionRouter`]
+    /// and records a completed durable `agentic_v2.run_decision_step` promise.
+    ///
+    /// Authorizes [`ActionKind::Read`] access and verifies router presence before
+    /// invoking [`crate::types::DecisionModel::decide`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AgenticV2Error::PolicyDenied`] or [`AgenticV2Error::Unauthorized`] on
+    /// authorization failure, [`AgenticV2Error::InvalidConfiguration`] when no decision router
+    /// is configured or the model cannot be resolved, or [`AgenticV2Error::Durable`] on
+    /// decision evaluation failure.
+    #[tracing::instrument(
+        skip(self, ctx, request),
+        fields(
+            conversation_id = %self.conversation_id,
+            model = %model_id.name(),
+            question_count = request.questions.len()
+        )
+    )]
+    pub async fn decide(
+        &self,
+        ctx: &Ctx,
+        model_id: ModelId,
+        request: DecisionRequest,
+    ) -> Result<DecisionResponse, AgenticV2Error> {
+        let agentic_ctx = AgenticContext::from_ctx(ctx)?;
+        let _ = enforce_session_access(
+            ctx,
+            &agentic_ctx,
+            &self.session_id,
+            &self.caller_principal.subject,
+        )
+        .await?;
+
+        let current_ms = now_ms(ctx);
+        let auth_req = AuthRequest {
+            principal_kind: Some(self.caller_principal.kind),
+            subject: self.caller_principal.subject.clone(),
+            action_name: String::from("agentic_v2.run_decision_step"),
+            action_kind: ActionKind::Read,
+            audience: Audience::Any,
+            resource_scope: self.vfs_scope.clone(),
+            now_ms: current_ms,
+            approval_id: None,
+        };
+        match self.authorizer.authorize(&auth_req).await {
+            AuthDecision::Allow => {}
+            AuthDecision::Deny { reason } => {
+                return Err(AgenticV2Error::PolicyDenied { reason });
+            }
+            AuthDecision::RequireApproval { reason, .. } => {
+                return Err(AgenticV2Error::Unauthorized { reason });
+            }
+        }
+
+        let Some(router) = agentic_ctx.decision_router() else {
+            return Err(AgenticV2Error::InvalidConfiguration {
+                reason: String::from("no decision_router configured on AgenticContext"),
+            });
+        };
+
+        let model = router.get_model(model_id.clone()).map_err(|err| {
+            AgenticV2Error::InvalidConfiguration {
+                reason: err.to_string(),
+            }
+        })?;
+
+        let deadline = current_ms.saturating_add(TurnDeadlinesConfig::default().tool_timeout_ms);
+        let promise_name = next_id(ctx, "decision");
+        let signer = signer_for_subject(&self.agent_principal.subject);
+
+        let create_req = CreatePromiseRequest {
+            unique_name: promise_name.clone(),
+            root_scope: promise_name,
+            parent: None,
+            parent_fence: None,
+            detached: false,
+            action_name: String::from("agentic_v2.run_decision_step"),
+            version: Some(String::from("1")),
+            data: PromisePayload::Json {
+                value: serde_json::json!({
+                    "conversation_id": self.conversation_id,
+                    "model": model_id.name(),
+                    "question_count": request.questions.len(),
+                }),
+                metadata: BTreeMap::new(),
+            },
+            metadata: BTreeMap::new(),
+            start_at: None,
+            deadline: Some(deadline),
+            document: PromiseDocument::None,
+            quarantine_policy: None,
+            ancestry_group_id: None,
+            awaiting_trigger: false,
+            scope: self.vfs_scope.clone(),
+        };
+        let signed_create = SignedRequest::sign(signer.as_ref(), create_req).map_err(|err| {
+            AgenticV2Error::Internal {
+                reason: format!("failed to sign decision step promise: {err}"),
+            }
+        })?;
+        let created = self
+            .promise_transport
+            .create_promise(signed_create)
+            .await
+            .map_err(map_promise_store_error)?;
+        let promise = created.into_promise();
+
+        let decision_result = model.decide(request).await;
+
+        let (status, result_payload) = match &decision_result {
+            Ok(resp) => (
+                PromiseStatus::Resolved,
+                Some(PromisePayload::Json {
+                    value: serde_json::json!({
+                        "model": resp.model,
+                        "answer_count": resp.answers.len(),
+                    }),
+                    metadata: BTreeMap::new(),
+                }),
+            ),
+            Err(err) => (
+                PromiseStatus::RejectedFailed,
+                Some(PromisePayload::Json {
+                    value: serde_json::json!({
+                        "error": err.to_string(),
+                    }),
+                    metadata: BTreeMap::new(),
+                }),
+            ),
+        };
+        let settle_req = SettlePromiseRequest {
+            promise_id: promise.id,
+            version: promise.version,
+            status,
+            result: result_payload,
+        };
+        let signed_settle = SignedRequest::sign(signer.as_ref(), settle_req).map_err(|err| {
+            AgenticV2Error::Internal {
+                reason: format!("failed to sign decision step settlement: {err}"),
+            }
+        })?;
+        let _ = self
+            .promise_transport
+            .settle_promise(signed_settle)
+            .await
+            .map_err(map_promise_store_error)?;
+
+        decision_result.map_err(|err| AgenticV2Error::Durable {
+            reason: err.to_string(),
+        })
     }
 
     /// Returns a thin zero-state scoped VFS sub-handle.

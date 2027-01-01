@@ -25,17 +25,29 @@ use foundation_errstacks::ErrorTrace;
 use futures::{channel::oneshot, future::BoxFuture, Stream, StreamExt};
 
 use crate::core::config::{RegistryConfig, TurnLimits};
-use crate::core::model::{Device, ModelCapabilities, ModelCatalog};
+#[cfg(any(
+    feature = "multi",
+    feature = "worker",
+    feature = "dst",
+    feature = "model",
+    feature = "v2"
+))]
+use crate::core::model::decision::{
+    decide_request_from_wire, decide_response_to_wire, map_decision_error, DecisionCatalog,
+    EmptyDecisionCatalog,
+};
+use crate::core::model::{Device, ModelCapabilities, ModelCatalog, ModelKind};
 use crate::core::registry::{
     Caller, InstanceInfo, InstanceRegistry, ScopePolicy, TextDelivery, TurnEventStream,
 };
 use crate::error::{AgentRpcError, AgentRpcResult};
 use crate::proto::v1::agent_service::{register_agent_service, AgentService};
 use crate::proto::v1::{
-    self as pb, ChatRequest, ChatResponse, CreateInstanceRequest, DestroyInstanceRequest,
-    DestroyInstanceResponse, GetCapabilitiesRequest, GetCapabilitiesResponse, HealthRequest,
-    HealthResponse, InstanceInfo as PbInstanceInfo, InstanceLimits, ListInstancesRequest,
-    ListInstancesResponse, ModelDescriptor, ModelInfo, ModelKindSupport, ModelSelectionError,
+    self as pb, ChatRequest, ChatResponse, CreateInstanceRequest, DecideRequest, DecideResponse,
+    DestroyInstanceRequest, DestroyInstanceResponse, GetCapabilitiesRequest,
+    GetCapabilitiesResponse, HealthRequest, HealthResponse, InstanceInfo as PbInstanceInfo,
+    InstanceLimits, ListInstancesRequest, ListInstancesResponse, ModelDescriptor, ModelInfo,
+    ModelKindSupport, ModelSelectionError,
 };
 
 /// The wire event stream of one turn (the generated trait's shape).
@@ -46,6 +58,14 @@ type WireTurnEventStream =
 pub struct AgentRpcService {
     registry: Arc<dyn InstanceRegistry>,
     catalog: Arc<dyn ModelCatalog>,
+    #[cfg(any(
+        feature = "multi",
+        feature = "worker",
+        feature = "dst",
+        feature = "model",
+        feature = "v2"
+    ))]
+    decision_catalog: Arc<dyn DecisionCatalog>,
     config: RegistryConfig,
     turns: TurnLimits,
     turn_spawner: Option<TurnSpawner>,
@@ -79,6 +99,14 @@ impl AgentRpcService {
         Self {
             registry,
             catalog,
+            #[cfg(any(
+                feature = "multi",
+                feature = "worker",
+                feature = "dst",
+                feature = "model",
+                feature = "v2"
+            ))]
+            decision_catalog: Arc::new(EmptyDecisionCatalog),
             config,
             turns,
             turn_spawner: None,
@@ -112,6 +140,33 @@ impl AgentRpcService {
     #[must_use]
     pub fn catalog(&self) -> &Arc<dyn ModelCatalog> {
         &self.catalog
+    }
+
+    /// Attach a System One [`DecisionCatalog`] to serve `AgentService::Decide`.
+    #[cfg(any(
+        feature = "multi",
+        feature = "worker",
+        feature = "dst",
+        feature = "model",
+        feature = "v2"
+    ))]
+    #[must_use]
+    pub fn with_decision_catalog(mut self, decision_catalog: Arc<dyn DecisionCatalog>) -> Self {
+        self.decision_catalog = decision_catalog;
+        self
+    }
+
+    /// The decision catalog that this service reports and serves.
+    #[cfg(any(
+        feature = "multi",
+        feature = "worker",
+        feature = "dst",
+        feature = "model",
+        feature = "v2"
+    ))]
+    #[must_use]
+    pub fn decision_catalog(&self) -> &Arc<dyn DecisionCatalog> {
+        &self.decision_catalog
     }
 }
 
@@ -171,7 +226,30 @@ impl AgentService for AgentRpcService {
         _request: Request<GetCapabilitiesRequest>,
     ) -> impl std::future::Future<Output = ConnectResult<Response<GetCapabilitiesResponse>>> + Send
     {
-        let capabilities = self.catalog.capabilities();
+        let mut capabilities = self.catalog.capabilities();
+        #[cfg(any(
+            feature = "multi",
+            feature = "worker",
+            feature = "dst",
+            feature = "model",
+            feature = "v2"
+        ))]
+        {
+            let decision_models = self.decision_catalog.list_decision_models();
+            if !decision_models.is_empty() {
+                let mut devices = Vec::new();
+                for model in &decision_models {
+                    if !devices.contains(&model.device) {
+                        devices.push(model.device);
+                    }
+                }
+                capabilities.kinds.push(crate::core::model::KindSupport {
+                    kind: ModelKind::Decision,
+                    devices,
+                });
+                capabilities.models.extend(decision_models);
+            }
+        }
         let protocols = self.protocols.clone();
         let auth_modes = self.auth_modes.clone();
         let host_kind = self.host_kind.clone();
@@ -377,6 +455,62 @@ impl AgentService for AgentRpcService {
                 .map_err(|error| trace_rpc_error(&error))?;
             let stream = ResponseTurn::new(stream, continuation);
             Ok(Box::pin(ConnectTurnEvents { inner: stream }) as WireTurnEventStream)
+        }
+    }
+
+    #[cfg(any(
+        feature = "multi",
+        feature = "worker",
+        feature = "dst",
+        feature = "model",
+        feature = "v2"
+    ))]
+    fn decide(
+        &self,
+        ctx: RpcCtx,
+        request: Request<DecideRequest>,
+    ) -> impl std::future::Future<Output = ConnectResult<Response<DecideResponse>>> + Send {
+        let decision_catalog = Arc::clone(&self.decision_catalog);
+        let policy = self.config.scope_policy;
+        async move {
+            let _caller = caller(&ctx, policy).map_err(|error| trace_rpc_error(&error))?;
+            check_caller_waits(&ctx)?;
+            let req = request.msg;
+            if req.model.trim().is_empty() {
+                return Err(rpc_error(&AgentRpcError::InvalidArgument(
+                    "decide request requires a non-empty model name".to_string(),
+                )));
+            }
+            let domain_req =
+                decide_request_from_wire(&req).map_err(|error| trace_rpc_error(&error))?;
+            let model_id = foundation_ai::types::ModelId::from(req.model.as_str());
+            let model = decision_catalog
+                .resolve_decision(&model_id)
+                .map_err(|error| trace_rpc_error(&error))?;
+            let domain_resp = model
+                .decide(domain_req)
+                .await
+                .map_err(|err| rpc_error(&map_decision_error(err)))?;
+            Ok(Response::new(decide_response_to_wire(domain_resp)))
+        }
+    }
+
+    #[cfg(not(any(
+        feature = "multi",
+        feature = "worker",
+        feature = "dst",
+        feature = "model",
+        feature = "v2"
+    )))]
+    fn decide(
+        &self,
+        _ctx: RpcCtx,
+        _request: Request<DecideRequest>,
+    ) -> impl std::future::Future<Output = ConnectResult<Response<DecideResponse>>> + Send {
+        async move {
+            Err(rpc_error(&AgentRpcError::Unsupported(
+                "decision models are not enabled in this build".to_string(),
+            )))
         }
     }
 }

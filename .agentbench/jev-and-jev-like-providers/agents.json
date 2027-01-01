@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 50,
+  "revision": 54,
   "workbench": "jev-and-jev-like-providers",
   "status": "active",
   "agents": {
@@ -357,6 +357,36 @@
       "branch": "jev-and-jev-like-providers",
       "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
       "harness": "antigravity"
+    },
+    "story04-agentic-agentrpc-impl": {
+      "name": "story04-agentic-agentrpc-impl",
+      "record": "workers/story04-agentic-agentrpc-impl.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 04 across agentic_v2, foundation_ai_agentrpc (Decide RPC + catalogs), and foundation_ai_agentrpc_dst (DST tests without multi), with passing scenario parity, fmt, clippy -D warnings, and live tests.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "ed05ce1e-2092-4565-9887-913fd4bcd49b",
+      "resume_id": null,
+      "story": "04-agentic-v2-and-agentrpc-decision-support",
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -371,9 +401,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 24,
-    "last_event": 12,
-    "reviewed_through": 12,
+    "sequence": 26,
+    "last_event": 13,
+    "reviewed_through": 13,
     "remaining_work": "ready",
     "events": []
   },
@@ -384,7 +414,7 @@
     "role": "main-agent",
     "assignment": "Coordinate jev-and-jev-like-providers.",
     "status": "active",
-    "revision": 13,
+    "revision": 14,
     "resume_required": true,
     "pending": false,
     "history": [],

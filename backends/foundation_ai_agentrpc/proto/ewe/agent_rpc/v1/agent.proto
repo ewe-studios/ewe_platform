@@ -27,6 +27,8 @@ service AgentService {
   rpc Chat(ChatRequest) returns (ChatResponse);
   // Run one turn and stream its events as they happen.
   rpc ChatStream(ChatRequest) returns (stream TurnEvent);
+  // Evaluate a System One decision request in one pass.
+  rpc Decide(DecideRequest) returns (DecideResponse);
 }
 
 service BootstrapService {
@@ -55,6 +57,8 @@ enum ModelKind {
   MODEL_KIND_VIDEO = 4;
   // Kept for future audio models. No host supports it yet.
   MODEL_KIND_AUDIO = 5;
+  // A System One decision model (Jev, Workers AI Clef, Qwen Jev, or local GGUF).
+  MODEL_KIND_DECISION = 6;
 }
 
 // Where a model runs. Zero means "any device".
@@ -359,4 +363,103 @@ message Capabilities {
   reserved "auth_mode";
   repeated ModelKind model_kinds = 4;   // NEW (07)
   repeated string auth_modes = 5;       // NEW (07)
+}
+
+// ---------------------------------------------------------------------------
+// System One decision evaluation.
+
+message DecideRequest {
+  string model = 1;
+  DecisionState state = 2;
+  map<string, DecisionAsset> assets = 3;
+  map<string, DecisionQuestion> questions = 4;
+}
+
+message DecisionState {
+  oneof kind {
+    string text = 1;
+    string structured_json = 2;
+  }
+}
+
+message DecisionAsset {
+  // "png", "jpg", or "jpeg".
+  string format = 1;
+  oneof data {
+    string base64 = 2;
+    bytes raw_bytes = 3;
+  }
+}
+
+message DecisionQuestion {
+  oneof kind {
+    NoulQuestion noul = 1;
+    ChoiceQuestion choice = 2;
+    ScoreQuestion score = 3;
+    BoxQuestion bbox = 4;
+  }
+}
+
+message NoulQuestion {
+  string instructions = 1;
+  optional string true_criterion = 2;
+  optional string false_criterion = 3;
+}
+
+message ChoiceQuestion {
+  string instructions = 1;
+  map<string, string> criteria = 2;
+}
+
+message ScoreQuestion {
+  string instructions = 1;
+  repeated string criteria = 2;
+}
+
+message BoxQuestion {
+  string instructions = 1;
+}
+
+message DecideResponse {
+  string model = 1;
+  map<string, DecisionAnswer> answers = 2;
+  Usage usage = 3;
+}
+
+message DecisionAnswer {
+  oneof kind {
+    NoulAnswer noul = 1;
+    ChoiceAnswer choice = 2;
+    ScoreAnswer score = 3;
+    BoxAnswer bbox = 4;
+  }
+}
+
+message NoulAnswer {
+  double probability = 1;
+}
+
+message ChoiceAnswer {
+  string choice = 1;
+  double confidence = 2;
+  map<string, double> probabilities = 3;
+}
+
+message ScoreAnswer {
+  double score = 1;
+  double confidence = 2;
+  map<string, string> legend = 3;
+  map<string, double> probabilities = 4;
+}
+
+message DecisionBox {
+  double left = 1;
+  double top = 2;
+  double right = 3;
+  double bottom = 4;
+}
+
+message BoxAnswer {
+  DecisionBox bbox = 1;
+  optional double confidence = 2;
 }

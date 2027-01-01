@@ -145,10 +145,12 @@ pub fn select<'e>(
     request: &ModelRequest,
 ) -> Result<&'e CatalogEntry, SelectionError> {
     if let (Some(kind), Some(device)) = (request.kind, request.device) {
-        let remote_kind = kind == ModelKind::Api;
-        let remote_device = device == Device::Remote;
-        if remote_kind != remote_device {
-            return Err(SelectionError::RemoteMismatch);
+        if kind != ModelKind::Decision {
+            let remote_kind = kind == ModelKind::Api;
+            let remote_device = device == Device::Remote;
+            if remote_kind != remote_device {
+                return Err(SelectionError::RemoteMismatch);
+            }
         }
     }
     if let Some(name) = &request.name {

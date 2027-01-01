@@ -838,6 +838,7 @@ impl<'a, P: AgenticV2Protocol> AgenticV2Spec<'a, P> {
         self.when_spawn_sub_agent(SubAgentSpawnSpec {
             child_conversation_id: Some(String::from("conv-child-read")),
             model: ModelId::from("mock-model"),
+            decision_model: None,
             system_prompt_doc: PromiseDocument::None,
             granted_tools: vec![read_only],
             vfs_scope: Some(String::from("workspace.alpha")),
@@ -851,6 +852,7 @@ impl<'a, P: AgenticV2Protocol> AgenticV2Spec<'a, P> {
         self.when_spawn_sub_agent(SubAgentSpawnSpec {
             child_conversation_id: Some(String::from("conv-child-escalated")),
             model: ModelId::from("mock-model"),
+            decision_model: None,
             system_prompt_doc: PromiseDocument::None,
             granted_tools: vec![escalated],
             vfs_scope: Some(String::from("workspace.alpha")),
@@ -862,6 +864,7 @@ impl<'a, P: AgenticV2Protocol> AgenticV2Spec<'a, P> {
         self.when_spawn_sub_agent(SubAgentSpawnSpec {
             child_conversation_id: Some(String::from("conv-child-answer-only")),
             model: ModelId::from("mock-model"),
+            decision_model: None,
             system_prompt_doc: PromiseDocument::None,
             granted_tools: Vec::new(),
             vfs_scope: None,
@@ -886,6 +889,7 @@ impl<'a, P: AgenticV2Protocol> AgenticV2Spec<'a, P> {
         self.when_spawn_sub_agent(SubAgentSpawnSpec {
             child_conversation_id: Some(String::from("conv-detached")),
             model: ModelId::from("mock-model"),
+            decision_model: None,
             system_prompt_doc: PromiseDocument::None,
             granted_tools: Vec::new(),
             vfs_scope: None,
