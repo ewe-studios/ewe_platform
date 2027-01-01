@@ -53,6 +53,7 @@ mod table;
 mod tabs;
 mod tag;
 mod theme_contrast;
+mod toggle;
 mod toolbar_menu;
 mod tooltip;
 mod tree;

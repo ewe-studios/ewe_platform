@@ -168,6 +168,9 @@ mod tabs;
 #[path = "controls/tag/live.rs"]
 mod tag;
 #[cfg(feature = "server")]
+#[path = "controls/toggle/live.rs"]
+mod toggle;
+#[cfg(feature = "server")]
 #[path = "controls/tooltip/live.rs"]
 mod tooltip;
 #[cfg(feature = "server")]

@@ -53,5 +53,6 @@ mod switch;
 mod table;
 mod tabs;
 mod tag;
+mod toggle;
 mod tooltip;
 mod tree;

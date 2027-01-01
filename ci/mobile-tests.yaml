@@ -152,6 +152,7 @@ groups:
     - image
     - collapsible
     - stepper
+    - toggle
   all:
     - diff
     - editor
@@ -193,3 +194,4 @@ groups:
     - image
     - collapsible
     - stepper
+    - toggle
