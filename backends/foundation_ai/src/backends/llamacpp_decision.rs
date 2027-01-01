@@ -845,16 +845,16 @@ impl LlamaCppEngineExecutor {
 }
 
 #[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
+type BackgroundJobState<T> = Arc<std::sync::Mutex<(Option<T>, Option<std::task::Waker>)>>;
+
+#[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
 struct BackgroundJobSlot<T> {
-    state: Arc<std::sync::Mutex<(Option<T>, Option<std::task::Waker>)>>,
+    state: BackgroundJobState<T>,
 }
 
 #[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
 impl<T> BackgroundJobSlot<T> {
-    fn new() -> (
-        Self,
-        Arc<std::sync::Mutex<(Option<T>, Option<std::task::Waker>)>>,
-    ) {
+    fn new() -> (Self, BackgroundJobState<T>) {
         let state = Arc::new(std::sync::Mutex::new((None, None)));
         (
             Self {
@@ -874,6 +874,38 @@ impl<T> BackgroundJobSlot<T> {
         };
         if let Some(waker) = waker {
             waker.wake();
+        }
+    }
+}
+
+#[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
+struct BackgroundJobGuard {
+    state: Option<BackgroundJobState<DecisionResult<LlamaDecisionRawOutput>>>,
+}
+
+#[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
+impl BackgroundJobGuard {
+    fn new(state: BackgroundJobState<DecisionResult<LlamaDecisionRawOutput>>) -> Self {
+        Self { state: Some(state) }
+    }
+
+    fn complete(mut self, value: DecisionResult<LlamaDecisionRawOutput>) {
+        if let Some(state) = self.state.take() {
+            BackgroundJobSlot::complete(&state, value);
+        }
+    }
+}
+
+#[cfg(all(feature = "llamacpp", not(target_family = "wasm")))]
+impl Drop for BackgroundJobGuard {
+    fn drop(&mut self) {
+        if let Some(state) = self.state.take() {
+            BackgroundJobSlot::complete(
+                &state,
+                Err(DecisionError::Transport(
+                    "llama.cpp background inference job panicked before completing".to_string(),
+                )),
+            );
         }
     }
 }
@@ -936,6 +968,7 @@ impl LlamaDecisionExecutor for LlamaCppEngineExecutor {
         let model_spec = self.model_spec.clone();
 
         let (slot, state) = BackgroundJobSlot::new();
+        let guard = BackgroundJobGuard::new(state);
         foundation_core::valtron::run_background_job(move || {
             let outcome = (|| -> DecisionResult<LlamaDecisionRawOutput> {
                 let loaded_model =
@@ -1016,7 +1049,7 @@ impl LlamaDecisionExecutor for LlamaCppEngineExecutor {
                     output_tokens,
                 })
             })();
-            BackgroundJobSlot::complete(&state, outcome);
+            guard.complete(outcome);
         })
         .map_err(|err| {
             DecisionError::Transport(format!(
