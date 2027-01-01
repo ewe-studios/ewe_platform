@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 2,
+  "revision": 3,
   "workbench": "foundation-api-surface",
   "status": "active",
   "agents": {},
@@ -29,7 +29,7 @@
     "role": "main-agent",
     "assignment": "Coordinate foundation-api-surface.",
     "status": "active",
-    "revision": 1,
+    "revision": 2,
     "resume_required": true,
     "pending": false,
     "history": [],
