@@ -23,3 +23,7 @@ Reviewed sandbox-systemd-deploy; committing and pushing to baremetal-runners.
 ## 4 · active
 
 Reviewed ci-workflow-routing; committing and pushing to baremetal-runners.
+
+## 5 · active
+
+All approved baremetal-runners tasks completed and verified; committing ensure-runner and guide to origin/baremetal-runners.

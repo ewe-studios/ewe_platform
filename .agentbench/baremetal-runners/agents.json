@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 23,
+  "revision": 26,
   "workbench": "baremetal-runners",
   "status": "active",
   "agents": {
@@ -201,6 +201,28 @@
       "branch": "baremetal-runners",
       "session_id": "af68268c-fce9-4100-946a-e22092f8104e",
       "harness": "antigravity"
+    },
+    "ensure-runner-and-guide": {
+      "name": "ensure-runner-and-guide",
+      "record": "workers/ensure-runner-and-guide.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add ensure-runner GCP WIF auto-start + ubuntu-latest fallback to sandbox-e2e.yaml and check.yaml, plus dedicated WIF/runner operator guide",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/baremetal-runners",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/baremetal-runners",
+      "worktree_name": "baremetal-runners",
+      "branch": "baremetal-runners",
+      "session_id": "af68268c-fce9-4100-946a-e22092f8104e",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -215,20 +237,11 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 9,
-    "last_event": 9,
-    "reviewed_through": 8,
-    "remaining_work": "unknown",
-    "events": [
-      {
-        "number": 9,
-        "name": "merge-resolver",
-        "status": "completed",
-        "record": ".agentbench/baremetal-runners/workers/merge-resolver.md",
-        "outcome": "foundation_boringtun (10), foundation_sandbox (8), foundation_sshkit sunset (26), foundation_deployment_baremetal (12), foundation_installer (56), and YAML checks all passed",
-        "revision": 1
-      }
-    ]
+    "sequence": 10,
+    "last_event": 10,
+    "reviewed_through": 10,
+    "remaining_work": "none",
+    "events": []
   },
   "main_agent": {
     "name": "main-agent",
@@ -237,7 +250,7 @@
     "role": "main-agent",
     "assignment": "Coordinate baremetal-runners.",
     "status": "active",
-    "revision": 4,
+    "revision": 5,
     "resume_required": true,
     "pending": false,
     "history": [],
