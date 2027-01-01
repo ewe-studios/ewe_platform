@@ -25,5 +25,17 @@ installer = ["foundation_sandbox/installer"]
 native-lan = ["foundation_sandbox/native-lan"]
 operator-cli = ["foundation_sandbox/operator-cli"]
 
+[dev-dependencies]
+clap = { workspace = true }
+foundation_context = { workspace = true }
+foundation_core = { workspace = true, features = ["multi"] }
+foundation_nativeapis = { workspace = true, features = ["vfs-native"] }
+futures-lite = { workspace = true }
+serde_json = { workspace = true }
+tempfile = { workspace = true }
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = { workspace = true }
+
 [lints]
 workspace = true

@@ -119,8 +119,8 @@ arch=x86_64 # Use aarch64 for an Arm64 execution host.
 target="$arch-unknown-linux-musl"
 rustup target add "$target"
 RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-  cargo build --locked -p foundation_sandbox --profile agent \
-  --target "$target" --no-default-features --features slave-cli --bin ewe_sandbox_slave
+  cargo build --locked -p ewe_sandbox_slave --profile agent \
+  --target "$target" --bin ewe_sandbox_slave
 cargo_target=$(cargo metadata --locked --no-deps --format-version 1 | \
   python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
 guest_dir="$PWD/target/sandbox"

@@ -11,17 +11,6 @@ use foundation_sandbox::cli::deploy::{
 use foundation_sandbox::shared::limits::SandboxLimits;
 
 #[test]
-fn deploy_help_lists_env_selector_for_secrets_manifest() {
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
-        .args(["deploy", "--help"])
-        .output()
-        .expect("CLI help runs");
-    assert!(output.status.success());
-    let help = String::from_utf8(output.stdout).expect("CLI help is valid UTF-8");
-    assert!(help.contains("--env"), "deploy help omits --env:\n{help}");
-}
-
-#[test]
 fn discovers_secrets_toml_beside_sandboxfile_and_deduplicates_with_explicit_flags() {
     let _pool = foundation_core::valtron::initialize_pool(69, Some(2));
     block_on_future(async move {
@@ -202,27 +191,4 @@ REQUIRED_TWO = "auth/required_two"
             "error must never expose secret values: {message}"
         );
     });
-
-    // Verify end-to-end through the real `ewe_sandbox deploy` CLI binary.
-    let dir = tempfile::tempdir().expect("create tempdir");
-    std::fs::write(dir.path().join("Sandboxfile"), "FROM ewe/Cloudflare:0.5.0\n")
-        .expect("write Sandboxfile");
-    std::fs::write(
-        dir.path().join("secrets.toml"),
-        "[prod]\nvault = \"auth-prod\"\nMISSING_CLI_SECRET = \"auth/missing_cli_secret\"\n",
-    )
-    .expect("write secrets.toml");
-
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
-        .current_dir(dir.path())
-        .args(["deploy", "--name", "auth-core", "."])
-        .env_remove("MISSING_CLI_SECRET")
-        .output()
-        .expect("run ewe_sandbox deploy");
-    assert!(!output.status.success(), "CLI deploy must fail closed");
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(
-        stderr.contains("MISSING_CLI_SECRET"),
-        "CLI stderr must name the missing secret key: {stderr}"
-    );
 }

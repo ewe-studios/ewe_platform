@@ -1,0 +1,25 @@
+[package]
+name = "ewe_wasm_testbed"
+version = "0.0.10"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line binary for the WebAssembly testbed"
+keywords.workspace = true
+
+[[bin]]
+name = "ewe_wasm_testbed"
+path = "src/main.rs"
+
+[dependencies]
+foundation_testbed = { path = "../../backends/foundation_testbed", default-features = false, features = ["wasm"] }
+
+[features]
+default = []
+wasm-bindgen-test = ["foundation_testbed/wasm-bindgen-test"]
+wasm-embedded-js = ["foundation_testbed/wasm-embedded-js"]
+
+[lints]
+workspace = true

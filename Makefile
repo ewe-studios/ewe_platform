@@ -30,7 +30,7 @@ test:
 	$(foreach var,$(or $(PACKAGES),$(TEST_PACKAGES)), cargo test --package $(var);)
 
 publish:
-	cargo run --locked --profile uat -p foundation_ci -- task run workspace:publish $(PACKAGES) $(PUBLISH_FLAGS)
+	cargo run --locked --profile uat -p ewe_ci -- task run workspace:publish $(PACKAGES) $(PUBLISH_FLAGS)
 
 # ============================================================================
 # Per-package CI (mirrors .github/workflows/check.yaml; settings in ci/packages.toml)
@@ -39,16 +39,16 @@ publish:
 .PHONY: ci-list ci-plan ci-package
 
 ci-list:
-	@cargo run --locked --profile uat -p foundation_ci -- list
+	@cargo run --locked --profile uat -p ewe_ci -- list
 
 # Packages a change affects, relative to BASE (default: origin/master).
 ci-plan:
-	@cargo run --locked --profile uat -p foundation_ci -- plan --base $(or $(BASE),origin/master) --head HEAD
+	@cargo run --locked --profile uat -p ewe_ci -- plan --base $(or $(BASE),origin/master) --head HEAD
 
 # fmt + clippy + tests for one package, exactly as CI runs them.
 ci-package:
 	@test -n "$(PACKAGE)" || (echo "usage: make ci-package PACKAGE=<name> [STEP=fmt|clippy|test]" && exit 2)
-	@cargo run --locked --profile uat -p foundation_ci -- run $(PACKAGE) $(if $(STEP),--step $(STEP),)
+	@cargo run --locked --profile uat -p ewe_ci -- run $(PACKAGE) $(if $(STEP),--step $(STEP),)
 
 # ============================================================================
 # Git development commands
@@ -200,23 +200,23 @@ verify-all: quality test-all
 
 # Check code compiles
 check:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:check
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:check
 
 # Run clippy with strict lints
 clippy:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:clippy
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:clippy
 
 # Format code
 fmt:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:fmt
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:fmt
 
 # Check if code is formatted
 fmt-check:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:fmt-check
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:fmt-check
 
 # Security audit
 audit:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:audit
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:audit
 
 # ============================================================================
 # Build Targets
@@ -226,15 +226,15 @@ audit:
 
 # Build everything (debug)
 build-all:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:build
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:build
 
 # Build release
 build-release:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:build-release
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:build-release
 
 # Build for WASM
 build-wasm:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:build-wasm
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:build-wasm
 
 # Clean build artifacts
 clean:
@@ -250,15 +250,15 @@ clean:
 
 # Generate documentation
 doc:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:doc
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:doc
 
 # Generate and open documentation
 doc-open:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:doc-open
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:doc-open
 
 # Generate foundation_nostd documentation
 doc-nostd:
-	@cargo run --locked --profile uat -p foundation_ci -- task run workspace:doc-nostd
+	@cargo run --locked --profile uat -p ewe_ci -- task run workspace:doc-nostd
 
 # ============================================================================
 # Docker Development Environment (spec-52 F29 Stage 1)

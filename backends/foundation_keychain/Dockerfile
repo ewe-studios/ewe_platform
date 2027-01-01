@@ -13,14 +13,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY . .
-RUN cargo build --release -p foundation_keychain --bin keychain
+RUN cargo build --release -p ewe_keychain --bin ewe_keychain
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=builder /build/target/release/keychain /usr/local/bin/keychain
+COPY --from=builder /build/target/release/ewe_keychain /usr/local/bin/ewe_keychain
 ENV KEYCHAIN_DB=/data/keychain.db
 ENV LISTEN_ADDR=0.0.0.0:8080
 EXPOSE 8080
 VOLUME /data
-ENTRYPOINT ["keychain"]
+ENTRYPOINT ["ewe_keychain"]

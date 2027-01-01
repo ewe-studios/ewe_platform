@@ -4,7 +4,7 @@ set -euo pipefail
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$script_dir/../.." && pwd)
 cd "$root"
-toolchain_check=$(cargo build --locked --profile uat -p foundation_ci --bin foundation-ci --message-format=json \
+toolchain_check=$(cargo build --locked --profile uat -p ewe_ci --bin foundation-ci --message-format=json \
   | python3 -Ic 'import json,sys
 exe = None
 for line in sys.stdin:

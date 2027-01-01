@@ -1,0 +1,24 @@
+[package]
+name = "protoc-gen-connect-ewe"
+version = "0.0.8"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Protocol Buffers compiler plugin for ConnectRPC service code generation"
+keywords = ["connectrpc", "codegen", "protoc", "prost", "grpc"]
+
+[[bin]]
+name = "protoc-gen-connect-ewe"
+path = "src/main.rs"
+
+[dependencies]
+foundation_connectrpc_codegen = { path = "../../backends/foundation_connectrpc_codegen" }
+
+[dev-dependencies]
+prost = { workspace = true }
+prost-types = { workspace = true }
+
+[lints]
+workspace = true

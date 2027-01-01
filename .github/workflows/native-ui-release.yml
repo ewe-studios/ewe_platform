@@ -109,7 +109,7 @@ jobs:
           fi
           # The `toolchain:android` mise task runs exactly this command. Call it
           # directly so mise's tool-path environment cannot replace ANDROID_HOME.
-          cargo run --locked --profile uat -p foundation_ci -- toolchain-android
+          cargo run --locked --profile uat -p ewe_ci -- toolchain-android
           native-task task run native:bindings:sync-android --check
           native-task task run native:build-android --with-todo
           repo="$RUNNER_TEMP/maven"

@@ -153,14 +153,6 @@ mod native_storage;
 #[cfg(all(unix, feature = "libkrun", feature = "testing"))]
 mod libkrun;
 
-/// The libkrun runner tests (feature 09). They run the real `agent_sandbox krun`
-/// program, which needs no libkrun for these two cases.
-#[cfg(all(
-    any(target_os = "linux", target_os = "macos"),
-    feature = "libkrun-runner"
-))]
-mod libkrun_runner;
-
 /// The `SandboxService` server and client on a real socket (feature 06). They
 /// need the control plane and the simulation helpers; no virtual machine runs.
 #[cfg(all(unix, feature = "testing"))]
@@ -185,15 +177,6 @@ mod docker;
 /// The execution host installer.
 #[cfg(all(not(target_family = "wasm"), feature = "installer"))]
 mod install;
-
-/// Real Linux commands for the named host slave workflows (feature 24).
-#[cfg(all(
-    target_os = "linux",
-    feature = "cli",
-    feature = "control",
-    feature = "slave"
-))]
-mod named_slaves;
 
 #[cfg(all(
     feature = "workload-client",

@@ -25,6 +25,19 @@ pub fn run_main() {
     use crate::server::native::KeychainServer;
     use crate::KeychainContext;
 
+    if std::env::args()
+        .nth(1)
+        .is_some_and(|arg| arg == "--help" || arg == "-h")
+    {
+        println!("Usage: ewe_keychain");
+        println!();
+        println!("Serve the Bitwarden-compatible vault API.");
+        println!("Environment variables:");
+        println!("  LISTEN_ADDR  Address to bind (default: 0.0.0.0:8080)");
+        println!("  KEYCHAIN_DB  Database path or URL (default: /data/keychain.db)");
+        return;
+    }
+
     // Start the valtron multi-worker pool for the process lifetime.
     let _pool = initialize_pool(0x5eed, None);
 

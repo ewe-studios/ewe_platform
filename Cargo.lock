@@ -5126,10 +5126,54 @@ dependencies = [
 ]
 
 [[package]]
+name = "ewe_answerme_agent"
+version = "0.0.1"
+dependencies = [
+ "answerme-agent",
+]
+
+[[package]]
+name = "ewe_ci"
+version = "0.1.2"
+dependencies = [
+ "chrono",
+ "flate2",
+ "foundation_ci",
+ "foundation_core",
+ "foundation_sandbox_release",
+ "foundation_tasks",
+ "hex",
+ "regex",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "sha1 0.11.0",
+ "sha2 0.11.1",
+ "tar",
+ "tempfile",
+ "toml 0.9.6",
+ "toml_edit 0.22.27",
+]
+
+[[package]]
 name = "ewe_codegentools"
 version = "0.1.10"
 dependencies = [
  "foundation_codegentools",
+]
+
+[[package]]
+name = "ewe_installer"
+version = "0.0.2"
+dependencies = [
+ "foundation_installer",
+]
+
+[[package]]
+name = "ewe_keychain"
+version = "0.1.11"
+dependencies = [
+ "foundation_keychain",
 ]
 
 [[package]]
@@ -5145,6 +5189,22 @@ dependencies = [
 
 [[package]]
 name = "ewe_platform"
+version = "0.0.6"
+dependencies = [
+ "ewe_platform_lib",
+ "tempfile",
+]
+
+[[package]]
+name = "ewe_platform_benches"
+version = "0.1.0"
+dependencies = [
+ "criterion 0.5.1",
+ "foundation_nostd",
+]
+
+[[package]]
+name = "ewe_platform_lib"
 version = "0.0.6"
 dependencies = [
  "blocking",
@@ -5174,14 +5234,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ewe_platform_benches"
-version = "0.1.0"
-dependencies = [
- "criterion 0.5.1",
- "foundation_nostd",
-]
-
-[[package]]
 name = "ewe_platform_tests"
 version = "0.1.0"
 dependencies = [
@@ -5201,14 +5253,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "ewe_registrar"
+version = "0.0.1"
+dependencies = [
+ "foundation_registrar",
+]
+
+[[package]]
 name = "ewe_sandbox"
+version = "0.0.10"
+dependencies = [
+ "clap",
+ "foundation_context",
+ "foundation_core",
+ "foundation_nativeapis",
+ "foundation_sandbox",
+ "futures-lite",
+ "libc",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "ewe_sandbox_address_reporter"
 version = "0.0.10"
 dependencies = [
  "foundation_sandbox",
 ]
 
 [[package]]
-name = "ewe_sandbox_address_reporter"
+name = "ewe_sandbox_slave"
 version = "0.0.10"
 dependencies = [
  "foundation_sandbox",
@@ -5261,6 +5335,15 @@ dependencies = [
 name = "ewe_ui"
 version = "0.1.1"
 dependencies = [
+ "ewe_ui_lib",
+ "foundation_ui_project",
+ "tempfile",
+]
+
+[[package]]
+name = "ewe_ui_lib"
+version = "0.1.1"
+dependencies = [
  "blocking",
  "clap",
  "foundation_repl",
@@ -5285,6 +5368,13 @@ version = "0.1.14"
 dependencies = [
  "foundation_wasm_ui",
  "tempfile",
+]
+
+[[package]]
+name = "ewe_wasm_testbed"
+version = "0.0.10"
+dependencies = [
+ "foundation_testbed",
 ]
 
 [[package]]
@@ -15333,6 +15423,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "protoc-gen-connect-ewe"
+version = "0.0.8"
+dependencies = [
+ "foundation_connectrpc_codegen",
+ "prost 0.14.1",
+ "prost-types",
+]
+
+[[package]]
 name = "psm"
 version = "0.1.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -20587,6 +20686,13 @@ dependencies = [
  "uniffi_core",
  "uniffi_macros",
  "uniffi_pipeline",
+]
+
+[[package]]
+name = "uniffi-bindgen"
+version = "0.1.6"
+dependencies = [
+ "uniffi",
 ]
 
 [[package]]

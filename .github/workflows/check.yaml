@@ -150,7 +150,7 @@ jobs:
           CI_BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
           CI_HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '' }}
           CI_PACKAGES: ${{ github.event.inputs.packages }}
-        run: cargo run --locked --profile uat -p foundation_ci -- plan
+        run: cargo run --locked --profile uat -p ewe_ci -- plan
 
       # Every nested lockfile is checked, not only the examples. A nested
       # workspace sits outside the root workspace, so no package job builds it.
@@ -160,10 +160,10 @@ jobs:
       # metadata, not `--no-deps`. The root `Cargo.lock` is covered by the
       # package jobs and is skipped here.
       - name: Prepare the linked Firecracker workspace
-        run: cargo run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+        run: cargo run --locked --profile uat -p ewe_ci -- sandbox-prepare-firecracker
 
       - name: Check the nested lockfiles
-        run: cargo run --locked --profile uat -p foundation_ci -- check-lockfiles
+        run: cargo run --locked --profile uat -p ewe_ci -- check-lockfiles
 
   image-cuda:
     name: CI image (CUDA)
@@ -236,9 +236,9 @@ jobs:
             --env CUDA_COMPUTE_CAP=89 --env CMAKE_CUDA_ARCHITECTURES=89-real \
             "$IMAGE" bash -euo pipefail -c '
               git config --global --add safe.directory "$PWD"
-              cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- link-submodules
+              cargo run --locked --profile "$CI_PROFILE" -p ewe_ci -- link-submodules
               if [ -n "${CI_BASE_SHA:-}" ]; then
-                affected=$(cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- affected --base "$CI_BASE_SHA" --json)
+                affected=$(cargo run --locked --profile "$CI_PROFILE" -p ewe_ci -- affected --base "$CI_BASE_SHA" --json)
                 selected=$(printf "%s\n" "$affected" | python3 -c "import json, sys; print(int(\"foundation_ai\" in json.load(sys.stdin)[\"affected\"]))")
                 if [ "$selected" = 0 ]; then
                   echo "The pull request does not affect foundation_ai"
@@ -326,8 +326,8 @@ jobs:
 
       - name: Check the tools installed from the root lock in the image
         run: |
-          cargo run --locked --profile uat -p foundation_ci -- toolchain-check
-          cargo run --locked --profile uat -p foundation_ci -- toolchain-wire
+          cargo run --locked --profile uat -p ewe_ci -- toolchain-check
+          cargo run --locked --profile uat -p ewe_ci -- toolchain-wire
 
       - name: Check Android core and generated native bindings
         if: matrix.package == 'foundation_ui_native'
@@ -346,7 +346,7 @@ jobs:
         shell: bash
         run: |
           pnpm --filter foundation-ui-wire-bindings install --frozen-lockfile
-          cargo run --locked --profile uat -p foundation_ci -- wire-check
+          cargo run --locked --profile uat -p ewe_ci -- wire-check
           cargo run --locked --profile uat -p foundation_wasm_ui --features tasks --bin ewe-wasm-bundle -- task run wasm-bundle:runtime --check
           node --test backends/foundation_ui_wire/tests/ts/fixtures.test.mjs
 
@@ -390,10 +390,10 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: rustfmt
-        run: cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step fmt ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+        run: cargo run --locked --profile uat -p ewe_ci -- run ${{ matrix.package }} --step fmt ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: build
-        run: cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step build ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+        run: cargo run --locked --profile uat -p ewe_ci -- run ${{ matrix.package }} --step build ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: Check the Linux preload feature
         if: matrix.package == 'foundation_nativeapis'
@@ -402,7 +402,7 @@ jobs:
           cargo clippy --locked --profile uat -p foundation_nativeapis --features vfs-preload --no-deps -- -D warnings
 
       - name: clippy
-        run: cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step clippy ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+        run: cargo run --locked --profile uat -p ewe_ci -- run ${{ matrix.package }} --step clippy ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: io_uring probe
         # Record whether the kernel and the container's seccomp profile allow
@@ -465,7 +465,7 @@ jobs:
         # The Linux image links Google Chrome on PATH, so the task prints that
         # path and downloads nothing. The cache covers a runner that lost it.
         if: *needs-chromium
-        run: cargo run --locked --profile uat -p foundation_ci -- prepare-chromium
+        run: cargo run --locked --profile uat -p ewe_ci -- prepare-chromium
 
       - name: Test the WebCrypto sealer in a headless browser
         # Spec 92 feature 00 T6. The sealer imports a non-extractable WebCrypto
@@ -473,8 +473,8 @@ jobs:
         if: matrix.package == 'wasm-tests'
         run: |
           mise install github:wasm-bindgen/wasm-bindgen
-          cargo run --locked --profile uat -p foundation_testbed \
-            --no-default-features --features wasm --bin wasm-testbed -- \
+          cargo run --locked --profile uat \
+            -p ewe_wasm_testbed --bin ewe_wasm_testbed -- \
             test bindgen-web backends/foundation_auth \
             --features secret,wasm-kek --headless
 
@@ -540,10 +540,10 @@ jobs:
         env:
           # The CDP wire trace only on a manual run (spec 88 T8).
           PRIMAL_CDP_TRACE: ${{ matrix.package == 'wasm-tests' && github.event_name == 'workflow_dispatch' && '1' || '' }}
-        run: cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+        run: cargo run --locked --profile uat -p ewe_ci -- run ${{ matrix.package }} --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: wasm
-        run: cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step wasm ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+        run: cargo run --locked --profile uat -p ewe_ci -- run ${{ matrix.package }} --step wasm ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: io_uring probe result
         # Print the probe result again at the end of the job. The test step
@@ -624,12 +624,12 @@ jobs:
             "$IMAGE" sleep infinity
 
       - name: Link the baked submodules
-        run: docker exec ci cargo run --locked --profile uat -p foundation_ci -- link-submodules --workspace "$GITHUB_WORKSPACE"
+        run: docker exec ci cargo run --locked --profile uat -p ewe_ci -- link-submodules --workspace "$GITHUB_WORKSPACE"
 
       - name: Check the tools installed from the root lock in the image
         run: |
-          docker exec ci cargo run --locked --profile uat -p foundation_ci -- toolchain-check
-          docker exec ci cargo run --locked --profile uat -p foundation_ci -- toolchain-wire
+          docker exec ci cargo run --locked --profile uat -p ewe_ci -- toolchain-check
+          docker exec ci cargo run --locked --profile uat -p ewe_ci -- toolchain-wire
 
       - name: Test the browser frame and action runtimes
         if: matrix.package == 'foundation_wasm_ui' || matrix.package == 'foundation_ui'
@@ -641,22 +641,22 @@ jobs:
         shell: bash
         run: |
           docker exec ci pnpm --filter foundation-ui-wire-bindings install --frozen-lockfile
-          docker exec ci cargo run --locked --profile uat -p foundation_ci -- wire-check
+          docker exec ci cargo run --locked --profile uat -p ewe_ci -- wire-check
           docker exec ci cargo run --locked --profile uat -p foundation_wasm_ui --features tasks --bin ewe-wasm-bundle -- task run wasm-bundle:runtime --check
           docker exec ci node --test backends/foundation_ui_wire/tests/ts/fixtures.test.mjs
 
       - name: rustfmt
-        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step fmt ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p ewe_ci -- run ${{ matrix.package }} --step fmt ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: build
-        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step build ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p ewe_ci -- run ${{ matrix.package }} --step build ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: clippy
-        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step clippy ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p ewe_ci -- run ${{ matrix.package }} --step clippy ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: Prepare Chromium for browser tests in the image
         if: *needs-chromium
-        run: docker exec ci cargo run --locked --profile uat -p foundation_ci -- prepare-chromium
+        run: docker exec ci cargo run --locked --profile uat -p ewe_ci -- prepare-chromium
 
       - name: io_uring probe
         if: matrix.package == 'foundation_iogate'
@@ -678,10 +678,10 @@ jobs:
 
       - name: test
         if: matrix.package != 'foundation_ci'
-        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p ewe_ci -- run ${{ matrix.package }} --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: wasm
-        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step wasm ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p ewe_ci -- run ${{ matrix.package }} --step wasm ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
   windows:
     name: Windows check
@@ -911,7 +911,7 @@ jobs:
 
       - name: test
         # Run the package's macOS tests and its registered desktop suites.
-        run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test --step desktop-headless-test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+        run: cargo run --locked --profile uat -p ewe_ci -- run-many --step test --step desktop-headless-test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
 
       - name: Install the wasm group tools
         # The `examples` and `sandbox_worker` shards run their recipe build and
@@ -939,7 +939,7 @@ jobs:
         # would otherwise run only the test step, so run these packages' full
         # steps here. The plan lists them in `wasm-packages` (issue #1461).
         if: matrix['wasm-packages'] != ''
-        run: cargo run --locked --profile uat -p foundation_ci -- run-many ${{ matrix['wasm-packages'] }}
+        run: cargo run --locked --profile uat -p ewe_ci -- run-many ${{ matrix['wasm-packages'] }}
 
   windows-test:
     name: Windows ${{ matrix.shard }}
@@ -1042,7 +1042,7 @@ jobs:
 
       - name: test
         # Run the package's Windows tests and its registered desktop suites.
-        run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test --step desktop-headless-test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+        run: cargo run --locked --profile uat -p ewe_ci -- run-many --step test --step desktop-headless-test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
 
   desktop-headless-linux:
     name: Desktop headless tests (Linux)
@@ -1099,7 +1099,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             options+=(--if-affected)
           fi
-          cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- \
+          cargo run --locked --profile "$CI_PROFILE" -p ewe_ci -- \
             run-many --step desktop-headless-test "${options[@]}" "${packages[@]}"
 
   desktop-linux:
@@ -1165,7 +1165,7 @@ jobs:
             options+=(--if-affected)
           fi
           bash ci/run-desktop-linux.sh "$DISPLAY_SESSION" \
-            cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- \
+            cargo run --locked --profile "$CI_PROFILE" -p ewe_ci -- \
             run-many --step desktop-test "${options[@]}" "${packages[@]}"
 
   durable-conformance:
@@ -1304,7 +1304,7 @@ jobs:
           EWE_S3_BUCKET: ewe-durable
           EWE_REQUIRE_LIVE_S3: "1"
         run: >-
-          cargo run --locked --profile uat -p foundation_ci -- run durable-conformance --step test
+          cargo run --locked --profile uat -p ewe_ci -- run durable-conformance --step test
           ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
           ${{ github.event_name == 'push' && format('--if-affected --base {0}', github.event.before) || '' }}
 
@@ -1363,7 +1363,7 @@ jobs:
         # The gate recipe runs the group's libtest filters with the `multi`
         # executor. A failing filter fails the step and the job.
         run: >-
-          cargo run --locked --profile uat -p foundation_ci -- run durable-valtron --step test --group ${{ matrix.group }}
+          cargo run --locked --profile uat -p ewe_ci -- run durable-valtron --step test --group ${{ matrix.group }}
           ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
           ${{ github.event_name == 'push' && format('--if-affected --base {0}', github.event.before) || '' }}
 
@@ -1474,7 +1474,7 @@ jobs:
         # publishes them, so that command fails between releases. This step
         # packages against a local patch table instead; the per-package build,
         # clippy and test jobs build the same sources.
-        run: cargo run --locked --profile uat -p foundation_ci -- package-workspace
+        run: cargo run --locked --profile uat -p ewe_ci -- package-workspace
 
   macos:
     name: macOS build
@@ -1518,7 +1518,7 @@ jobs:
           command -v mise >/dev/null || brew install mise
           mise trust --yes mise.toml
           mise install --yes github:google/flatbuffers java gradle kotlin http:android-sdk github:bbqsrc/cargo-ndk python
-          mise exec -- cargo run --locked --profile uat -p foundation_ci -- toolchain-check --without-android-packages
+          mise exec -- cargo run --locked --profile uat -p ewe_ci -- toolchain-check --without-android-packages
 
       - name: Build the Android toolchain example
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

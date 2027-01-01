@@ -1,5 +1,6 @@
 //! Plan continuous integration checks from Cargo metadata and package policy.
 mod affected;
+pub mod cli;
 pub mod cloudflare;
 mod config;
 pub mod development;

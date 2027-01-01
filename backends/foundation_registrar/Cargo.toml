@@ -82,10 +82,6 @@ default = []
 # proxy. It skips itself when no Docker daemon answers.
 docker-tests = []
 
-[[bin]]
-name = "ewe-registrar"
-path = "src/bin/ewe-registrar.rs"
-
 [[test]]
 name = "register_e2e_tests"
 path = "tests/register_e2e_tests.rs"

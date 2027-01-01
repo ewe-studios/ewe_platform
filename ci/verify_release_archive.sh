@@ -2,13 +2,13 @@
 # Verify the archive with executables in a clean directory outside the checkout.
 set -euo pipefail
 
-cargo run --locked --profile uat -p foundation_ci -- link-submodules
+cargo run --locked --profile uat -p ewe_ci -- link-submodules
 
 scratch="$(mktemp -d)"
 archives="$scratch/archives"
 installed="$scratch/installed"
 mkdir -p "$installed"
-name="$(cargo run --locked --profile uat -p foundation_ci -- release-binaries \
+name="$(cargo run --locked --profile uat -p ewe_ci -- release-binaries \
   --packages "$DEFAULT_PACKAGES" --tag verify --out "$archives")"
 
 archive="$archives/$name.tar.gz"

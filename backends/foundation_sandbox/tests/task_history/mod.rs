@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_sandbox::host_client::{FileHostRegistry, HostIdentity, HostName};
+use foundation_sandbox::host_client::{HostIdentity, HostName};
 use foundation_sandbox::native::task_history::{TaskRun, TaskStore, TaskStoreError};
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::personal_host::PersonalHostKey;
@@ -298,75 +298,6 @@ fn task_history_metadata_keeps_old_events_readable_and_rejects_free_text() {
     unsafe_event["metadata"] = serde_json::json!({ "authorization": "private-value" });
     assert!(serde_json::from_value::<TaskEvent>(unsafe_event).is_err());
     assert!(serde_json::from_value::<TaskToolVersion>(serde_json::json!("private-value")).is_err());
-}
-
-#[test]
-fn task_history_cli_lists_shows_and_cancels_a_private_local_record() {
-    let root = tempfile::tempdir_in(env!("CARGO_MANIFEST_DIR")).unwrap();
-    let registry = root.path().join("registry");
-    std::fs::create_dir(&registry).unwrap();
-    let (id, scope) = crate::pool::block_on(async {
-        let ctx = Ctx::host();
-        let files = NativeFs::new(&registry).unwrap();
-        let mut descriptor = selection(&ctx, "alice@example.test");
-        descriptor.target.host = HostName::local();
-        descriptor.scope = TaskScope {
-            plane: FileHostRegistry::new(&ctx, files.clone())
-                .local_identity(&ctx)
-                .await
-                .unwrap(),
-            personal: None,
-            caller: TaskCaller::Local,
-        };
-        let store = TaskStore::new(&ctx, files, &SandboxLimits::default());
-        store.begin(&ctx, descriptor.clone()).await.unwrap();
-        (descriptor.id, descriptor.scope)
-    });
-    let command = |arguments: &[&str]| {
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
-            .env("EWE_SANDBOX_CONFIG_DIR", root.path().join("config"))
-            .env("EWE_SANDBOX_STATE_DIR", root.path().join("state"))
-            .env("EWE_SANDBOX_CACHE_DIR", root.path().join("cache"))
-            .env("EWE_SANDBOX_REGISTRY_DIR", &registry)
-            .env_remove("EWE_SANDBOX_CONNECT")
-            .args(arguments)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap()
-    };
-    assert!(command(&[
-        "tasks",
-        "list",
-        "--workload",
-        "site",
-        "--type",
-        "deploy",
-        "--status",
-        "running",
-        "--since-ms",
-        "0",
-        "--until-ms",
-        "0"
-    ])
-    .contains(id.as_str()));
-    assert_eq!(command(&["tasks", "list", "--workload", "other"]), "");
-    assert!(command(&["tasks", "show", id.as_str()]).contains("\"record_intent\""));
-    command(&["tasks", "cancel", id.as_str()]);
-    let detail = command(&["tasks", "show", id.as_str()]);
-    assert!(detail.contains("\"canceled\""));
-    crate::pool::block_on(async {
-        let ctx = Ctx::host();
-        let files = NativeFs::new(&registry).unwrap();
-        let store = TaskStore::new(&ctx, files, &SandboxLimits::default());
-        let record = store.read(&scope, &id).await.unwrap().unwrap();
-        assert_eq!(record.state, TaskState::Canceled);
-        assert!(record.cancellation_requested);
-    });
 }
 
 fn selection(ctx: &Ctx, owner: &str) -> TaskDescriptor {

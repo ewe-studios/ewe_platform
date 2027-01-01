@@ -12,8 +12,8 @@ RUN --mount=type=cache,id=ewe-agent-demo-sccache,target=/var/cache/ewe-agent-dem
     target="$(uname -m)-unknown-linux-musl" && rustup target add "$target" && \
     CARGO_INCREMENTAL=0 RUSTC_WRAPPER=sccache SCCACHE_DIR=/var/cache/ewe-agent-demo-sccache \
     RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-      cargo build --locked --profile agent -p foundation_sandbox \
-        --target "$target" --no-default-features --features slave-cli --bin ewe_sandbox_slave && \
+      cargo build --locked --profile agent -p ewe_sandbox_slave \
+        --target "$target" --bin ewe_sandbox_slave && \
     cp "target/$target/agent/ewe_sandbox_slave" /guest && sccache --show-stats
 
 FROM scratch AS tools

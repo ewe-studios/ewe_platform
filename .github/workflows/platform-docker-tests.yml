@@ -78,7 +78,7 @@ jobs:
         env:
           EWE_SHARED_DIR: ${{ github.workspace }}
           EWE_MACOS_STORAGE: ${{ runner.temp }}/macos-storage
-        run: cargo run --locked --profile uat -p foundation_ci -- vm-host-smoke macos ewe_macos 8006 600
+        run: cargo run --locked --profile uat -p ewe_ci -- vm-host-smoke macos ewe_macos 8006 600
 
       - name: Docker connectivity tests
         # The test file is an integration test, so `--test`, not `--lib`. This
@@ -122,7 +122,7 @@ jobs:
         env:
           EWE_SHARED_DIR: ${{ github.workspace }}
           EWE_WINDOWS_STORAGE: ${{ runner.temp }}/windows-storage
-        run: cargo run --locked --profile uat -p foundation_ci -- vm-host-smoke windows ewe_windows 8008 600
+        run: cargo run --locked --profile uat -p ewe_ci -- vm-host-smoke windows ewe_windows 8008 600
 
       - name: Docker connectivity tests
         run: |

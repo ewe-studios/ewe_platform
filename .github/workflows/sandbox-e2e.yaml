@@ -294,7 +294,7 @@ jobs:
             --profile uat --no-run
           helper=target/uat/agent_sandbox
           if [ ! -f "$helper" ]; then
-            cargo build -p foundation_sandbox --bin agent_sandbox \
+            cargo build -p ewe_sandbox --bin ewe_sandbox \
               --features "$features" --profile uat
           fi
           if [ ! -f "$helper" ]; then

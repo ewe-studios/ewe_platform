@@ -9,10 +9,6 @@ authors.workspace = true
 repository.workspace = true
 autotests = false
 
-[[bin]]
-name = "foundation-ci"
-path = "src/main.rs"
-
 [[test]]
 name = "integration"
 path = "tests/mod.rs"

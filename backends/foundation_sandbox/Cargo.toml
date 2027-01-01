@@ -278,17 +278,6 @@ guest-services = ["slave"]
 slave-cli = ["guest-services", "dep:clap", "dep:foundation_logging"]
 # The simulation helpers (feature 02).
 testing = ["control"]
-# Host and guest builds share the same command.
-[[bin]]
-name = "agent_sandbox"
-path = "src/bin/agent_sandbox.rs"
-required-features = ["cli"]
-
-[[bin]]
-name = "ewe_sandbox_slave"
-path = "src/bin/agent_sandbox_slave.rs"
-required-features = ["slave-cli"]
-
 # The slave process of the tests. A libtest test cannot be that process: the
 # harness starts a thread before the test, and the process main thread keeps
 # `SIGCHLD` unblocked, so the reaper's `signalfd` misses a child. This program

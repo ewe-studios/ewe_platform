@@ -68,7 +68,7 @@ LLAMA_TEST_MODEL_DESC = "Qwen2.5-0.5B-Instruct q4_k_m, ~370MB"
 # (and [settings]) feed the CI image, so editing tasks or env doesn't rebuild
 # it. After changing a version, refresh the lock (needs GitHub API access):
 #   mise lock --platform linux-x64,macos-arm64,macos-x64,windows-x64
-#   cargo run --locked --profile uat -p foundation_ci -- toolchain-android-lock
+#   cargo run --locked --profile uat -p ewe_ci -- toolchain-android-lock
 #   bash scripts/toolchain/lock_test.sh
 # The shared versions match ci/platform-images/images/linux/mise/mise.toml.
 
@@ -158,24 +158,24 @@ run = "bash .workbenches/sccache/checks/cache-reuse/check.sh"
 
 [tasks."toolchain:check"]
 description = "Check installed tools against the workspace versions"
-run = "cargo run --locked --profile uat -p foundation_ci -- toolchain-check"
+run = "cargo run --locked --profile uat -p ewe_ci -- toolchain-check"
 
 [tasks."toolchain:android"]
 description = "Install the Android Software Development Kit packages"
-run = "cargo run --locked --profile uat -p foundation_ci -- toolchain-android"
+run = "cargo run --locked --profile uat -p ewe_ci -- toolchain-android"
 
 [tasks."toolchain:android-build"]
 description = "Build and verify a sample Android application"
 depends = ["toolchain:android"]
-run = "cargo run --locked --profile uat -p foundation_ci -- toolchain-android-build"
+run = "cargo run --locked --profile uat -p ewe_ci -- toolchain-android-build"
 
 [tasks."toolchain:wire"]
 description = "Verify the FlatBuffers schema compiler"
-run = "cargo run --locked --profile uat -p foundation_ci -- toolchain-wire"
+run = "cargo run --locked --profile uat -p ewe_ci -- toolchain-wire"
 
 [tasks."toolchain:apple"]
 description = "Check Xcode and compile the UniFFI Swift binding for the iOS simulator"
-run = ["cargo run --locked --profile uat -p foundation_ci -- toolchain-check --scope apple", "cargo run --locked --profile uat -p foundation_ci -- toolchain-proof --scope apple"]
+run = ["cargo run --locked --profile uat -p ewe_ci -- toolchain-check --scope apple", "cargo run --locked --profile uat -p ewe_ci -- toolchain-proof --scope apple"]
 
 [tasks."ui-web:bundle"]
 description = "Build the self-contained browser runtime"
@@ -187,11 +187,11 @@ run = "node --test backends/foundation_wasm_ui/integration/test/*.test.js backen
 
 [tasks."ui-wire:generate"]
 description = "Generate and bundle the user interface wire bindings"
-run = "cargo run --locked --profile uat -p foundation_ci -- wire-generate"
+run = "cargo run --locked --profile uat -p ewe_ci -- wire-generate"
 
 [tasks."ui-wire:check"]
 description = "Check the user interface wire bindings for drift"
-run = "cargo run --locked --profile uat -p foundation_ci -- wire-check"
+run = "cargo run --locked --profile uat -p ewe_ci -- wire-check"
 
 [tasks."ui-wire:test-ts"]
 description = "Read the Rust wire fixtures with the TypeScript bindings"
@@ -444,7 +444,7 @@ echo "  mise run test:cf    - Run R2/D1 integration tests"
 
 [tasks."install:cloudflare"]
 description = "Install wrangler (Cloudflare CLI) via pnpm"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:install"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:install"
 
 [tasks."setup:check"]
 alias = "check-tools"
@@ -484,17 +484,17 @@ git submodule update --remote {{env.LLAMA_SUBMODULE_PATH}}
 [tasks."build:all"]
 alias = "build-all"
 description = "Build all packages (debug)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:build"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:build"
 
 [tasks."build:release"]
 alias = "build-release"
 description = "Build all packages (release)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:build-release"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:build-release"
 
 [tasks."build:wasm"]
 alias = "build-wasm"
 description = "Build foundation_nostd across the full wasm target matrix"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:build-wasm-matrix"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:build-wasm-matrix"
 
 [tasks."build:demos"]
 alias = "build-demos"
@@ -518,7 +518,7 @@ run = "make build-target-test"
 [tasks."ci:linux"]
 description = "Run the full CI pipeline (fmt, build, clippy, test, wasm) inside the Linux CI image, mounting the repo so it uses the latest code. Usage: mise run ci:linux -- <package> (default: all packages)."
 run = """
-cargo run --locked --profile uat -p foundation_ci -- linux "${1:-${PACKAGE:-all}}"
+cargo run --locked --profile uat -p ewe_ci -- linux "${1:-${PACKAGE:-all}}"
 """
 
 [tasks.clean]
@@ -591,71 +591,71 @@ run = "bacon -j test_foundation_core"
 
 [tasks."cf:login"]
 description = "Authenticate with Cloudflare"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:login"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:login"
 
 [tasks."cf:whoami"]
 description = "Check Cloudflare authentication status"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:whoami"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:whoami"
 
 [tasks."cf:list"]
 description = "List D1 databases and R2 buckets"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:list"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:list"
 
 [tasks."cf:start"]
 description = "Start wrangler dev for local testing (background)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:start"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:start"
 
 [tasks."cf:stop"]
 description = "Stop wrangler background process"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:stop"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:stop"
 
 [tasks."test:cf"]
 description = "Run all Cloudflare integration tests (auto-starts wrangler)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:test"
 
 [tasks."test:cf:r2"]
 description = "Run R2 blobstore tests (auto-starts wrangler)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test:r2"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:test:r2"
 
 [tasks."test:cf:d1"]
 description = "Run D1 kvstore tests (auto-starts wrangler)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test:d1"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:test:d1"
 
 [tasks."test:vfs:nfs"]
 description = "Run VFS NFS adapter tests via valtron"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:test-nfs"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:test-nfs"
 
 [tasks."test:vfs:cf:r2"]
 description = "Run VFS R2Delta integration tests via valtron (auto-starts wrangler)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test:vfs:r2"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:test:vfs:r2"
 
 [tasks."test:vfs:cf:d1"]
 description = "Run VFS D1Delta integration tests via valtron (auto-starts wrangler)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test:vfs:d1"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:test:vfs:d1"
 
 [tasks."test:vfs:cf"]
 description = "Run all VFS Cloudflare integration tests (D1 + R2 via valtron)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test:vfs"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:test:vfs"
 
 [tasks."cf:d1:create"]
 description = "Create a new D1 database"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:d1:create"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:d1:create"
 
 [tasks."cf:d1:migrate"]
 description = "Run D1 migrations"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:d1:migrate"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:d1:migrate"
 
 [tasks."cf:r2:create"]
 description = "Create a new R2 bucket"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:r2:create"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:r2:create"
 
 [tasks."cf:r2:ls"]
 description = "List objects in an R2 bucket"
-run = "cargo run --locked --profile uat -p foundation_ci --features cloudflare-objects -- task run cf:r2:ls"
+run = "cargo run --locked --profile uat -p ewe_ci --features cloudflare-objects -- task run cf:r2:ls"
 
 [tasks."cf:env"]
 description = "Show Cloudflare environment configuration"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:env"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run cf:env"
 
 # --- llama-server Testing Infrastructure ---
 
@@ -963,9 +963,9 @@ description = "Owned #[wasm_test] harness e2e in headless Chromium (pure-Rust CD
 depends = ["test:browsers:chromium"]
 run = """
 echo "Owned wasm-testbed sample in the browser (headless chromium)..."
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- browser backends/foundation_testbed/integration/module --filter passes --headless
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- browser backends/foundation_testbed/integration/module --filter passes --headless
 echo "foundation_core valtron wasm tests in the browser (headless chromium)..."
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- browser backends/foundation_core/integration/wasm_tests --headless
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- browser backends/foundation_core/integration/wasm_tests --headless
 echo "✓ owned browser harness green"
 """
 
@@ -974,7 +974,7 @@ alias = "test-wasm-testbed-wrangler"
 description = "Cloudflare D1/R2/KV wasm stores on the real bindings (`wrangler dev --local`, no stub) — spec 70 feature 76"
 run = """
 echo "Cloudflare wasm stores on the real D1, R2 and KV bindings..."
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- test bindgen-wrangler backends/foundation_db/integration/wasm_cf
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-wrangler backends/foundation_db/integration/wasm_cf
 echo "✓ real-binding wasm stores green"
 """
 
@@ -983,7 +983,7 @@ alias = "test-wasm-testbed-wrangler-netio"
 description = "The Durable Object stub client on the real local bindings (`wrangler dev --local`) — spec 85 T5"
 run = """
 echo "Durable Object stub client on the real local bindings..."
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- test bindgen-wrangler backends/foundation_netio/integration/wasm_cf
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-wrangler backends/foundation_netio/integration/wasm_cf
 echo "✓ Durable Object stub client green"
 """
 
@@ -1074,25 +1074,25 @@ echo "✓ Wasm target matrix verified (4 targets)"
 
 [tasks.check]
 description = "Check code compiles"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:check"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:check"
 
 [tasks.clippy]
 description = "Run clippy with strict lints (zero warnings)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:clippy"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:clippy"
 
 [tasks.fmt]
 alias = "lint"
 description = "Format all code with rustfmt"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:fmt"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:fmt"
 
 [tasks."fmt:check"]
 alias = "fmt-check"
 description = "Check if code is properly formatted"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:fmt-check"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:fmt-check"
 
 [tasks.audit]
 description = "Run cargo security audit"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:audit"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:audit"
 
 [tasks.quality]
 description = "Run all quality checks (fmt + clippy + unit tests)"
@@ -1141,17 +1141,17 @@ cargo bench --package foundation_testing
 
 [tasks.doc]
 description = "Generate Rust documentation"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:doc"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:doc"
 
 [tasks."doc:open"]
 alias = "doc-open"
 description = "Generate and open documentation in browser"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:doc-open"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:doc-open"
 
 [tasks."doc:nostd"]
 alias = "doc-nostd"
 description = "Generate and open foundation_nostd documentation"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:doc-nostd"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:doc-nostd"
 
 # =============================================================================
 # Tasks - Development Helpers
@@ -1188,7 +1188,7 @@ mkdir -p target/sandbox
 for arch in x86_64 aarch64; do
   target="$arch-unknown-linux-musl"
   RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
-    cargo build -p foundation_sandbox --bin agent_sandbox --profile agent \
+    cargo build -p ewe_sandbox --bin ewe_sandbox --profile agent \
       --no-default-features --features slave,cli,control,firecracker --target "$target"
   cp "$cargo_target/$target/agent/agent_sandbox" "target/sandbox/agent_sandbox-$arch"
 done
@@ -1258,7 +1258,7 @@ run = "bacon -j bacon-ls"
 
 [tasks.publish]
 description = "Publish explicitly selected packages to crates.io"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:publish"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run workspace:publish"
 
 # =============================================================================
 # Tasks - Assets (from assets/public/Makefile)
@@ -1340,31 +1340,31 @@ run = 'echo "✓ All quality checks passed"'
 
 [tasks."sys:install-testbed"]
 description = "Install testbed dependencies (auto-detects Debian / Ubuntu / Arch Linux)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-testbed"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run toolchain:install-testbed"
 
 [tasks."sys:arch:testbed"]
 description = "Install testbed dependencies on Arch Linux (yay or sudo pacman)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-testbed --distribution arch"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run toolchain:install-testbed --distribution arch"
 
 [tasks."sys:debian:testbed"]
 description = "Install testbed dependencies on Debian (apt)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-testbed --distribution debian"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run toolchain:install-testbed --distribution debian"
 
 [tasks."sys:ubuntu:testbed"]
 description = "Install testbed dependencies on Ubuntu (apt)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-testbed --distribution ubuntu"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run toolchain:install-testbed --distribution ubuntu"
 
 [tasks."sys:arch:quickemu"]
 description = "Install quickemu (for macOS VM image creation) on Arch Linux"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-quickemu --distribution arch"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run toolchain:install-quickemu --distribution arch"
 
 [tasks."sys:debian:quickemu"]
 description = "Install quickemu on Debian/Ubuntu (for macOS VM image creation)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-quickemu --distribution debian"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run toolchain:install-quickemu --distribution debian"
 
 [tasks."macos:create-image"]
 description = "Create a macOS VM image using quickget (downloads from Apple CDN)"
-run = "cargo run --locked --profile uat -p foundation_ci -- task run images:download-macos"
+run = "cargo run --locked --profile uat -p ewe_ci -- task run images:download-macos"
 
 [tasks.help]
 description = "Show help message with all available tasks"

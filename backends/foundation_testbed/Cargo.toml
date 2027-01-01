@@ -169,10 +169,5 @@ serial_test = "3"
 tempfile = "3"
 tracing-test = { version = "0.2", features = ["no-env-filter"] }
 
-[[bin]]
-name = "wasm-testbed"
-path = "src/bin/wasm-testbed.rs"
-required-features = ["wasm"]
-
 [lints]
 workspace = true

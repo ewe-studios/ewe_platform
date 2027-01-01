@@ -314,7 +314,7 @@ from a single command.
 Install the plugins once:
 
 ```sh
-cargo install foundation_connectrpc_codegen   # provides protoc-gen-connect-ewe
+cargo install protoc-gen-connect-ewe          # provides protoc-gen-connect-ewe
 cargo install protoc-gen-prost                # provides protoc-gen-prost
 ```
 

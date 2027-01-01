@@ -20,9 +20,9 @@ alias = "test-wasm-testbed-deno"
 description = "Owned #[wasm_test] harness e2e on the EMBEDDED Deno runtime (spec-44) — in-process, zero node/deno install. Sample crate + ported JS-yield tests."
 run = """
 echo "Owned wasm-testbed sample (embedded deno, filtered green subset)..."
-cargo run -p foundation_testbed --no-default-features --features wasm-embedded-js --profile uat --bin wasm-testbed -- deno backends/foundation_testbed/integration/module --filter passes
+cargo run -p ewe_wasm_testbed --features wasm-embedded-js --profile uat --bin ewe_wasm_testbed -- deno backends/foundation_testbed/integration/module --filter passes
 echo "Ported foundation_core JS-yield tests (embedded deno)..."
-cargo run -p foundation_testbed --no-default-features --features wasm-embedded-js --profile uat --bin wasm-testbed -- deno backends/foundation_core/integration/wasm_tests
+cargo run -p ewe_wasm_testbed --features wasm-embedded-js --profile uat --bin ewe_wasm_testbed -- deno backends/foundation_core/integration/wasm_tests
 echo "✓ owned embedded-deno harness green"
 """
 
@@ -33,7 +33,7 @@ run = """
 # Full tool names: the short names are looked up in mise's registry, which
 # has no `wasm-bindgen`, and would also ignore the pins above.
 mise install aqua:denoland/deno github:wasm-bindgen/wasm-bindgen
-cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-deno ./backends/foundation_core --features js-wasmbindgen,std --filter wasm_js_yield_integration
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-deno ./backends/foundation_core --features js-wasmbindgen,std --filter wasm_js_yield_integration
 """
 
 [tasks."test:wasm-bindgen:core"]
@@ -43,7 +43,7 @@ run = """
 #!/usr/bin/env bash
 set -euo pipefail
 mise install aqua:denoland/deno github:wasm-bindgen/wasm-bindgen
-out="$(cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-deno ./backends/foundation_core --features js-wasmbindgen,std 2>&1)"
+out="$(cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-deno ./backends/foundation_core --features js-wasmbindgen,std 2>&1)"
 printf '%s\n' "$out"
 count="$(printf '%s\n' "$out" | sed -n 's/^test result: ok\\. \\([0-9][0-9]*\\) passed;.*/\\1/p' | tail -n 1)"
 if [ -z "${count:-}" ]; then
@@ -65,7 +65,7 @@ alias = "test-wasm-bindgen-netio"
 description = "foundation_netio's Deno wasm target: the streaming body against the Deno echo server (`globalThis.__FWT_BASE_URL__`), issue #1346."
 run = """
 mise install aqua:denoland/deno github:wasm-bindgen/wasm-bindgen
-cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-deno ./backends/foundation_netio --features wasm-fetch --test wasm_deno
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-deno ./backends/foundation_netio --features wasm-fetch --test wasm_deno
 """
 
 [tasks."test:wasm-bindgen:netio:web"]
@@ -74,7 +74,7 @@ description = "foundation_netio's browser wasm target: SSE, provider SSE, WebSoc
 depends = ["test:browsers:chromium"]
 run = """
 mise install github:wasm-bindgen/wasm-bindgen
-cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-web ./backends/foundation_netio --features wasm-fetch --test wasm_browser --headless
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-web ./backends/foundation_netio --features wasm-fetch --test wasm_browser --headless
 """
 
 [tasks."test:wasm-bindgen:connectrpc"]
@@ -82,7 +82,7 @@ alias = "test-wasm-bindgen-connectrpc"
 description = "The standalone wasm test crate for foundation_connectrpc (spec 85 streaming sink; spec 88 feature 03 router, sink, error, deadline) and foundation_http's streaming inbound bridge on the Deno host."
 run = """
 mise install aqua:denoland/deno github:wasm-bindgen/wasm-bindgen
-cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-deno ./backends/foundation_connectrpc/integration/wasm
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-deno ./backends/foundation_connectrpc/integration/wasm
 """
 
 [tasks."test:wasm-bindgen:connectrpc:web"]
@@ -91,21 +91,21 @@ description = "foundation_connectrpc's wasm cases in headless Chromium (spec 88 
 depends = ["test:browsers:chromium"]
 run = """
 mise install github:wasm-bindgen/wasm-bindgen
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- test bindgen-web backends/foundation_connectrpc/integration/wasm --headless
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-web backends/foundation_connectrpc/integration/wasm --headless
 """
 
 [tasks."test:wasm-bindgen:connectrpc:wrangler"]
 alias = "test-wasm-bindgen-connectrpc-wrangler"
 description = "foundation_connectrpc's wasm cases inside workerd (spec 88 feature 03)."
 run = """
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- test bindgen-wrangler backends/foundation_connectrpc/integration/wasm
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-wrangler backends/foundation_connectrpc/integration/wasm
 """
 
 [tasks."test:wasm-testbed:connectrpc:deno"]
 alias = "test-wasm-testbed-connectrpc-deno"
 description = "foundation_connectrpc's pure-Rust wasm cases on the OWNED Deno harness (spec 88 feature 03, T7). The module imports no wasm-bindgen glue."
 run = """
-cargo run -p foundation_testbed --no-default-features --features wasm-embedded-js --profile uat --bin wasm-testbed -- deno backends/foundation_connectrpc/integration/wasm_owned
+cargo run -p ewe_wasm_testbed --features wasm-embedded-js --profile uat --bin ewe_wasm_testbed -- deno backends/foundation_connectrpc/integration/wasm_owned
 """
 
 [tasks."test:wasm-testbed:connectrpc:browser"]
@@ -113,7 +113,7 @@ alias = "test-wasm-testbed-connectrpc-browser"
 description = "foundation_connectrpc's pure-Rust wasm cases on the OWNED Chromium harness (spec 88 feature 03, T7)."
 depends = ["test:browsers:chromium"]
 run = """
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- browser backends/foundation_connectrpc/integration/wasm_owned --headless
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- browser backends/foundation_connectrpc/integration/wasm_owned --headless
 """
 
 [tasks."test:wasm-bindgen:web"]
@@ -122,8 +122,8 @@ description = "Run the core and browser storage tests in Chromium."
 depends = ["test:browsers:chromium"]
 run = """
 mise install github:wasm-bindgen/wasm-bindgen
-cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-web ./backends/foundation_core --features js-wasmbindgen,std --headless
-cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-web backends/foundation_db/integration/browser --headless
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-web ./backends/foundation_core --features js-wasmbindgen,std --headless
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-web backends/foundation_db/integration/browser --headless
 """
 
 [tasks."test:wasm-bindgen:http:deno"]
@@ -131,7 +131,7 @@ alias = "test-wasm-bindgen-http-deno"
 description = "foundation_http's web bridge, CF bridge, serve-writer path, streams and responses on the Deno host (spec 88 feature 02)."
 run = """
 mise install aqua:denoland/deno github:wasm-bindgen/wasm-bindgen
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- test bindgen-deno backends/foundation_http/integration/wasm
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-deno backends/foundation_http/integration/wasm
 """
 
 [tasks."test:wasm-bindgen:http:web"]
@@ -140,21 +140,21 @@ description = "foundation_http's wasm cases in headless Chromium (spec 88 featur
 depends = ["test:browsers:chromium"]
 run = """
 mise install github:wasm-bindgen/wasm-bindgen
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- test bindgen-web backends/foundation_http/integration/wasm --headless
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-web backends/foundation_http/integration/wasm --headless
 """
 
 [tasks."test:wasm-bindgen:http:wrangler"]
 alias = "test-wasm-bindgen-http-wrangler"
 description = "foundation_http's wasm cases inside workerd, with the real local D1 binding (spec 88 feature 02)."
 run = """
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- test bindgen-wrangler backends/foundation_http/integration/wasm
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-wrangler backends/foundation_http/integration/wasm
 """
 
 [tasks."test:wasm-testbed:http:deno"]
 alias = "test-wasm-testbed-http-deno"
 description = "foundation_http's pure-Rust wasm cases on the OWNED Deno harness (spec 88 feature 02, T6). The module imports no wasm-bindgen glue."
 run = """
-cargo run -p foundation_testbed --no-default-features --features wasm-embedded-js --profile uat --bin wasm-testbed -- deno backends/foundation_http/integration/wasm_owned
+cargo run -p ewe_wasm_testbed --features wasm-embedded-js --profile uat --bin ewe_wasm_testbed -- deno backends/foundation_http/integration/wasm_owned
 """
 
 [tasks."test:wasm-testbed:http:browser"]
@@ -162,7 +162,7 @@ alias = "test-wasm-testbed-http-browser"
 description = "foundation_http's pure-Rust wasm cases on the OWNED Chromium harness (spec 88 feature 02, T6)."
 depends = ["test:browsers:chromium"]
 run = """
-cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- browser backends/foundation_http/integration/wasm_owned --headless
+cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- browser backends/foundation_http/integration/wasm_owned --headless
 """
 
 [tasks."test:wasm-testbed:bindgen-fails"]
@@ -172,11 +172,11 @@ run = """
 #!/usr/bin/env bash
 set -uo pipefail
 fixture="backends/foundation_testbed/integration/bindgen_failing_case"
-if cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-deno "$fixture" --filter b_fails; then
+if cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-deno "$fixture" --filter b_fails; then
   echo "bindgen-deno reported success for a failing case" >&2
   exit 1
 fi
-if cargo run -p foundation_testbed --features wasm --profile uat --bin wasm-testbed -- test bindgen-web "$fixture" --filter b_fails --headless; then
+if cargo run -p ewe_wasm_testbed --profile uat --bin ewe_wasm_testbed -- test bindgen-web "$fixture" --filter b_fails --headless; then
   echo "bindgen-web reported success for a failing case" >&2
   exit 1
 fi

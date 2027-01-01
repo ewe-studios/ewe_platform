@@ -1,0 +1,20 @@
+[package]
+name = "ewe_installer"
+version = "0.0.2"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line binary for the manifest-driven installer"
+keywords.workspace = true
+
+[[bin]]
+name = "ewe_installer"
+path = "src/main.rs"
+
+[dependencies]
+foundation_installer = { path = "../../backends/foundation_installer" }
+
+[lints]
+workspace = true

@@ -1,0 +1,21 @@
+[package]
+name = "ewe_answerme_agent"
+version = "0.0.1"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line binary for the local Gemma agent"
+keywords.workspace = true
+
+[[bin]]
+name = "ewe_answerme_agent"
+path = "src/main.rs"
+
+[dependencies]
+answerme-agent = { path = "../../apps/answerme-agent" }
+
+[lints]
+workspace = true
