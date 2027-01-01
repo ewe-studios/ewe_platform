@@ -300,3 +300,88 @@ fn native_llamacpp_engine_executor_rejects_missing_gguf_file_locally() {
     );
     assert!(matches!(provider_err, Err(DecisionError::Validation(_))));
 }
+
+#[cfg(all(
+    feature = "llamacpp",
+    feature = "external-service-tests",
+    not(target_family = "wasm")
+))]
+#[test]
+#[ignore = "requires local Qwen GGUF file via EWE_QWEN_DECISION_GGUF_PATH"]
+fn live_llamacpp_qwen_gguf_evaluates_noul_choice_and_score() {
+    use foundation_ai::backends::llamacpp::{LlamaBackendConfig, LlamaBackendKind};
+    use foundation_context::Ctx;
+
+    let Ok(gguf_path) = std::env::var("EWE_QWEN_DECISION_GGUF_PATH") else {
+        return;
+    };
+    if gguf_path.trim().is_empty() {
+        return;
+    }
+
+    let ctx = Ctx::fixed(Arc::new(foundation_context::MonotonicClock::new()));
+    let backend_config = LlamaBackendConfig::builder()
+        .n_gpu_layers(0)
+        .context_length(2048)
+        .n_threads(2)
+        .build();
+    let provider = LlamaCppDecisionProvider::from_gguf_path(
+        QwenDecisionGguf::MODEL_ID,
+        &gguf_path,
+        LlamaBackendKind::LLamaCPU,
+        backend_config,
+        ctx,
+    )
+    .expect("construct live LlamaCppDecisionProvider from GGUF path")
+    .create(Some(
+        LlamaCppDecisionConfig::new()
+            .with_model_id(QwenDecisionGguf::MODEL_ID)
+            .with_model_path(&gguf_path)
+            .with_max_output_tokens(128),
+    ))
+    .expect("configure live provider");
+
+    let model = provider
+        .get_model(ModelId::Name(QwenDecisionGguf::MODEL_ID.to_string(), None))
+        .expect("get QwenDecisionGguf model");
+
+    let response = futures_lite::future::block_on(model.decide(sample_request()))
+        .expect("live Qwen GGUF decision evaluation succeeds");
+
+    println!("live Qwen GGUF DecisionResponse: {response:#?}");
+
+    assert_eq!(response.model, QwenDecisionGguf::MODEL_ID);
+    assert!(matches!(
+        response.answers.get("is_billing"),
+        Some(DecisionAnswer::Noul { probability }) if (0.0..=1.0).contains(probability)
+    ));
+    assert!(matches!(
+        response.answers.get("queue"),
+        Some(DecisionAnswer::Choice {
+            choice,
+            confidence,
+            probabilities,
+        }) if (choice == "billing" || choice == "tech")
+            && (0.0..=1.0).contains(confidence)
+            && probabilities.len() == 2
+    ));
+    assert!(matches!(
+        response.answers.get("severity"),
+        Some(DecisionAnswer::Score {
+            score,
+            confidence,
+            legend,
+            probabilities,
+        }) if score.is_finite()
+            && (0.0..=1.0).contains(confidence)
+            && legend.len() == 3
+            && probabilities.len() == 3
+    ));
+    assert!(
+        response.usage.input > 0.0
+            && response.usage.output > 0.0
+            && response.usage.total_tokens > 0.0,
+        "expected non-zero token usage, got: {:?}",
+        response.usage
+    );
+}

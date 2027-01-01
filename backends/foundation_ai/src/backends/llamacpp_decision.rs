@@ -326,6 +326,55 @@ pub fn build_qwen_decision_prompt(
         }
     }
 
+    user_prompt.push_str("\n## Required JSON Output\n");
+    user_prompt.push_str(
+        "Return ONLY one valid JSON object matching this exact structure. Replace each placeholder decimal number with your calibrated probability in [0.0, 1.0] so probabilities for each question sum to 1.0. Output no prose or extra keys:\n",
+    );
+    let mut template = serde_json::Map::new();
+    for (question_id, question) in &request.questions {
+        let entry = match question {
+            DecisionQuestion::Noul { .. } => {
+                serde_json::json!({ "noul": { "true": 0.5, "false": 0.5 } })
+            }
+            DecisionQuestion::Choice { criteria, .. } => {
+                let probs = uniform_placeholder_probs(criteria.len());
+                let mut map = serde_json::Map::new();
+                for (option_key, prob) in criteria.keys().zip(probs) {
+                    map.insert(option_key.clone(), serde_json::json!(prob));
+                }
+                serde_json::json!({ "choice": map })
+            }
+            DecisionQuestion::Score { criteria, .. } => {
+                let probs = uniform_placeholder_probs(criteria.len());
+                let mut map = serde_json::Map::new();
+                for (idx, prob) in probs.into_iter().enumerate() {
+                    map.insert(idx.to_string(), serde_json::json!(prob));
+                }
+                serde_json::json!({ "score": map })
+            }
+            DecisionQuestion::Box { .. } => {
+                serde_json::json!({
+                    "box": {
+                        "left": 0.1,
+                        "top": 0.1,
+                        "right": 0.9,
+                        "bottom": 0.9,
+                        "confidence": 0.5
+                    }
+                })
+            }
+        };
+        template.insert(question_id.clone(), entry);
+    }
+    let rendered_template =
+        serde_json::to_string(&serde_json::Value::Object(template)).map_err(|err| {
+            DecisionError::Validation(format!(
+                "failed to render decision output JSON template: {err}"
+            ))
+        })?;
+    user_prompt.push_str(&rendered_template);
+    user_prompt.push('\n');
+
     Ok(LlamaDecisionPrompt {
         model_id: model_id.to_string(),
         system_prompt,
@@ -333,6 +382,21 @@ pub fn build_qwen_decision_prompt(
         max_tokens,
         has_images: request.requires_image_mode(),
     })
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn uniform_placeholder_probs(count: usize) -> Vec<f64> {
+    if count == 0 {
+        return Vec::new();
+    }
+    let base = 100 / count;
+    let rem = 100 % count;
+    (0..count)
+        .map(|idx| {
+            let hundredths = if idx < rem { base + 1 } else { base };
+            (hundredths as f64) / 100.0
+        })
+        .collect()
 }
 
 /// Extract a single JSON object slice from raw or Markdown-fenced local model text.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 46,
+  "revision": 50,
   "workbench": "jev-and-jev-like-providers",
   "status": "active",
   "agents": {
@@ -327,6 +327,36 @@
       "branch": "jev-and-jev-like-providers",
       "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
       "harness": "antigravity"
+    },
+    "llamacpp-live-qwen-gguf-test": {
+      "name": "llamacpp-live-qwen-gguf-test",
+      "record": "workers/llamacpp-live-qwen-gguf-test.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Download a real Qwen GGUF model into ~/.cache/huggingface/ewe_decision_models/ (outside Git), add a gated live llamacpp decision test in llamacpp_qwen_decision_tests.rs, and run it live on macOS.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "96fc3a56-2b6b-4c66-b9f6-42a0f9dcc1ec",
+      "resume_id": null,
+      "story": "03-local-qwen-llamacpp-decision-provider",
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -341,9 +371,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 22,
-    "last_event": 11,
-    "reviewed_through": 11,
+    "sequence": 24,
+    "last_event": 12,
+    "reviewed_through": 12,
     "remaining_work": "ready",
     "events": []
   },
@@ -354,7 +384,7 @@
     "role": "main-agent",
     "assignment": "Coordinate jev-and-jev-like-providers.",
     "status": "active",
-    "revision": 12,
+    "revision": 13,
     "resume_required": true,
     "pending": false,
     "history": [],
