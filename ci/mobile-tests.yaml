@@ -162,6 +162,7 @@ groups:
     - otp_input
     - number_input
     - hover_card
+    - textarea
   all:
     - diff
     - editor
@@ -213,3 +214,4 @@ groups:
     - otp_input
     - number_input
     - hover_card
+    - textarea

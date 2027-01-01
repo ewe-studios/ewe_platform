@@ -61,6 +61,7 @@ mod switch;
 mod table;
 mod tabs;
 mod tag;
+mod textarea;
 mod theme_contrast;
 mod toggle;
 mod toolbar_menu;

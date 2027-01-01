@@ -204,6 +204,9 @@ mod tabs;
 #[path = "controls/tag/live.rs"]
 mod tag;
 #[cfg(feature = "server")]
+#[path = "controls/textarea/live.rs"]
+mod textarea;
+#[cfg(feature = "server")]
 #[path = "controls/toggle/live.rs"]
 mod toggle;
 #[cfg(feature = "server")]
