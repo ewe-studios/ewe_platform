@@ -347,6 +347,46 @@ pub trait DelegatedAdminService: Send + Sync {
     ) -> Result<(), DelegatedAdminError>;
 }
 
+/// Return `true` when `actor` owns `tenant` directly or through a linked local account.
+async fn is_actor_tenant_owner<QS: QueryStore + ?Sized>(
+    store: &QS,
+    tenant: &TenantId,
+    actor: &UserId,
+) -> Result<bool, String> {
+    if is_tenant_owner(store, tenant, &AccountId::new(actor.as_str())).await? {
+        return Ok(true);
+    }
+
+    let mut stream = store
+        .query(
+            "SELECT local_account_id FROM tenant_user_links \
+             WHERE main_user_id = ? AND tenant_id = ?",
+            &[
+                DataValue::Text(actor.as_str().to_string()),
+                DataValue::Text(tenant.as_str().to_string()),
+            ],
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let mut linked_accounts = Vec::new();
+    while let Some(row) = stream.next().await {
+        let row = row.map_err(|e| e.to_string())?;
+        let local_id: String = row
+            .get_by_name("local_account_id")
+            .map_err(|e| e.to_string())?;
+        linked_accounts.push(AccountId::new(&local_id));
+    }
+    drop(stream);
+
+    for account_id in linked_accounts {
+        if is_tenant_owner(store, tenant, &account_id).await? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Return `true` when `user_id` holds an active `DelegatedAdmin` assignment covering `tenant`
 /// and both the user account and the tenant are active.
 ///
@@ -1093,14 +1133,7 @@ impl<QS: QueryStore + ?Sized + 'static> DelegatedAdminService for SqlDelegatedAd
         user: &UserId,
         tenant: &TenantId,
     ) -> Result<bool, DelegatedAdminError> {
-        let exists = load_tenant_status(self.store.as_ref(), tenant)
-            .await
-            .map_err(DelegatedAdminError::Storage)?
-            .is_some();
-        if !exists {
-            return Ok(false);
-        }
-        user_has_scope_row(self.store.as_ref(), user.as_str(), tenant)
+        is_active_delegated_admin_for_tenant(self.store.as_ref(), &self.ctx, user.as_str(), tenant)
             .await
             .map_err(DelegatedAdminError::Storage)
     }
@@ -1555,9 +1588,13 @@ impl<QS: QueryStore + ?Sized + 'static> DelegatedAdminService for SqlDelegatedAd
         let is_sa = is_super_admin(self.store.as_ref(), actor.as_str())
             .await
             .map_err(DelegatedAdminError::Storage)?;
-        let is_owner = is_tenant_owner(self.store.as_ref(), tenant, &AccountId::new(actor.as_str()))
-            .await
-            .map_err(DelegatedAdminError::Storage)?;
+        let is_owner = if is_sa {
+            false
+        } else {
+            is_actor_tenant_owner(self.store.as_ref(), tenant, actor)
+                .await
+                .map_err(DelegatedAdminError::Storage)?
+        };
 
         if !is_sa && !is_owner {
             warn!(tenant = %tenant.as_str(), actor = %actor.as_str(), "denied local tenant rule edit");
@@ -1590,9 +1627,13 @@ impl<QS: QueryStore + ?Sized + 'static> DelegatedAdminService for SqlDelegatedAd
         let is_sa = is_super_admin(self.store.as_ref(), actor.as_str())
             .await
             .map_err(DelegatedAdminError::Storage)?;
-        let is_owner = is_tenant_owner(self.store.as_ref(), tenant, &AccountId::new(actor.as_str()))
-            .await
-            .map_err(DelegatedAdminError::Storage)?;
+        let is_owner = if is_sa {
+            false
+        } else {
+            is_actor_tenant_owner(self.store.as_ref(), tenant, actor)
+                .await
+                .map_err(DelegatedAdminError::Storage)?
+        };
 
         if !is_sa && !is_owner {
             return Err(DelegatedAdminError::NotAuthorized);

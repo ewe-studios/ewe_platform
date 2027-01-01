@@ -3469,3 +3469,175 @@ impl<'a> DelegatedAdminSpec<'a> {
 }
 
 delegated_admin_cases!(sql_delegated_admin, SqlDelegatedAdminFixture);
+
+#[valtron::test]
+async fn local_cedar_forbid_rule_survives_suspend_and_reactivate_tenant() {
+    let mut driver = DelegatedAdminProtocolDriver::setup(next_seed()).await;
+    let acme = driver.acme();
+    let sa = driver.super_admin_user();
+    let sam = driver.seed_active_sam().await;
+    driver
+        .service()
+        .grant_delegated_admin(&sa, &sam, DelegatedScope::Tenants(vec![acme.clone()]))
+        .await
+        .expect("grant delegated admin scope");
+    driver.seed_acme_local_rules_blocking_app_updates().await;
+
+    let before_err = driver
+        .sam_updates_acme_app()
+        .await
+        .expect_err("local forbid rule must deny update before suspend");
+    assert_eq!(before_err, DelegatedAdminError::NotAuthorized);
+
+    driver
+        .inner
+        .role_service()
+        .suspend_tenant(&driver.inner.super_admin, &acme)
+        .await
+        .expect("suspend acme");
+    driver
+        .inner
+        .role_service()
+        .reactivate_tenant(&driver.inner.super_admin, &acme)
+        .await
+        .expect("reactivate acme");
+
+    let after_err = driver
+        .sam_updates_acme_app()
+        .await
+        .expect_err("local forbid rule must still deny update after reactivate");
+    assert_eq!(after_err, DelegatedAdminError::NotAuthorized);
+
+    let saved_rules = driver.read_acme_local_rules().await;
+    assert!(
+        saved_rules.contains("update_tenant_app"),
+        "local rules must stay persisted across suspend and reactivate"
+    );
+}
+
+#[valtron::test]
+async fn linked_tenant_owner_can_set_and_get_tenant_local_rules() {
+    let driver = DelegatedAdminProtocolDriver::setup(next_seed()).await;
+    let acme = driver.acme();
+    let main_owner_id = driver.next_unique_id("linked-owner-main");
+    seed_user(
+        driver.inner.store.as_ref(),
+        &driver.inner.ctx,
+        &main_owner_id,
+        "linked-owner@platform.test",
+        None,
+    )
+    .await;
+    let local_owner_id = driver.next_unique_id("linked-owner-local");
+    seed_user(
+        driver.inner.store.as_ref(),
+        &driver.inner.ctx,
+        &local_owner_id,
+        "linked-owner-local@acme.test",
+        None,
+    )
+    .await;
+    let local_owner_account = AccountId::new(&local_owner_id);
+    driver
+        .inner
+        .role_service()
+        .grant_role(
+            &driver.inner.super_admin,
+            &acme,
+            &local_owner_account,
+            Role::OrdinaryMember,
+        )
+        .await
+        .expect("grant ordinary member role to local account");
+    driver
+        .inner
+        .appoint_owner(&driver.inner.super_admin, &acme, &local_owner_account)
+        .await
+        .expect("appoint local account as tenant owner");
+    seed_tenant_user_link(
+        driver.inner.store.as_ref(),
+        &driver.inner.ctx,
+        &main_owner_id,
+        &acme,
+        &local_owner_account,
+    )
+    .await;
+
+    let actor = UserId::new(&main_owner_id);
+    let rule = format!(
+        "forbid(principal, action == Action::\"update_tenant_app\", resource == Tenant::\"{}\");",
+        acme.as_str()
+    );
+    driver
+        .service()
+        .set_tenant_local_rules(&acme, &actor, &rule)
+        .await
+        .expect("linked tenant owner must be allowed to set local rules");
+
+    let fetched = driver
+        .service()
+        .get_tenant_local_rules(&acme, &actor)
+        .await
+        .expect("linked tenant owner must be allowed to read local rules");
+    assert_eq!(fetched, rule);
+
+    let outsider_id = driver.next_unique_id("outsider");
+    seed_user(
+        driver.inner.store.as_ref(),
+        &driver.inner.ctx,
+        &outsider_id,
+        "outsider@platform.test",
+        None,
+    )
+    .await;
+    let outsider = UserId::new(&outsider_id);
+    let denied_set = driver
+        .service()
+        .set_tenant_local_rules(&acme, &outsider, "")
+        .await
+        .expect_err("non-owner must be denied setting local rules");
+    assert_eq!(denied_set, DelegatedAdminError::NotAuthorized);
+    let denied_get = driver
+        .service()
+        .get_tenant_local_rules(&acme, &outsider)
+        .await
+        .expect_err("non-owner must be denied reading local rules");
+    assert_eq!(denied_get, DelegatedAdminError::NotAuthorized);
+}
+
+#[valtron::test]
+async fn has_delegated_scope_for_returns_false_for_inactive_user_and_suspended_tenant() {
+    let mut driver = DelegatedAdminProtocolDriver::setup(next_seed()).await;
+    let acme = driver.acme();
+    let beta = driver.beta();
+    let sa = driver.super_admin_user();
+    let sam = driver.seed_active_sam().await;
+    driver
+        .service()
+        .grant_delegated_admin(
+            &sa,
+            &sam,
+            DelegatedScope::Tenants(vec![acme.clone(), beta.clone()]),
+        )
+        .await
+        .expect("grant delegated admin scope");
+
+    assert!(driver.has_scope_for(&sam, &acme).await);
+    assert!(driver.has_scope_for(&sam, &beta).await);
+
+    driver.super_admin_suspends_tenant(&acme).await;
+    assert!(
+        !driver.has_scope_for(&sam, &acme).await,
+        "suspended tenant must return false for has_delegated_scope_for"
+    );
+    assert!(
+        driver.has_scope_for(&sam, &beta).await,
+        "active beta tenant must still return true"
+    );
+
+    driver.suspend_sam_account().await;
+    assert!(
+        !driver.has_scope_for(&sam, &beta).await,
+        "inactive user must return false for has_delegated_scope_for"
+    );
+}

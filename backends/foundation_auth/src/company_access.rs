@@ -15,10 +15,10 @@ use serde::{Deserialize, Serialize};
 use tracing::{info, instrument, warn};
 
 use crate::server::services::tenant_cedar::{
-    evaluate_tenant_policies, is_super_admin, load_active_members, load_tenant_status,
-    local_rules_namespace, render_tenant_policies, report_namespace, sync_tenant_policies,
-    tenant_namespace, upsert_policy_statement, validate_tenant_policies, ActiveMemberPolicy,
-    TENANT_CEDAR_SCHEMA,
+    evaluate_tenant_policies, is_super_admin, load_active_members, load_tenant_local_rules,
+    load_tenant_status, local_rules_namespace, render_tenant_policies, report_namespace,
+    sync_tenant_policies, tenant_namespace, upsert_policy_statement, validate_tenant_policies,
+    ActiveMemberPolicy, TENANT_CEDAR_SCHEMA,
 };
 use crate::shared::clock::now_millis;
 
@@ -469,7 +469,15 @@ impl<QS: QueryStore + ?Sized + 'static> TenantRoleService for SqlTenantRoleServi
         let members = load_active_members(self.store.as_ref(), tenant)
             .await
             .map_err(RoleError::Storage)?;
-        let policy_text = render_tenant_policies(tenant, TenantStatus::Suspended, &members);
+        let local_rules = load_tenant_local_rules(self.store.as_ref(), tenant)
+            .await
+            .map_err(RoleError::Storage)?;
+        let mut policy_text = render_tenant_policies(tenant, TenantStatus::Suspended, &members);
+        if !local_rules.trim().is_empty() {
+            policy_text.push('\n');
+            policy_text.push_str(&local_rules);
+            policy_text.push('\n');
+        }
         validate_tenant_policies(&policy_text).map_err(|e| RoleError::Storage(e.to_string()))?;
 
         let version = now.to_string();
@@ -510,7 +518,15 @@ impl<QS: QueryStore + ?Sized + 'static> TenantRoleService for SqlTenantRoleServi
         let members = load_active_members(self.store.as_ref(), tenant)
             .await
             .map_err(RoleError::Storage)?;
-        let policy_text = render_tenant_policies(tenant, TenantStatus::Active, &members);
+        let local_rules = load_tenant_local_rules(self.store.as_ref(), tenant)
+            .await
+            .map_err(RoleError::Storage)?;
+        let mut policy_text = render_tenant_policies(tenant, TenantStatus::Active, &members);
+        if !local_rules.trim().is_empty() {
+            policy_text.push('\n');
+            policy_text.push_str(&local_rules);
+            policy_text.push('\n');
+        }
         validate_tenant_policies(&policy_text).map_err(|e| RoleError::Storage(e.to_string()))?;
 
         let version = now.to_string();

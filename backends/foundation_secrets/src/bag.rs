@@ -103,6 +103,11 @@ pub struct SecretBagConfig {
     pub cf_access_client_id: Option<String>,
     /// Optional explicit Cloudflare Access client secret.
     pub cf_access_client_secret: Option<Zeroizing<String>>,
+    /// Allow plain `http://` vault URLs for non-loopback hosts.
+    ///
+    /// Defaults to `false`. Loopback hosts (`localhost`, `127.0.0.1`, `[::1]`)
+    /// always allow `http://` for local development.
+    pub allow_insecure_http: bool,
 }
 
 impl core::fmt::Debug for SecretBagConfig {
@@ -130,6 +135,7 @@ impl core::fmt::Debug for SecretBagConfig {
                 "cf_access_client_secret",
                 &self.cf_access_client_secret.as_ref().map(|_| "<redacted>"),
             )
+            .field("allow_insecure_http", &self.allow_insecure_http)
             .finish()
     }
 }
@@ -150,6 +156,7 @@ impl Default for SecretBagConfig {
             vault_token: None,
             cf_access_client_id: None,
             cf_access_client_secret: None,
+            allow_insecure_http: false,
         }
     }
 }
@@ -213,6 +220,13 @@ impl SecretBagConfig {
     ) -> Self {
         self.cf_access_client_id = Some(client_id.into());
         self.cf_access_client_secret = Some(Zeroizing::new(client_secret.into()));
+        self
+    }
+
+    /// Allow plain `http://` vault URLs for non-loopback hosts.
+    #[must_use]
+    pub fn with_allow_insecure_http(mut self, allow: bool) -> Self {
+        self.allow_insecure_http = allow;
         self
     }
 }
@@ -990,21 +1004,58 @@ async fn resolve_via_service_binding(
     Ok((values, SecretBagSource::ServiceBinding))
 }
 
+fn is_loopback_http_authority(rest: &str) -> bool {
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit('@').next().unwrap_or("");
+    if host_port.starts_with('[') {
+        let Some(close_idx) = host_port.find(']') else {
+            return false;
+        };
+        let host = &host_port[..=close_idx];
+        let after_bracket = &host_port[close_idx + 1..];
+        let valid_port_suffix = after_bracket.is_empty() || after_bracket.starts_with(':');
+        return valid_port_suffix && host.eq_ignore_ascii_case("[::1]");
+    }
+    let host = host_port.split(':').next().unwrap_or("");
+    host.eq_ignore_ascii_case("localhost") || host == "127.0.0.1"
+}
+
+fn validate_vault_base_url(
+    base_url: &str,
+    allow_insecure_http: bool,
+) -> Result<&str, SecretBagError> {
+    let trimmed_base = base_url.trim_end_matches('/');
+    if trimmed_base.starts_with("https://") {
+        return Ok(trimmed_base);
+    }
+    if let Some(rest) = trimmed_base.strip_prefix("http://") {
+        if allow_insecure_http || is_loopback_http_authority(rest) {
+            return Ok(trimmed_base);
+        }
+        return Err(SecretBagError::Configuration(format!(
+            "insecure http:// vault URL is only allowed for loopback hosts or when allow_insecure_http is true, got {base_url:?}"
+        )));
+    }
+    Err(SecretBagError::Configuration(format!(
+        "vault URL must start with https:// or http://, got {base_url:?}"
+    )))
+}
+
+struct HttpsResolveTarget<'a> {
+    base_url: &'a str,
+    allow_insecure_http: bool,
+    token: Zeroizing<String>,
+    cf_access_headers: Vec<(String, Zeroizing<String>)>,
+}
+
 async fn resolve_via_https_token(
     plan: &ResolvedManifestPlan,
     route_path: String,
     body_json: String,
-    base_url: &str,
-    token: Zeroizing<String>,
-    cf_access_headers: Vec<(String, Zeroizing<String>)>,
+    target: HttpsResolveTarget<'_>,
     https_transport: Option<&dyn SecretBagTransport>,
 ) -> Result<(BTreeMap<String, Zeroizing<String>>, SecretBagSource), SecretBagError> {
-    let trimmed_base = base_url.trim_end_matches('/');
-    if !trimmed_base.starts_with("https://") && !trimmed_base.starts_with("http://") {
-        return Err(SecretBagError::Configuration(format!(
-            "vault URL must start with https:// or http://, got {base_url:?}"
-        )));
-    }
+    let trimmed_base = validate_vault_base_url(target.base_url, target.allow_insecure_http)?;
     let Some(transport) = https_transport else {
         return Err(SecretBagError::Configuration(
             "vault URL and token are configured but no HTTPS transport was provided".to_string(),
@@ -1013,15 +1064,15 @@ async fn resolve_via_https_token(
     debug!(
         vault = %plan.vault,
         env_name = %plan.env_name,
-        cf_access_header_count = cf_access_headers.len(),
+        cf_access_header_count = target.cf_access_headers.len(),
         "resolving secrets via scoped vault token over HTTPS"
     );
     let request = SecretResolveHttpRequest {
         url: format!("{trimmed_base}{route_path}"),
         path: route_path,
         body_json,
-        bearer_token: Some(token),
-        cf_access_headers,
+        bearer_token: Some(target.token),
+        cf_access_headers: target.cf_access_headers,
     };
     let response = transport.resolve(request).await.map_err(|err| {
         error!(
@@ -1076,18 +1127,36 @@ async fn resolve_with_providers(
         &config.vault_url_env,
         env_lookup,
     );
-    if let (Some(base_url), Some(token)) = (vault_url, vault_token) {
-        let cf_access_headers = collect_cf_access_headers(config, env_lookup);
-        return resolve_via_https_token(
-            &plan,
-            route_path,
-            body_json,
-            &base_url,
-            token,
-            cf_access_headers,
-            https_transport,
-        )
-        .await;
+    match (vault_url, vault_token) {
+        (Some(base_url), Some(token)) => {
+            let cf_access_headers = collect_cf_access_headers(config, env_lookup);
+            return resolve_via_https_token(
+                &plan,
+                route_path,
+                body_json,
+                HttpsResolveTarget {
+                    base_url: &base_url,
+                    allow_insecure_http: config.allow_insecure_http,
+                    token,
+                    cf_access_headers,
+                },
+                https_transport,
+            )
+            .await;
+        }
+        (Some(_), None) => {
+            return Err(SecretBagError::Configuration(format!(
+                "{} is set without {}; configure both or clear both",
+                config.vault_url_env, config.vault_token_env
+            )));
+        }
+        (None, Some(_)) => {
+            return Err(SecretBagError::Configuration(format!(
+                "{} is set without {}; configure both or clear both",
+                config.vault_token_env, config.vault_url_env
+            )));
+        }
+        (None, None) => {}
     }
 
     // Tier 3: Deploy-time environment fallback.
@@ -1228,42 +1297,52 @@ async fn resolve_worker(
         &config.vault_url_env,
         &env_lookup,
     );
-    if let (Some(base_url), Some(token)) = (vault_url, vault_token) {
-        let trimmed_base = base_url.trim_end_matches('/');
-        if !trimmed_base.starts_with("https://") && !trimmed_base.starts_with("http://") {
+    match (vault_url, vault_token) {
+        (Some(base_url), Some(token)) => {
+            let trimmed_base = validate_vault_base_url(&base_url, config.allow_insecure_http)?;
+            let cf_access_headers = collect_cf_access_headers(config, &env_lookup);
+            debug!(
+                vault = %plan.vault,
+                env_name = %plan.env_name,
+                cf_access_header_count = cf_access_headers.len(),
+                "resolving worker secrets via scoped vault token over HTTPS"
+            );
+            let req_spec = SecretResolveHttpRequest {
+                url: format!("{trimmed_base}{route_path}"),
+                path: route_path,
+                body_json,
+                bearer_token: Some(token),
+                cf_access_headers,
+            };
+            let worker_req = build_worker_resolve_request(&req_spec)?;
+            let response = worker::Fetch::Request(worker_req)
+                .send()
+                .await
+                .map_err(|err| SecretBagError::Transport(format!("worker HTTPS fetch failed: {err}")))?;
+            let parsed = read_worker_resolve_response(response, config).await?;
+            let values = parse_and_validate_resolve_response(&plan, &parsed)?;
+            info!(
+                vault = %plan.vault,
+                env_name = %plan.env_name,
+                source = ?SecretBagSource::ScopedVaultToken,
+                key_count = values.len(),
+                "resolved worker secret bag"
+            );
+            return Ok((values, SecretBagSource::ScopedVaultToken));
+        }
+        (Some(_), None) => {
             return Err(SecretBagError::Configuration(format!(
-                "vault URL must start with https:// or http://, got {base_url:?}"
+                "{} is set without {}; configure both or clear both",
+                config.vault_url_env, config.vault_token_env
             )));
         }
-        let cf_access_headers = collect_cf_access_headers(config, &env_lookup);
-        debug!(
-            vault = %plan.vault,
-            env_name = %plan.env_name,
-            cf_access_header_count = cf_access_headers.len(),
-            "resolving worker secrets via scoped vault token over HTTPS"
-        );
-        let req_spec = SecretResolveHttpRequest {
-            url: format!("{trimmed_base}{route_path}"),
-            path: route_path,
-            body_json,
-            bearer_token: Some(token),
-            cf_access_headers,
-        };
-        let worker_req = build_worker_resolve_request(&req_spec)?;
-        let response = worker::Fetch::Request(worker_req)
-            .send()
-            .await
-            .map_err(|err| SecretBagError::Transport(format!("worker HTTPS fetch failed: {err}")))?;
-        let parsed = read_worker_resolve_response(response, config).await?;
-        let values = parse_and_validate_resolve_response(&plan, &parsed)?;
-        info!(
-            vault = %plan.vault,
-            env_name = %plan.env_name,
-            source = ?SecretBagSource::ScopedVaultToken,
-            key_count = values.len(),
-            "resolved worker secret bag"
-        );
-        return Ok((values, SecretBagSource::ScopedVaultToken));
+        (None, Some(_)) => {
+            return Err(SecretBagError::Configuration(format!(
+                "{} is set without {}; configure both or clear both",
+                config.vault_token_env, config.vault_url_env
+            )));
+        }
+        (None, None) => {}
     }
 
     // Tier 3: Deploy-time Worker env fallback.

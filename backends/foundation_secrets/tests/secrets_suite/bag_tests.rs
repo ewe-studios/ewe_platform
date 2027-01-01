@@ -621,3 +621,126 @@ fn bag_end_to_end_with_secrets_service_handler() {
         );
     });
 }
+
+#[test]
+fn bag_rejects_non_loopback_insecure_http_and_allows_loopback_or_opt_in() {
+    let (ctx, _clock) = test_ctx(9);
+    let env_lookup = |_key: &str| None;
+
+    for rejected_url in [
+        "http://vault.example.test",
+        "http://localhost.evil.test:8787",
+        "http://localhost@evil.test:8787",
+        "http://[::1].evil.test:8787",
+    ] {
+        let transport = ScriptedTransport::with_responses(vec![]);
+        let config = SecretBagConfig::default()
+            .with_vault_url(rejected_url)
+            .with_vault_token("scoped-tok-http");
+        let err = futures_lite::future::block_on(SecretBag::load_with_providers(
+            &manifest(),
+            "prod",
+            config,
+            &ctx,
+            None,
+            Some(&transport),
+            &env_lookup,
+        ))
+        .expect_err("non-loopback http:// URL must be rejected by default");
+        assert!(
+            matches!(err, SecretBagError::Configuration(_)),
+            "expected Configuration error for {rejected_url}, got {err:?}"
+        );
+        assert_eq!(transport.call_count(), 0);
+    }
+
+    for loopback_url in [
+        "http://localhost:8787",
+        "http://127.0.0.1:8787",
+        "http://[::1]:8787",
+    ] {
+        let transport = ScriptedTransport::with_responses(vec![Ok(ok_resolve_response(&[
+            ("DATABASE_URL", "postgres://loopback/db"),
+            ("JWT_SIGNING_KEY", "loopback-jwt"),
+        ]))]);
+        let config = SecretBagConfig::default()
+            .with_vault_url(loopback_url)
+            .with_vault_token("scoped-tok-loopback");
+        let bag = futures_lite::future::block_on(SecretBag::load_with_providers(
+            &manifest(),
+            "prod",
+            config,
+            &ctx,
+            None,
+            Some(&transport),
+            &env_lookup,
+        ))
+        .expect("loopback http:// URL must be allowed");
+        assert_eq!(bag.source(), SecretBagSource::ScopedVaultToken);
+        assert_eq!(transport.call_count(), 1);
+    }
+
+    let transport = ScriptedTransport::with_responses(vec![Ok(ok_resolve_response(&[
+        ("DATABASE_URL", "postgres://opt-in/db"),
+        ("JWT_SIGNING_KEY", "opt-in-jwt"),
+    ]))]);
+    let opt_in_config = SecretBagConfig::default()
+        .with_vault_url("http://vault.internal:8080")
+        .with_vault_token("scoped-tok-opt-in")
+        .with_allow_insecure_http(true);
+    let bag = futures_lite::future::block_on(SecretBag::load_with_providers(
+        &manifest(),
+        "prod",
+        opt_in_config,
+        &ctx,
+        None,
+        Some(&transport),
+        &env_lookup,
+    ))
+    .expect("explicit allow_insecure_http must permit non-loopback http:// URL");
+    assert_eq!(bag.source(), SecretBagSource::ScopedVaultToken);
+    assert_eq!(transport.call_count(), 1);
+}
+
+#[test]
+fn bag_fails_closed_on_partial_tier2_config_without_env_fallback() {
+    let (ctx, _clock) = test_ctx(10);
+    let transport = ScriptedTransport::with_responses(vec![]);
+
+    let url_only_lookup = |key: &str| match key {
+        "SECRETS_VAULT_URL" => Some("https://vault.example.test".to_string()),
+        "DATABASE_URL" => Some("fallback-db".to_string()),
+        "JWT_SIGNING_KEY" => Some("fallback-jwt".to_string()),
+        _ => None,
+    };
+    let url_only_err = futures_lite::future::block_on(SecretBag::load_with_providers(
+        &manifest(),
+        "prod",
+        SecretBagConfig::default(),
+        &ctx,
+        None,
+        Some(&transport),
+        &url_only_lookup,
+    ))
+    .expect_err("URL without token must fail closed instead of falling back to env");
+    assert!(matches!(url_only_err, SecretBagError::Configuration(_)));
+
+    let token_only_lookup = |key: &str| match key {
+        "SECRETS_VAULT_TOKEN" => Some("scoped-tok-only".to_string()),
+        "DATABASE_URL" => Some("fallback-db".to_string()),
+        "JWT_SIGNING_KEY" => Some("fallback-jwt".to_string()),
+        _ => None,
+    };
+    let token_only_err = futures_lite::future::block_on(SecretBag::load_with_providers(
+        &manifest(),
+        "prod",
+        SecretBagConfig::default(),
+        &ctx,
+        None,
+        Some(&transport),
+        &token_only_lookup,
+    ))
+    .expect_err("token without URL must fail closed instead of falling back to env");
+    assert!(matches!(token_only_err, SecretBagError::Configuration(_)));
+    assert_eq!(transport.call_count(), 0);
+}
