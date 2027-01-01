@@ -41,6 +41,7 @@ pub use shared::error_writer::ErrorWriter;
 // `service!`/`generate!` proc-macros re-exported below and stays in-crate.
 
 pub use shared::message::{Request, Response};
+pub use shared::router::ws::{ConnectWsAttachment, WsMetadataFrame, WS_METADATA_FLAG};
 pub use shared::router::{
     extract_path, in_memory_body, CallHooks, CollectingSink, ConnectRpcHandler, DeadlineTimer,
     HandlerOptions, RequestBody, RequestStream, ResponseSink, Router,
@@ -73,8 +74,12 @@ pub use shared::client::{BidiStream, Client, ClientOptions, ClientStream, Server
 
 #[cfg(not(target_family = "wasm"))]
 pub use native::h2_serve::ConnectRpcServeH2;
+#[cfg(all(not(target_family = "wasm"), feature = "h3"))]
+pub use native::h3_serve::ConnectRpcServeH3;
 #[cfg(not(target_family = "wasm"))]
 pub use native::server::{ConnectRpcServe, ServeTimeouts};
+#[cfg(not(target_family = "wasm"))]
+pub use native::ws_serve::ConnectRpcServeWs;
 
 pub use shared::protocol::connect::{ConnectClient, ConnectHandler};
 pub use shared::protocol::grpc::{GrpcClient, GrpcHandler};
@@ -85,22 +90,29 @@ pub use shared::protocol::{
 };
 
 pub use shared::interceptor::{
-    Interceptor, InterceptorChain, RecoverInterceptor, StreamCall, StreamingClientFunc,
-    StreamingHandlerFunc, UnaryCall, UnaryFunc, UnaryInterceptorFunc, UnaryReply,
+    CallLifecycleHooks, HooksInterceptor, Interceptor, InterceptorChain, RecoverInterceptor,
+    StreamCall, StreamingClientFunc, StreamingHandlerFunc, UnaryCall, UnaryFunc,
+    UnaryInterceptorFunc, UnaryReply,
 };
 
 pub use shared::transport::{
     check_compatible, requirements, CallRequirements, ClientConn, ConnReceiver, ConnSender, Frame,
-    HandlerConn, MessageSink, MessageSource, ProtocolKind, Transport, TransportCapabilities,
-    TransportError,
+    FrameMiddleware, HandlerConn, MessageSink, MessageSource, ProtocolKind, Transport,
+    TransportCapabilities, TransportError, TypedMiddleware,
 };
 
 // H1 + WS transports are cross-platform (they ride foundation_netio's
 // platform-selecting client/websocket wrappers), so they are exported on wasm too.
 #[cfg(not(target_family = "wasm"))]
 pub use native::transport::h2::H2Transport;
+#[cfg(not(target_family = "wasm"))]
+pub use native::transport::h2_pool::H2Pool;
 #[cfg(all(not(target_family = "wasm"), feature = "h3"))]
 pub use native::transport::h3::H3Transport;
+#[cfg(all(not(target_family = "wasm"), feature = "h3"))]
+pub use native::transport::h3_pool::H3Pool;
+#[cfg(not(target_family = "wasm"))]
+pub use native::transport::pool_config::PoolConfig;
 #[cfg(all(not(target_family = "wasm"), feature = "netio-defaults"))]
 pub use native::transport::H2TlsEndpoint;
 #[cfg(any(not(target_family = "wasm"), feature = "wasm-fetch"))]

@@ -17,7 +17,7 @@
 
 use std::future::Future;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -38,15 +38,18 @@ use crate::shared::context::{
 };
 use crate::shared::envelope::encode_grpc_timeout;
 use crate::shared::error::{Code, ConnectError, ConnectResult};
-use crate::shared::interceptor::{Interceptor, InterceptorChain, UnaryCall, UnaryFunc, UnaryReply};
+use crate::shared::interceptor::{
+    Interceptor, InterceptorChain, StreamingClientFunc, UnaryCall, UnaryFunc, UnaryReply,
+};
 use crate::shared::message::{Request, Response};
 use crate::shared::protocol::connect::constants as connect_consts;
 use crate::shared::protocol::grpc::parse_grpc_error_trailer;
 use crate::shared::protocol::grpc_web::constants as grpc_web_consts;
-use crate::shared::protocol::{ClientExchange, ClientExchangeConfig, ProtocolClient};
+use crate::shared::protocol::{BoxedTask, ClientExchange, ClientExchangeConfig, ProtocolClient};
 use crate::shared::transport::{
     capabilities::{check_compatible, requirements, ProtocolKind},
-    conn::{ClientReceiver, ClientSender},
+    conn::{ClientConn, ClientReceiver, ClientSender},
+    facade::{FrameMiddleware, TypedMiddleware},
     frame::BoxFuture,
     Transport, TransportStream, DEFAULT_PIPE_DEPTH,
 };
@@ -161,6 +164,8 @@ pub struct ClientConfig {
     pub limits: SizeLimits,
     /// Client interceptors (applied in registration order, outermost first).
     pub interceptors: Vec<Arc<dyn Interceptor>>,
+    /// Client frame middlewares (applied to encoded request/response frames).
+    pub frame_middlewares: Vec<Arc<dyn FrameMiddleware>>,
     /// Per-call default timeout; merged with the caller's remaining deadline as
     /// `min(caller, default)`.
     pub default_timeout: Option<Duration>,
@@ -194,6 +199,7 @@ impl Default for ClientConfig {
             send_compression: None,
             limits: SizeLimits::default(),
             interceptors: Vec::new(),
+            frame_middlewares: Vec::new(),
             default_timeout: None,
             default_deadline: None,
             get_url_max_bytes: 8192,
@@ -371,6 +377,20 @@ impl ClientOptions {
         self
     }
 
+    /// Add a client frame middleware.
+    #[must_use]
+    pub fn with_frame_middleware(mut self, middleware: Arc<dyn FrameMiddleware>) -> Self {
+        self.config.frame_middlewares.push(middleware);
+        self
+    }
+
+    /// Replace the client frame middleware list.
+    #[must_use]
+    pub fn with_frame_middlewares(mut self, middlewares: Vec<Arc<dyn FrameMiddleware>>) -> Self {
+        self.config.frame_middlewares = middlewares;
+        self
+    }
+
     // ── Timeout ─────────────────────────────────────────────────────────────────
 
     /// Set a default per-call timeout (merged with the caller's remaining deadline).
@@ -468,6 +488,10 @@ pub struct Client<Req, Res> {
     protocol: Box<dyn ProtocolClient>,
     /// Per-procedure typed codec table.
     codecs: ProcedureCodecs<Req, Res>,
+    /// Typed request middlewares (run before marshal).
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
+    /// Typed response middlewares (run after unmarshal).
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
     /// Client-level idempotency (used for GET eligibility when not overridden by
     /// the call).
     idempotency: IdempotencyLevel,
@@ -528,9 +552,38 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
             config,
             protocol,
             codecs,
+            typed_req_mw: Vec::new(),
+            typed_res_mw: Vec::new(),
             idempotency,
             enable_http_get,
         })
+    }
+
+    /// Attach a typed middleware for outgoing request messages.
+    #[must_use]
+    pub fn with_typed_middleware(mut self, middleware: Arc<dyn TypedMiddleware<Req>>) -> Self {
+        self.typed_req_mw.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for outgoing request messages.
+    #[must_use]
+    pub fn with_typed_request_middleware(
+        mut self,
+        middleware: Arc<dyn TypedMiddleware<Req>>,
+    ) -> Self {
+        self.typed_req_mw.push(middleware);
+        self
+    }
+
+    /// Attach a typed middleware for incoming response messages.
+    #[must_use]
+    pub fn with_typed_response_middleware(
+        mut self,
+        middleware: Arc<dyn TypedMiddleware<Res>>,
+    ) -> Self {
+        self.typed_res_mw.push(middleware);
+        self
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -613,8 +666,11 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
 
         // Marshal the request. The protocol writer compresses and flags the
         // frame; sending compressed bytes here would mark them as plain.
+        for mw in &self.typed_req_mw {
+            mw.on_send(&request.msg)?;
+        }
         let request_codec = self.codecs.for_request(&self.config.codec_name)?;
-        let body = request_codec.marshal(&request.msg)?;
+        let mut body = request_codec.marshal(&request.msg)?;
 
         // Build headers. The header names the configured algorithm, so the peer
         // negotiates the decompressor for the frames the writer sends.
@@ -637,11 +693,13 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
                 headers.entry(key.clone()).or_default().push(value.clone());
             }
         }
+        for mw in &self.config.frame_middlewares {
+            body = mw.on_send(body, &headers)?;
+        }
 
         // Build transport request. A transport that cannot stream a request
         // body on this host (a browser fetch to an HTTP/1.1 origin, #753) takes
         // the whole frame at open; the call sends exactly one message anyway.
-        let desc = build_request_descriptor(&url, &headers, SimpleMethod::POST)?;
         let fixed_body = if self.transport.uses_fixed_request_body() {
             Some(self.protocol.encode_request_frame(
                 body.clone(),
@@ -652,20 +710,12 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         } else {
             None
         };
-        let transport_stream = match &fixed_body {
-            Some(wire) => self
-                .transport
-                .open_with_body(desc, wire.clone())
-                .map_err(ConnectError::from)?,
-            None => self.transport.open(desc).map_err(ConnectError::from)?,
-        };
-
-        // Build the ClientExchange with linked cancel.
-        let exchange =
-            self.build_streaming_exchange(&spec, headers, transport_stream, &call_ctx)?;
+        let (conn, tasks) = self
+            .open_streaming_conn(&call_ctx, &spec, &url, headers, fixed_body.clone())
+            .await?;
 
         let (mut sender, mut receiver) =
-            start_server_exchange(exchange, fixed_body.is_some(), call_ctx.cancel_signal())?;
+            start_server_conn(conn, tasks, fixed_body.is_some(), call_ctx.cancel_signal())?;
 
         if fixed_body.is_some() {
             // The body went out with the open; dropping the sender half-closes
@@ -684,6 +734,8 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         Ok(ServerStream {
             recv: receiver,
             codec: response_codec,
+            frame_mw: self.config.frame_middlewares.clone(),
+            typed_res_mw: self.typed_res_mw.clone(),
             spec,
             peer,
             response_headers,
@@ -747,17 +799,18 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
             }
         }
 
-        let desc = build_request_descriptor(&url, &headers, SimpleMethod::POST)?;
-        let transport_stream = self.transport.open(desc).map_err(ConnectError::from)?;
-
-        let exchange =
-            self.build_streaming_exchange(&spec, headers, transport_stream, &call_ctx)?;
-        let (sender, receiver) = exchange.conn.split();
-        let result = self.finish_client_stream(reqs, sender, receiver);
+        let (conn, tasks) = self
+            .open_streaming_conn(&call_ctx, &spec, &url, headers.clone(), None)
+            .await?;
+        let (sender, receiver) = conn.split();
+        let result = self.finish_client_stream(reqs, headers, sender, receiver);
         let cancel = call_ctx.cancel_signal();
+        let Some((reader_task, writer_task)) = tasks else {
+            return result.await;
+        };
         let io = futures::future::join(
-            until_cancelled(exchange.reader_task, cancel.clone()),
-            until_cancelled(exchange.writer_task, cancel.clone()),
+            until_cancelled(reader_task, cancel.clone()),
+            until_cancelled(writer_task, cancel.clone()),
         );
         futures::pin_mut!(result, io);
         match futures::future::select(result, io).await {
@@ -770,6 +823,7 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
     async fn finish_client_stream(
         &self,
         reqs: impl Stream<Item = Req>,
+        req_headers: SimpleHeaders,
         mut sender: Box<dyn ClientSender>,
         mut receiver: Box<dyn ClientReceiver>,
     ) -> ConnectResult<Response<Res>> {
@@ -779,20 +833,32 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         // Send all request messages.
         let mut pinned_reqs = Box::pin(reqs);
         while let Some(msg) = pinned_reqs.next().await {
-            let frame = request_codec.marshal(&msg)?;
+            for mw in &self.typed_req_mw {
+                mw.on_send(&msg)?;
+            }
+            let mut frame = request_codec.marshal(&msg)?;
+            for mw in &self.config.frame_middlewares {
+                frame = mw.on_send(frame, &req_headers)?;
+            }
             sender.send(frame).await?;
         }
         sender.close_send().await?;
 
         // Receive the single response.
-        let frame = receiver
+        let mut frame = receiver
             .receive()
             .await?
             .ok_or_else(|| ConnectError::internal("client stream: expected a response frame"))?;
-        let decoded = response_codec.unmarshal(frame)?;
+        let resp_headers = receiver.response_headers().await?.clone();
+        for mw in &self.config.frame_middlewares {
+            frame = mw.on_receive(frame, &resp_headers)?;
+        }
+        let mut decoded = response_codec.unmarshal(frame)?;
+        for mw in &self.typed_res_mw {
+            mw.on_receive(&mut decoded)?;
+        }
 
         let trailers = receiver.response_trailers().await?.clone();
-        let resp_headers = receiver.response_headers().await?.clone();
 
         let mut response = Response::new(decoded);
         for (h, vals) in resp_headers {
@@ -815,10 +881,10 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
     pub async fn bidi_stream(&self, ctx: RpcCtx) -> ConnectResult<BidiStream<Req, Res>> {
         // The async block keeps the setup lazy, so a past deadline fails before
         // `bidi_stream_inner` opens the transport.
-        with_deadline(&ctx, async { self.bidi_stream_inner(&ctx) }).await
+        with_deadline(&ctx, self.bidi_stream_inner(&ctx)).await
     }
 
-    fn bidi_stream_inner(&self, caller: &RpcCtx) -> ConnectResult<BidiStream<Req, Res>> {
+    async fn bidi_stream_inner(&self, caller: &RpcCtx) -> ConnectResult<BidiStream<Req, Res>> {
         let spec = Spec {
             stream_type: StreamType::BidiStream,
             procedure: String::new(),
@@ -855,18 +921,14 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
             }
         }
 
-        let desc = build_request_descriptor(&url, &headers, SimpleMethod::POST)?;
-        let transport_stream = self.transport.open(desc).map_err(ConnectError::from)?;
+        let (conn, tasks) = self
+            .open_streaming_conn(&call_ctx, &spec, &url, headers.clone(), None)
+            .await?;
+        if let Some((reader_task, writer_task)) = tasks {
+            spawn_reader_writer(reader_task, writer_task, call_ctx.cancel_signal())?;
+        }
 
-        let exchange =
-            self.build_streaming_exchange(&spec, headers, transport_stream, &call_ctx)?;
-        spawn_reader_writer(
-            exchange.reader_task,
-            exchange.writer_task,
-            call_ctx.cancel_signal(),
-        )?;
-
-        let (sender, receiver) = exchange.conn.split();
+        let (sender, receiver) = conn.split();
         let request_codec = self.codecs.for_request(&self.config.codec_name)?;
         let response_codec = self.codecs.for_response(&self.config.codec_name)?;
 
@@ -875,6 +937,10 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
             recv: receiver,
             request_codec,
             response_codec,
+            request_headers: headers,
+            frame_mw: self.config.frame_middlewares.clone(),
+            typed_req_mw: self.typed_req_mw.clone(),
+            typed_res_mw: self.typed_res_mw.clone(),
             spec,
             peer,
             deadline: call_ctx.request.deadline,
@@ -945,7 +1011,80 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         }
     }
 
+    /// Open a streaming client connection through `InterceptorChain::wrap_streaming_client`.
+    async fn open_streaming_conn(
+        &self,
+        call_ctx: &RpcCtx,
+        spec: &Spec,
+        url: &str,
+        base_headers: SimpleHeaders,
+        fixed_body: Option<Bytes>,
+    ) -> ConnectResult<(Box<dyn ClientConn>, Option<(BoxedTask, BoxedTask)>)> {
+        let tasks_slot: Arc<Mutex<Option<(BoxedTask, BoxedTask)>>> = Arc::new(Mutex::new(None));
+        let transport = Arc::clone(&self.transport);
+        let config = self.config.clone();
+        let url_owned = url.to_string();
+        let tasks_inner = Arc::clone(&tasks_slot);
+
+        let inner: StreamingClientFunc = Arc::new(move |ctx: RpcCtx, spec: Spec| {
+            let transport = Arc::clone(&transport);
+            let config = config.clone();
+            let url = url_owned.clone();
+            let mut headers = base_headers.clone();
+            let fixed_body = fixed_body.clone();
+            let tasks_inner = Arc::clone(&tasks_inner);
+            Box::pin(async move {
+                // Merge any headers added by streaming client interceptors on `RpcCtx`.
+                for (key, values) in ctx.request.headers.iter() {
+                    for value in values {
+                        headers.entry(key.clone()).or_default().push(value.clone());
+                    }
+                }
+                let desc = build_request_descriptor(&url, &headers, SimpleMethod::POST)?;
+                let transport_stream = match &fixed_body {
+                    Some(wire) => transport
+                        .open_with_body(desc, wire.clone())
+                        .map_err(ConnectError::from)?,
+                    None => transport.open(desc).map_err(ConnectError::from)?,
+                };
+                let send_compressor = match config.send_compression.as_deref() {
+                    None | Some("identity") => None,
+                    Some(name) => {
+                        let c = config.compression.get(name).cloned().ok_or_else(|| {
+                            ConnectError::internal(format!("unknown compression algorithm: {name}"))
+                        })?;
+                        Some(c)
+                    }
+                };
+                let protocol = make_protocol_client(config.protocol);
+                let exchange = protocol.new_conn(
+                    &spec,
+                    headers,
+                    transport_stream,
+                    ClientExchangeConfig {
+                        cancel: CancelSignal::linked(ctx.cancel_signal()),
+                        read_max_bytes: config.limits.read_max_bytes,
+                        compression: &config.compression,
+                        send_compressor,
+                        compress_min_bytes: config.limits.compress_min_bytes,
+                        send_max_bytes: config.limits.send_max_bytes,
+                    },
+                )?;
+                *tasks_inner.lock().expect("tasks lock") =
+                    Some((exchange.reader_task, exchange.writer_task));
+                Ok(exchange.conn)
+            })
+        });
+
+        let chain = InterceptorChain::new(self.config.interceptors.clone());
+        let wrapped = chain.wrap_streaming_client(inner);
+        let conn = wrapped(call_ctx.clone(), spec.clone()).await?;
+        let tasks = tasks_slot.lock().expect("tasks lock").take();
+        Ok((conn, tasks))
+    }
+
     /// Build a [`ClientExchange`] with the cancel signal linked to the call ctx.
+    #[allow(dead_code)]
     fn build_streaming_exchange(
         &self,
         spec: &Spec,
@@ -1014,20 +1153,15 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         request: Request<Req>,
         url: String,
     ) -> ConnectResult<Response<Res>> {
-        // Marshal the request, then apply the send limits.
+        // Typed request middleware -> marshal -> frame middleware -> compress/limits.
+        for mw in &self.typed_req_mw {
+            mw.on_send(&request.msg)?;
+        }
         let request_codec = self.codecs.for_request(&self.config.codec_name)?;
-        let encoded = request_codec.marshal(&request.msg)?;
-        let (body, content_encoding) = self.prepare_unary_body(&encoded)?;
+        let mut encoded = request_codec.marshal(&request.msg)?;
 
         // Build headers: caller's request headers + protocol headers.
         let mut headers = request.headers().clone();
-        self.protocol.write_request_headers(
-            StreamType::Unary,
-            &mut headers,
-            &self.config.codec_name,
-            content_encoding.as_deref(),
-        );
-        add_timeout_header(self.config.protocol, &mut headers, ctx.remaining_timeout());
         // Merge client-wide extra headers — same contract as the streaming
         // paths (e.g. BuildKit's `buildkit-controlapi-buildid` gateway routing
         // header rides every unary call of a gateway client).
@@ -1036,6 +1170,18 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
                 headers.entry(key.clone()).or_default().push(value.clone());
             }
         }
+        for mw in &self.config.frame_middlewares {
+            encoded = mw.on_send(encoded, &headers)?;
+        }
+        let (body, content_encoding) = self.prepare_unary_body(&encoded)?;
+
+        self.protocol.write_request_headers(
+            StreamType::Unary,
+            &mut headers,
+            &self.config.codec_name,
+            content_encoding.as_deref(),
+        );
+        add_timeout_header(self.config.protocol, &mut headers, ctx.remaining_timeout());
 
         // Protocol-specific wire framing. Connect = bare bytes; gRPC/gRPC-Web =
         // single envelope frame. The compression flag (if any) is already in
@@ -1093,16 +1239,22 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
 
         let reply = self.run_unary_interceptors(ctx, inner, call).await?;
 
-        // Decode response: protocol-level unwrap first, then codec unmarshal.
-        // gRPC/gRPC-Web envelop their unary response; Connect returns bare bytes.
-        let wire = self.protocol.decode_unary_response(
+        // Decode response: protocol-level unwrap first, then frame middleware,
+        // then codec unmarshal, then typed response middleware.
+        let mut wire = self.protocol.decode_unary_response(
             &reply.headers,
             reply.frame,
             &self.config.compression,
             self.config.limits.read_max_bytes,
         )?;
+        for mw in &self.config.frame_middlewares {
+            wire = mw.on_receive(wire, &reply.headers)?;
+        }
         let response_codec = self.codecs.for_response(&self.config.codec_name)?;
-        let msg = response_codec.unmarshal(wire)?;
+        let mut msg = response_codec.unmarshal(wire)?;
+        for mw in &self.typed_res_mw {
+            mw.on_receive(&mut msg)?;
+        }
 
         let mut response = Response::new(msg);
         for (h, vals) in &reply.headers {
@@ -1186,6 +1338,11 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         request: Request<Req>,
         url: String,
     ) -> ConnectResult<Response<Res>> {
+        // Typed request middleware runs before encoding the GET query string.
+        for mw in &self.typed_req_mw {
+            mw.on_send(&request.msg)?;
+        }
+
         // Encode the message into a GET URL.
         let request_url = self.build_get_url(&url, &request)?;
 
@@ -1194,33 +1351,62 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
             return self.call_unary_post(ctx, request, url).await;
         }
 
-        // Build and issue the GET.
-        let uri = Uri::parse(&request_url)
-            .map_err(|e| ConnectError::internal(format!("invalid GET URL: {e}")))?;
-        let desc = RequestDescriptor {
-            proto: Proto::HTTP11,
-            request_url: SimpleUrl::url_only(&request_url),
-            request_uri: uri,
-            headers: request.headers().clone(),
-            method: SimpleMethod::GET,
+        let mut headers = request.headers().clone();
+        add_timeout_header(self.config.protocol, &mut headers, ctx.remaining_timeout());
+        for (key, values) in &self.config.extra_headers {
+            for value in values {
+                headers.entry(key.clone()).or_default().push(value.clone());
+            }
+        }
+
+        let call = UnaryCall {
+            headers,
+            codec_name: self.config.codec_name.clone(),
+            frame: Bytes::new(),
         };
 
-        let result = with_deadline(
-            &ctx,
-            do_unary_round_trip(
-                &*self.transport,
-                desc,
-                Bytes::new(),
-                self.config.limits.read_max_bytes,
-                self.config.limits.error_body_max_bytes,
-            ),
-        )
-        .await;
+        let transport = Arc::clone(&self.transport);
+        let read_max_bytes = self.config.limits.read_max_bytes;
+        let error_body_max_bytes = self.config.limits.error_body_max_bytes;
+        let request_url_clone = request_url.clone();
+
+        let inner: UnaryFunc = Arc::new(move |_ctx: RpcCtx, call: UnaryCall| {
+            let transport = Arc::clone(&transport);
+            let request_url = request_url_clone.clone();
+            Box::pin(async move {
+                let uri = Uri::parse(&request_url)
+                    .map_err(|e| ConnectError::internal(format!("invalid GET URL: {e}")))?;
+                let desc = RequestDescriptor {
+                    proto: Proto::HTTP11,
+                    request_url: SimpleUrl::url_only(&request_url),
+                    request_uri: uri,
+                    headers: call.headers,
+                    method: SimpleMethod::GET,
+                };
+                do_unary_round_trip(
+                    &*transport,
+                    desc,
+                    call.frame,
+                    read_max_bytes,
+                    error_body_max_bytes,
+                )
+                .await
+            })
+        });
+
+        let result = with_deadline(&ctx, self.run_unary_interceptors(&ctx, inner, call)).await;
 
         match result {
             Ok(reply) => {
+                let mut wire = reply.frame;
+                for mw in &self.config.frame_middlewares {
+                    wire = mw.on_receive(wire, &reply.headers)?;
+                }
                 let response_codec = self.codecs.for_response(&self.config.codec_name)?;
-                let msg = response_codec.unmarshal(reply.frame)?;
+                let mut msg = response_codec.unmarshal(wire)?;
+                for mw in &self.typed_res_mw {
+                    mw.on_receive(&mut msg)?;
+                }
                 let mut response = Response::new(msg);
                 for (h, vals) in &reply.headers {
                     response.headers_mut().insert(h.clone(), vals.clone());
@@ -1245,11 +1431,7 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
     fn build_get_url(&self, base_url: &str, request: &Request<Req>) -> ConnectResult<String> {
         use crate::shared::protocol::connect::encode_get_query;
 
-        let procedure = if request.spec().procedure.is_empty() {
-            "Method"
-        } else {
-            &request.spec().procedure
-        };
+        let target = build_url(base_url, &request.spec().procedure);
 
         let request_codec = self.codecs.for_request(&self.config.codec_name)?;
         let stable = request_codec.marshal_stable(&request.msg)?;
@@ -1267,7 +1449,7 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
             compressor.as_ref(),
         )?;
 
-        Ok(format!("{base_url}/{procedure}?{query}"))
+        Ok(format!("{target}?{query}"))
     }
 }
 
@@ -1344,6 +1526,8 @@ impl Drop for CancelGuard {
 pub struct ServerStream<Res> {
     recv: Box<dyn ClientReceiver>,
     codec: Arc<dyn CodecFor<Res>>,
+    frame_mw: Vec<Arc<dyn FrameMiddleware>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
     spec: Spec,
     peer: Peer,
     response_headers: SimpleHeaders,
@@ -1374,7 +1558,16 @@ impl<Res: Send + 'static> ServerStream<Res> {
             self.ctx.clone(),
             async {
                 match self.recv.receive().await? {
-                    Some(frame) => Ok(Some(self.codec.unmarshal(frame)?)),
+                    Some(mut frame) => {
+                        for mw in &self.frame_mw {
+                            frame = mw.on_receive(frame, &self.response_headers)?;
+                        }
+                        let mut msg = self.codec.unmarshal(frame)?;
+                        for mw in &self.typed_res_mw {
+                            mw.on_receive(&mut msg)?;
+                        }
+                        Ok(Some(msg))
+                    }
                     None => Ok(None),
                 }
             },
@@ -1496,6 +1689,10 @@ pub struct BidiStream<Req, Res> {
     recv: Box<dyn ClientReceiver>,
     request_codec: Arc<dyn CodecFor<Req>>,
     response_codec: Arc<dyn CodecFor<Res>>,
+    request_headers: SimpleHeaders,
+    frame_mw: Vec<Arc<dyn FrameMiddleware>>,
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
     spec: Spec,
     peer: Peer,
     /// Absolute call deadline, copied from the call `RpcCtx`. Every later wait
@@ -1525,7 +1722,13 @@ impl<Req: Send + 'static, Res: Send + 'static> BidiStream<Req, Res> {
             Some(self.cancel.signal()),
             self.ctx.clone(),
             async {
-                let frame = self.request_codec.marshal(msg)?;
+                for mw in &self.typed_req_mw {
+                    mw.on_send(msg)?;
+                }
+                let mut frame = self.request_codec.marshal(msg)?;
+                for mw in &self.frame_mw {
+                    frame = mw.on_send(frame, &self.request_headers)?;
+                }
                 self.send.send(frame).await
             },
         )
@@ -1577,7 +1780,22 @@ impl<Req: Send + 'static, Res: Send + 'static> BidiStream<Req, Res> {
             self.ctx.clone(),
             async {
                 match self.recv.receive().await? {
-                    Some(frame) => Ok(Some(self.response_codec.unmarshal(frame)?)),
+                    Some(mut frame) => {
+                        let headers = self
+                            .recv
+                            .response_headers()
+                            .await
+                            .cloned()
+                            .unwrap_or_default();
+                        for mw in &self.frame_mw {
+                            frame = mw.on_receive(frame, &headers)?;
+                        }
+                        let mut msg = self.response_codec.unmarshal(frame)?;
+                        for mw in &self.typed_res_mw {
+                            mw.on_receive(&mut msg)?;
+                        }
+                        Ok(Some(msg))
+                    }
                     None => Ok(None),
                 }
             },
@@ -1626,6 +1844,9 @@ impl<Req: Send + 'static, Res: Send + 'static> BidiStream<Req, Res> {
         let sender = BidiSender {
             send: self.send,
             codec: self.request_codec,
+            request_headers: self.request_headers,
+            frame_mw: self.frame_mw.clone(),
+            typed_req_mw: self.typed_req_mw,
             deadline: self.deadline,
             ctx: self.ctx.clone(),
             cancel: self.cancel.clone(),
@@ -1633,6 +1854,8 @@ impl<Req: Send + 'static, Res: Send + 'static> BidiStream<Req, Res> {
         let receiver = BidiReceiver {
             recv: self.recv,
             codec: self.response_codec,
+            frame_mw: self.frame_mw,
+            typed_res_mw: self.typed_res_mw,
             spec: self.spec,
             peer: self.peer,
             deadline: self.deadline,
@@ -1663,6 +1886,9 @@ impl<Req: Send + 'static, Res: Send + 'static> BidiStream<Req, Res> {
 pub struct BidiSender<Req> {
     send: Box<dyn ClientSender>,
     codec: Arc<dyn CodecFor<Req>>,
+    request_headers: SimpleHeaders,
+    frame_mw: Vec<Arc<dyn FrameMiddleware>>,
+    typed_req_mw: Vec<Arc<dyn TypedMiddleware<Req>>>,
     /// Absolute call deadline, copied from the call `RpcCtx`.
     deadline: Option<Instant>,
     /// The context whose clock measures the remaining timeout.
@@ -1683,7 +1909,13 @@ impl<Req: Send + 'static> BidiSender<Req> {
             Some(self.cancel.signal()),
             self.ctx.clone(),
             async {
-                let frame = self.codec.marshal(msg)?;
+                for mw in &self.typed_req_mw {
+                    mw.on_send(msg)?;
+                }
+                let mut frame = self.codec.marshal(msg)?;
+                for mw in &self.frame_mw {
+                    frame = mw.on_send(frame, &self.request_headers)?;
+                }
                 self.send.send(frame).await
             },
         )
@@ -1727,6 +1959,8 @@ impl<Req: Send + 'static> BidiSender<Req> {
 pub struct BidiReceiver<Res> {
     recv: Box<dyn ClientReceiver>,
     codec: Arc<dyn CodecFor<Res>>,
+    frame_mw: Vec<Arc<dyn FrameMiddleware>>,
+    typed_res_mw: Vec<Arc<dyn TypedMiddleware<Res>>>,
     spec: Spec,
     peer: Peer,
     /// Absolute call deadline, copied from the call `RpcCtx`.
@@ -1750,7 +1984,22 @@ impl<Res: Send + 'static> BidiReceiver<Res> {
             self.ctx.clone(),
             async {
                 match self.recv.receive().await? {
-                    Some(frame) => Ok(Some(self.codec.unmarshal(frame)?)),
+                    Some(mut frame) => {
+                        let headers = self
+                            .recv
+                            .response_headers()
+                            .await
+                            .cloned()
+                            .unwrap_or_default();
+                        for mw in &self.frame_mw {
+                            frame = mw.on_receive(frame, &headers)?;
+                        }
+                        let mut msg = self.codec.unmarshal(frame)?;
+                        for mw in &self.typed_res_mw {
+                            mw.on_receive(&mut msg)?;
+                        }
+                        Ok(Some(msg))
+                    }
                     None => Ok(None),
                 }
             },
@@ -2072,12 +2321,24 @@ fn split_grpc_web_unary(body: &Bytes) -> ConnectResult<(Bytes, SimpleHeaders)> {
     Ok((message, trailers))
 }
 
-fn start_server_exchange(
-    exchange: ClientExchange,
+fn make_protocol_client(protocol: ProtocolSelection) -> Box<dyn ProtocolClient> {
+    match protocol {
+        ProtocolSelection::Connect => Box::new(ConnectClient),
+        ProtocolSelection::Grpc => Box::new(GrpcClient),
+        ProtocolSelection::GrpcWeb => Box::new(GrpcWebClient { text: false }),
+    }
+}
+
+fn start_server_conn(
+    conn: Box<dyn ClientConn>,
+    tasks: Option<(BoxedTask, BoxedTask)>,
     fixed_body: bool,
     cancel: &CancelSignal,
 ) -> ConnectResult<(Box<dyn ClientSender>, Box<dyn ClientReceiver>)> {
-    let (sender, receiver) = exchange.conn.split();
+    let (sender, receiver) = conn.split();
+    let Some((reader_task, writer_task)) = tasks else {
+        return Ok((sender, receiver));
+    };
     #[cfg(not(all(target_family = "wasm", feature = "wasm-fetch")))]
     let _ = fixed_body;
     #[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
@@ -2087,15 +2348,12 @@ fn start_server_exchange(
         return Ok((
             sender,
             Box::new(RequestReceiver {
-                reader: Some(Box::pin(until_cancelled(
-                    exchange.reader_task,
-                    cancel.clone(),
-                ))),
+                reader: Some(Box::pin(until_cancelled(reader_task, cancel.clone()))),
                 receiver,
             }),
         ));
     }
-    spawn_reader_writer(exchange.reader_task, exchange.writer_task, cancel)?;
+    spawn_reader_writer(reader_task, writer_task, cancel)?;
     Ok((sender, receiver))
 }
 

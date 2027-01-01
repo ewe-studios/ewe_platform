@@ -1027,7 +1027,16 @@ impl Parse for GenerateInput {
         syn::braced!(content in input);
         let mut artifacts = Vec::new();
         while !content.is_empty() {
-            artifacts.push(content.parse::<Ident>()?);
+            let ident = content.parse::<Ident>()?;
+            if ident != "common" && ident != "server" && ident != "client" {
+                return Err(syn::Error::new(
+                    ident.span(),
+                    format!(
+                        "generate!: unknown artifact `{ident}`; expected `common`, `server`, or `client`"
+                    ),
+                ));
+            }
+            artifacts.push(ident);
             if !content.is_empty() {
                 content.parse::<Token![,]>()?;
             }
@@ -1050,25 +1059,26 @@ pub fn expand_generate(input: TokenStream) -> TokenStream {
     let mod_name = &gi.module_name;
     let path = &gi.path;
 
+    let has_common = gi.artifacts.iter().any(|a| a == "common");
     let has_server = gi.artifacts.iter().any(|a| a == "server");
     let has_client = gi.artifacts.iter().any(|a| a == "client");
 
     let mut invocations = TokenStream::new();
 
-    if has_server || has_client {
-        // Common artefacts (service name + procedure paths) are always needed
-        // when either group is requested.
-        invocations.extend(quote! { #path ! (common) ; });
-    }
-    if has_server {
-        invocations.extend(quote! { #path ! (server) ; });
-    }
-    if has_client {
-        invocations.extend(quote! { #path ! (client) ; });
-    }
-    // If neither was specified (empty `{}`), emit everything for backward compat.
-    if !has_server && !has_client {
+    if gi.artifacts.is_empty() {
         invocations.extend(quote! { #path ! () ; });
+    } else {
+        // Common artefacts (service name + procedure paths) are emitted when
+        // any valid artifact group is requested.
+        if has_common || has_server || has_client {
+            invocations.extend(quote! { #path ! (common) ; });
+        }
+        if has_server {
+            invocations.extend(quote! { #path ! (server) ; });
+        }
+        if has_client {
+            invocations.extend(quote! { #path ! (client) ; });
+        }
     }
 
     quote! {
@@ -1376,6 +1386,24 @@ mod tests {
         assert!(!out.contains("tokens ! (common)"));
         assert!(!out.contains("tokens ! (server)"));
         assert!(!out.contains("tokens ! (client)"));
+    }
+
+    /// WHY: Verify unknown artifact identifiers fail with a compile error
+    /// instead of falling back to `()`.
+    #[test]
+    fn test_generate_rejects_unknown_artifact() {
+        let input = quote! { api::tokens => mod m { bogus } };
+        let output = expand_generate(input);
+        let out = output.to_string();
+
+        assert!(
+            out.contains("compile_error"),
+            "unknown artifact must emit compile_error, got: {out}"
+        );
+        assert!(
+            out.contains("unknown artifact `bogus`"),
+            "error must name the invalid artifact, got: {out}"
+        );
     }
 
     /// WHY: Verify the `to_snake_case` conversion function.

@@ -6323,6 +6323,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_cloudflare_ext"
+version = "0.0.1"
+dependencies = [
+ "async-trait",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "foundation_db",
+ "foundation_http",
+ "foundation_netio",
+ "futures-lite",
+ "js-sys",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tracing",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "worker",
+]
+
+[[package]]
 name = "foundation_cloudflare_ips"
 version = "0.3.0"
 dependencies = [
@@ -6764,6 +6786,7 @@ name = "foundation_codegentools"
 version = "0.1.10"
 dependencies = [
  "clap",
+ "derive_more",
  "foundation_codegen",
  "foundation_compact",
  "foundation_context",
@@ -6773,6 +6796,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
+ "swc_common",
+ "swc_ecma_ast",
+ "swc_ecma_parser",
  "syn 2.0.119",
  "tempfile",
  "toml 0.9.6",
@@ -7505,9 +7531,11 @@ version = "0.0.20"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
+ "brotli 6.0.0",
  "bytes",
  "concurrent-queue",
  "durable-streams",
+ "flate2",
  "foundation_compact",
  "foundation_context",
  "foundation_core",
@@ -7716,6 +7744,14 @@ dependencies = [
 name = "foundation_logging"
 version = "0.0.4"
 dependencies = [
+ "async-trait",
+ "derive_more",
+ "foundation_compact",
+ "foundation_context",
+ "futures-lite",
+ "proptest",
+ "serde",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
 ]
@@ -7749,6 +7785,24 @@ dependencies = [
  "tempfile",
  "trybuild",
  "uuid",
+]
+
+[[package]]
+name = "foundation_mcp"
+version = "0.0.1"
+dependencies = [
+ "derive_more",
+ "ewe_specs",
+ "foundation_context",
+ "foundation_errstacks",
+ "foundation_jsonrpc",
+ "foundation_jsonschema",
+ "foundation_macros",
+ "futures-lite",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
@@ -7832,6 +7886,7 @@ dependencies = [
  "foundation_compact",
  "foundation_context",
  "foundation_core",
+ "foundation_logging",
  "foundation_macros",
  "foundation_nostd",
  "foundation_reactor",
@@ -7848,6 +7903,7 @@ dependencies = [
  "ntest",
  "openssl",
  "phf 0.14.0",
+ "proptest",
  "quinn-proto",
  "regex",
  "reqwest 0.13.3",

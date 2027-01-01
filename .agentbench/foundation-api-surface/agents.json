@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "revision": 2,
+  "workbench": "foundation-api-surface",
+  "status": "active",
+  "agents": {},
+  "coordination": {
+    "schedule": {
+      "strategy": "repeating_backoff",
+      "intervals_minutes": [
+        5,
+        10,
+        15
+      ],
+      "reset_on_worker_start": true,
+      "reset_on_resume": true,
+      "cancel_when_complete": true
+    },
+    "sequence": 0,
+    "last_event": 0,
+    "reviewed_through": 0,
+    "remaining_work": "none",
+    "events": []
+  },
+  "main_agent": {
+    "name": "main-agent",
+    "record": "main-agent.md",
+    "parent": null,
+    "role": "main-agent",
+    "assignment": "Coordinate foundation-api-surface.",
+    "status": "active",
+    "revision": 1,
+    "resume_required": true,
+    "pending": false,
+    "history": [],
+    "worktree": ".worktrees/foundation-api-surface",
+    "worktree_owned": false,
+    "agent_id": null,
+    "resume_id": "458dd316-b2e1-4c27-ae51-ada33fc4ce0a",
+    "worktree_history": [],
+    "worktree_path": ".worktrees/foundation-api-surface",
+    "worktree_name": "foundation-api-surface",
+    "branch": "foundation-api-surface",
+    "session_id": "458dd316-b2e1-4c27-ae51-ada33fc4ce0a",
+    "harness": "antigravity"
+  }
+}

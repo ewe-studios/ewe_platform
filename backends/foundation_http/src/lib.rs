@@ -46,6 +46,7 @@ pub use foundation_macros::{
 };
 #[cfg(not(target_family = "wasm"))]
 pub use native::serve::{Connection, Serve};
+pub use shared::openapi_docs::{DocsUi, OpenApiConfig, OpenApiDocsHandler, OpenApiMountable};
 pub use shared::router::{delete, get, head, options, patch, post, put};
-pub use shared::router::{Route, RouterHandle, WeakRouterHandle};
+pub use shared::router::{ParamError, Route, RouteParams, RouterHandle, WeakRouterHandle};
 pub use shared::serve::{ConnectionResult, ServeOutcome};

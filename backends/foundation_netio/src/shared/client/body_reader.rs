@@ -2322,6 +2322,103 @@ pub async fn collect_bytes_bounded(mut body: AsyncSendSafeBody, limit: usize) ->
     buf
 }
 
+/// Configurable limit for bounded response body reads.
+///
+/// The default of 8 MiB follows Go `net/http` and nginx small-body defaults.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BodyLimits {
+    /// Maximum number of bytes to read from a response body.
+    pub max_read_bytes: usize,
+}
+
+impl Default for BodyLimits {
+    fn default() -> Self {
+        Self {
+            max_read_bytes: 8 * 1024 * 1024,
+        }
+    }
+}
+
+impl BodyLimits {
+    /// Create a body limit cap of `max_read_bytes`.
+    #[must_use]
+    pub fn new(max_read_bytes: usize) -> Self {
+        Self { max_read_bytes }
+    }
+}
+
+/// Errors from bounded [`crate::shared::http::SimpleResponse`] body helpers.
+#[derive(Debug, derive_more::Display, derive_more::Error)]
+pub enum SimpleResponseError {
+    /// Response carried a non-2xx HTTP status code.
+    #[display("HTTP request failed with status {code} ({status})")]
+    HttpStatus { status: Status, code: usize },
+    /// Response body exceeded the configured byte cap.
+    #[display("response body exceeded limit of {limit} bytes")]
+    BodyTooLarge { limit: usize },
+    /// Underlying response stream failed while reading.
+    #[display("failed to read response body stream: {_0}")]
+    StreamRead(#[error(not(source))] String),
+    /// Response body bytes were not valid UTF-8.
+    #[display("response body is not valid UTF-8: {_0}")]
+    InvalidUtf8(std::string::FromUtf8Error),
+    /// Response body JSON failed to deserialize.
+    #[display("failed to deserialize JSON response body: {_0}")]
+    JsonParse(serde_json::Error),
+}
+
+/// Collect at most `limit` bytes from `body`, returning
+/// [`SimpleResponseError::BodyTooLarge`] if the stream produces more than
+/// `limit` bytes without reading the remainder of the stream.
+///
+/// # Errors
+///
+/// Returns [`SimpleResponseError::BodyTooLarge`] when the body exceeds `limit`,
+/// or [`SimpleResponseError::StreamRead`] when the underlying stream fails.
+pub async fn collect_bytes_bounded_strict(
+    mut body: AsyncSendSafeBody,
+    limit: usize,
+) -> Result<Vec<u8>, SimpleResponseError> {
+    use futures_lite::StreamExt;
+    let mut buf = Vec::new();
+    while let Some(chunk) = body.next().await {
+        let bytes = chunk.map_err(|err| SimpleResponseError::StreamRead(err.to_string()))?;
+        if buf.len().saturating_add(bytes.len()) > limit {
+            return Err(SimpleResponseError::BodyTooLarge { limit });
+        }
+        buf.extend_from_slice(&bytes);
+    }
+    Ok(buf)
+}
+
+/// Collect at most `limit` bytes from `body` and decode as UTF-8.
+///
+/// # Errors
+///
+/// Returns [`SimpleResponseError::BodyTooLarge`],
+/// [`SimpleResponseError::StreamRead`], or [`SimpleResponseError::InvalidUtf8`].
+pub async fn collect_string_bounded_strict(
+    body: AsyncSendSafeBody,
+    limit: usize,
+) -> Result<String, SimpleResponseError> {
+    let bytes = collect_bytes_bounded_strict(body, limit).await?;
+    String::from_utf8(bytes).map_err(SimpleResponseError::InvalidUtf8)
+}
+
+/// Collect at most `limit` bytes from `body` and deserialize as JSON.
+///
+/// # Errors
+///
+/// Returns [`SimpleResponseError::BodyTooLarge`],
+/// [`SimpleResponseError::StreamRead`], or [`SimpleResponseError::JsonParse`].
+pub async fn collect_json_bounded_strict<T: DeserializeOwned>(
+    body: AsyncSendSafeBody,
+    limit: usize,
+) -> Result<T, SimpleResponseError> {
+    let bytes = collect_bytes_bounded_strict(body, limit).await?;
+    serde_json::from_slice(&bytes).map_err(SimpleResponseError::JsonParse)
+}
+
 // ============================================================================
 // HttpExchange split combinators (Feature 01 Part E)
 // ============================================================================

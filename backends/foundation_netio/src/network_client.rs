@@ -21,6 +21,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::shared::client::http_client::HttpClient;
+use crate::shared::client::interceptor::{
+    ClientInterceptor, InterceptedNetClient, RetryInterceptor,
+};
 use crate::shared::client::ClientConfig;
 // SystemDnsResolver is only used by the native `build()` branch.
 #[cfg(all(feature = "multi", not(target_family = "wasm")))]
@@ -56,6 +59,9 @@ use crate::shared::http::{HttpClientError, SimpleHeader, SimpleHeaders};
 /// ```
 pub struct HttpClientBuilder {
     config: ClientConfig,
+    ctx: Option<foundation_context::Ctx>,
+    interceptors: Vec<Arc<dyn ClientInterceptor>>,
+    retry_interceptor: Option<RetryInterceptor>,
     // `netcap::ssl` is native-only, so this field must be gated on the target too:
     // workspace feature unification can legitimately turn an `ssl-*` feature on in a
     // wasm build, where the native TLS connector simply does not exist (wasm uses fetch).
@@ -85,6 +91,9 @@ impl HttpClientBuilder {
     pub fn new() -> Self {
         Self {
             config: ClientConfig::default(),
+            ctx: None,
+            interceptors: Vec::new(),
+            retry_interceptor: None,
             #[cfg(all(
                 not(target_family = "wasm"),
                 any(
@@ -99,6 +108,27 @@ impl HttpClientBuilder {
             #[cfg(not(target_family = "wasm"))]
             resolve_to: None,
         }
+    }
+
+    /// Attach a [`foundation_context::Ctx`] used by configured interceptors.
+    #[must_use]
+    pub fn with_ctx(mut self, ctx: foundation_context::Ctx) -> Self {
+        self.ctx = Some(ctx);
+        self
+    }
+
+    /// Register a [`ClientInterceptor`] executed on every request and response.
+    #[must_use]
+    pub fn with_interceptor(mut self, interceptor: Arc<dyn ClientInterceptor>) -> Self {
+        self.interceptors.push(interceptor);
+        self
+    }
+
+    /// Configure a [`RetryInterceptor`] applied around the underlying client.
+    #[must_use]
+    pub fn with_retry_interceptor(mut self, retry: RetryInterceptor) -> Self {
+        self.retry_interceptor = Some(retry);
+        self
     }
 
     /// Use a specific TLS connector for `https://` requests instead of the
@@ -494,16 +524,42 @@ impl HttpClientBuilder {
     pub fn build(self) -> DynNetClient {
         #[cfg(all(feature = "multi", not(target_family = "wasm")))]
         {
-            match self.resolve_to {
-                Some(addr) => self.finish_native(StaticSocketAddr::new(addr)),
-                None => self.finish_native(SystemDnsResolver),
+            let ctx = self.ctx.clone();
+            let interceptors = self.interceptors;
+            let retry = self.retry_interceptor;
+            let builder = Self {
+                ctx: None,
+                interceptors: Vec::new(),
+                retry_interceptor: None,
+                ..self
+            };
+            let base = match builder.resolve_to {
+                Some(addr) => builder.finish_native(StaticSocketAddr::new(addr)),
+                None => builder.finish_native(SystemDnsResolver),
+            };
+            if interceptors.is_empty() && retry.is_none() {
+                base
+            } else {
+                let ctx = ctx.unwrap_or_else(foundation_context::Ctx::host);
+                Arc::new(InterceptedNetClient::new(base, ctx, interceptors, retry))
             }
         }
         #[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
         {
-            Arc::new(crate::wasm::client::FetchHttpClient::with_config(
+            let base: DynNetClient = Arc::new(crate::wasm::client::FetchHttpClient::with_config(
                 self.config,
-            ))
+            ));
+            if self.interceptors.is_empty() && self.retry_interceptor.is_none() {
+                base
+            } else {
+                let ctx = self.ctx.unwrap_or_else(foundation_context::Ctx::host);
+                Arc::new(InterceptedNetClient::new(
+                    base,
+                    ctx,
+                    self.interceptors,
+                    self.retry_interceptor,
+                ))
+            }
         }
         #[cfg(not(any(
             all(feature = "multi", not(target_family = "wasm")),

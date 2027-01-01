@@ -205,5 +205,15 @@ required-features = ["rpc_multi"]
 name = "h2_dial_tests"
 required-features = ["rpc_multi"]
 
+[[test]]
+name = "connectrpc_interceptors_and_ws"
+path = "tests/acceptance/connectrpc_interceptors_and_ws.rs"
+required-features = ["rpc_multi"]
+
+[[test]]
+name = "connectrpc_interceptors_and_ws_units"
+path = "tests/units/connectrpc_interceptors_and_ws.rs"
+required-features = ["rpc_multi"]
+
 [lints]
 workspace = true

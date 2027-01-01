@@ -6,6 +6,11 @@
 //! `foundation_netio::http2` / `foundation_netio::quic` directly.
 
 pub mod h2;
+pub mod h2_pool;
+pub mod pool_config;
+
+pub use h2_pool::H2Pool;
+pub use pool_config::PoolConfig;
 
 #[cfg(feature = "netio-defaults")]
 mod h2_tls;
@@ -20,3 +25,7 @@ pub use h2::h2_pump_poll_count;
 /// HTTP/3 over QUIC (F35). Behind the `h3` feature: it pulls `quinn-proto`.
 #[cfg(feature = "h3")]
 pub mod h3;
+#[cfg(feature = "h3")]
+pub mod h3_pool;
+#[cfg(feature = "h3")]
+pub use h3_pool::H3Pool;

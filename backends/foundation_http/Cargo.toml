@@ -27,6 +27,8 @@ time = { workspace = true, features = ["parsing", "formatting"] }
 regex = { version = "1.12" }
 bytes = { version = "1.5" }
 base64 = "0.22"
+flate2 = { workspace = true }
+brotli = { version = "6.0", optional = true }
 tracing = "0.1"
 async-trait = "0.1"
 # The valtron waker→readiness bridge (`queue_waker`/`QueueReadiness`) names
@@ -163,6 +165,8 @@ wasm-fetch = ["foundation_netio/wasm-fetch"]
 # Exposes wasm module types (WasmResponse, WasmStream, run_middleware) for native testing.
 # Does NOT pull in wasm-bindgen/web-sys — only pure-Rust types are available.
 wasm-test = []
+# Optional brotli streaming compression encoder for CompressionMiddleware.
+brotli = ["dep:brotli"]
 
 [lints]
 workspace = true

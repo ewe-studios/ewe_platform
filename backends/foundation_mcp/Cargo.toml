@@ -1,0 +1,29 @@
+[package]
+name = "foundation_mcp"
+version = "0.0.1"
+description = "Pure-Rust Model Context Protocol (MCP) tool traits, schema validation, and JSON-RPC 2.0 service scope."
+keywords = ["mcp", "jsonrpc", "schema", "foundation", "ewe_platform"]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+derive_more = { workspace = true }
+foundation_context = { workspace = true }
+foundation_errstacks = { workspace = true }
+foundation_jsonrpc = { workspace = true }
+foundation_jsonschema = { path = "../foundation_jsonschema", version = "0.0.5" }
+foundation_macros = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+ewe_specs = { workspace = true }
+futures-lite = { workspace = true }
+proptest = { workspace = true }
+
+[lints]
+workspace = true
