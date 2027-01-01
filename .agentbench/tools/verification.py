@@ -368,7 +368,7 @@ def _close_story(root: Path, workbench: str, data: dict, story: str,
     stories_after = _stories(root, workbench)
     remaining = [entry["id"] for entry in stories_after if entry["status"] != "completed"]
     complete = bool(stories_after) and not remaining
-    next_action = ("Ask the owner whether to run letsagent stop." if complete
+    next_action = ("Ask the owner whether to run letsagent close." if complete
                    else "Verify the remaining stories.")
     return _result(
         root, workbench, story, story_rel, data, args, names=names,
@@ -415,7 +415,7 @@ def story_close(root: Path, args: argparse.Namespace) -> dict:
         elif not args.verified:
             next_action = "Confirm the verification checks pass with --verified."
         elif complete:
-            next_action = "Ask the owner whether to run letsagent stop."
+            next_action = "Ask the owner whether to run letsagent close."
         else:
             next_action = "Verify the remaining stories."
         return {

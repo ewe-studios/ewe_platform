@@ -97,6 +97,6 @@ Honor owner stops and holds. Continue independent approved work. Leave completed
 Give the main agent any upstream commit or pull request link for verification.
 Only the main agent can acknowledge the review. A handover alone does not confirm acceptance.
 
-On `stop`, finish the work or report the blocker.
-On `destroy`, stop task work immediately. Collect child summaries and save a paused checkpoint for unfinished work.
+On `close`, finish the work or report the blocker.
+On `close --force`, stop task work immediately. Collect child summaries and save a paused checkpoint for unfinished work.
 Tell the main agent where to find all unfinished changes and which checks remain.

@@ -12,10 +12,13 @@ pub mod acp;
 pub mod anthropic_messages_provider;
 pub mod backend_utils;
 pub mod compliance;
+pub mod jev_provider;
 pub mod model_info;
 pub mod openai_provider;
 pub mod openai_responses_provider;
+pub mod qwen_jev_provider;
 pub mod workers_ai;
+pub mod workers_ai_decision;
 
 #[cfg(all(feature = "candle", not(target_family = "wasm")))]
 pub mod candle;

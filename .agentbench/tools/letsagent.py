@@ -34,7 +34,7 @@ def commands() -> argparse.ArgumentParser:
     group = parser.add_subparsers(dest="command", required=True)
     session = (os.getenv("CODEX_THREAD_ID") or os.getenv("CLAUDE_CODE_SESSION_ID")
                or os.getenv("ANTIGRAVITY_CONVERSATION_ID"))
-    for command in ("begin", "resume", "overtake", "status", "register", "checkpoint", "stop", "destroy"):
+    for command in ("begin", "resume", "overtake", "status", "register", "checkpoint", "close"):
         sub = group.add_parser(command)
         sub.add_argument("--workbench", required=True)
         sub.add_argument("--session", default=None if command == "overtake" else session)
@@ -72,10 +72,11 @@ def commands() -> argparse.ArgumentParser:
             sub.add_argument("--revision", type=int)
             sub.add_argument("--review-through", type=int)
             sub.add_argument("--remaining-work", choices=("ready", "blocked", "none"))
-        if command in ("stop", "destroy"):
+        if command == "close":
             sub.add_argument("--reason")
-        if command == "stop":
-            sub.add_argument("--verified", action="store_true", help="Confirm all workbench checks pass")
+            mode = sub.add_mutually_exclusive_group()
+            mode.add_argument("--verified", action="store_true", help="Confirm all workbench checks pass")
+            mode.add_argument("--force", action="store_true", help="Request immediate handover for unfinished work")
     lookup = group.add_parser("discover", help="Find the assigned checkout from master without changing files")
     lookup.add_argument("--workbench")
     lookup.add_argument("--begin", action="store_true", help="Locate a checkout for a new workbench")

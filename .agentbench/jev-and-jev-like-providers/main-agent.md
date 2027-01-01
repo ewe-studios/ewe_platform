@@ -1,0 +1,45 @@
+# main-agent
+
+Worktree: .worktrees/jev-and-jev-like-providers
+
+Workbench: jev-and-jev-like-providers
+
+## Assignment
+
+Coordinate jev-and-jev-like-providers.
+
+## 1 · active
+
+Initialize jev-and-jev-like-providers workbench, checks, and letsagent session in .worktrees/jev-and-jev-like-providers. Publish initial records and open a pull request to master next.
+
+## 2 · active
+
+Reviewed provider-research report for backends/foundation_ai. Ready to discuss goal and scope with the owner.
+
+## 3 · active
+
+Reviewed trait-fit-research analysis. Ready to present architectural recommendation to the owner.
+
+## 4 · active
+
+Reviewed adversarial-feature-review findings (4 Critical, 4 High, 4 Medium, 3 Low) and resolved all findings in GOAL.md, STORY.md, and features/01-jev-decision-provider.md. Waiting for platform-sizing-research.
+
+## 5 · active
+
+Reviewed platform sizing report and resolved all adversarial review findings for Story 01. Presenting Story 01 records and platform sizing to the owner for confirmation before implementation.
+
+## 6 · active
+
+Reviewed story01-jev-impl report. Launching fresh independent verification and telemetry worker story01-verify.
+
+## 7 · active
+
+Reviewed story01-verify PASS report. Ready to commit, push, and verify remote checkpoint for Story 01.
+
+## 8 · active
+
+Reviewed story01-parity-align report. Committing and pushing Story 01 now.
+
+## 9 · active
+
+Reviewed Story 02 results. Committing Story 02 and moving to Story 03 (local Qwen llamacpp decision provider).
