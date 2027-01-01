@@ -28,17 +28,20 @@ import Foundation
   private let actionTimeout: Duration
   private let onReply: (Data) -> Void
   private let onError: (String) -> Void
+  private let onRecovered: () -> Void
 
   public init(
     manager: ConnectionManager, endpoint: URL, handshakeTimeout: Duration = .seconds(60),
     actionTimeout: Duration? = nil, onReply: @escaping (Data) -> Void,
-    onError: @escaping (String) -> Void
+    onError: @escaping (String) -> Void,
+    onRecovered: @escaping () -> Void = {}
   ) throws {
     self.requestTag = try manager.nextTag()
     self.handshakeTimeout = handshakeTimeout
     self.actionTimeout = actionTimeout ?? handshakeTimeout
     self.onReply = onReply
     self.onError = onError
+    self.onRecovered = onRecovered
     handle = try manager.acquire("websocket", endpoint: endpoint, accept: { [weak self] in
       self?.accepts($0) ?? false
     }, onOpen: { [weak self] in
@@ -92,7 +95,10 @@ import Foundation
         return
       }
       stream = calls.status == .ok ? calls.streamId : nil
-      if stream != nil { finishReadiness(.success(())) }
+      if stream != nil {
+        finishReadiness(.success(()))
+        if initial == nil { onRecovered() }
+      }
       else { finishReadiness(.failure(ConnectionError.invalidEndpoint)) }
       initial?.resume(returning: bytes)
       return
@@ -175,6 +181,11 @@ import Foundation
         }
       }
     } onCancel: { Task { @MainActor in self.finish(reply, .failure(CancellationError())) } }
+  }
+
+  /// Restart the underlying managed WebSocket connection immediately after exhaustion.
+  public func retryNow() {
+    handle?.retryNow()
   }
 
   public func close() {

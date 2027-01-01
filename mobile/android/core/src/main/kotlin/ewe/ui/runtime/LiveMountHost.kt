@@ -4,6 +4,7 @@ import ewe.ui.LiveTransport
 
 fun interface Channel {
     fun send(bytes: ByteArray): Unit = throw java.io.IOException("Channel is read-only")
+    fun retryNow() {}
     fun close()
 }
 
@@ -99,6 +100,7 @@ class LiveMountHost(
                                 session = caps.streamId
                                 entry.resume = ::resume
                                 pending?.let { pending = null; resume(it) }
+                                store.notifyTransportRecovered()
                             }
                         }
                         connections.acquire(spec.transport, spec.endpoint, spec.shared, spec.keepAlive, owner = store,
@@ -113,6 +115,8 @@ class LiveMountHost(
                             onOpen = {
                                 if (socket && store.subscriptionReplay) {
                                     entry.channel?.let { it.send(SubscriptionFrames.hello(subscription)) } ?: run { needsHello = true }
+                                } else {
+                                    store.notifyTransportRecovered()
                                 }
                             }, onContext = ::context, receive = { bytes ->
                                 if (current()) {
