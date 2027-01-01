@@ -2,6 +2,7 @@
 
 use core::future::Future;
 use core::pin::Pin;
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use foundation_context::Ctx;
@@ -14,19 +15,69 @@ use crate::error::McpResult;
 /// Boxed, `Send` future returned by asynchronous MCP handlers.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-/// Static metadata describing a registered MCP tool.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Schema definition for a registered MCP tool, supporting compile-time and dynamic schemas.
+#[derive(Debug, Clone, PartialEq)]
+pub enum McpToolSchema {
+    /// Compile-time constant JSON Schema definition.
+    Static(&'static ConstSchema),
+    /// Runtime dynamic JSON Schema value.
+    Dynamic(Value),
+}
+
+/// Metadata describing a registered MCP tool.
+#[derive(Debug, Clone, PartialEq)]
 pub struct McpToolMeta {
     /// Unique tool name advertised in `tools/list` and invoked by `tools/call`.
-    pub name: &'static str,
+    pub name: Cow<'static, str>,
     /// Semantic version string of the tool contract.
-    pub version: &'static str,
+    pub version: Cow<'static, str>,
     /// Human-readable description of what the tool does.
-    pub description: &'static str,
-    /// Compile-time JSON Schema describing expected tool arguments.
-    pub input_schema: &'static ConstSchema,
-    /// Optional compile-time JSON Schema describing structured tool output.
-    pub output_schema: Option<&'static ConstSchema>,
+    pub description: Cow<'static, str>,
+    /// JSON Schema describing expected tool arguments.
+    pub input_schema: McpToolSchema,
+    /// Optional JSON Schema describing structured tool output.
+    pub output_schema: Option<McpToolSchema>,
+}
+
+impl McpToolMeta {
+    /// Creates zero-allocation metadata from static string slices and compile-time schemas.
+    #[must_use]
+    pub const fn new_static(
+        name: &'static str,
+        version: &'static str,
+        description: &'static str,
+        input_schema: &'static ConstSchema,
+        output_schema: Option<&'static ConstSchema>,
+    ) -> Self {
+        Self {
+            name: Cow::Borrowed(name),
+            version: Cow::Borrowed(version),
+            description: Cow::Borrowed(description),
+            input_schema: McpToolSchema::Static(input_schema),
+            output_schema: match output_schema {
+                Some(schema) => Some(McpToolSchema::Static(schema)),
+                None => None,
+            },
+        }
+    }
+
+    /// Creates owned metadata from runtime strings and dynamic JSON Schema values.
+    #[must_use]
+    pub fn new_dynamic(
+        name: impl Into<String>,
+        version: impl Into<String>,
+        description: impl Into<String>,
+        input_schema: Value,
+        output_schema: Option<Value>,
+    ) -> Self {
+        Self {
+            name: Cow::Owned(name.into()),
+            version: Cow::Owned(version.into()),
+            description: Cow::Owned(description.into()),
+            input_schema: McpToolSchema::Dynamic(input_schema),
+            output_schema: output_schema.map(McpToolSchema::Dynamic),
+        }
+    }
 }
 
 /// One typed content item returned inside [`McpToolOutput`] or resource/prompt responses.

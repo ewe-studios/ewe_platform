@@ -6,16 +6,15 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use foundation_auth::authorization::AuthDecision;
 use foundation_core::durable::promises::shared::PromisePayload;
 use foundation_mcp::{
-    BoxFuture, ConstSchema, Ctx, ErrorTrace, McpError, McpResult, McpServiceScope, McpTool,
+    BoxFuture, Ctx, ErrorTrace, McpContentBlock, McpError, McpResult, McpServiceScope, McpTool,
     McpToolMeta, McpToolOutput,
 };
 use serde_json::Value;
 
 use crate::agentic_v2::descriptor::{RegisteredToolAction, ToolActionRegistry, ToolDescriptor};
-
-static DEFAULT_DURABLE_INPUT_SCHEMA: ConstSchema = ConstSchema::object();
 
 /// Adapter exposing one `agentic_v2` durable tool action as an [`McpTool`].
 pub struct DurableActionMcpTool {
@@ -39,19 +38,36 @@ impl DurableActionMcpTool {
 
 impl McpTool for DurableActionMcpTool {
     fn meta(&self) -> McpToolMeta {
-        McpToolMeta {
-            name: "durable_action",
-            version: "1.0.0",
-            description: "Durable agentic_v2 tool action",
-            input_schema: &DEFAULT_DURABLE_INPUT_SCHEMA,
-            output_schema: None,
-        }
+        McpToolMeta::new_dynamic(
+            self.descriptor.action_name.clone(),
+            self.descriptor.version.clone(),
+            self.descriptor.description.clone(),
+            self.descriptor.schema.schema.clone(),
+            None,
+        )
     }
 
     fn call(&self, _ctx: Ctx, args: Value) -> BoxFuture<'_, McpResult<McpToolOutput>> {
         let action = Arc::clone(&self.action);
         let action_name = self.descriptor.action_name.clone();
+        let decision = self.descriptor.capability.decision.clone();
         Box::pin(async move {
+            match decision {
+                AuthDecision::Allow => {}
+                AuthDecision::Deny { reason } => {
+                    return Err(ErrorTrace::new(McpError::ToolExecution {
+                        tool: action_name,
+                        message: format!("authorization denied: {reason}"),
+                    }));
+                }
+                AuthDecision::RequireApproval { reason, .. } => {
+                    return Err(ErrorTrace::new(McpError::ToolExecution {
+                        tool: action_name,
+                        message: format!("approval required: {reason}"),
+                    }));
+                }
+            }
+
             let payload = PromisePayload::Json {
                 value: args,
                 metadata: BTreeMap::new(),
@@ -60,40 +76,114 @@ impl McpTool for DurableActionMcpTool {
                 let message = match err {
                     PromisePayload::Text { value, .. } => value,
                     PromisePayload::Json { value, .. } => value.to_string(),
-                    other => format!("{other:?}"),
+                    PromisePayload::Binary {
+                        data, content_type, ..
+                    } => format!(
+                        "binary error payload ({} bytes, content_type: {})",
+                        data.len(),
+                        content_type.as_deref().unwrap_or("application/octet-stream")
+                    ),
+                    PromisePayload::Protobuf { schema, data, .. } => {
+                        format!("protobuf error payload ({schema}, {} bytes)", data.len())
+                    }
+                    PromisePayload::Flatbuffers { schema, data, .. } => {
+                        format!("flatbuffers error payload ({schema}, {} bytes)", data.len())
+                    }
+                    PromisePayload::Arrow { schema, data, .. } => format!(
+                        "arrow error payload ({}, {} bytes)",
+                        schema.as_deref().unwrap_or("unnamed"),
+                        data.len()
+                    ),
                 };
                 ErrorTrace::new(McpError::ToolExecution {
-                    tool: action_name,
+                    tool: action_name.clone(),
                     message,
                 })
             })?;
 
             match result {
                 PromisePayload::Json { value, .. } => {
-                    let text = serde_json::to_string(&value).map_err(|err| {
-                        ErrorTrace::new(McpError::Serialization {
-                            message: format!("failed to serialize durable action output: {err}"),
-                        })
-                    })?;
+                    let text = value.to_string();
                     Ok(McpToolOutput::text(text).with_structured(value))
                 }
                 PromisePayload::Text { value, .. } => Ok(McpToolOutput::text(value)),
-                other => {
-                    let value = serde_json::to_value(&other).map_err(|err| {
-                        ErrorTrace::new(McpError::Serialization {
-                            message: format!("failed to encode durable action payload: {err}"),
-                        })
-                    })?;
-                    let text = serde_json::to_string(&value).map_err(|err| {
-                        ErrorTrace::new(McpError::Serialization {
-                            message: format!("failed to serialize durable action payload: {err}"),
-                        })
-                    })?;
-                    Ok(McpToolOutput::text(text).with_structured(value))
+                PromisePayload::Binary {
+                    data, content_type, ..
+                } => Ok(McpToolOutput {
+                    content: vec![McpContentBlock::Resource {
+                        uri: format!("durable://{action_name}/binary"),
+                        mime_type: content_type
+                            .or_else(|| Some(String::from("application/octet-stream"))),
+                        text: None,
+                        blob: Some(encode_base64(&data)),
+                    }],
+                    structured_content: None,
+                    is_error: false,
+                }),
+                PromisePayload::Protobuf { schema, data, .. } => Ok(McpToolOutput {
+                    content: vec![McpContentBlock::Resource {
+                        uri: format!("durable://{action_name}/protobuf/{schema}"),
+                        mime_type: Some(String::from("application/x-protobuf")),
+                        text: None,
+                        blob: Some(encode_base64(&data)),
+                    }],
+                    structured_content: None,
+                    is_error: false,
+                }),
+                PromisePayload::Flatbuffers { schema, data, .. } => Ok(McpToolOutput {
+                    content: vec![McpContentBlock::Resource {
+                        uri: format!("durable://{action_name}/flatbuffers/{schema}"),
+                        mime_type: Some(String::from("application/x-flatbuffers")),
+                        text: None,
+                        blob: Some(encode_base64(&data)),
+                    }],
+                    structured_content: None,
+                    is_error: false,
+                }),
+                PromisePayload::Arrow { schema, data, .. } => {
+                    let uri = match schema {
+                        Some(schema_name) => format!("durable://{action_name}/arrow/{schema_name}"),
+                        None => format!("durable://{action_name}/arrow"),
+                    };
+                    Ok(McpToolOutput {
+                        content: vec![McpContentBlock::Resource {
+                            uri,
+                            mime_type: Some(String::from("application/vnd.apache.arrow.stream")),
+                            text: None,
+                            blob: Some(encode_base64(&data)),
+                        }],
+                        structured_content: None,
+                        is_error: false,
+                    })
                 }
             }
         })
     }
+}
+
+/// Encodes raw bytes as standard RFC 4648 Base64 with `=` padding.
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0];
+        let b1 = if chunk.len() > 1 { chunk[1] } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] } else { 0 };
+
+        out.push(TABLE[(b0 >> 2) as usize] as char);
+        out.push(TABLE[(((b0 & 0x03) << 4) | (b1 >> 4)) as usize] as char);
+        if chunk.len() > 1 {
+            out.push(TABLE[(((b1 & 0x0F) << 2) | (b2 >> 6)) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if chunk.len() > 2 {
+            out.push(TABLE[(b2 & 0x3F) as usize] as char);
+        } else {
+            out.push('=');
+        }
+    }
+    out
 }
 
 impl ToolActionRegistry {
@@ -111,12 +201,8 @@ impl ToolActionRegistry {
             let Some(action) = self.action(&descriptor.action_name) else {
                 continue;
             };
-            let name = descriptor.action_name.clone();
-            let version = descriptor.version.clone();
-            let description = descriptor.description.clone();
-            let input_schema = descriptor.schema.schema.clone();
             let adapter = Arc::new(DurableActionMcpTool::new(descriptor, action));
-            scope.register_tool_with_schema(name, version, description, input_schema, None, adapter)?;
+            scope.register_tool(adapter)?;
             count += 1;
         }
         Ok(count)

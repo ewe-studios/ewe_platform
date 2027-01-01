@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 use crate::config::McpScopeConfig;
 use crate::error::{McpError, McpResult};
-use crate::tool::{McpTool, McpToolOutput};
+use crate::tool::{McpTool, McpToolOutput, McpToolSchema};
 
 const JSONRPC_INVALID_REQUEST: i64 = -32600;
 const JSONRPC_METHOD_NOT_FOUND: i64 = -32601;
@@ -43,6 +43,7 @@ struct RegisteredTool {
     input_schema_value: Value,
     output_schema_value: Option<Value>,
     validator: Validator,
+    output_validator: Option<Validator>,
 }
 
 /// In-memory registry and JSON-RPC 2.0 dispatcher for Model Context Protocol (MCP) tools.
@@ -77,70 +78,18 @@ impl McpServiceScope {
         &self.config
     }
 
-    /// Registers an [`McpTool`], validating its [`ConstSchema`](foundation_jsonschema::ConstSchema)
-    /// and caching a compiled [`Validator`].
+    /// Registers an [`McpTool`], validating its input and optional output schemas
+    /// and caching compiled [`Validator`] instances.
     ///
     /// # Errors
     ///
-    /// Returns [`McpError::InvalidSchema`] when the tool name is empty or its schema is invalid,
+    /// Returns [`McpError::InvalidSchema`] when the tool name is empty or a schema is invalid,
     /// or [`McpError::DuplicateTool`] when a tool with the same name is already registered.
     pub fn register_tool(&mut self, tool: Arc<dyn McpTool>) -> McpResult<&mut Self> {
         let meta = tool.meta();
-        if meta.name.trim().is_empty() {
-            return Err(ErrorTrace::new(McpError::InvalidSchema {
-                tool: String::from(meta.name),
-                message: String::from("tool name must not be empty"),
-            }));
-        }
-
-        meta.input_schema.validate_definition().map_err(|err| {
-            ErrorTrace::new(McpError::InvalidSchema {
-                tool: String::from(meta.name),
-                message: err.to_string(),
-            })
-        })?;
-        let input_schema_value = meta.input_schema.to_value_for_draft(Draft::Draft202012);
-
-        let output_schema_value = if let Some(output_schema) = meta.output_schema {
-            output_schema.validate_definition().map_err(|err| {
-                ErrorTrace::new(McpError::InvalidSchema {
-                    tool: String::from(meta.name),
-                    message: format!("invalid output schema: {err}"),
-                })
-            })?;
-            Some(output_schema.to_value_for_draft(Draft::Draft202012))
-        } else {
-            None
-        };
-
-        self.register_tool_with_schema(
-            meta.name,
-            meta.version,
-            meta.description,
-            input_schema_value,
-            output_schema_value,
-            tool,
-        )
-    }
-
-    /// Registers an [`McpTool`] with runtime metadata and a dynamic JSON Schema value.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`McpError::InvalidSchema`] when the tool name is empty or the schema does not
-    /// compile, or [`McpError::DuplicateTool`] when a tool with the same name is already present.
-    pub fn register_tool_with_schema(
-        &mut self,
-        name: impl Into<String>,
-        version: impl Into<String>,
-        description: impl Into<String>,
-        input_schema_value: Value,
-        output_schema_value: Option<Value>,
-        tool: Arc<dyn McpTool>,
-    ) -> McpResult<&mut Self> {
-        let name = name.into();
-        let version = version.into();
-        let description = description.into();
+        let name = meta.name.into_owned();
+        let version = meta.version.into_owned();
+        let description = meta.description.into_owned();
 
         if name.trim().is_empty() {
             return Err(ErrorTrace::new(McpError::InvalidSchema {
@@ -152,6 +101,33 @@ impl McpServiceScope {
             return Err(ErrorTrace::new(McpError::DuplicateTool { name }));
         }
 
+        let input_schema_value = match meta.input_schema {
+            McpToolSchema::Static(schema) => {
+                schema.validate_definition().map_err(|err| {
+                    ErrorTrace::new(McpError::InvalidSchema {
+                        tool: name.clone(),
+                        message: err.to_string(),
+                    })
+                })?;
+                schema.to_value_for_draft(Draft::Draft202012)
+            }
+            McpToolSchema::Dynamic(value) => value,
+        };
+
+        let output_schema_value = match meta.output_schema {
+            Some(McpToolSchema::Static(schema)) => {
+                schema.validate_definition().map_err(|err| {
+                    ErrorTrace::new(McpError::InvalidSchema {
+                        tool: name.clone(),
+                        message: format!("invalid output schema: {err}"),
+                    })
+                })?;
+                Some(schema.to_value_for_draft(Draft::Draft202012))
+            }
+            Some(McpToolSchema::Dynamic(value)) => Some(value),
+            None => None,
+        };
+
         let validator = ValidationOptions::new()
             .with_draft(Draft::Draft202012)
             .build(&input_schema_value)
@@ -162,17 +138,21 @@ impl McpServiceScope {
                 })
             })?;
 
-        if let Some(output_schema) = &output_schema_value {
-            let _ = ValidationOptions::new()
-                .with_draft(Draft::Draft202012)
-                .build(output_schema)
-                .map_err(|err| {
-                    ErrorTrace::new(McpError::InvalidSchema {
-                        tool: name.clone(),
-                        message: format!("invalid output schema: {err}"),
-                    })
-                })?;
-        }
+        let output_validator = if let Some(output_schema) = &output_schema_value {
+            Some(
+                ValidationOptions::new()
+                    .with_draft(Draft::Draft202012)
+                    .build(output_schema)
+                    .map_err(|err| {
+                        ErrorTrace::new(McpError::InvalidSchema {
+                            tool: name.clone(),
+                            message: format!("invalid output schema: {err}"),
+                        })
+                    })?,
+            )
+        } else {
+            None
+        };
 
         tracing::debug!(
             tool = name.as_str(),
@@ -189,6 +169,7 @@ impl McpServiceScope {
                 input_schema_value,
                 output_schema_value,
                 validator,
+                output_validator,
             }),
         );
 
@@ -445,6 +426,22 @@ impl McpServiceScope {
 
         match entry.tool.call(ctx, arguments).await {
             Ok(output) => {
+                if !output.is_error {
+                    if let (Some(output_validator), Some(structured)) =
+                        (&entry.output_validator, &output.structured_content)
+                    {
+                        let output_errors: Vec<String> = output_validator
+                            .iter_errors(structured)
+                            .map(|err| err.to_string())
+                            .collect();
+                        if !output_errors.is_empty() {
+                            return Err(ErrorTrace::new(McpError::InvalidOutput {
+                                tool: name,
+                                message: output_errors.join("; "),
+                            }));
+                        }
+                    }
+                }
                 let encoded = serde_json::to_value(output).map_err(|err| {
                     ErrorTrace::new(McpError::Serialization {
                         message: format!("failed to serialize tool output: {err}"),
