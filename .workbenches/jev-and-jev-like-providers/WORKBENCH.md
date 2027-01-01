@@ -1,7 +1,7 @@
 ---
 workbench: jev-and-jev-like-providers
 created: 2026-12-31
-status: active
+status: completed
 stack: [rust]
 ---
 
@@ -17,7 +17,11 @@ See [GOAL.md](GOAL.md).
 | Step | Unit | Kind | Depends on | Checks |
 | --- | --- | --- | --- | --- |
 | 01 | Map the feature matrix | task | - | 01-feature-map |
-| 02 | Evaluate state with the TypeSafe Jev decision provider | story | 01 | 10-stack-rust, story checks 01-03 |
+| 02 | Story 01: TypeSafe Jev decision provider | story | 01 | 10-stack-rust, story checks 01-03 |
+| 03 | Story 02: Cloudflare Clef and Qwen HTTP decision providers | story | 02 | 10-stack-rust, story checks 01-03 |
+| 04 | Story 03: Local Qwen `llama.cpp` decision provider | story | 03 | 10-stack-rust, story checks 01-03 |
+| 05 | Story 04: `agentic_v2` and `foundation_ai_agentrpc` decision support | story | 04 | 10-stack-rust, story checks 01-03 |
+| 06 | Story 05: `ewe_sandbox` deployment manifests, Cloudflare `Binding::Ai`, and guide | story | 05 | 10-stack-rust, story checks 01-03 |
 
 Update this table when the order changes. The coordinator runs the first unit whose prerequisites are complete.
 
@@ -65,7 +69,7 @@ Valtron (confirmed by the owner on 2027-01-01; matches `backends/foundation_ai`)
 
 ## Current focus
 
-Story 01 (`01-jev-decision-provider`): feature written and under fresh adversarial review and owner review.
+Stories 01 through 05 are implemented, verified, and awaiting owner close confirmation.
 
 ## Notes
 

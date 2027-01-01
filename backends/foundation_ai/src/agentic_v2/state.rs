@@ -164,6 +164,9 @@ pub struct ConversationSpec {
     pub model: ModelId,
     /// Optional model identifier for inline memory distillation.
     pub memory_model: Option<ModelId>,
+    /// Optional decision model identifier for System One decision steps.
+    #[serde(default)]
+    pub decision_model: Option<ModelId>,
     /// System prompt stored inline or by CAS document reference.
     pub system_prompt_doc: PromiseDocument,
     /// Exact validated tool descriptors granted to this conversation.
@@ -199,6 +202,7 @@ impl ConversationSpec {
             parent_conversation_id: None,
             model: model.into(),
             memory_model: None,
+            decision_model: None,
             system_prompt_doc: PromiseDocument::None,
             granted_tools: Vec::new(),
             vfs_scope: None,
@@ -218,6 +222,7 @@ pub struct ConversationSpecBuilder {
     parent_conversation_id: Option<String>,
     model: ModelId,
     memory_model: Option<ModelId>,
+    decision_model: Option<ModelId>,
     system_prompt_doc: PromiseDocument,
     granted_tools: Vec<ToolDescriptor>,
     vfs_scope: Option<String>,
@@ -276,6 +281,20 @@ impl ConversationSpecBuilder {
         self
     }
 
+    /// Sets the optional decision model identifier used for System One decision steps.
+    #[must_use]
+    pub fn decision_model(mut self, decision_model: impl Into<ModelId>) -> Self {
+        self.decision_model = Some(decision_model.into());
+        self
+    }
+
+    /// Sets the optional decision model identifier used for System One decision steps.
+    #[must_use]
+    pub fn with_decision_model(mut self, decision_model: impl Into<ModelId>) -> Self {
+        self.decision_model = Some(decision_model.into());
+        self
+    }
+
     /// Overrides the configured [`TurnDeadlinesConfig`].
     #[must_use]
     pub const fn with_deadlines(mut self, deadlines: TurnDeadlinesConfig) -> Self {
@@ -307,6 +326,7 @@ impl ConversationSpecBuilder {
             parent_conversation_id: self.parent_conversation_id,
             model: self.model,
             memory_model: self.memory_model,
+            decision_model: self.decision_model,
             system_prompt_doc: self.system_prompt_doc,
             granted_tools: self.granted_tools,
             vfs_scope: self.vfs_scope,
@@ -341,6 +361,9 @@ pub struct ConversationState {
     pub model: ModelId,
     /// Optional model identifier for inline memory distillation.
     pub memory_model: Option<ModelId>,
+    /// Optional decision model identifier for System One decision steps.
+    #[serde(default)]
+    pub decision_model: Option<ModelId>,
     /// System prompt stored inline or by CAS document reference.
     pub system_prompt_doc: PromiseDocument,
     /// Exact validated tool descriptors granted to this conversation.
@@ -643,6 +666,9 @@ pub struct SubAgentSpawnSpec {
     pub child_conversation_id: Option<String>,
     /// Model identifier for the child sub-agent.
     pub model: ModelId,
+    /// Optional decision model identifier for the child sub-agent (must not escalate).
+    #[serde(default)]
+    pub decision_model: Option<ModelId>,
     /// Child system prompt stored inline or by CAS reference.
     pub system_prompt_doc: PromiseDocument,
     /// Exact validated tool descriptors granted to the sub-agent (empty = answer-only).
@@ -660,6 +686,7 @@ impl SubAgentSpawnSpec {
         SubAgentSpawnSpecBuilder {
             child_conversation_id: None,
             model: model.into(),
+            decision_model: None,
             system_prompt_doc: PromiseDocument::None,
             granted_tools: Vec::new(),
             vfs_scope: None,
@@ -673,6 +700,7 @@ impl SubAgentSpawnSpec {
 pub struct SubAgentSpawnSpecBuilder {
     child_conversation_id: Option<String>,
     model: ModelId,
+    decision_model: Option<ModelId>,
     system_prompt_doc: PromiseDocument,
     granted_tools: Vec<ToolDescriptor>,
     vfs_scope: Option<String>,
@@ -684,6 +712,13 @@ impl SubAgentSpawnSpecBuilder {
     #[must_use]
     pub fn with_id(mut self, id: impl Into<String>) -> Self {
         self.child_conversation_id = Some(id.into());
+        self
+    }
+
+    /// Sets the optional decision model identifier for the child sub-agent.
+    #[must_use]
+    pub fn decision_model(mut self, decision_model: impl Into<ModelId>) -> Self {
+        self.decision_model = Some(decision_model.into());
         self
     }
 
@@ -721,6 +756,7 @@ impl SubAgentSpawnSpecBuilder {
         SubAgentSpawnSpec {
             child_conversation_id: self.child_conversation_id,
             model: self.model,
+            decision_model: self.decision_model,
             system_prompt_doc: self.system_prompt_doc,
             granted_tools: self.granted_tools,
             vfs_scope: self.vfs_scope,

@@ -36,6 +36,7 @@ fn single_noul_request() -> DecisionRequest {
 fn limits_defaults_are_valid_and_zero_or_invalid_tolerance_rejected() {
     let defaults = DecisionProviderLimits::default();
     assert!(defaults.validate().is_ok());
+    assert_eq!(defaults.max_asset_bytes, 16 * 1024 * 1024);
 
     assert!(DecisionProviderLimits::default()
         .with_request_timeout_ms(0)

@@ -154,6 +154,7 @@ pub fn local_http_client(base_url: &str, limits: &DecisionProviderLimits) -> Dyn
 }
 
 /// Build a ready `JevDecisionProvider` pointing at `base_url`.
+#[must_use]
 pub fn configured_jev_provider(
     base_url: &str,
     api_key: Option<&str>,

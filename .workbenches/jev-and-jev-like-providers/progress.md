@@ -4,22 +4,26 @@ Updated: 2027-01-01
 
 ## Active unit
 
-story-02 (`02-cloudflare-clef-and-qwen-http-providers`)
+All planned stories (01 through 05) are complete and verified.
 
 ## Current step
 
-Story 02 is implemented and verified (`03-scenario-parity` 0 problems, `fmt`/`clippy -D warnings`/`testing-mock` exit 0, 15 live tests passed).
-Committing and pushing Story 02, then starting Story 03 (`03-local-qwen-llamacpp-decision-provider`).
+Story 05 (`05-ewe-sandbox-deployment-and-guides`) is complete and verified.
+Committing and pushing Story 05, verifying remote state, and reporting the full delivery to the owner.
 
 ## Done
 
-- Story 01 (`01-jev-decision-provider`): delivered and verified (`834b6cf843c9e5bf5510030246d7cb20c0dc545f`).
-- Story 02 (`02-cloudflare-clef-and-qwen-http-providers`): implemented `WorkersAiClefProvider`, `BindingClefProvider` + `ClefBindingInput`, `QwenJevProvider`, `MockDecisionProvider` (`testing-mock`), 9 acceptance tests, and 6 unit tests.
+- Story 01 (`834b6cf8`): `DecisionProvider`, `DecisionModel`, `DecisionRouter`, `JevDecisionProvider`.
+- Story 02 (`b47d097f`): Cloudflare Workers AI Clef (HTTP and typed `AiBinding`), `QwenJevProvider`, `MockDecisionProvider`.
+- Story 03 (`aedb3063`): Local Qwen `llamacpp` decision provider + `#[path]` removal.
+- Wire parity + live TypeSafe SystemOne API verification (`058e4ca0`): `jev-1.14.0` text + 320x320 PNG image live tests passed.
+- Live Qwen2.5-1.5B-Instruct GGUF verification + 3 native `llamacpp.rs` bug fixes (`332ed903`).
+- Story 04 (`91c95791`): `agentic_v2` decision support, `foundation_ai_agentrpc` `Decide` RPC + catalogs, and `foundation_ai_agentrpc_dst` DST tests (0 warnings, 5 acceptance + 7 DST tests passed).
+- Story 05: `foundation_sandbox` `PresetStartup` decision manifest validation, `foundation_ai_agentrpc` `ServeModel` and Cloudflare `Binding::Ai` plan wiring, `decision_deployment_acceptance` (4 tests), `decision_deploy_plan_tests` (6 tests), and `how-to-deploy-decision-models.md` user guide.
 
 ## Next
 
-- Commit, push, and verify Story 02 remote checkpoint.
-- Start Story 03 (`03-local-qwen-llamacpp-decision-provider`) with `tools/llama.cpp` validation.
+- Ask the owner whether to close the stories and workbench with `letsagent story close` and `letsagent close`.
 
 ## Blockers
 
@@ -27,6 +31,6 @@ Committing and pushing Story 02, then starting Story 03 (`03-local-qwen-llamacpp
 
 ## Last check report
 
-- Check: story02-clef-qwen-impl
+- Check: story05-sandbox-deploy-impl
 - Result: pass
-- Evidence: `03-scenario-parity` (0 problems), `fmt` (0), `clippy -D warnings` (0), `testing-mock` check (0), 15 live tests passed (9 acceptance, 6 unit).
+- Evidence: `03-scenario-parity` across all 5 feature files (`0 problems`), `fmt` (0), `clippy -D warnings` (0 on `foundation_sandbox` and `foundation_ai_agentrpc`), 4 `foundation_sandbox` acceptance tests + 6 `foundation_ai_agentrpc` deployment plan tests passed.

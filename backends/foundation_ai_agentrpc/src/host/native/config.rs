@@ -20,7 +20,7 @@ use foundation_compact::Duration;
 use foundation_http::native::server::ServerConfig;
 
 use crate::core::config::{EnrollConfig, RegistryConfig, TurnLimits};
-use crate::core::model::ModelCatalog;
+use crate::core::model::{DecisionCatalog, ModelCatalog};
 use crate::model::ModelSource;
 
 /// The environment variable that overrides the bootstrap signing key.
@@ -151,6 +151,8 @@ pub struct NativeHostConfig {
     /// A ready catalog. `None`: the host builds a `LocalCatalog` from
     /// `models`. A test uses this field to inject a scripted catalog.
     pub catalog: Option<Arc<dyn ModelCatalog>>,
+    /// A ready System One decision catalog for `AgentService::Decide`.
+    pub decision_catalog: Option<Arc<dyn DecisionCatalog>>,
     /// Load every model at start, so the first `CreateInstance` does not wait.
     /// Default true.
     pub preload: bool,
@@ -208,6 +210,7 @@ impl std::fmt::Debug for NativeHostConfig {
             .field("state_dir", &self.state_dir)
             .field("models", &self.models)
             .field("catalog", &self.catalog.is_some())
+            .field("decision_catalog", &self.decision_catalog.is_some())
             .field("preload", &self.preload)
             .field("security", &self.security)
             .field("public_url", &self.public_url)
@@ -243,6 +246,7 @@ impl Default for NativeHostConfig {
                 .unwrap_or_else(|_| PathBuf::from(".ewe").join("agent-rpc")),
             models: Vec::new(),
             catalog: None,
+            decision_catalog: None,
             preload: true,
             security: NativeSecurity::default(),
             ingress_http1: false,
@@ -305,6 +309,13 @@ impl NativeHostConfig {
     #[must_use]
     pub fn with_catalog(mut self, catalog: Arc<dyn ModelCatalog>) -> Self {
         self.catalog = Some(catalog);
+        self
+    }
+
+    /// Use a ready System One decision catalog for `AgentService::Decide`.
+    #[must_use]
+    pub fn with_decision_catalog(mut self, decision_catalog: Arc<dyn DecisionCatalog>) -> Self {
+        self.decision_catalog = Some(decision_catalog);
         self
     }
 

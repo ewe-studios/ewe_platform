@@ -37,7 +37,16 @@ pub const JEV_DEFAULT_BASE_URL: &str = "https://api.typesafe.ai";
 pub const JEV_PROVIDER_ID: &str = "typesafe-jev";
 
 /// Default `TypeSafe` AI Jev decision model identifier.
-pub const JEV_DEFAULT_MODEL: &str = "jev-1";
+pub const JEV_DEFAULT_MODEL: &str = "jev-latest";
+
+/// Default `TypeSafe` AI Jev decision models served by [`JevDecisionProvider`].
+pub const JEV_DEFAULT_MODELS: &[&str] = &[
+    JEV_DEFAULT_MODEL,
+    "jev-1.14.0",
+    "jev-1.13.0",
+    "jev-preview",
+    "jev-1",
+];
 
 // ============================================================================
 // Configuration
@@ -67,8 +76,31 @@ impl Clone for JevConfig {
             limits: self.limits.clone(),
             danger_zone_long_context: self.danger_zone_long_context,
             models: self.models.clone(),
-            auth_credential: None,
+            auth_credential: self.auth_credential.as_ref().map(clone_auth_credential),
         }
+    }
+}
+
+fn clone_auth_credential(cred: &AuthCredential) -> AuthCredential {
+    match cred {
+        AuthCredential::OAuth(oauth) => AuthCredential::OAuth(oauth.clone()),
+        AuthCredential::SecretOnly(secret) => AuthCredential::SecretOnly(secret.clone()),
+        AuthCredential::EmailAuth { email } => AuthCredential::EmailAuth {
+            email: email.clone(),
+        },
+        AuthCredential::UsernameAndPassword { username, password } => {
+            AuthCredential::UsernameAndPassword {
+                username: username.clone(),
+                password: password.clone(),
+            }
+        }
+        AuthCredential::ClientSecret {
+            client_id,
+            client_secret,
+        } => AuthCredential::ClientSecret {
+            client_id: client_id.clone(),
+            client_secret: client_secret.clone(),
+        },
     }
 }
 
@@ -91,7 +123,10 @@ impl Default for JevConfig {
             api_key: None,
             limits: DecisionProviderLimits::default(),
             danger_zone_long_context: false,
-            models: vec![String::from(JEV_DEFAULT_MODEL)],
+            models: JEV_DEFAULT_MODELS
+                .iter()
+                .map(|s| (*s).to_string())
+                .collect(),
             auth_credential: None,
         }
     }
@@ -346,6 +381,13 @@ impl DecisionProvider for JevDecisionProvider {
                     .preserve_auth_on_redirect(false)
                     .build(),
             );
+        }
+
+        #[cfg(target_family = "wasm")]
+        if self.client.is_none() {
+            return Err(DecisionError::Validation(
+                "HTTP client must be provided on wasm targets".to_string(),
+            ));
         }
 
         tracing::info!(
@@ -653,8 +695,18 @@ struct WireJevRequest {
 
 #[derive(Serialize)]
 struct WireJevAsset {
+    #[serde(rename = "type")]
+    asset_type: &'static str,
     format: String,
-    data: String,
+    data_base64: String,
+}
+
+#[derive(Serialize)]
+struct WireNoulCriteria {
+    #[serde(rename = "true", skip_serializing_if = "Option::is_none")]
+    true_criterion: Option<String>,
+    #[serde(rename = "false", skip_serializing_if = "Option::is_none")]
+    false_criterion: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -662,10 +714,8 @@ struct WireJevAsset {
 enum WireJevQuestion {
     Noul {
         instructions: String,
-        #[serde(rename = "true", skip_serializing_if = "Option::is_none")]
-        true_criterion: Option<String>,
-        #[serde(rename = "false", skip_serializing_if = "Option::is_none")]
-        false_criterion: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        criteria: Option<WireNoulCriteria>,
     },
     Choice {
         instructions: String,
@@ -696,8 +746,9 @@ fn build_wire_request(
         assets.insert(
             key.clone(),
             WireJevAsset {
+                asset_type: "image",
                 format: asset.format.as_str().to_string(),
-                data: encoded,
+                data_base64: encoded,
             },
         );
     }
@@ -709,11 +760,20 @@ fn build_wire_request(
                 instructions,
                 true_criterion,
                 false_criterion,
-            } => WireJevQuestion::Noul {
-                instructions: instructions.clone(),
-                true_criterion: true_criterion.clone(),
-                false_criterion: false_criterion.clone(),
-            },
+            } => {
+                let criteria = if true_criterion.is_none() && false_criterion.is_none() {
+                    None
+                } else {
+                    Some(WireNoulCriteria {
+                        true_criterion: true_criterion.clone(),
+                        false_criterion: false_criterion.clone(),
+                    })
+                };
+                WireJevQuestion::Noul {
+                    instructions: instructions.clone(),
+                    criteria,
+                }
+            }
             DecisionQuestion::Choice {
                 instructions,
                 criteria,
@@ -748,13 +808,14 @@ struct WireJevResponse {
     model: String,
     answers: BTreeMap<String, WireJevAnswer>,
     #[serde(default)]
-    usage: WireJevUsage,
+    usage: Option<WireJevUsage>,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 enum WireJevAnswer {
     Noul {
+        #[serde(rename = "noul", alias = "probability")]
         probability: f64,
     },
     Choice {
@@ -769,8 +830,10 @@ enum WireJevAnswer {
         probabilities: BTreeMap<String, f64>,
     },
     Box {
+        #[serde(rename = "box", alias = "bbox")]
         bbox: DecisionBox,
-        confidence: f64,
+        #[serde(default)]
+        confidence: Option<f64>,
     },
 }
 
@@ -778,18 +841,19 @@ enum WireJevAnswer {
 #[allow(clippy::struct_field_names)]
 struct WireJevUsage {
     #[serde(default)]
-    input_tokens: f64,
+    input_tokens: Option<u64>,
     #[serde(default)]
-    output_tokens: f64,
+    output_tokens: Option<u64>,
     #[serde(default)]
-    cache_read_tokens: f64,
+    cache_read_tokens: Option<u64>,
     #[serde(default)]
-    cache_write_tokens: f64,
+    cache_write_tokens: Option<u64>,
     #[serde(default)]
-    total_tokens: f64,
+    total_tokens: Option<u64>,
 }
 
 impl WireJevResponse {
+    #[allow(clippy::cast_precision_loss)]
     fn into_domain(self) -> DecisionResponse {
         let answers = self
             .answers
@@ -825,19 +889,22 @@ impl WireJevResponse {
             })
             .collect();
 
-        let total_tokens = if self.usage.total_tokens == 0.0
-            && (self.usage.input_tokens > 0.0 || self.usage.output_tokens > 0.0)
-        {
-            self.usage.input_tokens + self.usage.output_tokens
-        } else {
-            self.usage.total_tokens
+        let raw_usage = self.usage.unwrap_or_default();
+        let input = raw_usage.input_tokens.unwrap_or(0) as f64;
+        let output = raw_usage.output_tokens.unwrap_or(0) as f64;
+        let cache_read = raw_usage.cache_read_tokens.unwrap_or(0) as f64;
+        let cache_write = raw_usage.cache_write_tokens.unwrap_or(0) as f64;
+        let total_tokens = match raw_usage.total_tokens {
+            Some(total) if total > 0 => total as f64,
+            _ if input > 0.0 || output > 0.0 => input + output,
+            _ => 0.0,
         };
 
         let usage = UsageReport {
-            input: self.usage.input_tokens,
-            output: self.usage.output_tokens,
-            cache_read: self.usage.cache_read_tokens,
-            cache_write: self.usage.cache_write_tokens,
+            input,
+            output,
+            cache_read,
+            cache_write,
             total_tokens,
             cost: UsageCosting::zero(CostStatus::Actual),
         };

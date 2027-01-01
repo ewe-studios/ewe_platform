@@ -128,6 +128,8 @@ pub struct AgentRpcConfig {
     pub port: u16,
     /// The native agent-rpc container. `None` skips the container deployment.
     pub container: Option<ContainerConfig>,
+    /// Optional Cloudflare Workers AI binding name for Clef decision models.
+    pub ai_binding: Option<String>,
 }
 
 impl Default for AgentRpcConfig {
@@ -146,6 +148,7 @@ impl Default for AgentRpcConfig {
             routes: Vec::new(),
             port: crate::core::config::DEFAULT_AGENT_RPC_PORT,
             container: Some(ContainerConfig::default()),
+            ai_binding: None,
         }
     }
 }
@@ -159,6 +162,13 @@ impl AgentRpcConfig {
             worker_main: worker_main.into(),
             ..Self::default()
         }
+    }
+
+    /// Set the Cloudflare Workers AI binding name for Clef decision models.
+    #[must_use]
+    pub fn with_ai_binding(mut self, name: impl Into<String>) -> Self {
+        self.ai_binding = Some(name.into());
+        self
     }
 
     /// The secrets of the plan, one for each unique name.
@@ -227,6 +237,18 @@ pub fn agent_rpc_plan(config: &AgentRpcConfig) -> AgentRpcResult<DeploymentPlan>
         bindings.push(Binding::R2 {
             name: ARCHIVE_BINDING.to_string(),
             bucket_name: bucket.clone(),
+        });
+    }
+    if let Some(ai_binding) = config.ai_binding.as_ref() {
+        let trimmed = ai_binding.trim();
+        if trimmed.is_empty() {
+            return Err(AgentRpcError::Config(
+                "ai_binding must not be blank when configured".into(),
+            )
+            .into());
+        }
+        bindings.push(Binding::Ai {
+            name: trimmed.to_string(),
         });
     }
 

@@ -266,7 +266,7 @@ pub(crate) mod dsl {
         #[track_caller]
         pub(crate) fn and_i_receive_a_ready_decision_model_for_that_model_identifier(&self) {
             let obs = self.discovery.as_ref().expect("discovery observation");
-            assert_eq!(obs.selected_model_name, "jev-1");
+            assert_eq!(obs.selected_model_name, "jev-latest");
         }
 
         #[track_caller]
@@ -293,7 +293,7 @@ pub(crate) mod dsl {
         #[track_caller]
         pub(crate) fn then_the_router_returns_the_matching_decision_model(&self) {
             let obs = self.routing.as_ref().expect("routing observation");
-            assert_eq!(obs.decision_model_name, "jev-1");
+            assert_eq!(obs.decision_model_name, "jev-latest");
         }
 
         #[track_caller]
@@ -317,7 +317,7 @@ pub(crate) mod dsl {
         #[track_caller]
         pub(crate) fn then_the_decision_router_returns_the_jev_decision_model(&self) {
             let obs = self.routing.as_ref().expect("routing observation");
-            assert_eq!(obs.decision_model_name, "jev-1");
+            assert_eq!(obs.decision_model_name, "jev-latest");
         }
 
         #[track_caller]
@@ -429,7 +429,7 @@ pub(crate) mod dsl {
         ) {
             let obs = self.multi.as_ref().expect("multi-question observation");
             assert!(obs.usage_non_negative);
-            assert_eq!(obs.model_name, "jev-1");
+            assert_eq!(obs.model_name, "jev-latest");
         }
 
         #[track_caller]
@@ -1308,9 +1308,9 @@ mod jev_native_driver {
 
         async fn evaluate_noul_choice_and_score(&mut self) -> MultiQuestionObservation {
             let body = serde_json::json!({
-                "model": "jev-1",
+                "model": "jev-latest",
                 "answers": {
-                    "is_billing": { "type": "noul", "probability": 0.94 },
+                    "is_billing": { "type": "noul", "noul": 0.94 },
                     "category": {
                         "type": "choice",
                         "choice": "billing",
@@ -1399,7 +1399,7 @@ mod jev_native_driver {
 
         async fn evaluate_choice_against_structured_state(&mut self) -> SingleAnswerObservation {
             let body = serde_json::json!({
-                "model": "jev-1",
+                "model": "jev-latest",
                 "answers": {
                     "action": {
                         "type": "choice",
@@ -1442,11 +1442,11 @@ mod jev_native_driver {
 
         async fn evaluate_box_question(&mut self) -> SingleAnswerObservation {
             let body = serde_json::json!({
-                "model": "jev-1",
+                "model": "jev-latest",
                 "answers": {
                     "submit_btn": {
                         "type": "box",
-                        "bbox": { "left": 0.12, "top": 0.25, "right": 0.48, "bottom": 0.62 },
+                        "box": { "left": 0.12, "top": 0.25, "right": 0.48, "bottom": 0.62 },
                         "confidence": 0.93
                     }
                 },
@@ -1472,8 +1472,7 @@ mod jev_native_driver {
                         && bbox.top >= 0.0
                         && bbox.top < bbox.bottom
                         && bbox.bottom <= 1.0
-                        && confidence.is_finite()
-                        && (0.0..=1.0).contains(confidence)
+                        && confidence.is_none_or(|c| c.is_finite() && (0.0..=1.0).contains(&c))
             );
             SingleAnswerObservation {
                 image_mode_enabled: outcome.danger_zone_images_header.as_deref() == Some("true"),
@@ -1490,9 +1489,9 @@ mod jev_native_driver {
 
         async fn evaluate_noul_against_image_state(&mut self) -> SingleAnswerObservation {
             let body = serde_json::json!({
-                "model": "jev-1",
+                "model": "jev-latest",
                 "answers": {
-                    "has_error_banner": { "type": "noul", "probability": 0.81 }
+                    "has_error_banner": { "type": "noul", "noul": 0.81 }
                 },
                 "usage": { "input_tokens": 220, "output_tokens": 6, "total_tokens": 226 }
             });
@@ -1826,7 +1825,7 @@ mod jev_native_driver {
                     let small_limit =
                         DecisionProviderLimits::default().with_max_response_body_bytes(32);
                     let large_ok = format!(
-                        r#"{{"model":"jev-1","answers":{{"is_billing":{{"type":"noul","probability":0.5}}}},"padding":"{}"}}"#,
+                        r#"{{"model":"jev-latest","answers":{{"is_billing":{{"type":"noul","noul":0.5}}}},"padding":"{}"}}"#,
                         "x".repeat(512)
                     )
                     .into_bytes();
@@ -1871,7 +1870,7 @@ mod jev_native_driver {
                         (
                             simple_noul_request(),
                             serde_json::to_vec(&serde_json::json!({
-                                "model": "jev-1",
+                                "model": "jev-latest",
                                 "answers": {},
                                 "usage": { "input_tokens": 1, "output_tokens": 1, "total_tokens": 2 }
                             }))
@@ -1881,10 +1880,10 @@ mod jev_native_driver {
                         (
                             simple_noul_request(),
                             serde_json::to_vec(&serde_json::json!({
-                                "model": "jev-1",
+                                "model": "jev-latest",
                                 "answers": {
-                                    "is_billing": { "type": "noul", "probability": 0.5 },
-                                    "extra_q": { "type": "noul", "probability": 0.5 }
+                                    "is_billing": { "type": "noul", "noul": 0.5 },
+                                    "extra_q": { "type": "noul", "noul": 0.5 }
                                 },
                                 "usage": { "input_tokens": 1, "output_tokens": 1, "total_tokens": 2 }
                             }))
@@ -1894,7 +1893,7 @@ mod jev_native_driver {
                         (
                             simple_noul_request(),
                             serde_json::to_vec(&serde_json::json!({
-                                "model": "jev-1",
+                                "model": "jev-latest",
                                 "answers": {
                                     "is_billing": {
                                         "type": "choice",
@@ -1911,9 +1910,9 @@ mod jev_native_driver {
                         (
                             simple_noul_request(),
                             serde_json::to_vec(&serde_json::json!({
-                                "model": "jev-1",
+                                "model": "jev-latest",
                                 "answers": {
-                                    "is_billing": { "type": "noul", "probability": 1.5 }
+                                    "is_billing": { "type": "noul", "noul": 1.5 }
                                 },
                                 "usage": { "input_tokens": 1, "output_tokens": 1, "total_tokens": 2 }
                             }))
@@ -1923,7 +1922,7 @@ mod jev_native_driver {
                         (
                             Self::structured_state_request(),
                             serde_json::to_vec(&serde_json::json!({
-                                "model": "jev-1",
+                                "model": "jev-latest",
                                 "answers": {
                                     "action": {
                                         "type": "choice",
@@ -1940,11 +1939,11 @@ mod jev_native_driver {
                         (
                             Self::box_localization_request(),
                             serde_json::to_vec(&serde_json::json!({
-                                "model": "jev-1",
+                                "model": "jev-latest",
                                 "answers": {
                                     "submit_btn": {
                                         "type": "box",
-                                        "bbox": { "left": 0.7, "top": 0.2, "right": 0.3, "bottom": 0.8 },
+                                        "box": { "left": 0.7, "top": 0.2, "right": 0.3, "bottom": 0.8 },
                                         "confidence": 0.9
                                     }
                                 },

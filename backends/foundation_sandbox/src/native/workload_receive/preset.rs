@@ -22,9 +22,8 @@ pub struct WorkloadStartupSecrets(Arc<Resolve>);
 
 impl WorkloadStartupSecrets {
     /// Use the execution project's protected startup policy and secret files.
-    #[cfg(feature = "cli")]
     #[must_use]
-    pub(crate) fn project_files(
+    pub fn project_files(
         files: foundation_nativeapis::native::vfs::NativeFs,
         state: std::path::PathBuf,
         max_bytes: usize,
@@ -82,6 +81,7 @@ pub(super) async fn check(ctx: &Ctx, request: &WorkloadRequirements) -> SandboxR
     if let Some(program) = &expected.program {
         if preset.startup.port != program.port
             || preset.startup.model.is_some()
+            || !preset.startup.extra_model_secrets.is_empty()
             || preset.startup.ingress_secret.is_some()
         {
             return Err(invalid_preset(
@@ -141,7 +141,11 @@ pub(super) fn verify_base(
     }
 }
 
-pub(super) async fn environment(
+/// Resolve authorized startup secret environment pairs for a workload preset.
+///
+/// # Errors
+/// Returns an invalid spec, unconfigured host, or unauthorized error when a secret cannot be resolved.
+pub async fn environment(
     ctx: &Ctx,
     workload: SlaveName,
     startup: Option<&PresetStartup>,
@@ -153,6 +157,7 @@ pub(super) async fn environment(
         .model
         .iter()
         .map(|model| &model.reference)
+        .chain(startup.extra_model_secrets.iter())
         .chain(startup.ingress_secret.iter());
     if references.clone().next().is_none() {
         return Ok(Vec::new());
@@ -187,16 +192,16 @@ fn invalid_preset(reason: &str) -> foundation_errstacks::ErrorTrace<SandboxError
     .into()
 }
 
-#[cfg(feature = "cli")]
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StartupGrant {
     name: SlaveName,
     model: Option<crate::shared::preset_startup::ModelSecretScope>,
+    #[serde(default)]
+    extra_model_secrets: Vec<String>,
     ingress_secret: Option<String>,
 }
 
-#[cfg(feature = "cli")]
 async fn read_project_secret(
     files: &foundation_nativeapis::native::vfs::NativeFs,
     name: &SlaveName,
@@ -215,6 +220,7 @@ async fn read_project_secret(
         .ok_or_else(|| deny_policy("find an authorized workload name"))?;
     if matching.next().is_some()
         || grant.model != startup.model
+        || grant.extra_model_secrets != startup.extra_model_secrets
         || grant.ingress_secret != startup.ingress_secret
         || !valid_reference(reference)
     {
@@ -243,7 +249,6 @@ fn valid_reference(name: &str) -> bool {
             .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
-#[cfg(feature = "cli")]
 async fn read_owned(
     files: &foundation_nativeapis::native::vfs::NativeFs,
     path: String,
@@ -373,7 +378,6 @@ fn selected_digest(preset: &crate::shared::guest_deploy::WorkloadPreset) -> &str
     }
 }
 
-#[cfg(feature = "cli")]
 fn deny_policy(action: &str) -> SandboxError {
     tracing::debug!(action, "workload startup policy denied the request");
     SandboxError::Unauthorized

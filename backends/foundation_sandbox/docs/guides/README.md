@@ -19,6 +19,7 @@ downloads, driver requirements, and supported platforms are in the
 | [Forward a private control socket](hosts/how-to-forward-a-private-control-socket.md) | A Mac client used a private Secure Shell (SSH) forward to run and stop a Docker sandbox on Linux. |
 | [Deploy a workload to a named host](hosts/how-to-deploy-a-remote-workload.md) | Separate virtual filesystem roots check staged file digests. A physical Firecracker check used independent client and host directories on Linux. |
 | [Deploy the versioned agent preset](hosts/how-to-deploy-agent-rpc-preset.md) | Staged Docker and Firecracker images stream three model events through the authenticated service route. Both selectors and failed startup credential checks preserve the named service. A Cloudflare project task applies the catalog modules and pinned image through the project authority. |
+| [Deploy decision models with ewe_sandbox](how-to-deploy-decision-models.md) | [Decision deployment acceptance tests](../../tests/decision_deployment_acceptance.rs) and [agent-rpc decision plan tests](../../../foundation_ai_agentrpc/tests/decision_deploy_plan_tests.rs) verify `PresetStartup`, `ServeManifest`, and Cloudflare `Binding::Ai` plans across Linux, macOS, Windows, and Cloudflare targets. Live hosted rollout remains pending. |
 | [Report a changing router address](hosts/how-to-report-a-router-address.md) | The native Linux adapter queried Dark Tower’s gateway and validated the result against a controlled destination. |
 
 ## Local operations

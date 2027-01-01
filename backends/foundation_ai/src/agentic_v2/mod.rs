@@ -14,9 +14,9 @@ pub mod state;
 
 pub use actions::{
     register_builtin_agentic_v2_actions, BashExecAction, DistillMemory, FnToolAction,
-    GetOrCreateConversation, MemoryAction, MockToolAction, RunConversationTurn, RunModelStep,
-    SearchContextAction, SearchFileAction, ShedDiscoverAction, SpawnSubAgent, VfsEditAction,
-    VfsReadAction, VfsWriteAction,
+    GetOrCreateConversation, MemoryAction, MockToolAction, RunConversationTurn, RunDecisionStep,
+    RunModelStep, SearchContextAction, SearchFileAction, ShedDiscoverAction, SpawnSubAgent,
+    VfsEditAction, VfsReadAction, VfsWriteAction,
 };
 pub use context::{
     AgenticContext, AgenticContextBuilder, AgenticIoFuture, AgenticKvStore, AgenticStreamStore,

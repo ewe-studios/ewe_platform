@@ -869,7 +869,8 @@ mod clef_qwen_native_driver {
             match response.answers.get("submit_btn") {
                 Some(DecisionAnswer::Box { bbox, confidence }) => ClefHttpBoxObservation {
                     valid_box: bbox.validate().is_ok(),
-                    valid_confidence: confidence.is_finite() && (0.0..=1.0).contains(confidence),
+                    valid_confidence: confidence
+                        .is_none_or(|c| c.is_finite() && (0.0..=1.0).contains(&c)),
                 },
                 _ => ClefHttpBoxObservation {
                     valid_box: false,
@@ -1106,9 +1107,22 @@ mod clef_qwen_native_driver {
                 .expect("binding decision succeeds");
 
             let entries = recorded.lock().expect("lock recorded").clone();
+            let serialized = entries
+                .first()
+                .and_then(|(_, input)| serde_json::to_value(input).ok());
             let typed_input_received = entries.len() == 1
                 && entries[0].0 == "@cf/cloudflare/clef-flash"
-                && entries[0].1.questions.len() == 3;
+                && entries[0].1.questions.len() == 3
+                && serialized.as_ref().is_some_and(|val| {
+                    val["state"].is_string()
+                        && val.get("assets").is_none()
+                        && val["questions"].is_object()
+                        && val["questions"]["is_billing"]["type"] == "noul"
+                        && val["questions"]["queue"]["type"] == "choice"
+                        && val["questions"]["queue"]["criteria"].is_object()
+                        && val["questions"]["urgency"]["type"] == "score"
+                        && val["questions"]["urgency"]["criteria"].is_array()
+                });
             let all_three_verified = response.answers.len() == 3
                 && matches!(
                     response.answers.get("is_billing"),
@@ -1141,7 +1155,7 @@ mod clef_qwen_native_driver {
             let payload = serde_json::to_vec(&serde_json::json!({
                 "model": "qwen3-decision-8b",
                 "answers": {
-                    "is_billing": { "type": "noul", "probability": 0.96 },
+                    "is_billing": { "type": "noul", "noul": 0.96 },
                     "queue": {
                         "type": "choice",
                         "choice": "billing",
