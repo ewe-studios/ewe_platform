@@ -40,8 +40,8 @@ use crate::native::writer::{
     send_continue_100, send_method_not_allowed, send_not_found, send_text,
 };
 use crate::shared::middleware::{
-    apply_response_head_hooks, notify_response_complete, RequestAction, RequestMeta, ResponseHead,
-    ResponseMiddlewareHook, ResponseSummary,
+    apply_response_head_hooks, encode_in_memory_body, notify_response_complete, set_header_ci,
+    RequestAction, RequestMeta, ResponseHead, ResponseMiddlewareHook, ResponseSummary,
 };
 use crate::shared::serve::{ConnectionResult, ServeFuture, ServeOutcome};
 
@@ -52,9 +52,11 @@ use crate::shared::serve::{ConnectionResult, ServeFuture, ServeOutcome};
 enum MiddlewarePhaseOutcome {
     Continue {
         req: SimpleIncomingRequest,
+        req_ctx: Ctx,
     },
     ShortCircuit {
         req: SimpleIncomingRequest,
+        req_ctx: Ctx,
         response: SimpleOutgoingResponse,
         short_circuit_index: usize,
     },
@@ -104,6 +106,7 @@ enum HandlerState {
     /// [`ServeOutcome`] or the server drains.
     Awaiting {
         future: ServeFuture,
+        req_ctx: Ctx,
         should_close: bool,
         hook: Option<ResponseMiddlewareHook>,
         start: Instant,
@@ -904,9 +907,10 @@ impl ConnectionHandler {
         should_close: bool,
     ) -> Option<TaskStatus<(), ()>> {
         let start = self.ctx.clock().now();
+        let req_ctx = self.app.context().fork();
 
         if self.app.middleware_chain().is_empty() {
-            return self.dispatch_request(req, should_close, start, None);
+            return self.dispatch_request(req, req_ctx, should_close, start, None);
         }
 
         tracing::trace!(
@@ -922,11 +926,10 @@ impl ConnectionHandler {
         let alt_svc_h3_port = self.alt_svc_h3_port;
 
         let future: MiddlewareFuture = Box::pin(async move {
-            let ctx = app.context().clone();
             let mut req = req;
 
             for (idx, mw) in app.middleware_chain().iter().enumerate() {
-                match mw.on_request(&ctx, &mut req).await {
+                match mw.on_request(&req_ctx, &mut req).await {
                     RequestAction::Continue => {}
                     RequestAction::ShortCircuit(resp) => {
                         tracing::trace!(
@@ -936,6 +939,7 @@ impl ConnectionHandler {
                         );
                         return MiddlewarePhaseOutcome::ShortCircuit {
                             req,
+                            req_ctx,
                             response: resp,
                             short_circuit_index: idx,
                         };
@@ -980,7 +984,7 @@ impl ConnectionHandler {
                 }
             }
 
-            MiddlewarePhaseOutcome::Continue { req }
+            MiddlewarePhaseOutcome::Continue { req, req_ctx }
         });
 
         self.state = Some(HandlerState::Middleware {
@@ -1004,6 +1008,7 @@ impl ConnectionHandler {
             Poll::Ready(MiddlewarePhaseOutcome::Closed) => None,
             Poll::Ready(MiddlewarePhaseOutcome::ShortCircuit {
                 req,
+                req_ctx,
                 mut response,
                 short_circuit_index,
             }) => {
@@ -1012,14 +1017,51 @@ impl ConnectionHandler {
                     status: response.status.clone(),
                     headers: response.headers.clone(),
                 };
-                let _ = apply_response_head_hooks(
+                let encoder = apply_response_head_hooks(
                     &self.app.middleware_chain()[..short_circuit_index],
-                    self.app.context(),
+                    &req_ctx,
                     &req_meta,
                     &mut head,
                 );
                 response.status = head.status.clone();
                 response.headers = head.headers;
+
+                if let Some(enc) = encoder {
+                    let raw_body = match response.body.take() {
+                        Some(SendSafeBody::Text(s)) => s.into_bytes(),
+                        Some(SendSafeBody::Bytes(b)) => b,
+                        _ => Vec::new(),
+                    };
+                    match encode_in_memory_body(Some(enc), raw_body) {
+                        Ok(encoded) => {
+                            set_header_ci(
+                                &mut response.headers,
+                                "Content-Length",
+                                encoded.len().to_string(),
+                            );
+                            response.body = Some(SendSafeBody::Bytes(encoded));
+                        }
+                        Err(err) => {
+                            tracing::error!(
+                                client_ip = %self.client_ip,
+                                err = %err,
+                                "ShortCircuit: failed to encode response body"
+                            );
+                            let elapsed_ms = self.elapsed_ms_since(start);
+                            notify_response_complete(
+                                self.app.middleware_chain(),
+                                &req_ctx,
+                                &ResponseSummary {
+                                    status: head.status,
+                                    bytes_written: 0,
+                                    elapsed_ms,
+                                    error: Some(err.to_string()),
+                                },
+                            );
+                            return None;
+                        }
+                    }
+                }
 
                 let should_close = should_close || body_left_unread(&req);
                 if should_close {
@@ -1044,17 +1086,10 @@ impl ConnectionHandler {
                     .err()
                     .map(|e| format!("{e:?}"));
 
-                let elapsed_ms = u64::try_from(
-                    self.ctx
-                        .clock()
-                        .now()
-                        .saturating_duration_since(start)
-                        .as_millis(),
-                )
-                .unwrap_or(u64::MAX);
+                let elapsed_ms = self.elapsed_ms_since(start);
                 notify_response_complete(
                     self.app.middleware_chain(),
-                    self.app.context(),
+                    &req_ctx,
                     &ResponseSummary {
                         status: head.status,
                         bytes_written,
@@ -1069,10 +1104,11 @@ impl ConnectionHandler {
                 self.state = Some(HandlerState::Idle);
                 Some(TaskStatus::Pending(()))
             }
-            Poll::Ready(MiddlewarePhaseOutcome::Continue { req }) => {
+            Poll::Ready(MiddlewarePhaseOutcome::Continue { req, req_ctx }) => {
                 let req_meta = RequestMeta::from_request(&req);
                 let hook = ResponseMiddlewareHook::new(self.app.middleware_chain(), req_meta);
-                self.dispatch_request(req, should_close, start, Some(hook))
+                req_ctx.store(hook.clone());
+                self.dispatch_request(req, req_ctx, should_close, start, Some(hook))
             }
             Poll::Pending => {
                 if self.shutdown.probe() {
@@ -1102,18 +1138,11 @@ impl ConnectionHandler {
     fn dispatch_request(
         &mut self,
         mut req: SimpleIncomingRequest,
+        req_ctx: Ctx,
         should_close: bool,
         start: Instant,
         hook: Option<ResponseMiddlewareHook>,
     ) -> Option<TaskStatus<(), ()>> {
-        let req_ctx = if let Some(ref h) = hook {
-            let forked = self.app.context().fork();
-            forked.store(h.clone());
-            forked
-        } else {
-            self.app.context().clone()
-        };
-
         let method = &req.method;
         let path = &req.request_url.url;
 
@@ -1134,12 +1163,8 @@ impl ConnectionHandler {
                     "Processing: the path matched but the method did not, returning 405"
                 );
                 let close = should_close || body_left_unread(&req);
-                return self.await_response_with_hook(
-                    send_method_not_allowed(self.conn.clone(), &allowed, &req_ctx),
-                    close,
-                    hook,
-                    start,
-                );
+                let result = send_method_not_allowed(self.conn.clone(), &allowed, &req_ctx);
+                return self.await_response_with_hook(result, req_ctx, close, hook, start);
             }
             Err(_) => None,
         };
@@ -1149,17 +1174,13 @@ impl ConnectionHandler {
                 .get_or_insert_with(Extensions::default)
                 .insert(params);
 
-            let result = handler.serve(req_ctx, req, self.conn.clone());
+            let result = handler.serve(req_ctx.clone(), req, self.conn.clone());
             match result {
                 ConnectionResult::Take => {
                     tracing::trace!(client_ip = %self.client_ip, "Processing: handler took connection (e.g. WebSocket upgrade)");
                     if let Some(h) = hook {
                         let elapsed_ms = self.elapsed_ms_since(start);
-                        h.complete_once(
-                            self.app.context(),
-                            elapsed_ms,
-                            Status::SwitchingProtocols,
-                        );
+                        h.complete_once(&req_ctx, elapsed_ms, Status::SwitchingProtocols);
                     }
                     None
                 }
@@ -1172,18 +1193,14 @@ impl ConnectionHandler {
                             h.record_error(format!("{e:?}"));
                         }
                         let elapsed_ms = self.elapsed_ms_since(start);
-                        h.complete_once(
-                            self.app.context(),
-                            elapsed_ms,
-                            Status::InternalServerError,
-                        );
+                        h.complete_once(&req_ctx, elapsed_ms, Status::InternalServerError);
                     }
                     None
                 }
                 ConnectionResult::Keep => {
                     if let Some(h) = hook {
                         let elapsed_ms = self.elapsed_ms_since(start);
-                        h.complete_once(self.app.context(), elapsed_ms, Status::OK);
+                        h.complete_once(&req_ctx, elapsed_ms, Status::OK);
                     }
                     if should_close {
                         return None;
@@ -1196,6 +1213,7 @@ impl ConnectionHandler {
                     tracing::trace!(client_ip = %self.client_ip, "Processing: handler returned Async; parking on its future");
                     self.state = Some(HandlerState::Awaiting {
                         future,
+                        req_ctx,
                         should_close,
                         hook,
                         start,
@@ -1211,12 +1229,8 @@ impl ConnectionHandler {
                 "Processing: no route matched, returning 404"
             );
             let close = should_close || body_left_unread(&req);
-            self.await_response_with_hook(
-                send_not_found(self.conn.clone(), &req_ctx),
-                close,
-                hook,
-                start,
-            )
+            let result = send_not_found(self.conn.clone(), &req_ctx);
+            self.await_response_with_hook(result, req_ctx, close, hook, start)
         }
     }
 
@@ -1239,6 +1253,7 @@ impl ConnectionHandler {
     fn handle_awaiting(
         &mut self,
         mut future: ServeFuture,
+        req_ctx: Ctx,
         should_close: bool,
         hook: Option<ResponseMiddlewareHook>,
         start: Instant,
@@ -1249,7 +1264,9 @@ impl ConnectionHandler {
         let waker = queue_waker(self.wake_queue.clone(), 0);
         let mut cx = Context::from_waker(&waker);
         match future.as_mut().poll(&mut cx) {
-            Poll::Ready(result) => self.apply_async_result(result, should_close, hook, start),
+            Poll::Ready(result) => {
+                self.apply_async_result(result, &req_ctx, should_close, hook, start)
+            }
             Poll::Pending => {
                 if self.shutdown.probe() {
                     if !self.drain_async_on_shutdown {
@@ -1264,6 +1281,7 @@ impl ConnectionHandler {
                     }
                     self.state = Some(HandlerState::Awaiting {
                         future,
+                        req_ctx,
                         should_close,
                         hook,
                         start,
@@ -1280,6 +1298,7 @@ impl ConnectionHandler {
                 }
                 self.state = Some(HandlerState::Awaiting {
                     future,
+                    req_ctx,
                     should_close,
                     hook,
                     start,
@@ -1300,6 +1319,7 @@ impl ConnectionHandler {
     fn apply_async_result(
         &mut self,
         result: ServeOutcome,
+        req_ctx: &Ctx,
         should_close: bool,
         hook: Option<ResponseMiddlewareHook>,
         start: Instant,
@@ -1308,7 +1328,7 @@ impl ConnectionHandler {
             ServeOutcome::Keep => {
                 if let Some(h) = hook {
                     let elapsed_ms = self.elapsed_ms_since(start);
-                    h.complete_once(self.app.context(), elapsed_ms, Status::OK);
+                    h.complete_once(req_ctx, elapsed_ms, Status::OK);
                 }
                 if should_close {
                     tracing::trace!(client_ip = %self.client_ip, "Awaiting: handler kept connection but Connection: close; closing");
@@ -1321,7 +1341,7 @@ impl ConnectionHandler {
             ServeOutcome::Take => {
                 if let Some(h) = hook {
                     let elapsed_ms = self.elapsed_ms_since(start);
-                    h.complete_once(self.app.context(), elapsed_ms, Status::SwitchingProtocols);
+                    h.complete_once(req_ctx, elapsed_ms, Status::SwitchingProtocols);
                 }
                 tracing::trace!(client_ip = %self.client_ip, "Awaiting: handler took connection");
                 None
@@ -1335,7 +1355,7 @@ impl ConnectionHandler {
                         h.record_error(format!("{e:?}"));
                     }
                     let elapsed_ms = self.elapsed_ms_since(start);
-                    h.complete_once(self.app.context(), elapsed_ms, Status::InternalServerError);
+                    h.complete_once(req_ctx, elapsed_ms, Status::InternalServerError);
                 }
                 None
             }
@@ -1347,7 +1367,7 @@ impl ConnectionHandler {
     /// Write a final response through an async writer and close when it ends.
     fn close_with(&mut self, result: ConnectionResult) -> Option<TaskStatus<(), ()>> {
         let start = self.ctx.clock().now();
-        self.await_response_with_hook(result, true, None, start)
+        self.await_response_with_hook(result, self.ctx.clone(), true, None, start)
     }
 
     /// Drive an async response with an optional middleware hook, then either
@@ -1355,6 +1375,7 @@ impl ConnectionHandler {
     fn await_response_with_hook(
         &mut self,
         result: ConnectionResult,
+        req_ctx: Ctx,
         close: bool,
         hook: Option<ResponseMiddlewareHook>,
         start: Instant,
@@ -1363,6 +1384,7 @@ impl ConnectionHandler {
             ConnectionResult::Async(future) => {
                 self.state = Some(HandlerState::Awaiting {
                     future,
+                    req_ctx,
                     should_close: close,
                     hook,
                     start,
@@ -1379,14 +1401,14 @@ impl ConnectionHandler {
                 }
                 if let Some(h) = hook {
                     let elapsed_ms = self.elapsed_ms_since(start);
-                    h.complete_once(self.app.context(), elapsed_ms, Status::InternalServerError);
+                    h.complete_once(&req_ctx, elapsed_ms, Status::InternalServerError);
                 }
                 None
             }
             ConnectionResult::Keep | ConnectionResult::Take => {
                 if let Some(h) = hook {
                     let elapsed_ms = self.elapsed_ms_since(start);
-                    h.complete_once(self.app.context(), elapsed_ms, Status::OK);
+                    h.complete_once(&req_ctx, elapsed_ms, Status::OK);
                 }
                 if close {
                     None
@@ -1592,10 +1614,11 @@ impl TaskIterator for ConnectionHandler {
             } => self.handle_middleware(future, should_close, start),
             HandlerState::Awaiting {
                 future,
+                req_ctx,
                 should_close,
                 hook,
                 start,
-            } => self.handle_awaiting(future, should_close, hook, start),
+            } => self.handle_awaiting(future, req_ctx, should_close, hook, start),
         }
     }
 }

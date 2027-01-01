@@ -339,6 +339,49 @@ fn csrf_middleware_enforces_fetch_metadata_origin_and_allowlist() {
     ));
 }
 
+#[test]
+fn csrf_config_is_exempt_enforces_path_segment_boundary() {
+    let config = CsrfConfig::new()
+        .with_exempt_path("/webhook")
+        .with_exempt_path("/hooks/");
+
+    assert!(config.is_exempt("/webhook"));
+    assert!(config.is_exempt("/webhook/"));
+    assert!(config.is_exempt("/webhook/stripe"));
+    assert!(!config.is_exempt("/webhook-admin"));
+    assert!(!config.is_exempt("/webhook2"));
+    assert!(config.is_exempt("/hooks/github"));
+    assert!(!config.is_exempt("/hooks-extra"));
+
+    let ctx = Ctx::host();
+    let mw = CsrfMiddleware::new(config);
+    let mut blocked = build_request(
+        SimpleMethod::POST,
+        "/webhook-admin",
+        &[
+            ("Sec-Fetch-Site", "cross-site"),
+            ("Origin", "https://evil.test"),
+        ],
+    );
+    match block_on_future_scoped(mw.on_request(&ctx, &mut blocked)) {
+        RequestAction::ShortCircuit(resp) => assert_eq!(resp.status, Status::Forbidden),
+        _ => panic!("expected 403 for /webhook-admin when only /webhook is exempt"),
+    }
+
+    let mut allowed = build_request(
+        SimpleMethod::POST,
+        "/webhook/stripe",
+        &[
+            ("Sec-Fetch-Site", "cross-site"),
+            ("Origin", "https://evil.test"),
+        ],
+    );
+    assert!(matches!(
+        block_on_future_scoped(mw.on_request(&ctx, &mut allowed)),
+        RequestAction::Continue
+    ));
+}
+
 // ---------------------------------------------------------------------------
 // Blanket impl: RequestMiddleware -> HttpMiddleware
 

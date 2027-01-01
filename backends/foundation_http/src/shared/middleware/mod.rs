@@ -311,6 +311,27 @@ pub(crate) fn apply_response_head_hooks(
     }
 }
 
+/// Encode a complete in-memory response body through an optional streaming encoder.
+///
+/// # Errors
+/// Returns an I/O error if encoding or finalizing fails.
+pub(crate) fn encode_in_memory_body(
+    encoder: Option<Box<dyn StreamingBodyEncoder + Send>>,
+    body: Vec<u8>,
+) -> io::Result<Vec<u8>> {
+    let Some(mut enc) = encoder else {
+        return Ok(body);
+    };
+    let mut encoded = if body.is_empty() {
+        Vec::new()
+    } else {
+        enc.encode(&body)?
+    };
+    let tail = enc.finish()?;
+    encoded.extend_from_slice(&tail);
+    Ok(encoded)
+}
+
 /// Notify every middleware in `chain` that a response has completed.
 pub(crate) fn notify_response_complete(
     chain: &[Arc<dyn HttpMiddleware>],

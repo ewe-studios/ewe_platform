@@ -69,6 +69,10 @@ pub struct WriterConfig {
     /// wait is a timer wake, never a thread sleep. Default 10 ms, the same as
     /// the `ConnectRPC` server's fallback.
     pub poll_fallback_interval: Duration,
+    /// Maximum bytes buffered while searching for the HTTP/1.1 response header
+    /// terminator (`\r\n\r\n`). Default 64 KiB, matching common server header
+    /// limits such as nginx `large_client_header_buffers` and Go `net/http`.
+    pub max_head_buffer_bytes: usize,
 }
 
 impl Default for WriterConfig {
@@ -76,6 +80,7 @@ impl Default for WriterConfig {
         Self {
             send_timeout: Duration::from_secs(60),
             poll_fallback_interval: Duration::from_millis(10),
+            max_head_buffer_bytes: 64 * 1024,
         }
     }
 }
@@ -100,6 +105,13 @@ impl WriterConfig {
         self.poll_fallback_interval = interval;
         self
     }
+
+    /// Set [`Self::max_head_buffer_bytes`].
+    #[must_use]
+    pub fn with_max_head_buffer_bytes(mut self, bytes: usize) -> Self {
+        self.max_head_buffer_bytes = bytes;
+        self
+    }
 }
 
 /// Writes to one connection without truncating, repeating or sleeping. See the
@@ -117,9 +129,6 @@ pub struct ResponseWriter {
     /// Optional per-request middleware response-head and streaming body hook.
     mw_state: Option<ResponseMiddlewareState>,
 }
-
-/// Maximum bytes buffered while searching for the HTTP/1.1 header terminator.
-const MAX_HEAD_BUFFER_BYTES: usize = 64 * 1024;
 
 enum ResponseMiddlewareState {
     /// Collecting the HTTP/1.1 response head until `\r\n\r\n`.
@@ -322,7 +331,7 @@ impl ResponseWriter {
                         return Box::pin(self.write_all(&body_rest)).await;
                     }
                     Ok(())
-                } else if head_buf.len() > MAX_HEAD_BUFFER_BYTES {
+                } else if head_buf.len() > self.config.max_head_buffer_bytes {
                     self.mw_state = Some(ResponseMiddlewareState::Passthrough);
                     self.write_raw_all(&head_buf).await
                 } else {
