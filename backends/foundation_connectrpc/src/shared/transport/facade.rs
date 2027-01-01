@@ -70,6 +70,7 @@ pub trait TypedMiddleware<T>: Send + Sync + 'static {
 pub struct MessageSink<T> {
     sender: Box<dyn ConnSender>,
     codec: Arc<dyn CodecFor<T>>,
+    headers: SimpleHeaders,
     typed_mw: Vec<Arc<dyn TypedMiddleware<T>>>,
     frame_mw: Vec<Arc<dyn FrameMiddleware>>,
     _marker: PhantomData<fn(T)>,
@@ -82,10 +83,18 @@ impl<T: Send + 'static> MessageSink<T> {
         Self {
             sender,
             codec,
+            headers: SimpleHeaders::new(),
             typed_mw: Vec::new(),
             frame_mw: Vec::new(),
             _marker: PhantomData,
         }
+    }
+
+    /// Seed the sink with initial headers exposed to [`FrameMiddleware::on_send`].
+    #[must_use]
+    pub fn with_headers(mut self, headers: SimpleHeaders) -> Self {
+        self.headers = headers;
+        self
     }
 
     /// Install a typed message-middleware (runs before encode, in order).
@@ -115,6 +124,7 @@ impl<T: Send + 'static> MessageSink<T> {
     /// # Errors
     /// A [`ConnectError`]-carrying trace if the seam rejects the headers.
     pub async fn set_headers(&mut self, headers: SimpleHeaders) -> ConnectResult<()> {
+        self.headers = headers.clone();
         self.sender.send_headers(headers).await
     }
 
@@ -129,11 +139,8 @@ impl<T: Send + 'static> MessageSink<T> {
             mw.on_send(&msg)?;
         }
         let mut frame = self.codec.marshal(&msg)?;
-        // Headers are already on the wire by send-time; frame middleware inspect
-        // the encoded bytes.
-        let empty = SimpleHeaders::new();
         for mw in &self.frame_mw {
-            frame = mw.on_send(frame, &empty)?;
+            frame = mw.on_send(frame, &self.headers)?;
         }
         self.sender.send(frame).await
     }

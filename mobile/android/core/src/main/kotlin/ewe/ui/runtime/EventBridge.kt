@@ -5,7 +5,10 @@ import ewe.ui.NodeKind
 import ewe.ui.PropId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class EventInput(
     val nodeId: UInt,
@@ -31,6 +34,17 @@ class EventBridge(
     private val scope: CoroutineScope,
 ) {
     private val pendingChanges = mutableSetOf<UInt>()
+    private val dispatchMutex = Mutex()
+    private val latestTextChangeSeq = mutableMapOf<String, Long>()
+    private val pendingTextCounts = mutableMapOf<String, Int>()
+    private var nextTextChangeSeq = 0L
+
+    /** Optional callback invoked when all queued text changes for an element finish. */
+    var onTextChangeSettled: (() -> Unit)? = null
+
+    /** Return true while a text change event for `elementId` is queued or in flight. */
+    fun hasPendingTextChange(elementId: String?): Boolean =
+        elementId != null && (pendingTextCounts[elementId] ?: 0) > 0
 
     init {
         store.onCaps = { frame ->
@@ -98,26 +112,70 @@ class EventBridge(
                 !pendingChanges.add(node)
             ) return
         }
-        val input = EventInput(node, name, if (checkedChange) checked.toString() else value,
-            checked, record.parent ?: 0u, record.state, json)
+        val elementId = record.props[PropId.ID]?.label
+        val isTextChange = (
+            record.kind == NodeKind.TEXT_INPUT ||
+                record.kind == NodeKind.SEARCH_INPUT ||
+                record.kind == NodeKind.TEXTAREA
+            ) && event == EventId.CHANGE && json == null && elementId != null
+        val mySeq = if (isTextChange) {
+            val seq = ++nextTextChangeSeq
+            latestTextChangeSeq[elementId] = seq
+            pendingTextCounts[elementId] = (pendingTextCounts[elementId] ?: 0) + 1
+            seq
+        } else {
+            0L
+        }
         scope.launch {
-            try {
-                val errorCountBefore = store.errors.size
-                val reply = core.trigger(reference, input)
-                if (reply == null) {
-                    onAccepted?.invoke()
-                } else {
-                    val applied = store.receive(reply)
-                    if (applied && store.errors.size == errorCountBefore) {
+            if (isTextChange) {
+                delay(150)
+            }
+            dispatchMutex.withLock {
+                try {
+                    if (isTextChange && latestTextChangeSeq[elementId] != mySeq) {
+                        return@withLock
+                    }
+                    val activeRecord = store.record(node)
+                        ?: elementId?.let { target ->
+                            store.nodes.firstOrNull { it.props[PropId.ID] == Property.Text(target) }
+                        }
+                        ?: return@withLock
+                    val activeRef = activeRecord.actions[event] ?: reference
+                    val input = EventInput(
+                        activeRecord.id,
+                        name,
+                        if (checkedChange) checked.toString() else value,
+                        checked,
+                        activeRecord.parent ?: 0u,
+                        activeRecord.state,
+                        json,
+                    )
+                    val errorCountBefore = store.errors.size
+                    val reply = core.trigger(activeRef, input)
+                    if (reply == null) {
                         onAccepted?.invoke()
+                    } else {
+                        val applied = store.receive(reply)
+                        if (applied && store.errors.size == errorCountBefore) {
+                            onAccepted?.invoke()
+                        }
+                    }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    store.onError?.invoke("ActionFailed", error.message.orEmpty())
+                } finally {
+                    if (checkedChange) pendingChanges.remove(node)
+                    if (isTextChange) {
+                        val remaining = (pendingTextCounts[elementId] ?: 1) - 1
+                        if (remaining <= 0) {
+                            pendingTextCounts.remove(elementId)
+                            onTextChangeSettled?.invoke()
+                        } else {
+                            pendingTextCounts[elementId] = remaining
+                        }
                     }
                 }
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (error: Exception) {
-                store.onError?.invoke("ActionFailed", error.message.orEmpty())
-            } finally {
-                if (checkedChange) pendingChanges.remove(node)
             }
         }
     }

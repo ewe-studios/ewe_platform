@@ -175,6 +175,28 @@ required-features = ["testing"]
 name = "memory_tests"
 path = "tests/memory/mod.rs"
 
+[[test]]
+name = "jev_decision_acceptance"
+path = "tests/jev_decision_acceptance.rs"
+
+[[test]]
+name = "decision_types_tests"
+path = "tests/units/decision_types_tests.rs"
+
+[[test]]
+name = "jev_provider_integration"
+path = "tests/integration/jev_provider_integration.rs"
+
+[[test]]
+name = "clef_qwen_decision_acceptance"
+path = "tests/clef_qwen_decision_acceptance.rs"
+required-features = ["testing-mock"]
+
+[[test]]
+name = "clef_qwen_decision_tests"
+path = "tests/units/clef_qwen_decision_tests.rs"
+required-features = ["testing-mock"]
+
 [features]
 default = ["llamacpp", "candle", "multi"]
 llamacpp = ["dep:infrastructure_llama_cpp", "dep:foundation_deployment_huggingface"]

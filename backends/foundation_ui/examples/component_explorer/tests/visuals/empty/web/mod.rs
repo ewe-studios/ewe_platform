@@ -1,97 +1,93 @@
 //! Web visual acceptance tests for the `Empty` component.
 //!
-//! Captures focused element crops in Light and Dark themes for Empty gallery
-//! sections and interactive state transitions without self-bootstrapping
-//! unverified Web baselines.
+//! Opens the direct `/components/empty` route, compares Light theme gallery
+//! captures against the audited Desktop GPUI golden crops, and verifies Dark
+//! theme rendering and interactive project/search transitions.
 
-use std::io::Cursor;
+use foundation_ui_native::inspect::visual::{VisualCaptureConfig, VisualCrop, VisualThresholds};
 
-use foundation_ui_native::inspect::visual::VisualCaptureConfig;
-use image::ImageReader;
+use crate::harness::web::{assert_web_matches_desktop_golden, with_web_session, WebVisualPage};
 
-use crate::harness::web::{with_web_session, WebVisualPage};
-
-fn assert_non_uniform_crop(png: &[u8], label: &str, config: VisualCaptureConfig) {
-    assert!(!png.is_empty(), "{label} capture must not be empty");
-    let img = ImageReader::new(Cursor::new(png))
-        .with_guessed_format()
-        .expect("Detect Web PNG format")
-        .decode()
-        .expect("Decode Web PNG")
-        .to_rgba8();
-    assert!(
-        img.width() < config.viewport_width || img.height() < config.viewport_height,
-        "{label} crop {}x{} must be focused below viewport {}x{}",
-        img.width(),
-        img.height(),
-        config.viewport_width,
-        config.viewport_height
-    );
-    let first = img.get_pixel(0, 0);
-    assert!(
-        img.pixels().any(|px| px != first),
-        "{label} capture must contain non-uniform visual content"
-    );
+/// Cross-platform Web-vs-Desktop GPUI thresholds for Empty sections.
+fn cross_platform_thresholds() -> VisualThresholds {
+    VisualThresholds::default()
+        .with_min_ssim(0.80)
+        .with_max_diff_pct(18.0)
+        .with_max_height_mismatch_ratio(0.25)
 }
 
-fn capture_light_and_dark(
+fn verify_section_light_and_dark(
     page: &WebVisualPage<'_>,
-    config: VisualCaptureConfig,
     selector: &str,
     label: &str,
-) -> (Vec<u8>, Vec<u8>) {
+    desktop_crop: Option<VisualCrop>,
+) {
     page.set_theme("light");
     page.assert_no_errors(&format!("empty-web-{label}-light"));
     let light = page
         .capture_element(selector)
         .unwrap_or_else(|error| panic!("Capture Light {label}: {error}"));
-    assert_non_uniform_crop(&light, &format!("{label} light"), config);
+    if let Some(crop) = desktop_crop {
+        assert_web_matches_desktop_golden(
+            "empty",
+            &format!("{label}-light"),
+            &light,
+            Some(crop),
+            cross_platform_thresholds(),
+        );
+    }
 
     page.set_theme("dark");
     page.assert_no_errors(&format!("empty-web-{label}-dark"));
     let dark = page
         .capture_element(selector)
         .unwrap_or_else(|error| panic!("Capture Dark {label}: {error}"));
-    assert_non_uniform_crop(&dark, &format!("{label} dark"), config);
-
     assert_ne!(light, dark, "{label} Light and Dark crops must differ");
-    (light, dark)
 }
 
 #[test]
 fn empty_web_primary_sections_light_and_dark() {
-    let config = VisualCaptureConfig::default();
+    let config = VisualCaptureConfig::default().with_viewport(1141, 900);
     with_web_session(config, |page| {
-        page.open_panel("Empty");
-        capture_light_and_dark(page, config, "#empty-default-section-frame", "default");
-        capture_light_and_dark(page, config, "#empty-outline-section-frame", "outline");
-        capture_light_and_dark(
+        page.open_component_route("empty", "Empty");
+        verify_section_light_and_dark(
             page,
-            config,
+            "#empty-default-section-frame",
+            "default",
+            Some(VisualCrop::new(271, 150, 854, 376)),
+        );
+        verify_section_light_and_dark(
+            page,
+            "#empty-outline-section-frame",
+            "outline",
+            Some(VisualCrop::new(271, 566, 854, 306)),
+        );
+        verify_section_light_and_dark(
+            page,
             "#empty-background-section-frame",
             "background",
+            Some(VisualCrop::new(271, 910, 854, 336)),
         );
-        capture_light_and_dark(
+        verify_section_light_and_dark(
             page,
-            config,
             "#empty-constrained-section-frame",
             "constrained",
+            None,
         );
-        capture_light_and_dark(page, config, "#empty-minimal-section-frame", "minimal");
+        verify_section_light_and_dark(page, "#empty-minimal-section-frame", "minimal", None);
     });
 }
 
 #[test]
 fn empty_web_create_project_and_search_transitions_change_rendered_frames() {
-    let config = VisualCaptureConfig::default();
+    let config = VisualCaptureConfig::default().with_viewport(1141, 900);
     with_web_session(config, |page| {
-        page.open_panel("Empty");
+        page.open_component_route("empty", "Empty");
         page.set_theme("light");
 
         let default_initial = page
             .capture_element("#empty-default-section-frame")
             .expect("Capture initial default Empty frame");
-        assert_non_uniform_crop(&default_initial, "default initial light", config);
 
         page.click_id("empty-create-project");
         page.wait_for_condition(
@@ -100,11 +96,16 @@ fn empty_web_create_project_and_search_transitions_change_rendered_frames() {
         );
         page.settle_reactive();
 
-        let (default_created_light, _) = capture_light_and_dark(
-            page,
-            config,
-            "#empty-default-section-frame",
-            "default-created",
+        let default_created_light = page
+            .capture_element("#empty-default-section-frame")
+            .expect("Capture created project Light frame");
+        page.set_theme("dark");
+        let default_created_dark = page
+            .capture_element("#empty-default-section-frame")
+            .expect("Capture created project Dark frame");
+        assert_ne!(
+            default_created_light, default_created_dark,
+            "Created project Light and Dark crops must differ"
         );
         assert_ne!(
             default_initial, default_created_light,
@@ -115,7 +116,6 @@ fn empty_web_create_project_and_search_transitions_change_rendered_frames() {
         let search_initial = page
             .capture_element("#empty-search-section-frame")
             .expect("Capture initial search Empty frame");
-        assert_non_uniform_crop(&search_initial, "search initial light", config);
 
         page.click_id("empty-clear-search");
         page.wait_for_condition(
@@ -124,11 +124,16 @@ fn empty_web_create_project_and_search_transitions_change_rendered_frames() {
         );
         page.settle_reactive();
 
-        let (search_results_light, _) = capture_light_and_dark(
-            page,
-            config,
-            "#empty-search-section-frame",
-            "search-results",
+        let search_results_light = page
+            .capture_element("#empty-search-section-frame")
+            .expect("Capture search results Light frame");
+        page.set_theme("dark");
+        let search_results_dark = page
+            .capture_element("#empty-search-section-frame")
+            .expect("Capture search results Dark frame");
+        assert_ne!(
+            search_results_light, search_results_dark,
+            "Search results Light and Dark crops must differ"
         );
         assert_ne!(
             search_initial, search_results_light,

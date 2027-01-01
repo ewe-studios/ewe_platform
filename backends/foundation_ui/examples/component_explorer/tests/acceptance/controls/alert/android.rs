@@ -34,21 +34,22 @@ impl AndroidAlert {
         Self { driver }
     }
 
-    fn is_in_viewport(node: &AndroidUiNode) -> bool {
-        node.is_visible() && node.bounds.top >= 0 && node.bounds.bottom < 2240
+    fn is_in_viewport(id: &str, node: &AndroidUiNode) -> bool {
+        let min_top = if id == "mobile-theme-toggle" { 0 } else { 220 };
+        node.is_visible() && node.bounds.top >= min_top && node.bounds.bottom < 2240
     }
 
     fn ensure_visible(&self, id: &str) -> AndroidUiNode {
         if let Ok(Some(node)) = self.driver.node(id) {
-            if Self::is_in_viewport(&node) {
+            if Self::is_in_viewport(id, &node) {
                 return node;
             }
-            if node.is_visible() && node.bounds.top < 0 {
+            if node.is_visible() && node.bounds.top < 220 {
                 for _ in 0..ANDROID_SCROLL_STEPS {
                     let _ = self.driver.scroll_up();
                     let _ = self.driver.wait_for_settled();
                     if let Ok(Some(updated)) = self.driver.node(id) {
-                        if Self::is_in_viewport(&updated) {
+                        if Self::is_in_viewport(id, &updated) {
                             return updated;
                         }
                     }
@@ -60,10 +61,10 @@ impl AndroidAlert {
             .scroll_to(id)
             .unwrap_or_else(|error| panic!("Scroll to Android {id}: {error}"));
         for _ in 0..3 {
-            if Self::is_in_viewport(&node) {
+            if Self::is_in_viewport(id, &node) {
                 break;
             }
-            let dy = if node.bounds.top < 0 {
+            let dy = if node.bounds.top < 220 {
                 -((340 - node.bounds.top).clamp(160, 800))
             } else {
                 (node.bounds.top - 340).clamp(160, 800)
@@ -178,9 +179,7 @@ impl LiveAlertPanel for AndroidAlert {
             }
             Check::ElementPresent(id, expected) => {
                 if expected {
-                    self.driver
-                        .wait_for_id(id)
-                        .unwrap_or_else(|error| panic!("Expected Android {id} present: {error}"));
+                    self.ensure_visible(id);
                 } else {
                     self.driver
                         .wait_for_id_absent(id)

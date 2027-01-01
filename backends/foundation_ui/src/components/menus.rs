@@ -700,6 +700,7 @@ struct MenuOptions {
     container_classes: Option<Cow<'static, str>>,
     container_spacing: Option<Cow<'static, str>>,
     popup_id: Option<Cow<'static, str>>,
+    entries_id: Option<Cow<'static, str>>,
     popup_anchor: Option<Cow<'static, str>>,
     popup_placement: MenuPopupPlacement,
     popup_classes: Option<Cow<'static, str>>,
@@ -812,6 +813,13 @@ impl Menu {
     #[must_use]
     pub fn with_popup_id(mut self, id: impl Into<Cow<'static, str>>) -> Self {
         self.options_mut().popup_id = Some(id.into());
+        self
+    }
+
+    /// Set an explicit element identifier for the inner rich entries list stack.
+    #[must_use]
+    pub fn with_entries_id(mut self, id: impl Into<Cow<'static, str>>) -> Self {
+        self.options_mut().entries_id = Some(id.into());
         self
     }
 
@@ -1116,14 +1124,14 @@ impl Menu {
             scroll.children.push(list);
             scroll
         } else if opts.is_some_and(|o| o.rich_items) {
-            let mut list = Html::view_element(
-                "Stack",
-                vec![
-                    ("spacing".into(), "0".into()),
-                    ("class".into(), "kit-combo-section".into()),
-                ],
-                false,
-            );
+            let mut attrs = vec![
+                ("spacing".into(), "0".into()),
+                ("class".into(), "kit-combo-section".into()),
+            ];
+            if let Some(entries_id) = opts.and_then(|o| o.entries_id.as_ref()) {
+                attrs.push(("id".into(), entries_id.clone().into()));
+            }
+            let mut list = Html::view_element("Stack", attrs, false);
             list.children = rendered_entries;
             list
         } else {

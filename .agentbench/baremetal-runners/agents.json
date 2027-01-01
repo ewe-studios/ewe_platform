@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 21,
+  "revision": 23,
   "workbench": "baremetal-runners",
   "status": "active",
   "agents": {
@@ -179,6 +179,28 @@
       "branch": "baremetal-runners",
       "session_id": "af68268c-fce9-4100-946a-e22092f8104e",
       "harness": "antigravity"
+    },
+    "merge-resolver": {
+      "name": "merge-resolver",
+      "record": "workers/merge-resolver.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Merge origin/master into baremetal-runners, resolve all merge conflicts cleanly, and verify affected builds/tests/YAML/links",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/baremetal-runners",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/baremetal-runners",
+      "worktree_name": "baremetal-runners",
+      "branch": "baremetal-runners",
+      "session_id": "af68268c-fce9-4100-946a-e22092f8104e",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -193,11 +215,20 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 8,
-    "last_event": 8,
+    "sequence": 9,
+    "last_event": 9,
     "reviewed_through": 8,
-    "remaining_work": "ready",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 9,
+        "name": "merge-resolver",
+        "status": "completed",
+        "record": ".agentbench/baremetal-runners/workers/merge-resolver.md",
+        "outcome": "foundation_boringtun (10), foundation_sandbox (8), foundation_sshkit sunset (26), foundation_deployment_baremetal (12), foundation_installer (56), and YAML checks all passed",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",

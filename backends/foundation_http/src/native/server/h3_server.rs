@@ -34,9 +34,10 @@ use foundation_netio::http3::connection::error_code;
 use foundation_netio::http3::{H3Connection, H3Error};
 use foundation_netio::netcap::ConnectionContext;
 use foundation_netio::quic::{server_config_from_pem, QuicDriver, QuinnConnection};
-use foundation_netio::shared::http::SimpleMethod;
+use foundation_netio::shared::http::{SimpleMethod, Status};
 
 use crate::native::app::H3App;
+use crate::shared::middleware::{notify_response_complete, ResponseSummary};
 
 /// Bind a UDP socket at `bind_addr` and serve `app` over HTTP/3 (QUIC), using the
 /// PEM cert+key for the TLS handshake. Returns the actual bound address. Spawns
@@ -274,12 +275,48 @@ fn drive_connection(c: &mut ActiveConn, app: &H3App) -> Result<(), H3Error> {
                 // The proxy registers a single catch-all H3 handler
                 // (`route_any_h3`); it reads the request's own headers to
                 // route, so any (method, path) resolves it.
-                let Some(handler) = app.router.dispatch(&SimpleMethod::GET, "/") else {
+                let Some((handler, params)) =
+                    app.router.dispatch_with_params(&SimpleMethod::GET, "/")
+                else {
                     tracing::debug!("no h3 handler registered; rejecting the request");
                     request.reset(error_code::H3_REQUEST_REJECTED);
                     continue;
                 };
-                let fut = handler.serve_h3(app.context().clone(), Arc::clone(&c.ctx), request);
+                let req_ctx = app.context().fork();
+                req_ctx.store(params);
+                let fut = if app.middleware_chain().is_empty() {
+                    handler.serve_h3(req_ctx, Arc::clone(&c.ctx), request)
+                } else {
+                    let app_clone = Arc::clone(app);
+                    let conn_ctx = Arc::clone(&c.ctx);
+                    Box::pin(async move {
+                        let start = req_ctx.clock().now();
+                        let res = handler.serve_h3(req_ctx.clone(), conn_ctx, request).await;
+                        let elapsed_ms = u64::try_from(
+                            req_ctx
+                                .clock()
+                                .now()
+                                .saturating_duration_since(start)
+                                .as_millis(),
+                        )
+                        .unwrap_or(u64::MAX);
+                        let (status, error) = match &res {
+                            Ok(()) => (Status::OK, None),
+                            Err(e) => (Status::InternalServerError, Some(e.to_string())),
+                        };
+                        notify_response_complete(
+                            app_clone.middleware_chain(),
+                            &req_ctx,
+                            &ResponseSummary {
+                                status,
+                                bytes_written: 0,
+                                elapsed_ms,
+                                error,
+                            },
+                        );
+                        res
+                    })
+                };
                 if let Err(e) = foundation_core::valtron::send(FutureTask::new(fut)) {
                     // The request moved into the future, which is dropped with
                     // the failed spawn; the peer sees its stream go away.

@@ -9,7 +9,9 @@ use super::{
     live_protocol::{Check, Input, LivePopoverPanel},
     live_spec::{run_scenario, Scenario},
 };
-use crate::browser::{click, read, run_browser, wait_until_ready, POLL, TIMEOUT};
+use crate::browser::{
+    assert_rendered_control, click, read, run_browser, wait_until_ready, POLL, TIMEOUT,
+};
 
 struct WebPopover<'a> {
     page: &'a Page<'a>,
@@ -380,4 +382,139 @@ fn anchors_and_arrows_work() {
 #[test]
 fn theme_toggle_switches_appearance_and_restores() {
     run_web_case(Scenario::ThemeToggle);
+}
+
+#[test]
+#[allow(clippy::too_many_lines)]
+fn trigger_buttons_are_centered_and_async_menu_uses_single_rich_popup() {
+    let ctx = foundation_core::env::host();
+    let app = component_explorer::server::app(ctx.clone()).unwrap();
+    run_browser(app, ctx, |_, page, address| {
+        page.goto(&format!("{address}/components/popover")).unwrap();
+        wait_until_ready(page);
+        read(page, "panel-title", "Popover");
+
+        let driver = WebPopover { page };
+        driver.wait_for_element("popover-form");
+        let before = driver.frame_seq();
+        page.locator("body").press("Escape").unwrap();
+        driver.wait_for_frame_after(before);
+        driver.settle();
+        driver.verify_present("popover-form", false);
+
+        // Verify centered Popover trigger buttons align horizontally within their section frames.
+        for (frame_id, button_id) in [
+            ("popover-frame-form", "popover-edit"),
+            ("popover-frame-list", "popover-list"),
+            ("popover-frame-right", "popover-right"),
+            ("popover-frame-style", "popover-style"),
+            ("popover-frame-async", "popover-async"),
+        ] {
+            assert_rendered_control(page, &format!("#{button_id}"));
+            let delta = page
+                .eval(&format!(
+                    "(() => {{ \
+                        const frame = document.getElementById('{frame_id}'); \
+                        const btn = document.getElementById('{button_id}'); \
+                        if (!frame || !btn) return 9999; \
+                        const fr = frame.getBoundingClientRect(); \
+                        const br = btn.getBoundingClientRect(); \
+                        const frameCenter = fr.left + fr.width / 2; \
+                        const btnCenter = br.left + br.width / 2; \
+                        return Math.abs(btnCenter - frameCenter); \
+                    }})()"
+                ))
+                .unwrap()
+                .as_f64()
+                .unwrap_or(9999.0);
+            assert!(
+                delta <= 4.0,
+                "Expected #{button_id} to be horizontally centered in #{frame_id} (|dx| = {delta:.1}px)"
+            );
+        }
+
+        // Open Async Menu and verify a single rich Menu popup with no stray wrapper box.
+        driver.click_id("popover-async");
+        for selector in [
+            "#popover-form",
+            "#popover-async-menu",
+            "#popover-copy",
+            "#popover-submenu",
+        ] {
+            assert_rendered_control(page, selector);
+        }
+
+        let report = page
+            .eval(
+                "(() => { \
+                    const form = document.getElementById('popover-form'); \
+                    const menu = document.getElementById('popover-async-menu'); \
+                    const copy = document.getElementById('popover-copy'); \
+                    const sub = document.getElementById('popover-submenu'); \
+                    const arrow = document.getElementById('popover-submenu-arrow'); \
+                    if (!form || !menu || !copy || !sub) return { ok: false, reason: 'missing elements' }; \
+                    const fr = form.getBoundingClientRect(); \
+                    const mr = menu.getBoundingClientRect(); \
+                    const cr = copy.getBoundingClientRect(); \
+                    const sr = sub.getBoundingClientRect(); \
+                    const nestedPopovers = form.querySelectorAll('.popover, .menu-entries').length; \
+                    return { \
+                        ok: true, \
+                        isMenuPopup: form.classList.contains('menu-entries') \
+                            && form.classList.contains('kit-menu-popup') \
+                            && form.classList.contains('popup-dropdown') \
+                            && !form.classList.contains('picker-popover'), \
+                        nestedPopovers, \
+                        copyRich: copy.classList.contains('menu-item') && copy.classList.contains('kit-menu-row'), \
+                        subRich: sub.classList.contains('menu-item') && sub.classList.contains('menu-submenu'), \
+                        hasArrow: Boolean(arrow && arrow.getBoundingClientRect().width > 0), \
+                        formWidth: fr.width, \
+                        menuInsideForm: mr.top >= fr.top - 1 && mr.bottom <= fr.bottom + 1 && mr.left >= fr.left - 1 && mr.right <= fr.right + 1, \
+                        rowsInsideForm: cr.top >= fr.top - 1 && sr.bottom <= fr.bottom + 1 \
+                    }; \
+                })()",
+            )
+            .unwrap();
+        assert_eq!(report["ok"].as_bool(), Some(true), "Report: {report}");
+        assert_eq!(
+            report["isMenuPopup"].as_bool(),
+            Some(true),
+            "Async Menu popup must use Menu popup classes: {report}"
+        );
+        assert_eq!(
+            report["nestedPopovers"].as_u64(),
+            Some(0),
+            "Async Menu popup must not nest a second popover: {report}"
+        );
+        assert_eq!(
+            report["copyRich"].as_bool(),
+            Some(true),
+            "Copy item must render as a rich menu row: {report}"
+        );
+        assert_eq!(
+            report["subRich"].as_bool(),
+            Some(true),
+            "Async Submenu item must render as a rich submenu row: {report}"
+        );
+        assert_eq!(
+            report["hasArrow"].as_bool(),
+            Some(true),
+            "Async Submenu item must render its chevron icon: {report}"
+        );
+        let form_width = report["formWidth"].as_f64().unwrap_or(0.0);
+        assert!(
+            (140.0..=260.0).contains(&form_width),
+            "Async Menu popup width should match menu token width (got {form_width:.1}px): {report}"
+        );
+        assert_eq!(
+            report["menuInsideForm"].as_bool(),
+            Some(true),
+            "Menu entries must sit inside #popover-form without floating out: {report}"
+        );
+        assert_eq!(
+            report["rowsInsideForm"].as_bool(),
+            Some(true),
+            "Menu rows must sit inside #popover-form bounds: {report}"
+        );
+    });
 }

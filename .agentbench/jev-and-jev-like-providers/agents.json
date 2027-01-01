@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "revision": 34,
+  "workbench": "jev-and-jev-like-providers",
+  "status": "active",
+  "agents": {
+    "provider-research": {
+      "name": "provider-research",
+      "record": "workers/provider-research.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Inspect backends/foundation_ai and related AI provider crates, existing classification or Cloudflare or Qwen or SystemOne Jev references, and web search for SystemOne Jev classification model.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "b98e1ca0-d62b-4638-9d9b-ce8cbdf47540",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
+    },
+    "trait-fit-research": {
+      "name": "trait-fit-research",
+      "record": "workers/trait-fit-research.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Analyze whether ModelProvider, Model, RoutableProvider, and EmbeddingProvider in backends/foundation_ai fit Jev-style System One decision models.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "be81d222-bee4-4e8a-b38e-ae946d3d604b",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
+    },
+    "adversarial-feature-review": {
+      "name": "adversarial-feature-review",
+      "record": "workers/adversarial-feature-review.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fresh read-only adversarial review of GOAL.md, Story 01 STORY.md, and features/01-jev-decision-provider.md.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "69133077-9c59-44d6-bf96-77cc2f6615da",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
+    },
+    "platform-sizing-research": {
+      "name": "platform-sizing-research",
+      "record": "workers/platform-sizing-research.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Size integration work for DecisionProvider/DecisionModel across agentic_v2, foundation_ai_agentrpc, host runtime, Cloudflare Workers AI, and ewe_sandbox across supported hosts.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "381f0f1d-c604-469d-962a-d03d8319c892",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
+    },
+    "story01-jev-impl": {
+      "name": "story01-jev-impl",
+      "record": "workers/story01-jev-impl.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 01 in backends/foundation_ai: acceptance infra/drivers/tests, DecisionProvider/DecisionModel/DecisionRouter, JevDecisionProvider, unit & integration tests, and passing checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "79b1c8fe-e142-455f-8be5-608b07af0493",
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
+    },
+    "story01-verify": {
+      "name": "story01-verify",
+      "record": "workers/story01-verify.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fresh independent code, telemetry, spec-parity, and live test verification for Story 01 in backends/foundation_ai.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "93d7e2fb-b3c7-4288-8e11-7282c4010d08",
+      "resume_id": null,
+      "story": "01-jev-decision-provider",
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
+    },
+    "story01-parity-align": {
+      "name": "story01-parity-align",
+      "record": "workers/story01-parity-align.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Align jev_decision_acceptance.rs and core.md with ewe_specs scenario parity gate (03-scenario-parity) and verify 0 problems + 19/19 passing tests.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "49dfaa84-0cc9-450c-96d3-620dac65c8fb",
+      "resume_id": null,
+      "story": "01-jev-decision-provider",
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
+    },
+    "story02-clef-qwen-impl": {
+      "name": "story02-clef-qwen-impl",
+      "record": "workers/story02-clef-qwen-impl.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Implement Story 02 in backends/foundation_ai: WorkersAiClefProvider, BindingClefProvider, QwenJevProvider, MockDecisionProvider, ewe_specs acceptance suite, unit tests, and passing scenario parity/fmt/clippy/test checks.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "d1bd9cd5-e3b8-4cdf-b23d-e85bc690f937",
+      "resume_id": null,
+      "story": "02-cloudflare-clef-and-qwen-http-providers",
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
+    }
+  },
+  "coordination": {
+    "schedule": {
+      "strategy": "repeating_backoff",
+      "intervals_minutes": [
+        5,
+        10,
+        15
+      ],
+      "reset_on_worker_start": true,
+      "reset_on_resume": true,
+      "cancel_when_complete": true
+    },
+    "sequence": 16,
+    "last_event": 8,
+    "reviewed_through": 8,
+    "remaining_work": "ready",
+    "events": []
+  },
+  "main_agent": {
+    "name": "main-agent",
+    "record": "main-agent.md",
+    "parent": null,
+    "role": "main-agent",
+    "assignment": "Coordinate jev-and-jev-like-providers.",
+    "status": "active",
+    "revision": 9,
+    "resume_required": true,
+    "pending": false,
+    "history": [],
+    "worktree": ".worktrees/jev-and-jev-like-providers",
+    "worktree_owned": false,
+    "agent_id": null,
+    "resume_id": "091de347-1d7a-404b-b316-1ea535be931e",
+    "worktree_history": [],
+    "worktree_path": ".worktrees/jev-and-jev-like-providers",
+    "worktree_name": "jev-and-jev-like-providers",
+    "branch": "jev-and-jev-like-providers",
+    "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+    "harness": "antigravity"
+  }
+}

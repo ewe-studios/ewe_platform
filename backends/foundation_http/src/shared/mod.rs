@@ -9,6 +9,7 @@ pub mod context {
 }
 pub mod handlers;
 pub mod middleware;
+pub mod openapi_docs;
 pub mod router;
 pub mod serve;
 pub mod serve_web;

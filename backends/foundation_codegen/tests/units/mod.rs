@@ -9,3 +9,4 @@ mod foundation_codegen_visitor_tests;
 #[cfg(feature = "javascript")]
 mod javascript_tests;
 mod module_path_tests;
+mod surface_ir_tests;

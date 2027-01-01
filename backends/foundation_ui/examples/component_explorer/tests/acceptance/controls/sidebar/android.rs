@@ -133,7 +133,19 @@ impl LiveSidebarPanel for AndroidSidebar {
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::Visible(id) => {
-                self.ensure_visible(id);
+                if id == "sidebar-sample-drawer" {
+                    let node = self
+                        .driver
+                        .wait_for_id(id)
+                        .unwrap_or_else(|error| panic!("Expected Android {id} visible: {error}"));
+                    assert!(
+                        node.is_visible() && node.bounds.top >= 0 && node.bounds.bottom <= 2400,
+                        "Expected Android drawer {id} visible in screen bounds, got {:?}",
+                        node.bounds
+                    );
+                } else {
+                    self.ensure_visible(id);
+                }
             }
             Check::Absent(id) => {
                 self.driver

@@ -1314,8 +1314,10 @@ struct EweNodeStyle: ViewModifier {
       let isMenuItem =
         hasClass("menu-item") || hasClass("accordion-option") || hasExact("kit-combo-row")
       let isAccordionHeader = hasClass("accordion-header")
-      let isDangerOutline = hasClass("danger-outline")
-      let isDanger = !isDangerOutline && (hasClass("danger") || hasClass("destructive"))
+      let isDangerOutline = !preservePalette && !isMenuItem && !isAccordionHeader
+        && (hasClass("danger-outline") || hasClass("outline-danger"))
+      let isDanger = !isDangerOutline && !preservePalette && !isMenuItem && !isAccordionHeader
+        && (hasClass("danger") || hasClass("destructive"))
       let isPrimary = !isDanger && !isDangerOutline && !isMenuItem && !isAccordionHeader
         && !preservePalette
         && (hasClass("primary") || hasClass("explorer-preview-primary")
@@ -1326,6 +1328,12 @@ struct EweNodeStyle: ViewModifier {
           || hasClass("accordion-tool") || hasClass("outline") || hasClass("secondary"))
       let isJoined = classTokens.contains(where: { $0.hasPrefix("joined-") })
       let buttonRadius: CGFloat = isJoined ? 10 : 999
+      let isFixedSquare: Bool = {
+        if case .points(let w) = style.width, case .points(let h) = style.height, abs(w - h) < 0.5 {
+          return true
+        }
+        return false
+      }()
       if hasExact("calendar-month-day") || hasExact("kit-dp-day") {
         let isSelectedDay =
           node.props[.checked] == .bool(true)
@@ -1351,7 +1359,9 @@ struct EweNodeStyle: ViewModifier {
         style.color = Color.white
         style.borderColor = nil
         style.borderWidth = 0
-        style.minHeight = max(style.minHeight ?? 0, 38)
+        if !isFixedSquare {
+          style.minHeight = max(style.minHeight ?? 0, 38)
+        }
         style.borderRadius = ThemeCornerRadii(
           topLeading: buttonRadius, topTrailing: buttonRadius,
           bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
@@ -1360,7 +1370,9 @@ struct EweNodeStyle: ViewModifier {
         style.color = Color.white
         style.borderColor = nil
         style.borderWidth = 0
-        style.minHeight = max(style.minHeight ?? 0, 38)
+        if !isFixedSquare {
+          style.minHeight = max(style.minHeight ?? 0, 38)
+        }
         style.borderRadius = ThemeCornerRadii(
           topLeading: buttonRadius, topTrailing: buttonRadius,
           bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
@@ -1369,7 +1381,9 @@ struct EweNodeStyle: ViewModifier {
         style.color = Color(uiColor: .systemRed)
         style.borderColor = Color(uiColor: .systemRed).opacity(0.35)
         style.borderWidth = 0.5
-        style.minHeight = max(style.minHeight ?? 0, 38)
+        if !isFixedSquare {
+          style.minHeight = max(style.minHeight ?? 0, 38)
+        }
         style.borderRadius = ThemeCornerRadii(
           topLeading: buttonRadius, topTrailing: buttonRadius,
           bottomTrailing: buttonRadius, bottomLeading: buttonRadius)
@@ -1378,7 +1392,9 @@ struct EweNodeStyle: ViewModifier {
         style.color = hasClass("outline") || hasClass("secondary") ? Color.accentColor : Color(uiColor: .label)
         style.borderColor = isJoined ? Color(uiColor: .separator) : nil
         style.borderWidth = isJoined ? 0.5 : 0
-        style.minHeight = max(style.minHeight ?? 0, 36)
+        if !isFixedSquare {
+          style.minHeight = max(style.minHeight ?? 0, 36)
+        }
         style.borderRadius = ThemeCornerRadii(
           topLeading: buttonRadius, topTrailing: buttonRadius,
           bottomTrailing: buttonRadius, bottomLeading: buttonRadius)

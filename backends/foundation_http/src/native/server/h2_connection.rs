@@ -44,8 +44,18 @@ use foundation_netio::http2::frame::{
 use foundation_netio::http2::types::{header_from_hpack, H2Frame, H2IncomingFrame};
 use foundation_netio::netcap::ConnectionContext;
 
+use foundation_netio::shared::http::{
+    Extensions, Proto, SendSafeBody, SimpleHeader, SimpleHeaders, SimpleIncomingRequest, Status,
+};
+
 use crate::native::serve::H2Serve;
 use crate::shared::app::HttpApp;
+use crate::shared::middleware::{
+    apply_response_head_hooks, notify_response_complete, RequestAction, RequestMeta, ResponseHead,
+    ResponseSummary, StreamingBodyEncoder,
+};
+use crate::shared::router::RouteMiss;
+use crate::shared::serve::status_from_code;
 
 const POLL_DELAY: Duration = Duration::from_millis(10);
 /// Aggressive poll delay during the H2 handshake — grpc-go may fire GOAWAY
@@ -87,6 +97,20 @@ struct ActiveStream {
     /// Consumed bytes not yet credited back on this stream's window —
     /// flushed as one `WINDOW_UPDATE` at [`CREDIT_FLUSH_THRESHOLD`].
     uncredited: u32,
+    /// Request metadata for response-phase middleware hooks.
+    req_meta: RequestMeta,
+    /// Request arrival timestamp from the injected clock.
+    start: Instant,
+    /// Optional streaming body encoder attached by `on_response_head`.
+    encoder: Option<Box<dyn StreamingBodyEncoder + Send>>,
+    /// Observed response status for `on_response_complete`.
+    status: Option<Status>,
+    /// Total response payload bytes written on this stream.
+    bytes_written: u64,
+    /// Error message if the stream terminated abnormally.
+    error: Option<String>,
+    /// Set to `true` when `on_request` short-circuited and already handled hooks.
+    short_circuited: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl ActiveStream {
@@ -487,18 +511,36 @@ impl H2ConnectionHandler {
             }
         };
 
-        let Some(handler) = self.app.router.dispatch(&header.method, &header.url.url) else {
-            // No route is a complete 404 response, not a stream error.
-            tracing::debug!(stream = sid, method = %header.method, path = %header.url.url, "h2: no route → 404");
-            self.conn.encode_frame(
-                sid,
-                &H2Frame::Headers {
-                    status: 404,
-                    headers: Vec::new(),
-                    end_stream: true,
-                },
-            );
-            return;
+        let (handler, params) = match self.app.router.lookup_with_params(&header.method, &header.url.url) {
+            Ok(matched) => matched,
+            Err(RouteMiss::MethodNotAllowed(allowed)) => {
+                tracing::debug!(stream = sid, method = %header.method, path = %header.url.url, "h2: method not allowed → 405");
+                self.conn.encode_frame(
+                    sid,
+                    &H2Frame::Headers {
+                        status: 405,
+                        headers: vec![(
+                            Bytes::from_static(b"allow"),
+                            Bytes::from(allowed.join(", ")),
+                        )],
+                        end_stream: true,
+                    },
+                );
+                return;
+            }
+            Err(RouteMiss::NotFound) => {
+                // No route is a complete 404 response, not a stream error.
+                tracing::debug!(stream = sid, method = %header.method, path = %header.url.url, "h2: no route → 404");
+                self.conn.encode_frame(
+                    sid,
+                    &H2Frame::Headers {
+                        status: 404,
+                        headers: Vec::new(),
+                        end_stream: true,
+                    },
+                );
+                return;
+            }
         };
         tracing::debug!(stream = sid, method = %header.method, path = %header.url.url, "h2: request routed");
 
@@ -510,7 +552,114 @@ impl H2ConnectionHandler {
             let _closed = body_tx.close();
         }
 
-        let fut = handler.serve_h2(self.app.context().clone(), header, body_rx, resp_tx);
+        let start = self.ctx.clock().now();
+        let req_meta = RequestMeta::from_parts(header.method.clone(), &header.url.url, &header.headers);
+        let short_circuited = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let req_ctx = self.app.context().fork();
+        req_ctx.store(params.clone());
+
+        let fut = if self.app.middleware_chain().is_empty() {
+            handler.serve_h2(req_ctx, header, body_rx, resp_tx)
+        } else {
+            let app = Arc::clone(&self.app);
+            let sc_flag = Arc::clone(&short_circuited);
+            let req_meta_clone = req_meta.clone();
+            let clock_ctx = self.ctx.clone();
+            Box::pin(async move {
+                let mut req = SimpleIncomingRequest {
+                    proto: Proto::HTTP20,
+                    request_uri: header.uri.clone(),
+                    request_url: header.url.clone(),
+                    body: None,
+                    body_readiness: None,
+                    headers: header.headers.clone(),
+                    method: header.method.clone(),
+                    extensions: {
+                        let mut ext = Extensions::default();
+                        ext.insert(params);
+                        Some(ext)
+                    },
+                    connection: Arc::clone(&header.connection),
+                };
+
+                for (idx, mw) in app.middleware_chain().iter().enumerate() {
+                    match mw.on_request(&req_ctx, &mut req).await {
+                        RequestAction::Continue | RequestAction::Interim(_) => {}
+                        RequestAction::ShortCircuit(mut resp) => {
+                            sc_flag.store(true, std::sync::atomic::Ordering::SeqCst);
+                            let mut head = ResponseHead {
+                                status: resp.status.clone(),
+                                headers: resp.headers.clone(),
+                            };
+                            let _ = apply_response_head_hooks(
+                                &app.middleware_chain()[..idx],
+                                &req_ctx,
+                                &req_meta_clone,
+                                &mut head,
+                            );
+                            resp.status = head.status.clone();
+                            resp.headers = head.headers;
+
+                            let status = u16::try_from(resp.status.clone().into_usize()).unwrap_or(500);
+                            let h2_headers: Vec<(Bytes, Bytes)> = resp
+                                .headers
+                                .iter()
+                                .flat_map(|(k, vals)| {
+                                    let name = k.to_string().to_ascii_lowercase();
+                                    vals.iter()
+                                        .map(move |v| (Bytes::from(name.clone()), Bytes::from(v.clone())))
+                                })
+                                .collect();
+                            let body_bytes = match resp.body {
+                                Some(SendSafeBody::Text(s)) => s.into_bytes(),
+                                Some(SendSafeBody::Bytes(b)) => b,
+                                _ => Vec::new(),
+                            };
+                            let has_body = !body_bytes.is_empty();
+                            let _ = resp_tx
+                                .send(H2Frame::Headers {
+                                    status,
+                                    headers: h2_headers,
+                                    end_stream: !has_body,
+                                })
+                                .await;
+                            let bytes_written = body_bytes.len() as u64;
+                            if has_body {
+                                let _ = resp_tx
+                                    .send(H2Frame::Data {
+                                        payload: Bytes::from(body_bytes),
+                                        end_stream: true,
+                                    })
+                                    .await;
+                            }
+                            let elapsed_ms = u64::try_from(
+                                clock_ctx
+                                    .clock()
+                                    .now()
+                                    .saturating_duration_since(start)
+                                    .as_millis(),
+                            )
+                            .unwrap_or(u64::MAX);
+                            notify_response_complete(
+                                app.middleware_chain(),
+                                &req_ctx,
+                                &ResponseSummary {
+                                    status: head.status,
+                                    bytes_written,
+                                    elapsed_ms,
+                                    error: None,
+                                },
+                            );
+                            return Ok(());
+                        }
+                    }
+                }
+
+                let mut updated_header = header;
+                updated_header.headers = req.headers;
+                handler.serve_h2(req_ctx, updated_header, body_rx, resp_tx).await
+            })
+        };
         if foundation_core::valtron::send(FutureTask::new(fut)).is_err() {
             tracing::error!(stream = sid, "failed to spawn h2 stream handler");
             return self.reset_stream(sid, ErrorCode::RefusedStream);
@@ -525,6 +674,13 @@ impl H2ConnectionHandler {
                 pending_body: VecDeque::new(),
                 body_ended: false,
                 uncredited: 0,
+                req_meta,
+                start,
+                encoder: None,
+                status: None,
+                bytes_written: 0,
+                error: None,
+                short_circuited,
             },
         );
     }
@@ -640,6 +796,100 @@ impl H2ConnectionHandler {
             loop {
                 match stream.resp_rx.try_recv() {
                     Ok(frame) => {
+                        let has_mw = !self.app.middleware_chain().is_empty()
+                            && !stream
+                                .short_circuited
+                                .load(std::sync::atomic::Ordering::SeqCst);
+                        let frame = if has_mw {
+                            match frame {
+                                H2Frame::Headers {
+                                    status,
+                                    headers,
+                                    end_stream,
+                                } => {
+                                    let mut simple_headers = SimpleHeaders::new();
+                                    for (k, v) in headers {
+                                        let name = String::from_utf8_lossy(&k).to_string();
+                                        let val = String::from_utf8_lossy(&v).to_string();
+                                        simple_headers
+                                            .entry(SimpleHeader::custom(name))
+                                            .or_default()
+                                            .push(val);
+                                    }
+                                    let mut head = ResponseHead {
+                                        status: status_from_code(status),
+                                        headers: simple_headers,
+                                    };
+                                    let encoder = apply_response_head_hooks(
+                                        self.app.middleware_chain(),
+                                        self.app.context(),
+                                        &stream.req_meta,
+                                        &mut head,
+                                    );
+                                    if !end_stream {
+                                        stream.encoder = encoder;
+                                    }
+                                    stream.status = Some(head.status.clone());
+                                    let out_status =
+                                        u16::try_from(head.status.into_usize()).unwrap_or(status);
+                                    let out_headers: Vec<(Bytes, Bytes)> = head
+                                        .headers
+                                        .iter()
+                                        .flat_map(|(k, vals)| {
+                                            let name = k.to_string().to_ascii_lowercase();
+                                            vals.iter().map(move |v| {
+                                                (
+                                                    Bytes::from(name.clone()),
+                                                    Bytes::from(v.clone()),
+                                                )
+                                            })
+                                        })
+                                        .collect();
+                                    H2Frame::Headers {
+                                        status: out_status,
+                                        headers: out_headers,
+                                        end_stream,
+                                    }
+                                }
+                                H2Frame::Data { payload, end_stream } => {
+                                    if let Some(mut enc) = stream.encoder.take() {
+                                        match enc.encode(&payload) {
+                                            Ok(mut encoded) => {
+                                                if end_stream {
+                                                    if let Ok(tail) = enc.finish() {
+                                                        encoded.extend_from_slice(&tail);
+                                                    }
+                                                } else {
+                                                    stream.encoder = Some(enc);
+                                                }
+                                                stream.bytes_written = stream
+                                                    .bytes_written
+                                                    .saturating_add(encoded.len() as u64);
+                                                H2Frame::Data {
+                                                    payload: Bytes::from(encoded),
+                                                    end_stream,
+                                                }
+                                            }
+                                            Err(err) => {
+                                                stream.error = Some(err.to_string());
+                                                H2Frame::Reset {
+                                                    error_code: ErrorCode::InternalError,
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        stream.bytes_written = stream
+                                            .bytes_written
+                                            .saturating_add(payload.len() as u64);
+                                        H2Frame::Data { payload, end_stream }
+                                    }
+                                }
+                                other => other,
+                            }
+                        } else {
+                            frame
+                        };
+
                         if frame_ends_stream(&frame) {
                             stream.response_done = true;
                         }
@@ -651,6 +901,7 @@ impl H2ConnectionHandler {
                         // END_STREAM the response is truncated, so reset rather
                         // than leave the peer waiting forever.
                         if !stream.response_done {
+                            stream.error = Some("handler dropped response pipe before END_STREAM".into());
                             self.conn.encode_frame(
                                 sid,
                                 &H2Frame::Reset {
@@ -666,8 +917,32 @@ impl H2ConnectionHandler {
         }
 
         for sid in finished {
-            if let Some(stream) = self.streams.remove(&sid) {
+            if let Some(mut stream) = self.streams.remove(&sid) {
                 let _closed = stream.body_tx.close();
+                if !self.app.middleware_chain().is_empty()
+                    && !stream
+                        .short_circuited
+                        .load(std::sync::atomic::Ordering::SeqCst)
+                {
+                    let elapsed_ms = u64::try_from(
+                        self.ctx
+                            .clock()
+                            .now()
+                            .saturating_duration_since(stream.start)
+                            .as_millis(),
+                    )
+                    .unwrap_or(u64::MAX);
+                    notify_response_complete(
+                        self.app.middleware_chain(),
+                        self.app.context(),
+                        &ResponseSummary {
+                            status: stream.status.take().unwrap_or(Status::OK),
+                            bytes_written: stream.bytes_written,
+                            elapsed_ms,
+                            error: stream.error.take(),
+                        },
+                    );
+                }
             }
         }
 

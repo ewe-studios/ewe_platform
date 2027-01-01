@@ -427,6 +427,18 @@ function isDotMark(mark, wire) {
   );
 }
 
+function markBounds(commands, wire) {
+  let left = 1, top = 1, right = 0, bottom = 0;
+  for (const c of commands) {
+    if (c.verb === wire.DrawingVerb.Close) continue;
+    if (c.x < left) left = c.x;
+    if (c.x > right) right = c.x;
+    if (c.y < top) top = c.y;
+    if (c.y > bottom) bottom = c.y;
+  }
+  return right >= left && bottom >= top ? { left, top, right, bottom } : null;
+}
+
 function markCenter(commands, wire, pointGuides) {
   if (pointGuides) {
     if (
@@ -448,15 +460,8 @@ function markCenter(commands, wire, pointGuides) {
       return [(commands[9].x + commands[3].x) / 2, (commands[6].y + commands[0].y) / 2];
     }
   }
-  let left = 1, top = 1, right = 0, bottom = 0;
-  for (const c of commands) {
-    if (c.verb === wire.DrawingVerb.Close) continue;
-    if (c.x < left) left = c.x;
-    if (c.x > right) right = c.x;
-    if (c.y < top) top = c.y;
-    if (c.y > bottom) bottom = c.y;
-  }
-  return right >= left && bottom >= top ? [(left + right) / 2, (top + bottom) / 2] : null;
+  const b = markBounds(commands, wire);
+  return b ? [(b.left + b.right) / 2, (b.top + b.bottom) / 2] : null;
 }
 
 function computePlotBounds(canvas, width, height, fit, style, wire) {
@@ -516,6 +521,7 @@ function buildGuides(canvas, drawing, style, wire) {
       name: mark.name,
       label: tip ?? source,
       location,
+      bounds: markBounds(mark.commands, wire),
       sector,
       node,
       ribbon,
@@ -1296,6 +1302,37 @@ function paintMarks(ctx, drawing, bounds, style, state, flowLayout, entrance, pr
   ctx.restore();
 }
 
+// Paint the category bar highlight band behind the bars so it never muddies the active bar.
+function paintCategoryBackdrop(ctx, bounds, state, style, dark) {
+  const selected = state.selected;
+  const guides = state.guides;
+  if (!selected || !guides?.category) return;
+  const extent = guides.rows ? bounds.h : bounds.w;
+  const span = selected.bounds
+    ? (guides.rows
+        ? (selected.bounds.bottom - selected.bounds.top) * bounds.h
+        : (selected.bounds.right - selected.bounds.left) * bounds.w)
+    : extent * 0.6 * guides.barPitch;
+  const cappedByGradient = guides.rows
+    ? style.barGradient === "down"
+    : (style.barGradient === "across" || style.barGradient === "diagonal");
+  const width = cappedByGradient ? Math.min(30, span) : span;
+  ctx.save();
+  ctx.fillStyle = dark ? "rgba(250,250,250,0.08)" : "rgba(23,23,23,0.08)";
+  if (guides.rows) {
+    const cy = bounds.y + selected.location[1] * bounds.h;
+    const y0 = Math.max(bounds.y, cy - width / 2);
+    const y1 = Math.min(bounds.y + bounds.h, cy + width / 2);
+    ctx.fillRect(bounds.x, y0, bounds.w, Math.max(0, y1 - y0));
+  } else {
+    const cx = bounds.x + selected.location[0] * bounds.w;
+    const x0 = Math.max(bounds.x, cx - width / 2);
+    const x1 = Math.min(bounds.x + bounds.w, cx + width / 2);
+    ctx.fillRect(x0, bounds.y, Math.max(0, x1 - x0), bounds.h);
+  }
+  ctx.restore();
+}
+
 function paintSelectionOverlay(ctx, bounds, state, dark) {
   const selected = state.selected;
   if (!selected) return;
@@ -1335,18 +1372,8 @@ function paintSelectionOverlay(ctx, bounds, state, dark) {
     return;
   }
 
-  // 2. Category bar highlight band.
+  // 2. Category bar highlight band is painted behind marks in paintCategoryBackdrop.
   if (guides.category) {
-    const extent = guides.rows ? bounds.h : bounds.w;
-    const width = Math.min(30, extent * 0.6 * guides.barPitch);
-    ctx.fillStyle = dark ? "rgba(250,250,250,0.08)" : "rgba(23,23,23,0.08)";
-    if (guides.rows) {
-      const cy = bounds.y + selected.location[1] * bounds.h;
-      ctx.fillRect(bounds.x, Math.max(bounds.y, cy - width / 2), bounds.w, width);
-    } else {
-      const cx = bounds.x + selected.location[0] * bounds.w;
-      ctx.fillRect(Math.max(bounds.x, cx - width / 2), bounds.y, width, bounds.h);
-    }
     ctx.restore();
     return;
   }
@@ -1637,6 +1664,9 @@ export function bindChartSurface(canvas, drawing, wire) {
       ctx.restore();
     } else {
       paintGrid(ctx, bounds, style, dark);
+      if (state.selected && state.guides?.category) {
+        paintCategoryBackdrop(ctx, bounds, state, style, dark);
+      }
       const flowLayout = computeFlowLayout(ctx, state.guides, bounds, style);
       paintMarks(ctx, drawing, bounds, style, state, flowLayout, state.entrance, progress, wire, dark);
       paintFlowCaptions(ctx, flowLayout, bounds, state.entrance ? progress : 1);

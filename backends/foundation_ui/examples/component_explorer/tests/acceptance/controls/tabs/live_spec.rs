@@ -333,7 +333,7 @@ pub(super) const DYNAMIC_AND_SAMPLE_RESET_FLOW: &[Step] = &[
         input: Input::Tap("tabs-dynamic-add"),
         checks: &[
             Check::ElementVisible("tabs-dynamic-3"),
-            Check::TextEquals("tabs-dynamic-3", "Tab 3"),
+            Check::TextEquals("tabs-dynamic-3", "Draft 4"),
             Check::TabSelected("tabs-dynamic-3", true),
         ],
     },

@@ -254,10 +254,12 @@ impl<R> NumberInput<R> {
             TextInputSize::Medium => "number-input-medium",
             TextInputSize::Large => "number-input-large",
         };
-        let mut classes = format!("number-input number-input-frame {size_class}");
-        if !self.appearance {
-            classes.push_str(" number-input-frameless");
-        }
+        let frame_class = if self.appearance {
+            "number-input-frame"
+        } else {
+            "number-input-frameless"
+        };
+        let mut classes = format!("number-input {frame_class} {size_class}");
         if !enabled {
             classes.push_str(" number-input-disabled");
         }
