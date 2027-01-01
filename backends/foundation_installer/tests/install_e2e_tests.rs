@@ -202,6 +202,11 @@ async fn a_file_entry_runs_as_a_systemd_unit() {
             env: BTreeMap::new(),
             user: None,
             restart: None,
+            working_dir: None,
+            supplementary_groups: Vec::new(),
+            kill_mode: None,
+            create_home: false,
+            environment_file: None,
         },
     );
     let manifest = Manifest {

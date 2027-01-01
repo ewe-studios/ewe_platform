@@ -232,9 +232,26 @@ pub enum DeploySpec {
         #[serde(default)]
         env: BTreeMap<String, String>,
         /// The OS user that runs the program. Default `ewe`.
+        #[serde(default)]
         user: Option<String>,
         /// The systemd `Restart=` value. Default `on-failure`.
+        #[serde(default)]
         restart: Option<SystemdRestart>,
+        /// Optional working directory for `WorkingDirectory=`.
+        #[serde(default)]
+        working_dir: Option<PathBuf>,
+        /// Extra Linux groups for `SupplementaryGroups=`.
+        #[serde(default)]
+        supplementary_groups: Vec<String>,
+        /// Optional systemd `KillMode=` value, such as `process` or `control-group`.
+        #[serde(default)]
+        kill_mode: Option<String>,
+        /// Create a home directory when `useradd` makes the service user.
+        #[serde(default)]
+        create_home: bool,
+        /// Optional path for `EnvironmentFile=-<path>` to load private runtime values.
+        #[serde(default)]
+        environment_file: Option<PathBuf>,
     },
     /// A container. The container name is the entry name.
     Docker {
@@ -710,6 +727,32 @@ fn validate_one_deploy(deploy: &Map<String, Value>, base: &str) -> Result<(), Fi
                     ));
                 }
             }
+            if let Some(working_dir) = optional_string(deploy, "working_dir", base)? {
+                if working_dir.is_empty() || working_dir.contains(['\n', '\r']) {
+                    return Err(FieldError::new(
+                        format!("{base}/working_dir"),
+                        "expected a non-empty path without newlines",
+                    ));
+                }
+            }
+            check_supplementary_groups(deploy, base)?;
+            if let Some(kill_mode) = optional_string(deploy, "kill_mode", base)? {
+                if kill_mode.trim().is_empty() || kill_mode.contains(['\n', '\r']) {
+                    return Err(FieldError::new(
+                        format!("{base}/kill_mode"),
+                        "expected a non-empty value without newlines",
+                    ));
+                }
+            }
+            check_optional_bool(deploy, "create_home", base)?;
+            if let Some(env_file) = optional_string(deploy, "environment_file", base)? {
+                if env_file.is_empty() || env_file.contains(['\n', '\r']) {
+                    return Err(FieldError::new(
+                        format!("{base}/environment_file"),
+                        "expected a non-empty path without newlines",
+                    ));
+                }
+            }
             Ok(())
         }
         "docker" => {
@@ -835,6 +878,43 @@ fn check_string_array(map: &Map<String, Value>, key: &str, base: &str) -> Result
         ));
     }
     Ok(())
+}
+
+fn check_supplementary_groups(deploy: &Map<String, Value>, base: &str) -> Result<(), FieldError> {
+    let Some(value) = deploy.get("supplementary_groups") else {
+        return Ok(());
+    };
+    let Some(items) = value.as_array() else {
+        return Err(FieldError::new(
+            format!("{base}/supplementary_groups"),
+            "expected an array",
+        ));
+    };
+    for (index, item) in items.iter().enumerate() {
+        let Some(group) = item.as_str() else {
+            return Err(FieldError::new(
+                format!("{base}/supplementary_groups/{index}"),
+                "expected a string",
+            ));
+        };
+        if group.is_empty() || group.chars().any(char::is_whitespace) {
+            return Err(FieldError::new(
+                format!("{base}/supplementary_groups/{index}"),
+                "expected a group name without whitespace or newlines",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_optional_bool(map: &Map<String, Value>, key: &str, base: &str) -> Result<(), FieldError> {
+    match map.get(key) {
+        None | Some(Value::Bool(_)) => Ok(()),
+        Some(_) => Err(FieldError::new(
+            format!("{base}/{key}"),
+            "expected a boolean",
+        )),
+    }
 }
 
 fn check_string_map(map: &Map<String, Value>, key: &str, base: &str) -> Result<(), FieldError> {
