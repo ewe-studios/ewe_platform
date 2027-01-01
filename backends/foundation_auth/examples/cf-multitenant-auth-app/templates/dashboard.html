@@ -1878,7 +1878,6 @@
                 <h2 class="card-title" style="margin:0">Passkeys</h2>
               </div>
               <form id="form-passkey-register" class="toolbar-controls" data-testid="form-passkey-register">
-                <input id="passkey-name" type="text" class="input" style="width:200px;height:36px" placeholder="MacBook Touch ID">
                 <button type="submit" class="btn-teal" data-testid="btn-passkey-register">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                     <path d="M12 5v14M5 12h14"/>
@@ -2013,6 +2012,46 @@
         let bin = '';
         for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
         return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function detectPasskeyDeviceName() {
+        const uaData = navigator.userAgentData;
+        const ua = navigator.userAgent || '';
+        const rawPlatform = (uaData && uaData.platform) || navigator.platform || '';
+
+        let browser = '';
+        if (uaData && Array.isArray(uaData.brands)) {
+          const brandNames = uaData.brands
+            .map((entry) => (entry && entry.brand ? String(entry.brand) : ''))
+            .filter((brand) => brand && !/not.?a.?brand/i.test(brand));
+          if (brandNames.some((b) => /edge/i.test(b))) browser = 'Edge';
+          else if (brandNames.some((b) => /opera/i.test(b))) browser = 'Opera';
+          else if (brandNames.some((b) => /brave/i.test(b))) browser = 'Brave';
+          else if (brandNames.some((b) => /google chrome/i.test(b))) browser = 'Chrome';
+          else if (brandNames.some((b) => /chromium/i.test(b))) browser = 'Chromium';
+        }
+        if (!browser) {
+          if (/Edg(?:A|iOS)?\//i.test(ua)) browser = 'Edge';
+          else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+          else if (/FxiOS\/|Firefox\//i.test(ua)) browser = 'Firefox';
+          else if (/CriOS\/|Chrome\//i.test(ua)) browser = 'Chrome';
+          else if (/Safari\//i.test(ua)) browser = 'Safari';
+        }
+
+        let os = '';
+        if (/iPhone/i.test(ua) || /iPhone/i.test(rawPlatform)) os = 'iPhone';
+        else if (/iPad/i.test(ua) || /iPad/i.test(rawPlatform) || (/Mac/i.test(rawPlatform) && navigator.maxTouchPoints > 1)) os = 'iPad';
+        else if (/iOS/i.test(rawPlatform)) os = 'iOS';
+        else if (/Android/i.test(ua) || /Android/i.test(rawPlatform)) os = 'Android';
+        else if (/macOS|Mac/i.test(rawPlatform) || /Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
+        else if (/Win/i.test(rawPlatform) || /Windows/i.test(ua)) os = 'Windows';
+        else if (/Chrome\s*OS|CrOS/i.test(rawPlatform) || /CrOS/i.test(ua)) os = 'ChromeOS';
+        else if (/Linux/i.test(rawPlatform) || /Linux|X11/i.test(ua)) os = 'Linux';
+
+        if (browser && os) return browser + ' on ' + os;
+        if (browser) return browser + ' Passkey';
+        if (os) return os + ' Passkey';
+        return 'Browser Passkey';
       }
 
       function makePill(text, variant, withDot) {
@@ -3156,14 +3195,13 @@
           const fin = await api('POST', '/auth/v1/webauthn/register/finish', {
             session: start.data.session,
             id: cred.id,
-            name: $('passkey-name').value.trim() || 'Passkey',
+            name: detectPasskeyDeviceName(),
             response: {
               clientDataJSON: bufToB64url(cred.response.clientDataJSON),
               attestationObject: bufToB64url(cred.response.attestationObject),
             },
           });
           if (fin.ok) {
-            $('passkey-name').value = '';
             showToast('Registered passkey ' + fin.data.name + '.', false);
             await refreshPasskeys();
             await refreshAudit();

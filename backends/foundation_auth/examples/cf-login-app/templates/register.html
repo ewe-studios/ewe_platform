@@ -842,15 +842,7 @@
                 <!-- Passkeys Panel (completely independent of Password validation) -->
                 <div id="panel-passkey" role="tabpanel" aria-labelledby="tab-passkey"{% if active_tab != 'passkey' %} hidden{% endif %}>
                     <form id="passkey-register-form">
-                        <div class="field">
-                            <label class="field-label" for="passkey-name">Passkey device name (optional)</label>
-                            <input
-                                type="text"
-                                id="passkey-name"
-                                class="text-input"
-                                placeholder="MacBook Touch ID"
-                            >
-                        </div>
+                        <p class="method-note">Create a passwordless account backed by a Web Authentication passkey.</p>
                         <div id="feedback-passkey" class="feedback-row error" role="alert" aria-live="polite" hidden></div>
                         <button type="submit" id="passkey-register-btn" class="cta-btn">Register with Passkey</button>
                     </form>
@@ -1133,11 +1125,51 @@
             return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         }
 
+        function detectPasskeyDeviceName() {
+            const uaData = navigator.userAgentData;
+            const ua = navigator.userAgent || '';
+            const rawPlatform = (uaData && uaData.platform) || navigator.platform || '';
+
+            let browser = '';
+            if (uaData && Array.isArray(uaData.brands)) {
+                const brandNames = uaData.brands
+                    .map((entry) => (entry && entry.brand ? String(entry.brand) : ''))
+                    .filter((brand) => brand && !/not.?a.?brand/i.test(brand));
+                if (brandNames.some((b) => /edge/i.test(b))) browser = 'Edge';
+                else if (brandNames.some((b) => /opera/i.test(b))) browser = 'Opera';
+                else if (brandNames.some((b) => /brave/i.test(b))) browser = 'Brave';
+                else if (brandNames.some((b) => /google chrome/i.test(b))) browser = 'Chrome';
+                else if (brandNames.some((b) => /chromium/i.test(b))) browser = 'Chromium';
+            }
+            if (!browser) {
+                if (/Edg(?:A|iOS)?\//i.test(ua)) browser = 'Edge';
+                else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+                else if (/FxiOS\/|Firefox\//i.test(ua)) browser = 'Firefox';
+                else if (/CriOS\/|Chrome\//i.test(ua)) browser = 'Chrome';
+                else if (/Safari\//i.test(ua)) browser = 'Safari';
+            }
+
+            let os = '';
+            if (/iPhone/i.test(ua) || /iPhone/i.test(rawPlatform)) os = 'iPhone';
+            else if (/iPad/i.test(ua) || /iPad/i.test(rawPlatform) || (/Mac/i.test(rawPlatform) && navigator.maxTouchPoints > 1)) os = 'iPad';
+            else if (/iOS/i.test(rawPlatform)) os = 'iOS';
+            else if (/Android/i.test(ua) || /Android/i.test(rawPlatform)) os = 'Android';
+            else if (/macOS|Mac/i.test(rawPlatform) || /Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
+            else if (/Win/i.test(rawPlatform) || /Windows/i.test(ua)) os = 'Windows';
+            else if (/Chrome\s*OS|CrOS/i.test(rawPlatform) || /CrOS/i.test(ua)) os = 'ChromeOS';
+            else if (/Linux/i.test(rawPlatform) || /Linux|X11/i.test(ua)) os = 'Linux';
+
+            if (browser && os) return browser + ' on ' + os;
+            if (browser) return browser + ' Passkey';
+            if (os) return os + ' Passkey';
+            return 'Browser Passkey';
+        }
+
         // Passkey Registration
         document.getElementById('passkey-register-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const email = sharedEmail.value.trim();
-            const name = document.getElementById('passkey-name').value.trim();
+            const name = detectPasskeyDeviceName();
             const btn = document.getElementById('passkey-register-btn');
             if (!email) {
                 showFeedback('feedback-passkey', 'Enter your email address first.', false);

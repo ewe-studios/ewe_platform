@@ -1167,7 +1167,7 @@
                                 </svg>
                                 <input type="search" id="passkey-filter" class="toolbar-search" placeholder="Filter passkeys">
                             </div>
-                            <button type="button" id="toggle-add-passkey-btn" class="teal-btn">
+                            <button type="button" id="add-passkey-btn" class="teal-btn">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <line x1="12" y1="5" x2="12" y2="19"/>
                                     <line x1="5" y1="12" x2="19" y2="12"/>
@@ -1175,15 +1175,6 @@
                                 <span>Add passkey</span>
                             </button>
                         </div>
-                    </div>
-
-                    <div id="add-passkey-bar" class="inline-bar" hidden>
-                        <div class="inline-field">
-                            <label class="field-label" for="new-passkey-name">Passkey device name (optional)</label>
-                            <input type="text" id="new-passkey-name" class="text-input" placeholder="MacBook Touch ID">
-                        </div>
-                        <button type="button" id="add-passkey-btn" class="teal-btn">Register passkey</button>
-                        <button type="button" id="cancel-add-passkey-btn" class="ghost-btn">Cancel</button>
                     </div>
 
                     <div id="passkey-feedback" class="inline-feedback ok" role="status" aria-live="polite" hidden></div>
@@ -1502,19 +1493,48 @@
             return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         }
 
-        const addPasskeyBar = document.getElementById('add-passkey-bar');
-        document.getElementById('toggle-add-passkey-btn').addEventListener('click', () => {
-            addPasskeyBar.hidden = !addPasskeyBar.hidden;
-            if (!addPasskeyBar.hidden) {
-                document.getElementById('new-passkey-name').focus();
+        function detectPasskeyDeviceName() {
+            const uaData = navigator.userAgentData;
+            const ua = navigator.userAgent || '';
+            const rawPlatform = (uaData && uaData.platform) || navigator.platform || '';
+
+            let browser = '';
+            if (uaData && Array.isArray(uaData.brands)) {
+                const brandNames = uaData.brands
+                    .map((entry) => (entry && entry.brand ? String(entry.brand) : ''))
+                    .filter((brand) => brand && !/not.?a.?brand/i.test(brand));
+                if (brandNames.some((b) => /edge/i.test(b))) browser = 'Edge';
+                else if (brandNames.some((b) => /opera/i.test(b))) browser = 'Opera';
+                else if (brandNames.some((b) => /brave/i.test(b))) browser = 'Brave';
+                else if (brandNames.some((b) => /google chrome/i.test(b))) browser = 'Chrome';
+                else if (brandNames.some((b) => /chromium/i.test(b))) browser = 'Chromium';
             }
-        });
-        document.getElementById('cancel-add-passkey-btn').addEventListener('click', () => {
-            addPasskeyBar.hidden = true;
-        });
+            if (!browser) {
+                if (/Edg(?:A|iOS)?\//i.test(ua)) browser = 'Edge';
+                else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+                else if (/FxiOS\/|Firefox\//i.test(ua)) browser = 'Firefox';
+                else if (/CriOS\/|Chrome\//i.test(ua)) browser = 'Chrome';
+                else if (/Safari\//i.test(ua)) browser = 'Safari';
+            }
+
+            let os = '';
+            if (/iPhone/i.test(ua) || /iPhone/i.test(rawPlatform)) os = 'iPhone';
+            else if (/iPad/i.test(ua) || /iPad/i.test(rawPlatform) || (/Mac/i.test(rawPlatform) && navigator.maxTouchPoints > 1)) os = 'iPad';
+            else if (/iOS/i.test(rawPlatform)) os = 'iOS';
+            else if (/Android/i.test(ua) || /Android/i.test(rawPlatform)) os = 'Android';
+            else if (/macOS|Mac/i.test(rawPlatform) || /Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
+            else if (/Win/i.test(rawPlatform) || /Windows/i.test(ua)) os = 'Windows';
+            else if (/Chrome\s*OS|CrOS/i.test(rawPlatform) || /CrOS/i.test(ua)) os = 'ChromeOS';
+            else if (/Linux/i.test(rawPlatform) || /Linux|X11/i.test(ua)) os = 'Linux';
+
+            if (browser && os) return browser + ' on ' + os;
+            if (browser) return browser + ' Passkey';
+            if (os) return os + ' Passkey';
+            return 'Browser Passkey';
+        }
 
         async function addPasskey() {
-            const name = document.getElementById('new-passkey-name').value.trim();
+            const name = detectPasskeyDeviceName();
             const btn = document.getElementById('add-passkey-btn');
             if (!window.PublicKeyCredential || !navigator.credentials) {
                 setPasskeyFeedback('Passkeys are not supported in this browser.', false);
@@ -1575,8 +1595,6 @@
                     setPasskeyFeedback(finishData.error || 'Failed to finish passkey registration.', false);
                     return;
                 }
-                document.getElementById('new-passkey-name').value = '';
-                addPasskeyBar.hidden = true;
                 setPasskeyFeedback('Passkey registered and active.', true);
                 await loadPasskeys();
             } catch (err) {

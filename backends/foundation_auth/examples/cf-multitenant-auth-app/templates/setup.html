@@ -981,10 +981,6 @@
           <!-- Method 2: Passkeys -->
           <section id="panel-passkey" class="method-panel" role="tabpanel" aria-labelledby="tab-passkey" hidden>
             <form id="form-setup-passkey" novalidate data-testid="form-setup-passkey">
-              <div id="setup-passkey-name-field" class="field">
-                <label for="setup-passkey-name">Passkey device name <span class="optional-tag">(optional)</span></label>
-                <input id="setup-passkey-name" name="passkey_name" type="text" class="text-input" placeholder="MacBook Touch ID" data-testid="setup-passkey-name">
-              </div>
               <p id="passkey-helper-copy" class="helper-copy">Create a passwordless owner account with a Web Authentication passkey.</p>
               <button id="btn-step1-passkey" type="submit" class="btn-primary" data-testid="btn-step1-passkey">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1273,7 +1269,6 @@
         $('btn-step1-password').textContent = isCreate ? 'Create owner account' : 'Sign in and continue';
         $('form-setup-mfa').hidden = true;
 
-        $('setup-passkey-name-field').hidden = !isCreate;
         $('passkey-helper-copy').textContent = isCreate
           ? 'Create a passwordless owner account with a Web Authentication passkey.'
           : 'Verify with your existing device passkey for the email address above.';
@@ -1342,6 +1337,46 @@
         let bin = '';
         for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
         return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function detectPasskeyDeviceName() {
+        const uaData = navigator.userAgentData;
+        const ua = navigator.userAgent || '';
+        const rawPlatform = (uaData && uaData.platform) || navigator.platform || '';
+
+        let browser = '';
+        if (uaData && Array.isArray(uaData.brands)) {
+          const brandNames = uaData.brands
+            .map((entry) => (entry && entry.brand ? String(entry.brand) : ''))
+            .filter((brand) => brand && !/not.?a.?brand/i.test(brand));
+          if (brandNames.some((b) => /edge/i.test(b))) browser = 'Edge';
+          else if (brandNames.some((b) => /opera/i.test(b))) browser = 'Opera';
+          else if (brandNames.some((b) => /brave/i.test(b))) browser = 'Brave';
+          else if (brandNames.some((b) => /google chrome/i.test(b))) browser = 'Chrome';
+          else if (brandNames.some((b) => /chromium/i.test(b))) browser = 'Chromium';
+        }
+        if (!browser) {
+          if (/Edg(?:A|iOS)?\//i.test(ua)) browser = 'Edge';
+          else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+          else if (/FxiOS\/|Firefox\//i.test(ua)) browser = 'Firefox';
+          else if (/CriOS\/|Chrome\//i.test(ua)) browser = 'Chrome';
+          else if (/Safari\//i.test(ua)) browser = 'Safari';
+        }
+
+        let os = '';
+        if (/iPhone/i.test(ua) || /iPhone/i.test(rawPlatform)) os = 'iPhone';
+        else if (/iPad/i.test(ua) || /iPad/i.test(rawPlatform) || (/Mac/i.test(rawPlatform) && navigator.maxTouchPoints > 1)) os = 'iPad';
+        else if (/iOS/i.test(rawPlatform)) os = 'iOS';
+        else if (/Android/i.test(ua) || /Android/i.test(rawPlatform)) os = 'Android';
+        else if (/macOS|Mac/i.test(rawPlatform) || /Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
+        else if (/Win/i.test(rawPlatform) || /Windows/i.test(ua)) os = 'Windows';
+        else if (/Chrome\s*OS|CrOS/i.test(rawPlatform) || /CrOS/i.test(ua)) os = 'ChromeOS';
+        else if (/Linux/i.test(rawPlatform) || /Linux|X11/i.test(ua)) os = 'Linux';
+
+        if (browser && os) return browser + ' on ' + os;
+        if (browser) return browser + ' Passkey';
+        if (os) return os + ' Passkey';
+        return 'Browser Passkey';
       }
 
       async function advanceAfterAuth() {
@@ -1514,7 +1549,7 @@
         btn.disabled = true;
         try {
           if (state.accountMode === 'create') {
-            const name = $('setup-passkey-name').value.trim() || 'SuperAdmin Passkey';
+            const name = detectPasskeyDeviceName();
             const start = await api('POST', '/api/demo/passkey-register/start', { email, name });
             if (!start.ok) {
               showError(start.data.error_description || 'Could not start passkey registration.');

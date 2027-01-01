@@ -173,6 +173,7 @@ async function runUiTests() {
       'btn-toggle-inbox',
       'href="/login"',
       'href="/register"',
+      'setup-passkey-name',
     ]) {
       assert.ok(!setupRes.text.includes(forbidden), `/setup must not contain ${forbidden}`);
     }
@@ -353,6 +354,7 @@ async function runUiTests() {
       '/api/demo/outbox',
       'inbox-drawer',
       'btn-toggle-inbox',
+      'reg-passkey-name',
     ]) {
       assert.ok(!loginRes.text.includes(forbidden), `/login must not contain ${forbidden}`);
     }
@@ -390,7 +392,7 @@ async function runUiTests() {
       'data-testid="method-otp"',
       'data-testid="form-register-password"',
       'data-testid="form-register-passkey"',
-      'data-testid="reg-passkey-name"',
+      'detectPasskeyDeviceName',
       'data-testid="btn-register-passkey"',
       'data-testid="form-register-magic-request"',
       'data-testid="form-register-magic-verify"',
@@ -405,6 +407,7 @@ async function runUiTests() {
       '/api/demo/outbox',
       'inbox-drawer',
       'btn-toggle-inbox',
+      'reg-passkey-name',
     ]) {
       assert.ok(!regRes.text.includes(forbidden), `/register must not contain ${forbidden}`);
     }

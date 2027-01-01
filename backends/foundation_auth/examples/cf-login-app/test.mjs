@@ -287,7 +287,8 @@ async function runTests() {
     assert.ok(registerHtml.includes('id="shared-email"'));
     assert.ok(registerHtml.includes('role="tablist"'));
     assert.ok(registerHtml.includes('id="passkey-register-form"'));
-    assert.ok(registerHtml.includes('id="passkey-name"'));
+    assert.ok(!registerHtml.includes('id="passkey-name"'));
+    assert.ok(registerHtml.includes('detectPasskeyDeviceName'));
     assert.ok(registerHtml.includes('id="inbox-toggle-btn"'));
     passGroup('basic page routes and 4-method split layout');
 
