@@ -18,6 +18,7 @@ foundation_context = { path = "../foundation_context", version = "0.0.6" }
 foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false }
 foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", features = ["to_structured"] }
 foundation_jsonrpc = { workspace = true }
+foundation_mcp = { workspace = true }
 foundation_macros = { workspace = true }
 tracing = "0.1"
 foundation_arrow = { path = "../foundation_arrow", version = "0.0.6", optional = true }
@@ -77,6 +78,7 @@ serde = { workspace = true }
 buffa = { version = "0.9.2", features = ["json"] }
 bytes = "1.5"
 foundation_arrow = { path = "../foundation_arrow" }
+foundation_jsonschema = { path = "../foundation_jsonschema", version = "0.0.5" }
 futures-lite = "2"
 # The Durable Streams service test starts one process-wide valtron pool, so its
 # tests run one at a time.
@@ -138,6 +140,10 @@ wasm-fetch = ["foundation_netio/wasm-fetch", "foundation_http/wasm-fetch", "dep:
 [[example]]
 name = "codecs"
 required-features = ["arrow", "rpc_multi"]
+
+[[example]]
+name = "mcp_and_connectrpc_demo_server"
+required-features = ["rpc_multi"]
 
 # Tests that use the valtron pool need the multi-threaded executor (`rpc_multi`).
 # HTTP/3 transport capabilities (F35).

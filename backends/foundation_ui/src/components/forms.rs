@@ -1,6 +1,12 @@
 //! Public controls for entering and correcting values.
 
-use alloc::{borrow::Cow, format, string::{String, ToString}, vec, vec::Vec};
+use alloc::{
+    borrow::{Cow, ToOwned},
+    format,
+    string::{String, ToString},
+    vec,
+    vec::Vec,
+};
 use core::{
     num::NonZeroU64,
     ops::{Range, RangeInclusive},
@@ -1209,6 +1215,7 @@ pub struct FormField {
     error: Option<HtmlText>,
     error_icon: Option<Cow<'static, str>>,
     utility_classes: Option<Cow<'static, str>>,
+    mobile: bool,
 }
 
 impl FormField {
@@ -1225,6 +1232,7 @@ impl FormField {
             error: None,
             error_icon: None,
             utility_classes: None,
+            mobile: false,
         }
     }
 
@@ -1277,14 +1285,27 @@ impl FormField {
         self
     }
 
+    /// Stack horizontal labels above controls on narrow mobile viewports.
+    #[must_use]
+    pub const fn with_mobile_layout(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
+        self
+    }
+
     /// Render the field container around the supplied control.
     #[must_use]
     pub fn render(&self, control: Html) -> Html {
+        let effective_placement =
+            if self.mobile && matches!(self.label_placement, FormLabelPlacement::Horizontal) {
+                FormLabelPlacement::Above
+            } else {
+                self.label_placement
+            };
         let mut classes = String::from("form-field");
         if self.error.is_some() {
             classes.push_str(" form-field-invalid");
         }
-        if matches!(self.label_placement, FormLabelPlacement::Horizontal) {
+        if matches!(effective_placement, FormLabelPlacement::Horizontal) {
             classes.push_str(" form-field-horizontal");
         }
         if let Some(extra) = self
@@ -1306,7 +1327,7 @@ impl FormField {
         let label_node = self.render_label_node();
         let error_node = self.render_error_node();
 
-        match self.label_placement {
+        match effective_placement {
             FormLabelPlacement::Above => {
                 container.children.push(label_node);
                 container.children.push(control);
@@ -1452,6 +1473,7 @@ pub struct Form {
     fields: Vec<(u16, Html)>,
     footer: Option<Html>,
     utility_classes: Option<Cow<'static, str>>,
+    mobile: bool,
 }
 
 impl Form {
@@ -1465,6 +1487,7 @@ impl Form {
             fields: Vec::new(),
             footer: None,
             utility_classes: None,
+            mobile: false,
         }
     }
 
@@ -1517,11 +1540,22 @@ impl Form {
         self
     }
 
+    /// Collapse multi-column rows to one column on narrow mobile viewports.
+    #[must_use]
+    pub const fn with_mobile_layout(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
+        self
+    }
+
     /// Render the form container with all added children in order.
     #[must_use]
     pub fn render(&self) -> Html {
         let mut classes = String::from("form");
-        let cols = usize::from(self.columns.max(1));
+        let cols = if self.mobile {
+            1
+        } else {
+            usize::from(self.columns.max(1))
+        };
         if cols >= 2 {
             classes.push_str(" form-multi-column");
         }

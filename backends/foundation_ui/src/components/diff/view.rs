@@ -43,6 +43,7 @@ pub struct DiffView {
     show_actions_bar: bool,
     add_comment_command: Cow<'static, str>,
     horizontal_scroll: bool,
+    mobile: bool,
     frame_height: Cow<'static, str>,
     pub(super) default_author: HtmlText,
     pub(super) current_branch_label: HtmlText,
@@ -67,6 +68,7 @@ impl DiffView {
             show_actions_bar: false,
             add_comment_command: Cow::Borrowed("add-comment-21"),
             horizontal_scroll: false,
+            mobile: false,
             frame_height: Cow::Borrowed("512"),
             default_author: "Alex".into(),
             current_branch_label: "HEAD".into(),
@@ -157,6 +159,13 @@ impl DiffView {
         self
     }
 
+    /// Adapt diff mode default and toolbar wrapping for compact mobile viewports.
+    #[must_use]
+    pub const fn with_mobile(mut self, mobile: bool) -> Self {
+        self.mobile = mobile;
+        self
+    }
+
     /// Override the patch frame height in logical pixels (defaults to `"512"`).
     #[must_use]
     pub fn with_frame_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
@@ -230,12 +239,24 @@ impl DiffView {
             .map(|o| o.id.as_ref())
     }
 
+    pub(super) const fn effective_split(&self, state: &DiffViewState) -> bool {
+        if self.mobile && !state.is_mode_explicit() {
+            false
+        } else {
+            state.doc.split
+        }
+    }
+
     /// Render the complete `DiffView` tree for `state`.
     #[must_use]
     pub fn render(&self, state: &DiffViewState) -> Html {
         let mut children = Vec::new();
         if let Some(toolbar) = &self.toolbar {
-            children.push(toolbar.render(state));
+            children.push(toolbar.render_for_layout(
+                state,
+                self.effective_split(state),
+                self.mobile,
+            ));
             if self.header.is_some() {
                 children.push(spacer(None, Some("15")));
             } else {

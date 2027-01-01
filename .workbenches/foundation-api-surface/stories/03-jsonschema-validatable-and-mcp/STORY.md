@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-01
+---
+
 # Schema validation, compile-time schemas, and Model Context Protocol (MCP)
 
 ## Product goals

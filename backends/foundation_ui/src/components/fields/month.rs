@@ -756,6 +756,24 @@ impl Calendar {
         })
     }
 
+    /// Arrange rendered month columns in a horizontal row, or stack them vertically on mobile.
+    #[must_use]
+    pub fn render_month_grids(&self, grids: Vec<Html>, spacing: impl Into<HtmlText>) -> Html {
+        let axis = if self.mobile { "vertical" } else { "horizontal" };
+        let mut stack = Html::view_element(
+            "Stack",
+            vec![
+                ("class".into(), "kit-calendar-grids".into()),
+                ("axis".into(), axis.into()),
+                ("spacing".into(), spacing.into()),
+                ("align".into(), "center".into()),
+            ],
+            false,
+        );
+        stack.children = grids;
+        stack
+    }
+
     /// Render one or more month sections using a custom day accessibility-label formatter.
     #[must_use]
     pub fn render_month_grid_with(
@@ -770,6 +788,11 @@ impl Calendar {
             "class".into(),
             format!("{} {CALENDAR_CLASS}", style.layout_class).into(),
         ));
+        if self.mobile {
+            calendar
+                .attributes
+                .push(("axis".into(), "vertical".into()));
+        }
         for section in sections {
             let start = usize::from(section.first_day.saturating_sub(1))
                 .min(usize::from(section.month.days()));

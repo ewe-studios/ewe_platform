@@ -16,7 +16,10 @@ use super::{
     navigation::{ResizableAxis, ResizableDividerSpec, ResizableGroup, ResizablePanel},
     Button, Tab,
 };
-use crate::shared::layout::{DOCK_GROUP_DROP_CLASS, DOCK_PANEL_DRAG_CLASS, DOCK_SPLIT_DROP_CLASS};
+use crate::shared::{
+    layout::{DOCK_GROUP_DROP_CLASS, DOCK_PANEL_DRAG_CLASS, DOCK_SPLIT_DROP_CLASS},
+    tabs::TAB_SCROLL_CLASS,
+};
 
 /// The edge of an existing group where a new split begins.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -496,6 +499,7 @@ pub struct DockWorkspace {
     /// Independent workspace options.
     pub options: DockOptions,
     open_group_menu: Option<String>,
+    mobile_active: Option<String>,
     split_seq: usize,
 }
 
@@ -515,6 +519,7 @@ impl DockWorkspace {
                 dock_toggle_buttons: true,
             },
             open_group_menu: None,
+            mobile_active: None,
             split_seq: 0,
         }
     }
@@ -567,19 +572,44 @@ impl DockWorkspace {
             return false;
         };
         self.state = snapshot;
+        self.mobile_active = None;
         true
     }
 
     /// Select a panel tab inside whichever group currently owns it.
     pub fn select_tab(&mut self, panel: &str) -> bool {
         self.open_group_menu = None;
-        for group in self.all_groups_mut() {
-            if group.tabs.iter().any(|t| t == panel) && group.active != panel {
-                panel.clone_into(&mut group.active);
+        if self.state.bottom.tabs.iter().any(|t| t == panel) {
+            if self.state.bottom.active != panel {
+                panel.clone_into(&mut self.state.bottom.active);
                 return true;
             }
+            return false;
         }
-        false
+        let prev_mobile = self.active_mobile_panel().map(ToOwned::to_owned);
+        let mut group_changed = false;
+        let mut found = false;
+        for group in [&mut self.state.left, &mut self.state.right]
+            .into_iter()
+            .chain(self.state.center.iter_mut())
+        {
+            if group.tabs.iter().any(|t| t == panel) {
+                found = true;
+                if group.active != panel {
+                    panel.clone_into(&mut group.active);
+                    group_changed = true;
+                }
+                break;
+            }
+        }
+        if !found {
+            return false;
+        }
+        let mobile_changed = prev_mobile.as_deref() != Some(panel);
+        if mobile_changed {
+            self.mobile_active = Some(panel.to_owned());
+        }
+        group_changed || mobile_changed
     }
 
     /// Toggle visibility of the left, right, or bottom outer dock.
@@ -807,16 +837,6 @@ impl DockWorkspace {
         }
     }
 
-    fn all_groups_mut(&mut self) -> impl Iterator<Item = &mut DockTabGroup> {
-        [
-            &mut self.state.left,
-            &mut self.state.right,
-            &mut self.state.bottom,
-        ]
-        .into_iter()
-        .chain(self.state.center.iter_mut())
-    }
-
     /// Render the full dock workspace with default panel chrome and caller-supplied panel bodies.
     #[must_use]
     pub fn render_workspace(
@@ -832,6 +852,139 @@ impl DockWorkspace {
                 self.render_group(chrome, group, placement, panel_title, render_body)
             },
         )
+    }
+
+    /// Render the dock workspace, adapting to a single active pane with a scrollable tab bar on mobile.
+    #[must_use]
+    pub fn render_workspace_for_mobile(
+        &self,
+        mobile: bool,
+        chrome: &DockChrome,
+        panel_title: &dyn Fn(&str) -> Cow<'static, str>,
+        render_body: &dyn Fn(&str) -> Html,
+    ) -> Html {
+        if !mobile {
+            return self.render_workspace(chrome, panel_title, render_body);
+        }
+        self.render_mobile_workspace(chrome, panel_title, render_body)
+    }
+
+    fn primary_panels(&self) -> Vec<&str> {
+        let mut panels = Vec::new();
+        for group in &self.state.center {
+            panels.extend(group.tabs.iter().map(String::as_str));
+        }
+        panels.extend(self.state.left.tabs.iter().map(String::as_str));
+        panels.extend(self.state.right.tabs.iter().map(String::as_str));
+        panels
+    }
+
+    fn active_mobile_panel(&self) -> Option<&str> {
+        let panels = self.primary_panels();
+        if let Some(active) = self.mobile_active.as_deref() {
+            if panels.contains(&active) {
+                return Some(active);
+            }
+        }
+        for group in &self.state.center {
+            if !group.active.is_empty() && panels.contains(&group.active.as_str()) {
+                return Some(group.active.as_str());
+            }
+        }
+        panels.first().copied()
+    }
+
+    fn render_mobile_workspace(
+        &self,
+        chrome: &DockChrome,
+        panel_title: &dyn Fn(&str) -> Cow<'static, str>,
+        render_body: &dyn Fn(&str) -> Html,
+    ) -> Html {
+        let panels = self.primary_panels();
+        let active_panel = self.active_mobile_panel().unwrap_or_default();
+        let show_close = self.options.tab_close_buttons;
+        let tabs: Vec<Html> = panels
+            .iter()
+            .map(|panel| {
+                let title = panel_title(panel);
+                self.render_tab_button(chrome, panel, &title, *panel == active_panel, show_close)
+            })
+            .collect();
+        let strip = Tab::render_strip(
+            "dock-mobile-tabs",
+            format!("kit-dock-tabs-row {TAB_SCROLL_CLASS}"),
+            "0",
+            tabs,
+        );
+        let mut tab_scroll = Html::view_element(
+            "Scroll",
+            vec![
+                ("id".into(), "dock-mobile-tab-scroll".into()),
+                (
+                    "class".into(),
+                    format!("{TAB_SCROLL_CLASS} kit-dock-mobile-tab-scroll").into(),
+                ),
+                ("axis".into(), "horizontal".into()),
+            ],
+            false,
+        );
+        tab_scroll.children.push(strip);
+
+        let mut active_pane = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), "dock-mobile-active-pane".into()),
+                ("class".into(), "kit-dock-group kit-dock-mobile-pane".into()),
+                ("spacing".into(), "0".into()),
+            ],
+            false,
+        );
+        if !active_panel.is_empty() {
+            active_pane.children.push(render_body(active_panel));
+        }
+
+        let mut root = Html::view_element(
+            "Stack",
+            vec![
+                ("id".into(), "dock-workspace".into()),
+                ("class".into(), "kit-dock-workspace kit-dock-mobile".into()),
+                ("axis".into(), "vertical".into()),
+                ("spacing".into(), "0".into()),
+            ],
+            false,
+        );
+        root.children.push(tab_scroll);
+        root.children.push(active_pane);
+
+        let show_bottom = (self.state.bottom_open || self.options.collapsed_bottom_tab_bar)
+            && !self.state.bottom.tabs.is_empty();
+        if show_bottom {
+            let bottom_placement = DockGroupPlacement {
+                is_first_center: false,
+                is_last_center: false,
+                collapsed_bottom: !self.state.bottom_open,
+            };
+            let bottom_group = self.render_group(
+                chrome,
+                &self.state.bottom,
+                bottom_placement,
+                panel_title,
+                render_body,
+            );
+            let mut bottom_wrap = Html::view_element(
+                "Stack",
+                vec![
+                    ("id".into(), "dock-mobile-bottom".into()),
+                    ("class".into(), "kit-dock-mobile-bottom".into()),
+                    ("spacing".into(), "0".into()),
+                ],
+                false,
+            );
+            bottom_wrap.children.push(bottom_group);
+            root.children.push(bottom_wrap);
+        }
+
+        root
     }
 
     /// Render a single dock tab button with optional close button and drag handle class.

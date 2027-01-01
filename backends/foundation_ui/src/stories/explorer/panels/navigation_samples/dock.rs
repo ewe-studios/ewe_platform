@@ -261,13 +261,15 @@ impl Gallery {
     pub(in crate::stories::explorer::panels) fn render<const SERVER: bool>(
         &self,
         detail: bool,
+        mobile: bool,
     ) -> Html {
         if !detail {
             return self.render_preview::<SERVER>();
         }
         let toolbar = self.render_toolbar::<SERVER>();
         let chrome = Self::chrome::<SERVER>();
-        let workspace = self.workspace.render_workspace(
+        let workspace = self.workspace.render_workspace_for_mobile(
+            mobile,
             &chrome,
             &|panel| Cow::Borrowed(panel_spec(panel).title),
             &render_panel_body,

@@ -217,6 +217,13 @@ impl RpcCtx {
         RpcCtx { ctx, request }
     }
 
+    /// Server-side base context: app deps and injected clock/RNG with empty per-call state.
+    #[must_use]
+    pub fn server(ctx: Ctx) -> RpcCtx {
+        let request = RequestContext::empty(false, ctx.clone());
+        RpcCtx { ctx, request }
+    }
+
     /// Empty-context base — tests, CLIs, wasm entry points.
     ///
     /// This is a host entry point. It calls `foundation_core::env::host()`, so

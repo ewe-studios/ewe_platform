@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-01
+---
+
 # Protocol-safe Hypertext Transfer Protocol (HTTP) middleware and routing
 
 ## Product goals

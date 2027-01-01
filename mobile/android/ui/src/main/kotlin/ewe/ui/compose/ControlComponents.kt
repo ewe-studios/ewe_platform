@@ -1,10 +1,15 @@
 package ewe.ui.compose
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -36,9 +42,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -57,6 +69,7 @@ import ewe.ui.runtime.NodeStore
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.round
+import kotlin.math.roundToInt
 
 /** Validated slider bounds, step size, and scale mapping. */
 internal data class SliderSpec(
@@ -199,10 +212,16 @@ private fun resolveTabVisualStyle(containerClasses: Set<String>, items: List<Tab
     }
 }
 
-private fun shouldUseScrollableTabs(containerClasses: Set<String>, items: List<TabItemRecord>): Boolean {
+private fun shouldUseScrollableTabs(
+    containerClasses: Set<String>,
+    items: List<TabItemRecord>,
+    visualStyle: TabVisualStyle,
+    isMaterial: Boolean,
+): Boolean {
     if ("picker-tabs" in containerClasses) return false
     val hasFillClass = "tab-fill-strip" in containerClasses || items.any { "tab-fill" in it.classes }
     if (hasFillClass) return false
+    if (isMaterial && visualStyle == TabVisualStyle.SEGMENTED && items.size <= 3) return false
     if (items.size > 3) return true
     if ("tab-scroll" in containerClasses || "tab-scroll-strip" in containerClasses) return true
     if (items.size == 3) {
@@ -213,6 +232,296 @@ private fun shouldUseScrollableTabs(containerClasses: Set<String>, items: List<T
         if (items.any { it.title.length > 18 }) return true
     }
     return false
+}
+
+@Composable
+internal fun ResponsiveTabsGroup(
+    record: NodeRecord,
+    nodes: List<NodeRecord>,
+    store: NodeStore,
+    bridge: EventBridge,
+    style: ScreenStyle,
+    dark: Boolean,
+    modifier: Modifier,
+    renderChild: @Composable (UInt) -> Unit,
+) {
+    val isMaterial = LocalDesignStyle.current == EweDesignStyle.MATERIAL
+    val stripNode = nodes.firstOrNull { it.kind == NodeKind.SEGMENTED_CONTROL }
+    val moreNode = nodes.firstOrNull { child ->
+        "tabs-responsive-more" in child.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+    }
+    val overflowNode = nodes.firstOrNull { child ->
+        "tabs-overflow" in child.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+    }
+    val menuNode = nodes.firstOrNull { child ->
+        "menu-entries" in child.props[PropId.UTILITY_CLASSES]?.label?.split(' ').orEmpty()
+    }
+    val moreItem = moreNode?.let { unwrapTabItems(listOf(it), store).firstOrNull() }
+    val moreTrigger = moreItem?.trigger
+    val moreOpen = moreTrigger?.flag(PropId.CHECKED) == true
+    val moreId = moreTrigger?.props?.get(PropId.ID)?.label
+    val moreEnabled = moreTrigger?.flag(PropId.ENABLED, true) ?: true
+    val moreLabel = moreTrigger?.text?.takeIf { it.isNotBlank() }
+        ?: moreTrigger?.props?.get(PropId.A11Y_LABEL)?.label
+        ?: "More"
+
+    var anchorBounds by remember { mutableStateOf<Rect?>(null) }
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (stripNode != null) {
+            val stripNodes = stripNode.children.mapNotNull(store::record)
+            Box(modifier = Modifier.weight(1f)) {
+                SegmentedControl(
+                    record = stripNode,
+                    nodes = stripNodes,
+                    store = store,
+                    bridge = bridge,
+                    style = style,
+                    dark = dark,
+                    m = Modifier,
+                    renderChild = renderChild,
+                )
+            }
+        }
+        if (moreTrigger != null) {
+            val onToggleMore: () -> Unit = {
+                bridge.send(
+                    EventId.TAP,
+                    moreTrigger.id,
+                    moreTrigger.props[PropId.VALUE]?.label.orEmpty(),
+                )
+            }
+            Box(
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    anchorBounds = coords.boundsInRoot()
+                },
+            ) {
+                val moreTagMod = moreId?.let { tag ->
+                    Modifier.testTag(tag).semantics {
+                        testTagsAsResourceId = true
+                        selected = moreOpen
+                        if (!moreEnabled) disabled()
+                    }
+                } ?: Modifier
+                if (isMaterial) {
+                    val containerColor = if (moreOpen) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    }
+                    val contentColor = if (moreOpen) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    val borderColor = if (moreOpen) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.outline
+                    }
+                    OutlinedButton(
+                        onClick = onToggleMore,
+                        modifier = moreTagMod.heightIn(min = 40.dp),
+                        enabled = moreEnabled,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = containerColor,
+                            contentColor = contentColor,
+                        ),
+                        border = BorderStroke(1.dp, borderColor),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = moreLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            DefaultEweIcon(
+                                if (moreOpen) "chevron-up" else "chevron-down",
+                                Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                } else {
+                    moreNode?.let {
+                        key(it.renderIdentity) {
+                            renderChild(it.id)
+                        }
+                    }
+                }
+                val activePopupNode = menuNode ?: overflowNode
+                val popupItems = activePopupNode?.children?.mapNotNull(store::record).orEmpty()
+                val overlayLayers = LocalNotificationLayers.current
+                if (moreOpen && activePopupNode != null && popupItems.isNotEmpty() && overlayLayers != null) {
+                    val menuTag = activePopupNode.props[PropId.ID]?.label ?: "tabs-more-menu"
+                    val menuContainerColor = if (isMaterial) {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    }
+                    val context = currentCompositionLocalContext
+                    val latestMenuOverlay by rememberUpdatedState<@Composable () -> Unit> {
+                        CompositionLocalProvider(context) {
+                            var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
+                            var menuBounds by remember { mutableStateOf<Rect?>(null) }
+                            val cardInteraction = remember { MutableInteractionSource() }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .onGloballyPositioned { coords ->
+                                        overlayOrigin = coords.positionInRoot()
+                                    }
+                                    .pointerInput(onToggleMore) {
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown(requireUnconsumed = false)
+                                            val up = waitForUpOrCancellation()
+                                            if (up != null) {
+                                                val rect = menuBounds
+                                                if (rect == null || (!rect.contains(down.position) && !rect.contains(up.position))) {
+                                                    up.consume()
+                                                    onToggleMore()
+                                                }
+                                            }
+                                        }
+                                    },
+                            ) {
+                                Surface(
+                                    modifier = Modifier
+                                        .layout { measurable, constraints ->
+                                            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                                            val placeable = measurable.measure(loose)
+                                            val marginPx = 8.dp.roundToPx()
+                                            val gapPx = 4.dp.roundToPx()
+                                            val anchor = anchorBounds
+                                            val (x, y) = if (anchor != null) {
+                                                val relRight = (anchor.right - overlayOrigin.x).roundToInt()
+                                                val relBottom = (anchor.bottom - overlayOrigin.y).roundToInt()
+                                                val relTop = (anchor.top - overlayOrigin.y).roundToInt()
+                                                val maxX = (constraints.maxWidth - placeable.width - marginPx)
+                                                    .coerceAtLeast(marginPx)
+                                                val posX = (relRight - placeable.width).coerceIn(marginPx, maxX)
+                                                val fitsBelow = relBottom + gapPx + placeable.height <=
+                                                    constraints.maxHeight - marginPx
+                                                val posY = if (fitsBelow) {
+                                                    relBottom + gapPx
+                                                } else {
+                                                    (relTop - gapPx - placeable.height).coerceAtLeast(marginPx)
+                                                }
+                                                posX to posY
+                                            } else {
+                                                (constraints.maxWidth - placeable.width - marginPx).coerceAtLeast(marginPx) to marginPx
+                                            }
+                                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                                placeable.placeRelative(x, y)
+                                            }
+                                        }
+                                        .widthIn(min = 180.dp, max = 260.dp)
+                                        .heightIn(max = 440.dp)
+                                        .onGloballyPositioned { coords ->
+                                            menuBounds = coords.boundsInParent()
+                                        }
+                                        .testTag(menuTag)
+                                        .semantics { testTagsAsResourceId = true }
+                                        .clickable(
+                                            interactionSource = cardInteraction,
+                                            indication = null,
+                                            onClick = {},
+                                        ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = menuContainerColor,
+                                    tonalElevation = if (isMaterial) 3.dp else 0.dp,
+                                    shadowElevation = 6.dp,
+                                    border = if (isMaterial) null else BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(vertical = 8.dp),
+                                    ) {
+                                        popupItems.forEach { entry ->
+                                            val entryItem = unwrapTabItems(listOf(entry), store).first()
+                                            val entryTrigger = entryItem.trigger
+                                            val entryId = entryTrigger.props[PropId.ID]?.label
+                                            val entrySelected = entryTrigger.flag(PropId.CHECKED)
+                                            val entryEnabled = entryTrigger.flag(PropId.ENABLED, true)
+                                            val entryLabel = entryTrigger.text?.takeIf { it.isNotBlank() }
+                                                ?: entryTrigger.props[PropId.A11Y_LABEL]?.label.orEmpty()
+                                            val entryTagMod = entryId?.let { tag ->
+                                                Modifier.testTag(tag).semantics {
+                                                    testTagsAsResourceId = true
+                                                    selected = entrySelected
+                                                    if (!entryEnabled) disabled()
+                                                }
+                                            } ?: Modifier
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = entryLabel,
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        color = when {
+                                                            !entryEnabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                                            entrySelected -> MaterialTheme.colorScheme.onSecondaryContainer
+                                                            else -> MaterialTheme.colorScheme.onSurface
+                                                        },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                },
+                                                onClick = {
+                                                    bridge.send(
+                                                        EventId.TAP,
+                                                        entryTrigger.id,
+                                                        entryTrigger.props[PropId.VALUE]?.label.orEmpty(),
+                                                    )
+                                                },
+                                                modifier = entryTagMod
+                                                    .heightIn(min = 48.dp)
+                                                    .let { base ->
+                                                        if (entrySelected) {
+                                                            base.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f))
+                                                        } else {
+                                                            base
+                                                        }
+                                                    },
+                                                leadingIcon = if (entrySelected) {
+                                                    {
+                                                        CompositionLocalProvider(
+                                                            LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer,
+                                                        ) {
+                                                            DefaultEweIcon("check", Modifier.size(18.dp))
+                                                        }
+                                                    }
+                                                } else null,
+                                                enabled = entryEnabled,
+                                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    val overlayEntry = remember { @Composable { latestMenuOverlay() } }
+                    DisposableEffect(overlayLayers, overlayEntry) {
+                        overlayLayers.add(overlayEntry)
+                        onDispose { overlayLayers.remove(overlayEntry) }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -231,11 +540,11 @@ internal fun SegmentedControl(
         ?.split(' ')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
     val items = unwrapTabItems(nodes, store)
     val visualStyle = resolveTabVisualStyle(containerClasses, items)
-    if (shouldUseScrollableTabs(containerClasses, items)) {
+    if (shouldUseScrollableTabs(containerClasses, items, visualStyle, isMaterial)) {
         ScrollableTabsBar(items, visualStyle, bridge, style, dark, isMaterial, m, renderChild)
         return
     }
-    if (items.none { it.isRich }) {
+    if (items.none { it.isRich } || (isMaterial && visualStyle == TabVisualStyle.SEGMENTED)) {
         SingleChoiceSegmentedButtonRow(m.fillMaxWidth()) {
             items.forEachIndexed { index, item ->
                 key(item.trigger.id) {
@@ -248,6 +557,11 @@ internal fun SegmentedControl(
                                 selected = childSelected
                             }
                     } ?: Modifier
+                    val contentColor = when {
+                        !item.enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        childSelected -> MaterialTheme.colorScheme.onSecondaryContainer
+                        else -> MaterialTheme.colorScheme.onSurface
+                    }
                     SegmentedButton(
                         selected = childSelected,
                         onClick = {
@@ -260,13 +574,39 @@ internal fun SegmentedControl(
                         modifier = childTagMod.heightIn(min = 48.dp),
                         enabled = item.enabled,
                         shape = SegmentedButtonDefaults.itemShape(index, items.size),
+                        icon = {
+                            if (!item.isRich) {
+                                SegmentedButtonDefaults.Icon(active = childSelected)
+                            }
+                        },
+                        contentPadding = if (item.isRich) {
+                            PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                        } else {
+                            SegmentedButtonDefaults.ContentPadding
+                        },
                     ) {
-                        StyledLabel(
-                            item.trigger,
-                            NodeAppearance(item.trigger, style, dark),
-                            item.enabled,
-                            singleLine = true,
-                        )
+                        CompositionLocalProvider(LocalContentColor provides contentColor) {
+                            if (item.isRich) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    item.faces.forEach { face ->
+                                        key(face.renderIdentity) {
+                                            renderChild(face.id)
+                                        }
+                                    }
+                                }
+                            } else {
+                                StyledLabel(
+                                    item.trigger,
+                                    NodeAppearance(item.trigger, style, dark),
+                                    item.enabled,
+                                    singleLine = true,
+                                    overrideColor = contentColor,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -627,13 +967,15 @@ private fun TabItemCell(
                     }
                 }
             } else {
-                StyledLabel(
-                    record = item.trigger,
-                    appearance = app,
-                    enabled = enabled,
-                    singleLine = true,
-                    overrideColor = labelColor,
-                )
+                CompositionLocalProvider(LocalContentColor provides labelColor) {
+                    StyledLabel(
+                        record = item.trigger,
+                        appearance = app,
+                        enabled = enabled,
+                        singleLine = true,
+                        overrideColor = labelColor,
+                    )
+                }
             }
         }
         if (isMaterialPrimary) {
@@ -1494,7 +1836,10 @@ internal fun ControlText(
     val isSingleLineCalendarLabel = "kit-calendar-title" in classes ||
         "kit-calendar-weekday" in classes ||
         "calendar-month-day" in classes ||
-        "kit-calendar-trigger" in classes
+        "kit-calendar-trigger" in classes ||
+        "kit-tabs-segmented-label" in classes
+    val isEllipsisLabel = appearance.textOverflow == TextOverflow.Ellipsis ||
+        "kit-tabs-segmented-label" in classes
     val isDarkTheme = androidx.compose.foundation.isSystemInDarkTheme()
     val inheritedStyle = LocalTextStyle.current
     val resolvedStyle = appearance.font ?: inheritedStyle.takeIf {
@@ -1535,8 +1880,8 @@ internal fun ControlText(
                 textAlign = appearance.textAlign ?: if (centerInBox) TextAlign.Center else null,
                 textDecoration = resolvedDecoration,
                 softWrap = !isSingleLineCalendarLabel,
-                overflow = appearance.textOverflow ?: TextOverflow.Clip,
-                maxLines = if (appearance.textOverflow == TextOverflow.Ellipsis || isSingleLineCalendarLabel) 1 else Int.MAX_VALUE,
+                overflow = if ("kit-tabs-segmented-label" in classes) TextOverflow.Ellipsis else appearance.textOverflow ?: TextOverflow.Clip,
+                maxLines = if (isEllipsisLabel || isSingleLineCalendarLabel) 1 else Int.MAX_VALUE,
                 style = resolvedStyle,
             )
         }

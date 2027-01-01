@@ -85,9 +85,20 @@ pub fn expand(method: &str, attr: TokenStream, item: TokenStream) -> syn::Result
     } else {
         call
     };
-    let mcp_impl = match &route_attr.mcp {
-        Some(mcp_attr) => mcp_tool::emit_http_route_mcp_impl(name, &gates, method, path, mcp_attr)?,
-        None => quote!(),
+    let (mcp_route_method, mcp_impl) = match &route_attr.mcp {
+        Some(mcp_attr) => (
+            quote! {
+                fn mcp_tool(
+                    &self,
+                ) -> ::core::option::Option<
+                    ::std::sync::Arc<dyn ::#package::foundation_mcp::McpTool>,
+                > {
+                    ::core::option::Option::Some(::std::sync::Arc::new(Self))
+                }
+            },
+            mcp_tool::emit_http_route_mcp_impl(&package, name, &gates, method, path, mcp_attr)?,
+        ),
+        None => (quote!(), quote!()),
     };
     Ok(quote! {
         #(#attrs)*
@@ -98,6 +109,7 @@ pub fn expand(method: &str, attr: TokenStream, item: TokenStream) -> syn::Result
         impl ::#package::Route for #name {
             const METHOD: ::#package::SimpleMethod = ::#package::SimpleMethod::#method_ident;
             const PATH: &'static str = #path;
+            #mcp_route_method
         }
 
         #(#gates)*

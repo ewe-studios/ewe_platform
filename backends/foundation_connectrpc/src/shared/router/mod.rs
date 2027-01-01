@@ -204,6 +204,7 @@ pub struct Router {
     compression: Arc<CompressionRegistry>,
     global_options: Vec<Arc<dyn Interceptor>>,
     global_frame_middlewares: Vec<Arc<dyn FrameMiddleware>>,
+    mcp_scope: foundation_mcp::McpServiceScope,
 }
 
 impl Default for Router {
@@ -222,6 +223,49 @@ impl Router {
             compression: Arc::new(CompressionRegistry::new()),
             global_options: Vec::new(),
             global_frame_middlewares: Vec::new(),
+            mcp_scope: foundation_mcp::McpServiceScope::new(
+                foundation_mcp::McpScopeConfig::default(),
+            ),
+        }
+    }
+
+    /// Returns a read-only reference to the embedded Model Context Protocol (MCP) scope.
+    #[must_use]
+    pub fn mcp_scope(&self) -> &foundation_mcp::McpServiceScope {
+        &self.mcp_scope
+    }
+
+    /// Returns a mutable reference to the embedded Model Context Protocol (MCP) scope.
+    pub fn mcp_scope_mut(&mut self) -> &mut foundation_mcp::McpServiceScope {
+        &mut self.mcp_scope
+    }
+
+    /// Consumes the router and returns its embedded Model Context Protocol (MCP) scope.
+    #[must_use]
+    pub fn into_mcp_scope(self) -> foundation_mcp::McpServiceScope {
+        self.mcp_scope
+    }
+
+    /// Registers one [`McpTool`](foundation_mcp::McpTool) on this router's MCP scope.
+    ///
+    /// # Errors
+    /// Returns [`foundation_mcp::McpError`] when the tool schema is invalid or duplicated.
+    pub fn register_mcp_tool(
+        &mut self,
+        tool: Arc<dyn foundation_mcp::McpTool>,
+    ) -> foundation_mcp::McpResult<&mut Self> {
+        self.mcp_scope.register_tool(tool)?;
+        Ok(self)
+    }
+
+    /// Registers one MCP tool during macro-generated service registration, logging any error.
+    #[doc(hidden)]
+    pub fn register_mcp_tool_best_effort(&mut self, tool: Arc<dyn foundation_mcp::McpTool>) {
+        if let Err(err) = self.mcp_scope.register_tool(tool) {
+            tracing::warn!(
+                error = %err,
+                "failed to auto-register ConnectRPC MCP tool"
+            );
         }
     }
 

@@ -40,6 +40,38 @@ pub fn render_source_comparison(
     modified_heading: impl Into<HtmlText>,
     gutters: GutterLayout,
 ) -> Html {
+    render_source_comparison_for_mobile(
+        name,
+        original,
+        modified,
+        original_heading,
+        modified_heading,
+        gutters,
+        false,
+    )
+}
+
+/// Show corresponding source lines, stacking into a single-column unified view on mobile.
+#[must_use]
+pub fn render_source_comparison_for_mobile(
+    name: &str,
+    original: &str,
+    modified: &str,
+    original_heading: impl Into<HtmlText>,
+    modified_heading: impl Into<HtmlText>,
+    gutters: GutterLayout,
+    mobile: bool,
+) -> Html {
+    if mobile {
+        return render_mobile_source_comparison(
+            name,
+            original,
+            modified,
+            original_heading.into(),
+            modified_heading.into(),
+            gutters,
+        );
+    }
     let before: Vec<_> = original.lines().collect();
     let after: Vec<_> = modified.lines().collect();
     let rows = (0..before.len().max(after.len())).map(|index| {
@@ -88,6 +120,97 @@ pub fn render_source_comparison(
     comparison.attributes.push((
         "class".into(),
         "editor-diff-comparison editor-diff-frame".into(),
+    ));
+    comparison.children.extend([heading, viewport]);
+    comparison
+}
+
+fn render_mobile_source_comparison(
+    name: &str,
+    original: &str,
+    modified: &str,
+    original_heading: HtmlText,
+    modified_heading: HtmlText,
+    gutters: GutterLayout,
+) -> Html {
+    let before: Vec<_> = original.lines().collect();
+    let after: Vec<_> = modified.lines().collect();
+    let mobile_gutters = GutterLayout {
+        mirrored: false,
+        icons_before_numbers: gutters.icons_before_numbers,
+    };
+    let mut rows = Vec::new();
+    for index in 0..before.len().max(after.len()) {
+        let orig = before.get(index).copied();
+        let next = after.get(index).copied();
+        if orig == next {
+            rows.push(source_cell(
+                name,
+                Revision::Modified,
+                index,
+                next,
+                false,
+                mobile_gutters,
+            ));
+        } else {
+            if orig.is_some() {
+                rows.push(source_cell(
+                    name,
+                    Revision::Original,
+                    index,
+                    orig,
+                    true,
+                    mobile_gutters,
+                ));
+            }
+            if next.is_some() {
+                rows.push(source_cell(
+                    name,
+                    Revision::Modified,
+                    index,
+                    next,
+                    true,
+                    mobile_gutters,
+                ));
+            }
+        }
+    }
+
+    let mut heading = named("Stack", format!("{name}-heading"), None);
+    heading
+        .attributes
+        .push(("class".into(), "editor-diff-mobile-heading".into()));
+    heading.children.extend([
+        caption(
+            format!("{name}-original-heading"),
+            original_heading,
+            original.ends_with('\n'),
+        ),
+        caption(
+            format!("{name}-modified-heading"),
+            modified_heading,
+            modified.ends_with('\n'),
+        ),
+    ]);
+
+    let mut viewport = scroll_rows(name.to_owned(), rows);
+    if let Some((_, class)) = viewport
+        .attributes
+        .iter_mut()
+        .find(|(attr, _)| attr.name() == Some("class"))
+    {
+        *class = format!(
+            "{} {SELECTABLE_DOCUMENT_CLASS} editor-diff-viewport editor-diff-mobile-viewport {}",
+            class.as_ref(),
+            crate::shared::rows::SCROLLBAR_VERTICAL_CLASS,
+        )
+        .into();
+    }
+
+    let mut comparison = named("Stack", format!("{name}-comparison"), None);
+    comparison.attributes.push((
+        "class".into(),
+        "editor-diff-comparison editor-diff-frame editor-diff-mobile".into(),
     ));
     comparison.children.extend([heading, viewport]);
     comparison

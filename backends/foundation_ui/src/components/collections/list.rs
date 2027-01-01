@@ -1,7 +1,7 @@
 //! Flat and sectioned list models with search, selection, lazy loading, and drag reordering.
 
 use alloc::{
-    borrow::Cow,
+    borrow::{Cow, ToOwned},
     format,
     string::{String, ToString},
     vec,
