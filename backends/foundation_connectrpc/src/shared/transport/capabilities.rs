@@ -14,7 +14,7 @@ use crate::shared::context::StreamType;
 use crate::shared::error::{ConnectError, ConnectResult};
 
 /// The RPC wire protocol family.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ProtocolKind {
     /// The Connect protocol.
     Connect,

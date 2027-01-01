@@ -244,3 +244,114 @@ impl<F: std::future::Future> std::future::Future for CatchUnwind<F> {
         }
     }
 }
+
+/// Call lifecycle hooks observed by [`HooksInterceptor`].
+///
+/// Every method has a default no-op implementation so callers can implement
+/// only the callbacks they need.
+pub trait CallLifecycleHooks: Send + Sync + 'static {
+    /// Called before the downstream RPC starts.
+    fn on_start(&self, ctx: &RpcCtx, spec: &Spec) {
+        let _ = (ctx, spec);
+    }
+
+    /// Called when the downstream RPC succeeds.
+    fn on_success(&self, ctx: &RpcCtx, spec: &Spec, duration: std::time::Duration) {
+        let _ = (ctx, spec, duration);
+    }
+
+    /// Called when the downstream RPC returns an error.
+    fn on_error(
+        &self,
+        ctx: &RpcCtx,
+        spec: &Spec,
+        err: &ConnectError,
+        duration: std::time::Duration,
+    ) {
+        let _ = (ctx, spec, err, duration);
+    }
+
+    /// Called after the downstream RPC completes (both success and error).
+    fn on_finish(&self, ctx: &RpcCtx, spec: &Spec, duration: std::time::Duration) {
+        let _ = (ctx, spec, duration);
+    }
+}
+
+/// Interceptor that emits call lifecycle callbacks to a [`CallLifecycleHooks`]
+/// implementation, measuring elapsed time from the injected `Ctx` clock.
+#[derive(Clone)]
+pub struct HooksInterceptor {
+    hooks: Arc<dyn CallLifecycleHooks>,
+}
+
+impl HooksInterceptor {
+    /// Create a [`HooksInterceptor`] wrapping `hooks`.
+    #[must_use]
+    pub fn new(hooks: Arc<dyn CallLifecycleHooks>) -> Self {
+        Self { hooks }
+    }
+}
+
+impl Interceptor for HooksInterceptor {
+    fn wrap_unary(&self, next: UnaryFunc) -> UnaryFunc {
+        let hooks = Arc::clone(&self.hooks);
+        Arc::new(move |ctx: RpcCtx, call: UnaryCall| {
+            let hooks = Arc::clone(&hooks);
+            let next = Arc::clone(&next);
+            Box::pin(async move {
+                let spec = ctx.spec().clone();
+                let start = ctx.clock().now();
+                hooks.on_start(&ctx, &spec);
+                let result = next(ctx.clone(), call).await;
+                let elapsed = ctx.clock().now().saturating_duration_since(start);
+                match &result {
+                    Ok(_) => hooks.on_success(&ctx, &spec, elapsed),
+                    Err(err) => hooks.on_error(&ctx, &spec, err.current_context(), elapsed),
+                }
+                hooks.on_finish(&ctx, &spec, elapsed);
+                result
+            })
+        })
+    }
+
+    fn wrap_streaming_client(&self, next: StreamingClientFunc) -> StreamingClientFunc {
+        let hooks = Arc::clone(&self.hooks);
+        Arc::new(move |ctx: RpcCtx, spec: Spec| {
+            let hooks = Arc::clone(&hooks);
+            let next = Arc::clone(&next);
+            Box::pin(async move {
+                let start = ctx.clock().now();
+                hooks.on_start(&ctx, &spec);
+                let result = next(ctx.clone(), spec.clone()).await;
+                let elapsed = ctx.clock().now().saturating_duration_since(start);
+                match &result {
+                    Ok(_) => hooks.on_success(&ctx, &spec, elapsed),
+                    Err(err) => hooks.on_error(&ctx, &spec, err.current_context(), elapsed),
+                }
+                hooks.on_finish(&ctx, &spec, elapsed);
+                result
+            })
+        })
+    }
+
+    fn wrap_streaming_handler(&self, next: StreamingHandlerFunc) -> StreamingHandlerFunc {
+        let hooks = Arc::clone(&self.hooks);
+        Arc::new(move |ctx: RpcCtx, call: StreamCall| {
+            let hooks = Arc::clone(&hooks);
+            let next = Arc::clone(&next);
+            Box::pin(async move {
+                let spec = ctx.spec().clone();
+                let start = ctx.clock().now();
+                hooks.on_start(&ctx, &spec);
+                let result = next(ctx.clone(), call).await;
+                let elapsed = ctx.clock().now().saturating_duration_since(start);
+                match &result {
+                    Ok(_) => hooks.on_success(&ctx, &spec, elapsed),
+                    Err(err) => hooks.on_error(&ctx, &spec, err.current_context(), elapsed),
+                }
+                hooks.on_finish(&ctx, &spec, elapsed);
+                result
+            })
+        })
+    }
+}
