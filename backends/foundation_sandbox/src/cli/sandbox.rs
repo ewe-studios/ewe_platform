@@ -103,6 +103,9 @@ pub enum SandboxCommand {
     /// Install or check the tools for this host.
     #[cfg(feature = "installer")]
     Install(crate::cli::install::InstallArgs),
+    /// Provision, harden, and audit bare-metal Linux hosts.
+    #[cfg(feature = "baremetal")]
+    Baremetal(crate::cli::baremetal::BaremetalArgs),
     /// Create one sandbox, run one command in it and print the output.
     Run(RunArgs),
     /// Serve the control plane on a Unix domain socket or TCP.
@@ -935,6 +938,10 @@ async fn dispatch(ctx: Ctx, command: SandboxCommand) -> i32 {
                     i32::from(error.exit_code())
                 }
             }
+        }
+        #[cfg(feature = "baremetal")]
+        SandboxCommand::Baremetal(_) => {
+            usage("run baremetal commands through the top-level CLI or TaskRunner")
         }
         #[cfg(feature = "deploy-cloudflare-cli")]
         SandboxCommand::Cloudflare(args) => {

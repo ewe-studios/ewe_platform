@@ -1,0 +1,13 @@
+# main-agent
+
+Worktree: .worktrees/baremetal-runners
+
+Workbench: baremetal-runners
+
+## Assignment
+
+Coordinate baremetal-runners.
+
+## 1 · active
+
+Initialized baremetal-runners workbench and moved verified ewe_sandbox baremetal edits off master. Next: push branch and run live provisioning test on 35.208.96.112.
