@@ -4042,6 +4042,18 @@ private fun BadgeContainerView(
         "badge-large" in indClasses -> 24.dp
         else -> 20.dp
     }
+    val indName = indicator.props[PropId.ID]?.label
+    val indLabel = indicator.props[PropId.A11Y_LABEL]?.label?.takeIf { it.isNotBlank() }
+    val indSemantics: Modifier = if (indName != null) {
+        Modifier.testTag(indName).semantics {
+            testTagsAsResourceId = true
+            if (indLabel != null) contentDescription = indLabel
+        }
+    } else if (indLabel != null) {
+        Modifier.semantics { contentDescription = indLabel }
+    } else {
+        Modifier
+    }
     if (isIcon && !isOverlayIcon) {
         Row(
             modifier,
@@ -4053,7 +4065,8 @@ private fun BadgeContainerView(
                 Modifier
                     .size(iconBadgeSize)
                     .background(badgeColor, CircleShape)
-                    .padding(3.dp),
+                    .padding(3.dp)
+                    .then(indSemantics),
                 contentAlignment = Alignment.Center,
             ) {
                 CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -4073,7 +4086,8 @@ private fun BadgeContainerView(
                             .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                             .background(badgeColor, RoundedCornerShape(999.dp))
                             .border(1.5.dp, surfaceColor, RoundedCornerShape(999.dp))
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                            .then(indSemantics),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -4092,7 +4106,8 @@ private fun BadgeContainerView(
                             .offset(x = 2.dp, y = (-2).dp)
                             .size(dotSize)
                             .background(badgeColor, CircleShape)
-                            .border(1.5.dp, surfaceColor, CircleShape),
+                            .border(1.5.dp, surfaceColor, CircleShape)
+                            .then(indSemantics),
                     )
                 }
                 isOverlayIcon -> {
@@ -4103,7 +4118,8 @@ private fun BadgeContainerView(
                             .size(iconBadgeSize)
                             .background(badgeColor, CircleShape)
                             .border(1.5.dp, surfaceColor, CircleShape)
-                            .padding(3.dp),
+                            .padding(3.dp)
+                            .then(indSemantics),
                         contentAlignment = Alignment.Center,
                     ) {
                         CompositionLocalProvider(LocalContentColor provides Color.White) {

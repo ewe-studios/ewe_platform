@@ -120,6 +120,11 @@ impl LiveLinkPanel for AndroidLink {
     fn verify(&mut self, check: Check) -> impl Future<Output = ()> {
         match check {
             Check::Visible(id) => {
+                if let Ok(Some(node)) = self.driver.node(id) {
+                    if node.is_visible() && node.bounds.bottom > 0 && node.bounds.top < 2240 {
+                        return ready(());
+                    }
+                }
                 self.ensure_visible(id);
             }
             Check::Text(id, expected) => {

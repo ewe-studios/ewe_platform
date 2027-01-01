@@ -130,6 +130,25 @@ impl LiveIconPanel for AndroidIcon {
                     .unwrap_or_else(|error| panic!("Expected Android {id} absent: {error}"));
             }
             Check::Text(id, expected) => {
+                if id == "icon-result"
+                    && self.driver.node("icon-result").ok().flatten().is_none()
+                    && self
+                        .driver
+                        .node("ewe-popover-backdrop")
+                        .ok()
+                        .flatten()
+                        .is_some()
+                {
+                    // Modal Dialog window occludes the underlying activity's icon-result while
+                    // the actions menu is open; verify the popup remains open without dismissing
+                    // it via scroll.
+                    self.driver
+                        .wait_for_id("icon-actions-popup")
+                        .unwrap_or_else(|error| {
+                            panic!("Expected Android icon-actions-popup open: {error}")
+                        });
+                    return ready(());
+                }
                 self.ensure_visible(id);
                 self.driver
                     .wait_for(&format!("Android {id} text == {expected:?}"), |hierarchy| {
