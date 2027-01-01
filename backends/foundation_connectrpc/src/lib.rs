@@ -69,6 +69,12 @@ pub use buffa;
 /// protocol types, dialect decoding, and incremental stream framing.
 pub use foundation_jsonrpc as jsonrpc;
 
+/// Re-export of pure-Rust Model Context Protocol (MCP) types and service scope.
+pub use foundation_mcp;
+
+#[doc(hidden)]
+pub use serde_json as __serde_json;
+
 /// Re-exported client types for generated code.
 pub use shared::client::{BidiStream, Client, ClientOptions, ClientStream, ServerStream};
 

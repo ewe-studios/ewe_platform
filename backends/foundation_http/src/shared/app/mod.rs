@@ -10,9 +10,10 @@
 //! `ServerApp` protocol selector and the `H1App`/`H2App`/`H3App` aliases live
 //! in [`crate::native::app`], because their handler traits use native-only I/O.
 
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard};
 
 use foundation_context::Ctx;
+use foundation_mcp::{McpResult, McpScopeConfig, McpServiceScope, McpTool};
 use foundation_netio::shared::http::SimpleMethod;
 
 use crate::shared::middleware::HttpMiddleware;
@@ -24,6 +25,8 @@ pub struct HttpApp<S> {
     pub ctx: Ctx,
     pub router: SharedRouter<S>,
     pub middleware: Vec<Arc<dyn HttpMiddleware>>,
+    /// Shared Model Context Protocol (MCP) service scope for auto-registered route tools.
+    pub mcp_scope: Arc<RwLock<McpServiceScope>>,
     /// The largest request body the wasm bridges read, in bytes.
     ///
     /// WHY: the wasm bridge streams a request body from a JS `ReadableStream`.
@@ -68,6 +71,9 @@ pub struct HttpApp<S> {
 impl<S> HttpApp<S> {
     /// Registers all paths from the handler through the application router.
     ///
+    /// When the route exposes an [`McpTool`] via [`Route::mcp_tool`](crate::Route::mcp_tool),
+    /// this method registers that tool into [`Self::mcp_scope`] automatically.
+    ///
     /// # Errors
     /// Returns the router error if a declared path is invalid.
     pub fn mount<H, K>(&mut self, handler: H) -> crate::shared::router::RouteResult<()>
@@ -75,7 +81,64 @@ impl<S> HttpApp<S> {
         S: Clone,
         H: crate::Route + crate::shared::router::IntoHandler<K, S>,
     {
-        self.router.mount(handler)
+        let mcp_tool = handler.mcp_tool();
+        self.router.mount(handler)?;
+        if let Some(tool) = mcp_tool {
+            let mut scope = self
+                .mcp_scope
+                .write()
+                .unwrap_or_else(PoisonError::into_inner);
+            if let Err(err) = scope.register_tool(tool) {
+                tracing::warn!(
+                    error = %err,
+                    "failed to auto-register MCP tool during HttpApp::mount"
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// Registers one [`McpTool`] directly into the application's [`McpServiceScope`].
+    ///
+    /// # Errors
+    /// Returns an [`foundation_mcp::McpError`] when the tool schema is invalid or duplicated.
+    pub fn register_mcp_tool(&mut self, tool: Arc<dyn McpTool>) -> McpResult<&mut Self> {
+        let mut scope = self
+            .mcp_scope
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        scope.register_tool(tool)?;
+        drop(scope);
+        Ok(self)
+    }
+
+    /// Merges all tools from an external [`McpServiceScope`] (such as a `ConnectRPC` router)
+    /// into this application's [`McpServiceScope`].
+    ///
+    /// # Errors
+    /// Returns [`foundation_mcp::McpError::DuplicateTool`] when a tool name conflicts.
+    pub fn register_mcp_scope(&mut self, other: &McpServiceScope) -> McpResult<&mut Self> {
+        let mut scope = self
+            .mcp_scope
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
+        scope.merge_from(other)?;
+        drop(scope);
+        Ok(self)
+    }
+
+    /// Returns a read guard to the application's [`McpServiceScope`].
+    #[must_use]
+    pub fn mcp_scope(&self) -> RwLockReadGuard<'_, McpServiceScope> {
+        self.mcp_scope
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Clones the shared handle to the application's [`McpServiceScope`].
+    #[must_use]
+    pub fn mcp_scope_handle(&self) -> Arc<RwLock<McpServiceScope>> {
+        Arc::clone(&self.mcp_scope)
     }
 
     /// Build an empty `HttpApp` from an explicit valtron [`Ctx`].
@@ -110,6 +173,7 @@ impl<S> HttpApp<S> {
             ctx,
             router: SharedRouter::default(),
             middleware: Vec::new(),
+            mcp_scope: Arc::new(RwLock::new(McpServiceScope::new(McpScopeConfig::default()))),
             max_request_bytes: 8 * 1024 * 1024,
             max_writer_body_bytes: 1024 * 1024,
             body_queue_chunks: 16,

@@ -134,6 +134,7 @@ version = "0.9.0"
 [dependencies.x25519-dalek]
 version = "3.0.0"
 features = [
+    "getrandom",
     "reusable_secrets",
     "static_secrets",
 ]

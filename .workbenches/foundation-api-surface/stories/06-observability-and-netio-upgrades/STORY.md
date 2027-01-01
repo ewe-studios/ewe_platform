@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-01
+---
+
 # Upgrade Observability and Netio Client Ergonomics
 
 ## Product goals

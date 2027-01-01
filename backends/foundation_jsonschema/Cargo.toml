@@ -41,6 +41,7 @@ fancy-regex = { version = "0.20", optional = true }
 tracing = { version = "0.1", optional = true }
 
 [dev-dependencies]
+foundation_macros = { path = "../foundation_macros" }
 test-case = "3"
 
 [lints]

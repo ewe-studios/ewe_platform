@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-01
+---
+
 # Connect Remote Procedure Call (ConnectRPC) interceptors, WebSockets, and pooling
 
 ## Product goals

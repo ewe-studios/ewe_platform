@@ -1,3 +1,8 @@
+---
+status: completed
+completed: 2027-01-01
+---
+
 # Generate OpenAPI Docs and Multi-Language Clients from Service Surface IR
 
 ## Product goals

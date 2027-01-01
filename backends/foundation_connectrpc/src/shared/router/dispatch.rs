@@ -81,6 +81,12 @@ impl ConnectRpcHandler {
         &self.router
     }
 
+    /// The embedded Model Context Protocol (MCP) scope on the underlying router.
+    #[must_use]
+    pub fn mcp_scope(&self) -> &foundation_mcp::McpServiceScope {
+        self.router.mcp_scope()
+    }
+
     /// Dispatch one request and collect the whole response in memory.
     ///
     /// Every failure is rendered as a protocol-appropriate error response. A

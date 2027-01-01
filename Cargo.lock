@@ -5758,6 +5758,7 @@ dependencies = [
  "foundation_jsonrpc",
  "foundation_jsonschema",
  "foundation_macros",
+ "foundation_mcp",
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_nostd",
@@ -6845,7 +6846,9 @@ dependencies = [
  "foundation_errstacks",
  "foundation_http",
  "foundation_jsonrpc",
+ "foundation_jsonschema",
  "foundation_macros",
+ "foundation_mcp",
  "foundation_netio",
  "foundation_reactor",
  "foundation_wireguard",
@@ -7523,6 +7526,7 @@ dependencies = [
  "foundation_event_stream",
  "foundation_iogate",
  "foundation_macros",
+ "foundation_mcp",
  "foundation_nativeapis",
  "foundation_netio",
  "foundation_nostd",
@@ -7668,6 +7672,7 @@ dependencies = [
  "derive_more",
  "fancy-regex 0.20.0",
  "foundation_errstacks",
+ "foundation_macros",
  "itoa",
  "libm",
  "percent-encoding",
@@ -23154,6 +23159,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7e8131a03190127fb2263afc72b322ecadae46b6ff8c6f399ff5d02f5559af6"
 dependencies = [
  "curve25519-dalek",
+ "getrandom 0.4.3",
  "rand_core 0.10.1",
  "zeroize",
 ]

@@ -1,7 +1,7 @@
 ---
 workbench: foundation-api-surface
 created: 2027-01-01
-status: active
+status: completed
 stack: [rust]
 ---
 
