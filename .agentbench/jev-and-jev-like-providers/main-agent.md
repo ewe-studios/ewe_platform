@@ -51,3 +51,7 @@ Reviewed typesafe-source-audit report. Will apply all upstream wire parity fixes
 ## 11 · active
 
 Reviewed Story 03 results. Committing Story 03 now, then applying upstream TypeSafe wire fixes and live integration test.
+
+## 12 · active
+
+Reviewed live TypeSafe API test results. Committing wire-parity update now, then running live Qwen GGUF llamacpp test and Stories 04-05.

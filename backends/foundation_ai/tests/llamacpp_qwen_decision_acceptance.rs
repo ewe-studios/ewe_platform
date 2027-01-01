@@ -694,7 +694,8 @@ mod llamacpp_qwen_native_driver {
             match resp.answers.get("submit_btn") {
                 Some(DecisionAnswer::Box { bbox, confidence }) => LocalVisualBoxObservation {
                     valid_box: bbox.validate().is_ok(),
-                    valid_confidence: confidence.is_finite() && (0.0..=1.0).contains(confidence),
+                    valid_confidence: confidence
+                        .is_none_or(|c| c.is_finite() && (0.0..=1.0).contains(&c)),
                 },
                 _ => LocalVisualBoxObservation {
                     valid_box: false,

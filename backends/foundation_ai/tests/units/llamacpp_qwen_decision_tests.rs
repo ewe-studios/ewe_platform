@@ -147,7 +147,7 @@ fn parser_normalizes_both_clef_and_jev_answer_shapes() {
         content: serde_json::json!({
             "model": QwenDecisionGguf::MODEL_ID,
             "answers": {
-                "is_billing": { "type": "noul", "probability": 0.91 },
+                "is_billing": { "type": "noul", "noul": 0.91 },
                 "queue": {
                     "type": "choice",
                     "choice": "billing",

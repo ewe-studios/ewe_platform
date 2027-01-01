@@ -60,7 +60,7 @@ pub struct DecisionProviderLimits {
     /// Defaults to 10 MiB, matching common API gateway payload defaults.
     pub max_request_body_bytes: usize,
     /// Maximum byte size for one image asset (decoded or encoded).
-    /// Defaults to 5 MiB.
+    /// Defaults to 16 MiB, matching upstream `TypeSafe` image limits.
     pub max_asset_bytes: usize,
     /// Maximum number of attached image assets per request.
     /// Defaults to 16 assets.
@@ -81,7 +81,7 @@ impl Default for DecisionProviderLimits {
         Self {
             request_timeout_ms: 30_000,
             max_request_body_bytes: 10 * 1024 * 1024,
-            max_asset_bytes: 5 * 1024 * 1024,
+            max_asset_bytes: 16 * 1024 * 1024,
             max_asset_count: 16,
             max_response_body_bytes: 4 * 1024 * 1024,
             max_error_body_bytes: 16 * 1024,
@@ -783,8 +783,11 @@ pub enum DecisionAnswer {
         legend: BTreeMap<String, String>,
         probabilities: BTreeMap<String, f64>,
     },
-    /// Localized fractional bounding box and confidence score.
-    Box { bbox: DecisionBox, confidence: f64 },
+    /// Localized fractional bounding box and optional confidence score.
+    Box {
+        bbox: DecisionBox,
+        confidence: Option<f64>,
+    },
 }
 
 /// Verified response returned by `DecisionModel::decide`.
@@ -963,7 +966,10 @@ fn validate_answer_for_question(
         }
         (DecisionQuestion::Box { .. }, DecisionAnswer::Box { bbox, confidence }) => {
             bbox.validate()?;
-            validate_unit_float(&format!("box '{question_id}' confidence"), *confidence)
+            if let Some(conf) = confidence {
+                validate_unit_float(&format!("box '{question_id}' confidence"), *conf)?;
+            }
+            Ok(())
         }
         _ => Err(DecisionError::ResponseIntegrity(format!(
             "answer type mismatch for question '{question_id}'"

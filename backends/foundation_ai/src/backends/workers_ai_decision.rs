@@ -1203,8 +1203,18 @@ struct WireClefRequest {
 
 #[derive(Serialize)]
 struct WireClefAsset {
+    #[serde(rename = "type")]
+    asset_type: &'static str,
     format: String,
-    data: String,
+    data_base64: String,
+}
+
+#[derive(Serialize)]
+struct WireClefNoulCriteria {
+    #[serde(rename = "true", skip_serializing_if = "Option::is_none")]
+    true_criterion: Option<String>,
+    #[serde(rename = "false", skip_serializing_if = "Option::is_none")]
+    false_criterion: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1212,10 +1222,8 @@ struct WireClefAsset {
 enum WireClefQuestion {
     Noul {
         instructions: String,
-        #[serde(rename = "true", skip_serializing_if = "Option::is_none")]
-        true_criterion: Option<String>,
-        #[serde(rename = "false", skip_serializing_if = "Option::is_none")]
-        false_criterion: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        criteria: Option<WireClefNoulCriteria>,
     },
     Choice {
         instructions: String,
@@ -1245,8 +1253,9 @@ fn build_clef_wire_request(
         assets.insert(
             key.clone(),
             WireClefAsset {
+                asset_type: "image",
                 format: asset.format.as_str().to_string(),
-                data: encoded,
+                data_base64: encoded,
             },
         );
     }
@@ -1258,11 +1267,20 @@ fn build_clef_wire_request(
                 instructions,
                 true_criterion,
                 false_criterion,
-            } => WireClefQuestion::Noul {
-                instructions: instructions.clone(),
-                true_criterion: true_criterion.clone(),
-                false_criterion: false_criterion.clone(),
-            },
+            } => {
+                let criteria = if true_criterion.is_none() && false_criterion.is_none() {
+                    None
+                } else {
+                    Some(WireClefNoulCriteria {
+                        true_criterion: true_criterion.clone(),
+                        false_criterion: false_criterion.clone(),
+                    })
+                };
+                WireClefQuestion::Noul {
+                    instructions: instructions.clone(),
+                    criteria,
+                }
+            }
             DecisionQuestion::Choice {
                 instructions,
                 criteria,
@@ -1314,25 +1332,35 @@ struct CloudflareErrorEntry {
 #[allow(clippy::struct_field_names)]
 struct WireClefUsage {
     #[serde(default)]
-    input_tokens: f64,
+    input_tokens: Option<u64>,
     #[serde(default)]
-    output_tokens: f64,
+    output_tokens: Option<u64>,
     #[serde(default)]
-    cache_read_tokens: f64,
+    cache_read_tokens: Option<u64>,
     #[serde(default)]
-    cache_write_tokens: f64,
+    cache_write_tokens: Option<u64>,
     #[serde(default)]
-    total_tokens: f64,
+    total_tokens: Option<u64>,
 }
 
 impl WireClefUsage {
+    #[allow(clippy::cast_precision_loss)]
     fn into_usage_report(self) -> UsageReport {
+        let input = self.input_tokens.unwrap_or(0) as f64;
+        let output = self.output_tokens.unwrap_or(0) as f64;
+        let cache_read = self.cache_read_tokens.unwrap_or(0) as f64;
+        let cache_write = self.cache_write_tokens.unwrap_or(0) as f64;
+        let total_tokens = match self.total_tokens {
+            Some(total) if total > 0 => total as f64,
+            _ if input > 0.0 || output > 0.0 => input + output,
+            _ => 0.0,
+        };
         UsageReport {
-            input: self.input_tokens,
-            output: self.output_tokens,
-            cache_read: self.cache_read_tokens,
-            cache_write: self.cache_write_tokens,
-            total_tokens: self.total_tokens,
+            input,
+            output,
+            cache_read,
+            cache_write,
+            total_tokens,
             cost: UsageCosting::zero(CostStatus::Unknown),
         }
     }
@@ -1389,15 +1417,14 @@ pub fn normalize_clef_result(
             .and_then(serde_json::Value::as_str)
             .unwrap_or(default_model)
             .to_string();
-        let usage = obj
-            .get("usage")
-            .cloned()
-            .map(serde_json::from_value::<WireClefUsage>)
-            .transpose()
-            .map_err(|err| {
-                DecisionError::ResponseIntegrity(format!("malformed Clef usage object: {err}"))
-            })?
-            .map_or_else(empty_usage_report, WireClefUsage::into_usage_report);
+        let usage = match obj.get("usage") {
+            None | Some(serde_json::Value::Null) => empty_usage_report(),
+            Some(val) => serde_json::from_value::<WireClefUsage>(val.clone())
+                .map_err(|err| {
+                    DecisionError::ResponseIntegrity(format!("malformed Clef usage object: {err}"))
+                })?
+                .into_usage_report(),
+        };
         (model, usage, answers_obj)
     } else {
         (default_model.to_string(), empty_usage_report(), obj)
@@ -1461,8 +1488,8 @@ fn normalize_typed_jev_answer(
     match tag {
         "noul" => {
             let probability = obj
-                .get("probability")
-                .or_else(|| obj.get("noul"))
+                .get("noul")
+                .or_else(|| obj.get("probability"))
                 .and_then(serde_json::Value::as_f64)
                 .ok_or_else(|| {
                     DecisionError::ResponseIntegrity(format!(
@@ -1547,24 +1574,28 @@ fn normalize_typed_jev_answer(
             })
         }
         "box" => {
-            let bbox_val = obj.get("bbox").cloned().ok_or_else(|| {
-                DecisionError::ResponseIntegrity(format!(
-                    "typed box answer for '{question_id}' missing bbox"
-                ))
-            })?;
-            let bbox: DecisionBox = serde_json::from_value(bbox_val).map_err(|err| {
-                DecisionError::ResponseIntegrity(format!(
-                    "malformed bbox for '{question_id}': {err}"
-                ))
-            })?;
-            let confidence = obj
-                .get("confidence")
-                .and_then(serde_json::Value::as_f64)
+            let bbox_val = obj
+                .get("box")
+                .or_else(|| obj.get("bbox"))
+                .cloned()
                 .ok_or_else(|| {
                     DecisionError::ResponseIntegrity(format!(
-                        "typed box answer for '{question_id}' missing confidence"
+                        "typed box answer for '{question_id}' missing box"
                     ))
                 })?;
+            let bbox: DecisionBox = serde_json::from_value(bbox_val).map_err(|err| {
+                DecisionError::ResponseIntegrity(format!(
+                    "malformed box for '{question_id}': {err}"
+                ))
+            })?;
+            let confidence = match obj.get("confidence") {
+                None | Some(serde_json::Value::Null) => None,
+                Some(val) => Some(val.as_f64().ok_or_else(|| {
+                    DecisionError::ResponseIntegrity(format!(
+                        "typed box answer for '{question_id}' has non-numeric confidence"
+                    ))
+                })?),
+            };
             Ok(DecisionAnswer::Box { bbox, confidence })
         }
         other => Err(DecisionError::ResponseIntegrity(format!(
@@ -1685,10 +1716,10 @@ fn normalize_clef_box(
         ))
     })?;
 
-    let bbox: DecisionBox = if let Some(nested) = obj.get("bbox") {
+    let bbox: DecisionBox = if let Some(nested) = obj.get("box").or_else(|| obj.get("bbox")) {
         serde_json::from_value(nested.clone()).map_err(|err| {
             DecisionError::ResponseIntegrity(format!(
-                "malformed Clef bbox for '{question_id}': {err}"
+                "malformed Clef box for '{question_id}': {err}"
             ))
         })?
     } else {
@@ -1732,14 +1763,14 @@ fn normalize_clef_box(
         }
     };
 
-    let confidence = obj
-        .get("confidence")
-        .and_then(serde_json::Value::as_f64)
-        .ok_or_else(|| {
+    let confidence = match obj.get("confidence") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(val) => Some(val.as_f64().ok_or_else(|| {
             DecisionError::ResponseIntegrity(format!(
-                "Clef box answer for '{question_id}' missing 'confidence'"
+                "Clef box answer for '{question_id}' has non-numeric confidence"
             ))
-        })?;
+        })?),
+    };
 
     Ok(DecisionAnswer::Box { bbox, confidence })
 }

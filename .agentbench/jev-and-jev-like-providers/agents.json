@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 42,
+  "revision": 46,
   "workbench": "jev-and-jev-like-providers",
   "status": "active",
   "agents": {
@@ -297,6 +297,36 @@
       "branch": "jev-and-jev-like-providers",
       "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
       "harness": "antigravity"
+    },
+    "jev-wire-parity-and-live-test": {
+      "name": "jev-wire-parity-and-live-test",
+      "record": "workers/jev-wire-parity-and-live-test.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix all upstream TypeSafe SDK v0.7.6 wire discrepancies across foundation_ai decision providers, add #[cfg(feature = external-service-tests)] #[ignore] TYPESAFE_API_TOKEN live tests, and run them live against api.typesafe.ai.",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [
+        {
+          "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+          "harness": "antigravity",
+          "agent_id": null,
+          "resume_id": null
+        }
+      ],
+      "worktree": ".worktrees/jev-and-jev-like-providers",
+      "worktree_owned": false,
+      "agent_id": "e46db567-74e9-4d98-ad58-9509656ba081",
+      "resume_id": null,
+      "story": "01-jev-decision-provider",
+      "worktree_history": [],
+      "worktree_path": ".worktrees/jev-and-jev-like-providers",
+      "worktree_name": "jev-and-jev-like-providers",
+      "branch": "jev-and-jev-like-providers",
+      "session_id": "091de347-1d7a-404b-b316-1ea535be931e",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -311,9 +341,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 20,
-    "last_event": 10,
-    "reviewed_through": 10,
+    "sequence": 22,
+    "last_event": 11,
+    "reviewed_through": 11,
     "remaining_work": "ready",
     "events": []
   },
@@ -324,7 +354,7 @@
     "role": "main-agent",
     "assignment": "Coordinate jev-and-jev-like-providers.",
     "status": "active",
-    "revision": 11,
+    "revision": 12,
     "resume_required": true,
     "pending": false,
     "history": [],

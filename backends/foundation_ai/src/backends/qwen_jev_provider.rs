@@ -743,8 +743,18 @@ struct WireQwenJevRequest {
 
 #[derive(Serialize)]
 struct WireQwenJevAsset {
+    #[serde(rename = "type")]
+    asset_type: &'static str,
     format: String,
-    data: String,
+    data_base64: String,
+}
+
+#[derive(Serialize)]
+struct WireQwenNoulCriteria {
+    #[serde(rename = "true", skip_serializing_if = "Option::is_none")]
+    true_criterion: Option<String>,
+    #[serde(rename = "false", skip_serializing_if = "Option::is_none")]
+    false_criterion: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -752,10 +762,8 @@ struct WireQwenJevAsset {
 enum WireQwenJevQuestion {
     Noul {
         instructions: String,
-        #[serde(rename = "true", skip_serializing_if = "Option::is_none")]
-        true_criterion: Option<String>,
-        #[serde(rename = "false", skip_serializing_if = "Option::is_none")]
-        false_criterion: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        criteria: Option<WireQwenNoulCriteria>,
     },
     Choice {
         instructions: String,
@@ -786,8 +794,9 @@ fn build_wire_request(
         assets.insert(
             key.clone(),
             WireQwenJevAsset {
+                asset_type: "image",
                 format: asset.format.as_str().to_string(),
-                data: encoded,
+                data_base64: encoded,
             },
         );
     }
@@ -799,11 +808,20 @@ fn build_wire_request(
                 instructions,
                 true_criterion,
                 false_criterion,
-            } => WireQwenJevQuestion::Noul {
-                instructions: instructions.clone(),
-                true_criterion: true_criterion.clone(),
-                false_criterion: false_criterion.clone(),
-            },
+            } => {
+                let criteria = if true_criterion.is_none() && false_criterion.is_none() {
+                    None
+                } else {
+                    Some(WireQwenNoulCriteria {
+                        true_criterion: true_criterion.clone(),
+                        false_criterion: false_criterion.clone(),
+                    })
+                };
+                WireQwenJevQuestion::Noul {
+                    instructions: instructions.clone(),
+                    criteria,
+                }
+            }
             DecisionQuestion::Choice {
                 instructions,
                 criteria,
@@ -838,13 +856,14 @@ struct WireQwenJevResponse {
     model: String,
     answers: BTreeMap<String, WireQwenJevAnswer>,
     #[serde(default)]
-    usage: WireQwenJevUsage,
+    usage: Option<WireQwenJevUsage>,
 }
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 enum WireQwenJevAnswer {
     Noul {
+        #[serde(rename = "noul", alias = "probability")]
         probability: f64,
     },
     Choice {
@@ -859,8 +878,10 @@ enum WireQwenJevAnswer {
         probabilities: BTreeMap<String, f64>,
     },
     Box {
+        #[serde(rename = "box", alias = "bbox")]
         bbox: DecisionBox,
-        confidence: f64,
+        #[serde(default)]
+        confidence: Option<f64>,
     },
 }
 
@@ -868,18 +889,19 @@ enum WireQwenJevAnswer {
 #[allow(clippy::struct_field_names)]
 struct WireQwenJevUsage {
     #[serde(default)]
-    input_tokens: f64,
+    input_tokens: Option<u64>,
     #[serde(default)]
-    output_tokens: f64,
+    output_tokens: Option<u64>,
     #[serde(default)]
-    cache_read_tokens: f64,
+    cache_read_tokens: Option<u64>,
     #[serde(default)]
-    cache_write_tokens: f64,
+    cache_write_tokens: Option<u64>,
     #[serde(default)]
-    total_tokens: f64,
+    total_tokens: Option<u64>,
 }
 
 impl WireQwenJevResponse {
+    #[allow(clippy::cast_precision_loss)]
     fn into_domain(self) -> DecisionResponse {
         let answers = self
             .answers
@@ -915,15 +937,26 @@ impl WireQwenJevResponse {
             })
             .collect();
 
+        let raw_usage = self.usage.unwrap_or_default();
+        let input = raw_usage.input_tokens.unwrap_or(0) as f64;
+        let output = raw_usage.output_tokens.unwrap_or(0) as f64;
+        let cache_read = raw_usage.cache_read_tokens.unwrap_or(0) as f64;
+        let cache_write = raw_usage.cache_write_tokens.unwrap_or(0) as f64;
+        let total_tokens = match raw_usage.total_tokens {
+            Some(total) if total > 0 => total as f64,
+            _ if input > 0.0 || output > 0.0 => input + output,
+            _ => 0.0,
+        };
+
         DecisionResponse {
             model: self.model,
             answers,
             usage: UsageReport {
-                input: self.usage.input_tokens,
-                output: self.usage.output_tokens,
-                cache_read: self.usage.cache_read_tokens,
-                cache_write: self.usage.cache_write_tokens,
-                total_tokens: self.usage.total_tokens,
+                input,
+                output,
+                cache_read,
+                cache_write,
+                total_tokens,
                 cost: UsageCosting::zero(CostStatus::Unknown),
             },
         }

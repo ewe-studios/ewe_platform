@@ -869,7 +869,8 @@ mod clef_qwen_native_driver {
             match response.answers.get("submit_btn") {
                 Some(DecisionAnswer::Box { bbox, confidence }) => ClefHttpBoxObservation {
                     valid_box: bbox.validate().is_ok(),
-                    valid_confidence: confidence.is_finite() && (0.0..=1.0).contains(confidence),
+                    valid_confidence: confidence
+                        .is_none_or(|c| c.is_finite() && (0.0..=1.0).contains(&c)),
                 },
                 _ => ClefHttpBoxObservation {
                     valid_box: false,
@@ -1141,7 +1142,7 @@ mod clef_qwen_native_driver {
             let payload = serde_json::to_vec(&serde_json::json!({
                 "model": "qwen3-decision-8b",
                 "answers": {
-                    "is_billing": { "type": "noul", "probability": 0.96 },
+                    "is_billing": { "type": "noul", "noul": 0.96 },
                     "queue": {
                         "type": "choice",
                         "choice": "billing",
