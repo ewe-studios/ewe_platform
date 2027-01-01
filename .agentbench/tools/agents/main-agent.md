@@ -141,8 +141,8 @@ Read all numbered events in `status`. Verify the evidence before accepting each 
 Use `checkpoint --review-through N --remaining-work ready|blocked|none --note 'review outcome'`.
 Replace `N` with the last reviewed number. Choose one value for the remaining work.
 Check for new reports that arrive during review. Do not acknowledge them until you verify them.
-Keep the job during `stop` while workers finish. Confirm cancellation after review resolves all outstanding work.
-Cancel the job on `destroy` or session exit. Verify removal in the scheduler. Report failures and retry.
+Keep the job during `close` while workers finish. Confirm cancellation after review resolves all outstanding work.
+Cancel the job on `close --force` or session exit. Verify removal in the scheduler. Report failures and retry.
 Check registration again when new work starts. Never start another coordinator to deliver a reminder.
 
 ## Deliver and close
@@ -154,10 +154,10 @@ Verify `tracing` instrumentation and telemetry hooks across changed crates befor
 Never add `.worktrees/` or another checkout to the parent repository.
 Push to the assigned branch. Verify the remote commit and its files. Report the result to the owner.
 Verify each story with fresh verification agents. Check that its features and checks are complete, if its UI related, perform a screenshot side by side review of the target and the current state of your own implementation to ensure minimal difference, if missing ensure to ask the user for references to guide the targeting or work with the user to generate one that meets their needs so we can visually check that we match expectation whereever possible, else we find other means of measurement, like performance, speed, latency, time to reveal, etc. Visuals parity and metrics are always a good way to measure how solid we are on the goals and targets.
-Close a verified story with completion metadata in STORY.md. Ask about stop when all stories are complete.
+Close a verified story with completion metadata in STORY.md. Ask about `close` when all stories are complete.
 
-For `stop`, complete the work and checks. Ask the owner for direction on unresolved blockers.
-For `destroy`, request immediate handovers from all descendants. Preserve incomplete work and identify outstanding checks.
+For `close`, complete the work and checks. Supply `--verified` to update `WORKBENCH.md` status to `completed`. Ask the owner for direction on unresolved blockers.
+For `close --force`, request immediate handovers from all descendants. Preserve incomplete work, identify outstanding checks and update `WORKBENCH.md` status to `closed`.
 Use the product controls to contact workers. Follow letsagent for closure, publication and cleanup.
 Verify the final remote copy before removing any resources.
 Keep local files if a worker fails to respond or a push fails.

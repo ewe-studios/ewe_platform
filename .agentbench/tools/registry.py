@@ -404,7 +404,7 @@ def checkpoint(root: Path, data: dict, args) -> dict:
     status = args.status or agent["status"]
     if status == "completed":
         if args.name == MAIN or not (args.evidence or "").strip():
-            raise ValueError("Worker completion needs evidence. Use stop for the main agent.")
+            raise ValueError("Worker completion needs evidence. Use close for the main agent.")
         if any(a["parent"] == args.name and a["status"] != "completed" and a is not writer
                for a in data["agents"].values()):
             raise ValueError("Finish supervised work before completing this assignment.")
@@ -542,28 +542,67 @@ def report(root: Path, data: dict) -> dict:
                 local_changes=git(root, "status", "--short", "--", ".agentbench", ".workbenches").splitlines())
 
 
+def _update_workbench_status(root: Path, workbench: str, status: str) -> None:
+    """Update status in WORKBENCH.md front matter when that file exists."""
+    target = path(root, f".workbenches/{checked_name(workbench)}/WORKBENCH.md")
+    if not target.is_file():
+        return
+    text = target.read_text(encoding="utf-8")
+    lines = text.splitlines(keepends=True)
+    header_lines: list[str] = []
+    body = text
+    found = False
+    if lines and lines[0].strip() == "---":
+        for index in range(1, len(lines)):
+            if lines[index].strip() == "---":
+                header_lines = lines[1:index]
+                body = "".join(lines[index + 1:])
+                found = True
+                break
+    updated_lines = []
+    has_status = False
+    for line in header_lines:
+        stripped = line.rstrip("\r\n")
+        if re.match(r"^status\s*:", stripped):
+            name = stripped.split(":", 1)[0]
+            updated_lines.append(f"{name}: {status}\n")
+            has_status = True
+        else:
+            updated_lines.append(line if line.endswith("\n") else line + "\n")
+    if not has_status:
+        updated_lines.append(f"status: {status}\n")
+    header = "---\n" + "".join(updated_lines) + "---\n"
+    updated = header + body if found else header + "\n" + body
+    if updated != text:
+        _write(target, updated)
+
+
 def close(root: Path, data: dict, args) -> dict:
     """Request handovers first. Only the main agent can confirm final delivery."""
-    destroy = args.command == "destroy"
-    if data["status"] == "destroying" and not destroy:
+    force = bool(getattr(args, "force", False))
+    if data["status"] == "destroying" and not force:
         raise ValueError("Finish the requested handover or resume first.")
-    data["status"] = "destroying" if destroy else "stopping"
-    allowed = {"completed", "paused"} if destroy else {"completed"}
+    data["status"] = "destroying" if force else "stopping"
+    allowed = {"completed", "paused"} if force else {"completed"}
     remaining = [a["name"] for a in data["agents"].values() if a["status"] not in allowed or a["pending"]]
-    if not destroy and events.unresolved(data):
+    if not force and events.unresolved(data):
         return dict(status="stopping", remaining=remaining, coordination=data["coordination"],
                     action=events.message(data) or "Resolve outstanding work and record a main review.")
-    if remaining or not (destroy or args.verified):
+    if remaining or not (force or args.verified):
         action = ("Request immediate summaries. Pause unfinished workers and retain unresponsive resources."
-                  if destroy else "Finish assignments, ask about blockers and confirm workbench checks with --verified.")
+                  if force else "Finish assignments, ask about blockers and confirm workbench checks with --verified.")
         return dict(status=data["status"], remaining=remaining, action=action)
     main = data["main_agent"]
-    main.update(status="paused" if destroy else "completed", pending=False, resume_required=destroy)
-    data["status"] = "destroyed" if destroy else "stopped"
-    summary = [args.reason or f"Owner requests {args.command}.", f"Workers: {len(data['agents'])}"]
+    main.update(status="paused" if force else "completed", pending=False, resume_required=force)
+    data["status"] = "destroyed" if force else "stopped"
+    default_reason = "Owner requests forced close." if force else "Owner requests close."
+    summary = [args.reason or default_reason, f"Workers: {len(data['agents'])}"]
     summary.extend(f"- {a['name']} ({a['status']}): {a['assignment']}" for a in data["agents"].values())
     _note(root, data, main, "\n".join(summary))
-    return dict(status=data["status"], remaining=[], action="Commit, push and verify before cleanup.")
+    workbench_status = "closed" if force else "completed"
+    _update_workbench_status(root, data["workbench"], workbench_status)
+    return dict(status=data["status"], workbench_status=workbench_status, remaining=[],
+                action="Commit, push and verify before cleanup.")
 
 
 def manage(root: Path, args) -> dict:
