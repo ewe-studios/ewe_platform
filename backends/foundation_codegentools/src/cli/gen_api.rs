@@ -682,7 +682,7 @@ pub fn register(cmd: clap::Command) -> clap::Command {
 #[must_use]
 #[allow(clippy::too_many_lines)] // Long by design: one flow per subcommand; splitting it is a refactor, not a lint fix.
 pub fn command() -> clap::Command {
-    clap::Command::new("gen_api")
+    let cmd = clap::Command::new("gen_api")
         .about("Unified generator - generates types, clients, and providers from OpenAPI specs")
         .subcommand_required(true)
         .arg_required_else_help(true)
@@ -835,7 +835,8 @@ pub fn command() -> clap::Command {
                             .value_name("N")
                             .default_value("200"),
                     ),
-    )
+    );
+    crate::cli::surface::register_subcommands(cmd)
 }
 
 /// The argument list for the `cargo fix` post-step that tidies a freshly
@@ -895,6 +896,9 @@ pub fn run_subcommand(name: &str, arguments: &clap::ArgMatches) -> Result<(), Bo
         // `generate`, which assumes canonical input — so a generation bug and a
         // normalization bug are never the same bug.
         "normalize" => crate::cli::normalize::run(arguments),
+        "emit-openapi" | "emit-ts" | "emit-js" | "emit-rust" => {
+            crate::cli::surface::run_subcommand(name, arguments)
+        }
         "analyze" => {
             let provider = arguments.get_one::<String>("provider").unwrap();
             let spec_path = arguments.get_one::<String>("spec").unwrap();

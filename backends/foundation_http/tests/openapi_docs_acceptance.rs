@@ -8,19 +8,23 @@ use foundation_http::shared::openapi_docs::{DocsUi, OpenApiConfig, OpenApiDocsHa
 use foundation_http::shared::serve::{ConnectionResult, ServeWriter};
 use foundation_http::shared::serve_web::WebServe;
 use foundation_http::shared::web_conn::{WebConn, WebConnectionResult};
-use foundation_http::{SimpleIncomingRequest, SimpleMethod, SimpleUrl};
+use foundation_http::{SimpleIncomingRequest, SimpleMethod};
 
 fn make_request(method: SimpleMethod, path: &str) -> SimpleIncomingRequest {
     SimpleIncomingRequest::builder()
         .with_method(method)
-        .with_url(SimpleUrl::new(path.to_string()))
+        .with_parsed_url(path)
         .build()
         .expect("build request")
 }
 
 fn dispatch_writer(app: &HttpApp<Arc<dyn ServeWriter>>, path: &str) -> (u16, String) {
     let router = app.router();
-    let Some(handler) = router.dispatch(&SimpleMethod::GET, path) else {
+    let Some(handler) = router
+        .read()
+        .expect("router read")
+        .dispatch(&SimpleMethod::GET, path)
+    else {
         return (404, "Not Found".to_string());
     };
     let req = make_request(SimpleMethod::GET, path);
@@ -42,7 +46,11 @@ fn dispatch_writer(app: &HttpApp<Arc<dyn ServeWriter>>, path: &str) -> (u16, Str
 
 fn dispatch_web(app: &HttpApp<Arc<dyn WebServe>>, path: &str) -> (u16, String, String) {
     let router = app.router();
-    let Some(handler) = router.dispatch(&SimpleMethod::GET, path) else {
+    let Some(handler) = router
+        .read()
+        .expect("router read")
+        .dispatch(&SimpleMethod::GET, path)
+    else {
         return (404, "text/plain".to_string(), "Not Found".to_string());
     };
     let req = make_request(SimpleMethod::GET, path);
@@ -143,8 +151,9 @@ fn native_serve_app_mounts_openapi_docs_handler() {
         .expect("mount openapi on native HttpApp");
 
     let router = app.router();
-    assert!(router.dispatch(&SimpleMethod::GET, "/openapi.json").is_some());
-    assert!(router.dispatch(&SimpleMethod::GET, "/docs").is_some());
+    let guard = router.read().expect("router read");
+    assert!(guard.dispatch(&SimpleMethod::GET, "/openapi.json").is_some());
+    assert!(guard.dispatch(&SimpleMethod::GET, "/docs").is_some());
 
     let handler = OpenApiDocsHandler::new(SAMPLE_SPEC, OpenApiConfig::new("Native <API>", "1.0.0"));
     let html = handler.render_docs_html().expect("scalar html");

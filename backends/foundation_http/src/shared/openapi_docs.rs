@@ -17,9 +17,9 @@ use crate::shared::web_conn::{WebConn, WebConnectionResult};
 
 #[cfg(not(target_family = "wasm"))]
 use crate::native::serve::{Connection, Serve};
-#[cfg(any(target_family = "wasm", feature = "wasm-test"))]
+#[cfg(all(any(target_family = "wasm", feature = "wasm-test"), feature = "wasm-bindgen-http"))]
 use crate::wasm::cf_conn::{CfConn, CfConnectionResult};
-#[cfg(any(target_family = "wasm", feature = "wasm-test"))]
+#[cfg(all(any(target_family = "wasm", feature = "wasm-test"), feature = "wasm-bindgen-http"))]
 use crate::wasm::serve_cf::CfServe;
 
 /// Interactive documentation UI renderer selection.
@@ -290,7 +290,7 @@ impl WebServe for OpenApiDocsHandler {
     }
 }
 
-#[cfg(any(target_family = "wasm", feature = "wasm-test"))]
+#[cfg(all(any(target_family = "wasm", feature = "wasm-test"), feature = "wasm-bindgen-http"))]
 #[async_trait::async_trait(?Send)]
 impl CfServe for OpenApiDocsHandler {
     async fn serve_cf(
@@ -365,7 +365,7 @@ impl OpenApiMountable for Arc<dyn WebServe> {
     }
 }
 
-#[cfg(any(target_family = "wasm", feature = "wasm-test"))]
+#[cfg(all(any(target_family = "wasm", feature = "wasm-test"), feature = "wasm-bindgen-http"))]
 impl OpenApiMountable for Arc<dyn CfServe> {
     fn from_openapi_handler(handler: OpenApiDocsHandler) -> Self {
         Arc::new(handler)
