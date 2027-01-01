@@ -87,7 +87,8 @@ concurrency:
 jobs:
   sandbox-e2e:
     if: ${{ !inputs.agent_demo_only && !inputs.demo_only && !inputs.stream_cap_only }}
-    runs-on: ubuntu-latest
+    environment: ci-kvm
+    runs-on: [self-hosted, linux, x64, ewe-kvm]
     # The job builds the static slave and runs
     # the real microVM tests. It reached 90 minutes and was cancelled, not
     # failed, so allow 150 minutes.
@@ -363,7 +364,8 @@ jobs:
   # its Durable Objects and the Docker container on the runner.
   sandbox-cloudflare:
     if: ${{ !inputs.agent_demo_only && !inputs.demo_only && !inputs.krun_only }}
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     # The local runtime serves one container Durable Object per isolate
     # (issue #1409). The harness reruns a failed test on a fresh Worker, and a
     # product scenario that cannot pass alone prints the reason and returns.
@@ -449,7 +451,8 @@ jobs:
   firecracker-demo-build:
     if: ${{ !inputs.agent_demo_only && !inputs.stream_cap_only && !inputs.krun_only }}
     name: Build the Firecracker demo artifacts
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     timeout-minutes: 60
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
@@ -546,7 +549,8 @@ jobs:
     if: ${{ !inputs.agent_demo_only && !inputs.demo_build_only && !inputs.krun_only }}
     name: Run the Firecracker demo from downloaded artifacts
     needs: firecracker-demo-build
-    runs-on: ubuntu-latest
+    environment: ci-kvm
+    runs-on: [self-hosted, linux, x64, ewe-kvm]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4.4.0
@@ -588,7 +592,8 @@ jobs:
   sandbox-agent-demo:
     if: ${{ inputs.agent_demo_only }}
     name: Two agents on Linux AMD64
-    runs-on: ubuntu-latest
+    environment: ci-kvm
+    runs-on: [self-hosted, linux, x64, ewe-kvm]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4.4.0

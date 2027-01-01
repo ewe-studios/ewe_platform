@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": 18,
+  "revision": 21,
   "workbench": "baremetal-runners",
   "status": "active",
   "agents": {
@@ -157,6 +157,28 @@
       "branch": "baremetal-runners",
       "session_id": "af68268c-fce9-4100-946a-e22092f8104e",
       "harness": "antigravity"
+    },
+    "ci-workflow-routing": {
+      "name": "ci-workflow-routing",
+      "record": "workers/ci-workflow-routing.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Route sandbox-e2e.yaml and check.yaml Linux jobs to ci-linux/ewe-linux and ci-kvm/ewe-kvm while keeping Docker publish, macOS, and Windows on GitHub-hosted runners",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/baremetal-runners",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/baremetal-runners",
+      "worktree_name": "baremetal-runners",
+      "branch": "baremetal-runners",
+      "session_id": "af68268c-fce9-4100-946a-e22092f8104e",
+      "harness": "antigravity"
     }
   },
   "coordination": {
@@ -171,9 +193,9 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 7,
-    "last_event": 7,
-    "reviewed_through": 7,
+    "sequence": 8,
+    "last_event": 8,
+    "reviewed_through": 8,
     "remaining_work": "ready",
     "events": []
   },
@@ -184,7 +206,7 @@
     "role": "main-agent",
     "assignment": "Coordinate baremetal-runners.",
     "status": "active",
-    "revision": 3,
+    "revision": 4,
     "resume_required": true,
     "pending": false,
     "history": [],

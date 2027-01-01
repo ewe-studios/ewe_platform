@@ -96,7 +96,8 @@ jobs:
     name: Plan
     # Only reads `cargo metadata`, so it runs on the runner, in parallel with
     # the image job.
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
@@ -180,7 +181,8 @@ jobs:
   foundation-ai-cuda:
     name: foundation_ai (CUDA)
     needs: image-cuda
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     timeout-minutes: 120
     env:
       IMAGE: ${{ needs.image-cuda.outputs.image-ref }}
@@ -262,7 +264,8 @@ jobs:
       needs.plan.outputs.count != '0' &&
       needs.image.outputs.image-source == 'registry' &&
       needs.image.outputs.registry-username != ''
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     container:
       image: ${{ needs.image.outputs.image-ref }}
       # This job runs only when the credentials are present.
@@ -564,7 +567,8 @@ jobs:
       needs.plan.outputs.count != '0' &&
       (needs.image.outputs.image-source == 'artifact' ||
        needs.image.outputs.registry-username == '')
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     timeout-minutes: ${{ matrix.timeout }}
     strategy:
       fail-fast: false
@@ -1048,7 +1052,8 @@ jobs:
     name: Desktop headless tests (Linux)
     needs: plan
     if: needs.plan.outputs.desktop-headless-packages != ''
-    runs-on: ubuntu-24.04
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -1106,7 +1111,8 @@ jobs:
     name: Desktop tests (Linux ${{ matrix.display }})
     needs: plan
     if: needs.plan.outputs.desktop-packages != ''
-    runs-on: ubuntu-24.04
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -1178,7 +1184,8 @@ jobs:
     # four-direction owner matrix and a failing test fails the job.
     # The runner has Rust and Node; no CI image and no registry credentials
     # are needed, so the job works the same on a fork.
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     # The owner approved 30 minutes. The measured busy-host gate is 231.91 s,
     # and the added live MinIO run is seconds on a warm cache.
     timeout-minutes: 30
@@ -1316,7 +1323,8 @@ jobs:
     # when the protocol core changes, and `foundation-ci run` decides from the
     # change (rule 16). Each group is one matrix job, so a failing group names
     # itself and the job fails with it.
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     needs: [plan]
     timeout-minutes: 20
     strategy:
@@ -1373,7 +1381,8 @@ jobs:
     name: Checks passed
     needs: [image, plan, image-cuda, foundation-ai-cuda, package, package-artifact, windows, macos-test, windows-test, desktop-headless-linux, desktop-linux, durable-conformance, durable-valtron]
     if: always()
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     steps:
       - name: Evaluate
         env:
@@ -1407,7 +1416,8 @@ jobs:
     # Packaging the whole workspace is slow; run it where releases happen.
     # Non-PR events always have registry credentials, so the image is there.
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    environment: ci-linux
+    runs-on: [self-hosted, linux, x64, ewe-linux]
     container:
       image: ${{ needs.image.outputs.image-ref }}
       credentials:
