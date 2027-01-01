@@ -116,6 +116,9 @@ mod menu;
 #[path = "controls/notification/live.rs"]
 mod notification;
 #[cfg(feature = "server")]
+#[path = "controls/number_input/live.rs"]
+mod number_input;
+#[cfg(feature = "server")]
 mod order;
 #[cfg(feature = "server")]
 #[path = "controls/otp_input/live.rs"]

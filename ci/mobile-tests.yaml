@@ -160,6 +160,7 @@ groups:
     - description_list
     - input_group
     - otp_input
+    - number_input
   all:
     - diff
     - editor
@@ -209,3 +210,4 @@ groups:
     - description_list
     - input_group
     - otp_input
+    - number_input

@@ -39,6 +39,7 @@ mod link;
 mod menu;
 mod message;
 mod notification;
+mod number_input;
 mod otp_input;
 mod pagination;
 mod picker;
