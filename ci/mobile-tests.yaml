@@ -153,6 +153,7 @@ groups:
     - collapsible
     - stepper
     - toggle
+    - rating
   all:
     - diff
     - editor
@@ -195,3 +196,4 @@ groups:
     - collapsible
     - stepper
     - toggle
+    - rating

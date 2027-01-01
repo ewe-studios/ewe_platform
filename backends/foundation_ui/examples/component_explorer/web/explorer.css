@@ -19067,3 +19067,62 @@ body .msg-retry-btn {
 :root[data-theme="light"] .gallery-shell.gallery-opposite .bubble-surface.bubble-outline {
   border-color: #404040;
 }
+
+/* Rating star radio controls: render only the tinted star glyph while keeping the radio input interactive and accessible. */
+.gallery-shell .ewe-radio-label:has(> input.rating-star) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: auto;
+  width: auto;
+  gap: 0;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.gallery-shell .ewe-radio-label:has(> input.rating-star:disabled) {
+  cursor: default;
+}
+
+.gallery-shell .ewe-radio-label:has(> input.rating-star) > input.ewe-radio.rating-star {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100% !important;
+  width: 100% !important;
+  block-size: 100% !important;
+  height: 100% !important;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: inherit;
+}
+
+.gallery-shell .ewe-radio-label:has(> input.rating-star) > img {
+  pointer-events: none;
+}
+
+.gallery-shell .ewe-radio-label:has(> input.rating-star) > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.gallery-shell img.icon-tint.rating-gold {
+  filter: brightness(0) saturate(100%) invert(56%) sepia(87%) saturate(996%) hue-rotate(10deg) brightness(93%) contrast(97%);
+}
+
+.gallery-shell img.icon-tint.rating-green,
+.gallery-shell img.icon-tint.rating-green-disabled {
+  filter: brightness(0) saturate(100%) invert(44%) sepia(82%) saturate(566%) hue-rotate(96deg) brightness(95%) contrast(91%);
+}

@@ -40,6 +40,7 @@ mod picker;
 mod popover;
 mod progress;
 mod radio;
+mod rating;
 mod select;
 mod separator;
 mod sheet;

@@ -121,6 +121,9 @@ mod progress;
 #[path = "controls/radio/live.rs"]
 mod radio;
 #[cfg(feature = "server")]
+#[path = "controls/rating/live.rs"]
+mod rating;
+#[cfg(feature = "server")]
 #[path = "controls/select/live.rs"]
 mod select;
 #[cfg(feature = "server")]
