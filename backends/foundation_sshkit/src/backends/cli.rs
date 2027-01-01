@@ -11,33 +11,10 @@ use std::time::Duration;
 use foundation_context::{Clock, Ctx};
 
 use crate::backends::Backend;
+pub use crate::backends::HostKeyChecking;
 use crate::command::{Command, CommandResult};
 use crate::error::{SshKitError, SshKitResult};
 use crate::host::Host;
-
-/// Policy for Secure Shell (SSH) host key verification.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum HostKeyChecking {
-    /// Trust a new host key on first connection and reject a changed key.
-    #[default]
-    AcceptNew,
-    /// Require an existing entry in the known hosts file.
-    Yes,
-    /// Disable host key verification.
-    No,
-}
-
-impl HostKeyChecking {
-    /// Return the OpenSSH `StrictHostKeyChecking` option value.
-    #[must_use]
-    pub const fn as_ssh_option(self) -> &'static str {
-        match self {
-            Self::AcceptNew => "accept-new",
-            Self::Yes => "yes",
-            Self::No => "no",
-        }
-    }
-}
 
 /// Configuration for [`CliBackend`].
 ///

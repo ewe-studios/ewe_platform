@@ -1,9 +1,76 @@
 {
   "version": 1,
-  "revision": 2,
+  "revision": 7,
   "workbench": "baremetal-runners",
   "status": "active",
-  "agents": {},
+  "agents": {
+    "sunset-backend": {
+      "name": "sunset-backend",
+      "record": "workers/sunset-backend.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add pure-Rust sans-I/O SunsetBackend to foundation_sshkit behind feature sunset with zero tokio and zero openssl-sys",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/baremetal-runners",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/baremetal-runners",
+      "worktree_name": "baremetal-runners",
+      "branch": "baremetal-runners",
+      "session_id": "af68268c-fce9-4100-946a-e22092f8104e",
+      "harness": "antigravity"
+    },
+    "baremetal-polish": {
+      "name": "baremetal-polish",
+      "record": "workers/baremetal-polish.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Add structured summary + --detailed reporting, auto-sudo for non-root users, anti-lockout --target-ssh-port with Ubuntu ssh.socket support, and remove leaked global flags from baremetal --help",
+      "status": "completed",
+      "revision": 1,
+      "resume_required": false,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/baremetal-runners",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/baremetal-runners",
+      "worktree_name": "baremetal-runners",
+      "branch": "baremetal-runners",
+      "session_id": "af68268c-fce9-4100-946a-e22092f8104e",
+      "harness": "antigravity"
+    },
+    "baremetal-dual-port-fix": {
+      "name": "baremetal-dual-port-fix",
+      "record": "workers/baremetal-dual-port-fix.md",
+      "parent": "main-agent",
+      "role": "worker",
+      "assignment": "Fix Ubuntu 24.04 ssh.socket port migration in foundation_deployment_baremetal to dual-listen on connect_port and target_ssh_port before dropping connect_port",
+      "status": "active",
+      "revision": 0,
+      "resume_required": true,
+      "pending": false,
+      "history": [],
+      "worktree": ".worktrees/baremetal-runners",
+      "worktree_owned": false,
+      "agent_id": null,
+      "resume_id": null,
+      "worktree_history": [],
+      "worktree_path": ".worktrees/baremetal-runners",
+      "worktree_name": "baremetal-runners",
+      "branch": "baremetal-runners",
+      "session_id": "af68268c-fce9-4100-946a-e22092f8104e",
+      "harness": "antigravity"
+    }
+  },
   "coordination": {
     "schedule": {
       "strategy": "repeating_backoff",
@@ -16,11 +83,28 @@
       "reset_on_resume": true,
       "cancel_when_complete": true
     },
-    "sequence": 0,
-    "last_event": 0,
+    "sequence": 2,
+    "last_event": 2,
     "reviewed_through": 0,
-    "remaining_work": "none",
-    "events": []
+    "remaining_work": "unknown",
+    "events": [
+      {
+        "number": 1,
+        "name": "baremetal-polish",
+        "status": "completed",
+        "record": ".agentbench/baremetal-runners/workers/baremetal-polish.md",
+        "outcome": "10 foundation_deployment_baremetal tests, 5 baremetal_cli_tests, and clippy -D warnings passed",
+        "revision": 1
+      },
+      {
+        "number": 2,
+        "name": "sunset-backend",
+        "status": "completed",
+        "record": ".agentbench/baremetal-runners/workers/sunset-backend.md",
+        "outcome": "26 sunset tests, all-features tests, clippy -D warnings, and cargo tree checks passed",
+        "revision": 1
+      }
+    ]
   },
   "main_agent": {
     "name": "main-agent",

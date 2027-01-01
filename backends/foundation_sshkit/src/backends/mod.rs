@@ -6,6 +6,30 @@ use crate::command::{Command, CommandResult};
 use crate::error::SshKitResult;
 use crate::host::Host;
 
+/// Policy for Secure Shell (SSH) host key verification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HostKeyChecking {
+    /// Trust a new host key on first connection and reject a changed key.
+    #[default]
+    AcceptNew,
+    /// Require an existing entry in the known hosts file.
+    Yes,
+    /// Disable host key verification.
+    No,
+}
+
+impl HostKeyChecking {
+    /// Return the OpenSSH `StrictHostKeyChecking` option value.
+    #[must_use]
+    pub const fn as_ssh_option(self) -> &'static str {
+        match self {
+            Self::AcceptNew => "accept-new",
+            Self::Yes => "yes",
+            Self::No => "no",
+        }
+    }
+}
+
 /// SSH transport backend.
 pub trait Backend: Send + Sync {
     /// Execute a command on the target host.
@@ -34,10 +58,14 @@ pub trait Backend: Send + Sync {
 pub mod cli;
 #[cfg(feature = "ssh2")]
 pub mod ssh2;
+#[cfg(feature = "sunset")]
+pub mod sunset;
 
 #[cfg(feature = "cli")]
 pub use cli::{
-    CliBackend, CliBackendConfig, CliOutput, CliProcessRunner, HostKeyChecking, SystemProcessRunner,
+    CliBackend, CliBackendConfig, CliOutput, CliProcessRunner, SystemProcessRunner,
 };
 #[cfg(feature = "ssh2")]
 pub use ssh2::{ChannelStream, Dialer, Ssh2Backend};
+#[cfg(feature = "sunset")]
+pub use sunset::{SunsetBackend, SunsetBackendConfig};
